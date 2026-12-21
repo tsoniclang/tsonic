@@ -226,10 +226,13 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
 }
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
-    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
-    const previewed = alternatives !== null && alternatives.selected !== null;
-    const winner = previewed ? alternatives.takeSelected()
-        : rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
+    literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
+    let previewed = false;
+    let winner: Candidate | null;
+    if (alternatives !== null && alternatives.selected !== null) {
+        previewed = true;
+        winner = alternatives.takeSelected();
+    } else winner = rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const types = headers.types();
     const owner = family.at(winner.position);
@@ -258,7 +261,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
 }
 
 export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
-    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
+    literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);

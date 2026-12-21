@@ -446,14 +446,14 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Ty
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
+    visit: mut<Visit>, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
         const family = visit.family(syntax, bindings, types, builder, reports);
         if (reports.stopped()) return null;
         return arithmetic(syntax, builder, headers, node, visit.operator, visit.literals,
-            visit.expected, visit.checked, visit.update, family, reports);
+            visit.expected, visit.checked, visit.update, family, visit.alternatives, locals, reports);
     }
     const kind = syntax.kind(node);
     if (kind === "While" || kind === "For" || kind === "If") {

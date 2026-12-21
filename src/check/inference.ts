@@ -384,7 +384,7 @@ type Trial = Choice<Candidate, Finding>;
 
 export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
-    literals: PendingOperands | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Trial | null {
+    literals: PendingOperands | null, locals: mut<LocalFlow>, reports: mut<Reports>): Trial | null {
     const types = headers.types();
     const definition = syntax.definition(declaration.index());
     const list = syntax.typeParameters(definition);
@@ -410,7 +410,6 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, types, node, domain, reports);
             else if (named && domain !== null) {
-                if (locals === null) throw new Error("Missing explicit argument scope");
                 if (!builder.preparation.trial() && source.kind === "Local" && !locals.writes.readableInput(node)) {
                     return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
                 }

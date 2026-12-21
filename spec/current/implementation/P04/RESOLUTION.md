@@ -149,7 +149,11 @@ from updating requirement signatures and implementation answers.
    A `Shape | null` parameter can also take those two arms individually.
    A stored `Tile | null` has no such arm expressions to contextualize.
    Check the actual argument under the winner after rewinding the trial.
-   Keep the preview result outside the temporary operand stack. Filter
+   Keep the preview result on the inquiry statement, outside the temporary
+   operand stack. After rollback transfer it to the actual call visit.
+   Rank ordinary calls and operators with the current invocation's flow.
+   Only the preview and a visit tracking a loop choice need storage for
+   viable alternatives. Filter
    candidate owners in source order, preserving the first diagnostic
    site and signature even if an entire context fails. Only the winner
    transfers its inferred arguments and thread obligations. When loop

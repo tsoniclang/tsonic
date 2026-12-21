@@ -268,7 +268,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
 
 export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, acknowledgement: NodeId | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
-    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | ResourceCall | ExternalCall | UnsafeAction | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | MoveClosure | Conversion | OverflowAction | FinFrom | null {
+    alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | ResourceCall | ExternalCall | UnsafeAction | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | MoveClosure | Conversion | OverflowAction | FinFrom | null {
     if (named !== null && named.kind === "UnsafeOperation") {
         let input = syntax.argument(call, 0);
         const arrow = syntax.ungroup(input);

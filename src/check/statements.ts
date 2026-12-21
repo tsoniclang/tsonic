@@ -42,6 +42,7 @@ export class Statement {
     suspended: NodeId | null;
     failed: boolean;
     inspect: boolean;
+    preview: Alternatives | null;
 
     constructor() {
         this.pending = createList<Visit>();
@@ -54,6 +55,7 @@ export class Statement {
         this.suspended = null;
         this.failed = false;
         this.inspect = false;
+        this.preview = null;
     }
 
     returnsValue(headers: Headers): boolean {
@@ -80,11 +82,11 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     suffix.next = call.next;
     suffix.blocked = call.blocked;
     suffix.literals = call.literals === null ? null : call.literals.prefix();
-    let preview = new Alternatives();
+    inquiry.preview = new Alternatives();
     appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
     let trial = new LocalFlow(flow, locals.arrow);
-    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, null, preview, reports);
+    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, null, reports);
     if (established) locals.writes.restorePlaces(trial.writes);
     builder.preparation.inspectingArguments = false;
     if (reports.stopped() || builder.preparation.pending()) return false;
@@ -92,9 +94,10 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     builder.rewind(mark);
     headers.rewind(obligations);
     if (!reports.settleFlow(findings, result === null) || result === null) return false;
-    if (preview.selected === null) throw new Error("Missing contextual signature");
-    if (!locals.writes.live() || !locals.writes.openChoice(root)) preview.viable = null;
-    call.alternatives = preview;
+    if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
+    if (!locals.writes.live() || !locals.writes.openChoice(root)) inquiry.preview.viable = null;
+    call.alternatives = inquiry.preview;
+    inquiry.preview = null;
     return true;
 }
 
@@ -134,7 +137,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         appendRow(cursor.pending, statement);
     }
     while (true) {
-        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, null, reports);
+        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, reports);
         if (cursor.suspended !== null) return null;
         if (!cursor.inspect) {
             if (result === null) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
@@ -179,12 +182,12 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
 
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
-    preview: mut<Alternatives> | null, reports: mut<Reports>): ExitKind | null {
+    reports: mut<Reports>): ExitKind | null {
     const definition = bindings.definition(owner);
     const initializer = requests !== null;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
     const trial = builder.preparation.trial();
-    const inspecting = preview !== null;
+    const inspecting = cursor.preview !== null;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
@@ -319,14 +322,15 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
-        if (preview !== null && rowCount(cursor.pending) === 0) {
+        if (cursor.preview !== null && rowCount(cursor.pending) === 0) {
             if (visit.callee === null || (visit.callee.kind !== "Family" && visit.callee.kind !== "Methods")) {
                 throw new Error("Missing previewed call");
             }
             if (!argumentsReady(syntax, node, builder, visit.literals)) return null;
-            const selected = rankCandidates(syntax, node, builder, headers, visit.callee, visit.literals, preview, locals, reports);
+            const selected = rankCandidates(syntax, node, builder, headers, visit.callee, visit.literals, cursor.preview, locals, reports);
             if (selected === null) return null;
-            preview.selected = selected;
+            if (cursor.preview === null) throw new Error("Missing preview result");
+            cursor.preview.selected = selected;
             return "Normal";
         }
         const resumed = cursor.suspended !== null;

@@ -2,7 +2,8 @@ import type { Family } from "../binding/links.js";
 import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
-import { argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
+import type { LocalFlow } from "./locals.js";
+import { type Alternatives, argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -48,9 +49,10 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
 }
 
 function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
-    candidates: Candidates, literals: PendingOperands | null, update: boolean, reports: mut<Reports>): SlotCall | null {
+    candidates: Candidates, literals: PendingOperands | null, update: boolean, alternatives: mut<Alternatives | null>,
+    locals: mut<LocalFlow>, reports: mut<Reports>): SlotCall | null {
     if (!argumentsReady(syntax, node, builder, literals)) return null;
-    const winner = select(syntax, node, builder, headers, candidates, literals, null, null, reports);
+    const winner = select(syntax, node, builder, headers, candidates, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const declaration = candidates.at(winner.position);
     const signature = winner.signature;
@@ -72,7 +74,8 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers,
     node: NodeId, operator: NumericOperator, literals: PendingOperands | null, expected: TypeId | null,
-    checked: boolean, update: boolean, family: Candidates | null, reports: mut<Reports>): Arithmetic | SlotCall | null {
+    checked: boolean, update: boolean, family: Candidates | null, alternatives: mut<Alternatives | null>,
+    locals: mut<LocalFlow>, reports: mut<Reports>): Arithmetic | SlotCall | null {
     const types = headers.types();
     const first = syntax.child(node, 0);
     if (update) {
@@ -87,7 +90,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
     if (family !== null) {
         const slot = operatorSlot(operator);
         if (slot === null) throw new Error("Unexpected operator family");
-        return callSlot(syntax, headers, builder, node, slot, family, literals, update, reports);
+        return callSlot(syntax, headers, builder, node, slot, family, literals, update, alternatives, locals, reports);
     }
     if (literals !== null) {
         resolveOperands(syntax, builder, types, node, literals, expected, operator, reports);
