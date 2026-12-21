@@ -88,7 +88,9 @@ are not ordinary language exits. No guarantee of recovery from those events.
 3. A normally finishing finally resumes the original continuation. A new
    abrupt exit supersedes it, releasing an abandoned pending owner. Reject
    any path abandoning a must-complete value. A pending returned loan is
-   live through finally; no write, release or move may invalidate it.
+   live through finally, including when the finalizer exits abruptly.
+   Protect the loan and its backing through each intermediate alias.
+   No write, release or move may invalidate it.
 4. Observable cleanup is non-failing. Explicit finally code is ordinary
    checked code, not a destructor exemption. Distinct pending continuations
    cannot be joined just because they enter the same finally body.

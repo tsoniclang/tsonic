@@ -107,6 +107,7 @@ class Loan {
     readonly sources: List<Support>;
     positions: PairIndex | null = null;
     cleanup = false;
+    pending = false;
 
     constructor(local: NodeId, mode: Permission, sources: List<Support>) {
         this.local = local;
@@ -196,6 +197,11 @@ export class Loans {
             if (writes.holds(root, index) && writer(syntax, loan.sources.at(index))) return true;
         }
         return false;
+    }
+
+    pendingReturn(this: mut<Loans>, local: NodeId, active: boolean): void {
+        const loan = this.lookup(local)?.binding;
+        if (loan != null) loan.pending = active;
     }
 
     carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
@@ -345,7 +351,7 @@ export class Loans {
             if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;
-            if (syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Constructor") {
+            if (child.loan.pending || syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Constructor") {
                 reports.report(Finding.access("LOAN02", site, syntax.span(child.loan.local)));
                 return false;
             }
@@ -355,7 +361,8 @@ export class Loans {
     }
 
     within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: Initialization, owner: NodeId, contract: ResultBinding,
-        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null = null): boolean {
+        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null = null,
+        returning: mut<List<Support>> | null = null): boolean {
         if (!reports.admitWork("access", sources.count(), site)) return false;
         const pending = new List<Support>();
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
@@ -370,6 +377,9 @@ export class Loans {
                 const root = current.place.root;
                 if (seen.insert(current.place.ordinal, current.carried ? 1 : 0, 0) !== null) continue;
                 if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
+                // A parent can be scoped to the try body. Its backing
+                // must remain protected even after that local disappears.
+                if (returning !== null && !current.carried) returning.append(current);
                 const incoming = current.carried ? incomingPath(current.place) : null;
                 let previous: Origin | null = null;
                 let permitted = false;
@@ -704,7 +714,7 @@ export function checkResultUse(syntax: Syntax, headers: Headers, node: NodeId, a
 
 export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null,
-    destination: TypeId | null, scope: NodeId, reports: mut<Reports>): boolean {
+    destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
     if (action.kind !== "BindLocal" && contract === null) return true;
     const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract?.access ?? "Value";
@@ -721,13 +731,15 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (sources === null) return false;
     if (environment && sources.count() === 0) return true;
     const loans = writes.loans ??= new Loans();
-    if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports)) return false;
+    const returning = intercepted && action.kind === "Return" ? new List<Support>() : null;
+    if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources,
+        syntax.span(operand), reports, null, returning)) return false;
     const mode: Permission = access === "Mut" ? "Mut" : "Read";
     const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);
-    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, mode, sources, scope);
+    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, mode, returning ?? sources, scope);
     return true;
 }

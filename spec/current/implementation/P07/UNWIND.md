@@ -49,8 +49,13 @@ infer either from a target exception table.
   reaches the following statement only with slot initialized. A new abrupt
   edge in finally replaces the pending edge. Do not allow a pending owner
   with mandatory completion to disappear. A returned loan is live until
-  the last intervening cleanup. A new suspension during terminal close is
-  forbidden. Close never enters a catch.
+  the last intervening cleanup. Keep the backing places visited by its
+  origin proof with that return across a handler, including parents of
+  aliases scoped to the protected body. Acquire the expression once.
+  Protect the pending grants on entry to each intervening finally, even
+  on a path that replaces the exit. End this protection before dispatch
+  of the surviving continuations. A new suspension during terminal close
+  is forbidden. Close never enters a catch.
 * At each actual unwind boundary check only the owners destroyed there,
   including [partial moves](../P06/MOVES.md). An outer owner remains
   available to eligible handlers. Resume each escaping failure with its

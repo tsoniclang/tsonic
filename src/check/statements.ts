@@ -453,7 +453,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!blocked && locals.writes.live()
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
                 if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
-                    cursor.contract, destination, locals.arrow?.site ?? definition, reports)) return null;
+                    cursor.contract, destination, locals.arrow?.site ?? definition, locals.handler !== null, reports)) return null;
             }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;

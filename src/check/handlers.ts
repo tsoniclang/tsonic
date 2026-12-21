@@ -88,6 +88,13 @@ export class Handler {
         const span = syntax.span(this.site);
         if (this.phase === "Finally") {
             if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, types, span, reports)) return null;
+            if (writes.loans !== null) {
+                if (!reports.admitWork("flow", this.transfers.count(), span)) return null;
+                for (let index: uint32 = 0; index < this.transfers.count(); index += 1) {
+                    const exit = this.transfers.at(index).exit;
+                    if (exit.kind === "Return") writes.loans.pendingReturn(exit.source, false);
+                }
+            }
             return "Exit";
         }
         if (control.live() && !this.save(syntax, headers, writes, this.normal, this.site, reports)) return null;
@@ -129,6 +136,7 @@ export class Handler {
         for (let index: uint32 = 0; index < this.transfers.count(); index += 1) {
             const transfer = this.transfers.at(index);
             if (transfer.exit.kind === "Close") this.closing = true;
+            if (transfer.exit.kind === "Return") writes.loans?.pendingReturn(transfer.exit.source, true);
             if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;
             if (!writes.include(this.combined, transfer.state, types, span, reports)) return null;
         }
