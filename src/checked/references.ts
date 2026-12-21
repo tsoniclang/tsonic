@@ -1,7 +1,7 @@
 import type { CoreDeclaration } from "../model/core.js";
 import type { ContextId, DeclarationId, EntryId, ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { Choice } from "../platform/choice.js";
-import { invalidRange, isUint32, type uint32 } from "../platform/core.js";
+import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
+import { type borrow, invalidRange, isUint32, type uint32 } from "../platform/core.js";
 import { Authority, type Credential } from "../platform/identity.js";
 
 export type CoreRef = Credential<CoreDeclaration>;
@@ -33,20 +33,20 @@ export class Read<Value> {
     }
 
     static success<Value>(value: Value): Read<Value> {
-        return new Read<Value>(Choice.left<Value, ReferenceIssue>(value));
+        return new Read<Value>(chooseLeft<Value, ReferenceIssue>(value));
     }
 
     static failure<Value>(issue: ReferenceIssue): Read<Value> {
-        return new Read<Value>(Choice.right<Value, ReferenceIssue>(issue));
+        return new Read<Value>(chooseRight<Value, ReferenceIssue>(issue));
     }
 
     static crossed<Value>(): Read<Value> {
         return Read.failure<Value>(new ReferenceIssue("REF04"));
     }
 
-    ok(): boolean { return this.#answer.isLeft(); }
-    value(): Value { return this.#answer.left(); }
-    issue(): ReferenceIssue { return this.#answer.right(); }
+    ok(): boolean { return isLeft(this.#answer); }
+    value(): borrow<Value> { return leftValue(this.#answer); }
+    issue(): borrow<ReferenceIssue> { return rightValue(this.#answer); }
 }
 
 export class References {
@@ -73,10 +73,10 @@ export class References {
 
 export function validate<Key>(authority: Authority<Key>, reference: Credential<Key>, count: uint32): Read<uint32> {
     const credential = authority.read(reference);
-    if (!credential.isLeft()) {
-        return Read.failure<uint32>(new ReferenceIssue(credential.right() === "domain" ? "REF01" : "REF02"));
+    if (!isLeft(credential)) {
+        return Read.failure<uint32>(new ReferenceIssue(rightValue(credential) === "domain" ? "REF01" : "REF02"));
     }
-    const position = credential.left();
+    const position = leftValue(credential);
     if (position >= count) return Read.failure<uint32>(new ReferenceIssue("REF03"));
     return Read.success(position);
 }

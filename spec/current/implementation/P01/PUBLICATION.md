@@ -53,9 +53,9 @@ not trapping projections or exception handling.
 ### Physical choice at the bootstrap boundary
 
 The parent owns one small two-arm library operation `Choice<Left, Right>`
-in `platform/choice`. A left or right constructor takes ownership of
-exactly one value. `isLeft()` observes the arm; `left()` and `right()`
-borrow the matching value. The seed binding can use a private closed
+in `platform/choice`. `chooseLeft` and `chooseRight` take ownership of
+exactly one value. `isLeft` observes the arm. `leftValue` and `rightValue`
+borrow the matching value from the supplied choice. The seed uses a private closed
 discriminated union of two typed cells with the same value field.
 No absent slot, sentinel, unknown data, type argument reflection, public
 tag mutation, cast or shape inspection. Nonmatching projection is an

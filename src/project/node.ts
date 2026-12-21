@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { ExternalParameter } from "../model/external.js";
 import { ExternalModule, ExternalOperation } from "./contracts.js";
 import type { uint32 } from "../platform/core.js";
-import { Choice } from "../platform/choice.js";
+import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { ModuleKey, type ProjectLimits } from "../model/project.js";
 import { type ModuleMapping, type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
@@ -32,11 +32,35 @@ const write = new ExternalParameter("Contents", "None", false, "Never", "None", 
 
 export function coreBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32 } from "tsonic/core";\n'
-        + 'export type { uint32, int32, float64, mut, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export type { uint32, int32, float64, borrow, mut, ImplicitlyCopyable } from "tsonic/core";\n'
         + 'export { Error } from "tsonic/resources";\n');
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
-    return library.input(packageInstance, "platform/core.ts", "platform-core-1");
+    return library.input(packageInstance, "platform/core.ts", "platform-core-2");
+}
+
+export function choiceBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { borrow, owned } from "tsonic/core";\n'
+        + 'import { move } from "tsonic/core";\n'
+        + 'class LeftCell<Value> { readonly value: Value;\n'
+        + '    private constructor(value: owned<Value>) { this.value = move(value); } }\n'
+        + 'class RightCell<Value> { readonly value: Value;\n'
+        + '    private constructor(value: owned<Value>) { this.value = move(value); } }\n'
+        + 'export class Choice<Left, Right> {\n'
+        + '    private readonly cell: LeftCell<Left> | RightCell<Right>;\n'
+        + '    private constructor(cell: owned<LeftCell<Left> | RightCell<Right>>) { this.cell = move(cell); }\n'
+        + '}\n');
+    library.operation("export declare function chooseLeft<Left, Right>(value: owned<Left>): Choice<Left, Right>;",
+        [read], "Never");
+    library.operation("export declare function chooseRight<Left, Right>(value: owned<Right>): Choice<Left, Right>;",
+        [read], "Never");
+    library.operation("export declare function isLeft<Left, Right>(choice: Choice<Left, Right>): boolean;",
+        [read], "Never");
+    library.operation("export declare function leftValue<Left, Right>(choice: Choice<Left, Right>): borrow<Left>;",
+        [read], "MayFail");
+    library.operation("export declare function rightValue<Left, Right>(choice: Choice<Left, Right>): borrow<Right>;",
+        [read], "MayFail");
+    return library.input(packageInstance, "platform/choice.ts", "platform-choice-1");
 }
 
 export function listBinding(packageInstance: string): SourceInput {
@@ -235,7 +259,7 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
             bytes = readFileSync(physicalPath);
         } catch (error: unknown) {
             if (error instanceof Error && "code" in error && typeof error.code === "string") {
-                return Choice.right<SourceProject, FileFailure>(new FileFailure(index, physicalPath, error.code));
+                return chooseRight<SourceProject, FileFailure>(new FileFailure(index, physicalPath, error.code));
             }
             throw error;
         }
@@ -243,5 +267,5 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
         index += 1;
     }
     for (const library of libraries) inputs.push(library);
-    return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
+    return chooseLeft<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
 }

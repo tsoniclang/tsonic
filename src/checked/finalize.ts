@@ -4,7 +4,7 @@ import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId } from "../model/ids.js";
-import { Choice } from "../platform/choice.js";
+import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
 import type { uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
@@ -294,7 +294,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         const roots = closure.roots;
         if (roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
-        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.right<ApplicationEntry, Uint32Vector>(roots)));
+        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, chooseRight<ApplicationEntry, Uint32Vector>(roots)));
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
@@ -304,5 +304,5 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         throw new Error("Crossed application root");
     }
     return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies,
-        Choice.left<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root))));
+        chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root))));
 }

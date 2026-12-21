@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import type { OriginShape, ResultAccess } from "../types/origins.js";
 import type { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -17,17 +18,17 @@ export class CheckedRoot {
         this.#data = data;
     }
 
-    kind(): "Application" | "Library" { return this.#data.selected.isLeft() ? "Application" : "Library"; }
+    kind(): "Application" | "Library" { return isLeft(this.#data.selected) ? "Application" : "Library"; }
 
     module(): ModuleRef {
-        return this.#data.refs.module.issue(this.#data.selected.left().module);
+        return this.#data.refs.module.issue(leftValue(this.#data.selected).module);
     }
 
-    entry(): EntryRef { return this.#data.refs.entry.issue(this.#data.selected.left().entry.index()); }
-    libraryCount(): uint32 { return this.#data.selected.right().count(); }
+    entry(): EntryRef { return this.#data.refs.entry.issue(leftValue(this.#data.selected).entry.index()); }
+    libraryCount(): uint32 { return rightValue(this.#data.selected).count(); }
 
     libraryModule(position: uint32): ModuleRef {
-        return this.#data.refs.module.issue(this.#data.selected.right().at(position));
+        return this.#data.refs.module.issue(rightValue(this.#data.selected).at(position));
     }
 }
 

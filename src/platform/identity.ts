@@ -1,4 +1,4 @@
-import { Choice } from "./choice.js";
+import { chooseLeft, chooseRight, type Choice } from "./choice.js";
 import { invalidRange, isUint32, type uint32 } from "./core.js";
 
 export type CredentialFailure = "domain" | "owner";
@@ -43,10 +43,10 @@ export class Credential<in out Key> {
 
     static inspect<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, CredentialFailure> {
         if (typeof value !== "object" || value === null || !(#owner in value) || !sameDomain(owner, value.#owner)) {
-            return Choice.right<uint32, CredentialFailure>("domain");
+            return chooseRight<uint32, CredentialFailure>("domain");
         }
-        if (value.#owner !== owner) return Choice.right<uint32, CredentialFailure>("owner");
-        return Choice.left<uint32, CredentialFailure>(value.#position);
+        if (value.#owner !== owner) return chooseRight<uint32, CredentialFailure>("owner");
+        return chooseLeft<uint32, CredentialFailure>(value.#position);
     }
 }
 

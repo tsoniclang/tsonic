@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { discover } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
 import { selectRoots } from "../binding/modules.js";
@@ -15,7 +16,7 @@ import { checkBodies } from "./bodies.js";
 
 function failedInput(problems: Problems): Outcome {
     const failure = problems.issue();
-    return failure.isLeft() ? Outcome.invalid(failure.left()) : Outcome.limited(failure.right());
+    return isLeft(failure) ? Outcome.invalid(leftValue(failure)) : Outcome.limited(rightValue(failure));
 }
 
 export function checkSource(project: SourceProject): Outcome {

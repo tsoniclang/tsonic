@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -238,11 +239,11 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             const method = family.kind === "Methods" ? family.method(slot) : null;
             const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, locals, reports);
             if (trial === null) return null;
-            if (!trial.isLeft()) {
-                inference ??= trial.right();
+            if (!isLeft(trial)) {
+                inference ??= rightValue(trial);
                 continue;
             }
-            candidate = trial.left();
+            candidate = leftValue(trial);
         }
         const signature = candidate.signature;
         const wrong = mismatch(syntax, call, builder, types, signature, definition, literals, reports, rejected);

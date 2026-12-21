@@ -1,8 +1,8 @@
 import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
-import { Choice } from "../platform/choice.js";
-import { invalidRange, type uint32 } from "../platform/core.js";
+import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
+import { type borrow, invalidRange, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
@@ -20,7 +20,7 @@ export class InputIssues {
 
     count(): uint32 { return 1; }
 
-    at(position: uint32): InputIssue {
+    at(position: uint32): borrow<InputIssue> {
         if (position !== 0) invalidRange("Invalid input issue position");
         return this.#issue;
     }
@@ -37,32 +37,32 @@ export class Outcome {
     }
 
     static accepted(program: CheckedProgram): Outcome {
-        return new Outcome(Choice.left<CheckedProgram, Failure>(program));
+        return new Outcome(chooseLeft<CheckedProgram, Failure>(program));
     }
 
     static rejected(diagnostics: Diagnostics): Outcome {
-        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.left<Diagnostics, InputFailure>(diagnostics)));
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(diagnostics)));
     }
 
     static invalid(issue: InputIssue): Outcome {
-        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.right<Diagnostics, InputFailure>(
-            Choice.left<InputIssues, LimitIssue>(new InputIssues(issue)))));
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
+            chooseLeft<InputIssues, LimitIssue>(new InputIssues(issue)))));
     }
 
     static limited(limit: LimitIssue): Outcome {
-        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.right<Diagnostics, InputFailure>(
-            Choice.right<InputIssues, LimitIssue>(limit))));
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
+            chooseRight<InputIssues, LimitIssue>(limit))));
     }
 
     kind(): OutcomeKind {
-        if (this.#result.isLeft()) return Accepted;
-        const failure = this.#result.right();
-        if (failure.isLeft()) return Rejected;
-        return failure.right().isLeft() ? Invalid : Limited;
+        if (isLeft(this.#result)) return Accepted;
+        const failure = rightValue(this.#result);
+        if (isLeft(failure)) return Rejected;
+        return isLeft(rightValue(failure)) ? Invalid : Limited;
     }
 
-    program(): CheckedProgram { return this.#result.left(); }
-    diagnostics(): Diagnostics { return this.#result.right().left(); }
-    inputIssues(): InputIssues { return this.#result.right().right().left(); }
-    limit(): LimitIssue { return this.#result.right().right().right(); }
+    program(): borrow<CheckedProgram> { return leftValue(this.#result); }
+    diagnostics(): borrow<Diagnostics> { return leftValue(rightValue(this.#result)); }
+    inputIssues(): borrow<InputIssues> { return leftValue(rightValue(rightValue(this.#result))); }
+    limit(): borrow<LimitIssue> { return rightValue(rightValue(rightValue(this.#result))); }
 }

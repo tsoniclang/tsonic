@@ -2,32 +2,39 @@ type Cell<Left, Right> =
     | { readonly left: true; readonly value: Left }
     | { readonly left: false; readonly value: Right };
 
-export class Choice<Left, Right> {
+class Choice<Left, Right> {
     readonly #cell: Cell<Left, Right>;
 
     private constructor(cell: Cell<Left, Right>) {
         this.#cell = cell;
     }
 
-    static left<Left, Right>(value: Left): Choice<Left, Right> {
+    static chooseLeft<Left, Right>(value: Left): Choice<Left, Right> {
         return new Choice<Left, Right>({ left: true, value });
     }
 
-    static right<Left, Right>(value: Right): Choice<Left, Right> {
+    static chooseRight<Left, Right>(value: Right): Choice<Left, Right> {
         return new Choice<Left, Right>({ left: false, value });
     }
 
-    isLeft(): boolean {
-        return this.#cell.left;
+    static isLeft<Left, Right>(choice: Choice<Left, Right>): boolean {
+        return choice.#cell.left;
     }
 
-    left(): Left {
-        if (!this.#cell.left) throw new Error("Expected left arm");
-        return this.#cell.value;
+    static leftValue<Left, Right>(choice: Choice<Left, Right>): Left {
+        if (!choice.#cell.left) throw new Error("Expected left arm");
+        return choice.#cell.value;
     }
 
-    right(): Right {
-        if (this.#cell.left) throw new Error("Expected right arm");
-        return this.#cell.value;
+    static rightValue<Left, Right>(choice: Choice<Left, Right>): Right {
+        if (choice.#cell.left) throw new Error("Expected right arm");
+        return choice.#cell.value;
     }
 }
+
+export type { Choice };
+export const chooseLeft = Choice.chooseLeft;
+export const chooseRight = Choice.chooseRight;
+export const isLeft = Choice.isLeft;
+export const leftValue = Choice.leftValue;
+export const rightValue = Choice.rightValue;

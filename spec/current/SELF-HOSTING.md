@@ -164,7 +164,7 @@ compiler operations.
 | --- | --- | --- |
 | `model/range.ts` | Portable bounds check over admitted unsigned operands | Compare, then subtract in the same width. |
 | `model/source.ts` | Portable forward cursor, bytes consumed, UTF-16 line starts and diagnostic lookup | One mutable cursor, one growable row vector. A lookup carries a branch and a single unsigned payload, never a pointer into the vector. |
-| `platform/core.ts` | Seed spellings for signed and unsigned 32-bit scalars, binary64 and exclusive receiver access; check external widths | Fixed-width scalar equivalents and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
+| `platform/core.ts` | Seed spellings for signed and unsigned 32-bit scalars, binary64, read loans and exclusive receiver access; check external widths | Fixed-width scalar equivalents and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
 | `platform/wide.ts` | Exact integer arithmetic, signed and unsigned bit extraction | Bounded multiword operations. Only the scalar owner decides source width, checked overflow and rounding. |
 | `platform/bits.ts` | Portable immutable numeric encoding | Two unsigned words, high first. Place narrower payloads in the low word. |
 | `platform/ieee.ts` | Bit-preserving float reads and writes with an explicit precision | Reinterpret the selected format and pack at its own precision. No decimal parsing or shared mutable state. |
@@ -328,6 +328,17 @@ scanned limit of zero.
 
 Add exact literal magnitudes, work stacks and output storage at their first
 real consumers. They are not dependencies of the cursor or name index.
+
+Use `choiceBinding(packageInstance)` for the closed two-arm result.
+The library exposes one generic value with a private cell. Two nominal
+cell types keep the cases disjoint even when instantiated with the same
+payload type. The declarations describe the actual owned payloads, so
+storage, release and origin analysis can follow them. Each constructor
+takes one owner. Observing the arm never accesses a payload. Each
+projection lends the matching value for the lifetime of the result
+and rejects the wrong arm. The seed stores the same sum using a private
+discriminated cell. Only the result owner interprets the arm as a
+specific kind of success or failure.
 
 **First result consumer.** Prove a concrete closed result with one active
 payload. The caller must distinguish success containing ordinal zero from
