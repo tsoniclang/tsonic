@@ -109,23 +109,27 @@ export function temporaryCount(rows: List<Temporary> | null): uint32 {
     return rows === null ? 0 : rowCount(rows);
 }
 
-export class Delivery {
-    readonly kind: "Delivery";
-    readonly value: RuntimeValue | null;
-    readonly replace: boolean;
+class Resume implements ImplicitlyCopyable {
+    private readonly code: uint32;
 
-    constructor(value: owned<RuntimeValue | null>, replace: boolean) {
-        this.kind = "Delivery";
-        this.value = value;
-        this.replace = replace;
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown cleanup continuation");
+        this.code = code;
     }
+
+    replacing(): boolean { return this.code === 1; }
+    escaping(): boolean { return this.code === 2; }
 }
+
+const deliverResult = new Resume(0);
+const installValue = new Resume(1);
+const escapeFailure = new Resume(2);
 
 export class Frame {
     private readonly cleanupStart: uint32 | null;
     private prepared: uint32 | null;
     forwarded: uint32 | null;
-    pending: Delivery | LanguageError | null;
+    private continuation: Resume | null;
     readonly site: EvaluationSite;
     readonly node: NodeId;
     readonly role: ActionKind;
@@ -152,7 +156,7 @@ export class Frame {
         this.cleanupStart = cleanupStart;
         this.prepared = null;
         this.forwarded = null;
-        this.pending = null;
+        this.continuation = null;
         this.referent = null;
         this.cell = null;
         this.captured = null;
@@ -180,6 +184,38 @@ export class Frame {
             || action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceParameter"
             || action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "ExplicitMove"
             || action.kind === "CheckOverflow" ? 1 : 0;
+    }
+
+    private wait(this: mut<Frame>, continuation: Resume, value: owned<RuntimeValue | null>): void {
+        if (this.continuation !== null) throw new Error("Unconsumed cleanup continuation");
+        this.first = value;
+        this.later = null;
+        this.continuation = continuation;
+    }
+
+    deferResult(this: mut<Frame>, value: owned<RuntimeValue | null>): void { this.wait(deliverResult, value); }
+    deferWrite(this: mut<Frame>, value: owned<RuntimeValue>): void { this.wait(installValue, value); }
+    deferFailure(this: mut<Frame>, error: owned<LanguageError>): void { this.wait(escapeFailure, error); }
+    waiting(): boolean { return this.continuation !== null; }
+
+    pendingFailure(): LanguageError | null {
+        if (this.continuation === null || !this.continuation.escaping()) return null;
+        const value = this.first;
+        if (value === null || value === true || value === false || value === "Fault" || value === "Dynamic"
+            || value === "Absence" || value.kind !== "Error") throw new Error("Missing pending failure");
+        return value;
+    }
+
+    resume(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
+        if (this.continuation === null || this.continuation.escaping()) throw new Error("Expected pending delivery");
+        const replace = this.continuation.replacing();
+        this.continuation = null;
+        const value = this.first;
+        this.first = null;
+        if (value === "Fault" || value === "Dynamic") throw new Error("Unresolved pending delivery");
+        if (!replace) return value;
+        if (value === null) throw new Error("Missing replacement");
+        return this.update(calls, syntax, builder, value);
     }
 
     inputCall(): CallId | null {

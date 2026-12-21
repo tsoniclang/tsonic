@@ -85,7 +85,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
             let call = releasing ? stack.cleanup().invocation : stack.edit().invocation;
             if (call === null) throw new Error("Missing handler activation");
             call.raise(error);
-        } else stack.edit().pending = error;
+        } else stack.edit().deferFailure(error);
         return true;
     }
     const trace = previous === null ? fresh : calls.takeFailure(previous);

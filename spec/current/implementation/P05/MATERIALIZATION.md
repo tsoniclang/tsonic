@@ -273,6 +273,13 @@ parent, and leave the matching call storage once on removal. For a
 diagnostic, walk expressions in order and include the cleanups at each
 count in entry order. Charge the combined count before this walk.
 
+Once an expression finishes or unwinds, reuse its first operand slot
+for the result, pending replacement or escaping failure while cleanup
+runs. Record which continuation to resume independently of the payload.
+Void still resumes delivery and an ordinary Error result is a value.
+Keep the replacement destination until the old value has been released.
+Consume the continuation before another cleanup can suspend delivery.
+
 An explicit request inside a nontemplate body can run before that body's
 exit ranges close. Index each admitted release at registration, not at
 publication. The current body can observe its own checked prefix; other

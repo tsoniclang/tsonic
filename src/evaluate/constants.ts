@@ -17,7 +17,7 @@ import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
 import {
-    bindingInput, decision, Delivery, eligible, type Fact, type UnresolvedFact, Frame, frameBytes, type InputMode, mutableInput,
+    bindingInput, decision, eligible, type Fact, type UnresolvedFact, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { Calls } from "./slots.js";
@@ -250,10 +250,10 @@ export class ScalarFacts {
                 continue;
             }
             let frame = run.stack.edit();
-            if (frame.pending !== null) {
+            if (frame.waiting()) {
                 if (request === null) throw new Error("Unrequested continuation");
-                const pending = frame.pending;
-                if (pending.kind === "Error") {
+                const error = frame.pendingFailure();
+                if (error !== null) {
                     if (frame.pendingConstruction(run.calls)) {
                         if (frame.invocation === null) throw new Error("Missing construction storage");
                         const receiver = run.calls.edit(frame.invocation.id).takeReceiver();
@@ -271,19 +271,11 @@ export class ScalarFacts {
                         continue;
                     }
                     const completed = run.stack.pop(run.calls);
-                    if (completed.pending === null || completed.pending.kind !== "Error") {
-                        throw new Error("Missing pending failure");
-                    }
                     if (!propagate(syntax, headers.editTypes(), request, completed.node, run.stack, run.calls,
-                        temporaryCount(run.temporaries), completed.pending, reports)) return null;
+                        temporaryCount(run.temporaries), error, reports)) return null;
                     continue;
                 }
-                frame.pending = null;
-                let value = pending.value;
-                if (pending.replace) {
-                    if (value === null) throw new Error("Missing replacement");
-                    value = frame.update(run.calls, syntax, builder, value);
-                }
+                const value = frame.resume(run.calls, syntax, builder);
                 if (!this.deliver(syntax, headers, builder, reports, run, value, request)) return null;
                 if (run.stack.count() === 0) return run.result;
                 continue;
@@ -564,7 +556,7 @@ export class ScalarFacts {
                         if (reports.stopped()) return null;
                         if (child !== null) {
                             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                            frame.pending = new Delivery(value, true);
+                            frame.deferWrite(value);
                             run.stack.schedule(child);
                             continue;
                         }
@@ -595,7 +587,7 @@ export class ScalarFacts {
         if (task !== null) {
             if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return false;
-            frame.pending = new Delivery(value, false);
+            frame.deferResult(value);
             run.stack.schedule(task);
             return true;
         }
