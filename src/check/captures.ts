@@ -1,8 +1,9 @@
 import type { Bindings } from "../binding/scopes.js";
+import { NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -84,7 +85,7 @@ export function captureStorage(action: Action): TypeId {
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {
     let cursor = site;
-    let steps = createList<Action>();
+    let steps = new NodeList();
     while (true) {
         if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
@@ -93,8 +94,9 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
             && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
             let place = places.root(root, captureStorage(action));
-            while (rowCount(steps) !== 0) {
-                const step = popRow(steps);
+            while (steps.count() !== 0) {
+                const step = builder.action(steps.pop());
+                if (step === null) throw new Error("Missing capture projection");
                 if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {
                     place = places.project(place, step.field, step.storage);
                 } else if (step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace") {
@@ -106,7 +108,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             }
             return place;
         }
-        appendRow<Action>(steps, action);
+        steps.append(cursor);
         cursor = syntax.ungroup(syntax.child(cursor, 0));
     }
 }
