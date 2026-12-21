@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const twice = "type Twice<F extends typefn<1>, T> = F<F<T>>;";
 const families = "class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;";
@@ -151,7 +151,7 @@ test("kind, projection and normalization work share the original stopping accoun
     const sites = new Set<string>();
     let accepted = false;
     for (let cap = 0; cap < 700; cap += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 100, 6, 16, cap, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 100, 6, 16, cap, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             accepted = true;
             break;
@@ -168,7 +168,7 @@ test("a deep constructor application shares each duplicated subtree without recu
     const depth = 9000;
     const text = "class Pair<A,B>{}type Dup<T>=Pair<T,T>;type Apply<H extends typefn<1>,T>=" +
         "H<".repeat(depth) + "T" + ">".repeat(depth) + ";type Result=Apply<Dup,int32>;" + good;
-    const program = check(text, new ProjectLimits(1, text.length, 25000, 5, depth, 500000, 0xffff_ffff)).program();
+    const program = check(text, new ProjectLimits(1, text.length, 25000, 5, depth, 500000, 0xffff_ffff, evaluation)).program();
     const { item, use } = observe(program);
     let current = program.type(use(item(3)).type()).value();
     for (let index = 0; index < depth; index += 1) {
@@ -185,7 +185,7 @@ test("concrete storage work discovered after construction must close even at a l
     let accepted = false;
     let specialized = false;
     for (let work = 0; work < 850; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 125, 10, 10, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 125, 10, 10, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

@@ -72,7 +72,7 @@ export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, t
     const action = builder.action(test);
     if (action === null || types.kind(action.type) !== "Boolean") return null;
     const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
-    if (result !== null || reports.stopped()) return result;
+    if (result !== null || reports.stopped() || !locals.writes.live()) return result;
     const truth = locals.constants().query(syntax, builder, types, test, reports);
     if (truth === null) return null;
     return new Edges(truth === true ? "Then" : truth === false ? "Else" : "Either", null);

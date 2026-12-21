@@ -7,7 +7,7 @@ import { Reports } from "../../dist/model/issues.js";
 import { ProjectLimits } from "../../dist/model/project.js";
 import { admit } from "../../dist/project/input.js";
 import { ProjectRoot, SourceProject } from "../../dist/project/input-data.js";
-import { root, source } from "./consumer.ts";
+import { evaluation, root, source } from "./consumer.ts";
 import { bindProject } from "../../dist/binding/scopes.js";
 import { resolveHeaders } from "../../dist/signatures/headers.js";
 import { parseModule } from "../../dist/syntax/declarations.js";
@@ -37,7 +37,7 @@ export function discovered(project: SourceProject) {
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
-    const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff);
+    const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
     const project = new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits);
     const { closure, syntax, reports } = discovered(project);
     const bindings = bindProject(closure, reports);

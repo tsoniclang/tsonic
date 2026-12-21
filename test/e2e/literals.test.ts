@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, type CheckedUse, Limited, type NodeRef, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good } from "../fixtures/consumer.ts";
+import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function inspect(text: string, index = 0) {
     const result = check(text + good);
@@ -170,7 +170,7 @@ test("the source width is charged at the literal once before overload trials, ev
     const sites = new Set<string>();
     let complete = false;
     for (let cap = 0; cap < 500; cap += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 100, 2, 10, cap, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 100, 2, 10, cap, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             complete = true;
             break;

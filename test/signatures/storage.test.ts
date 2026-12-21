@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { bindProject } from "../../dist/binding/scopes.js";
 import { ProjectLimits, ProjectRoot, SourceProject } from "@tsonic/host";
 import { resolveHeaders } from "../../dist/signatures/headers.js";
-import { root, source } from "../fixtures/consumer.ts";
+import { evaluation, root, source } from "../fixtures/consumer.ts";
 import { discovered, resolved } from "../fixtures/declarations.ts";
 
 test("layout uses only physically stored slots and reports the exact expanding edge before any body work", () => {
@@ -50,7 +50,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const text = "class Inner<T>{value:T;} class Outer {x:Inner<boolean | string>;}";
     const size = resolved(text).syntax.count();
     const run = (work: number) => {
-        const limits = new ProjectLimits(1, text.length, size, 0, 20, work, 0xffff_ffff);
+        const limits = new ProjectLimits(1, text.length, size, 0, 20, work, 0xffff_ffff, evaluation);
         const { closure, syntax, reports } = discovered(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits));
         const bindings = bindProject(closure, reports);
         assert.ok(bindings);

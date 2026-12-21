@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 function inspect(text: string, position = 0) {
     const program = check(text + good).program();
@@ -164,7 +164,7 @@ test("all cuts through a real partition, access and join withhold the entire pro
     const steps = new Set<string>();
     let done = false;
     for (let work = 0; work <= 2000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff));
+        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff, evaluation));
         if (outcome.kind() === Accepted) {
             done = true;
             break;

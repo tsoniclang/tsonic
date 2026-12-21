@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { evaluation } from "../fixtures/consumer.ts";
 import { test } from "node:test";
 import { selectRoots } from "../../dist/binding/modules.js";
 import { Problems } from "../../dist/model/admission.js";
@@ -19,7 +20,7 @@ const keys = [
 const emptyInputs: SourceInput[] = [];
 const inputs = keys.map((key, position) => new SourceInput(key, `module-${position}.ts`, "module.ts",
     position === 2 ? invalidBytes : validBytes)).reverse();
-const limits = new ProjectLimits(5, 4096, 100, 16, 128, 0xffff_ffff, 0xffff_ffff);
+const limits = new ProjectLimits(5, 4096, 100, 16, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
 
 function admitProject(root: ModuleKey, entries: SourceInput[], problems: Problems) {
     const admitted = admit(new SourceProject(ProjectRoot.application(root), entries, [], limits), problems);

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { evaluation } from "../fixtures/consumer.ts";
 import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Accepted, checkSource, ModuleKey, ModuleMapping, ProjectLimits, Rejected, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
@@ -10,7 +11,7 @@ test("file and memory clients see the same byte subview, coordinates and encodin
     const directory = mkdtempSync(join(".temp", "file-client-"));
     const path = join(directory, "entry.ts");
     const root = new ModuleKey("app", "entry");
-    const limits = new ProjectLimits(1, 39, 5, 0, 128, 0xffff_ffff, 0xffff_ffff);
+    const limits = new ProjectLimits(1, 39, 5, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
     const file = new FileInput(root, "source", "display", path);
     const text = "//😃\r\nexport function main(): void {}";
     const buffer = Uint8Array.of(0xff, ...new TextEncoder().encode(text), 0xff);
@@ -54,7 +55,7 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
         writeFileSync(bomPath, new Uint8Array([0xef, 0xbb, 0xbf, 0x61]));
 
         const root = new ModuleKey("app", "root");
-        const limits = new ProjectLimits(2, 100, 10, 1, 128, 0xffff_ffff, 0xffff_ffff);
+        const limits = new ProjectLimits(2, 100, 10, 1, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
         const invalidKey = new ModuleKey("pkg", "invalid");
         const bomKey = new ModuleKey("pkg", "bom");
         const files = [
@@ -99,7 +100,7 @@ test("returns the first missing file as a read failure", () => {
     try {
         writeFileSync(presentPath, new Uint8Array([0x61]));
         const root = new ModuleKey("app", "root");
-        const limits = new ProjectLimits(3, 100, 10, 1, 128, 0xffff_ffff, 0xffff_ffff);
+        const limits = new ProjectLimits(3, 100, 10, 1, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
         const files = [
             new FileInput(new ModuleKey("pkg", "present"), "present.ts", "src/present.ts", presentPath),
             new FileInput(new ModuleKey("pkg", "missing"), "missing.ts", "src/missing.ts", missingPath),
@@ -137,7 +138,7 @@ test("file locations cannot supply, prefer or override a logical dependency", ()
     const entries: SourceInput[] = [];
     const root = ProjectRoot.application(application);
     const mappings = [new ModuleMapping("app", "runtime", selected)];
-    const caps = new ProjectLimits(4, 2048, 2048, 20, 128, 2048, 0xffff_ffff);
+    const caps = new ProjectLimits(4, 2048, 2048, 20, 128, 2048, 0xffff_ffff, evaluation);
     try {
         for (const [key, logical, physical, text] of items) {
             const path = join(folder, physical);
@@ -175,7 +176,7 @@ test("the file adapter preserves explicit prelude choice and uses the same compi
     const directory = mkdtempSync(join(".temp", "prelude-"));
     const path = join(directory, "app.src");
     const root = new ModuleKey("app", "entry");
-    const limits = new ProjectLimits(1, 512, 256, 16, 128, 2000, 0xffff_ffff);
+    const limits = new ProjectLimits(1, 512, 256, 16, 128, 2000, 0xffff_ffff, evaluation);
     const file = new FileInput(root, "index.ts", "entry.ts", path);
     const text = "function id(x:int32):int32 {return x;} export function main():void {}";
     try {

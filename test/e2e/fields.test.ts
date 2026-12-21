@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey,
     ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const pixel = "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }";
 
@@ -164,7 +164,7 @@ test("schema recursion is distinct from deep finite decomposition and identity e
     }
     const text = bottom + box + value + def("Deep", "Box<".repeat(512) + "Point" + ">".repeat(512)) + good;
     assert.equal(check(text).kind(), Accepted);
-    assert.equal(check(text, new ProjectLimits(1, text.length, 10000, 1000, 1024, 10, 0xffff_ffff)).kind(), Limited);
+    assert.equal(check(text, new ProjectLimits(1, text.length, 10000, 1000, 1024, 10, 0xffff_ffff, evaluation)).kind(), Limited);
 });
 
 test("void cannot reach a field through forward or erased aliases", () => {

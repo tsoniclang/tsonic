@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, Limited, ModuleKey, type NodeRef, ProjectLimits,
     ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 function observe(program: CheckedProgram) {
     const unit = program.source(program.root().module()).value();
@@ -138,7 +138,7 @@ test("class and type namespaces, strict identity and argument arity are checked,
 test("a class and its decorator have no partial publication at any syntax cut", () => {
     const text = "@reference class Node {}" + good;
     for (let limit = 0; limit <= 9; limit += 1) {
-        const result = check(text, new ProjectLimits(10, 1000, limit, 100, 100, 1000, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(10, 1000, limit, 100, 100, 1000, 0xffff_ffff, evaluation));
         assert.equal(result.kind(), limit === 9 ? Accepted : Limited, String(limit));
         if (limit < 9) assert.throws(() => result.program());
     }
@@ -222,7 +222,7 @@ test("construction rejects missing identities, crossed types, malformed targets 
 test("constructor syntax, annotation and runtime operands have separate budget fronts", () => {
     const text = "class Box<T> {} export function main():void {new Box<(value:boolean)=>string>();}";
     const limited = (nodes: number, depth: number, work: number) =>
-        check(text, new ProjectLimits(1, text.length, nodes, 0, depth, work, 0xffff_ffff));
+        check(text, new ProjectLimits(1, text.length, nodes, 0, depth, work, 0xffff_ffff, evaluation));
     const program = check(text).program();
     const count = program.source(program.root().module()).value().nodes().count();
     assert.equal(count, 19);

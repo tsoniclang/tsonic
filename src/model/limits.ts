@@ -4,7 +4,8 @@ import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import type { Span } from "./span.js";
 
-export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances";
+export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances"
+    | "evaluationSteps" | "evaluationFrames" | "evaluationBytes";
 
 export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
 
@@ -92,11 +93,13 @@ export class ChargeSite {
     readonly #key: ModuleKey | null;
     readonly #span: Span | null;
     readonly #operation: Operation;
+    readonly #request: ChargeSite | null;
 
     constructor(
         key: ModuleKey | null,
         span: Span | null,
         operation: Operation,
+        request: ChargeSite | null = null,
     ) {
         if (operation === "inventory") {
             if (key !== null || span !== null) throw new RangeError("Inventory charge site requires no key or span");
@@ -108,6 +111,7 @@ export class ChargeSite {
         this.#key = key;
         this.#span = span;
         this.#operation = operation;
+        this.#request = request;
     }
 
     key(): ModuleKey | null {
@@ -117,6 +121,8 @@ export class ChargeSite {
     span(): Span | null {
         return this.#span;
     }
+
+    request(): ChargeSite | null { return this.#request; }
 
     operation(): Operation {
         return this.#operation;

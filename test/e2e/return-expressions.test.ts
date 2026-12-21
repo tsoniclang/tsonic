@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected, type NodeRef } from "@tsonic/host";
-import { check, good } from "../fixtures/consumer.ts";
+import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function first(text: string) {
     const result = check(text);
@@ -151,7 +151,7 @@ test("unreachable statements and unchosen operands are checked, not silently dro
 test("bounded descent, source order and union expansion consume actual reachable budgets", () => {
     const depth = 8192;
     const nested = "function f():boolean {return " + "!(".repeat(depth) + "false" + ")".repeat(depth) + ";}" + good;
-    const limits = (level: number) => new ProjectLimits(1, nested.length, 0xffff_ffff, 0, level, 0xffff_ffff, 0xffff_ffff);
+    const limits = (level: number) => new ProjectLimits(1, nested.length, 0xffff_ffff, 0, level, 0xffff_ffff, 0xffff_ffff, evaluation);
     assert.equal(check(nested, limits(2 * depth)).kind(), Accepted);
     const refusal = check(nested, limits(2 * depth - 1)).limit();
     assert.equal(refusal.dimension(), "depth");
@@ -159,7 +159,7 @@ test("bounded descent, source order and union expansion consume actual reachable
     assert.equal(refusal.site().span()?.start(), nested.indexOf("false") - 1);
     const unread = "function f():boolean {return !'unterminated";
     for (const nodes of [1, 2]) {
-        const request = check(unread, new ProjectLimits(1, unread.length, nodes, 0, 1, 0xffff_ffff, 0xffff_ffff)).limit();
+        const request = check(unread, new ProjectLimits(1, unread.length, nodes, 0, 1, 0xffff_ffff, 0xffff_ffff, evaluation)).limit();
         assert.equal(request.dimension(), "nodes");
         assert.equal(request.site().operation(), nodes === 1 ? "statement" : "expression");
     }
@@ -167,7 +167,7 @@ test("bounded descent, source order and union expansion consume actual reachable
     const result = check(text).program();
     const count = result.source(result.root().module()).value().nodes().count();
     const total = 4 * count + 1 + 4 + 9 + 2 + 3 + 2;
-    const run = (work: number) => check(text, new ProjectLimits(1, text.length, count, 0, 0, work, 0xffff_ffff));
+    const run = (work: number) => check(text, new ProjectLimits(1, text.length, count, 0, 0, work, 0xffff_ffff, evaluation));
     assert.equal(run(total).kind(), Accepted);
     const sites = new Set<string>();
     for (let work = 0; work < total; work++) {

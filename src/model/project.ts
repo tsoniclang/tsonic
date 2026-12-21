@@ -30,6 +30,26 @@ export class ModuleKey implements ImplicitlyCopyable {
     }
 }
 
+export class EvaluationLimits implements ImplicitlyCopyable {
+    readonly #steps: uint32;
+    readonly #frames: uint32;
+    readonly #bytes: uint32;
+
+    constructor(steps: uint32, frames: uint32, bytes: uint32) {
+        this.#steps = steps;
+        this.#frames = frames;
+        this.#bytes = bytes;
+    }
+
+    static present(value: EvaluationLimits): boolean {
+        return typeof value === "object" && value !== null && #steps in value;
+    }
+
+    steps(): uint32 { return this.#steps; }
+    frames(): uint32 { return this.#frames; }
+    bytes(): uint32 { return this.#bytes; }
+}
+
 export class ProjectLimits implements ImplicitlyCopyable {
     readonly #modules: uint32;
     readonly #bytes: uint32;
@@ -38,8 +58,10 @@ export class ProjectLimits implements ImplicitlyCopyable {
     readonly #depth: uint32;
     readonly #work: uint32;
     readonly #instances: uint32;
+    readonly #evaluation: EvaluationLimits;
 
-    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32, instances: uint32) {
+    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32,
+        instances: uint32, evaluation: EvaluationLimits) {
         this.#modules = modules;
         this.#bytes = bytes;
         this.#nodes = nodes;
@@ -47,6 +69,7 @@ export class ProjectLimits implements ImplicitlyCopyable {
         this.#depth = depth;
         this.#work = work;
         this.#instances = instances;
+        this.#evaluation = evaluation;
     }
 
     static present(value: ProjectLimits): boolean {
@@ -76,6 +99,8 @@ export class ProjectLimits implements ImplicitlyCopyable {
     instances(): uint32 {
         return this.#instances;
     }
+
+    evaluation(): EvaluationLimits { return this.#evaluation; }
 
     work(): uint32 {
         return this.#work;

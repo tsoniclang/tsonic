@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good } from "../fixtures/consumer.ts";
+import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 test("an uncalled generic function has a checked body, symbolic slots and no concrete entry", () => {
     const text = "type T = string; type Callback<V> = (value:V)=>void; " +
@@ -109,7 +109,7 @@ test("comparison charges only input renaming, before traversing each nested inpu
     const source = checked.source(checked.root().module()).value();
     const nodes = source.nodes().count();
     const cost = 4 * nodes + 1 + 4;
-    const run = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 1, work, 0xffff_ffff));
+    const run = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 1, work, 0xffff_ffff, evaluation));
     assert.equal(run(cost).kind(), Accepted);
     const site = text.indexOf("f<U>");
     for (let work = 0; work < cost; work++) {

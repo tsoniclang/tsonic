@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Invalid, Limited, Rejected, ModuleKey, ProjectRoot, SourceInput, SourceProject,
     ProjectLimits, checkSource, type InputCode, type Outcome } from "@tsonic/host";
-import { check, generous, good, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 function problem(outcome: Outcome, code: InputCode, field: string) {
     assert.equal(outcome.kind(), Invalid);
@@ -94,7 +94,7 @@ test("rechecking mutated buffers and inventory does not rewrite a previous sourc
 
 test("outcomes do not expose partial programs or other failure channels", () => {
     const outcomes = [check(good), check(""), checkSource(new SourceProject(ProjectRoot.application(root()), [], [], generous)),
-        check(good, new ProjectLimits(0, 0, 0, 0, 128, 0xffff_ffff, 0xffff_ffff))];
+        check(good, new ProjectLimits(0, 0, 0, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation))];
     assert.deepEqual(outcomes.map(result => result.kind()), [Accepted, Rejected, Invalid, Limited]);
     for (const result of outcomes) {
         if (result.kind() !== Accepted) assert.throws(() => result.program(), /Expected left arm/);

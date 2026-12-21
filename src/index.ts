@@ -1,6 +1,6 @@
 export { checkSource } from "./check/session.js";
 export { Accepted, Rejected, Invalid, Limited } from "./checked/outcome.js";
-export { ModuleKey, ProjectLimits } from "./model/project.js";
+export { EvaluationLimits, ModuleKey, ProjectLimits } from "./model/project.js";
 export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./project/input-data.js";
 
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";

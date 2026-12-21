@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected, type CheckedProgram, type NodeRef } from "@tsonic/host";
-import { check, good } from "../fixtures/consumer.ts";
+import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function use(program: CheckedProgram, node: NodeRef) {
     const context = program.contexts(node).value();
@@ -114,7 +114,7 @@ test("invalid generic declarations and applications report the original operatio
 
 test("an environment hit pays the key and lookup, not another traversal; every lower ceiling refuses", () => {
     const text = "type Wrap<T> = (x:T)=>T;type A = Wrap<boolean>;type B = Wrap<boolean>;" + good;
-    const input = (work: number) => check(text, new ProjectLimits(1, text.length, 25, 0, 1, work, 0xffff_ffff));
+    const input = (work: number) => check(text, new ProjectLimits(1, text.length, 25, 0, 1, work, 0xffff_ffff, evaluation));
     const program = input(111).program();
     assert.equal(program.source(program.root().module()).value().nodes().count(), 25);
     const operations = ["binding", "headers", "dependency", "substitution", "bodies", "selection", "publication"];
@@ -138,7 +138,7 @@ test("deeply nested applications use the explicit type stack on both descent and
     const depth = 8192;
     const text = "type Id<T> = T;type Apply<T> = " + "Id<".repeat(depth) + "T" + ">".repeat(depth)
         + ";type Output = Apply<string>;" + good;
-    const limits = (level: number) => new ProjectLimits(1, text.length, 0xffffffff, 0, level, 0xffffffff, 0xffff_ffff);
+    const limits = (level: number) => new ProjectLimits(1, text.length, 0xffffffff, 0, level, 0xffffffff, 0xffff_ffff, evaluation);
     assert.equal(check(text, limits(depth)).kind(), Accepted);
     const issue = check(text, limits(depth - 1)).limit();
     assert.equal(issue.dimension(), "depth");

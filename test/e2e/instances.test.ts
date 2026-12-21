@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, type NodeRef } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 const choices = `class Example<T>{
     matches(value:T):boolean{return is<string>(value);}
@@ -140,7 +140,7 @@ test("a static call is not a demand on a generic class receiver", () => {
 
 test("instance and work ceilings deny the first unpaid concrete request, never an existing recursive reference", () => {
     const run = (text: string, count: number, work = 100_000) =>
-        check(text, new ProjectLimits(1, text.length, 2000, 10, 100, work, count));
+        check(text, new ProjectLimits(1, text.length, 2000, 10, 100, work, count, evaluation));
     assert.equal(run(choices, 4).kind(), Accepted);
     const first = run(choices, 3);
     assert.equal(first.kind(), Limited);

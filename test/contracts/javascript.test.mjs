@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSource, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, EvaluationLimits, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const root = new ModuleKey("package", "entry");
-const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff, 0xffff_ffff);
+const evaluation = new EvaluationLimits(100, 10, 2000);
+const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
 const project = (inputs) => new SourceProject(ProjectRoot.application(root), inputs, [], limits);
 const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
 
@@ -27,11 +28,22 @@ test("untyped projects cannot pass a structural imitation or silently coerce lim
     invalid(new SourceProject(ProjectRoot.application(root), [], [], {}), "IN01", "limits");
     for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
         for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth", "work", "instances"].entries()) {
-            const caps = [1, 31, 5, 0, 128, 21, 1];
+            const caps = [1, 31, 5, 0, 128, 21, 1, evaluation];
             caps[index] = amount;
             invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(...caps)), "IN02", field);
         }
+        for (const [index, field] of ["evaluationSteps", "evaluationFrames", "evaluationBytes"].entries()) {
+            const caps = [100, 10, 2000];
+            caps[index] = amount;
+            const supplied = new ProjectLimits(1, 31, 5, 0, 128, 21, 1, new EvaluationLimits(...caps));
+            invalid(new SourceProject(ProjectRoot.application(root), [], [], supplied), "IN02", field);
+        }
     }
+    for (const caps of [null, {}, undefined, { ...evaluation }]) {
+        const supplied = new ProjectLimits(1, 31, 5, 0, 128, 21, 1, caps);
+        invalid(new SourceProject(ProjectRoot.application(root), [], [], supplied), "IN01", "evaluation");
+    }
+    invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128, 21, 1)), "IN01", "evaluation");
     invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
     invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
     invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128, 21)), "IN02", "instances");
@@ -74,7 +86,7 @@ test("mapping admission rejects the retired constructor, wrong rows and forged d
     }
     const list = [mapping, mapping];
     Object.defineProperty(list, 0, { get() { assert.fail("read a refused mapping"); } });
-    const outcome = checkSource(new SourceProject(selection, [], list, new ProjectLimits(1, 0, 0, 0, 1, 1, 0xffff_ffff)));
+    const outcome = checkSource(new SourceProject(selection, [], list, new ProjectLimits(1, 0, 0, 0, 1, 1, 0xffff_ffff, evaluation)));
     assert.equal(outcome.kind(), Limited);
     assert.equal(outcome.limit().dimension(), "work");
     assert.equal(outcome.limit().site().operation(), "inventory");
@@ -82,7 +94,7 @@ test("mapping admission rejects the retired constructor, wrong rows and forged d
 
 test("prelude choice is Boolean and clients cannot forge or cross program-owned scalar declarations", () => {
     const input = file(new TextEncoder().encode("function id(x:uint32):uint32 {return x;} export function main():void {}"));
-    const caps = new ProjectLimits(1, 200, 100, 2, 10, 1000, 0xffff_ffff);
+    const caps = new ProjectLimits(1, 200, 100, 2, 10, 1000, 0xffff_ffff, evaluation);
     for (const flag of [0, 1, "", "false", null, {}]) {
         invalid(new SourceProject(ProjectRoot.application(root), [input], [], caps, flag), "IN01", "prelude");
     }

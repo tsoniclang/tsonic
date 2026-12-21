@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { evaluation } from "../fixtures/consumer.ts";
 import { test } from "node:test";
 import { EntryId, ModuleId, NodeId, TypeId } from "../../dist/model/ids.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
@@ -37,7 +38,7 @@ test("module lookup uses two scalar strings in UTF-16 order, not display names",
     assert.equal(unit.text().matches(0, 2, "ok"), true);
     assert.equal(unit.logicalPath(), "a.ts");
     assert.equal(unit.diagnosticPath(), "p/a.ts");
-    const limits = new ProjectLimits(1, 2, 3, 0, 128, 0xffff_ffff, 0xffff_ffff);
+    const limits = new ProjectLimits(1, 2, 3, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
     assert.equal(ProjectLimits.present(limits), true);
     assert.deepEqual([limits.modules(), limits.bytes(), limits.nodes(), limits.diagnostics(), limits.depth(), limits.work(), limits.instances()],
         [1, 2, 3, 0, 128, 0xffff_ffff, 0xffff_ffff]);

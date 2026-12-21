@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, type CoreRef, Invalid, ModuleKey, ModuleMapping,
     type NodeRef, type NumericKind, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 const domains: [string, NumericKind][] = [
     ["int8", "Int8"], ["uint8", "UInt8"], ["int16", "Int16"], ["uint16", "UInt16"],
@@ -202,7 +202,7 @@ test("prelude shadowing is per namespace and an imported type cannot be silently
 test("the canonical path consumes ordinary resolution and conversion work even with the prelude off", () => {
     const text = 'import { int32 as I } from "tsonic/core"; function pass(value:I):I { return I(value); }' + good;
     const run = (work: number) => checkSource(new SourceProject(ProjectRoot.application(root()), [source(text)], [],
-        new ProjectLimits(1, text.length, 100, 0, 4, work, 0xffff_ffff), false));
+        new ProjectLimits(1, text.length, 100, 0, 4, work, 0xffff_ffff, evaluation), false));
     const program = run(1000).program();
     const nodes = program.source(program.root().module()).value().nodes().count();
     const exact = nodes * 4 + 3;

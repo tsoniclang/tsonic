@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const example = "class Box<T>{} type Wrap<T>=Box<T>; " +
     "function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}" + good;
@@ -77,7 +77,7 @@ test("committed type lists obey the actual depth and node boundary with no specu
         let accepted = false;
         for (let limit = 0; limit < 100; limit++) {
             const result = check(example, new ProjectLimits(1, 1000, dimension === "nodes" ? limit : 100, 0,
-                dimension === "depth" ? limit : 100, 10000, 0xffff_ffff));
+                dimension === "depth" ? limit : 100, 10000, 0xffff_ffff, evaluation));
             if (result.kind() === Accepted) {
                 accepted = true;
                 break;
@@ -97,7 +97,7 @@ test("lookahead does not publish a diagnostic or line from a discarded type pars
     assert.equal(result.diagnostics().count(), 1);
     const issue = result.diagnostics().at(0);
     assert.deepEqual([issue.code(), issue.line(), issue.column()], ["BIND04", 2, 0]);
-    const broken = check(head + "1_ ;}" + good, new ProjectLimits(1, 1000, 100, 1, 100, 10000, 0xffff_ffff));
+    const broken = check(head + "1_ ;}" + good, new ProjectLimits(1, 1000, 100, 1, 100, 10000, 0xffff_ffff, evaluation));
     assert.equal(broken.kind(), Rejected);
     assert.equal(broken.diagnostics().count(), 1);
     assert.equal(broken.diagnostics().at(0).code(), "SYN08");

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { evaluation } from "./consumer.ts";
 import { ModuleId } from "../../dist/model/ids.js";
 import { Counter } from "../../dist/model/limits.js";
 import { Reports } from "../../dist/model/issues.js";
@@ -14,7 +15,7 @@ export function unitOf(text: string, position = 0): UnitSource {
 }
 
 export function reportsFor(unit: UnitSource, nodes = 0xffff_ffff, diagnostics = 0xffff_ffff): Reports {
-    return new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff, 0xffff_ffff),
+    return new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation),
         new Counter("work", 0xffff_ffff));
 }
 

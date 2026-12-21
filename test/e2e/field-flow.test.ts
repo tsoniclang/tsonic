@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 const cell = `class Cell {
     value:int32|null;
@@ -160,7 +160,7 @@ test("stopping before a projected grant, prefix kill or join cannot publish a st
     const text = prefix + inspect.replace("reset(pair.right.value);", "pair.right.reset();pair.left.reset();if(pair.left.value===null)return 0;") + good;
     const sites = new Set<string>();
     for (let work = 0; work < 3000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 1000, 10, 100, work, 20));
+        const outcome = check(text, new ProjectLimits(1, text.length, 1000, 10, 100, work, 20, evaluation));
         if (outcome.kind() === Accepted) {
             assert.equal(sites.has("access:" + text.indexOf("(pair.left.value)", text.indexOf("increment(("))), true);
             assert.equal(sites.has("flow:" + text.indexOf("pair.left.reset()")), true);

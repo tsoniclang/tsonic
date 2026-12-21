@@ -18,8 +18,8 @@ can refer to its site but cannot emit it again.
 
 | Input code | Producer and primary data |
 | --- | --- |
-| IN01 | Invalid envelope, root shape or root key: field |
-| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics, depth, work, instances order |
+| IN01 | Invalid envelope, evaluation envelope, root shape or root key: field |
+| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics, depth, work, instances, evaluationSteps, evaluationFrames, evaluationBytes order |
 | IN03 | Missing row, malformed key/path or invalid byte view: inventory field |
 | IN04 | Duplicate module: repeated key |
 | IN05 | Malformed UTF-8: module key and diagnostic path |
@@ -102,14 +102,19 @@ a completed issue. Never build a second account from raw project fields.
 Each debit returns a boolean. A refused debit records **once** the
 dimension, admitted count before the request, requested increment,
 ceiling and cause site. The cause is the actual input activity (inventory
-or module key) or current module, operation and span. That is the complete
-request chain here; do not allocate a synthetic call stack. Check supplied
+or module key) or current module, operation and span. During evaluation
+`site.request()` points to the inducing constant read or original request,
+then to the preceding read, ending at null. Do not invent calls for syntax
+nesting. Check supplied
 widths first. A view wider than UInt32 cannot be truncated to create a
 request: report byte capacity with the original external width, before
 converting it to a row length. Preserve it at the input binding.
 
 | Dimension | Before what | Cost and site |
 | --- | --- | --- |
+| evaluationSteps | Admitting an executed evaluator operation | 1 per executed node; no re-execution on a cache hit |
+| evaluationFrames | Pushing an evaluator frame | Active frames before push, request 1 |
+| evaluationBytes | Allocating evaluation storage | Cumulative logical bytes; see below |
 | instances | Registering a concrete checked body | One per distinct key, not per call; open templates do not execute |
 | modules | First descriptor lookup or proportional work buffer | Supplied count once, inventory |
 | bytes | Decoder or text allocation for each admitted descriptor | Exact byte count including BOM/trivia, canonical key order |
@@ -128,11 +133,31 @@ Use `fits(used, request, ceiling)`, then increment. Zero cost fits an exact
 end. Never admit a prefix of the four-node group. The single pending token,
 four local spans and an uncommitted declaration need no proportional row
 storage. Input indices are bounded by modules, line starts by admitted
-text, distinct names and semantic rows by admitted syntax. Code-specific
-related sites are fixed in number. Diagnostic ordering uses at most a
+text, distinct names and semantic rows by admitted syntax. Charge
+variable dependency trails as work before retaining them. Diagnostic ordering uses at most a
 bounded index per retained issue. No charges per lookahead, repeated reader
-calls or per platform reallocation. P01 has no recursive grammar or static
-execution; their separate limits belong to the first owner needing them.
+calls or per platform reallocation.
+
+### Scalar evaluation
+
+Use the project account even when gathering facts for ordinary checking.
+Charge one semantic work unit per lookup or input edge, including a cache
+hit. A new operation then checks step, active frame depth and frame storage,
+in that order. Eligibility inspection without execution needs the frame
+and storage but no executed step. Never ask for a truth value on a known
+unreachable edge just to derive control flow. Static checking of that
+syntax, including independently required index or shift facts, still applies.
+
+Meter logical storage, not object sizes in the platform process. A scalar
+slot is 16 bytes for its form, domain and two payload words. Strings refer to
+already admitted source text. A scalar frame costs 64 bytes: a 16-byte
+cursor and two operand slots plus result. Charge 128 bytes of temporary
+arithmetic workspace (eight slots) before a numeric operation or conversion
+after its inputs succeed. Charge 16 for a materialized scalar even if its
+initializer was already evaluated by another constant. Popping releases
+active depth only. Thus `const sum=1+2;` needs 3 steps, 2 simultaneous
+frames and 336 bytes: three frames, one scratch reservation and one result.
+With 319 bytes the request for 128 at 192 fails before the addition.
 
 ## Control flow
 

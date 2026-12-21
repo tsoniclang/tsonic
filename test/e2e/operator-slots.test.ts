@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const row = `class Row {
     left:int32;
@@ -161,7 +161,7 @@ test("every work cut withholds the operator use, including each competing candid
     const sites: string[] = [];
     let accepted = false;
     for (let work = 0; work < 1500; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff));
+        const outcome = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff, evaluation));
         if (outcome.kind() === Accepted) {
             accepted = true;
             break;

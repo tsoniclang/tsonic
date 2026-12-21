@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const pair = "class Pair<A,B>{} ";
 const first = "Pair<int32,string>";
@@ -130,7 +130,7 @@ test("shared nested patterns traverse unique type pairs, not expanded alias tree
     }
     const sourceText = declarations.join("") +
         "function valid(x:Chain35<int32>):boolean{return is<Chain35<_>>(x);}" + good;
-    const outcome = check(sourceText, new ProjectLimits(1, sourceText.length, 2000, 10, 100, 50000, 0xffff_ffff));
+    const outcome = check(sourceText, new ProjectLimits(1, sourceText.length, 2000, 10, 100, 50000, 0xffff_ffff, evaluation));
     assert.equal(outcome.kind(), Accepted);
 });
 
@@ -139,7 +139,7 @@ test("all work prefixes through a wildcard alias and overlapping patterns withho
         "return is<Wrap<_>|Pair<_,int32>>(value);}" + good;
     const steps = new Set<string>();
     for (let work = 0; work <= 3000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff));
+        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff, evaluation));
         if (outcome.kind() === Accepted) {
             for (const step of ["relation", "substitution", "publication"]) assert.equal(steps.has(step), true, step);
             return;

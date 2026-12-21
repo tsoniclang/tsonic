@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 function accepted(text: string) {
     const result = check(text + good);
@@ -233,7 +233,7 @@ test("module constants participate in the same static shift rule as immutable lo
 
 test("the declaration context never spends an instance and constant evaluation observes exact work and diagnostic cuts", () => {
     const run = (text: string, work: number, diagnostics: number) => check(text,
-        new ProjectLimits(1, text.length, 100, diagnostics, 100, work, 1));
+        new ProjectLimits(1, text.length, 100, diagnostics, 100, work, 1, evaluation));
     for (const [text, expected] of [
         ["const answer=more+1; const more=41;" + good, Accepted],
         ["const x:boolean=y;const y:boolean=x;" + good, Rejected],

@@ -4,7 +4,7 @@ import type { ByteWidth } from "../platform/input.js";
 import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | Dimension
+type InvalidField = "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
     | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
 export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08";
 
@@ -21,7 +21,7 @@ export class InputIssue {
         this.#path = path;
     }
 
-    static envelope(field: "prelude" | "project" | "root" | "inputs" | "limits"): InputIssue {
+    static envelope(field: "prelude" | "project" | "root" | "inputs" | "limits" | "evaluation"): InputIssue {
         return new InputIssue("IN01", field, null, null);
     }
 

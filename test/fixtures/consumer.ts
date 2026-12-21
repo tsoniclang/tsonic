@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { checkSource, type CheckedProgram, ModuleKey, type NodeRef, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, type CheckedProgram, EvaluationLimits, ModuleKey, type NodeRef, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 export const good = "export function main(): void {}";
 export const two = "function helper(): void {}\n" + good;
 export const wrongResult = "export function main(): boolean {}";
-export const generous = new ProjectLimits(0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffff_ffff, 0xffff_ffff);
+export const evaluation = new EvaluationLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff);
+export const generous = new ProjectLimits(0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffff_ffff, 0xffff_ffff, evaluation);
 
 export function root(): ModuleKey {
     return new ModuleKey("app", "entry");

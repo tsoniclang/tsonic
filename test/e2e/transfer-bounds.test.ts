@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 function reject(text: string, code: string) {
     const result = check(text + good);
@@ -105,7 +105,7 @@ test("no cut through constrained applications can publish a partially validated 
     const text = declarations + "type With<T extends Copyable>=Box<T>;type Valid=With<Pixel|Image>;" + good;
     let conformance = false;
     for (let work = 0; work <= 4000; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 400, 10, 150, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 400, 10, 150, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             assert.equal(conformance, true);
             return;

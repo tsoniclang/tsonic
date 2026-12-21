@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 function reject(text: string, code: string) {
     const outcome = check(text + good);
@@ -127,7 +127,7 @@ test("every interface fan-out and substitution cut stops before publishing an in
     const owners = new Set<string>();
     let accepted = false;
     for (let work = 0; work < 800; work += 1) {
-        const result = check(input, new ProjectLimits(1, input.length, 100, 5, 50, work, 0xffff_ffff));
+        const result = check(input, new ProjectLimits(1, input.length, 100, 5, 50, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

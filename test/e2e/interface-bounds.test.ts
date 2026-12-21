@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const example = `interface Drawable {draw():int32;}
 interface Resizable {resize(this:mut<this>,size:uint32):void;}
@@ -158,7 +158,7 @@ test("every restricted step through a bound claim, method selection and grant wi
     const text = example + families + "type Yep=A<Good<string>>;" + good;
     const steps = new Set<string>();
     for (let work = 0; work <= 5000; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 600, 10, 150, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 600, 10, 150, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             for (const step of ["conformance", "substitution", "candidate", "access", "publication"]) {
                 assert.equal(steps.has(step), true, step);

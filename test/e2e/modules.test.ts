@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, type DeclarationRef, Invalid, Limited, ModuleKey, ModuleMapping,
     ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject, type SourceUnit } from "@tsonic/host";
-import { generous, good } from "../fixtures/consumer.ts";
+import { evaluation, generous, good } from "../fixtures/consumer.ts";
 
 const encoder = new TextEncoder();
 const entry = new ModuleKey("app", "index");
@@ -189,7 +189,7 @@ test("all work and node denial prefixes report the actual owner and never publis
     const rows = [unit(entry, 'import { Flag } from "types"; export function yes(): Flag { return true; } ' + good),
         unit(point, "export type Flag = boolean;")];
     const mappings = [new ModuleMapping("app", "types", point)];
-    const run = (nodes: number, work: number) => build(rows, mappings, new ProjectLimits(2, 1000, nodes, 1, 16, work, 0xffff_ffff));
+    const run = (nodes: number, work: number) => build(rows, mappings, new ProjectLimits(2, 1000, nodes, 1, 16, work, 0xffff_ffff, evaluation));
     const program = run(100, 1000).program();
     const total = program.source(program.modules().at(0)).value().nodes().count()
         + program.source(program.modules().at(1)).value().nodes().count();

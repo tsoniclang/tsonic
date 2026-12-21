@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const change = "function advance(value:mut<int32>):void{value+=1;}";
 const pixel = `class Pixel{
@@ -159,7 +159,7 @@ test("every access work cut withholds publication and names the original operand
     const sites = new Set<number>();
     let accepted = false;
     for (let work = 0; work < 1000; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

@@ -2,6 +2,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { NumericFault } from "../model/operators.js";
+import { ChargeSite } from "../model/limits.js";
 import type { Span } from "../model/span.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -47,7 +48,17 @@ function decision(builder: BodyBuilder, node: NodeId): Action {
     return action;
 }
 
+const scalarBytes: uint32 = 16;
+const frameBytes: uint32 = 16 + 3 * scalarBytes;
+const scratchBytes: uint32 = 8 * scalarBytes;
+
+function at(syntax: Syntax, node: NodeId, request: ChargeSite | null): ChargeSite {
+    const span = syntax.span(node);
+    return new ChargeSite(span.key(), span, "constant", request);
+}
+
 class Frame {
+    readonly site: ChargeSite;
     readonly node: NodeId;
     readonly action: Action;
     readonly enabled: boolean;
@@ -55,11 +66,17 @@ class Frame {
     first: Fact | null = null;
     last: Fact | null = null;
 
-    constructor(node: NodeId, action: Action, enabled: boolean) {
+    constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite) {
+        this.site = site;
         this.node = node;
         this.action = action;
         this.enabled = enabled;
         this.next = action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "CheckOverflow" ? 1 : 0;
+    }
+
+    request(): ChargeSite | null {
+        return this.action.kind === "ConstantRead" || this.action.kind === "LocalRead" || this.action.kind === "LocalCopy"
+            ? this.site : this.site.request();
     }
 
     input(syntax: Syntax, builder: BodyBuilder, required: boolean): NodeId | null {
@@ -218,19 +235,20 @@ export class ScalarFacts {
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
-        reports: mut<Reports>, request: NodeId | null): Fact | null {
+        reports: mut<Reports>, request: NodeId | null, site: ChargeSite): Fact | null {
         const stack = new List<Frame>();
-        if (!reports.admitWork("constant", 1, syntax.span(root))) return null;
         const initial = decision(builder, root);
         if (request !== null) this.index.insert(root.index(), requester, request.index());
         if (!eligible(syntax, types, initial)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
-        stack.append(new Frame(root, initial, true));
+        if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
+        stack.append(new Frame(root, initial, true, site));
         while (stack.count() !== 0) {
             const frame = stack.at(stack.count() - 1);
             const child = frame.input(syntax, builder, request !== null);
             if (child !== null) {
-                if (!reports.admitWork("constant", 1, syntax.span(child))) return null;
+                const input = at(syntax, child, frame.request());
+                if (!reports.admitOperation(input)) return null;
                 const enabled = frame.executeNext();
                 frame.next += 1;
                 if (request !== null && !enabled) continue;
@@ -252,9 +270,12 @@ export class ScalarFacts {
                 if (!eligible(syntax, types, action)) {
                     return request === null ? this.dynamic(stack) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
-                stack.append(new Frame(child, action, enabled));
+                if (!reports.admitEvaluation(input, stack.count(), enabled, frameBytes)) return null;
+                stack.append(new Frame(child, action, enabled, input));
                 continue;
             }
+            if (frame.enabled && (frame.action.kind === "Convert" || frame.action.kind === "Arithmetic")
+                && frame.first !== "Fault" && frame.last !== "Fault" && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
             let value = frame.complete(syntax, builder, types, this.codec);
             if (value === "ShiftRange" || value === "Overflow" || value === "ZeroDivisor" || value === "ConversionRange") {
                 if (request !== null) {
@@ -284,19 +305,25 @@ export class ScalarFacts {
     require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, definition: NodeId,
         reports: mut<Reports>): Scalar | null {
         const node = syntax.constantValue(definition);
+        const request = syntax.definitionName(definition);
+        const site = at(syntax, node, at(syntax, request, null));
+        if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior === null && this.index.lookup(node.index(), requester) !== null) return null;
-        const value = prior === null ? this.read(syntax, builder, types, node, reports, syntax.definitionName(definition))
+        const value = prior === null ? this.read(syntax, builder, types, node, reports, request, site)
             : this.values.at(prior);
         if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
+        if (value === null || !reports.admitEvaluationBytes(site, scalarBytes)) return null;
         return value;
     }
 
     query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
         reports: mut<Reports>): Fact | null {
+        const site = at(syntax, node, null);
+        if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior !== null) return this.values.at(prior);
-        const value = this.read(syntax, builder, types, node, reports, null);
+        const value = this.read(syntax, builder, types, node, reports, null, site);
         if (value === null) {
             if (!reports.stopped()) throw new Error("Unresolved constant");
             return null;

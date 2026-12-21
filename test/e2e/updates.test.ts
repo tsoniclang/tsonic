@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 const types = `class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }
 class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }`;
@@ -113,7 +113,7 @@ test("shared constant dependencies are linear across uses, with untaken eligibil
     const inspect = (leaf: string, work: number) => {
         const text = "export function main():void{let n:uint8=0;" + declarations.replace("uint32=0", "uint32=" + leaf)
             + "n<<=false?" + name + ":0;" + ("n<<=" + name + ";").repeat(50) + "}";
-        return check(text, new ProjectLimits(1, text.length, 10000, 2, 50, work, 0xffff_ffff));
+        return check(text, new ProjectLimits(1, text.length, 10000, 2, 50, work, 0xffff_ffff, evaluation));
     };
     assert.equal(inspect("0", 60000).kind(), Accepted);
     assert.equal(inspect("1/0", 60000).kind(), Accepted);
@@ -127,7 +127,7 @@ test("work refusal names each crossed constant edge and a repeated count reuses 
     const positions: number[] = [];
     let accepted = false;
     for (let work = 0; work <= 500; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

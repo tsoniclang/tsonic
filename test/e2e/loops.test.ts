@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected, type NodeRef } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 function refuse(text: string, code: string) {
     const outcome = check(text + good);
@@ -131,7 +131,7 @@ test("back edges invalidate earlier narrow reads and release only the final stab
     assert.equal(check(prefix + "while(x!==null){const y:int32=x;x=null;}return 1;}" + good).kind(), Accepted);
     assert.equal(check("function run(x:mut<int32|null>):int32{while(x===null)x=1;return x;}" + good).kind(), Accepted);
     const text = prefix + "while(flag){if(x===null)break;const old=x;x=null;}return 1;}";
-    const program = check(text + good, new ProjectLimits(1, 2000, 2000, 0, 100, 10000, 2)).program();
+    const program = check(text + good, new ProjectLimits(1, 2000, 2000, 0, 100, 10000, 2, evaluation)).program();
     const { item, child, use } = observe(program);
     const entry = program.entry(use(item(0)).entry()).value();
     const body = use(child(entry.body(), 2)).loopBody();
@@ -151,7 +151,7 @@ test("a repeated local uses its final inferred storage, payload grant and only i
                 input=null;
             }
         }`;
-    const program = check(text + good, new ProjectLimits(1, 2000, 2000, 0, 100, 50000, 4)).program();
+    const program = check(text + good, new ProjectLimits(1, 2000, 2000, 0, 100, 50000, 4, evaluation)).program();
     const { item, child, use } = observe(program);
     const run = program.entry(use(item(2)).entry()).value();
     const body = use(child(run.body(), 1)).loopBody();
@@ -231,7 +231,7 @@ test("budget cuts never publish a partial round or convert a dependency cycle to
         let complete = false;
         const sites = new Set<string>();
         for (let work = 0; work < 4000; work += 1) {
-            const outcome = check(text, new ProjectLimits(1, text.length, 500, 2, 60, work, 6));
+            const outcome = check(text, new ProjectLimits(1, text.length, 500, 2, 60, work, 6, evaluation));
             if (outcome.kind() === expected) {
                 if (expected === Rejected) assert.equal(outcome.diagnostics().at(0).code(), "LOOP02");
                 complete = true;
@@ -247,7 +247,7 @@ test("budget cuts never publish a partial round or convert a dependency cycle to
         assert.equal(sites.has(left), true);
         assert.equal(sites.has(right), true);
     }
-    const error = check(cycle(left + ";" + right) + good, new ProjectLimits(1, 5000, 500, 1, 60, 100000, 6));
+    const error = check(cycle(left + ";" + right) + good, new ProjectLimits(1, 5000, 500, 1, 60, 100000, 6, evaluation));
     assert.equal(error.kind(), Limited);
     assert.equal(error.limit().site().operation(), "LOOP02");
     assert.throws(() => error.diagnostics());

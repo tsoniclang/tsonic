@@ -2,7 +2,7 @@ import { InputIssue, type Problems } from "../model/admission.js";
 import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { orderedPositions } from "../model/order.js";
-import { ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
+import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
 import { List } from "../platform/list.js";
@@ -105,6 +105,11 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit("depth"));
     if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit("work"));
     if (!isUint32(limits.instances())) return problems.invalid(InputIssue.limit("instances"));
+    const evaluation = limits.evaluation();
+    if (!EvaluationLimits.present(evaluation)) return problems.invalid(InputIssue.envelope("evaluation"));
+    if (!isUint32(evaluation.steps())) return problems.invalid(InputIssue.limit("evaluationSteps"));
+    if (!isUint32(evaluation.frames())) return problems.invalid(InputIssue.limit("evaluationFrames"));
+    if (!isUint32(evaluation.bytes())) return problems.invalid(InputIssue.limit("evaluationBytes"));
     const count = inputCount(inputs);
     if (!problems.admitModules(limits, count)) return null;
     if (size > 1) {

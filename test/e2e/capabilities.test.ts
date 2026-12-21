@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const point = "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}";
 
@@ -139,7 +139,7 @@ test("each refusal before copying a closed union remains a resource outcome, not
     let passed = false;
     const sites = new Set<number>();
     for (let work = 0; work < 900; work += 1) {
-        const result = check(input, new ProjectLimits(1, input.length, 150, 5, 50, work, 0xffff_ffff));
+        const result = check(input, new ProjectLimits(1, input.length, 150, 5, 50, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) {
             passed = true;
             break;
@@ -180,7 +180,7 @@ test("recursive stored claims cannot justify one another, and invalid declaratio
         text = "class Wrap" + index + " implements ImplicitlyCopyable{left:" + prev + "|null;right:" + prev +
             "|null;constructor(){this.left=null;this.right=null;}}" + text;
     }
-    const limits = new ProjectLimits(1, text.length + good.length, 30000, 10, 50, 100000, 0xffff_ffff);
+    const limits = new ProjectLimits(1, text.length + good.length, 30000, 10, 50, 100000, 0xffff_ffff, evaluation);
     assert.equal(check(text + good, limits).kind(), Accepted);
     refusal(text.replace("Leaf implements ImplicitlyCopyable", "Leaf implements Copyable") + good, "CAP03");
 });

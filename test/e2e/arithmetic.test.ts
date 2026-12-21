@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, type CheckedUse, Limited, type NodeRef, type NumericOperator, ProjectLimits, Rejected } from "@tsonic/host";
-import { check, good } from "../fixtures/consumer.ts";
+import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function inspect(input: string, position = 0) {
     const result = check(input + good);
@@ -195,7 +195,7 @@ test("all count-work cuts stop publication and nested static requests share thei
     const text = shift("1 + 2") + good;
     const times: number[] = [];
     for (let work = 0; work < 300; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 200, 1, 20, work, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 200, 1, 20, work, 0xffff_ffff, evaluation));
         if (result.kind() === Accepted) break;
         assert.equal(result.kind(), Limited);
         const site = result.limit().site();
@@ -205,6 +205,6 @@ test("all count-work cuts stop publication and nested static requests share thei
     assert.deepEqual(times, [text.indexOf("1 +"), text.indexOf("1 +"), text.indexOf("2;")]);
     const depth = 1500;
     const deep = shift("0 << (".repeat(depth) + "1" + ")".repeat(depth)) + good;
-    const limit = new ProjectLimits(1, deep.length, depth * 4, 0, depth * 3, depth * 30, 0xffff_ffff);
+    const limit = new ProjectLimits(1, deep.length, depth * 4, 0, depth * 3, depth * 30, 0xffff_ffff, evaluation);
     assert.equal(check(deep, limit).kind(), Accepted);
 });

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { evaluation } from "../fixtures/consumer.ts";
 import { admit } from "../../dist/project/input.js";
 import { Problems } from "../../dist/model/admission.js";
 import { ModuleKey, ProjectLimits } from "../../dist/model/project.js";
@@ -8,7 +9,7 @@ import { ModuleId } from "../../dist/model/ids.js";
 const encoder = new TextEncoder();
 const moduleKey = (packageInstance: string, module: string): ModuleKey => new ModuleKey(packageInstance, module);
 const input = (key: ModuleKey, logicalPath: string, value: string | Uint8Array): SourceInput => new SourceInput(key, logicalPath, logicalPath, typeof value === "string" ? encoder.encode(value) : value);
-const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(ProjectRoot.application(root), inputs, [], new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff, 0xffff_ffff));
+const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(ProjectRoot.application(root), inputs, [], new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation));
 
 function reject(source: SourceProject, problems: Problems): void {
     assert.equal(admit(source, problems) === null, true);

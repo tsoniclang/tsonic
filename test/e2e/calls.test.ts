@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, Limited, ModuleKey, type NodeRef, ProjectLimits,
     ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good } from "../fixtures/consumer.ts";
+import { evaluation, check, generous, good } from "../fixtures/consumer.ts";
 
 function inspect(program: CheckedProgram, index: number) {
     const entry = program.entry(program.entries().at(index)).value();
@@ -187,7 +187,7 @@ test("nested calls use explicit stacks and debit candidate checks at the authore
     const header = "function same(value:boolean):boolean {return value;}";
     const prefix = header + "export function main():void {";
     const deep = prefix + "same(".repeat(depth) + "true" + ")".repeat(depth) + ";}";
-    const limits = (nodes: number, maxDepth: number, work: number) => new ProjectLimits(1, deep.length, nodes, 0, maxDepth, work, 0xffff_ffff);
+    const limits = (nodes: number, maxDepth: number, work: number) => new ProjectLimits(1, deep.length, nodes, 0, maxDepth, work, 0xffff_ffff, evaluation);
     assert.equal(check(deep, limits(0xffff_ffff, depth, 0xffff_ffff)).kind(), Accepted);
     const stop = check(deep, limits(0xffff_ffff, depth - 1, 0xffff_ffff)).limit();
     assert.equal(stop.dimension(), "depth");

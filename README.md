@@ -124,12 +124,13 @@ Omit the last `prelude` argument for the default vocabulary or pass
 This is not the full language and the frontend does not emit JavaScript.
 
 ```ts
-import { Accepted, checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, EvaluationLimits, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(ProjectRoot.application(key), [file], [], new ProjectLimits(1, 31, 5, 0, 128, 21, 1));
+const limits = new ProjectLimits(1, 31, 5, 0, 128, 21, 1, new EvaluationLimits(0, 0, 0));
+const input = new SourceProject(ProjectRoot.application(key), [file], [], limits);
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();
@@ -138,8 +139,12 @@ if (result.kind() === Accepted) {
 }
 ```
 
-The seven limits cover modules, source bytes, syntax nodes, diagnostics,
+The project bounds modules, source bytes, syntax nodes, diagnostics,
 maximum active nesting depth, cumulative semantic work and distinct executable bodies.
+Its required `EvaluationLimits` bounds executed steps, simultaneous evaluator
+frames and cumulative storage bytes. This empty example evaluates nothing.
+See [resource accounting](spec/current/implementation/P01/DIAGNOSTICS.md)
+for the exact charges.
 For example, `new ModuleMapping("app", "geometry", key)` routes imports
 of `"geometry"` in package instance `app` to the supplied module key. Pass
 the mappings as the third project argument. Each `program.link(node)`

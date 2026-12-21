@@ -178,7 +178,7 @@ const modules: [string, readonly string[]][] = [
     ["types/literals.ts", ["../model/digits.js", "../model/span.js", "../platform/core.js", "../platform/wide.js", "../platform/text.js"]],
     ["platform/ieee.ts", ["./core.js", "./wide.js"]],
     ["evaluate/value.ts", ["../model/core.js", "../types/numbers.js"]],
-    ["evaluate/constants.ts", ["../model/operators.js", "./value.js", "../model/span.js", "../check/contexts.js", "../check/operations.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
+    ["evaluate/constants.ts", ["../model/limits.js", "../model/operators.js", "./value.js", "../model/span.js", "../check/contexts.js", "../check/operations.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
         "../platform/ieee.js", "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js",
         "../types/arithmetic.js", "../types/formation.js", "../types/numbers.js"]],
     ["types/arithmetic.ts", ["../model/core.js", "../model/operators.js", "../platform/core.js", "../platform/ieee.js",
@@ -246,7 +246,7 @@ test("the inventory sees type edges and re-exports, and refuses dynamic loading"
 test("only the checked source contract is exported", async () => {
     const contract = await import("@tsonic/host");
     assert.deepEqual(Object.keys(contract).sort(), [
-        "Accepted", "Invalid", "Limited", "ModuleKey", "ModuleMapping", "ProjectLimits", "ProjectRoot",
+        "Accepted", "EvaluationLimits", "Invalid", "Limited", "ModuleKey", "ModuleMapping", "ProjectLimits", "ProjectRoot",
         "Rejected", "SourceInput", "SourceProject", "checkSource",
     ]);
     for (const specifier of ["@tsonic/host/dist/model/source.js", "@tsonic/host/dist/project/node.js",

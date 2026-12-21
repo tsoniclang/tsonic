@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { evaluation } from "../fixtures/consumer.ts";
 import { ModuleId } from "../../dist/model/ids.js";
 import { Counter } from "../../dist/model/limits.js";
 import { Reports } from "../../dist/model/issues.js";
@@ -25,7 +26,7 @@ function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner
     const unit = makeUnit(text);
     return {
         scanner: new Scanner(unit),
-        reports: new Reports(new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff),
+        reports: new Reports(new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation),
             new Counter("work", 0xffff_ffff)),
     };
 }

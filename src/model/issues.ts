@@ -360,6 +360,9 @@ export class Reports {
     private work: Counter;
     private instances: Counter;
     private readonly depth: uint32;
+    private readonly frames: uint32;
+    private steps: Counter;
+    private allocated: Counter;
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
     private flowDepth: uint32 = 0;
@@ -391,10 +394,15 @@ export class Reports {
         this.work = work;
         this.instances = new Counter("instances", limits.instances());
         this.depth = limits.depth();
+        const evaluation = limits.evaluation();
+        this.frames = evaluation.frames();
+        this.steps = new Counter("evaluationSteps", evaluation.steps());
+        this.allocated = new Counter("evaluationBytes", evaluation.bytes());
     }
 
     stopped(): boolean {
-        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped() || this.instances.stopped();
+        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped()
+            || this.instances.stopped() || this.steps.stopped() || this.allocated.stopped();
     }
     hasErrors(): boolean { return this.findings.count() !== 0; }
     beginSyntaxTrial(this: mut<Reports>): void {
@@ -415,12 +423,32 @@ export class Reports {
         if (this.nestingFailure !== null) return this.nestingFailure;
         if (this.work.stopped()) return this.work.issue();
         if (this.instances.stopped()) return this.instances.issue();
+        if (this.steps.stopped()) return this.steps.issue();
+        if (this.allocated.stopped()) return this.allocated.issue();
         return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+    }
+
+    admitEvaluationBytes(this: mut<Reports>, site: ChargeSite, bytes: uint32): boolean {
+        return !this.stopped() && this.allocated.admit(bytes, site);
+    }
+
+    admitEvaluation(this: mut<Reports>, site: ChargeSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
+        if (this.stopped()) return false;
+        if (enabled && !this.steps.admit(1, site)) return false;
+        if (active >= this.frames) {
+            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", active, 1, this.frames, site);
+            return false;
+        }
+        return this.allocated.admit(bytes, site);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
         return this.instances.admit(1, new ChargeSite(span.key(), span, "specialization"));
+    }
+
+    admitOperation(this: mut<Reports>, site: ChargeSite): boolean {
+        return !this.stopped() && this.work.admit(1, site);
     }
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {

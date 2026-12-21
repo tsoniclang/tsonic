@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Limited, ProjectLimits, Rejected, type NodeRef } from "@tsonic/host";
-import { check, good, observe } from "../fixtures/consumer.ts";
+import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 function refuse(text: string, code: string) {
     const outcome = check(text + good);
@@ -189,7 +189,7 @@ test("recursive demand deduplicates exact arguments and stops expanding argument
     }
     const expand = "class Cell<T>{}function loop<T>():void{loop<Cell<T>>();}function run():void{loop<int32>();}" + good;
     for (const cap of [3, 7, 32]) {
-        const refusal = check(expand, new ProjectLimits(1, expand.length, 2000, 10, 100, 100_000, cap));
+        const refusal = check(expand, new ProjectLimits(1, expand.length, 2000, 10, 100, 100_000, cap, evaluation));
         assert.equal(refusal.kind(), Limited);
         assert.equal(refusal.limit().dimension(), "instances");
         assert.equal(refusal.limit().used(), cap);
@@ -202,7 +202,7 @@ test("every work prefix of generic interface dispatch is either refused without 
     const text = dispatch + good;
     const reached = new Set<string>();
     for (let work = 0; work < 5000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 2000, 10, 100, work, 4));
+        const outcome = check(text, new ProjectLimits(1, text.length, 2000, 10, 100, work, 4, evaluation));
         if (outcome.kind() === Accepted) {
             for (const phase of ["candidate", "specialization", "substitution", "ordering", "conformance"]) {
                 assert.equal(reached.has(phase), true, phase);
