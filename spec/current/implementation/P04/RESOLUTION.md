@@ -27,6 +27,13 @@ selection phase.
   family once, before charging candidates. Different owners contribute
   their families in operand order. Verify the selected declaration
   and the resolved core table position at publication.
+- Keep one ordered candidate source on the expression visit. A declaration
+  source indexes its family and, for two distinct operator owners, the
+  second family after the first. A method source keeps its first receiver
+  selection and allocates additional rows only for further selections.
+  Preserve positions through contextual input, preview, ranking, commitment
+  and flow effects. Only a call can preview contextual arguments. Keep
+  intrinsic operations separate from these candidates.
 - A formal slot is an ordinary type, an unrestricted type constructor of
   fixed positive arity, or a particular static domain. A unary constructor
   must accept every ordinary type; testing today's concrete argument is

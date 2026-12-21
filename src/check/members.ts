@@ -5,7 +5,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Methods } from "./selection.js";
+import { Candidates } from "./selection.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -70,7 +70,7 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
 }
 
 function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId,
-    type: TypeId, builder: mut<BodyBuilder>, reports: mut<Reports>): Methods | null {
+    type: TypeId, builder: mut<BodyBuilder>, reports: mut<Reports>): Candidates | null {
     const position = headers.contracts.groupIndex(type);
     if (position === null) return null;
     const group = headers.contracts.group(position);
@@ -78,7 +78,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
     const site = syntax.span(name);
     if (!reports.admitWork("candidate", group.count(), site)) return null;
     let fixed: PairIndex | null = null;
-    let methods: Methods | null = null;
+    let methods: Candidates | null = null;
     for (let index: uint32 = 0; index < group.count(); index += 1) {
         const claim = headers.contracts.inGroup(group, index);
         const member = bindings.instanceMember(claim.environment.owner, name);
@@ -94,7 +94,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
         }
         const selection = new MethodSelection("MethodTarget", signature, member,
             syntax.child(node, 0), headers.receiverAccess(syntax, member), claim.head, null);
-        if (methods === null) methods = new Methods(selection);
+        if (methods === null) methods = Candidates.methods(selection);
         else methods.append(selection);
     }
     return methods;
@@ -123,7 +123,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (methods !== null) {
             if (position.callee()) visit.selectMethods(methods);
-            else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
+            else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(bindings, 0)))));
             return null;
         }
     }
@@ -164,7 +164,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         const receiver = syntax.child(node, 0);
         const access = shared ? null : headers.receiverAccess(syntax, member);
-        visit.selectMethods(new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null)));
+        visit.selectMethods(Candidates.methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null)));
         return null;
     }
     const root = writes.projectionBase(syntax, bindings.definition(caller), headers.types(), subject, base);

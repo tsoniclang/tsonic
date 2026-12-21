@@ -13,12 +13,12 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { type Alternatives, argumentType, argumentsReady, candidateAt, candidateType, type Methods, commitArguments, mismatch, select } from "./selection.js";
+import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, mismatch, select } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceBuild, ResourceCall, type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveClosure, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, ExternalCall, UnsafeAction, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = UnsafeOperation | ComptimeOperation | Methods | PatternOperation | Family | CopyOperation | MoveOperation | Scalar | OverflowScope | Collection;
+export type Intrinsic = UnsafeOperation | ComptimeOperation | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | Collection;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: mut<Headers>,
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
@@ -120,7 +120,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
 }
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
-    reports: mut<Reports>): NamedCallee | null {
+    reports: mut<Reports>): Family | Intrinsic | null {
     const binding = bindings.callTarget(owner, call);
     if (binding === null) return bindings.finFactory(owner, call);
     if (binding === "Absence") return null;
@@ -139,22 +139,22 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     return unreachable(binding.kind);
 }
 
-export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, callee: NamedCallee | null,
-    child: uint32, reports: mut<Reports>): TypeId | null {
+export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, callee: Intrinsic | null,
+    candidates: Candidates | null, child: uint32, reports: mut<Reports>): TypeId | null {
     if (child === 0) return null;
     let signature: TypeId;
-    if (callee !== null && callee.kind === "Collection") return headers.editTypes().primitive("UInt32");
-    if (callee === null) {
+    if (callee !== null) return callee.kind === "Collection" ? headers.editTypes().primitive("UInt32") : null;
+    if (candidates === null) {
         const value = builder.action(syntax.child(call, 0));
         if (value === null || headers.types().kind(value.type) !== "Callable") return null;
         signature = value.type;
     } else {
-        if ((callee.kind !== "Family" && callee.kind !== "Methods") || callee.count() !== 1) return null;
-        const only = candidateAt(builder.bindings, callee, 0);
+        if (candidates.count() !== 1) return null;
+        const only = candidates.at(builder.bindings, 0);
         const definition = syntax.definition(only.index());
         if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(syntax, only)) return null;
-        signature = candidateType(syntax, headers, callee, 0, only);
+        signature = candidates.signature(syntax, headers, 0, only);
     }
     if (headers.types().parameterCount(signature) !== syntax.argumentCount(call)) return null;
     return headers.types().parameterType(signature, child - syntax.firstArgument(call));
@@ -264,8 +264,56 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     return new TypeTest(result, target, cases);
 }
 
+function checkOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
+    candidates: Candidates, acknowledgement: NodeId | null, literals: PendingOperands | null, alternatives: mut<Alternatives | null>,
+    locals: mut<LocalFlow>, reports: mut<Reports>): ExternalCall | MethodCall | SourceCall | null {
+    const winner = select(syntax, call, builder, headers, candidates, literals, alternatives, locals, reports);
+    if (winner === null) return null;
+    const declaration = candidates.at(builder.bindings, winner.position);
+    const signature = winner.signature;
+    if (!commitArguments(syntax, call, builder, headers, signature, literals, reports)) return null;
+    const supplied = syntax.typeArguments(call);
+    if (supplied !== null && winner.actuals !== null) {
+        for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {
+            const term = syntax.child(supplied, slot);
+            if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) {
+                const role = headers.types().binderDomain(declaration, slot) === null ? "TypeName" : "StaticArgument";
+                builder.decide(term, new EvaluationAction(role, headers.types().substitutionArgument(winner.actuals, slot)));
+            }
+        }
+    }
+    if (syntax.kind(bindings.definition(declaration)) === "ExternalFunction") {
+        const definition = bindings.definition(declaration);
+        const position = headers.external.position(definition);
+        if (position === null) return null;
+        const contract = headers.external.at(syntax, definition, position);
+        if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
+            reports.report(Finding.external(contract.unsafe() ? "UNSAFE01" : "UNSAFE02", syntax.span(call),
+                syntax.span(bindings.nameNode(declaration))));
+            return null;
+        }
+        const target = new NamedFunction("ExternalTarget", signature, declaration, winner.position, winner.actuals);
+        commitCallee(syntax, call, builder, target);
+        return new ExternalCall(headers.types().resultType(signature), target, acknowledgement);
+    }
+    if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
+    if (candidates.hasMethods()) {
+        const method = candidates.method(winner.position);
+        const target = winner.actuals === null ? method : new MethodSelection("MethodTarget", signature, declaration,
+            method.base, method.access, method.bound, winner.actuals);
+        const name = syntax.child(syntax.ungroup(syntax.child(call, 0)), 1);
+        builder.decide(name, new MethodSelection("MethodName", signature, declaration, target.base, target.access, target.bound, winner.actuals));
+        commitCallee(syntax, call, builder, target);
+        return new MethodCall(headers.types().resultType(signature), target);
+    }
+    const target = new NamedFunction("FunctionTarget", signature, declaration, winner.position, winner.actuals);
+    commitCallee(syntax, call, builder, target);
+    return new SourceCall(headers.types().resultType(signature), target);
+}
+
 export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>, call: NodeId,
-    named: NamedCallee | null, acknowledgement: NodeId | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
+    named: Intrinsic | null, candidates: Candidates | null, acknowledgement: NodeId | null, literals: PendingOperands | null,
+    expected: TypeId | null, checked: boolean, protectedOperation: boolean,
     alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | ResourceCall | ExternalCall | UnsafeAction | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | MoveClosure | Conversion | OverflowAction | FinFrom | null {
     if (named !== null && named.kind === "UnsafeOperation") {
         let input = syntax.argument(call, 0);
@@ -296,8 +344,11 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         return factory;
     }
     if (named !== null && named.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
+    if (candidates !== null) {
+        return checkOverload(syntax, bindings, headers, builder, call, candidates, acknowledgement, literals, alternatives, locals, reports);
+    }
     const explicit = syntax.typeArguments(call);
-    if (explicit !== null && (named === null || (named.kind !== "Family" && named.kind !== "Methods"))) {
+    if (explicit !== null) {
         const callee = syntax.span(syntax.child(call, 0));
         reports.report(Finding.arity(syntax.span(explicit), callee, 0, syntax.childCount(explicit)));
         return null;
@@ -363,50 +414,6 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const type = argumentType(builder, input);
         commitCallee(syntax, call, builder, new OverflowAction("OverflowTarget", named, type));
         return new OverflowAction("CheckOverflow", named, type);
-    }
-    if (named.kind === "Family" || named.kind === "Methods") {
-        const winner = select(syntax, call, builder, headers, named, literals, alternatives, locals, reports);
-        if (winner === null) return null;
-        const declaration = candidateAt(builder.bindings, named, winner.position);
-        const signature = winner.signature;
-        if (!commitArguments(syntax, call, builder, headers, signature, literals, reports)) return null;
-        const supplied = syntax.typeArguments(call);
-        if (supplied !== null && winner.actuals !== null) {
-            for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {
-                const term = syntax.child(supplied, slot);
-                if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) {
-                    const role = headers.types().binderDomain(declaration, slot) === null ? "TypeName" : "StaticArgument";
-                    builder.decide(term, new EvaluationAction(role, headers.types().substitutionArgument(winner.actuals, slot)));
-                }
-            }
-        }
-        if (syntax.kind(bindings.definition(declaration)) === "ExternalFunction") {
-            const definition = bindings.definition(declaration);
-            const position = headers.external.position(definition);
-            if (position === null) return null;
-            const contract = headers.external.at(syntax, definition, position);
-            if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
-                reports.report(Finding.external(contract.unsafe() ? "UNSAFE01" : "UNSAFE02", syntax.span(call),
-                    syntax.span(bindings.nameNode(declaration))));
-                return null;
-            }
-            const target = new NamedFunction("ExternalTarget", signature, declaration, winner.position, winner.actuals);
-            commitCallee(syntax, call, builder, target);
-            return new ExternalCall(headers.types().resultType(signature), target, acknowledgement);
-        }
-        if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
-        if (named.kind === "Methods") {
-            const method = named.method(winner.position);
-            const target = winner.actuals === null ? method : new MethodSelection("MethodTarget", signature, declaration,
-                method.base, method.access, method.bound, winner.actuals);
-            const name = syntax.child(syntax.ungroup(syntax.child(call, 0)), 1);
-            builder.decide(name, new MethodSelection("MethodName", signature, declaration, target.base, target.access, target.bound, winner.actuals));
-            commitCallee(syntax, call, builder, target);
-            return new MethodCall(headers.types().resultType(signature), target);
-        }
-        const target = new NamedFunction("FunctionTarget", signature, declaration, winner.position, winner.actuals);
-        commitCallee(syntax, call, builder, target);
-        return new SourceCall(headers.types().resultType(signature), target);
     }
     const target = scalarOrCopy(syntax, call, builder, headers.editTypes(), named, literals, reports);
     if (target === null) return null;

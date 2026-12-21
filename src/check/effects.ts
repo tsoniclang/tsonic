@@ -1,4 +1,3 @@
-import type { Family } from "../binding/links.js";
 import type { ExternalWrite } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -12,7 +11,7 @@ import type { View } from "./dependencies.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 import type { Place, PlaceId } from "./places.js";
-import { candidateAt, type Methods, type ViableCandidates } from "./selection.js";
+import type { Candidates, ViableCandidates } from "./selection.js";
 
 class Write implements ImplicitlyCopyable {
     private readonly level: uint32;
@@ -109,7 +108,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
 }
 
 export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: NodeId, writes: mut<Initialization>,
-    node: NodeId, action: Action, family: Methods | Family, candidates: ViableCandidates, headers: Headers,
+    node: NodeId, action: Action, family: Candidates, candidates: ViableCandidates, headers: Headers,
     reports: mut<Reports>): ChoiceEffect | null {
     const types = headers.types();
     if (!writes.hasIteration()) throw new Error("Unbound selection dependencies");
@@ -125,7 +124,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     }
     if (!continues) return knownEffects;
     let varies = false;
-    if (family.kind === "Methods" && action.kind === "MethodCall") {
+    if (family.hasMethods() && action.kind === "MethodCall") {
         const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
         if (receiver !== null) {
             let effect = new Effects(receiver.id);
@@ -156,7 +155,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
                 effect.include(read);
                 continue;
             }
-            const definition = syntax.definition(candidateAt(builder.bindings, family, candidates.position(index)).index());
+            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
             const position = headers.external.position(definition);
             const rule = position === null ? null : headers.external.at(syntax, definition, position).parameter(slot).normalWrite();
             effect.include(mutation(types, signature, slot, place, rule));

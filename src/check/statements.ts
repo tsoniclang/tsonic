@@ -170,7 +170,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     let parent = editLast(cursor.pending);
     const kind = syntax.kind(parent.node);
     if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
-        || parent.callee !== null && parent.callee.kind === "UnsafeOperation") {
+        || parent.intrinsic !== null && parent.intrinsic.kind === "UnsafeOperation") {
         parent.obligation = source;
         return true;
     }
@@ -207,7 +207,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
         if (kind === "Call" && current.next === 1) {
-            if (current.callee !== null && current.callee.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
+            if (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
                 reports.report(Finding.external("UNSAFE02", syntax.span(node), null));
                 return null;
             }
@@ -233,7 +233,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
             composed = null;
-            const child = current.callee !== null && current.callee.kind === "UnsafeOperation"
+            const child = current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation"
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind === "Member" ? receiverPosition
                 : kind === "Assign" && current.next === 0 ? writePosition
@@ -248,13 +248,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation).value()))
                 || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
-                && (current.callee !== null && current.callee.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
+                && (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
             let expected = current.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             current.next += 1;
             let deferJoin = current.deferJoin && (kind === "GroupedExpression"
                 || ((kind === "Conditional" || kind === "Coalesce") && current.next > 1));
-            if (expected === null && (current.callee !== null && (current.callee.kind === "Family" || current.callee.kind === "Methods"))) {
+            if (expected === null && kind === "Call" && current.candidates !== null) {
                 const arrow = contextualArrow(syntax, bindings, owner, child);
                 const expression = syntax.kind(syntax.ungroup(child));
                 const choice = expression === "Conditional" || expression === "Coalesce";
@@ -276,13 +276,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (current.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             let operand = new Visit(syntax, bindings, owner, child, result, expected,
-                current.checked || current.callee !== null && current.callee.kind === "OverflowScope", position, headers, builder, reports);
+                current.checked || current.intrinsic !== null && current.intrinsic.kind === "OverflowScope", position, headers, builder, reports);
             operand.deferJoin = deferJoin;
-            operand.moving = current.callee !== null && current.callee.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
-            if (current.callee !== null && current.callee.kind === "UnsafeOperation") operand.acknowledgement = node;
+            operand.moving = current.intrinsic !== null && current.intrinsic.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
+            if (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation") operand.acknowledgement = node;
             else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
-            operand.runtime = current.runtime && !current.blocked && (current.callee === null || current.callee.kind !== "ComptimeOperation");
+            operand.runtime = current.runtime && !current.blocked && (current.intrinsic === null || current.intrinsic.kind !== "ComptimeOperation");
             appendRow(cursor.pending, operand);
             if (reports.stopped()) return null;
             continue;
@@ -341,11 +341,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
         }
         if (cursor.preview !== null && rowCount(cursor.pending) === 0) {
-            if (visit.callee === null || (visit.callee.kind !== "Family" && visit.callee.kind !== "Methods")) {
+            if (kind !== "Call" || visit.candidates === null) {
                 throw new Error("Missing previewed call");
             }
             if (!argumentsReady(syntax, node, builder, visit.literals)) return null;
-            const selected = rankCandidates(syntax, node, builder, headers, visit.callee, visit.literals, cursor.preview, locals, reports);
+            const selected = rankCandidates(syntax, node, builder, headers, visit.candidates, visit.literals, cursor.preview, locals, reports);
             if (selected === null) return null;
             if (cursor.preview === null) throw new Error("Missing preview result");
             cursor.preview.selected = selected;
@@ -468,10 +468,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
             let effect = knownEffects;
             if (visit.alternatives !== null && visit.alternatives.viable !== null) {
-                if (visit.callee === null || (visit.callee.kind !== "Methods" && visit.callee.kind !== "Family")) {
+                if (kind !== "Call" || visit.candidates === null) {
                     throw new Error("Missing overload family");
                 }
-                const selected = applyAlternatives(syntax, builder, definition, locals.writes, node, action, visit.callee,
+                const selected = applyAlternatives(syntax, builder, definition, locals.writes, node, action, visit.candidates,
                     visit.alternatives.viable, headers, reports);
                 if (selected === null) return null;
                 effect = selected;
@@ -494,7 +494,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
-            if (obligation !== null && kind === "Member" && visit.callee === null) {
+            if (obligation !== null && kind === "Member" && visit.candidates === null) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
@@ -540,8 +540,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return kind === "Return" ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if ((kind === "Member" || kind === "GroupedExpression") && visit.callee !== null) visit.forwardMethods(parent);
-        if ((visit.callee === null || visit.callee.kind !== "OverflowScope") && (visit.protectedOperation
+        if ((kind === "Member" || kind === "GroupedExpression") && visit.candidates !== null) visit.forwardMethods(parent);
+        if ((visit.intrinsic === null || visit.intrinsic.kind !== "OverflowScope") && (visit.protectedOperation
             || ((action !== null && (action.kind === "Arithmetic" || action.kind === "Convert")) && action.policy === "Checked"))) {
             parent.protectedOperation = true;
         }

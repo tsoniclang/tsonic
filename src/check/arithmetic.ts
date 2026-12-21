@@ -4,7 +4,7 @@ import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
-import { type Alternatives, argumentsReady, candidateAt, commitArguments, JointFamily, select } from "./selection.js";
+import { argumentsReady, Candidates, commitArguments, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -31,8 +31,6 @@ export function updateOperator(kind: NodeKind): NumericOperator | null {
     return null;
 }
 
-export type Candidates = Family | JointFamily;
-
 function slotFamily(bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId, operator: SlotOperator): Family | null {
     const operand = builder.action(node);
     if (operand === null || types.kind(operand.type) !== "Nominal") return null;
@@ -43,19 +41,20 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
     operator: SlotOperator, reports: mut<Reports>): Candidates | null {
     const left = slotFamily(bindings, types, builder, syntax.child(node, 0), operator);
     const right = slotFamily(bindings, types, builder, syntax.child(node, 1), operator);
-    const family = left === null ? right : right === null || sameOperatorFamily(left, right)
-        ? left : new JointFamily(left, right);
-    if (family !== null && !reports.admitWork("candidate", family.count(), syntax.span(node))) return null;
-    return family;
+    const first = left ?? right;
+    if (first === null) return null;
+    const second = left === null || right === null || sameOperatorFamily(left, right) ? null : right;
+    const family = Candidates.declarations(first, second);
+    return reports.admitWork("candidate", family.count(), syntax.span(node)) ? family : null;
 }
 
 function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
-    candidates: Candidates, literals: PendingOperands | null, update: boolean, alternatives: mut<Alternatives | null>,
+    candidates: Candidates, literals: PendingOperands | null, update: boolean,
     locals: mut<LocalFlow>, reports: mut<Reports>): SlotCall | null {
     if (!argumentsReady(syntax, node, builder, literals)) return null;
-    const winner = select(syntax, node, builder, headers, candidates, literals, alternatives, locals, reports);
+    const winner = select(syntax, node, builder, headers, candidates, literals, null, locals, reports);
     if (winner === null) return null;
-    const declaration = candidateAt(builder.bindings, candidates, winner.position);
+    const declaration = candidates.at(builder.bindings, winner.position);
     const signature = winner.signature;
     if (!commitArguments(syntax, node, builder, headers, signature, literals, reports)) return null;
     if (winner.actuals !== null) builder.demand(syntax, node);
@@ -74,7 +73,7 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>,
     node: NodeId, operator: NumericOperator, literals: PendingOperands | null, expected: TypeId | null,
-    checked: boolean, update: boolean, family: Candidates | null, alternatives: mut<Alternatives | null>,
+    checked: boolean, update: boolean, family: Candidates | null,
     locals: mut<LocalFlow>, reports: mut<Reports>): Arithmetic | SlotCall | null {
     const first = syntax.child(node, 0);
     if (update) {
@@ -89,7 +88,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     if (family !== null) {
         const slot = operatorSlot(operator);
         if (slot === null) throw new Error("Unexpected operator family");
-        return callSlot(syntax, headers, builder, node, slot, family, literals, update, alternatives, locals, reports);
+        return callSlot(syntax, headers, builder, node, slot, family, literals, update, locals, reports);
     }
     if (literals !== null) {
         resolveOperands(syntax, builder, headers.editTypes(), node, literals, expected, operator, reports);

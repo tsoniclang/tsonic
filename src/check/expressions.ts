@@ -13,10 +13,10 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
 import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./refinement.js";
-import { arithmetic, type Candidates, candidatesFor, updateOperator } from "./arithmetic.js";
-import { Alternatives, candidateAt, type Methods } from "./selection.js";
+import { arithmetic, candidatesFor, updateOperator } from "./arithmetic.js";
+import { Alternatives, Candidates } from "./selection.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
-import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
+import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type Intrinsic } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
@@ -40,11 +40,11 @@ export class Visit {
     readonly operator: NumericOperator | null;
     readonly expected: TypeId | null;
     private readonly dependent: uint32 | null;
-    private candidates: Candidates | null;
+    candidates: Candidates | null;
     readonly checked: boolean;
     protectedOperation: boolean;
     obligation: NodeId | null;
-    callee: NamedCallee | null;
+    readonly intrinsic: Intrinsic | null;
     next: uint32;
     literals: PendingOperands | null;
     blocked: boolean;
@@ -87,22 +87,26 @@ export class Visit {
         this.checked = checked;
         this.node = node;
         this.resultPosition = resultPosition;
-        this.callee = form === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
+        const named = form === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
+        if (named !== null && named.kind === "Family") {
+            this.candidates = Candidates.declarations(named, null);
+            this.intrinsic = null;
+        } else this.intrinsic = named;
         this.next = form === "For" ? syntax.loopInitializer(node) === null ? 0 : 1
             : form === "UninitializedLet" || form === "Arrow" ? syntax.childCount(node)
             : form === "Let" || form === "Const" || form === "Using" ? syntax.childCount(node) - 1
-            : form === "Construct" || this.callee !== null ? 1 : 0;
+            : form === "Construct" || named !== null ? 1 : 0;
     }
 
-    selectMethods(this: mut<Visit>, methods: owned<Methods>): void {
-        if (this.callee !== null) throw new Error("Callee already selected");
-        this.callee = methods;
+    selectMethods(this: mut<Visit>, methods: owned<Candidates>): void {
+        if (this.intrinsic !== null || this.candidates !== null || !methods.hasMethods()) throw new Error("Invalid method group");
+        this.candidates = methods;
     }
 
     forwardMethods(this: mut<Visit>, parent: mut<Visit>): void {
-        if (this.callee === null || this.callee.kind !== "Methods") throw new Error("Missing method group");
-        parent.selectMethods(this.callee);
-        this.callee = null;
+        if (this.candidates === null) throw new Error("Missing method group");
+        parent.selectMethods(this.candidates);
+        this.candidates = null;
     }
 
     operandRegion(child: NodeId): NodeId | null {
@@ -117,8 +121,8 @@ export class Visit {
         if (kind === "Index" && this.next === 1) return headers.editTypes().primitive("UInt32");
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Throw" || kind === "Return" || kind === "Yield" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
-            || (this.callee !== null && (this.callee.kind === "OverflowScope" || this.callee.kind === "ComptimeOperation"
-                || this.callee.kind === "MoveOperation"))) return this.expected;
+            || (this.intrinsic !== null && (this.intrinsic.kind === "OverflowScope" || this.intrinsic.kind === "ComptimeOperation"
+                || this.intrinsic.kind === "MoveOperation"))) return this.expected;
         if (this.dependent !== null && this.next === 1) {
             const types = headers.types();
             const slot = operatorSlot(this.operator);
@@ -131,7 +135,7 @@ export class Visit {
                 return peer !== null && numeric(types.kind(peer.type)) !== null ? peer.type : null;
             }
             if (this.candidates.count() !== 1) return null;
-            const only = candidateAt(bindings, this.candidates, 0);
+            const only = this.candidates.at(bindings, 0);
             if (!builder.preparation.requireHeader(syntax, headers.inputs, only, this.node, reports)) return null;
             if (!headers.resolved(syntax, only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(syntax, only), this.dependent);
@@ -147,16 +151,16 @@ export class Visit {
             const initializer = this.construction.initializer;
             if (initializer !== null) return headers.types().parameterType(initializer.signature, this.next - 1);
         }
-        if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.callee, this.next, reports);
+        if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.intrinsic, this.candidates, this.next, reports);
         if (this.operator === null || comparison(this.operator)) return null;
         if (shift(this.operator) && this.next === 1) return headers.editTypes().primitive("UInt32");
         return this.expected;
     }
 
-    family(syntax: Syntax, bindings: Bindings, types: Types, builder: BodyBuilder, reports: mut<Reports>): Candidates | null {
-        if (this.dependent !== null) return this.candidates;
+    prepareOperator(this: mut<Visit>, syntax: Syntax, bindings: Bindings, types: Types, builder: BodyBuilder, reports: mut<Reports>): void {
+        if (this.dependent !== null) return;
         const slot = operatorSlot(this.operator);
-        return slot === null ? null : candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
+        if (slot !== null) this.candidates = candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
     }
 
     private pending(this: mut<Visit>): mut<PendingOperands> {
@@ -472,10 +476,10 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | null {
     const node = visit.node;
     if (visit.operator !== null) {
-        const family = visit.family(syntax, bindings, headers.types(), builder, reports);
+        visit.prepareOperator(syntax, bindings, headers.types(), builder, reports);
         if (reports.stopped()) return null;
         return arithmetic(syntax, builder, headers, node, visit.operator, visit.literals,
-            visit.expected, visit.checked, visit.update, family, visit.alternatives, locals, reports);
+            visit.expected, visit.checked, visit.update, visit.candidates, locals, reports);
     }
     const kind = syntax.kind(node);
     if (kind === "While" || kind === "For" || kind === "If") {
@@ -536,7 +540,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
     if (kind === "GroupedExpression") {
-        if (visit.callee !== null) return null;
+        if (visit.candidates !== null) return null;
         const pending = visit.literals === null ? null : visit.literals.choice(0);
         if (pending !== null) {
             visit.deferred = pending;
@@ -550,11 +554,11 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind === "Coalesce") return coalesce(syntax, builder, headers, visit, reports);
     if (kind === "Conditional") return conditional(syntax, builder, headers, visit, reports);
     if (kind === "Call") {
-        if ((visit.callee !== null && (visit.callee.kind === "Family" || visit.callee.kind === "Methods")) && visit.callee.count() > 1
+        if (visit.candidates !== null && visit.candidates.count() > 1
             && locals.writes.live() && locals.writes.openChoice(node) && visit.alternatives === null) {
             visit.alternatives = new Alternatives();
         }
-        return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
+        return checkCall(syntax, bindings, headers, owner, builder, node, visit.intrinsic, visit.candidates, visit.acknowledgement, visit.literals,
             visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
     }
     if (kind === "ForUpdate" || kind === "ExpressionStatement") {
