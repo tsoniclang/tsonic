@@ -172,7 +172,8 @@ compiler operations.
 | `platform/strings.ts` | Indexed scalar and UTF-16 string operations | Direct UTF-16 access or a contiguous decoded unit buffer or indexed view. Never rescan the prefix on each access. |
 | `platform/uint32-vector.ts` | Portable bounded packed vector, reservation policy, append, replacement and indexed access | Count and limit plus one owned buffer. |
 | `platform/words.ts` | Packed unsigned buffer allocation, growth, capacity, load and store | Contiguous UInt32 storage. Growth copies just the live prefix. |
-| `platform/text-index.ts` | Exact scalar-string interning and lookup; duplicate hits still succeed at capacity | Ordinal string dictionary or equivalent exact keyed storage with an unsigned ordinal. Never derive IDs from map iteration. |
+| `platform/text-index.ts` | Portable bounded text interning and lookup | The admitted count limits new keys only. Existing keys still resolve at capacity. |
+| `platform/names.ts` | Exact forward and reverse lookup, first-insertion ordinal | A dictionary and ordered key storage with one owner. Never derive IDs from map iteration. |
 
 For a self-build resolve the relative core import and the selected core
 catalog to the **same declarations**. Seed type names do not grant intrinsic
@@ -228,7 +229,15 @@ budget before decoding the exact view. On success it supplies the admitted
 string and original byte length to the same implicitly copyable SourceText
 used by the cursor. Do not manufacture or re-encode a second copy to
 obtain either length. A decoded length of UINT32_MAX is too large because
-the cursor must have space for an initial line start. Keep range arithmetic and the
+the cursor must have space for an initial line start.
+
+Use `nameBinding(packageInstance)` for a fresh host-owned text table.
+A new key takes the next zero-based ordinal. The reverse lookup must
+agree with exact text lookup, including embedded NULs and non-BMP
+scalars. A failed insertion adds neither mapping. Hitting an existing
+entry adds no row and may return zero. The only mutation is the
+exclusive insert operation. It stores the immutable text value without
+retaining a borrow of the supplied location. Keep range arithmetic and the
 decision to reject an ordinal in the portable owners.
 
 The decoder admits at most UInt32 bytes and leaves room for the initial

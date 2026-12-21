@@ -67,6 +67,18 @@ export function stringBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/strings.ts", "platform-strings-1");
 }
 
+export function nameBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, mut } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'export @reference class Names { private constructor() {} }\n');
+    library.operation("export declare function createNames(): Names;", [], "MayFail");
+    library.operation("export declare function nameCount(names: Names): uint32;", [read], "Never");
+    library.operation("export declare function findName(names: Names, key: string): uint32 | null;", [read, read], "Never");
+    library.operation("export declare function nameAt(names: Names, index: uint32): string;", [read, read], "MayFail");
+    library.operation("export declare function internName(names: mut<Names>, key: string): uint32 | null;", [write, read], "MayFail");
+    return library.input(packageInstance, "platform/names.ts", "platform-names-1");
+}
+
 export class FileInput {
     readonly #key: ModuleKey;
     readonly #logicalPath: string;
