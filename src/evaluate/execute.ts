@@ -3,7 +3,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -75,19 +75,70 @@ class Resume {
 
 class Cursor {
     readonly site: NodeId;
-    position: uint32;
+    private position: uint32;
     released: uint32;
-    phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume;
+    resume: Resume | null;
 
     constructor(site: NodeId) {
         this.position = 0;
         this.released = 0;
-        this.phase = "Start";
+        this.resume = null;
         this.site = site;
+    }
+
+    child(this: mut<Cursor>, syntax: Syntax): NodeId | null {
+        if (this.position === syntax.childCount(this.site)) return null;
+        const child = syntax.child(this.site, this.position);
+        this.position += 1;
+        return child;
+    }
+
+    start(this: mut<Cursor>): boolean {
+        if (this.position !== 0) return false;
+        this.position = 1;
+        return true;
+    }
+
+    test(this: mut<Cursor>): boolean {
+        if (this.position !== 1) return false;
+        this.position = 2;
+        return true;
+    }
+
+    body(this: mut<Cursor>, taken: boolean): boolean {
+        if (this.position !== 2) return false;
+        if (taken) this.position = 3;
+        return true;
+    }
+
+    repeat(this: mut<Cursor>): void {
+        if (this.position !== 3) throw new Error("Missing loop step");
+        this.position = 1;
+    }
+
+    protectedBody(): boolean { return this.position === 1; }
+
+    handle(this: mut<Cursor>): void {
+        if (!this.protectedBody()) throw new Error("Invalid handler transition");
+        this.position = 2;
     }
 }
 
-type Awaiting = "Statement" | "Test" | "Return";
+class Awaiting implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown statement input");
+        this.code = code;
+    }
+
+    test(): boolean { return this.code === 1; }
+    returning(): boolean { return this.code === 2; }
+}
+
+const statementInput = new Awaiting(0);
+const testInput = new Awaiting(1);
+const returnInput = new Awaiting(2);
 
 export class Activation implements SlotOwner {
     specialization: InstanceId | null;
@@ -118,7 +169,7 @@ export class Activation implements SlotOwner {
         this.slots = createList<Stored>();
         this.firstParameter = 0;
         this.locals = null;
-        this.awaiting = "Statement";
+        this.awaiting = statementInput;
         this.taken = false;
         this.started = false;
         this.exit = null;
@@ -251,7 +302,7 @@ export class Activation implements SlotOwner {
     depth(): uint32 { return rowCount(this.control); }
     output(): RuntimeValue | null { return location(this.result) ? this.result.read() : this.result; }
     outputLocation(): Location | null { return location(this.result) ? this.result : null; }
-    returning(): boolean { return this.awaiting === "Return"; }
+    returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }
     protected(): boolean { return this.regions !== 0 || this.obligations; }
 
@@ -269,22 +320,22 @@ export class Activation implements SlotOwner {
     }
 
     raise(this: mut<Activation>, error: owned<LanguageError>): void {
-        this.awaiting = "Statement";
+        this.awaiting = statementInput;
         this.result = null;
         this.throwing = null;
         this.exit = error;
     }
 
     receive(this: mut<Activation>, value: RuntimeValue | null, source: Location | null): void {
-        if (this.awaiting === "Test") {
+        if (this.awaiting.test()) {
             if (value !== true && value !== false) throw new Error("Expected checked test");
             this.taken = value;
-        } else if (this.awaiting === "Return") {
+        } else if (this.awaiting.returning()) {
             if (this.loan && source === null) throw new Error("Missing selected return location");
             this.exit = "Return";
             this.result = this.loan ? source : value;
         }
-        this.awaiting = "Statement";
+        this.awaiting = statementInput;
     }
 
     private enter(this: mut<Activation>, syntax: Syntax, site: NodeId, origin: ChargeSite, depth: uint32,
@@ -299,20 +350,19 @@ export class Activation implements SlotOwner {
     private region(this: mut<Activation>, syntax: Syntax, origin: ChargeSite, depth: uint32, reports: mut<Reports>): boolean {
         let cursor = editLast(this.control);
         const site = cursor.site;
-        if (cursor.phase === "Start") {
-            cursor.phase = "Protected";
+        if (cursor.start()) {
             this.regions += 1;
             return this.enter(syntax, syntax.tryBody(site), origin, depth, reports);
         }
-        if (cursor.phase === "Protected" || cursor.phase === "Catch") {
-            if (cursor.phase === "Protected" && this.exit !== null && this.exit !== "Return" && this.exit.kind === "Error") {
+        if (cursor.resume === null) {
+            if (cursor.protectedBody() && this.exit !== null && this.exit !== "Return" && this.exit.kind === "Error") {
                 const handler = syntax.catchBody(site);
                 if (handler !== null) {
                     const parameter = syntax.catchParameter(site);
                     if (parameter !== null && !reports.admitEvaluationBytes(origin, 16)) return false;
                     const error = this.exit;
                     this.exit = null;
-                    cursor.phase = "Catch";
+                    cursor.handle();
                     if (parameter !== null) this.bind(parameter, error);
                     return this.enter(syntax, handler, origin, depth, reports);
                 }
@@ -320,7 +370,7 @@ export class Activation implements SlotOwner {
             const finalizer = syntax.finallyBody(site);
             if (finalizer !== null) {
                 if (!reports.admitEvaluationBytes(origin, 24)) return false;
-                cursor.phase = new Resume(this.exit, this.result, this.jump);
+                cursor.resume = new Resume(this.exit, this.result, this.jump);
                 this.exit = null;
                 this.result = null;
                 this.jump = null;
@@ -329,9 +379,8 @@ export class Activation implements SlotOwner {
         }
         const completed = popRow(this.control);
         this.regions -= 1;
-        const saved = completed.phase;
-        if (saved === "Protected" || saved === "Catch") return true;
-        if (saved === "Start" || saved === "Test" || saved === "Body" || saved === "Step") throw new Error("Invalid handler phase");
+        const saved = completed.resume;
+        if (saved === null) return true;
         if (this.exit === null) {
             this.exit = saved.exit;
             this.result = saved.result;
@@ -385,7 +434,7 @@ export class Activation implements SlotOwner {
             this.started = true;
             this.obligations = builder.hasReleases(body, this.specialization);
             if (syntax.kind(body) !== "Block") {
-                this.awaiting = "Return";
+                this.awaiting = returnInput;
                 return body;
             }
             if (!this.enter(syntax, body, origin, depth, reports)) return null;
@@ -428,20 +477,15 @@ export class Activation implements SlotOwner {
             }
             let cursor = editLast(this.control);
             if (kind === "Block") {
-                if (cursor.position === syntax.childCount(site)) {
+                const child = cursor.child(syntax);
+                if (child === null) {
                     if (!this.leave(syntax, builder, reports)) return null;
-                }
-                else {
-                    const child = syntax.child(site, cursor.position);
-                    cursor.position += 1;
-                    if (!this.enter(syntax, child, origin, depth, reports)) return null;
-                }
+                } else if (!this.enter(syntax, child, origin, depth, reports)) return null;
                 continue;
             }
             if (kind === "If") {
-                if (cursor.phase === "Start") {
-                    cursor.phase = "Body";
-                    this.awaiting = "Test";
+                if (cursor.start()) {
+                    this.awaiting = testInput;
                     return syntax.child(site, 0);
                 }
                 popRow(this.control);
@@ -450,31 +494,25 @@ export class Activation implements SlotOwner {
                 continue;
             }
             if (kind === "While" || kind === "For") {
-                if (cursor.phase === "Start") {
-                    cursor.phase = "Test";
+                if (cursor.start()) {
                     const initializer = syntax.loopInitializer(site);
                     if (initializer !== null) return initializer;
                 }
-                if (cursor.phase === "Test") {
-                    cursor.phase = "Body";
+                if (cursor.test()) {
                     const test = syntax.loopTest(site);
                     if (test !== null) {
-                        this.awaiting = "Test";
+                        this.awaiting = testInput;
                         return test;
                     }
                     this.taken = true;
                 }
-                if (cursor.phase === "Body") {
+                if (cursor.body(this.taken)) {
                     if (!this.taken) {
                         if (!this.leave(syntax, builder, reports)) return null;
-                    }
-                    else {
-                        cursor.phase = "Step";
-                        if (!this.enter(syntax, syntax.loopBody(site), origin, depth, reports)) return null;
-                    }
+                    } else if (!this.enter(syntax, syntax.loopBody(site), origin, depth, reports)) return null;
                     continue;
                 }
-                cursor.phase = "Test";
+                cursor.repeat();
                 const step = syntax.loopStep(site);
                 if (step !== null) return step;
                 continue;
@@ -483,7 +521,7 @@ export class Activation implements SlotOwner {
             if (kind === "Return") {
                 if (syntax.childCount(site) === 0) this.exit = "Return";
                 else {
-                    this.awaiting = "Return";
+                    this.awaiting = returnInput;
                     return syntax.child(site, 0);
                 }
             } else if (kind === "Throw") {

@@ -295,6 +295,13 @@ return with its already-evaluated owner or location, jump to a selected loop,
 or error. A normal finally restores that exit and an abrupt finally replaces
 it. A break or continue within a protected region does not cross a finally
 outside the loop. Never traverse a suspended, unsafe or foreign body.
+Each statement cursor advances within its selected statement. Keep
+progress through cleanup independent of the next block child, loop
+part or protected section. When entering a finalizer, retain the pending
+exit on its containing try cursor until that cursor is removed. A return
+operand and a branch test have separate delivery rules, including when
+the operand itself runs a nested invocation.
+
 Required operand typing, mandatory dependencies, static bounds and shifts,
 forbidden effects, cycles and evaluation refusals are not catchable. The
 observed failure at a request with an escaping language error is CONST04
