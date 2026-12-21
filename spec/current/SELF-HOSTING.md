@@ -168,7 +168,8 @@ compiler operations.
 | `platform/wide.ts` | Exact integer arithmetic, signed and unsigned bit extraction | Bounded multiword operations. Only the scalar owner decides source width, checked overflow and rounding. |
 | `platform/ieee.ts` | Bit-preserving float reads and writes with an explicit precision | Reinterpret the selected format and pack at its own precision. No decimal parsing or shared mutable state. |
 | `platform/text.ts` | Node adapter for strict UTF-8 admission, immutable source text, scalar access and exact range comparison | Share immutable text by value. Direct UTF-16 access on CIL; on a byte-oriented host use a contiguous decoded unit buffer or indexed view, never a prefix rescan per access. |
-| `platform/uint32-vector.ts` | Bounded packed storage, reservation, append and indexed scalar read | UInt32 array or contiguous typed list. Copy live rows on growth, not on read. |
+| `platform/uint32-vector.ts` | Portable bounded packed vector, reservation policy, append, replacement and indexed access | Count and limit plus one owned buffer. |
+| `platform/words.ts` | Packed unsigned buffer allocation, growth, capacity, load and store | Contiguous UInt32 storage. Growth copies just the live prefix. |
 | `platform/text-index.ts` | Exact scalar-string interning and lookup; duplicate hits still succeed at capacity | Ordinal string dictionary or equivalent exact keyed storage with an unsigned ordinal. Never derive IDs from map iteration. |
 
 For a self-build resolve the relative core import and the selected core
@@ -191,7 +192,20 @@ have no callback and can run on any thread. The width predicate validates
 the host carrier at the seed boundary and succeeds for every admitted
 uint32. The invalid-range operation never returns normally. It reports
 a range failure with the supplied message, preserving the seed's
-RangeError for an out-of-domain ordinal. Keep range arithmetic and the
+RangeError for an out-of-domain ordinal.
+
+Pass `wordBinding(packageInstance)` for the host storage used by
+`platform/uint32-vector.ts`. The provider owns the representation of
+`Words`, a single-owner reference with private construction. The seed
+stores the actual Uint32Array. There is no ordinal-to-buffer table.
+The empty buffer has capacity zero. Growth reads the old buffer and
+returns a fresh one, with the requested capacity and the first used
+words preserved. The original remains intact on failure. A store needs
+exclusive access, changes only the addressed word, and leaves the
+buffer unchanged on failure. Loads, capacity and stores never retain
+the buffer or invoke a callback. The portable vector owns all decisions
+about the live range and when to grow. Its public positions remain
+checked against that range even with extra reserved storage. Keep range arithmetic and the
 decision to reject an ordinal in the portable owners.
 
 The decoder admits at most UInt32 bytes and leaves room for the initial

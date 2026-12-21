@@ -6,23 +6,51 @@ import { Choice } from "../platform/choice.js";
 import { ModuleKey, type ProjectLimits } from "../model/project.js";
 import { type ModuleMapping, type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
-// Ordinary source input for the scalar library used by portable modules.
-// Offsets belong to this exact UTF-16 declaration text, including export.
+// A contract pins the exact UTF-16 source, including the export keyword.
+class Library {
+    private text: string;
+    private readonly operations: ExternalOperation[] = [];
+
+    constructor(header: string) {
+        this.text = header;
+    }
+
+    operation(declaration: string, inputs: readonly ExternalParameter[], failure: "Never" | "MayFail"): void {
+        this.operations.push(new ExternalOperation(this.text.length, inputs, failure, "Independent", false, null));
+        this.text += declaration + "\n";
+    }
+
+    input(packageInstance: string, path: string, revision: string): SourceInput {
+        const key = new ModuleKey(packageInstance, path);
+        const contract = new ExternalModule(key, revision, this.text, this.operations);
+        return new SourceInput(key, path, path, new TextEncoder().encode(this.text), contract);
+    }
+}
+
+const read = new ExternalParameter("None", "None", false, "Never", "None", null);
+const write = new ExternalParameter("Contents", "None", false, "Never", "None", null);
+
 export function coreBinding(packageInstance: string): SourceInput {
-    const path = "platform/core.ts";
-    const key = new ModuleKey(packageInstance, path);
-    const catalog = 'import type { uint32 } from "tsonic/core";\n'
+    const library = new Library('import type { uint32 } from "tsonic/core";\n'
         + 'export type { uint32, int32, float64, mut, ImplicitlyCopyable } from "tsonic/core";\n'
-        + 'export { Error } from "tsonic/resources";\n';
-    const width = "export declare function isUint32(value: uint32): boolean;\n";
-    const failure = "export declare function invalidRange(message: string): never;\n";
-    const text = catalog + width + failure;
-    const read = new ExternalParameter("None", "None", false, "Never", "None", null);
-    const contract = new ExternalModule(key, "platform-core-1", text, [
-        new ExternalOperation(catalog.length, [read], "Never", "Independent", false, null),
-        new ExternalOperation(catalog.length + width.length, [read], "MayFail", "Independent", false, null),
-    ]);
-    return new SourceInput(key, path, path, new TextEncoder().encode(text), contract);
+        + 'export { Error } from "tsonic/resources";\n');
+    library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
+    library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
+    return library.input(packageInstance, "platform/core.ts", "platform-core-1");
+}
+
+export function wordBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, mut } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'export @reference class Words { private constructor() {} }\n');
+    library.operation("export declare function emptyWords(): Words;", [], "MayFail");
+    library.operation("export declare function growWords(source: Words, used: uint32, capacity: uint32): Words;",
+        [read, read, read], "MayFail");
+    library.operation("export declare function wordCapacity(source: Words): uint32;", [read], "Never");
+    library.operation("export declare function readWord(source: Words, index: uint32): uint32;", [read, read], "MayFail");
+    library.operation("export declare function writeWord(target: mut<Words>, index: uint32, value: uint32): void;",
+        [write, read, read], "MayFail");
+    return library.input(packageInstance, "platform/words.ts", "platform-words-1");
 }
 
 export class FileInput {
