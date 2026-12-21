@@ -1,4 +1,5 @@
-import type { owned } from "../platform/core.js";
+import type { Bindings } from "../binding/scopes.js";
+import type { borrow, owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
 import { ContextId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
@@ -51,7 +52,7 @@ export class CheckedProgram {
     implementation(head: NodeRef, requirement: DeclarationRef): Read<DeclarationRef> {
         const site = validate(this.#data.refs.node, head, this.#data.bindings.syntax().count());
         if (!site.ok()) return Read.failure<DeclarationRef>(site.issue());
-        const bindings = this.#data.bindings;
+        const bindings: borrow<Bindings> = this.#data.bindings;
         const member = validate(this.#data.refs.declaration, requirement, bindings.count());
         if (!member.ok()) return Read.failure<DeclarationRef>(member.issue());
         const method = this.#data.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));

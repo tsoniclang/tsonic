@@ -2,12 +2,13 @@ import { NodeList } from "../model/id-lists.js";
 import { inlineOperand } from "../check/external.js";
 import type { Bindings, ValueBinding } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
-import type { Bodies } from "../check/contexts.js";
+import type { Bodies, CheckedBody } from "../check/contexts.js";
+import type { CapturePlan } from "../check/environment.js";
 import type { Action, Comptime, Conversion, ExplicitCopy, ExplicitMove, ExternalCall, FinFrom,
     MethodCall, MethodSelection, MoveClosure, ResourceCall, SourceCall, TypeTest } from "../check/operations.js";
 import { type CoreValue, unreachable } from "../model/core.js";
 import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
-import { Error, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -26,7 +27,7 @@ function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, ar
     const closure = bodies.actionAt(arrow);
     if (closure === null || closure.kind !== "Closure") throw new Error("Missing closure");
     const uses = bindings.captureCount(arrow);
-    const plan = closure.captures;
+    const plan: borrow<CapturePlan | null> = closure.captures;
     if (plan === null) {
         if (uses !== 0) throw new Error("Missing environment");
         return;
@@ -173,6 +174,41 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
             const argument = bodies.projectType(types, source, term);
             if (argument.index() !== instance.argument(types, index).index()) throw new Error("Crossed executable argument");
         }
+    }
+}
+
+function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies, declaration: DeclarationId,
+    body: CheckedBody | null, leaf: NodeId, type: TypeId): void {
+    let node = leaf;
+    while (true) {
+        const selection = bodies.actionAt(node);
+        const projected = node.index() !== leaf.index();
+        if (!projected && (selection === null || selection.type.index() !== type.index())) throw new Error("Wrong move operand");
+        if (selection === null) throw new Error("Missing move owner");
+        if (selection.kind === "FieldRead") {
+            if (selection.place === null || (projected && selection.type.index() !== selection.storage.index())
+                || syntax.readonlyField(bindings.definition(selection.field))) throw new Error("Invalid field move");
+            node = syntax.ungroup(syntax.child(node, 0));
+            continue;
+        }
+        if (selection.kind === "Receiver") {
+            if (syntax.kind(bindings.definition(declaration)) !== "Method" || headers.receiverAccess(syntax, declaration) !== "Owned") {
+                throw new Error("Borrowed receiver move");
+            }
+            return;
+        }
+        if (selection.kind !== "LocalRead" && selection.kind !== "ParameterRead") throw new Error("Missing move owner");
+        if (selection.kind === "ParameterRead" && (body === null
+            || headers.types().parameterAccess(body.callableType(), selection.parameter) !== "OwnedArgument")) {
+            throw new Error("Borrowed parameter move");
+        }
+        if (selection.kind === "LocalRead") {
+            const binding = bodies.actionAt(selection.local);
+            if (binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument") throw new Error("Borrowed arrow input move");
+        }
+        if (projected && (selection.type.index() !== selection.storage.index()
+            || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
+        return;
     }
 }
 
@@ -696,39 +732,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Wrong move target");
             }
             const leaf = syntax.ungroup(syntax.argument(site, 0));
-            let node = leaf;
-            let selection = bodies.actionAt(node);
-            if ((selection === null || selection.type.index() !== operation.type.index())) throw new Error("Wrong move operand");
             if (operation.kind === "MoveClosure") {
+                const selection = bodies.actionAt(leaf);
+                if (selection === null || selection.type.index() !== operation.type.index()) throw new Error("Wrong move operand");
                 if (selection.kind !== "Closure" || !selection.moving || syntax.kind(leaf) !== "Arrow") {
                     throw new Error("Missing moving literal");
                 }
                 moving = leaf;
                 continue;
             }
-            while (selection !== null && selection.kind === "FieldRead") {
-                if (selection.place === null || (node.index() !== leaf.index() && selection.type.index() !== selection.storage.index())
-                    || syntax.readonlyField(bindings.definition(selection.field))) throw new Error("Invalid field move");
-                node = syntax.ungroup(syntax.child(node, 0));
-                selection = bodies.actionAt(node);
-            }
-            if (selection !== null && selection.kind === "Receiver") {
-                if (syntax.kind(bindings.definition(declaration)) !== "Method" || headers.receiverAccess(syntax, declaration) !== "Owned") {
-                    throw new Error("Borrowed receiver move");
-                }
-            } else {
-                if (selection === null || (selection.kind !== "LocalRead" && selection.kind !== "ParameterRead")) throw new Error("Missing move owner");
-                if (selection.kind === "ParameterRead" && (body === null
-                    || headers.types().parameterAccess(body.callableType(), selection.parameter) !== "OwnedArgument")) {
-                    throw new Error("Borrowed parameter move");
-                }
-                if (selection.kind === "LocalRead") {
-                    const binding = bodies.actionAt(selection.local);
-                    if (binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument") throw new Error("Borrowed arrow input move");
-                }
-                if (node.index() !== leaf.index() && (selection.type.index() !== selection.storage.index()
-                    || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
-            }
+            checkMovedOwner(syntax, bindings, headers, bodies, declaration, body, leaf, operation.type);
         }
         if (operation.kind === "ComptimeTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.operation)) {
             throw new Error("Crossed comptime intrinsic");

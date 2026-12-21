@@ -188,7 +188,10 @@ authority, token or raw ordinal through any public accessor.
 views borrow the completed program. Source views select their file from
 its bindings. After validation, keep the appropriate typed positions for
 uses and exits. Issue the requested references from that same program
-when the client reads them. No caller-supplied wrapper needs to survive
+when the client reads them. Read shared tables and capture plans through
+loans. Select the actual method or pattern payload before projecting it.
+For move validation advance a node position and borrow the operation at
+that position for one step. No caller-supplied wrapper needs to survive
 the lookup. Indexed range operations
 use `count()` and `at(position)` with a checked position in `[0,count)`.
 Invalid indices cannot access backing storage; they violate the index

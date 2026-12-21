@@ -4,10 +4,10 @@ import { InterfaceSupply } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
-import type { Capture } from "../check/environment.js";
+import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
-import { type Closure, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -107,6 +107,13 @@ function typeArguments(bodies: Bodies, node: owned<NodeId>): Environment | null 
     throw new Error("No named selection");
 }
 
+function selectedMethod(bodies: Bodies, node: owned<NodeId>, message: owned<string>): borrow<MethodSelection> {
+    const action = bodies.actionAt(node);
+    if (action !== null && action.kind === "MethodCall") return action.target;
+    if (action !== null && (action.kind === "MethodTarget" || action.kind === "MethodName")) return action;
+    throw new Error(message);
+}
+
 function selectedClosure(bodies: Bodies, node: owned<NodeId>): borrow<Closure> {
     const action = bodies.actionAt(node);
     if (action === null || action.kind !== "Closure") throw new Error("Not an arrow");
@@ -114,7 +121,7 @@ function selectedClosure(bodies: Bodies, node: owned<NodeId>): borrow<Closure> {
 }
 
 function captureAt(bodies: Bodies, node: owned<NodeId>, position: owned<uint32>): borrow<Capture> {
-    const plan = selectedClosure(bodies, node).captures;
+    const plan: borrow<CapturePlan | null> = selectedClosure(bodies, node).captures;
     if (plan === null) invalidRange("Invalid capture");
     return plan.at(position);
 }
@@ -231,9 +238,9 @@ export class CheckedUse {
 
     patternType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
-        const target = action !== null && action.kind === "TypeTest" ? action.target : action;
-        if (target === null || target.kind !== "PatternTarget") throw new Error("Not a type test");
-        return projectedType(this.#data, this.#owner, target.pattern);
+        if (action !== null && action.kind === "TypeTest") return projectedType(this.#data, this.#owner, action.target.pattern);
+        if (action === null || action.kind !== "PatternTarget") throw new Error("Not a type test");
+        return projectedType(this.#data, this.#owner, action.pattern);
     }
 
     operator(): NumericOperator {
@@ -432,9 +439,7 @@ export class CheckedUse {
     }
 
     requirementHead(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action !== null && action.kind === "MethodCall" ? action.target : action;
-        if (method === null || (method.kind !== "MethodTarget" && method.kind !== "MethodName")) throw new Error("Not a method");
+        const method = selectedMethod(this.#data.bodies, this.#node, "Not a method");
         return method.bound === null ? null : issueCredential(this.#data.refs.node, method.bound.index());
     }
 
@@ -451,16 +456,12 @@ export class CheckedUse {
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
             return this.#data.headers.receiverAccess(this.#data.bindings.syntax(), this.#owner.declaration);
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action !== null && action.kind === "MethodCall" ? action.target : action;
-        if (method === null || (method.kind !== "MethodTarget" && method.kind !== "MethodName")) throw new Error("Not a method");
+        const method = selectedMethod(this.#data.bodies, this.#node, "Not a method");
         return method.access;
     }
 
     receiver(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action !== null && action.kind === "MethodCall" ? action.target : action;
-        if (method === null || (method.kind !== "MethodTarget" && method.kind !== "MethodName")) throw new Error("Not a selected method");
+        const method = selectedMethod(this.#data.bodies, this.#node, "Not a selected method");
         return method.access === "Static" ? null : issueCredential(this.#data.refs.node, method.base.index());
     }
 
@@ -579,7 +580,7 @@ export class CheckedUse {
     }
 
     captureCount(): uint32 {
-        const plan = selectedClosure(this.#data.bodies, this.#node).captures;
+        const plan: borrow<CapturePlan | null> = selectedClosure(this.#data.bodies, this.#node).captures;
         return plan === null ? 0 : plan.count();
     }
 
@@ -601,7 +602,7 @@ export class CheckedUse {
 
     captureGrant(position: uint32): ReceiverAccess {
         const closure = selectedClosure(this.#data.bodies, this.#node);
-        const plan = closure.captures;
+        const plan: borrow<CapturePlan | null> = closure.captures;
         if (plan === null) invalidRange("Invalid capture");
         const capture = plan.at(position);
         return closure.moving ? "Owned" : capture.writes ? "Mut" : "Read";
@@ -621,7 +622,7 @@ export class CheckedUse {
     }
 
     captureSlot(position: uint32): uint32 {
-        const plan = selectedClosure(this.#data.bodies, this.#node).captures;
+        const plan: borrow<CapturePlan | null> = selectedClosure(this.#data.bodies, this.#node).captures;
         const use = this.#data.bindings.capture(this.#node, position);
         const slot = plan === null ? null : plan.position(use.occurrence);
         if (slot === null) throw new Error("Unresolved capture");

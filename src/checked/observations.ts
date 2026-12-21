@@ -4,7 +4,8 @@ import type { OriginShape, ResultAccess } from "../types/origins.js";
 import { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { NamedLink } from "../binding/links.js";
-import type { CheckedBody } from "../check/contexts.js";
+import type { Bodies, CheckedBody } from "../check/contexts.js";
+import type { Headers } from "../signatures/headers.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
@@ -171,12 +172,12 @@ export class CheckedType {
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
 
     requiresFinish(): boolean {
-        const headers = this.#data.headers;
+        const headers: borrow<Headers> = this.#data.headers;
         return headers.requiresFinish(headers.types().nominalOwner(this.#id));
     }
 
     dropHook(): DeclarationRef | null {
-        const headers = this.#data.headers;
+        const headers: borrow<Headers> = this.#data.headers;
         const hook = headers.dropHook(headers.types().nominalOwner(this.#id));
         return hook === null ? null : issueCredential(this.#data.refs.declaration, hook.index());
     }
@@ -185,7 +186,7 @@ export class CheckedType {
         const types = this.#data.headers.types();
         const hook = this.#data.headers.dropHook(types.nominalOwner(this.#id));
         if (hook === null || types.open(this.#id)) return null;
-        const bodies = this.#data.bodies;
+        const bodies: borrow<Bodies> = this.#data.bodies;
         let entry = bodies.entryFor(hook);
         if (this.#data.bindings.syntax().isTemplate(hook.index())) {
             const key = types.sequence(null, this.#id);
