@@ -277,18 +277,32 @@ export class Substitutions {
         return types.internSequence(parameters);
     }
 
+    private accepts(this: mut<Substitutions>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId,
+        reports: mut<Reports>, site: Span): boolean {
+        if (types.kind(actual) === "Wildcard") return true;
+        if (types.constructorArity(actual) !== types.binderArity(owner, slot)
+            || !sameTypeId(types.staticDomain(actual), types.binderDomain(owner, slot))) return false;
+        if (this.obligations === null) return true;
+        const reason = this.obligations.get(owner, slot);
+        if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
+        else if (!this.obligations.value(types, actual, reason, reports, site)) return false;
+        return true;
+    }
+
     private validate(this: mut<Substitutions>, types: Types, owner: DeclarationId, actuals: TypeList,
         reports: mut<Reports>, site: Span): boolean {
         if (!reports.admitWork("substitution", actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-            const actual = actuals.at(slot);
-            if (types.kind(actual) === "Wildcard") continue;
-            if (types.constructorArity(actual) !== types.binderArity(owner, slot)
-                || !sameTypeId(types.staticDomain(actual), types.binderDomain(owner, slot))) return false;
-            if (this.obligations === null) continue;
-            const reason = this.obligations.get(owner, slot);
-            if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
-            else if (!this.obligations.value(types, actual, reason, reports, site)) return false;
+            if (!this.accepts(types, owner, slot, actuals.at(slot), reports, site)) return false;
+        }
+        return true;
+    }
+
+    validateInstance(this: mut<Substitutions>, types: Types, actuals: Environment,
+        reports: mut<Reports>, site: Span): boolean {
+        if (!reports.admitWork("substitution", actuals.count, site)) return false;
+        for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
+            if (!this.accepts(types, actuals.owner, slot, types.substitutionArgument(actuals, slot), reports, site)) return false;
         }
         return true;
     }

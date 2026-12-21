@@ -378,7 +378,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
                 const term = syntax.child(supplied, slot);
                 if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) {
                     const role = headers.types().binderDomain(declaration, slot) === null ? "TypeName" : "StaticArgument";
-                    builder.decide(term, new EvaluationAction(role, winner.actuals.at(slot)));
+                    builder.decide(term, new EvaluationAction(role, headers.types().substitutionArgument(winner.actuals, slot)));
                 }
             }
         }

@@ -8,7 +8,7 @@ import type { ResultAccess } from "../types/origins.js";
 import type { ConstantValue } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
-import type { ArgumentAccess, Partition, ReceiverAccess, TypeList } from "../types/formation.js";
+import type { ArgumentAccess, Partition, ReceiverAccess, Environment } from "../types/formation.js";
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
@@ -267,10 +267,10 @@ export class MethodSelection {
     readonly base: NodeId;
     readonly access: "Static" | ReceiverAccess;
     readonly bound: NodeId | null;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | ReceiverAccess, bound: NodeId | null, actuals: TypeList | null) {
+        base: NodeId, access: "Static" | ReceiverAccess, bound: NodeId | null, actuals: Environment | null) {
         this.actuals = actuals;
         this.bound = bound;
         this.kind = kind;
@@ -478,10 +478,10 @@ export class SlotCall {
     readonly operator: SlotOperator;
     readonly declaration: DeclarationId;
     readonly signature: TypeId;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
 
     constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, operator: SlotOperator,
-        declaration: DeclarationId, signature: TypeId, actuals: TypeList | null) {
+        declaration: DeclarationId, signature: TypeId, actuals: Environment | null) {
         this.resultCopy = false;
         this.actuals = actuals;
         this.kind = kind;
@@ -573,9 +573,9 @@ export class NamedFunction {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly slot: uint32;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
 
-    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32, actuals: TypeList | null) {
+    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32, actuals: Environment | null) {
         this.actuals = actuals;
         this.kind = kind;
         this.type = type;

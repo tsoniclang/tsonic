@@ -21,11 +21,11 @@ import type { PendingArrow } from "./closures.js";
 export class Candidate {
     readonly position: uint32;
     readonly signature: TypeId;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
 
     readonly threadUses: List<ThreadUse> | null;
 
-    constructor(position: uint32, signature: TypeId, actuals: owned<TypeList | null>, uses: owned<List<ThreadUse> | null>) {
+    constructor(position: uint32, signature: TypeId, actuals: Environment | null, uses: owned<List<ThreadUse> | null>) {
         this.threadUses = uses;
         this.position = position;
         this.signature = signature;
@@ -516,5 +516,5 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         }
     }
     const result = substitutions.project(types, context, signature, reports, site);
-    return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, argumentsList, uses));
+    return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, context, uses));
 }

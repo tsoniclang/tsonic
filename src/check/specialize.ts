@@ -11,7 +11,7 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import { findClaim } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/formation.js";
+import { type Environment, TypeList } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination, type Instance } from "./instances.js";
@@ -20,9 +20,12 @@ import { type Action, selectedSignature } from "./operations.js";
 import { checkConstruction, ReleaseSlot } from "./release.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
-    actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span, caller: InstanceId | null): Destination | null {
+    actuals: Environment | null, signature: TypeId, reports: mut<Reports>, site: Span, caller: InstanceId | null): Destination | null {
     const types = headers.types();
-    const domain = actuals === null ? 0 : types.internSequence(actuals);
+    if (actuals !== null && (actuals.owner.index() !== declaration.index() || actuals.self !== null)) {
+        throw new Error("Crossed instance arguments");
+    }
+    const domain = actuals === null ? 0 : actuals.domain;
     const key = receiver === null ? domain : types.extendSequence(domain, receiver);
     const known = builder.instances.find(declaration, key);
     if (known !== null) {
@@ -32,7 +35,8 @@ function request(headers: Headers, builder: mut<BodyBuilder>, declaration: Decla
     if (!reports.admitInstance(site)) return null;
     const owner = receiver === null ? null : builder.substitutions.receiver(types, receiver, reports, site);
     if (receiver !== null && owner === null) return null;
-    const environment = actuals === null ? owner : builder.substitutions.bind(types, declaration, actuals, reports, site);
+    if (actuals !== null && !builder.substitutions.validateInstance(types, actuals, reports, site)) return null;
+    const environment = actuals ?? owner;
     if (environment === null) return null;
     const instance = builder.instances.register(declaration, key, receiver, signature, headers.bodyResult(declaration, signature),
         actuals === null ? null : owner, environment, site, caller);
@@ -96,16 +100,17 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, speci
     let target: Destination | null;
     if (syntax.isTemplate(declaration.index())) {
         const provided = selection === null ? null : selection.actuals;
-        let inputs: TypeList | null = null;
+        let inputs = provided;
         if (provided !== null) {
-            if (!reports.admitWork("specialization", provided.count(), site)) return false;
-            inputs = caller === null ? provided : new TypeList();
+            if (!reports.admitWork("specialization", provided.count, site)) return false;
             if (caller !== null) {
-                for (let slot: uint32 = 0; slot < provided.count(); slot += 1) {
-                    const term = provided.at(slot);
+                let projected = new TypeList();
+                for (let slot: uint32 = 0; slot < provided.count; slot += 1) {
+                    const term = types.substitutionArgument(provided, slot);
                     if (!caller.prepare(types, builder.substitutions, term, reports, site)) return false;
-                    inputs.append(caller.type(types, term));
+                    projected.append(caller.type(types, term));
                 }
+                inputs = types.environment(declaration, projected, null);
             }
         }
         target = request(headers, builder, declaration, receiver, inputs, expected, reports, site, specialization);

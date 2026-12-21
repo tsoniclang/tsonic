@@ -8,7 +8,7 @@ import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { TypeList } from "../types/formation.js";
+import type { Environment } from "../types/formation.js";
 import { checkAnnotation } from "./declarations.js";
 import { checkExits } from "./exits.js";
 
@@ -91,8 +91,14 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
     if (result !== null) checkAnnotation(bindings, headers, bodies, result, syntax.subtreeEnd(result), context, null, types.resultType(signature));
 }
 
+function selectedArguments(syntax: Syntax, bindings: Bindings, declaration: DeclarationId, actuals: Environment | null): boolean {
+    const arity = syntax.typeParameterCount(bindings.definition(declaration));
+    if (actuals === null) return arity === 0;
+    return actuals.owner.index() === declaration.index() && actuals.self === null && actuals.count === arity;
+}
+
 function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, context: ContextId, site: NodeId,
-    declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: TypeList | null): void {
+    declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: Environment | null): void {
     const types = headers.types();
     const generic = syntax.isTemplate(declaration.index());
     const width = generic ? bodies.width(context) : 1;
@@ -114,10 +120,10 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
         const instance = bodies.instance(bodies.context(bodies.contextOf(selected)).specialization);
         const actual = receiver === null ? null : source === null ? receiver : source.type(types, receiver);
         if (instance === null || !sameTypeId(instance.receiver, actual)) throw new Error("Crossed executable receiver");
-        if (instance.argumentCount() !== (inputs === null ? 0 : inputs.count())) throw new Error("Wrong executable arity");
+        if (instance.argumentCount() !== (inputs === null ? 0 : inputs.count)) throw new Error("Wrong executable arity");
         if (inputs === null) continue;
-        for (let index: uint32 = 0; index < inputs.count(); index += 1) {
-            const term = inputs.at(index);
+        for (let index: uint32 = 0; index < inputs.count; index += 1) {
+            const term = types.substitutionArgument(inputs, index);
             const argument = source === null ? term : source.type(types, term);
             if (argument.index() !== instance.argument(types, index).index()) throw new Error("Crossed executable argument");
         }
@@ -361,8 +367,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || (bound !== null && (contract === null || contract.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
                         || headers.contracts.atHead(bound).receiver.index() !== base.type.index()
                         || (operation.actuals === null && headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index())))
-                    || operation.actuals !== member.actuals
-                    || (operation.actuals === null ? 0 : operation.actuals.count()) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
+                    || (operation.actuals === null ? null : operation.actuals.scope) !== (member.actuals === null ? null : member.actuals.scope)
+                    || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                     || operation.base.index() !== syntax.child(site, 0).index()
                     || member.declaration.index() !== operation.declaration.index()
                     || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
@@ -421,7 +427,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const right = bodies.actionAt(syntax.child(site, 1));
             if (slot === null || operation.operator !== slot.operator
                 || operation.operator !== (update ? updateOperator(form) : numericOperator(form))
-                || (operation.actuals === null ? 0 : operation.actuals.count()) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
+                || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                 || (operation.actuals === null && headers.callableType(operation.declaration).index() !== operation.signature.index())
                 || types.parameterCount(operation.signature) !== 2 || left === null || right === null
                 || !((types.kind(left.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(left.type), slot))
@@ -631,7 +637,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (list !== null) {
                     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
                         const node = syntax.child(list, slot);
-                        const actual = operation.target.actuals === null ? null : operation.target.actuals.at(slot);
+                        const actual = operation.target.actuals === null ? null : headers.types().substitutionArgument(operation.target.actuals, slot);
                         const term = bodies.actionTypeAt(node) ?? headers.typeAt(node);
                         if (actual === null || !sameTypeId(term, actual)) throw new Error("Crossed explicit argument");
                     }
@@ -743,7 +749,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || (value && (target.count() !== 1 || external !== null && external.unsafe()))
                 || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
                 || target.at(operation.slot).index() !== operation.declaration.index()
-                || (operation.actuals === null ? 0 : operation.actuals.count()) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
+                || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                 || (operation.actuals === null && ((external === null && bodies.entryFor(operation.declaration) === null)
                     || operation.type.index() !== headers.callableType(operation.declaration).index()))
                 || (operation.actuals !== null && value)) {

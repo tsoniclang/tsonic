@@ -13,7 +13,7 @@ import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formation.js";
+import type { ArgumentAccess, ReceiverAccess, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -510,7 +510,7 @@ export class CheckedUse {
         return action.acknowledgement === null ? null : issueCredential(this.#data.refs.node, action.acknowledgement.index());
     }
 
-    #arguments(): TypeList | null {
+    #arguments(): Environment | null {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
                 || action.kind === "MethodTarget" || action.kind === "MethodName"
@@ -521,13 +521,13 @@ export class CheckedUse {
 
     typeArgumentCount(): uint32 {
         const actuals = this.#arguments();
-        return actuals === null ? 0 : actuals.count();
+        return actuals === null ? 0 : actuals.count;
     }
 
     typeArgument(position: uint32): TypeRef {
         const argumentsList = this.#arguments();
         if (argumentsList === null) invalidRange("No type arguments");
-        return this.#type(argumentsList.at(position));
+        return this.#type(this.#data.headers.types().substitutionArgument(argumentsList, position));
     }
 
     argumentCount(): uint32 {

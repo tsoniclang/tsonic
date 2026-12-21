@@ -296,7 +296,7 @@ export class ScalarFacts {
                         const actuals = call === null ? null : call.actuals;
                         const receiver = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
                             ? null : decision(builder, method.base).type;
-                        if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count()) + 1, syntax.span(frame.node))) return null;
+                        if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
                         let instance: Instance | null;
                         if (linked !== null) instance = builder.instances.resolve(linked.specialization);
                         else {

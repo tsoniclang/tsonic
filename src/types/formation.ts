@@ -289,12 +289,14 @@ function primitiveSlot(kind: PrimitiveKind): uint32 {
 
 class Environment implements ImplicitlyCopyable {
     readonly scope: uint32;
+    readonly domain: uint32;
     readonly owner: DeclarationId;
     readonly self: TypeId | null;
     readonly start: uint32;
     readonly count: uint32;
 
-    constructor(scope: uint32, owner: DeclarationId, self: TypeId | null, start: uint32, count: uint32) {
+    constructor(scope: uint32, domain: uint32, owner: DeclarationId, self: TypeId | null, start: uint32, count: uint32) {
+        this.domain = domain;
         this.scope = scope;
         this.owner = owner;
         this.self = self;
@@ -579,13 +581,8 @@ export class Types {
         return prefix;
     }
 
-    sequence(items: TypeList | null, receiver: TypeId | null): uint32 | null {
-        let prefix: uint32 = 0;
-        for (let position: uint32 = 0; items !== null && position < items.count(); position += 1) {
-            const key = this.prefixes.lookup(prefix, items.at(position).index());
-            if (key === null) return null;
-            prefix = key;
-        }
+    sequence(items: Environment | null, receiver: TypeId | null): uint32 | null {
+        const prefix = items === null ? 0 : items.domain;
         return receiver === null ? prefix : this.prefixes.lookup(prefix, receiver.index());
     }
 
@@ -602,7 +599,7 @@ export class Types {
         const next = rowCount(this.environments.rows);
         const prior = this.environments.ordinary.insert(owner.index(), range.domain, next);
         if (prior !== null) return rowAt(this.environments.rows, prior);
-        const environment = new Environment(next, owner, null, range.start, range.count);
+        const environment = new Environment(next, range.domain, owner, null, range.start, range.count);
         appendRow(this.environments.rows, environment);
         return environment;
     }
@@ -617,7 +614,7 @@ export class Types {
         if (prior !== null) return rowAt(this.environments.rows, prior);
         const start = this.slots.count();
         for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) this.slots.append(argumentsList.at(slot));
-        const environment = new Environment(next, owner, self, start, argumentsList.count());
+        const environment = new Environment(next, domain, owner, self, start, argumentsList.count());
         appendRow(this.environments.rows, environment);
         return environment;
     }

@@ -87,6 +87,13 @@ bounds cannot change that answer.
   forward its existing interface slot. A method may accept weaker prerequisites,
   never stronger ones. An ordinary overload chosen in the definition stays
   chosen; there is no second search in specialization or in a target.
+- Retain the selected environment, including its ordered argument
+  sequence key, from inference through a suspended evaluation and
+  checked reads. Compare the exact environment and declaration on
+  the method and its name. For a nested instance, project each term
+  into the implementing declaration's context. Check the resulting
+  slots on first demand. A call with only a containing receiver has
+  no method argument range.
 - Assign each new request an immutable instance ID in discovery order.
   Its owner retains the single mutable row. Preserve that ID in call
   destinations, witness slots, pending work, closure creators and

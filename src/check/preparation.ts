@@ -2,7 +2,7 @@ import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { Instances } from "./instances.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import type { TypeList } from "../types/formation.js";
+import type { Environment } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -146,15 +146,15 @@ export class Cursors {
     }
 }
 
-export class Application {
+export class Application implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
     readonly signature: TypeId;
     readonly site: NodeId;
     readonly specialization: InstanceId | null;
 
-    constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: TypeList | null, signature: TypeId,
+    constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: Environment | null, signature: TypeId,
         site: NodeId, specialization: InstanceId | null) {
         this.declaration = declaration;
         this.receiver = receiver;
