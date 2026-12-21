@@ -365,8 +365,8 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>, suspension: boolean, exits: OperandExits | null = null): boolean {
-    const held = new Grants(writes, suspension);
+    reports: mut<Reports>, exits: OperandExits | null = null): boolean {
+    const held = new Grants(writes, exits?.suspends() === true);
     const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, root, inactive, reports, held, exits);
     if (!valid) {
         while (held.branch !== null && held.branch.split !== null) {
@@ -390,6 +390,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
     while (pending.count() !== 0) {
         let task = pending.pop();
         if (task.kind === "OperandExit") {
+            if (task.close && !held.suspend(syntax, bindings, headers, builder, owner, task.node, reports)) return false;
             if (!task.complete(syntax, builder, writes, mark, reports)) return false;
             continue;
         }
@@ -472,9 +473,6 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (task.presentOnly && headers.types().kind(action.type) === "Absence") {
             task = new Operand(task.site, "Evaluate", null, null);
         }
-        if ((action.kind === "Await" || action.kind === "Yield") && writes.live()
-            && (inactive === null || inactive.lookup(node.index(), 0) === null)
-            && !held.suspend(syntax, bindings, headers, builder, owner, node, reports)) return false;
         if (action.kind === "MoveClosure") {
             node = syntax.ungroup(syntax.argument(node, 0));
             action = builder.action(node);

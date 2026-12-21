@@ -33,7 +33,6 @@ import { prepareInputs } from "./static-inputs.js";
 export class Statement {
     readonly pending = new List<Visit>();
     checkPlaces = false;
-    awaits = false;
     prepared: PreparedInputs | null = null;
     exits: OperandExits | null = null;
     returned: NodeId | null = null;
@@ -89,7 +88,6 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     }
     if (cursor.suspended === null) {
         cursor.checkPlaces = false;
-        cursor.awaits = false;
         cursor.prepared = null;
         cursor.exits = null;
         cursor.returned = null;
@@ -320,7 +318,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             return null;
         }
         if (action?.kind === "Comptime" && cursor.checkPlaces
-            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), cursor.inactive, reports, false)) action = null;
+            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), cursor.inactive, reports)) action = null;
         if (!trial && !initializer && action?.kind === "ExternalCall" && action.contract.unsafe()
             && !checkConditions(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
@@ -339,8 +337,6 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             if (cursor.prepared !== null && !visit.blocked
                 && !cursor.prepared.handoff(syntax, headers, node, action, reports)) return null;
-            if (suspending && action.kind === "Await" && visit.runtime && visit.inactiveRoot === null && !visit.blocked
-                && locals.writes.live()) cursor.awaits = true;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
@@ -359,8 +355,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = intercept(locals.handler, null);
                 const boundary = target?.site ?? definition;
-                const close = locals.writes.loans === null || (target === null && !locals.resources.hasBindings())
-                    ? null : (cursor.exits ??= new OperandExits()).record(node, boundary, true);
+                if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
+                const close = (cursor.exits ??= new OperandExits()).record(node, boundary, true);
                 if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null, close)) return null;
                 if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node), reports, close)) return null;
@@ -437,7 +433,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 const continues = locals.writes.live();
                 locals.writes.enter(visit.inactiveRoot === null);
                 const valid = checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive,
-                    reports, cursor.awaits, cursor.exits);
+                    reports, cursor.exits);
                 locals.writes.enter(continues);
                 if (!valid) return null;
             }

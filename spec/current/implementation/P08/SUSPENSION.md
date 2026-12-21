@@ -63,6 +63,13 @@ counts even for an immediately completed task. Never apply a cut while
 checking a speculative overload body, a nested ordinary arrow, a skipped
 arm, or after a nonreturning operand.
 
+Record the reachable close edge at that decision. Use it also to check
+outstanding grants and prepared values in operand order. Finish the
+operand first, then check the cut, then account for failure on resumption.
+In `combine(first, await stop())` with `stop(): never`, preparation of
+the second argument never reaches the cut. The read of first still
+occurs, and any actual failure during preparation still unwinds.
+
 At a use reached across a cut, including capture formation, require the
 original storage to be admissible. Borrowed parameters cannot outlive the
 synchronous prefix; a local loan, borrowed view or borrowed environment

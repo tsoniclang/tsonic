@@ -31,7 +31,7 @@ export class OperandExit {
     readonly kind: "OperandExit" = "OperandExit";
     readonly node: NodeId;
     private readonly boundary: NodeId;
-    private readonly close: boolean;
+    readonly close: boolean;
     private cleanup: List<Cleanup> | null = null;
     state: Incoming | null = null;
 
@@ -66,12 +66,16 @@ export class OperandExit {
 export class OperandExits {
     private readonly positions = new PairIndex();
     private readonly entries = new List<OperandExit>();
+    private cuts = false;
+
+    suspends(): boolean { return this.cuts; }
 
     record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): mut<OperandExit> {
         const edge = new OperandExit(node, boundary, close);
         if (this.positions.insert(node.index(), close ? 1 : 0, this.entries.count()) !== null) {
             throw new Error("Duplicate operand exit");
         }
+        if (close) this.cuts = true;
         this.entries.append(edge);
         return edge;
     }
