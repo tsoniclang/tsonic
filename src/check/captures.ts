@@ -120,7 +120,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
     let transfer = false;
     if (use.through !== null) {
         const action = builder.action(use.through);
-        if (action?.kind !== "Closure" || action.captures === null) throw new Error("Missing nested captures");
+        if (action === null || action.kind !== "Closure" || action.captures === null) throw new Error("Missing nested captures");
         const position = action.captures.position(site);
         if (position === null) throw new Error("Missing nested occurrence");
         const parent = action.captures.at(position);
@@ -149,10 +149,13 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
             cursor = parent;
             if (kind === "GroupedExpression") continue;
             const projection = builder.action(parent);
-            if (projection?.kind === "IndexRead" || projection?.kind === "IndexPlace" || projection?.kind === "IndexCopy") {
+            if (projection !== null && (projection.kind === "IndexRead" || projection.kind === "IndexPlace"
+                    || projection.kind === "IndexCopy")) {
                 if (typeof projection.index !== "number") fixed = false;
-            } else if (projection?.kind !== "FieldRead" && projection?.kind !== "FieldPlace" && projection?.kind !== "FieldCopy"
-                && projection?.kind !== "PayloadRead" && projection?.kind !== "PayloadCopy" && projection?.kind !== "PayloadPlace") break;
+            } else if (projection === null || (projection.kind !== "FieldRead" && projection.kind !== "FieldPlace"
+                           && projection.kind !== "FieldCopy" && projection.kind !== "PayloadRead"
+                           && projection.kind !== "PayloadCopy"
+                           && projection.kind !== "PayloadPlace")) break;
             if (fixed) site = cursor;
         }
     }
@@ -167,7 +170,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
 export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
-    if (closure?.kind !== "Closure" || builder.preparation.trial()) throw new Error("Expected committed closure");
+    if (closure === null || closure.kind !== "Closure" || builder.preparation.trial()) throw new Error("Expected committed closure");
     const count = bindings.captureCount(arrow);
     if (!reports.admitWork("access", count, syntax.span(arrow))) return false;
     const uses = count === 0 ? new PairIndex() : writeUses(syntax, headers, builder, arrow, reports);
@@ -226,17 +229,18 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         if (slot === null || headers.types().parameterAccess(headers.callableType(owner), slot) !== "OwnedArgument") return false;
     } else {
         const binding = builder.action(root);
-        if (binding?.kind === "ArrowParameter") {
+        if (binding !== null && binding.kind === "ArrowParameter") {
             if (binding.access !== "OwnedArgument") return false;
-        } else if ((binding?.kind !== "BindLocal" && binding?.kind !== "CatchParameter" && binding?.kind !== "DeclareLocal") || binding.access !== "Value") return false;
+        } else if ((binding === null || (binding.kind !== "BindLocal" && binding.kind !== "CatchParameter"
+                        && binding.kind !== "DeclareLocal")) || binding.access !== "Value") return false;
     }
     if (place.depth === 0) return true;
     if (kind === "Const" || place.indexed) return false;
     let site = capture.site;
     while (true) {
         const part = builder.action(site);
-        if (part?.kind === "PayloadRead" || part?.kind === "PayloadPlace" || part?.kind === "PayloadCopy") return false;
-        if (part?.kind !== "FieldRead" && part?.kind !== "FieldPlace" && part?.kind !== "FieldCopy") break;
+        if (part !== null && (part.kind === "PayloadRead" || part.kind === "PayloadPlace" || part.kind === "PayloadCopy")) return false;
+        if (part === null || (part.kind !== "FieldRead" && part.kind !== "FieldPlace" && part.kind !== "FieldCopy")) break;
         if (syntax.readonlyField(bindings.definition(part.field))
             || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(part.field))) !== "Value") return false;
         site = syntax.ungroup(syntax.child(site, 0));
@@ -247,7 +251,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
 export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
-    if (closure?.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {
+    if (closure === null || closure.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {
         throw new Error("Missing committed capture plan");
     }
     const writes = locals.writes;

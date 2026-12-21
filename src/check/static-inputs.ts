@@ -62,12 +62,12 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     while (true) {
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return "Unavailable";
         const binding = builder.action(local);
-        if (binding?.kind !== "BindLocal" || binding.type.index() !== domain.index()
+        if (binding === null || binding.kind !== "BindLocal" || binding.type.index() !== domain.index()
             || !scalarOwner(syntax, types, binding, null)) return null;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
-        if (action?.kind === "StaticRead") return action.variable;
-        if (action?.kind === "LocalRead" || action?.kind === "LocalCopy") {
+        if (action !== null && action.kind === "StaticRead") return action.variable;
+        if (action !== null && (action.kind === "LocalRead" || action.kind === "LocalCopy")) {
             local = action.local;
             continue;
         }
@@ -93,7 +93,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const domain = headers.inputDomain(binder);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (!builder.preparation.trial() && source?.kind === "Local" && syntax.kind(source.declaration) === "Const"
+        if (!builder.preparation.trial() && source !== null && source.kind === "Local" && syntax.kind(source.declaration) === "Const"
             && !locals.writes.readableLocal(source.declaration, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.declaration, 0))));
             return false;

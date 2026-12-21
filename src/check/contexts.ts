@@ -196,8 +196,8 @@ export class CheckedScopes {
     }
 
     releaseAtSource(site: NodeId, instance: Instance | null): ReleaseSlot | null {
-        const index = this.bySite?.lookup(site.index(), 0);
-        if (index === null || index === undefined) return null;
+        const index = this.bySite === null ? null : this.bySite.lookup(site.index(), 0);
+        if (index === null) return null;
         const slot = this.releaseAt(index);
         return instance === null ? slot : instance.release(slot);
     }
@@ -297,8 +297,8 @@ class Definition {
 
     constructor(syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null) {
         this.declaration = declaration;
-        this.body = checked?.kind === "Body" ? checked : null;
-        this.scopes = checked?.kind === "Body" ? checked.scopes : checked;
+        this.body = checked !== null && checked.kind === "Body" ? checked : null;
+        this.scopes = checked !== null && checked.kind === "Body" ? checked.scopes : checked;
         this.executable = this.body !== null && !syntax.isTemplate(declaration.index());
     }
 }
@@ -551,8 +551,8 @@ export class BodyBuilder {
                     }
                     const first = syntax.child(bound, 1);
                     const role = this.bindings.typeBinding(syntax.child(bound, 0));
-                    const constructor = role?.kind === "ConstructorBound";
-                    this.associate(bound, constructor ? "ConstructorBound" : role?.kind === "ComptimeOperation" ? "StaticBound"
+                    const constructor = role !== null && role.kind === "ConstructorBound";
+                    this.associate(bound, constructor ? "ConstructorBound" : role !== null && role.kind === "ComptimeOperation" ? "StaticBound"
                         : "ConstraintApplication", declaration, null);
                     this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
                     if (constructor) this.associate(first, "ArityLiteral", declaration, null);
@@ -574,7 +574,7 @@ export class BodyBuilder {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, "Parameter", declaration, slot);
             this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation?.index() ?? limit : syntax.parameter(definition, slot + 1).index();
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
             this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
         if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
@@ -719,7 +719,7 @@ export class BodyBuilder {
             const choice = pending.pop();
             if (!reports.admitWork("relation", 2, syntax.span(choice))) return false;
             const action = this.action(choice);
-            if (action?.kind !== "Conditional" && action?.kind !== "Coalesce") throw new Error("Missing choice");
+            if (action === null || (action.kind !== "Conditional" && action.kind !== "Coalesce")) throw new Error("Missing choice");
             const start = syntax.childCount(choice) - 2;
             for (let slot = start; slot < start + 2; slot += 1) {
                 const operand = syntax.child(choice, slot);
@@ -816,7 +816,7 @@ export class BodyBuilder {
 
     recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: CapturePlan): void {
         const closure = this.action(arrow);
-        if (closure?.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
+        if (closure === null || closure.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
         closure.captures = plan;
     }
 
@@ -867,7 +867,7 @@ export class BodyBuilder {
     complete(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
-        const scopes = checked?.kind === "Body" ? checked.scopes : checked;
+        const scopes = checked !== null && checked.kind === "Body" ? checked.scopes : checked;
         if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
             this.releaseRoots ??= new DeclarationList();
             this.releaseRoots.append(declaration);

@@ -66,7 +66,7 @@ export class ModuleValues {
                 continue;
             }
             const target = bindings.expressionValue(syntax, owner, site);
-            if (target === "Absence" || target?.kind !== "Constant" || headers.resolved(target.owner)) continue;
+            if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(target.owner)) continue;
             if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
             preparation.needType(syntax, target.owner, site, reports, null);
             if (reports.stopped() || preparation.pending()) return !reports.stopped();
@@ -94,9 +94,9 @@ export class ModuleValues {
         for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
             const site = this.counts.at(position);
             const action = builder.action(site);
-            if ((action?.kind === "IndexRead" || action?.kind === "IndexCopy") && action.index === "Dynamic"
+            if ((action !== null && (action.kind === "IndexRead" || action.kind === "IndexCopy")) && action.index === "Dynamic"
                 && !checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
-            if (action?.kind === "Arithmetic" && shift(action.operator)
+            if (action !== null && action.kind === "Arithmetic" && shift(action.operator)
                 && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
         }
         return true;

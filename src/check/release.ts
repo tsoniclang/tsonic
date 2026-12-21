@@ -399,7 +399,7 @@ export class Resources {
         const kind = syntax.kind(this.root);
         if (kind === "ModuleConstant") return true;
         const arrow = kind === "Arrow" ? builder.action(this.root) : null;
-        const signature = arrow?.kind === "Closure" ? arrow.type : headers.callableType(owner);
+        const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(owner);
         if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(owner) === "Owned")) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
@@ -443,7 +443,7 @@ export class Resources {
                 || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
             if (types.kind(storage) === "Union" && this.inventory.releaseAtSource(source, null)?.kind === "MustFinish"
                 && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage, null), storage, reports)) return false;
-            if (modifier?.kind === "Generator"
+            if (modifier !== null && modifier.kind === "Generator"
                 && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
         }
         return true;
@@ -451,7 +451,7 @@ export class Resources {
 
     produced(node: NodeId): boolean {
         const slot = this.inventory.releaseAtSource(node, null);
-        return slot?.role === "Temporary" && slot.kind === "MustFinish";
+        return slot !== null && slot.role === "Temporary" && slot.kind === "MustFinish";
     }
 
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -484,7 +484,7 @@ export class Resources {
             if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
             const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
                 && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
-                && left.place?.root.index() === this.root.index() && left.place.depth === 1;
+                && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1;
             if (!installation && action.kind === "InitializeField") return true;
             const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
                 && this.cases !== null && this.types.kind(left.type) === "Union" ? left.place : null;

@@ -152,7 +152,7 @@ export class Handler {
         for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
             const transfer = rowAt(this.transfers, index);
             if (transfer.exit.kind === "Close") this.closing = true;
-            if (transfer.exit.kind === "Return") writes.loans?.pendingReturn(transfer.exit.source, true);
+            if (transfer.exit.kind === "Return") if (writes.loans !== null) writes.loans.pendingReturn(transfer.exit.source, true);
             if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;
             if (!writes.include(this.combined, transfer.state, types, span, reports)) return null;
         }

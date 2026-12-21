@@ -106,7 +106,7 @@ function mergeFact(dependencies: mut<Dependencies> | null, cell: Cell, first: Fa
     const type = types.joinCases(cell.initial.type, first.type, second.type, reports, site);
     if (type === null) return null;
     if (type.index() === cell.initial.type.index()) return cell.initial;
-    const inputs = dependencies?.join(first.inputs, second.inputs) ?? null;
+    const inputs = dependencies === null ? null : dependencies.join(first.inputs, second.inputs);
     return new View(type, first.inputs !== null ? first.test : second.test ?? first.test, inputs);
 }
 
@@ -328,7 +328,7 @@ export class Initialization {
         return this.locks;
     }
 
-    lastGuard(): NodeId | null { return this.locks?.last() ?? null; }
+    lastGuard(): NodeId | null { return this.locks === null ? null : this.locks.last(); }
 
     releaseGuard(this: mut<Initialization>, binding: NodeId): void {
         if (this.locks === null) throw new Error("No guard held");
@@ -358,7 +358,7 @@ export class Initialization {
         // Its own local replacements have a separate journal.
         for (let scope: Initialization | null = this; scope !== null; scope = scope.creator) {
             if (!reports.admitWork("access", 1, site)) return null;
-            if (scope.loans?.carries(root)) return scope;
+            if (scope.loans !== null && scope.loans.carries(root)) return scope;
             if (!scope.captured(root)) break;
         }
         return null;
@@ -408,7 +408,7 @@ export class Initialization {
     }
 
     rootView(binding: NodeId, storage: TypeId): TypeId {
-        const place = this.paths?.lookup(binding, storage) ?? null;
+        const place = this.paths === null ? null : this.paths.lookup(binding, storage);
         return place === null ? storage : this.view(place);
     }
 
@@ -495,7 +495,7 @@ export class Initialization {
     }
 
     installedCases(place: Place): TypeId {
-        const slot = this.occupied?.lookup(place.ordinal, 0) ?? null;
+        const slot = this.occupied === null ? null : this.occupied.lookup(place.ordinal, 0);
         if (slot === null) return place.storage;
         const state = rowAt(this.cells, slot).state;
         if (!isView(state)) throw new Error("Missing installed alternatives");
@@ -503,12 +503,12 @@ export class Initialization {
     }
 
     installedRoot(binding: NodeId, storage: TypeId): TypeId {
-        const place = this.occupied === null ? null : this.paths?.lookup(binding, storage) ?? null;
+        const place = this.occupied === null ? null : this.paths === null ? null : this.paths.lookup(binding, storage);
         return place === null ? storage : this.installedCases(place);
     }
 
     installCases(this: mut<Initialization>, place: Place, current: TypeId): void {
-        const slot = this.occupied?.lookup(place.ordinal, 0) ?? null;
+        const slot = this.occupied === null ? null : this.occupied.lookup(place.ordinal, 0);
         if (slot !== null) this.transition(slot, new View(current, null, null));
     }
 
@@ -546,7 +546,7 @@ export class Initialization {
     }
 
     invalidateBinding(this: mut<Initialization>, binding: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
-        return this.invalidateAssignment(this.paths?.lookup(binding, storage) ?? null, site, reports);
+        return this.invalidateAssignment(this.paths === null ? null : this.paths.lookup(binding, storage), site, reports);
     }
 
     invalidateAssignment(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): boolean {
@@ -619,7 +619,7 @@ export class Initialization {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
         if (this.vacant !== null) {
-            const place = this.paths?.lookup(local, storage) ?? null;
+            const place = this.paths === null ? null : this.paths.lookup(local, storage);
             if (place !== null) this.installCases(place, this.vacant);
         }
         this.transfers = true;
@@ -687,7 +687,7 @@ export class Initialization {
     private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
         let cell = editRow(this.cells, slot);
         if (cell.state === after || (isView(cell.state) && isView(after) && cell.state.type.index() === after.type.index()
-            && cell.state.inputs?.slot === after.inputs?.slot)) return;
+            && (cell.state.inputs === null ? null : cell.state.inputs.slot) === (after.inputs === null ? null : after.inputs.slot))) return;
         if (rowCount(this.iterations) !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             appendRow(this.changes, new Change(slot, cell.state, after));
         }
@@ -828,7 +828,7 @@ export class Initialization {
             if (cell.local !== null && cell.local >= boundary) continue;
             const prior = incoming.positions.insert(change.slot, 0, rowCount(incoming.rows));
             const row = prior === null ? null : editRow(incoming.rows, prior);
-            if (row?.latest === incoming.paths) continue;
+            if (row !== null && row.latest === incoming.paths) continue;
             const crossing = cell.backing !== null && cell.backing.index() >= boundary && cell.state === "Ready";
             const value = crossing ? "Partial" : this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
             if (value === null) return false;

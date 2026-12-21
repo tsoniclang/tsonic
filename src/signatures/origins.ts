@@ -27,11 +27,11 @@ export class LoanPositions {
         const application = conventionRoot(syntax, annotation);
         if (syntax.kind(application) !== "TypeApplication") return;
         const role = bindings.typeBinding(syntax.child(application, 0));
-        if (role?.kind === "OriginContract") {
+        if (role !== null && role.kind === "OriginContract") {
             if (result) this.positions.insert(application.index(), 0, 2);
             return;
         }
-        if (role?.kind !== "BorrowAccess" && role?.kind !== "MutableAccess") return;
+        if (role === null || (role.kind !== "BorrowAccess" && role.kind !== "MutableAccess")) return;
         this.positions.insert(application.index(), 0, result ? 1 : 0);
     }
 

@@ -98,7 +98,7 @@ export class Interfaces {
     table(ordinal: uint32): Witness { return rowAt(this.witnesses, ordinal); }
 
     witness(instance: Instance | null, site: NodeId): Witness | null {
-        const key = this.links.lookup(instance?.ordinal ?? 0, site.index());
+        const key = this.links.lookup(instance === null ? 0 : instance.ordinal, site.index());
         return key === null ? null : rowAt(this.witnesses, key);
     }
 
@@ -110,7 +110,7 @@ export class Interfaces {
         if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner, key));
         const witness = rowAt(this.witnesses, key);
         if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
-        const previous = this.links.insert(instance?.ordinal ?? 0, site.index(), key);
+        const previous = this.links.insert(instance === null ? 0 : instance.ordinal, site.index(), key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");
         return witness;
     }

@@ -78,18 +78,22 @@ export class CheckedLink {
 
     typeDeclaration(): DeclarationRef | null {
         const target = this.#binding.type;
-        return target?.kind !== "Source" ? null : issueCredential(this.#data.refs.declaration, target.owner.index());
+        return target === null || target.kind !== "Source" ? null : issueCredential(this.#data.refs.declaration, target.owner.index());
     }
 
     valueCount(): uint32 {
         const binding = this.#binding.value;
-        return binding?.kind === "Constructor" || binding?.kind === "Constant" ? 1 : binding?.kind === "Family" ? binding.count() : 0;
+        if (binding === null) return 0;
+        if (binding.kind === "Constructor" || binding.kind === "Constant") return 1;
+        return binding.kind === "Family" ? binding.count() : 0;
     }
 
     valueAt(position: uint32): DeclarationRef {
         const family = this.#binding.value;
-        if ((family?.kind === "Constructor" || family?.kind === "Constant") && position === 0) return issueCredential(this.#data.refs.declaration, family.owner.index());
-        if (family?.kind !== "Family") throw new RangeError("Not a source family");
+        if (family !== null && (family.kind === "Constructor" || family.kind === "Constant") && position === 0) {
+            return issueCredential(this.#data.refs.declaration, family.owner.index());
+        }
+        if (family === null || family.kind !== "Family") throw new RangeError("Not a source family");
         return issueCredential(this.#data.refs.declaration, family.at(position).index());
     }
 }
@@ -340,7 +344,7 @@ export class CheckedEntry {
 
     typeArgument(position: uint32): TypeRef {
         const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
-        const argumentsList = instance?.argumentsList() ?? null;
+        const argumentsList = instance === null ? null : instance.argumentsList();
         if (argumentsList === null) throw new RangeError("No entry arguments");
         return issueCredential(this.#data.refs.type, argumentsList.at(position).index());
     }

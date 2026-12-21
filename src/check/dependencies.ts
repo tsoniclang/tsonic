@@ -90,8 +90,9 @@ export class Dependencies {
     }
 
     join(this: mut<Dependencies>, left: InputId | null, right: InputId | null): InputId | null {
-        if (left === null || left.slot === right?.slot) return right;
+        if (left === null) return right;
         if (right === null) return left;
+        if (left.slot === right.slot) return right;
         return this.append(new Inputs(null, left, right));
     }
 

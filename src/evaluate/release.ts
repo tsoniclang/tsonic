@@ -71,8 +71,8 @@ export class Release {
         reports: mut<Reports>): NodeId | "Cycle" | "Failed" | null {
         const value = this.owner;
         if (this.called || value.kind !== "Nominal" || !value.complete()) return null;
-        const hook = value.fields?.hook;
-        if (hook === null || hook === undefined) return null;
+        const hook = value.fields === null ? null : value.fields.hook;
+        if (hook === null) return null;
         const body = builder.checkedBody(hook);
         if (body === null) {
             builder.preparation.need(syntax, hook, this.node, reports, null);
@@ -108,7 +108,7 @@ export class Release {
             if (!reports.admitOperation(this.site)) return false;
             this.remaining -= 1;
             const value = this.owner.kind === "Captures" ? this.owner.take(this.remaining)
-                : this.owner.releaseAt(this.order?.at(this.remaining) ?? this.remaining);
+                : this.owner.releaseAt(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
             if (reports.stopped()) return false;
@@ -132,8 +132,8 @@ export function release(syntax: Syntax, functions: Functions | null, value: Runt
     } else {
         if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
             || value.environment === null) return null;
-        const environment = functions?.environment(value.environment);
-        if (environment === null || environment === undefined) throw new Error("Missing capture owner");
+        const environment = functions === null ? null : functions.environment(value.environment);
+        if (environment === null) throw new Error("Missing capture owner");
         owner = environment;
     }
     const site = at(syntax, node, origin);

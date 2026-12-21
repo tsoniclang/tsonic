@@ -49,13 +49,13 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         const truth = composed.outcome;
         return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
     }
-    if (action?.kind === "True" || action?.kind === "False") {
+    if (action !== null && (action.kind === "True" || action.kind === "False")) {
         return new Edges((action.kind === "True") === positive ? "Then" : "Else", null);
     }
-    if (action?.kind === "TypeTest") {
+    if (action !== null && action.kind === "TypeTest") {
         return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive, writes);
     }
-    if (action?.kind !== "Equal" && action?.kind !== "NotEqual") return null;
+    if (action === null || (action.kind !== "Equal" && action.kind !== "NotEqual")) return null;
     const first = syntax.ungroup(syntax.child(node, 0));
     const second = syntax.ungroup(syntax.child(node, 1));
     const subject = builder.action(first)?.kind === "Absence" ? second : builder.action(second)?.kind === "Absence" ? first : null;
@@ -157,10 +157,10 @@ export class ExpressionChoice {
         this.live = writes.live();
         this.split = writes.split(node);
         this.taken = kind !== "LogicalOr";
-        this.test = decision?.refinement ?? null;
-        this.first = allows(decision?.outcome ?? "Either", this.taken);
+        this.test = decision === null ? null : decision.refinement;
+        this.first = allows(decision === null ? "Either" : decision.outcome, this.taken);
         this.runs = this.first;
-        this.second = allows(decision?.outcome ?? "Either", !this.taken);
+        this.second = allows(decision === null ? "Either" : decision.outcome, !this.taken);
         writes.enter(this.live && this.first);
         applyEdge(writes, types, this.test, this.taken, site, reports);
     }
@@ -196,9 +196,9 @@ export class ExpressionChoice {
         if (this.kind === "LogicalAnd" || this.kind === "LogicalOr") {
             const right = testEdges(syntax, builder, owner, types, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
-            const facts = evaluated(this.test, right?.refinement ?? null, writes, this.site, reports);
+            const facts = evaluated(this.test, right === null ? null : right.refinement, writes, this.site, reports);
             if (reports.stopped() || !this.alternate(writes, types, reports)) return false;
-            this.result = logicalResult(types, writes, this.kind === "LogicalAnd", facts, right?.outcome ?? "Either",
+            this.result = logicalResult(types, writes, this.kind === "LogicalAnd", facts, right === null ? "Either" : right.outcome,
                 this.first, this.second, this.site, reports);
             if (this.result === null) return false;
         } else if (this.kind === "Coalesce" && !this.alternate(writes, types, reports)) return false;

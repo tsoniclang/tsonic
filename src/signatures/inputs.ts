@@ -100,11 +100,11 @@ export class HeaderInputs {
             if (form !== "TypeName" && form !== "TypeHead") continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
-                if (position < body && source?.kind === "Constant") this.add(id, domain, site, source);
+                if (position < body && source !== null && source.kind === "Constant") this.add(id, domain, site, source);
                 continue;
             }
             const target = bindings.typeBinding(site);
-            if (target?.kind !== "Source" || target.position !== null) continue;
+            if (target === null || target.kind !== "Source" || target.position !== null) continue;
             const dependency = syntax.kind(target.site) === "TypeAlias" ? this.lookup(target.owner, false)
                 : this.lookup(target.owner, true);
             if (dependency !== null) this.add(id, domain, site, dependency);

@@ -81,14 +81,14 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, 
     const node = syntax.argument(call, slot);
     const formal = types.parameterType(signature, slot);
     const position = syntax.firstArgument(call) + slot;
-    const arrow = literals?.arrow(position) ?? null;
+    const arrow = literals === null ? null : literals.arrow(position);
     if (arrow !== null) {
         const context = arrow.context(syntax, formal, reports);
         return context === null ? null : context.index() === formal.index() ? 0 : 1;
     }
     // Applicability has already checked both arms against this candidate.
-    if (literals?.choice(position)) return 1;
-    const literal = literals?.at(position) ?? null;
+    if (literals !== null && literals.choice(position) !== null) return 1;
+    const literal = literals === null ? null : literals.at(position);
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
     return formal.index() === argumentType(builder, node).index() ? 0 : 1;
 }
@@ -101,8 +101,8 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const formal = types.parameterType(signature, slot);
         const node = syntax.argument(call, slot);
-        let choice = literals?.choice(first + slot) ?? null;
-        if (!literals?.has(first + slot)) {
+        let choice = literals === null ? null : literals.choice(first + slot);
+        if (literals === null || !literals.has(first + slot)) {
             const actual = argumentType(builder, node);
             if (builder.fit(syntax, node, formal, actual, null, reports)) continue;
             if (reports.stopped() || builder.preparation.pending()) return null;
@@ -130,7 +130,7 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
     const position = syntax.firstArgument(call) + slot;
     return Finding.mismatch("CALL03", syntax.span(node), related, types.kind(types.parameterType(signature, slot)),
-        literals?.arrow(position) ? "Callable" : literals?.at(position)?.form() ?? types.kind(argumentType(builder, node)));
+        literals !== null && literals.arrow(position) !== null ? "Callable" : literals?.at(position)?.form() ?? types.kind(argumentType(builder, node)));
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, left: TypeId, right: TypeId,
@@ -197,7 +197,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
-    const selected = alternatives?.selected ?? null;
+    const selected = alternatives === null ? null : alternatives.selected;
     const winner = selected ?? rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const types = headers.types();
@@ -283,7 +283,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             syntax.parameterCount(first), count));
         return null;
     }
-    if (applicable !== null && literals?.hasArrows()) {
+    if (applicable !== null && literals !== null && literals.hasArrows()) {
         if (!checkContexts(syntax, call, builder, types, literals, applicable, family, reports)) return null;
         winner = rowAt(applicable, 0);
         if (rowCount(applicable) === 1) applicable = null;
@@ -313,14 +313,14 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const first = syntax.firstArgument(call);
     for (let slot = first; slot < syntax.childCount(call); slot += 1) {
-        const arrow = literals?.arrow(slot) ?? null;
+        const arrow = literals === null ? null : literals.arrow(slot);
         if (arrow !== null) {
             const context = arrow.selected(syntax, types.parameterType(signature, slot - first), reports);
             if (context === null) return false;
             arrow.commit(syntax, builder, types, syntax.child(call, slot), context);
             continue;
         }
-        const literal = literals?.at(slot) ?? null;
+        const literal = literals === null ? null : literals.at(slot);
         const destination = types.parameterType(signature, slot - first);
         const argument = syntax.child(call, slot);
         if (literal !== null) {
@@ -343,7 +343,7 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
 
 export function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, literals: PendingOperands | null): boolean {
     for (let index = syntax.firstArgument(call); index < syntax.childCount(call); index += 1) {
-        if (!literals?.has(index) && builder.action(syntax.child(call, index)) === null) return false;
+        if ((literals === null || !literals.has(index)) && builder.action(syntax.child(call, index)) === null) return false;
     }
     return true;
 }

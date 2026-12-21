@@ -53,7 +53,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
                 || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
-                || (target.instance !== null && target.instance.receiver?.index() !== witness.source.index())) {
+                || (target.instance !== null && (target.instance.receiver === null || target.instance.receiver.index() !== witness.source.index()))) {
                 throw new Error("Crossed interface implementation");
             }
         }
@@ -112,7 +112,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                         const owner = checkContract(syntax, bindings, headers, bodies, context, bound);
                         if (owner === null) {
                             const capability = bindings.typeBinding(syntax.constraintHead(bound));
-                            if (capability?.kind !== "Capability") throw new Error("Missing capability");
+                            if (capability === null || capability.kind !== "Capability") throw new Error("Missing capability");
                             if (capability.name === "Sendable" || capability.name === "Shareable") {
                                 if (!headers.types().threadBound(declaration, slot, capability.name)) throw new Error("Missing thread bound");
                             } else if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
@@ -166,14 +166,14 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (syntax.kind(definition) === "ModuleConstant") {
             const constant = bodies.actionAt(definition);
             const root = syntax.constantValue(definition);
-            if (id !== null || body !== null || constant?.kind !== "ModuleConstant"
+            if (id !== null || body !== null || constant === null || constant.kind !== "ModuleConstant"
                 || bodies.useAt(definition, context) !== constant.kind || headers.declaredType(declaration).index() !== constant.type.index()
                 || headers.typeAt(name)?.index() !== constant.type.index()) throw new Error("Invalid constant declaration");
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
             const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, root.index(), bindings.extent(declaration));
             const ranges = bodies.context(context).scopes;
-            if (nested !== (ranges?.count() ?? 0) || (ranges !== null && ranges.declaration.index() !== position)) {
+            if (nested !== (ranges === null ? 0 : ranges.count()) || (ranges !== null && ranges.declaration.index() !== position)) {
                 throw new Error("Unconsumed initializer scope");
             }
             scopes += nested;

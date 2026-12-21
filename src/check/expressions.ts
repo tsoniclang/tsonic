@@ -97,7 +97,7 @@ export class Visit {
     }
 
     operandRegion(child: NodeId): NodeId | null {
-        return this.blocked || this.choice?.enabled() === false ? child : this.inactiveRoot;
+        return this.blocked || this.choice !== null && !this.choice.enabled() ? child : this.inactiveRoot;
     }
 
     destination(): "Write" | "Update" | null {
@@ -112,8 +112,8 @@ export class Visit {
         if (kind === "Index" && this.next === 1) return headers.types().primitive("UInt32");
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Throw" || kind === "Return" || kind === "Yield" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
-            || this.callee?.kind === "OverflowScope" || this.callee?.kind === "ComptimeOperation"
-            || this.callee?.kind === "MoveOperation") return this.expected;
+            || (this.callee !== null && (this.callee.kind === "OverflowScope" || this.callee.kind === "ComptimeOperation"
+                || this.callee.kind === "MoveOperation"))) return this.expected;
         if (this.dependent !== null && this.next === 1) {
             const types = headers.types();
             if (this.operator !== null && overloadable(this.operator)) {
@@ -160,7 +160,7 @@ export class Visit {
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
         locals: mut<LocalFlow>, reports: mut<Reports>): void {
-        if (this.next === 2 && this.choice?.kind === "Conditional") {
+        if (this.next === 2 && this.choice !== null && this.choice.kind === "Conditional") {
             this.choice.alternate(locals.writes, types, reports);
             return;
         }
@@ -173,7 +173,7 @@ export class Visit {
             const subject = builder.action(test);
             const cases = subject === null ? null : partition(types, subject.type, types.primitive("Absence"), reports, site);
             if (reports.stopped()) return;
-            this.present = cases?.remaining ?? null;
+            this.present = cases === null ? null : cases.remaining;
             decision = absentEdges(syntax, builder, owner, types, test, cases, locals.writes);
         } else {
             decision = testEdges(syntax, builder, owner, types, test, this.edges, locals, reports);
@@ -459,7 +459,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (visit.blocked) return new Branch(result, "Neither", null);
         const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
         if (reports.stopped()) return null;
-        return new Branch(result, edges?.outcome ?? "Either", edges?.refinement ?? null);
+        return new Branch(result, edges === null ? "Either" : edges.outcome, edges === null ? null : edges.refinement);
     }
     if (kind === "TrueLiteral") return new EvaluationAction("True", types.primitive("Boolean"));
     if (kind === "FalseLiteral") return new EvaluationAction("False", types.primitive("Boolean"));
@@ -484,7 +484,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     }
     if (kind === "Assign") {
         const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        if (place?.kind === "ParameterPlace") {
+        if (place !== null && place.kind === "ParameterPlace") {
             const right = syntax.child(node, 1);
             const source = builder.action(right);
             if (source === null) return null;
@@ -504,13 +504,13 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (!writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
             return new ParameterAccess(action, types.primitive("Void"), place.parameter, place.storage);
         }
-        return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
+        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
             : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
     if (kind === "GroupedExpression") {
-        if (visit.callee?.kind === "Methods") return visit.callee;
-        const pending = visit.literals?.choice(0) ?? null;
+        if (visit.callee !== null && visit.callee.kind === "Methods") return visit.callee;
+        const pending = visit.literals === null ? null : visit.literals.choice(0);
         if (pending !== null) return pending;
         const child = builder.action(syntax.child(node, 0));
         return child === null ? null : new EvaluationAction("Group", child.type);
@@ -520,7 +520,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "Coalesce") return coalesce(syntax, builder, types, visit, reports);
     if (kind === "Conditional") return conditional(syntax, builder, types, visit, reports);
     if (kind === "Call") {
-        if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
+        if ((visit.callee !== null && (visit.callee.kind === "Family" || visit.callee.kind === "Methods")) && visit.callee.count() > 1
             && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives ??= new Alternatives();
         return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
             visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
@@ -536,8 +536,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "Yield" || kind === "Await") {
         const definition = bindings.definition(owner);
         const modifier = syntax.functionModifier(definition);
-        if (locals.arrow !== null || modifier?.kind !== (kind === "Yield" ? "Generator" : "Async")) {
-            reports.report(Finding.suspension("SUSPEND02", syntax.span(node), syntax.span(locals.arrow?.site ?? definition)));
+        if (locals.arrow !== null || (modifier === null || modifier.kind !== (kind === "Yield" ? "Generator" : "Async"))) {
+            reports.report(Finding.suspension("SUSPEND02", syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));
             return null;
         }
         if (kind === "Yield") {
@@ -556,8 +556,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         return new Suspension("Await", types.argument(task.type, 0));
     }
     if (kind === "Return") {
-        return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner,
-            headers.callableType(owner)));
+        return new EvaluationAction("Return", locals.arrow === null ? headers.bodyResult(owner,
+            headers.callableType(owner)) : locals.arrow.result);
     }
     throw new Error("Unexpected body operation");
 }

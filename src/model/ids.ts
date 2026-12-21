@@ -78,6 +78,10 @@ export class TypeId implements ImplicitlyCopyable {
     }
 }
 
+export function sameTypeId(left: TypeId | null, right: TypeId | null): boolean {
+    return left === null ? right === null : right !== null && left.index() === right.index();
+}
+
 export class EntryId implements ImplicitlyCopyable {
     private readonly ordinal: uint32;
 

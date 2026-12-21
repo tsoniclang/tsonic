@@ -15,7 +15,7 @@ class Path {
     constructor(parent: Path | null, field: DeclarationId) {
         this.parent = parent;
         this.field = field;
-        this.depth = (parent?.depth ?? 0) + 1;
+        this.depth = (parent === null ? 0 : parent.depth) + 1;
     }
 }
 
@@ -109,7 +109,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         if (kind === "TypeName" || kind === "TypeApplication") {
             const head = kind === "TypeName" ? node : syntax.child(node, 0);
             const target = bindings.typeBinding(head);
-            if (target?.kind === "Source") {
+            if (target !== null && target.kind === "Source") {
                 if (target.position !== null) {
                     generic = true;
                     let scope = actuals;
@@ -137,19 +137,19 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     } else if (!descend(syntax, bindings, target.owner, scope, path, cursor.opaque, pending, reports)) return null;
                     continue;
                 }
-            } else if (target?.kind === "BorrowAccess" || target?.kind === "MutableAccess") {
+            } else if (target !== null && (target.kind === "BorrowAccess" || target.kind === "MutableAccess")) {
                 access = target.kind === "MutableAccess" ? "Mut" : "Read";
-            } else if (target?.kind === "OriginContract" || target?.kind === "OwnedAccess"
-                || (target?.kind === "Collection" && target.name === "FixedArray")) {
+            } else if (target !== null && (target.kind === "OriginContract" || target.kind === "OwnedAccess")
+                || (target !== null && target.kind === "Collection" && target.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
                     appendRow(pending, new Cursor(syntax.child(node, 1), path, actuals, cursor.opaque || target.kind === "Collection"));
                 }
                 continue;
             } else continue;
         } else if (kind !== "FunctionType") continue;
-        if (!reports.admitWork("headers", path?.depth ?? 0, site)) return null;
+        if (!reports.admitWork("headers", path === null ? 0 : path.depth, site)) return null;
         const previous = rowCount(result) === 0 ? null : rowAt(result, rowCount(result) - 1);
-        if (cursor.opaque && previous !== null && previous.fields.count() === (path?.depth ?? 0)) {
+        if (cursor.opaque && previous !== null && previous.fields.count() === (path === null ? 0 : path.depth)) {
             let same = true;
             for (let step = path; step !== null; step = step.parent) {
                 if (step.field.index() !== previous.fields.at(step.depth - 1).index()) same = false;

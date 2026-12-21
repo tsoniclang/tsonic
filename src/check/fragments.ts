@@ -14,7 +14,7 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
     if (action.kind === "LocalRead") {
         if (action.access !== "Value") return null;
         const binding = builder.action(action.local);
-        return binding?.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
+        return binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
     }
     if (action.kind === "ParameterRead" && headers.types().parameterAccess(headers.callableType(owner), action.parameter) === "OwnedArgument") {
         return syntax.parameter(bindings.definition(owner), action.parameter);

@@ -60,7 +60,7 @@ class Invocation {
         if (site === null) this.locals = new LocalFlow(flow, null);
         else {
             const closure = builder.action(site);
-            if (closure?.kind !== "Closure") throw new Error("Missing closure");
+            if (closure === null || closure.kind !== "Closure") throw new Error("Missing closure");
             this.locals = new LocalFlow(flow, new ArrowBody(site, headers.types().resultType(closure.type)));
         }
     }
@@ -80,7 +80,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     while (true) {
         const arrow = frame.locals.arrow;
         if (scopes !== null && !builder.preparation.trial() && frame.locals.resources === null) {
-            const resources = new Resources(scopes, arrow?.site ?? definition, headers.types());
+            const resources = new Resources(scopes, arrow === null ? definition : arrow.site, headers.types());
             if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
             frame.locals.resources = resources;
             if (arrow === null && bindings.decorator(owner)?.kind === "DropDecorator"
@@ -92,7 +92,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
                 reports, arrow === null ? requests : null);
             valid = exit !== null;
             if (valid && exit !== "NoReturn") {
-                const boundary = arrow?.site ?? definition;
+                const boundary = arrow === null ? definition : arrow.site;
                 valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)
                     && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
                         boundary, frame.root, reports, null, null));
@@ -107,7 +107,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         }
         if (rowCount(creators) === 0) return valid;
         frame = popRow(creators);
-        if (arrow === null || frame.cursor.suspended?.index() !== arrow.site.index()) throw new Error("Missing creator");
+        if (arrow === null || (frame.cursor.suspended === null || frame.cursor.suspended.index() !== arrow.site.index())) throw new Error("Missing creator");
         frame.cursor.failed = !valid;
         if (valid && !builder.preparation.trial() && bindings.captureCount(arrow.site) !== 0) {
             frame.cursor.checkPlaces = true;
@@ -131,8 +131,8 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
         scan.reject();
     }
     const recipient = intercept(locals.handler, target);
-    const boundary = recipient?.site ?? (target === null ? definition
-        : exit.kind === "Break" ? target : syntax.loopBody(target));
+    const boundary = recipient === null ? (target === null ? definition
+        : exit.kind === "Break" ? target : syntax.loopBody(target)) : recipient.site;
     if (exit.kind === "Throw") {
         if (locals.resources !== null && !releaseFailure(syntax, builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!writes.holes.complete(boundary, syntax.span(exit.source), reports)
@@ -192,8 +192,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     const locals = frame.locals;
     const cursor = frame.cursor;
     const writes = locals.writes;
-    const definition = locals.arrow?.site ?? bindings.definition(id);
-    const resultKind = headers.types().kind(locals.arrow?.result ?? headers.bodyResult(id, headers.callableType(id)));
+    const definition = locals.arrow === null ? bindings.definition(id) : locals.arrow.site;
+    const resultKind = headers.types().kind(locals.arrow === null ? headers.bodyResult(id, headers.callableType(id)) : locals.arrow.result);
     const control = scan.control;
     const loops = scan.loops;
     const branches = scan.branches;
@@ -236,10 +236,10 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (point === "Leave") {
             const closed = control.leave();
             if (builder.preparation.trial()) continue;
-            const boundary = closed.node.index() === block.index() ? definition : locals.handler?.boundary(syntax, closed.node) ?? closed.node;
+            const boundary = closed.node.index() === block.index() ? definition : locals.handler === null ? closed.node : locals.handler.boundary(syntax, closed.node);
             if (control.live() && locals.resources !== null
                 && !locals.resources.check(syntax, writes, boundary, closed.node, reports, null, null)) scan.reject();
-            const cleanup = locals.resources?.leave(boundary) ?? null;
+            const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);
             let guard = writes.lastGuard();
             while (guard !== null && guard.index() > closed.node.index()) {
                 writes.releaseGuard(guard);
@@ -257,7 +257,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             let split = editLast(branches);
             if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return false;
             const action = builder.action(control.selection());
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
+            if (action !== null && action.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
                 syntax.span(control.selection()), reports)) return false;
             control.alternate();
             continue;
@@ -298,9 +298,9 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!accepted) scan.reject();
         if (form === "If") {
             const action = builder.action(statement);
-            const outcome = action?.kind === "Branch" ? action.outcome : "Either";
+            const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
             appendRow(branches, writes.split(statement));
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
+            if (action !== null && action.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
                 syntax.span(statement), reports)) return false;
             control.advance(terminator !== "Normal", outcome, locals.pendingTruth());
         } else control.advance(terminator !== "Normal", null, false);

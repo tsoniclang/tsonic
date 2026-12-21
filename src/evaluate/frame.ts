@@ -215,7 +215,7 @@ export class Frame {
         if (this.action.kind === "DeclareLocal") return null;
         if (this.action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
         if (this.action.kind === "Comptime" && ((!required && !builder.preparation.trial())
-            || this.action.ready(this.instance?.ordinal ?? 0) !== null)) return null;
+            || this.action.ready(this.instance === null ? 0 : this.instance.ordinal) !== null)) return null;
         if (this.action.kind === "ConstantRead") {
             const definition = this.action.definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
@@ -231,7 +231,7 @@ export class Frame {
     delivery(): Demand {
         if (this.borrowing !== null) return "Location";
         if (this.running) {
-            if (!this.invocation?.returning()) return "Value";
+            if (this.invocation === null || !this.invocation.returning()) return "Value";
             return this.invocation.loan ? "Location" : "Owned";
         }
         if (this.action.kind === "BindLocal") return this.action.access === "Value" ? "Owned" : "Location";
@@ -385,7 +385,7 @@ export class Frame {
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
             return new LanguageError(action.type, "Throw", right.value);
         }
-        if (action.kind === "Construct") return this.invocation?.receiver() ?? left;
+        if (action.kind === "Construct") return this.invocation === null ? left : this.invocation.receiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
             return this.environment.receiver();
@@ -415,7 +415,7 @@ export class Frame {
             || action.kind === "ReplaceParameter") {
             return right;
         }
-        if (action.kind === "OperatorUpdate") return this.invocation?.output() ?? null;
+        if (action.kind === "OperatorUpdate") return this.invocation === null ? null : this.invocation.output();
         if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero") return left;
         if (action.kind === "FinFrom") {
             if (right === null) throw new Error("Missing bounded index input");
@@ -424,12 +424,12 @@ export class Frame {
         }
         if (action.kind === "TypeTest") {
             if (right === null) throw new Error("Missing type test operand");
-            return matches(types, (this.instance?.partition(this.node) ?? action.partition).matched, right, this.site, reports);
+            return matches(types, (this.instance === null ? action.partition : this.instance.partition(this.node)).matched, right, this.site, reports);
         }
         if (action.kind === "OperatorCall" || action.kind === "ValueCall" || action.kind === "MethodCall"
             || action.kind === "SourceCall") {
-            if (!action.resultCopy) this.cell = this.invocation?.outputLocation() ?? null;
-            return this.invocation?.output() ?? null;
+            if (!action.resultCopy) this.cell = this.invocation === null ? null : this.invocation.outputLocation();
+            return this.invocation === null ? null : this.invocation.output();
         }
         if (action.kind === "Discard") return null;
         if (action.kind === "ExplicitMove") {
@@ -452,7 +452,7 @@ export class Frame {
             if (this.environment === null) throw new Error("Missing parameter activation");
             return this.environment.parameter(action.parameter);
         }
-        if (action.kind === "Comptime") return action.ready(this.instance?.ordinal ?? 0) ?? right ?? "Dynamic";
+        if (action.kind === "Comptime") return action.ready(this.instance === null ? 0 : this.instance.ordinal) ?? right ?? "Dynamic";
         if (action.kind === "Numeric") return result(types, action, action.bits);
         if (action.kind === "StaticRead") {
             if (this.instance === null) return "Dynamic";
@@ -461,7 +461,7 @@ export class Frame {
         if (action.kind === "ConstantRead") {
             if (right !== null) return right;
             const constant = builder.action(action.definition);
-            return constant?.kind === "ModuleConstant" ? constant.value : "Dynamic";
+            return constant !== null && constant.kind === "ModuleConstant" ? constant.value : "Dynamic";
         }
         if (action.kind === "True") return true;
         if (action.kind === "False") return false;

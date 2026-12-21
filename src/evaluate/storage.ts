@@ -77,7 +77,7 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSi
     while (rowCount(stack) !== 0) {
         let current = editLast(stack);
         const source = current.source;
-        if (!source.complete() || source.fields?.materializable === false || (source.fill === null && source.stored() !== source.count)) return null;
+        if (!source.complete() || source.fields !== null && !source.fields.materializable || (source.fill === null && source.stored() !== source.count)) return null;
         if (current.next === source.stored()) {
             const completed = popRow(stack);
             const finished = completed.target ?? completed.source;

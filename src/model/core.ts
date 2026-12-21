@@ -275,8 +275,10 @@ export function typeRole(binding: CoreDeclaration | null): CoreType | null {
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
-    if (binding?.kind === "Resource" && (binding.name === "Task" || binding.name === "Sequence" || binding.name === "Weak")) return null;
-    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "OwnedAccess" || binding?.kind === "BorrowAccess" || binding?.kind === "OriginContract" || binding?.kind === "Capability" ? null : binding;
+    if (binding !== null && binding.kind === "Resource" && (binding.name === "Task" || binding.name === "Sequence" || binding.name === "Weak")) return null;
+    return binding !== null && (binding.kind === "ConstructorBound" || binding.kind === "MutableAccess"
+               || binding.kind === "OwnedAccess" || binding.kind === "BorrowAccess"
+               || binding.kind === "OriginContract" || binding.kind === "Capability") ? null : binding;
 }
 
 export class CoreCatalog {

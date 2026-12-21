@@ -57,7 +57,7 @@ function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuild
     const first = syntax.firstArgument(node);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const operand = syntax.child(node, first + slot);
-        const literal = literals?.at(first + slot) ?? null;
+        const literal = literals === null ? null : literals.at(first + slot);
         if (literal !== null) {
             if (!literal.commit(syntax, builder, types, operand, required, reports)) return false;
             continue;

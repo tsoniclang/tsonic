@@ -66,12 +66,12 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (point === "Handler") {
             const frame = control.handler();
             const action = bodies.actionAt(frame.node);
-            if (region === null || action?.kind !== "Try" || frame.body.index() !== root.block.index()
+            if (region === null || action === null || action.kind !== "Try" || frame.body.index() !== root.block.index()
                 || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
             const caught = syntax.catchBody(frame.node);
             const finalizer = syntax.finallyBody(frame.node);
             const first = frame.body.index() === syntax.tryBody(frame.node).index();
-            const last = frame.body.index() === finalizer?.index();
+            const last = finalizer !== null && frame.body.index() === finalizer.index();
             if (!last && control.live()) region.normal = true;
             for (let position: uint32 = 0; position < next; position += 1) {
                 const exit = root.exit(position);
@@ -98,7 +98,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 const exit = rowAt(completed.pending, index);
                 if (!resumes && finalizer !== null && exit.kind !== "NoReturn" && exit.source.index() < finalizer.index()) continue;
                 stream += 1;
-                if ((exit.kind === "Break" || exit.kind === "Continue") && parent?.loops !== rowCount(loops)) {
+                if ((exit.kind === "Break" || exit.kind === "Continue") && (parent === null || parent.loops !== rowCount(loops))) {
                     control.resumeJump(exit.kind);
                     if (exit.kind === "Break") editLast(loops).breaks += 1;
                     continue;
@@ -128,7 +128,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 next += 1;
             }
             const action = bodies.actionAt(node);
-            if (action?.kind !== "Branch") throw new Error("Unclosed loop");
+            if (action === null || action.kind !== "Branch") throw new Error("Unclosed loop");
             if (!stop && control.live() && action.outcome === "Neither") {
                 const exit = root.exit(next);
                 if (exit.kind !== "NoReturn" || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
@@ -187,7 +187,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const kind = syntax.kind(statement);
         if (kind === "Break" || kind === "Continue") {
             const action = bodies.actionAt(statement);
-            if (action?.kind !== kind || action.target.index() !== control.loop()?.index()) throw new Error("Unbound jump");
+            if ((action === null || action.kind !== kind) || action.target.index() !== control.loop()?.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
                 if (region !== null && region.loops === rowCount(loops)) {
@@ -213,9 +213,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             stream += 1;
         } else if (control.live() && (kind === "Return" || kind === "Throw")) throw new Error("Skipped transfer");
         const action = bodies.actionAt(statement);
-        if (kind === "If" && (action?.kind !== "Branch"
+        if (kind === "If" && (action === null || action.kind !== "Branch"
             || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
-        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null, false);
+        control.advance(terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
     }
     if (control.live()) {
         const exit = root.exit(next);

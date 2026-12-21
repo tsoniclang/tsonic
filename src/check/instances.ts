@@ -206,7 +206,7 @@ export class Instances {
         enclosing: Environment | null, environment: Environment, site: Span, caller: Instance | null): Instance {
         const position = rowCount(this.requests);
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const parent = caller?.ordinal ?? 0;
+        const parent = caller === null ? 0 : caller.ordinal;
         if (parent > position) throw new Error("Invalid instance requester");
         const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site, parent);
         this.argumentsCount += row.argumentsList()?.count() ?? 0;
@@ -215,12 +215,12 @@ export class Instances {
     }
 
     retain(this: mut<Instances>, source: Instance | null, node: NodeId, target: Destination): void {
-        if (this.edges.insert(source?.ordinal ?? 0, node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
+        if (this.edges.insert(source === null ? 0 : source.ordinal, node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
         appendRow(this.targets, target);
     }
 
     target(source: Instance | null, node: NodeId): Destination | null {
-        const index = this.edges.lookup(source?.ordinal ?? 0, node.index());
+        const index = this.edges.lookup(source === null ? 0 : source.ordinal, node.index());
         return index === null ? null : rowAt(this.targets, index);
     }
 
@@ -239,8 +239,8 @@ export class Instances {
             if (first.declaration.index() !== second.declaration.index()) {
                 return first.declaration.index() < second.declaration.index() ? -1 : 1;
             }
-            const firstOwner = first.receiver?.index() ?? 0;
-            const secondOwner = second.receiver?.index() ?? 0;
+            const firstOwner = first.receiver === null ? 0 : first.receiver.index();
+            const secondOwner = second.receiver === null ? 0 : second.receiver.index();
             if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
             const firstInputs = first.argumentsList();
             const secondInputs = second.argumentsList();

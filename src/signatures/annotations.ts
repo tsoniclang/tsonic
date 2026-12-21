@@ -442,7 +442,7 @@ export class SignatureFormation {
                 this.annotations.loans.authorize(syntax, bindings, syntax.result(input), true);
             } else if (form === "TypeApplication") {
                 const family = bindings.typeBinding(syntax.child(input, 0));
-                if (family?.kind === "Source" && family.position === null
+                if (family !== null && family.kind === "Source" && family.position === null
                     && !this.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
@@ -473,14 +473,14 @@ export class SignatureFormation {
                 if (domain === null) throw new Error("Missing static domain");
                 const target = kind === "TypeName" ? bindings.typeBinding(node) : null;
                 const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
-                    : target?.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
+                    : target !== null && target.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && types.staticDomain(term)?.index() === domain.index()) this.annotations.assign(node, term);
                 else if (!reports.report(Finding.staticArgument(syntax.span(node), binder === "Extent" ? null : syntax.span(binder)))) return false;
                 continue;
             }
             if (syntax.staticLiteral(node)) {
-                if (direct?.index() !== node.index() && !reports.report(Finding.staticArgument(syntax.span(node), null))) return false;
+                if ((direct === null || direct.index() !== node.index()) && !reports.report(Finding.staticArgument(syntax.span(node), null))) return false;
                 continue;
             }
             if (kind === "SelfType") {
@@ -489,7 +489,7 @@ export class SignatureFormation {
                 continue;
             }
             const type = kind === "TypeName" || kind === "TypeApplication"
-                ? this.named(syntax, bindings, node, types, direct?.index() === node.index(), reports)
+                ? this.named(syntax, bindings, node, types, direct !== null && direct.index() === node.index(), reports)
                 : resolve(syntax, bindings, node, types, this.annotations, this.items, this.requirements, reports);
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
@@ -510,7 +510,7 @@ export class SignatureFormation {
         let argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
         const contract = bindings.typeBinding(syntax.child(claim, 0));
-        if (contract?.kind !== "Source") throw new Error("Missing source constraint");
+        if (contract === null || contract.kind !== "Source") throw new Error("Missing source constraint");
         if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null, null)) return null;
@@ -533,7 +533,7 @@ export class SignatureFormation {
                 const name = syntax.ungroup(syntax.child(target, 0));
                 if (syntax.kind(name) === "ValueName") {
                     const value = bindings.callTarget(id, target);
-                    if (value !== "Absence" && value?.kind === "PatternOperation") pattern = syntax.typeArguments(target);
+                    if (value !== "Absence" && value !== null && value.kind === "PatternOperation") pattern = syntax.typeArguments(target);
                 }
             }
             if (form === "Arrow") {
@@ -560,7 +560,7 @@ export class SignatureFormation {
             if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
             if (form === "ConstructorTarget") {
                 const value = bindings.expressionValue(syntax, id, syntax.child(target, 0));
-                if (value !== "Absence" && value?.kind === "Constructor"
+                if (value !== "Absence" && value !== null && value.kind === "Constructor"
                     && !this.kinds.expect(syntax, types, target, value.owner, reports)) return false;
             }
             const first = form === "TypeArguments" ? 0 : 1;
@@ -570,9 +570,9 @@ export class SignatureFormation {
                 while (syntax.kind(direct) === "GroupedType") direct = syntax.child(direct, 0);
                 const after = syntax.subtreeEnd(argument);
                 if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
-                    form === "TypeArguments" && pattern?.index() !== target.index()
+                    form === "TypeArguments" && (pattern === null || pattern.index() !== target.index())
                         && (argument.index() === direct.index() || !syntax.staticLiteral(direct)) ? direct : null,
-                    pattern?.index() === target.index() ? "Pattern" : "Argument")) return false;
+                    pattern !== null && pattern.index() === target.index() ? "Pattern" : "Argument")) return false;
                 position = after - 1;
             }
         }

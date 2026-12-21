@@ -162,7 +162,7 @@ class Grants {
         }
     }
 
-    untilReturn(): Release { return new Release(rowCount(this.active), this.prepared?.count() ?? 0); }
+    untilReturn(): Release { return new Release(rowCount(this.active), this.prepared === null ? 0 : this.prepared.count()); }
 
     release(this: mut<Grants>, syntax: Syntax, task: Release, reports: mut<Reports>): boolean {
         const mark = task.mark;
@@ -200,7 +200,7 @@ class Grants {
             }
         }
         if (operand.access === "Move" || operand.access === "Store") return true;
-        if ((moved || operand.access === "Owned") && !this.writes.loans?.carries(place.root)) return true;
+        if ((moved || operand.access === "Owned") && (this.writes.loans === null || !this.writes.loans.carries(place.root))) return true;
         if (operand.access !== "Evaluate") {
             const grant = new Grant(operand.site, operand.access, place, region);
             if (operand.delivery !== null) appendRow(operand.delivery.loans, grant);
@@ -297,7 +297,7 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
     node: NodeId, action: Action, signature: TypeId, suspension: boolean): void {
     const types = headers.types();
     const target = action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall" ? action.target.declaration
-        : action.kind === "Construct" ? action.initializer?.declaration ?? null : null;
+        : action.kind === "Construct" ? action.initializer === null ? null : action.initializer.declaration : null;
     const definition = target === null ? null : bindings.definition(target);
     for (let count = types.parameterCount(signature); count !== 0; count -= 1) {
         const slot = count - 1;
@@ -344,7 +344,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports, "Potential")) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder, place.storage, capture.site, reports);
             if (profile === null) return false;
-            const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
+            const retained = writes.loans === null ? null : writes.loans.carried(writes, place.root, site, reports, place);
             if (reports.stopped()) return false;
             if (retained !== null) {
                 if (!reports.admitWork("access", rowCount(retained), site)) return false;
@@ -387,7 +387,7 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
     reports: mut<Reports>, exits: OperandExits | null): boolean {
-    const held = new Grants(writes, exits?.suspends() === true);
+    const held = new Grants(writes, exits !== null && exits.suspends());
     const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, root, inactive, reports, held, exits);
     if (!valid) {
         while (held.branch !== null && held.branch.split !== null) {
@@ -436,7 +436,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             continue;
         }
         if (task.kind === "Prepared") {
-            if (inactive === null || inactive.lookup(task.node.index(), 0) === null) held.prepared?.append(task.node);
+            if (inactive === null || inactive.lookup(task.node.index(), 0) === null) if (held.prepared !== null) held.prepared.append(task.node);
             continue;
         }
         if (task.kind === "Handoff") {
@@ -453,7 +453,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 task.node, task.access === "Mut" ? "Mut" : "Read", task.action.type, reports,
                 task.access === "Value" ? "Prepared" : "Immediate");
             if (sources === null) return false;
-            const region = inactive?.lookup(task.node.index(), 0) ?? null;
+            const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);
             // The formal origins are alternatives. Validate them against preceding
             // operands together, then protect them through each pending index.
             const result = task.delivery ?? new Delivery(task.node);
@@ -497,7 +497,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (action.kind === "MoveClosure") {
             node = syntax.ungroup(syntax.argument(node, 0));
             action = builder.action(node);
-            if (action?.kind !== "Closure") throw new Error("Expected moved literal");
+            if (action === null || action.kind !== "Closure") throw new Error("Expected moved literal");
         }
         if ((task.access === "Invoke" && action.kind !== "Conditional" && action.kind !== "Coalesce")
             || ((task.access === "Read" || task.access === "Owned")
@@ -509,7 +509,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (reports.stopped()) return false;
             if (task.access === "Invoke") {
                 const call = task.origin === null ? null : builder.action(task.origin);
-                if (call?.kind !== "ValueCall") throw new Error("Missing callable value invocation");
+                if (call === null || call.kind !== "ValueCall") throw new Error("Missing callable value invocation");
                 if (exclusive) call.requireExclusive(node);
                 task = new Operand(task.site, moved !== null ? "Transfer" : exclusive ? "Mut" : "Read", null, null, task.delivery,
                     null, false);
@@ -520,7 +520,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         if (action.kind === "Closure") {
             if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node, action,
-                inactive?.lookup(node.index(), 0) ?? null, reports)) return false;
+                inactive === null ? null : inactive.lookup(node.index(), 0), reports)) return false;
             continue;
         }
         let place = writes.locate(syntax, definition, action);
@@ -557,7 +557,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 return false;
             }
             const required = task.required ?? action.type;
-            if (required.index() !== (place?.storage ?? action.type).index()) {
+            if (required.index() !== (place === null ? action.type : place.storage).index()) {
                 const kind = headers.types().kind(action.type);
                 if (required.index() !== action.type.index() || kind === "Absence" || kind === "Union"
                     || kind === "Variable" || kind === "Application" || kind === "Never") {
@@ -575,7 +575,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             place = null;
         }
         if (place !== null) {
-            const region = inactive?.lookup(node.index(), 0) ?? null;
+            const region = inactive === null ? null : inactive.lookup(node.index(), 0);
             const indexed = place.indexed;
             while (suffix !== null) {
                 if (!reports.admitWork("access", 1, site)) return false;
@@ -613,7 +613,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (!reports.admitWork("access", 1, site)) return false;
             let protect: Delivery | null = null;
             if (syntax.kind(node) === "Index") {
-                const fault = exits?.at(node, false) ?? null;
+                const fault = exits === null ? null : exits.at(node, false);
                 if (fault !== null) appendRow(pending, fault);
                 if (place === null && guards === null) {
                     guards = new Delivery(task.site);
@@ -641,7 +641,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         const count = syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
-        const fault = exits?.at(node, false) ?? null;
+        const fault = exits === null ? null : exits.at(node, false);
         if (fault !== null && signature === null) appendRow(pending, fault);
         if (exits !== null && (action.kind === "Await" || action.kind === "Yield")) {
             const close = exits.at(node, true);
@@ -687,7 +687,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 task.access === "Evaluate" ? "Move" : "Transfer", null, null, delivery, suffix, false));
         } else if (signature !== null || action.kind === "FixedArrayElements") {
             const binding = signature === null ? null : headers.types().resultBinding(signature);
-            const access = binding?.access ?? "Value";
+            const access = binding === null ? "Value" : binding.access;
             const supplied = task.access === "Read" || task.access === "Mut" || task.access === "Owned";
             const carries = access !== "Value" || (binding !== null && binding.count() !== 0)
                 || ((action.kind === "ExplicitCopy" || action.kind === "FixedArrayElements")

@@ -61,7 +61,7 @@ export class Contracts {
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
         const head = syntax.constraintHead(claim);
         const role = bindings.typeBinding(head);
-        if (role?.kind !== "Source" || syntax.kind(role.site) !== "Interface") return true;
+        if (role === null || role.kind !== "Source" || syntax.kind(role.site) !== "Interface") return true;
         const declared = syntax.span(bindings.nameNode(role.owner));
         const site = syntax.span(claim);
         const arity = syntax.typeParameterCount(role.site);

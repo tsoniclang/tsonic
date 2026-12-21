@@ -133,9 +133,9 @@ export class Aggregate implements SlotOwner {
 
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
     complete(): boolean { return this.outstanding === 0; }
-    releaseCount(): uint32 { return this.complete() ? this.stored() : this.installed?.count() ?? 0; }
+    releaseCount(): uint32 { return this.complete() ? this.stored() : this.installed === null ? 0 : this.installed.count(); }
     releaseAt(slot: uint32): RuntimeValue | null {
-        const value = this.storedAt(this.installed?.at(slot) ?? slot);
+        const value = this.storedAt(this.installed === null ? slot : this.installed.at(slot));
         return location(value) ? null : value;
     }
 

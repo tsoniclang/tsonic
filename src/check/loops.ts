@@ -29,7 +29,7 @@ class Round {
         this.decisions = builder.mark();
         this.obligations = headers.mark();
         this.diagnostics = reports.beginFlow();
-        this.releases = scopes?.releaseCount() ?? 0;
+        this.releases = scopes === null ? 0 : scopes.releaseCount();
     }
 }
 
@@ -88,16 +88,16 @@ export class Repetition {
         if (result === null) this.valid = false;
         if (result === "NoReturn" && reached) appendRow(this.exits, new Completion("NoReturn", node, null));
         const action = builder.action(node);
-        const branch = action?.kind === "Branch" ? action : null;
-        control.open(this.initialStop !== null, branch?.outcome ?? "Either", locals.pendingTruth());
+        const branch = action !== null && action.kind === "Branch" ? action : null;
+        control.open(this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
         const types = headers.types();
         if (control.skips()) {
             const mark = writes.mark();
-            if (!applyEdge(writes, types, branch?.refinement ?? null, false, site, reports)
+            if (!applyEdge(writes, types, branch === null ? null : branch.refinement, false, site, reports)
                 || !writes.arrive(iteration, iteration.exits, types, site, reports)
                 || !writes.rewind(mark, site, reports)) return false;
         }
-        return applyEdge(writes, types, branch?.refinement ?? null, true, site, reports);
+        return applyEdge(writes, types, branch === null ? null : branch.refinement, true, site, reports);
     }
 
     transfer(this: mut<Repetition>, syntax: Syntax, headers: Headers, locals: LocalFlow, jump: Completion,
@@ -151,7 +151,7 @@ export class Repetition {
             builder.rewind(round.decisions);
             headers.rewind(round.obligations);
             locals.forgetConstants();
-            ranges?.rewind(syntax, bindings, this.node, round.releases);
+            if (ranges !== null) ranges.rewind(syntax, bindings, this.node, round.releases);
             intercept(locals.handler, null)?.rewind(round.transfers);
             this.exits = createList<Completion>();
             control.close(true);
@@ -169,7 +169,7 @@ export class Repetition {
             if (ranges === null) throw new Error("Missing loop scope");
             if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, writes,
                 this.node, this.node, reports, null, null)) this.valid = false;
-            ranges.store(bindings.scopeOf(this.node), new ScopeExits(this.node, 0, scope, control.skips(), locals.resources?.leave(this.node) ?? null));
+            ranges.store(bindings.scopeOf(this.node), new ScopeExits(this.node, 0, scope, control.skips(), locals.resources === null ? null : locals.resources.leave(this.node)));
         }
         control.close(false);
         if (scope !== null && control.live() && !writes.leaveScope(syntax, this.node, reports)) {

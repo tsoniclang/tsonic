@@ -24,8 +24,8 @@ export class Place {
         this.storage = storage;
         this.parent = parent;
         this.element = element;
-        this.indexed = element !== null || parent?.indexed === true;
-        this.uncertain = parent?.uncertain ?? (element === "Dynamic" ? parent : null);
+        this.indexed = element !== null || parent !== null && parent.indexed;
+        this.uncertain = (parent === null ? null : parent.uncertain) ?? (element === "Dynamic" ? parent : null);
         this.depth = parent === null ? 0 : parent.depth + 1;
     }
 

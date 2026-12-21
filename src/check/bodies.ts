@@ -323,7 +323,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
             return !reports.stopped();
         }
-        if (preparation.arrows?.waiting && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
+        if (preparation.arrows !== null && preparation.arrows.waiting !== null && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
         if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
         builder.rewind(mark);

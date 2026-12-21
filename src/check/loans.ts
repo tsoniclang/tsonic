@@ -73,14 +73,14 @@ export function incomingPath(place: Place): Origin | null {
 // payload retains the common bound at its enclosing aggregate.
 function rebase(source: Support, from: Place | null, into: Place | null): Support {
     const path = source.path;
-    const skip = from?.depth ?? 0;
+    const skip = from === null ? 0 : from.depth;
     if (skip === 0 && (into === null || into.depth === 0)) return source;
     let fields = projection(into);
-    if (path !== null && !into?.indexed) {
+    if (path !== null && (into === null || !into.indexed)) {
         for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
     }
-    const result = fields.count() === 0 ? null : new Origin(fields, path?.parameter ?? null,
-        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried, path?.shape ?? "Common", null);
+    const result = fields.count() === 0 ? null : new Origin(fields, path === null ? null : path.parameter,
+        path === null ? (source.exclusive ? "Mut" : "Read") : path.access, source.carried, path === null ? "Common" : path.shape, null);
     return new Support(source.place, source.site, source.carried, source.exclusive, result, source.cleanup);
 }
 
@@ -135,7 +135,7 @@ class Child {
 
 export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers: Headers, writes: Initialization, owner: NodeId,
     action: Action, site: Span, reports: mut<Reports>): boolean {
-    if (action.kind === "Closure") return action.captures?.writes === true;
+    if (action.kind === "Closure") return action.captures !== null && action.captures.writes;
     if (action.kind === "ParameterRead") return headers.parameterAccess(syntax.parameter(owner, action.parameter)) === "MutArgument";
     if (action.kind === "LocalRead") return action.access === "Mut" || writes.writingCallback(syntax, action.local, site, reports);
     if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) === "Mut";
@@ -235,7 +235,7 @@ export class Loans {
             const source = rowAt(loan.sources, index);
             if (part === null || part.depth === 0) appendRow(active, source);
             else {
-                if (!reports.admitWork("access", part.depth + (source.path?.fieldCount() ?? 0), site)) return null;
+                if (!reports.admitWork("access", part.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return null;
                 if (projects(source.path, part)) appendRow(active, rebase(source, part, null));
             }
         }
@@ -276,14 +276,14 @@ export class Loans {
         if (!reports.admitWork("access", rowCount(loan.sources) + rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
             const prior = rowAt(loan.sources, index);
-            const length = prior.path?.fieldCount() ?? 0;
+            const length = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork("access", target.depth + length, site)) return false;
             if (existing === null) positions.insert(prior.place.ordinal, this.key(keys, prior), index);
             if (target.depth <= length && projects(prior.path, target)) writes.retire(target.root, index);
         }
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
-            if (!reports.admitWork("access", target.depth + (source.path?.fieldCount() ?? 0), site)) return false;
+            if (!reports.admitWork("access", target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const stored = rebase(source, null, target);
             const slot = rowCount(loan.sources);
             const previous = positions.insert(stored.place.ordinal, this.key(keys, stored), slot);
@@ -382,7 +382,7 @@ export class Loans {
             const source = rowAt(sources, index);
             if (writer(syntax, source)) continue;
             const seen = new PairIndex();
-            if (!reports.admitWork("access", (target?.depth ?? 0) + (source.path?.fieldCount() ?? 0), site)) return false;
+            if (!reports.admitWork("access", (target === null ? 0 : target.depth) + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const resultPath = rebase(source, null, target).path;
             appendRow(pending, source);
             while (rowCount(pending) !== 0) {
@@ -413,7 +413,7 @@ export class Loans {
                 if (permitted) continue;
                 const loan = this.lookup(root)?.binding;
                 const local = builder.action(root);
-                const alias = local?.kind === "BindLocal" && local.access !== "Value";
+                const alias = local !== null && local.kind === "BindLocal" && local.access !== "Value";
                 if (current.carried || loan == null || syntax.kind(root) === "Using"
                     || (!alias && !throughLoan(syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
@@ -459,10 +459,10 @@ function forward(sources: mut<List<Support>>, source: Support,
     let path = source.path;
     for (let step = transfer; step !== null; step = step.outer) {
         const target = step.origin;
-        const length = path?.fieldCount() ?? 0;
-        if (!reports.admitWork("access", 1 + length + (target?.fieldCount() ?? 0), site)) return false;
+        const length = path === null ? 0 : path.fieldCount();
+        if (!reports.admitWork("access", 1 + length + (target === null ? 0 : target.fieldCount()), site)) return false;
         if (target !== null && !selects(target, path)) return true;
-        const depth = target?.inputDepth ?? null;
+        const depth = target === null ? null : target.inputDepth;
         if (target === null || target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
             path = target;
             continue;
@@ -526,9 +526,9 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     source: Place, target: NodeId | null, site: Span, reports: mut<Reports>): Place | null {
     let place = source;
     let suffix: List<Place> | null = null;
-    while (place.root.index() !== target?.index() && !writes.captured(place.root)) {
+    while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
-        if (binding?.kind !== "BindLocal" || binding.access === "Value") break;
+        if (binding === null || binding.kind !== "BindLocal" || binding.access === "Value") break;
         if (!reports.admitWork("access", 1 + place.depth, site)) return null;
         const value = syntax.child(place.root, syntax.childCount(place.root) - 1);
         const initial = builder.action(builder.delivered(syntax, value));
@@ -587,7 +587,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
             if (action.kind === "Closure") {
-                const captures = writes.loans?.carried(writes, node, site, reports, null) ?? null;
+                const captures = writes.loans === null ? null : writes.loans.carried(writes, node, site, reports, null);
                 if (reports.stopped()) return null;
                 if (captures !== null) {
                     if (!reports.admitWork("access", rowCount(captures), site)) return null;
@@ -598,7 +598,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 }
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
-                if (action.captures?.writes && !forward(sources,
+                if (action.captures !== null && action.captures.writes && !forward(sources,
                     new Support(writes.places().root(node, action.type, null), node, true, true, null, false),
                     demand.transfer, site, reports)) return null;
                 continue;
@@ -620,13 +620,13 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusive) {
-                reports.report(Finding.access("ARROW02", site, syntax.span(place?.root ?? node)));
+                reports.report(Finding.access("ARROW02", site, syntax.span(place === null ? node : place.root)));
                 return null;
             }
         }
         if (demand.mode === "Mut") {
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
-            if (demand.required !== null && demand.required.index() !== (place?.storage ?? action.type).index()) {
+            if (demand.required !== null && demand.required.index() !== (place === null ? action.type : place.storage).index()) {
                 const kind = types.kind(action.type);
                 if (place === null || action.type.index() !== demand.required.index() || kind === "Absence" || kind === "Union"
                     || kind === "Variable" || kind === "Application") return refuse(syntax, node, reports);
@@ -643,11 +643,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (carrying) {
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
-                if (place.root.index() === replacement?.index()) {
+                if (replacement !== null && place.root.index() === replacement.index()) {
                     if (!forward(sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
+                const retained = writes.loans === null ? null : writes.loans.carried(writes, place.root, site, reports, place);
                 if (reports.stopped()) return null;
                 if (retained !== null) {
                     if (!reports.admitWork("access", rowCount(retained), site)) return null;
@@ -730,7 +730,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
     if (action.kind !== "BindLocal" && contract === null) return true;
-    const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract?.access ?? "Value";
+    const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract === null ? "Value" : contract.access;
     const operand = action.kind === "Return" || action.kind === "BindLocal"
         ? syntax.child(node, syntax.childCount(node) - 1) : node;
     const sourceAction = builder.action(syntax.ungroup(operand));

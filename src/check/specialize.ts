@@ -61,16 +61,21 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
     const method = action.kind === "MethodCall" ? action.target : null;
     const selection = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
         : action.kind === "SourceCall" ? action.target : method;
-    const selected = action.kind === "Construct" ? action.initializer?.declaration : selection?.declaration;
-    if (selected === undefined || ((method === null || method.bound === null) && !syntax.isTemplate(selected.index()))) return true;
+    const destination = action.kind === "Construct" ? action.initializer : selection;
+    if (destination === null) return true;
+    const selected = destination.declaration;
+    if ((method === null || method.bound === null) && !syntax.isTemplate(selected.index())) return true;
     const site = syntax.span(node);
     if (!reports.admitWork("specialization", 1, site)) return false;
     const signature = selectedSignature(action);
     if (signature === null) throw new Error("No instance signature");
     const types = headers.types();
-    const template = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
-        ? null : builder.action(method.base)?.type;
-    if (template === undefined) throw new Error("No instance receiver");
+    let template: TypeId | null = action.kind === "Construct" ? action.type : null;
+    if (method !== null && method.access !== "Static") {
+        const base = builder.action(method.base);
+        if (base === null) throw new Error("No instance receiver");
+        template = base.type;
+    }
     if (template !== null && caller !== null && !caller.prepare(types, builder.substitutions, template, reports, site)) return false;
     const receiver = caller === null || template === null ? template : caller.type(types, template);
     if (receiver !== null && types.kind(receiver) === "Interface") {
@@ -90,7 +95,7 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
     if ((receiver !== null && types.open(receiver)) || types.open(expected)) throw new Error("Unresolved demand");
     let target: Destination | null;
     if (syntax.isTemplate(declaration.index())) {
-        const provided = selection?.actuals ?? null;
+        const provided = selection === null ? null : selection.actuals;
         let inputs: TypeList | null = null;
         if (provided !== null) {
             if (!reports.admitWork("specialization", provided.count(), site)) return false;
@@ -123,7 +128,7 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
     if (application.instance !== null) return application.instance;
     const active = builder.preparation.current();
     return request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
-        reports, syntax.span(application.site), active?.kind === "Expansion" ? active.instance : null)?.instance ?? null;
+        reports, syntax.span(application.site), active !== null && active.kind === "Expansion" ? active.instance : null)?.instance ?? null;
 }
 
 function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -258,7 +263,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         expansion.cursor += 1;
         const site = syntax.span(node);
         const action = builder.action(node);
-        const type = action?.type ?? headers.typeAt(node);
+        const type = action === null ? headers.typeAt(node) : action.type;
         if (type !== null && !instance.prepare(types, substitutions, type, reports, site)) return false;
         if (action === null) continue;
         const supply = builder.instances.interfaces.supply(node);

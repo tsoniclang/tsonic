@@ -57,7 +57,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Header
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
-    if (action?.kind !== "ResourceCall" || action.target.operation !== "Lock") {
+    if (action === null || action.kind !== "ResourceCall" || action.target.operation !== "Lock") {
         if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
         return false;
     }

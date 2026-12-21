@@ -169,8 +169,8 @@ export class Activation implements SlotOwner {
     }
 
     private localSlot(node: NodeId): uint32 {
-        const slot = this.locals?.lookup(node.index(), 0);
-        if (slot === undefined || slot === null) throw new Error("Missing local storage");
+        const slot = this.locals === null ? null : this.locals.lookup(node.index(), 0);
+        if (slot === null) throw new Error("Missing local storage");
         return slot;
     }
 
@@ -230,8 +230,8 @@ export class Activation implements SlotOwner {
 
     prior(action: Action): RuntimeValue | null {
         if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite") {
-            const slot = this.locals?.lookup(action.local.index(), 0);
-            return slot === null || slot === undefined ? null : this.read(slot);
+            const slot = this.locals === null ? null : this.locals.lookup(action.local.index(), 0);
+            return slot === null ? null : this.read(slot);
         }
         if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.read(this.direct(action));
         if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") {
@@ -254,7 +254,7 @@ export class Activation implements SlotOwner {
     protected(): boolean { return this.regions !== 0 || this.obligations; }
 
     failure(): LanguageError | null {
-        return this.exit !== "Return" && this.exit?.kind === "Error" ? this.exit : null;
+        return this.exit !== "Return" && this.exit !== null && this.exit.kind === "Error" ? this.exit : null;
     }
 
     raise(this: mut<Activation>, error: LanguageError): void {
@@ -341,8 +341,8 @@ export class Activation implements SlotOwner {
             if (parameter === null) throw new Error("Missing cleanup parameter");
             slot = this.firstParameter + parameter;
         } else {
-            const index = this.locals?.lookup(source.index(), 0);
-            if (index === undefined || index === null) return;
+            const index = this.locals === null ? null : this.locals.lookup(source.index(), 0);
+            if (index === null) return;
             slot = index;
         }
         const value = rowAt(this.slots, slot);
@@ -480,7 +480,7 @@ export class Activation implements SlotOwner {
                 return syntax.child(site, 0);
             } else if (kind === "Continue" || kind === "Break") {
                 const jump = builder.action(site);
-                if (jump?.kind !== kind) throw new Error("Missing checked loop edge");
+                if ((jump === null || jump.kind !== kind)) throw new Error("Missing checked loop edge");
                 this.exit = jump;
                 this.jump = site;
             } else return site;

@@ -48,7 +48,7 @@ export class ExternalBindings {
     }
 
     at(syntax: Syntax, node: NodeId): ExternalContract | null {
-        const slot = this.slots?.lookup(node.index(), 0) ?? null;
+        const slot = this.slots === null ? null : this.slots.lookup(node.index(), 0);
         if (slot === null) return null;
         return syntax.fileOf(node).parsed.unit().external(slot);
     }

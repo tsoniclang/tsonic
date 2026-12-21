@@ -79,7 +79,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     suffix.callee = call.callee;
     suffix.next = call.next;
     suffix.blocked = call.blocked;
-    suffix.literals = call.literals?.prefix() ?? null;
+    suffix.literals = call.literals === null ? null : call.literals.prefix();
     suffix.alternatives = new Alternatives();
     appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
@@ -119,10 +119,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBindingId(
-            callable?.kind === "Closure" ? callable.type : headers.callableType(owner));
+            callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(owner));
         const destination = form === "Throw" ? headers.types().errorType()
-            : form === "Return" || expressionBody ? locals.arrow?.result ?? headers.bodyResult(owner,
-                headers.callableType(owner))
+            : form === "Return" || expressionBody ? locals.arrow === null ? headers.bodyResult(owner,
+                headers.callableType(owner)) : locals.arrow.result
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
@@ -156,7 +156,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     let parent = editLast(cursor.pending);
     const kind = syntax.kind(parent.node);
     if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
-        || parent.callee?.kind === "UnsafeOperation") {
+        || parent.callee !== null && parent.callee.kind === "UnsafeOperation") {
         parent.obligation = source;
         return true;
     }
@@ -193,7 +193,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
         if (kind === "Call" && current.next === 1) {
-            if (current.callee?.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
+            if (current.callee !== null && current.callee.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
                 reports.report(Finding.external("UNSAFE02", syntax.span(node), null));
                 return null;
             }
@@ -205,7 +205,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
-                    if (source?.kind === "Local" && syntax.kind(source.declaration) === "Const") {
+                    if (source !== null && source.kind === "Local" && syntax.kind(source.declaration) === "Const") {
                         locals.writes.observeInput(term, source.declaration);
                     }
                 }
@@ -218,7 +218,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 current.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
-            const child = current.callee?.kind === "UnsafeOperation"
+            const child = current.callee !== null && current.callee.kind === "UnsafeOperation"
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind === "Member" ? "Receiver"
                 : kind === "Assign" && current.next === 0 ? "Write"
@@ -227,24 +227,24 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 : kind === "Call" && current.next === 0 ? "Callee" : "Value";
             const left = kind === "Assign" && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
-            const loanField = left?.kind === "FieldPlace" && left.installation !== "Value";
-            const result = current.construction?.kind === "FixedArrayElements"
+            const loanField = left !== null && left.kind === "FieldPlace" && left.installation !== "Value";
+            const result = current.construction !== null && current.construction.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
                 || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
                 || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
-                && (current.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
+                && (current.callee !== null && current.callee.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
             let expected = current.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             current.next += 1;
             let deferJoin = current.deferJoin && (kind === "GroupedExpression"
                 || ((kind === "Conditional" || kind === "Coalesce") && current.next > 1));
-            if (expected === null && (current.callee?.kind === "Family" || current.callee?.kind === "Methods")) {
+            if (expected === null && (current.callee !== null && (current.callee.kind === "Family" || current.callee.kind === "Methods"))) {
                 const arrow = contextualArrow(syntax, bindings, owner, child, headers);
                 const expression = syntax.kind(syntax.ungroup(child));
                 const choice = expression === "Conditional" || expression === "Coalesce";
                 if (arrow !== null || choice) {
-                    const winner = current.alternatives?.selected ?? null;
+                    const winner = current.alternatives === null ? null : current.alternatives.selected;
                     if (winner !== null) {
                         expected = headers.types().parameterType(winner.signature, current.next - 1 - syntax.firstArgument(node));
                     } else if (!inspecting) {
@@ -261,13 +261,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (current.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             const operand = new Visit(syntax, bindings, owner, child, result, expected,
-                current.checked || current.callee?.kind === "OverflowScope", position, headers, builder, reports);
+                current.checked || current.callee !== null && current.callee.kind === "OverflowScope", position, headers, builder, reports);
             operand.deferJoin = deferJoin;
-            operand.moving = current.callee?.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
-            if (current.callee?.kind === "UnsafeOperation") operand.acknowledgement = node;
+            operand.moving = current.callee !== null && current.callee.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
+            if (current.callee !== null && current.callee.kind === "UnsafeOperation") operand.acknowledgement = node;
             else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
-            operand.runtime = current.runtime && !current.blocked && current.callee?.kind !== "ComptimeOperation";
+            operand.runtime = current.runtime && !current.blocked && (current.callee === null || current.callee.kind !== "ComptimeOperation");
             appendRow(cursor.pending, operand);
             if (reports.stopped()) return null;
             continue;
@@ -318,7 +318,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
         }
         if (inspecting && rowCount(cursor.pending) === 0) {
-            if ((visit.callee?.kind !== "Family" && visit.callee?.kind !== "Methods") || visit.alternatives === null) {
+            if ((visit.callee === null || (visit.callee.kind !== "Family" && visit.callee.kind !== "Methods")) || visit.alternatives === null) {
                 throw new Error("Missing previewed call");
             }
             if (!argumentsReady(syntax, node, builder, visit.literals)) return null;
@@ -328,29 +328,29 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         const resumed = cursor.suspended !== null;
         const decision = resumed ? builder.action(node) : decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
-        if (resumed && (decision?.kind !== "Closure" || cursor.suspended?.index() !== node.index())) {
+        if (resumed && (decision === null || decision.kind !== "Closure" || (cursor.suspended === null || cursor.suspended.index() !== node.index()))) {
             throw new Error("Wrong suspended closure");
         }
         cursor.suspended = null;
-        if (decision?.kind === "PendingChoice") {
+        if (decision !== null && decision.kind === "PendingChoice") {
             if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
             let parent = editLast(cursor.pending);
             parent.defer(decision);
             parent.completeChild(syntax, visit.edges, visit.blocked);
             continue;
         }
-        let action = decision?.kind === "Methods" ? null : decision;
-        if (!trial && action?.kind === "ResourceCall" && action.target.operation === "Lock"
+        let action = decision !== null && decision.kind === "Methods" ? null : decision;
+        if (!trial && action !== null && action.kind === "ResourceCall" && action.target.operation === "Lock"
             && (form !== "Using" || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
         }
-        if (action?.kind === "Comptime" && cursor.checkPlaces
+        if (action !== null && action.kind === "Comptime" && cursor.checkPlaces
             && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), cursor.inactive, reports,
                 null)) action = null;
-        if (!trial && !initializer && action?.kind === "ExternalCall" && action.contract.unsafe()
+        if (!trial && !initializer && action !== null && action.kind === "ExternalCall" && action.contract.unsafe()
             && !checkConditions(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
-        if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
+        if (!initializer && (action !== null && (action.kind === "Arithmetic" || action.kind === "Compound")) && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
@@ -370,7 +370,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && (action.kind === "Yield" || action.kind === "Await") && locals.resources !== null) {
-                const held = cursor.prepared?.first() ?? null;
+                const held = cursor.prepared === null ? null : cursor.prepared.first();
                 if (held !== null) {
                     reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(held)));
                     return null;
@@ -378,7 +378,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!suspendFinalizers(syntax, bindings, headers, builder, owner, locals.writes, node, locals.handler, reports)) return null;
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = intercept(locals.handler, null);
-                const boundary = target?.site ?? definition;
+                const boundary = target === null ? definition : target.site;
                 if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
                 action.reach();
                 const close = (cursor.exits ??= new OperandExits()).record(node, boundary, true);
@@ -397,10 +397,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             const handler = failing ? intercept(locals.handler, null) : null;
             let failure: OperandExit | null = null;
             if (failing) {
-                const pendingOwner = cursor.prepared?.first() ?? abandoned(locals.handler, null);
+                const pendingOwner = (cursor.prepared === null ? null : cursor.prepared.first()) ?? abandoned(locals.handler, null);
                 if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), "Disposal", reports)) return null;
-                const boundary = handler?.site ?? locals.arrow?.site ?? definition;
-                if (locals.writes.loans !== null && (handler !== null || locals.resources?.hasBindings())) {
+                const boundary = (handler === null ? null : handler.site) ?? (locals.arrow === null ? null : locals.arrow.site) ?? definition;
+                if (locals.writes.loans !== null && (handler !== null || locals.resources !== null && locals.resources.hasBindings())) {
                     failure = (cursor.exits ??= new OperandExits()).record(node, boundary, false);
                 }
                 if (!releaseFailure(syntax, builder, locals, node, boundary, reports, failure)) return null;
@@ -423,10 +423,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                     || !handler.route(syntax, headers, writes, new Completion("Throw", node, null), reports, failure)
                     || !writes.rewind(mark, syntax.span(node), reports)) return null;
             }
-            const alternatives = visit.alternatives?.viable ?? null;
+            const alternatives = visit.alternatives === null ? null : visit.alternatives.viable;
             const family = visit.callee;
             const effect = alternatives === null ? "Known" : applyAlternatives(syntax, builder, definition, locals.writes,
-                node, action, family?.kind === "Methods" || family?.kind === "Family" ? family : null, alternatives, headers, reports);
+                node, action, family !== null && (family.kind === "Methods" || family.kind === "Family") ? family : null, alternatives, headers, reports);
             if (effect === null) return null;
             if (effect === "PendingExit") visit.conditionalExit = true;
             if (needsAccessCheck(headers, action)) {
@@ -445,7 +445,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = locals.resources.produced(node) ? node : visit.obligation;
-            if (obligation !== null && kind === "Member" && decision?.kind !== "Methods") {
+            if (obligation !== null && kind === "Member" && (decision === null || decision.kind !== "Methods")) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
@@ -481,7 +481,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
                 const contract = cursor.contract === null ? null : headers.types().bindings.at(cursor.contract);
                 if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
-                    contract, destination, locals.arrow?.site ?? definition, locals.handler !== null, reports)) return null;
+                    contract, destination, locals.arrow === null ? definition : locals.arrow.site, locals.handler !== null, reports)) return null;
             }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
@@ -490,9 +490,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             return kind === "Return" ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if (decision?.kind === "Methods") parent.callee = decision;
-        if (visit.callee?.kind !== "OverflowScope" && (visit.protectedOperation
-            || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {
+        if (decision !== null && decision.kind === "Methods") parent.callee = decision;
+        if ((visit.callee === null || visit.callee.kind !== "OverflowScope") && (visit.protectedOperation
+            || ((action !== null && (action.kind === "Arithmetic" || action.kind === "Convert")) && action.policy === "Checked"))) {
             parent.protectedOperation = true;
         }
         if (visit.conditionalExit && syntax.kind(parent.node) === "GroupedExpression") parent.conditionalExit = true;

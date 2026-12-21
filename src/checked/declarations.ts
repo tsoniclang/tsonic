@@ -77,7 +77,7 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
             || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
             throw new Error("Inconsistent parameter binding");
         }
-        const end = slot + 1 === syntax.parameterCount(definition) ? annotation?.index() ?? limit : syntax.parameter(definition, slot + 1).index();
+        const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
         checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
     }
     if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(declaration));
@@ -88,8 +88,8 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     const head = syntax.constraintHead(claim);
     if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
     const binding = bindings.typeBinding(head);
-    if (binding?.kind === "Capability" && head.index() === claim.index()) return null;
-    if (binding?.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
+    if (binding !== null && binding.kind === "Capability" && head.index() === claim.index()) return null;
+    if (binding === null || binding.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
     if (claim.index() !== head.index()) {
         if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {

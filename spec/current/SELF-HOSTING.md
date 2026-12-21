@@ -94,6 +94,11 @@ if its actual execution would differ. In particular:
   exclusive. A total decision may pass only the remaining `never` case
   to an unreachable arm. Partial decisions specify their own outcome
   for the other cases.
+- Represent a missing observation with `null`. Check the receiver before
+  accessing a field or evaluating arguments. Keep a computed lookup in
+  its original execution path and inspect its result once. A present zero
+  or false still supplies a value. If a projected result can itself be
+  absent, apply coalescing to the result as well.
 - Use published scalar operations or prove the range of the actual update.
   If an ordinal is below an admitted length, increment only when the next
   value is representable. Do not assume that every JS `+` wraps. Numeric

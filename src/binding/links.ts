@@ -35,7 +35,7 @@ export class Family {
         this.first = first;
     }
 
-    count(): uint32 { return 1 + (this.rest?.count() ?? 0); }
+    count(): uint32 { return 1 + (this.rest === null ? 0 : this.rest.count()); }
 
     at(position: uint32): DeclarationId {
         if (position === 0) return this.first;
@@ -90,8 +90,8 @@ type SourceValue = Family | Constructor | Constant;
 export type ModuleValue = SourceValue | CoreValue;
 
 function firstSource(value: ModuleValue | null): DeclarationId | null {
-    if (value?.kind === "Constructor" || value?.kind === "Constant") return value.owner;
-    return value?.kind === "Family" ? value.at(0) : null;
+    if (value !== null && (value.kind === "Constructor" || value.kind === "Constant")) return value.owner;
+    return value !== null && value.kind === "Family" ? value.at(0) : null;
 }
 
 export class Heads {

@@ -23,7 +23,7 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Header
     const source = empty ? null : syntax.child(node, syntax.childCount(node) - 1);
     const value = source === null ? null : builder.action(source);
     if (source !== null && value === null) return null;
-    const type = declared ?? value?.type ?? null;
+    const type = declared ?? (value === null ? null : value.type) ?? null;
     if (type === null) throw new Error("Missing local type");
     const types = headers.types();
     if (types.kind(type) === "Void") {
@@ -75,8 +75,8 @@ export class LocalFlow {
 
     forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
 
-    beginTest(this: mut<LocalFlow>): void { this.facts?.beginTest(); }
-    pendingTruth(): boolean { return this.facts?.pendingTruth() ?? false; }
+    beginTest(this: mut<LocalFlow>): void { if (this.facts !== null) this.facts.beginTest(); }
+    pendingTruth(): boolean { return this.facts === null ? false : this.facts.pendingTruth(); }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
         if (this.facts === null) this.facts = new ScalarFacts("Body", null);
@@ -134,7 +134,8 @@ export class LocalFlow {
         if (this.writes.live() && this.writes.holes.first() !== null
             && !this.writes.holes.available(this.writes.places().root(local, place.storage, null), false, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
-        const state = this.writes.installLocal(local, binding?.kind === "CatchParameter" || binding?.kind === "BindLocal" || binding?.kind === "ArrowParameter"
+        const state = this.writes.installLocal(local, binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
+                                                          || binding.kind === "ArrowParameter")
             || this.writes.captured(local));
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;

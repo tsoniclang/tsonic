@@ -44,7 +44,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
         if (kind !== "Arrow") continue;
         const action = builder.action(initializer);
-        if (action?.kind !== "Closure") throw new Error("Missing closure action");
+        if (action === null || action.kind !== "Closure") throw new Error("Missing closure action");
         const captures = action.captures;
         if (captures === null) continue;
         if (!reports.admitWork("access", captures.count(), site)) return false;
@@ -64,7 +64,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
-    const retained = writes.loans?.carried(writes, source, at, reports, null) ?? null;
+    const retained = writes.loans === null ? null : writes.loans.carried(writes, source, at, reports, null);
     if (reports.stopped()) return false;
     if (retained !== null) {
         if (!reports.admitWork("access", rowCount(retained), at)) return false;
@@ -178,7 +178,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
             const root = captures.at(slot).root;
             if (writes.crossings(root) === null) continue;
             const binding = builder.action(root);
-            const storage = binding?.kind === "BindLocal" || binding?.kind === "DeclareLocal"
+            const storage = binding !== null && (binding.kind === "BindLocal" || binding.kind === "DeclareLocal")
                 ? binding.storage : headers.typeAt(root);
             if (storage === null) throw new Error("Missing captured root type");
             if (!carried(syntax, bindings, headers, builder, owner, writes, node, root, storage, reports)) return false;
@@ -216,7 +216,7 @@ class Affinity {
     }
 
     call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
-        if (this.visited.insert(definition.index(), instance?.ordinal ?? 0, 0) === null) {
+        if (this.visited.insert(definition.index(), instance === null ? 0 : instance.ordinal, 0) === null) {
             appendRow(this.pending, new Invocation(definition, instance));
         }
     }
@@ -249,9 +249,9 @@ class Affinity {
                 this.unproven ??= source;
                 return true;
             }
-            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance?.ordinal ?? 0, 0) !== null) return true;
+            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.ordinal, 0) !== null) return true;
             const closure = builder.action(target);
-            if (closure?.kind !== "Closure") throw new Error("Missing callable environment");
+            if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
             const captures = closure.captures;
             if (captures === null) return true;
             if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;

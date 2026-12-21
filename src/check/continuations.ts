@@ -96,7 +96,7 @@ export class Continuations {
             const item = rowAt(this.pending, index);
             if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
             const operation = builder.action(item.cut);
-            if (operation?.kind !== "Await" && operation?.kind !== "Yield") throw new Error("Missing suspension");
+            if (operation === null || (operation.kind !== "Await" && operation.kind !== "Yield")) throw new Error("Missing suspension");
             operation.keep(item);
         }
         this.rewind(0);

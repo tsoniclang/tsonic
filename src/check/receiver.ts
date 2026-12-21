@@ -178,7 +178,7 @@ class ReplacementGraph {
         if (!reports.admitWork("flow", use.count, site)) return false;
         for (let slot: uint32 = 0; slot < use.count; slot += 1) {
             let source = editRow(use.sources, slot);
-            if (!reports.admitWork("flow", (source.path?.fieldCount() ?? 0) + source.place.depth, site)) return false;
+            if (!reports.admitWork("flow", (source.path === null ? 0 : source.path.fieldCount()) + source.place.depth, site)) return false;
             const rest = remaining(path, source.path);
             if (rest === "Disjoint") continue;
             if (source.carried && source.site.index() === source.place.root.index()) {

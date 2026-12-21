@@ -142,8 +142,8 @@ function writeTarget(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
         && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite" && action.kind !== "ReplaceField"
         && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload" && action.kind !== "OperatorUpdate") return null;
     const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
-    if (target?.kind === "ParameterPlace" || target?.kind === "LocalPlace" || target?.kind === "FieldPlace"
-        || target?.kind === "IndexPlace" || target?.kind === "PayloadPlace") return target;
+    if (target !== null && (target.kind === "ParameterPlace" || target.kind === "LocalPlace" || target.kind === "FieldPlace"
+            || target.kind === "IndexPlace" || target.kind === "PayloadPlace")) return target;
     throw new Error("Missing write location");
 }
 
@@ -186,7 +186,7 @@ function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, targe
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
     for (let end = path.fieldCount(); end > 0; end -= 1) {
-        if (place.parent === null || place.field?.index() !== path.field(end - 1).index()) return false;
+        if (place.parent === null || (place.field === null || place.field.index() !== path.field(end - 1).index())) return false;
         if (end === path.fieldCount() && !source.carried
             && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
         place = place.parent;
@@ -206,7 +206,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (!carries && writes.loans === null) return true;
     const place = writes.locate(syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
-    const tracked = writes.loans?.carries(place.root) === true;
+    const tracked = writes.loans !== null && writes.loans.carries(place.root);
     if (!carries && !tracked) return true;
     const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
     if (reports.stopped()) return false;
@@ -225,7 +225,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut" ? "Mut" : "Read",
             target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;
-        if (rowCount(incoming) === 0 && !writes.loans?.carries(place.root)) return true;
+        if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
         const loans = writes.loans ??= new Loans();
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));

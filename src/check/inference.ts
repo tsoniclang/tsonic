@@ -2,7 +2,7 @@ import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameTypeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
@@ -287,7 +287,7 @@ function fixedArmMatches(syntax: Syntax, types: Types, fixed: TypeId, argument: 
         if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== arity) continue;
         const shape = argument.kind === "Arrow" ? argument.shape(syntax, arm, reports) : argument.type;
         if (reports.stopped()) return false;
-        if (shape?.index() === arm.index()) return true;
+        if (shape !== null && shape.index() === arm.index()) return true;
     }
     return false;
 }
@@ -410,7 +410,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             } else actual = headers.typeAt(node);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (actual === null && !literal && !named) return null;
-            if (actual === null || types.staticDomain(actual)?.index() !== domain?.index()) {
+            if (actual === null || !sameTypeId(types.staticDomain(actual), domain)) {
                 return chooseRight<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }
             const expected = types.binderArity(declaration, slot);
@@ -441,7 +441,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
             if (literals !== null && (literals.at(first + slot) !== null || literals.choice(first + slot) !== null)) continue;
             const node = syntax.child(call, first + slot);
-            const argument = literals?.arrow(first + slot) ?? builder.action(node);
+            const argument = (literals === null ? null : literals.arrow(first + slot)) ?? builder.action(node);
             if (argument === null) throw new Error("Missing input equation");
             const formal = types.parameterType(domain, slot);
             if (types.kind(formal) === "Union" && types.open(formal)
@@ -473,7 +473,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
         if (actual === null) return chooseRight<Candidate, Finding>(Finding.member("CALL06", site, binder));
-        if (types.staticDomain(actual)?.index() !== types.binderDomain(declaration, slot)?.index()) {
+        if (!sameTypeId(types.staticDomain(actual), types.binderDomain(declaration, slot))) {
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
         const reason = headers.requirements().get(declaration, slot);

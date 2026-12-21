@@ -110,7 +110,7 @@ export class ScalarFacts {
         }
         let stack = createList<Step>();
         const initial = decision(builder, root);
-        const request = demand?.source ?? null;
+        const request = demand === null ? null : demand.source;
         if (request !== null) {
             this.index.insert(root.index(), requester, request.index());
             if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
@@ -133,7 +133,7 @@ export class ScalarFacts {
 
     private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: mut<List<Step>>,
         reports: mut<Reports>, demand: Demand | null, truth: boolean): Fact | null {
-        const request = demand?.source ?? null;
+        const request = demand === null ? null : demand.source;
         while (rowCount(stack) !== 0) {
             let frame = editLast(stack);
             if (frame.kind === "Release") {
@@ -157,7 +157,7 @@ export class ScalarFacts {
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
                     appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.instance));
                 } else {
-                    const error = call?.failure() ?? null;
+                    const error = call === null ? null : call.failure();
                     if (error !== null) {
                         if (!propagate(syntax, types, demand.source, frame.node, stack, error, reports)) return null;
                     } else if (!frame.descend(syntax, stack, this.functions, reports)) return null;
@@ -281,19 +281,20 @@ export class ScalarFacts {
                     const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
                     const method = action.kind === "MethodCall" ? action.target : null;
                     const call = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
-                        : action.kind === "SourceCall" ? action.target : indirect?.kind === "FunctionValue" ? indirect : method;
-                    const target = linked?.declaration ?? (action.kind === "Construct" ? action.initializer?.declaration : call?.declaration);
-                    if (target === undefined) throw new Error("Missing call destination");
+                        : action.kind === "SourceCall" ? action.target : indirect !== null && indirect.kind === "FunctionValue" ? indirect : method;
+                    const destination = linked ?? (action.kind === "Construct" ? action.initializer : call);
+                    if (destination === null) throw new Error("Missing call destination");
+                    const target = destination.declaration;
                     const body = builder.checkedBody(target);
                     if (body === null) {
                         builder.preparation.need(syntax, target, frame.node, reports, null);
                         return this.suspend(builder, stack, frame.active, reports);
                     }
                     if (!frame.running && syntax.isTemplate(target.index())) {
-                        const actuals = call?.actuals ?? null;
+                        const actuals = call === null ? null : call.actuals;
                         const receiver = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
                             ? null : decision(builder, method.base).type;
-                        if (!reports.admitWork("specialization", (actuals?.count() ?? 0) + 1, syntax.span(frame.node))) return null;
+                        if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count()) + 1, syntax.span(frame.node))) return null;
                         let instance: Instance | null;
                         if (linked !== null) instance = linked.instance;
                         else {
@@ -369,13 +370,13 @@ export class ScalarFacts {
                 }
                 const action = decision(builder, child);
                 const instance = environment === null ? this.owner : environment.instance;
-                if (request !== null && action.kind === "Comptime" && action.ready(instance?.ordinal ?? 0) === null) {
+                if (request !== null && action.kind === "Comptime" && action.ready(instance === null ? 0 : instance.ordinal) === null) {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
                 if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, instance)) {
                     return request === null ? this.dynamic(stack, builder.preparation.trial(), false) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
-                const active = frame.active + (frame.invocation?.depth() ?? 0);
+                const active = frame.active + (frame.invocation === null ? 0 : frame.invocation.depth());
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
                 const next = new Frame(child, action, enabled, input, staticInput, active + 1, environment, instance);
                 next.demand = owningArgument ? "Owned" : frame.delivery();
@@ -425,14 +426,14 @@ export class ScalarFacts {
             if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
             if (value === "Dynamic") return request === null ? this.dynamic(stack, builder.preparation.trial(), false)
                 : failure(syntax, request, frame.node, stack, "CONST03", reports);
-            if (request !== null && frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
+            if (request !== null && frame.action.kind === "Comptime" && frame.action.ready(frame.instance === null ? 0 : frame.instance.ordinal) === null && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
                 value = transfer(value, false, frame.site, frame.active, reports);
                 if (value === null) {
                     return failure(syntax, request, frame.node, stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                frame.action.resolve(frame.instance?.ordinal ?? 0, value);
+                frame.action.resolve(frame.instance === null ? 0 : frame.instance.ordinal, value);
             }
             if (request !== null && value !== null && value !== "Fault" && frame.copies()) {
                 value = transfer(value, true, frame.site, frame.active, reports);
@@ -449,7 +450,7 @@ export class ScalarFacts {
             if (frame.replacement()) {
                 if (value === null || value === "Fault") throw new Error("Missing replacement value");
                 const slot = builder.releaseAt(frame.node, frame.instance);
-                if (slot?.role === "Overwrite" || slot?.role === "Installation") {
+                if (slot !== null && (slot.role === "Overwrite" || slot.role === "Installation")) {
                     if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
                     const old = frame.prior(syntax, builder);
                     if (old !== null) {
@@ -483,7 +484,7 @@ export class ScalarFacts {
         }
         const depth = rowCount(stack);
         const previous = depth === 1 ? null : rowAt(stack, depth - 2);
-        const readsConstant = previous?.kind === "Expression" && previous.action.kind === "ConstantRead";
+        const readsConstant = previous !== null && previous.kind === "Expression" && previous.action.kind === "ConstantRead";
         if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.action.kind !== "Comptime"
             && (depth === 1 || readsConstant) && transfer(value, false, frame.site, frame.active, reports) === null) {
             return failure(syntax, request, frame.node, stack, "CONST03", reports);
@@ -492,7 +493,7 @@ export class ScalarFacts {
         if (depth === 1) return value;
         if (finished.kind !== "Expression") throw new Error("Expected completed expression");
         let parent = editLast(stack);
-        const throwing = parent.invocation?.throwSite() ?? null;
+        const throwing = parent.invocation === null ? null : parent.invocation.throwSite();
         if (throwing !== null) {
             if (request === null || value === null || value === "Dynamic" || value === "Fault" || value === true || value === false
                 || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
@@ -521,8 +522,8 @@ export class ScalarFacts {
         const site = at(syntax, node, at(syntax, syntax.child(node, 0), null));
         if (!reports.admitOperation(site)) return false;
         const action = builder.action(node);
-        if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
-        if (action.ready(this.owner?.ordinal ?? 0) !== null) return true;
+        if (action === null || action.kind !== "Comptime") throw new Error("Expected explicit request");
+        if (action.ready(this.owner === null ? 0 : this.owner.ordinal) !== null) return true;
         if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
         return this.read(syntax, builder, headers.types(), node, reports, new Demand(node, headers), site, false) !== null;
     }

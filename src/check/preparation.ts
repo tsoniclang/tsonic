@@ -151,7 +151,7 @@ export class ArrowTrials {
     }
 
     check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        const answer = this.answers?.lookup(site.index(), signature.index())
+        const answer = (this.answers === null ? null : this.answers.lookup(site.index(), signature.index()))
             ?? this.independent.lookup(site.index(), signature.index());
         if (answer !== null) return answer !== 0;
         this.waiting = new ArrowExpectation(site, signature, moving);
@@ -190,7 +190,7 @@ export class Preparation {
 
     follow(this: mut<Preparation>, declaration: DeclarationId): void {
         const root = this.current();
-        if (root?.kind === "Demand") this.states.insert(declaration.index(), followedBy, root.declaration.index());
+        if (root !== null && root.kind === "Demand") this.states.insert(declaration.index(), followedBy, root.declaration.index());
     }
 
     answered(this: mut<Preparation>, declaration: DeclarationId): void {

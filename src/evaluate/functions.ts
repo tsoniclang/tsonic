@@ -22,7 +22,7 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
         node = syntax.ungroup(syntax.child(node, 0));
     }
     const outer = owner.captures;
-    const inherited = outer?.plan.position(node) ?? null;
+    const inherited = outer === null ? null : outer.plan.position(node);
     const skip = inherited === null || outer === null ? 0 : outer.plan.at(inherited).depth;
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
     let place = inherited === null || outer === null ? owner.address(decision(builder, node)) : outer.address(inherited);
@@ -58,7 +58,7 @@ export class Functions {
         if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
         if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
         if (action.kind !== "Closure") throw new Error("Missing closure");
-        const creator = frame.instance?.ordinal ?? null;
+        const creator = frame.instance === null ? null : frame.instance.ordinal;
         if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
         if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
         const environment = new Captures(action.captures);

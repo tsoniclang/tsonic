@@ -84,8 +84,8 @@ function replacement(action: Action): boolean {
 export function captured(syntax: Syntax, stack: mut<List<Step>>, reports: mut<Reports>): boolean {
     const frame = rowAt(stack, rowCount(stack) - 1);
     if (frame.kind !== "Expression") throw new Error("Expected capture expression");
-    const cells = frame.environment?.captures;
-    if (cells === null || cells === undefined) return true;
+    const cells = frame.environment === null ? null : frame.environment.captures;
+    if (cells === null) return true;
     const site = replacement(frame.action) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
     const slot = cells.plan.position(site);
     if (slot === null) return true;

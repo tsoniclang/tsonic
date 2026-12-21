@@ -93,7 +93,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
 
 export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId, builder: mut<BodyBuilder>,
     target: Construction | ArrayBuild | ResourceBuild | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
-    if (target?.kind === "ResourceBuild") {
+    if (target !== null && target.kind === "ResourceBuild") {
         if (!argumentsReady(syntax, node, builder, literals)) return null;
         const wrong = mismatch(syntax, node, builder, types, target.signature, null, literals, reports, null);
         if (reports.stopped() || builder.preparation.pending()) return null;
@@ -144,7 +144,7 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     if (child === 0) return null;
     const types = headers.types();
     let signature: TypeId;
-    if (callee?.kind === "Collection") return types.primitive("UInt32");
+    if (callee !== null && callee.kind === "Collection") return types.primitive("UInt32");
     if (callee === null) {
         const value = builder.action(syntax.child(call, 0));
         if (value === null || types.kind(value.type) !== "Callable") return null;
@@ -196,7 +196,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         return null;
     }
     const node = syntax.child(call, 1);
-    const literal = literals?.at(1) ?? null;
+    const literal = literals === null ? null : literals.at(1);
     if (literal !== null) {
         const input = operation.kind === "Scalar" ? types.primitive(literal.conversionInput(operation.domain)) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
@@ -248,7 +248,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
         return null;
     }
     const node = syntax.argument(call, 0);
-    const literal = literals?.at(syntax.firstArgument(call)) ?? null;
+    const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
     if (literal !== null && !literal.commit(syntax, builder, types, node, null, reports)) return null;
     const subject = argumentType(builder, node);
     if (types.kind(subject) === "Void") {
@@ -269,13 +269,13 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
 export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, acknowledgement: NodeId | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
     alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | ResourceCall | ExternalCall | UnsafeAction | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | MoveClosure | Conversion | OverflowAction | FinFrom | null {
-    if (named?.kind === "UnsafeOperation") {
+    if (named !== null && named.kind === "UnsafeOperation") {
         let input = syntax.argument(call, 0);
         const arrow = syntax.ungroup(input);
         const body = syntax.ungroup(syntax.arrowBody(arrow));
         const operation = builder.action(body);
         if (operation === null) return null;
-        if (operation.kind !== "ExternalCall" || operation.acknowledgement?.index() !== call.index()) {
+        if (operation.kind !== "ExternalCall" || (operation.acknowledgement === null || operation.acknowledgement.index() !== call.index())) {
             reports.report(Finding.external("UNSAFE02", syntax.span(body), syntax.span(call)));
             return null;
         }
@@ -288,7 +288,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         return new UnsafeAction("Unsafe", operation.type, named);
     }
     if (!argumentsReady(syntax, call, builder, literals)) return null;
-    if (named?.kind === "Collection") {
+    if (named !== null && named.kind === "Collection") {
         const factory = checkFactory(syntax, headers, builder, call, named, literals, reports);
         if (factory === null) return null;
         const member = syntax.ungroup(syntax.child(call, 0));
@@ -297,9 +297,9 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         commitCallee(syntax, call, builder, factory.target);
         return factory;
     }
-    if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
+    if (named !== null && named.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
-    if (explicit !== null && named?.kind !== "Family" && named?.kind !== "Methods") {
+    if (explicit !== null && (named === null || (named.kind !== "Family" && named.kind !== "Methods"))) {
         const callee = syntax.span(syntax.child(call, 0));
         reports.report(Finding.arity(syntax.span(explicit), callee, 0, syntax.childCount(explicit)));
         return null;
@@ -308,7 +308,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
         if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.signature, literals, reports)) return null;
         const target = builder.action(syntax.ungroup(syntax.child(call, 0)));
-        return target?.kind === "ResourceTarget" ? new ResourceCall(value.type, target) : value;
+        return target !== null && target.kind === "ResourceTarget" ? new ResourceCall(value.type, target) : value;
     }
     if (named.kind === "OverflowScope" || named.kind === "ComptimeOperation" || named.kind === "MoveOperation") {
         const count = syntax.argumentCount(call);
@@ -319,27 +319,27 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         }
         const input = syntax.argument(call, 0);
         if (named.kind === "MoveOperation") {
-            const literal = literals?.at(syntax.firstArgument(call)) ?? null;
+            const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
             const trial = builder.preparation.trial();
             if (trial && literal !== null && !literal.commit(syntax, builder, headers.types(), input, null, reports)) return null;
             const operand = builder.action(syntax.ungroup(input));
-            if (operand?.kind === "Closure") {
+            if (operand !== null && operand.kind === "Closure") {
                 const target = new MoveTarget(operand.type, named);
                 commitCallee(syntax, call, builder, target);
                 return new MoveClosure(target);
             }
             if (!trial) {
                 const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
-                if (operand?.kind === "Receiver" && bindings.decorator(owner)?.kind === "FinishDecorator") {
+                if (operand !== null && operand.kind === "Receiver" && bindings.decorator(owner)?.kind === "FinishDecorator") {
                     reports.report(Finding.release("FINISH03", syntax.span(input), syntax.span(bindings.definition(owner))));
                     return null;
                 }
                 if (operand !== null && root !== null) {
                     const storage = operand.kind === "ParameterRead" || operand.kind === "LocalRead" ? operand.storage : operand.type;
                     if (!locals.writes.consumeRoot(root, storage, syntax.span(input), reports)) return null;
-                } else if (operand?.kind === "FieldRead" && operand.place !== null
+                } else if (operand !== null && operand.kind === "FieldRead" && operand.place !== null
                     && extractable(syntax, bindings, headers, owner, builder, input, reports)) {
-                    const terminal = locals.resources?.terminal(operand.place) === true;
+                    const terminal = locals.resources !== null && locals.resources.terminal(operand.place);
                     if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports, terminal)) return null;
                 } else {
                     if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
@@ -352,7 +352,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             return new ExplicitMove(target, locals.writes.live());
         }
         if (named.kind === "ComptimeOperation") {
-            const literal = literals?.at(syntax.firstArgument(call)) ?? null;
+            const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
             if (literal !== null && !literal.commit(syntax, builder, headers.types(), input, expected, reports)) return null;
             const target = new ComptimeTarget(named, argumentType(builder, input));
             commitCallee(syntax, call, builder, target);

@@ -762,7 +762,7 @@ export class ValueCall {
         (this.exclusive ??= new NodeList()).append(site);
     }
 
-    exclusiveCount(): uint32 { return this.exclusive?.count() ?? 0; }
+    exclusiveCount(): uint32 { return this.exclusive === null ? 0 : this.exclusive.count(); }
 
     exclusiveAt(index: uint32): NodeId {
         if (this.exclusive === null) return invalidRange("No exclusive callable supplier");
@@ -776,7 +776,7 @@ export function selectedSignature(action: Action): TypeId | null {
         || action.kind === "ExplicitCopy" || action.kind === "Convert") {
         return action.target.type;
     }
-    if (action.kind === "Construct") return action.initializer?.signature ?? null;
+    if (action.kind === "Construct") return action.initializer === null ? null : action.initializer.signature;
     if (action.kind === "ResourceBuild" || action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
         || action.kind === "ValueCall") {
         return action.signature;

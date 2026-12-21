@@ -134,8 +134,8 @@ export class PendingChoice {
         const slot = syntax.childCount(node) - 2;
         const first = syntax.child(node, slot);
         const second = syntax.child(node, slot + 1);
-        const left = operands?.choice(slot) ?? null;
-        const right = operands?.choice(slot + 1) ?? null;
+        const left = operands === null ? null : operands.choice(slot);
+        const right = operands === null ? null : operands.choice(slot + 1);
         const supplied = present ?? builder.action(first)?.type ?? null;
         const other = builder.action(second)?.type ?? null;
         const firstArm = left ?? (supplied === null ? null : new ChoiceArm(first, supplied));
@@ -148,7 +148,7 @@ export class PendingChoice {
         if (!builder.preparation.inspectingArguments || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
         const node = syntax.ungroup(site);
         const action = builder.action(node);
-        if ((action?.kind !== "Conditional" && action?.kind !== "Coalesce") || action.type.index() !== actual.index()) return null;
+        if ((action === null || (action.kind !== "Conditional" && action.kind !== "Coalesce")) || action.type.index() !== actual.index()) return null;
         return PendingChoice.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
     }
 
@@ -205,17 +205,17 @@ export class PendingOperands {
 
     at(slot: uint32): PendingLiteral | null {
         const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand?.kind === "Literal" ? operand : null;
+        return operand !== null && operand.kind === "Literal" ? operand : null;
     }
 
     arrow(slot: uint32): PendingArrow | null {
         const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand?.kind === "Arrow" ? operand : null;
+        return operand !== null && operand.kind === "Arrow" ? operand : null;
     }
 
     choice(slot: uint32): PendingChoice | null {
         const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand?.kind === "PendingChoice" ? operand : null;
+        return operand !== null && operand.kind === "PendingChoice" ? operand : null;
     }
 
     has(slot: uint32): boolean {

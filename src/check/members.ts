@@ -45,24 +45,24 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
     let node = builder.delivered(syntax, site);
     while (true) {
         const base = builder.action(node);
-        if (base?.kind === "PayloadRead" || base?.kind === "PayloadPlace") return base.guard !== null;
-        if (base?.kind === "Receiver") {
+        if (base !== null && (base.kind === "PayloadRead" || base.kind === "PayloadPlace")) return base.guard !== null;
+        if (base !== null && base.kind === "Receiver") {
             return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(caller) !== "Read";
         }
-        if (base?.kind === "ParameterRead" || base?.kind === "ParameterPlace") {
+        if (base !== null && (base.kind === "ParameterRead" || base.kind === "ParameterPlace")) {
             return headers.types().parameterAccess(headers.callableType(caller), base.parameter) !== "ReadArgument";
         }
-        if (base?.kind === "LocalRead" || base?.kind === "LocalPlace") {
+        if (base !== null && (base.kind === "LocalRead" || base.kind === "LocalPlace")) {
             const binding = builder.action(base.local);
-            return binding?.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const" && base.access !== "Read";
+            return binding !== null && binding.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const" && base.access !== "Read";
         }
         const signature = base === null ? null : selectedSignature(base);
         if (signature !== null) return headers.types().resultBinding(signature).access === "Mut";
-        if (base?.kind === "IndexRead" || base?.kind === "IndexPlace") {
+        if (base !== null && (base.kind === "IndexRead" || base.kind === "IndexPlace")) {
             node = builder.delivered(syntax, syntax.child(node, 0));
             continue;
         }
-        if ((base?.kind !== "FieldRead" && base?.kind !== "FieldPlace")
+        if ((base === null || (base.kind !== "FieldRead" && base.kind !== "FieldPlace"))
             || syntax.readonlyField(bindings.definition(base.field))
             || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(base.field))) === "Read") return false;
         node = builder.delivered(syntax, syntax.child(node, 0));

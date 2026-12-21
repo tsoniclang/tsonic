@@ -149,12 +149,12 @@ export class Bindings {
 
     family(name: NameId): Family | null {
         const value = this.symbols.value(name, false);
-        return value?.kind === "Family" ? value : null;
+        return value !== null && value.kind === "Family" ? value : null;
     }
 
     exportedValue(name: NameId): Family | null {
         const value = this.symbols.value(name, true);
-        return value?.kind === "Family" ? value : null;
+        return value !== null && value.kind === "Family" ? value : null;
     }
 
     moduleScope(id: DeclarationId): ScopeId {
@@ -247,7 +247,7 @@ export class Bindings {
         const slot = this.signaturePosition(owner, name);
         if (slot !== null) return this.rows.syntax.parameter(this.definition(owner), slot);
         const input = this.staticParameter(owner, name);
-        return input?.owner.index() === owner.index() ? input.binder : null;
+        return input !== null && input.owner.index() === owner.index() ? input.binder : null;
     }
 
     hasInputCandidates(): boolean { return this.rows.inputs.count() !== 0 && this.rows.inputBinders.count() !== 0; }
@@ -324,7 +324,7 @@ export class Bindings {
         const base = syntax.ungroup(syntax.child(member, 0));
         if (syntax.kind(base) !== "ValueName") return null;
         const value = this.expressionValue(syntax, owner, base);
-        return value !== "Absence" && value?.kind === "Collection" && value.name === "Fin" ? value : null;
+        return value !== "Absence" && value !== null && value.kind === "Collection" && value.name === "Fin" ? value : null;
     }
 
     expressionValue(syntax: Syntax, owner: DeclarationId, node: NodeId): ValueBinding | null {
@@ -482,7 +482,7 @@ function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, 
                 if (bindings.staticParameter(owner, name) !== null) continue;
             }
             const value = bindings.moduleValue(site);
-            if (value === "Absence" || value?.kind !== "Constant") continue;
+            if (value === "Absence" || value === null || value.kind !== "Constant") continue;
             source = value;
         }
         if (binder !== null) rows.inputBinders.insert(site.index(), 0, binder.index());
@@ -532,7 +532,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             && syntax.kind(syntax.ungroup(syntax.argument(node, 0))) === "Arrow") inlineCall = node;
         if (kind === "Arrow") {
             const target = inlineCall === null ? null : bindings.callTarget(bindings.declarationAt(next - 1), inlineCall);
-            if (target === "Absence" || target?.kind !== "UnsafeOperation" || syntax.parameterCount(node) !== 0) pendingArrow = node;
+            if (target === "Absence" || target === null || target.kind !== "UnsafeOperation" || syntax.parameterCount(node) !== 0) pendingArrow = node;
             inlineCall = null;
         }
         if (kind === "Catch") pendingCatch = node;
@@ -565,7 +565,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             const owner = bindings.declarationAt(next - 1);
             const name = syntax.child(node, 0);
             const binder = bindings.staticParameter(owner, syntax.nameId(name));
-            if (binder?.owner.index() === owner.index()
+            if (binder !== null && binder.owner.index() === owner.index()
                 && !reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(binder.binder, 0))))) return null;
         }
         if (kind === "OperatorBase" && !bindOperator(syntax, bindings, rows,
@@ -574,12 +574,12 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             const value = bindings.moduleValue(node);
             const name = syntax.nameId(node);
             const target = syntax.kind(syntax.definition(next - 1));
-            if (value !== "Absence" && ((value?.kind === "ReferenceDecorator" && target === "Class")
-                || ((value?.kind === "DropDecorator" || value?.kind === "FinishDecorator") && target === "Method"))) {
+            if (value !== "Absence" && ((value !== null && value.kind === "ReferenceDecorator" && target === "Class")
+                || ((value !== null && (value.kind === "DropDecorator" || value.kind === "FinishDecorator")) && target === "Method"))) {
                 rows.decorators.insert(next - 1, 0, value.position);
             } else if (!bindings.broken(name, false)) {
-                const origin = value === "Absence" ? null : value?.kind === "Family" ? bindings.nameNode(value.at(0))
-                    : value?.kind === "Constructor" || value?.kind === "Constant" ? bindings.nameNode(value.owner) : symbols.importedType(name);
+                const origin = value === "Absence" ? null : value !== null && value.kind === "Family" ? bindings.nameNode(value.at(0))
+                    : value !== null && (value.kind === "Constructor" || value.kind === "Constant") ? bindings.nameNode(value.owner) : symbols.importedType(name);
                 if (!reports.report(Finding.invalidDecorator(syntax.span(node), syntax.spelling(node),
                     origin === null ? null : syntax.span(origin)))) return null;
             }
@@ -593,7 +593,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         if (kind === "TypeArguments" && pendingCall !== null) {
             const owner = bindings.declarationAt(next - 1);
             const value = bindings.callTarget(owner, pendingCall);
-            if (value !== "Absence" && value?.kind === "PatternOperation") {
+            if (value !== "Absence" && value !== null && value.kind === "PatternOperation") {
                 patternCall = pendingCall;
                 patternEnd = syntax.subtreeEnd(node);
             }
@@ -635,16 +635,16 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 const application = new NodeId(position - 1);
                 const role = bindings.typeBinding(node);
                 if (syntax.kind(application) !== "TypeApplication") continue;
-                if ((role?.kind === "BorrowAccess" || role?.kind === "MutableAccess" || role?.kind === "OriginContract") && syntax.childCount(application) >= 3) {
+                if ((role !== null && (role.kind === "BorrowAccess" || role.kind === "MutableAccess" || role.kind === "OriginContract")) && syntax.childCount(application) >= 3) {
                     const first = syntax.child(application, 2).index();
                     const end = syntax.subtreeEnd(application);
                     if (!reports.admitWork("binding", end - first, syntax.span(application))) return null;
                     for (let term = first; term < end; term += 1) rows.originTerms.insert(term, 0, application.index());
                 }
-                if (role?.kind === "Source" && role.position === null) {
+                if (role !== null && role.kind === "Source" && role.position === null) {
                     const parameters = syntax.typeParameters(role.site);
                     if (parameters !== null) bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, parameters);
-                } else if (role?.kind === "Collection"
+                } else if (role !== null && role.kind === "Collection"
                     && syntax.childCount(application) === role.arity() + 1) {
                     bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, "Extent");
                 }
@@ -663,10 +663,10 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             if (kind === "ConstructorName") {
                 const owner = bindings.declarationAt(next - 1);
                 const binding = bindings.expressionValue(syntax, owner, node);
-                if (binding !== "Absence" && binding?.kind === "Constructor") {
+                if (binding !== "Absence" && binding !== null && binding.kind === "Constructor") {
                     const parameters = syntax.typeParameters(bindings.definition(binding.owner));
                     if (parameters !== null) bindInputs(syntax, bindings, rows, locals, owner, new NodeId(position - 1), parameters);
-                } else if (binding !== "Absence" && binding?.kind === "Collection") {
+                } else if (binding !== "Absence" && binding !== null && binding.kind === "Collection") {
                     const application = new NodeId(position - 1);
                     if (syntax.childCount(application) === binding.arity() + 1) {
                         bindInputs(syntax, bindings, rows, locals, owner, application, "Extent");

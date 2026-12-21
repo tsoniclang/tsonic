@@ -70,13 +70,13 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action?.kind === "ExternalValue" || action?.kind === "FunctionValue") return syntax.definition(action.declaration.index());
-        if (action?.kind === "Closure") return node;
-        if (action?.kind === "ExplicitMove" || action?.kind === "MoveClosure" || action?.kind === "ExplicitCopy") {
+        if (action !== null && (action.kind === "ExternalValue" || action.kind === "FunctionValue")) return syntax.definition(action.declaration.index());
+        if (action !== null && action.kind === "Closure") return node;
+        if (action !== null && (action.kind === "ExplicitMove" || action.kind === "MoveClosure" || action.kind === "ExplicitCopy")) {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
-        if ((action?.kind !== "LocalRead" && action?.kind !== "LocalCopy") || syntax.kind(action.local) !== "Const") return "Dynamic";
+        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy")) || syntax.kind(action.local) !== "Const") return "Dynamic";
         const source = syntax.child(action.local, syntax.childCount(action.local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
@@ -215,14 +215,14 @@ class FailureGraph {
             for (let position = block.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);
-                if (action?.kind === "Try") {
+                if (action !== null && action.kind === "Try") {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
                     const finalizer = syntax.finallyBody(node);
                     if (finalizer !== null && !action.resumes) position = action.finalizes
                         ? finalizer.index() - 1 : syntax.subtreeEnd(node) - 1;
                     continue;
                 }
-                if (action?.kind === "Closure") {
+                if (action !== null && action.kind === "Closure") {
                     position = syntax.subtreeEnd(node) - 1;
                     continue;
                 }

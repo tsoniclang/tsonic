@@ -49,7 +49,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: Headers, sit
         if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== parameters) continue;
         const formed = trialSignature(syntax, bindings, headers, site, arm, reports);
         if (reports.stopped()) return null;
-        if (formed?.index() !== arm.index()) continue;
+        if ((formed === null || formed.index() !== arm.index())) continue;
         if (context !== null) return null;
         context = arm;
     }
@@ -146,7 +146,7 @@ export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: Decla
     let movement: MoveOperation | null = null;
     if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
         const operation = bindings.callTarget(owner, site);
-        if (operation === "Absence" || operation?.kind !== "MoveOperation") return null;
+        if (operation === "Absence" || operation === null || operation.kind !== "MoveOperation") return null;
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }

@@ -36,7 +36,7 @@ export function checkIndex(syntax: Syntax, builder: BodyBuilder, types: Types, f
     instance: mut<Instance> | null, reports: mut<Reports>): boolean {
     const source = builder.action(syntax.child(node, 0));
     const action = builder.action(node);
-    if (source === null || (action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace")
+    if (source === null || (action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace"))
         || action.index === "Bounded") throw new Error("Invalid deferred index");
     if (instance === null && (action.kind === "IndexPlace" || action.place !== null || action.index !== "Dynamic")) {
         throw new Error("Invalid deferred module read");
