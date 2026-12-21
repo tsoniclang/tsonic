@@ -98,7 +98,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
         const wrong = mismatch(syntax, node, builder, headers, target.signature, null, literals, reports, null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
-            reports.report(wrong);
+            reports.report(wrong.finding(syntax));
             return null;
         }
         return commitArguments(syntax, node, builder, headers, target.signature, literals, reports) ? target : null;
@@ -111,7 +111,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     const wrong = mismatch(syntax, node, builder, headers, signature, definition, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
-        reports.report(wrong);
+        reports.report(wrong.finding(syntax));
         return null;
     }
     if (!commitArguments(syntax, node, builder, headers, signature, literals, reports)) return null;
@@ -179,7 +179,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, hea
     const wrong = mismatch(syntax, call, builder, headers, value.type, null, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
-        reports.report(wrong);
+        reports.report(wrong.finding(syntax));
         return null;
     }
     const result = headers.types().resultType(value.type);

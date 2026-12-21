@@ -12,7 +12,8 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import type { NumericToken } from "../model/token.js";
+import { TypeList, type TypeKind, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
 
@@ -120,8 +121,27 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<H
     return formal.index() === argumentType(builder, node).index() ? 0 : 1;
 }
 
+class ArgumentMismatch implements ImplicitlyCopyable {
+    private readonly site: NodeId;
+    private readonly parameter: NodeId | null;
+    private readonly expected: TypeKind;
+    private readonly actual: TypeKind | NumericToken;
+
+    constructor(site: NodeId, parameter: NodeId | null, expected: TypeKind, actual: TypeKind | NumericToken) {
+        this.site = site;
+        this.parameter = parameter;
+        this.expected = expected;
+        this.actual = actual;
+    }
+
+    finding(syntax: Syntax): Finding {
+        const related = this.parameter === null ? null : syntax.span(this.parameter);
+        return Finding.mismatch("CALL03", syntax.span(this.site), related, this.expected, this.actual);
+    }
+}
+
 export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, signature: TypeId,
-    definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: Finding | null): Finding | null {
+    definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: ArgumentMismatch | null): ArgumentMismatch | null {
     const count = headers.types().parameterCount(signature);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
     const first = syntax.firstArgument(call);
@@ -141,8 +161,9 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
             const failed = choice.mismatch(syntax, builder, headers, formal, syntax.span(node), reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (failed === null) continue;
-            const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
-            return prior ?? Finding.mismatch("CALL03", syntax.span(failed.site), related, headers.types().kind(formal), headers.types().kind(failed.type));
+            if (prior !== null) return prior;
+            const parameter = definition === null ? null : syntax.parameter(definition, slot);
+            return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type));
         }
         if (rank(syntax, call, builder, headers, literals, signature, slot, reports) === null) {
             if (reports.stopped() || builder.preparation.pending()) return null;
@@ -153,16 +174,15 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
 }
 
 function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
-    slot: uint32, definition: NodeId | null, literals: PendingOperands | null): Finding {
+    slot: uint32, definition: NodeId | null, literals: PendingOperands | null): ArgumentMismatch {
     const node = syntax.argument(call, slot);
-    const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
+    const parameter = definition === null ? null : syntax.parameter(definition, slot);
     const position = syntax.firstArgument(call) + slot;
-    const site = syntax.span(node);
     const expected = types.kind(types.parameterType(signature, slot));
-    if (literals !== null && literals.arrow(position) !== null) return Finding.mismatch("CALL03", site, related, expected, "Callable");
+    if (literals !== null && literals.arrow(position) !== null) return new ArgumentMismatch(node, parameter, expected, "Callable");
     const literal = literals === null ? null : literals.at(position);
     const actual = literal === null ? types.kind(argumentType(builder, node)) : literal.form();
-    return Finding.mismatch("CALL03", site, related, expected, actual);
+    return new ArgumentMismatch(node, parameter, expected, actual);
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, left: TypeId, right: TypeId,
@@ -227,7 +247,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         }
         if (retained === 0) {
             const definition = syntax.definition(candidateAt(builder.bindings, family, firstPosition).index());
-            reports.report(wrongArgument(syntax, call, builder, headers.types(), firstSignature, slot, definition, operands));
+            reports.report(wrongArgument(syntax, call, builder, headers.types(), firstSignature, slot, definition, operands).finding(syntax));
             return false;
         }
         while (rowCount(candidates) > retained) popRow(candidates);
@@ -250,7 +270,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
-            reports.report(wrong);
+            reports.report(wrong.finding(syntax));
             return null;
         }
     }
@@ -276,7 +296,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     const site = syntax.span(call);
     let single: Candidate | null = null;
     let applicable: List<Candidate> | null = null;
-    let rejected: Finding | null = null;
+    let rejected: ArgumentMismatch | null = null;
     let inference: Finding | null = null;
     let fulfilled: PairIndex | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
@@ -323,9 +343,12 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     }
     if (applicable === null) {
         if (single !== null) return single;
-        const first = syntax.definition(candidateAt(builder.bindings, family, 0).index());
-        reports.report(rejected ?? inference ?? Finding.callArity(site, syntax.span(syntax.definitionName(first)),
-            syntax.parameterCount(first), count));
+        if (rejected !== null) reports.report(rejected.finding(syntax));
+        else if (inference !== null) reports.report(inference);
+        else {
+            const first = syntax.definition(candidateAt(builder.bindings, family, 0).index());
+            reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
+        }
         return null;
     }
     if (literals !== null && literals.hasArrows()

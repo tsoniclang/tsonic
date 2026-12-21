@@ -46,7 +46,11 @@ selection phase.
   a speculative diagnostic or forwards a losing candidate's requirements.
   An unavailable prerequisite suspends the containing check. Resume with
   the same inputs once available. A work refusal is terminal, never a
-  failed overload.
+  failed overload. Keep the first argument mismatch as its source site,
+  corresponding parameter site when present, and expected and actual
+  domains. For a failed choice use the failing leaf's site. Form its
+  diagnostic only when reporting. If no candidate fits, an argument
+  mismatch precedes an inference failure, which precedes wrong arity.
 
 ## One requirement, multiple promises
 
