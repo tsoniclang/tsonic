@@ -223,6 +223,12 @@ value still held by the call at the cut. Roll back both sorts of demand
 with the decision mark. After successful checking, publish one row per
 (suspension, source) on that Await or Yield. The two source domains are
 disjoint: `Binding` denotes a declaration and `Prepared` an operand.
+Record each demand as two node keys and a flag for prepared operands.
+Mark the reached cut on the stored action before recording close.
+At publication read each demand by position, then edit the matching
+operation by its own position. Keep the first demand for each pair.
+The action table and pending list are separate exclusive inputs to
+publication. Clear the pending list once all rows are installed.
 Expose `reachesSuspension()` from the same reached close edge. An empty
 live set does not decide reachability. A reachable cut with no retained
 values is distinct from an unreachable cut. Check every retained source

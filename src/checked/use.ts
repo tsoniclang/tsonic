@@ -671,7 +671,9 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, this.#suspension().at(position).source.index());
     }
 
-    liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
+    liveRole(position: uint32): "Binding" | "Prepared" {
+        return this.#suspension().at(position).prepared ? "Prepared" : "Binding";
+    }
 
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
         const slot = this.#releaseAtSource();

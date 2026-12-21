@@ -62,10 +62,33 @@ class Sites {
         return slot === 0 ? null : rowAt(this.actions, slot - 1);
     }
 
-    settleIndex(this: mut<Sites>, node: NodeId, index: uint32): void {
+    private position(node: NodeId): uint32 {
         const slot = this.details.at(node.index());
-        if (slot === 0 || rowAt(this.headers, node.index()) !== null) throw new Error("Missing module index");
-        let action = editRow(this.actions, slot - 1);
+        if (slot === 0 || rowAt(this.headers, node.index()) !== null) throw new Error("Missing body decision");
+        return slot - 1;
+    }
+
+    edit(this: mut<Sites>, node: owned<NodeId>): mut<Action> {
+        const slot = this.position(node);
+        return editRow(this.actions, slot);
+    }
+
+    publish(this: mut<Sites>, continuations: mut<Continuations>): void {
+        const count = continuations.mark();
+        if (count === 0) return;
+        const seen = new PairIndex();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const item = continuations.at(index);
+            if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
+            let operation = this.edit(item.cut);
+            if (operation.kind !== "Await" && operation.kind !== "Yield") throw new Error("Missing suspension");
+            operation.keep(item);
+        }
+        continuations.rewind(0);
+    }
+
+    settleIndex(this: mut<Sites>, node: NodeId, index: uint32): void {
+        let action = this.edit(node);
         if ((action.kind !== "IndexRead" && action.kind !== "IndexCopy") || action.place !== null || !action.dynamic()) {
             throw new Error("Invalid module index settlement");
         }
@@ -553,7 +576,7 @@ export class BodyBuilder {
     failures: FailureChecks;
     readonly retention: Retention;
     replacements: Replacements;
-    readonly continuations: Continuations;
+    continuations: Continuations;
     readonly releases: Releases;
     private checking: CheckedScopes | null;
     releaseRoots: DeclarationList | null;
@@ -913,6 +936,13 @@ export class BodyBuilder {
     action(node: NodeId): Action | null { return this.sites.action(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
+    reachSuspension(this: mut<BodyBuilder>, node: NodeId): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        let operation = this.sites.edit(node);
+        if (operation.kind !== "Await" && operation.kind !== "Yield") throw new Error("Missing suspension");
+        operation.reach();
+    }
+
     settleIndex(this: mut<BodyBuilder>, node: NodeId, index: uint32): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.settleIndex(node, index);
@@ -1039,7 +1069,7 @@ export class BodyBuilder {
     finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
-        if (!reports.hasErrors()) this.continuations.publish(this);
+        if (!reports.hasErrors()) this.sites.publish(this.continuations);
         this.definitions = null;
         let instances = reports.hasErrors() ? new Instances() : this.instances;
         const types = this.headers.types();

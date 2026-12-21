@@ -4,7 +4,6 @@ import type { Span } from "../model/span.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { BodyBuilder } from "./contexts.js";
 
 export class CrossingId implements ImplicitlyCopyable {
     private readonly position: uint32;
@@ -64,15 +63,15 @@ export class Crossings {
     }
 }
 
-class Holding {
+class Holding implements ImplicitlyCopyable {
     readonly cut: NodeId;
     readonly source: NodeId;
-    readonly role: "Binding" | "Prepared";
+    readonly prepared: boolean;
 
-    constructor(cut: NodeId, source: NodeId, role: "Binding" | "Prepared") {
+    constructor(cut: NodeId, source: NodeId, prepared: boolean) {
         this.cut = cut;
         this.source = source;
-        this.role = role;
+        this.prepared = prepared;
     }
 }
 
@@ -87,7 +86,10 @@ export class Suspension {
         this.type = type;
     }
 
-    reach(this: mut<Suspension>): void { this.live = createList<Holding>(); }
+    reach(this: mut<Suspension>): void {
+        if (this.live !== null) throw new Error("Repeated suspension");
+        this.live = createList<Holding>();
+    }
     reached(): boolean { return this.live !== null; }
 
     keep(this: mut<Suspension>, holding: Holding): void {
@@ -116,20 +118,13 @@ export class Continuations {
         while (rowCount(this.pending) > mark) popRow(this.pending);
     }
 
-    retain(this: mut<Continuations>, cut: NodeId, source: NodeId, role: "Binding" | "Prepared"): void {
-        appendRow(this.pending, new Holding(cut, source, role));
+    retainBinding(this: mut<Continuations>, cut: NodeId, source: NodeId): void {
+        appendRow(this.pending, new Holding(cut, source, false));
     }
 
-    publish(this: mut<Continuations>, builder: mut<BodyBuilder>): void {
-        if (rowCount(this.pending) === 0) return;
-        const seen = new PairIndex();
-        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
-            const item = rowAt(this.pending, index);
-            if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
-            const operation = builder.action(item.cut);
-            if (operation === null || (operation.kind !== "Await" && operation.kind !== "Yield")) throw new Error("Missing suspension");
-            operation.keep(item);
-        }
-        this.rewind(0);
+    retainPrepared(this: mut<Continuations>, cut: NodeId, source: NodeId): void {
+        appendRow(this.pending, new Holding(cut, source, true));
     }
+
+    at(index: uint32): Holding { return rowAt(this.pending, index); }
 }

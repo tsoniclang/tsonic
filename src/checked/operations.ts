@@ -608,7 +608,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const holding = operation.at(index);
                 const role = bodies.useAt(holding.source, context);
                 if (holding.cut.index() !== site.index() || role === null) throw new Error("Crossed continuation");
-                if (holding.role === "Binding") {
+                if (!holding.prepared) {
                     if (role !== "BindLocal" && role !== "DeclareLocal" && role !== "Parameter"
                         && role !== "CatchParameter") throw new Error("Missing continuation binding");
                 } else if (bodies.actionAt(holding.source) === null || syntax.subtreeEnd(holding.source) > site.index()) {

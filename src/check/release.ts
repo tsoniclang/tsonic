@@ -669,7 +669,7 @@ export class Resources {
             const slot = rowAt(this.slots, index);
             if (!unspent(syntax, writes, slot)) continue;
             if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, site, slot.source, slot.storage, reports)) return false;
-            builder.continuations.retain(site, slot.source, "Binding");
+            builder.continuations.retainBinding(site, slot.source);
         }
         return true;
     }

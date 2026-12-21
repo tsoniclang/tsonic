@@ -98,7 +98,7 @@ export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: Head
     if (actual === null) throw new Error("Missing prepared operand");
     if (headers.types().kind(actual.type) === "Void") return true;
     if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, cut, source, actual.type, reports)) return false;
-    builder.continuations.retain(cut, source, "Prepared");
+    builder.continuations.retainPrepared(cut, source);
     return true;
 }
 
@@ -138,7 +138,7 @@ function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     while (crossed !== null) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
         const row = writes.crossing(crossed);
-        builder.continuations.retain(row.cut, source, "Binding");
+        builder.continuations.retainBinding(row.cut, source);
         crossed = row.previous;
     }
     return true;
