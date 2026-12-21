@@ -65,8 +65,8 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     calls: mut<Calls>, temporaries: uint32, reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
     const primary = syntax.span(request);
     const previous = problem === null ? null : problem.origin;
-    const trace = previous ?? origin(syntax, primary, site, stack, reports);
-    if (trace === null) return false;
+    const fresh = previous === null ? origin(syntax, primary, site, stack, reports) : null;
+    if (previous === null && fresh === null) return false;
     while (rowCount(stack) !== 0) {
         let frame = editLast(stack);
         if (frame.kind === "Expression" && (frame.role === "Comptime" || frame.role === "ConstantRead")) break;
@@ -75,15 +75,23 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.hasTemporaries(temporaries)
             || frame.pendingConstruction(calls)))) {
-            if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
-            let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
-            if (previous === null) error.origin = trace;
+            let error: LanguageError;
+            if (problem !== null && problem.origin !== null) error = problem;
+            else {
+                if (fresh === null) throw new Error("Missing first failure");
+                if (!reports.admitEvaluationBytes(frame.site, 48 + rowCount(fresh.trail) * 16)) return false;
+                const id = calls.retainFailure(fresh);
+                error = problem === null ? new LanguageError(types.errorType(), reason, null, id)
+                    : new LanguageError(problem.type, reason, problem.text, id);
+            }
             if (handle && frame.invocation !== null) frame.invocation.raise(error);
             else if (frame.kind === "Expression") frame.pending = error;
             return true;
         }
         popStep(stack, calls);
     }
+    const trace = previous === null ? fresh : calls.takeFailure(previous);
+    if (trace === null) throw new Error("Missing escaping failure");
     reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
     return false;
 }

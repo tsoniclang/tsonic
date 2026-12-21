@@ -8,20 +8,36 @@ import { Error, type borrow, type mut, type owned, type uint32 } from "../platfo
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, type AggregateId, AggregateTable, CallId, Location, readDirect, type RuntimeValue, type Stored,
+import { aggregate, type Aggregate, type AggregateId, AggregateTable, CallId, FailureId, type FailureOrigin, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
 
 export class Calls {
     private rows: List<CallStorage> | null;
     private ordinal: uint32;
+    private failures: List<FailureOrigin | null> | null;
     captures: CaptureStore | null;
     products: AggregateTable;
 
     constructor() {
         this.rows = null;
         this.ordinal = 0;
+        this.failures = null;
         this.products = AggregateTable.working();
         this.captures = null;
+    }
+
+    retainFailure(this: mut<Calls>, origin: owned<FailureOrigin>): FailureId {
+        if (this.failures === null) this.failures = createList<FailureOrigin | null>();
+        const id = new FailureId(rowCount(this.failures));
+        appendRow<FailureOrigin | null>(this.failures, origin);
+        return id;
+    }
+
+    takeFailure(this: mut<Calls>, id: FailureId): FailureOrigin {
+        if (this.failures === null) throw new Error("Missing failure storage");
+        const origin = exchangeRow<FailureOrigin | null>(this.failures, id.index(), null);
+        if (origin === null) throw new Error("Repeated failure publication");
+        return origin;
     }
 
     enter(this: mut<Calls>): CallId {

@@ -18,7 +18,7 @@ import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
 import {
-    bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
+    bindingInput, decision, Delivery, eligible, type Fact, type UnresolvedFact, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { Calls } from "./slots.js";
@@ -26,7 +26,7 @@ import { drain, leave, liveDepth, popStep, release, type Step } from "./release.
 import { duplicateValue, Layouts, publishValue } from "./storage.js";
 
 
-type CachedFact = ConstantValue | "Dynamic" | "Fault";
+type CachedFact = ConstantValue | UnresolvedFact;
 
 const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;

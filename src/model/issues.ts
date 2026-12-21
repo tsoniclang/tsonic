@@ -29,7 +29,7 @@ export class Finding {
     readonly spelling: string | null;
 
     private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
-        actual: Actual | null, production: Production | null, spelling: string | null, trail: List<Span> | null) {
+        actual: Actual | null, production: Production | null, spelling: string | null, trail: owned<List<Span> | null>) {
         this.requests = null;
         this.code = code;
         this.span = span;
@@ -65,7 +65,7 @@ export class Finding {
     }
 
     static constant(code: ConstantCode, request: Span,
-        origin: Span, trail: List<Span>, fault: EvaluationFault | null): Finding {
+        origin: Span, trail: owned<List<Span>>, fault: EvaluationFault | null): Finding {
         return new Finding(code, request, origin, null, fault, null, null, trail);
     }
 

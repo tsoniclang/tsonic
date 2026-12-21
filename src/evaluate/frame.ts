@@ -17,7 +17,8 @@ import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
 
-export type Fact = RuntimeValue | "Dynamic" | "Fault";
+export type UnresolvedFact = "Dynamic" | "Fault";
+export type Fact = RuntimeValue | UnresolvedFact;
 
 export class InputMode implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -434,7 +435,7 @@ export class Frame {
                 throw new Error("Missing error text");
             }
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
-            return new LanguageError(action.type, "Throw", right.value);
+            return new LanguageError(action.type, "Throw", right.value, null);
         }
         if (action.kind === "Construct") return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {

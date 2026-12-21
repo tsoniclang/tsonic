@@ -399,7 +399,11 @@ route back to itself.
 
 Pass an arithmetic or bounds fault to unwind as a category. Materialize
 an Error only if a continuation must receive it. Transfer a thrown Error
-with its original trail intact. Once an invocation has finished its own
+with its original trail intact. Keep the first admitted trail in the
+evaluation and carry its key through pending exits, handlers and rethrow.
+An escaping error transfers the trail to its diagnostic once. An error
+escaping immediately needs no retained row. The source Error still has
+one owning path. Once an invocation has finished its own
 cleanup and surrendered the error, its handler search is over. Its
 caller's outstanding operands and construction cleanup still participate.
 Take the pending result from the completed finalizer cursor before

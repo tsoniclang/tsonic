@@ -343,22 +343,29 @@ export class FailureOrigin {
     readonly first: Span;
     readonly trail: List<Span>;
 
-    constructor(first: Span, trail: List<Span>) {
+    constructor(first: Span, trail: owned<List<Span>>) {
         this.first = first;
         this.trail = trail;
     }
 }
 
-export class LanguageError {
+export class FailureId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+    index(): uint32 { return this.position; }
+}
+
+export class LanguageError implements ImplicitlyCopyable {
     readonly kind: "Error";
     readonly type: TypeId;
     readonly reason: EvaluationFault;
     readonly text: string | null;
-    origin: FailureOrigin | null;
+    readonly origin: FailureId | null;
 
-    constructor(type: TypeId, reason: EvaluationFault, text: string | null) {
+    constructor(type: TypeId, reason: EvaluationFault, text: string | null, origin: FailureId | null) {
         this.kind = "Error";
-        this.origin = null;
+        this.origin = origin;
         this.type = type;
         this.reason = reason;
         this.text = text;
