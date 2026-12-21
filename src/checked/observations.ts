@@ -340,16 +340,14 @@ export class CheckedEntry {
     typeArgumentCount(): uint32 {
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const instance = this.#data.bodies.instance(context.specialization);
-        const actuals = instance === null ? null : instance.argumentsList();
-        return actuals === null ? 0 : actuals.count();
+        return instance === null ? 0 : instance.argumentCount();
     }
 
     typeArgument(position: uint32): TypeRef {
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const instance = this.#data.bodies.instance(context.specialization);
-        const argumentsList = instance === null ? null : instance.argumentsList();
-        if (argumentsList === null) invalidRange("No entry arguments");
-        return issueCredential(this.#data.refs.type, argumentsList.at(position).index());
+        if (instance === null) invalidRange("No entry arguments");
+        return issueCredential(this.#data.refs.type, instance.argument(this.#data.headers.types(), position).index());
     }
 
     containingType(): TypeRef | null {

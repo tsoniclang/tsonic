@@ -3,11 +3,11 @@ import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } fro
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Partition, TypeList, Types } from "../types/formation.js";
-import type { Environment, Substitutions } from "../types/substitution.js";
+import type { Environment, Partition, Types } from "../types/formation.js";
+import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release.js";
 
 export class Instance {
@@ -50,8 +50,13 @@ export class Instance {
         this.site = site;
     }
 
-    argumentsList(): TypeList | null {
-        return this.environment.owner.index() === this.declaration.index() ? this.environment.argumentsList : null;
+    argumentCount(): uint32 {
+        return this.environment.owner.index() === this.declaration.index() ? this.environment.count : 0;
+    }
+
+    argument(types: Types, position: uint32): TypeId {
+        if (this.environment.owner.index() !== this.declaration.index()) invalidRange("No instance arguments");
+        return types.substitutionArgument(this.environment, position);
     }
 
     prepare(this: mut<Instance>, types: mut<Types>, substitutions: mut<Substitutions>, type: TypeId,
@@ -216,8 +221,7 @@ export class Instances {
         const id = new InstanceId(position);
         if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
         const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
-        const actuals = row.argumentsList();
-        if (actuals !== null) this.argumentsCount += actuals.count();
+        this.argumentsCount += row.argumentCount();
         appendRow(this.requests, row);
         return id;
     }
@@ -232,7 +236,7 @@ export class Instances {
         return index === null ? null : rowAt(this.targets, index);
     }
 
-    seal(this: mut<Instances>, reports: mut<Reports>): boolean {
+    seal(this: mut<Instances>, types: Types, reports: mut<Reports>): boolean {
         const count = this.count();
         if (count === 0) return true;
         const site = rowAt(this.requests, 0).site;
@@ -250,12 +254,11 @@ export class Instances {
             const firstOwner = first.receiver === null ? 0 : first.receiver.index();
             const secondOwner = second.receiver === null ? 0 : second.receiver.index();
             if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
-            const firstInputs = first.argumentsList();
-            const secondInputs = second.argumentsList();
-            if (firstInputs === null || secondInputs === null) return 0;
-            for (let index: uint32 = 0; index < firstInputs.count(); index += 1) {
-                const one = firstInputs.at(index).index();
-                const two = secondInputs.at(index).index();
+            const arity = first.argumentCount();
+            if (arity !== second.argumentCount()) throw new Error("Crossed instance arity");
+            for (let index: uint32 = 0; index < arity; index += 1) {
+                const one = first.argument(types, index).index();
+                const two = second.argument(types, index).index();
                 if (one !== two) return one < two ? -1 : 1;
             }
             return 0;

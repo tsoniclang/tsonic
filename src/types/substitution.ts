@@ -4,7 +4,7 @@ import type { Span } from "../model/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { libraryKind, ParameterList, TypeList, type Types } from "./formation.js";
+import { libraryKind, ParameterList, TypeList, type Environment, type Types } from "./formation.js";
 
 type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 
@@ -196,26 +196,12 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     return types.union(items, reports, site);
 }
 
-export class Environment {
-    readonly scope: uint32;
-    readonly owner: DeclarationId;
-    readonly argumentsList: TypeList;
-
-    constructor(scope: uint32, owner: DeclarationId, argumentsList: TypeList) {
-        this.scope = scope;
-        this.owner = owner;
-        this.argumentsList = argumentsList;
-    }
-}
-
 export class Substitutions {
-    private environments: PairIndex;
     private cache: PairIndex;
     private items: TypeList;
     private readonly obligations: ValueRequirements | null;
 
     constructor(obligations: ValueRequirements | null) {
-        this.environments = new PairIndex();
         this.cache = new PairIndex();
         this.items = new TypeList();
         this.obligations = obligations;
@@ -232,16 +218,7 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): Environment | null {
         const count = types.argumentCount(receiver);
         if (!reports.admitWork("substitution", count, site)) return null;
-        const argumentsList = new TypeList();
-        for (let slot: uint32 = 0; slot < count; slot += 1) argumentsList.append(types.argument(receiver, slot));
-        const owner = types.nominalOwner(receiver);
-        const scope = this.environment(owner, types.internSequence(argumentsList));
-        return new Environment(scope, owner, argumentsList);
-    }
-
-    private environment(this: mut<Substitutions>, owner: DeclarationId, sequence: uint32): uint32 {
-        const next = this.environments.count();
-        return this.environments.insert(owner.index(), sequence, next) ?? next;
+        return types.receiverEnvironment(receiver);
     }
 
     renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
@@ -253,11 +230,11 @@ export class Substitutions {
         for (let position: uint32 = 0; position < arity; position += 1) {
             variables.append(types.parameter(representative, position));
         }
-        const scope = this.environment(owner, types.internSequence(variables));
+        const environment = types.environment(owner, variables, null);
         const parameters = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const template = types.parameterType(signature, slot);
-            const type = this.image(types, owner, template, variables, scope, reports, site);
+            const type = this.project(types, environment, template, reports, site);
             if (type === null) return null;
             parameters.append(type);
         }
@@ -284,22 +261,13 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): Environment | null {
         const owner = types.selfOwner(contract);
         if (!this.validate(types, owner, argumentsList, reports, site)) return null;
-        const domain = types.internSequence(argumentsList);
-        const key = types.extendSequence(domain, receiver);
-        const scope = this.environment(owner, key);
-        this.cache.insert(scope, contract.index(), receiver.index());
-        return new Environment(scope, owner, argumentsList);
+        return types.environment(owner, argumentsList, receiver);
     }
 
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
         reports: mut<Reports>, site: Span): Environment | null {
         if (!this.validate(types, owner, actuals, reports, site)) return null;
-        return new Environment(this.environment(owner, types.internSequence(actuals)), owner, actuals);
-    }
-
-    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, signature: TypeId,
-        reports: mut<Reports>, site: Span): TypeId | null {
-        return this.image(types, environment.owner, signature, environment.argumentsList, environment.scope, reports, site);
+        return types.environment(owner, actuals, null);
     }
 
     apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
@@ -327,24 +295,26 @@ export class Substitutions {
         const target = types.constructorInfo(head);
         if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;
         if (!reports.admitWork("substitution", 1, site)) return false;
-        const scope = this.environment(target.declaration, types.internSequence(argumentsList));
+        const environment = types.environment(target.declaration, argumentsList, null);
+        const scope = environment.scope;
         const prior = this.cache.lookup(scope, target.template.index());
         if (prior !== null) {
             this.cache.insert(context.scope, type.index(), prior);
         } else {
             appendRow(pending, new Resume(context, type, scope, target.template));
-            appendRow(pending, new Step(new Environment(scope, target.declaration, argumentsList), target.template, "Visit"));
+            appendRow(pending, new Step(environment, target.template, "Visit"));
         }
         return true;
     }
 
-    private image(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
-        actuals: TypeList, key: uint32, reports: mut<Reports>, site: Span): TypeId | null {
+    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, template: TypeId,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        const key = environment.scope;
         if (!reports.admitWork("substitution", 1, site)) return null;
         const previous = this.cache.lookup(key, template.index());
         if (previous !== null) return new TypeId(previous);
         let pending = createList<Step | Resume>();
-        appendRow(pending, new Step(new Environment(key, owner, actuals), template, "Visit"));
+        appendRow(pending, new Step(environment, template, "Visit"));
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             const type = step.type;
@@ -376,9 +346,11 @@ export class Substitutions {
                     const child = childAt(types, type, end - 1);
                     appendRow(pending, new Step(context, child, "Visit"));
                 }
+            } else if (kind === "Self" && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
+                this.cache.insert(scope, type.index(), context.self.index());
             } else if (kind === "Variable") {
                 const variable = types.variable(type);
-                const image = variable.declaration.index() === context.owner.index() ? context.argumentsList.at(variable.position) : type;
+                const image = variable.declaration.index() === context.owner.index() ? types.substitutionArgument(context, variable.position) : type;
                 this.cache.insert(scope, type.index(), image.index());
             } else {
                 this.cache.insert(scope, type.index(), type.index());

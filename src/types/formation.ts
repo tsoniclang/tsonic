@@ -6,7 +6,7 @@ import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -116,7 +116,7 @@ export class Partition {
     }
 }
 
-class TypeRange {
+class TypeRange implements ImplicitlyCopyable {
     readonly domain: uint32;
     readonly start: uint32;
     readonly count: uint32;
@@ -287,7 +287,38 @@ function primitiveSlot(kind: PrimitiveKind): uint32 {
     throw new Error("Invalid primitive kind");
 }
 
+class Environment implements ImplicitlyCopyable {
+    readonly scope: uint32;
+    readonly owner: DeclarationId;
+    readonly self: TypeId | null;
+    readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(scope: uint32, owner: DeclarationId, self: TypeId | null, start: uint32, count: uint32) {
+        this.scope = scope;
+        this.owner = owner;
+        this.self = self;
+        this.start = start;
+        this.count = count;
+    }
+}
+
+export type { Environment };
+
+class Environments {
+    ordinary: PairIndex;
+    claims: PairIndex;
+    rows: List<Environment>;
+
+    constructor() {
+        this.ordinary = new PairIndex();
+        this.claims = new PairIndex();
+        this.rows = createList<Environment>();
+    }
+}
+
 export class Types {
+    private environments: Environments | null;
     private rows: List<TypeRow>;
     private hole: TypeId | null;
     private primitives: Words;
@@ -316,6 +347,7 @@ export class Types {
     private slots: TypeList;
 
     constructor() {
+        this.environments = new Environments();
         this.rows = createList<TypeRow>();
         this.hole = null;
         this.variables = new PairIndex();
@@ -562,6 +594,40 @@ export class Types {
         const next = this.prefixes.count() + 1;
         return this.prefixes.insert(prefix, type.index(), next) ?? next;
     }
+
+    receiverEnvironment(this: mut<Types>, receiver: TypeId): Environment {
+        if (this.environments === null) throw new Error("Closed substitutions");
+        const owner = this.nominalOwner(receiver);
+        const range = this.actuals(receiver);
+        const next = rowCount(this.environments.rows);
+        const prior = this.environments.ordinary.insert(owner.index(), range.domain, next);
+        if (prior !== null) return rowAt(this.environments.rows, prior);
+        const environment = new Environment(next, owner, null, range.start, range.count);
+        appendRow(this.environments.rows, environment);
+        return environment;
+    }
+
+    environment(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList, self: TypeId | null): Environment {
+        if (this.environments === null) throw new Error("Closed substitutions");
+        const domain = this.internSequence(argumentsList);
+        const key = self === null ? domain : this.extendSequence(domain, self);
+        const next = rowCount(this.environments.rows);
+        const prior = self === null ? this.environments.ordinary.insert(owner.index(), key, next)
+            : this.environments.claims.insert(owner.index(), key, next);
+        if (prior !== null) return rowAt(this.environments.rows, prior);
+        const start = this.slots.count();
+        for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) this.slots.append(argumentsList.at(slot));
+        const environment = new Environment(next, owner, self, start, argumentsList.count());
+        appendRow(this.environments.rows, environment);
+        return environment;
+    }
+
+    substitutionArgument(environment: Environment, position: uint32): TypeId {
+        if (!isUint32(position) || position >= environment.count) invalidRange("Invalid substitution argument");
+        return this.slots.at(environment.start + position);
+    }
+
+    closeEnvironments(this: mut<Types>): void { this.environments = null; }
 
     private retain(this: mut<Types>, domain: uint32, items: TypeList): TypeRange {
         const start = this.slots.count();

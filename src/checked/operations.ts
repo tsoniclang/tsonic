@@ -114,13 +114,12 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
         const instance = bodies.instance(bodies.context(bodies.contextOf(selected)).specialization);
         const actual = receiver === null ? null : source === null ? receiver : source.type(types, receiver);
         if (instance === null || !sameTypeId(instance.receiver, actual)) throw new Error("Crossed executable receiver");
-        const supplied = instance.argumentsList();
-        if ((supplied === null ? 0 : supplied.count()) !== (inputs === null ? 0 : inputs.count())) throw new Error("Wrong executable arity");
-        if (inputs === null || supplied === null) continue;
+        if (instance.argumentCount() !== (inputs === null ? 0 : inputs.count())) throw new Error("Wrong executable arity");
+        if (inputs === null) continue;
         for (let index: uint32 = 0; index < inputs.count(); index += 1) {
             const term = inputs.at(index);
             const argument = source === null ? term : source.type(types, term);
-            if (argument.index() !== supplied.at(index).index()) throw new Error("Crossed executable argument");
+            if (argument.index() !== instance.argument(types, index).index()) throw new Error("Crossed executable argument");
         }
     }
 }

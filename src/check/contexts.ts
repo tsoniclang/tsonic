@@ -991,7 +991,9 @@ export class BodyBuilder {
         if (!reports.hasErrors()) this.continuations.publish(this);
         this.definitions = null;
         let instances = reports.hasErrors() ? new Instances() : this.instances;
-        if (!instances.seal(reports)) return null;
+        const types = this.headers.types();
+        types.closeEnvironments();
+        if (!instances.seal(types, reports)) return null;
         for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
             this.sites.takePayload(this.payloads.at(index));
         }

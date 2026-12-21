@@ -178,6 +178,22 @@ interning the vector and one per request before lookup. On a miss charge
 each reached structural edge before descent. Rebuilding unions also pays
 their usual normalization costs.
 
+Assign environment identities in the session type table. Header formation
+and body checking can keep distinct image caches, but must address a
+given environment by the same key. In particular a bound method may
+use its header's enclosing environment during inference. Include the
+claim receiver in the key and carry it in the environment. When
+projecting Self for that interface, use this receiver even if the
+current cache has never seen the claim. Keep other owners' Self types
+unchanged.
+
+Keep argument ranges immutable and directly indexed. Reuse an applied
+receiver's existing range. For a fresh argument vector, retain its
+ordered type keys on first admission. Stack frames, claims and instances
+may copy the environment descriptor without retaining the input list.
+Discard the interning directory at body closure. The checked program
+can read the argument ranges without opening a substitution cache.
+
 Check value positions **before** normalization. A variable in an input or
 union arm must eventually denote a value. Propagate the requirement to
 another variable passed into that slot. For example, `T | never` may

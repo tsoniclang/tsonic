@@ -9,9 +9,9 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { type Environment, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import type { Environment, Substitutions } from "../types/substitution.js";
+import type { Substitutions } from "../types/substitution.js";
 import type { Annotations, SignatureFormation } from "./annotations.js";
 
 export class Contract {
@@ -20,7 +20,7 @@ export class Contract {
     readonly receiver: TypeId;
     readonly environment: Environment;
 
-    constructor(site: NodeId, head: NodeId, receiver: TypeId, environment: owned<Environment>) {
+    constructor(site: NodeId, head: NodeId, receiver: TypeId, environment: Environment) {
         this.site = site;
         this.head = head;
         this.receiver = receiver;
@@ -146,11 +146,11 @@ export class Contracts {
 export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
     actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): NodeId | null {
     const expected = required.environment;
-    const count = expected.argumentsList.count();
+    const count = expected.count;
     if (!reports.admitWork("conformance", count, site)) return null;
     let wanted = new TypeList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const term = expected.argumentsList.at(slot);
+        const term = types.substitutionArgument(expected, slot);
         const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
         if (outer === null) return null;
         const argument = substitutions.project(types, context, outer, reports, site);
@@ -181,7 +181,7 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
         let compatible = true;
         for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
             const wanted = argumentsList.at(slot);
-            const template = candidate.argumentsList.at(slot);
+            const template = types.substitutionArgument(candidate, slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
             if (provided === null) return null;
             if (provided.index() === wanted.index()) continue;
@@ -280,12 +280,12 @@ export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substi
             const promise = claims.inGroup(offered, position).environment;
             if (extra.owner.index() !== promise.owner.index()) continue;
             found = true;
-            for (let index: uint32 = 0; index < promise.argumentsList.count(); index += 1) {
-                const applied = substitutions.project(types, parent, promise.argumentsList.at(index), reports, site);
+            for (let index: uint32 = 0; index < promise.count; index += 1) {
+                const applied = substitutions.project(types, parent, types.substitutionArgument(promise, index), reports, site);
                 if (applied === null) return false;
                 const renamed = substitutions.project(types, rename, applied, reports, site);
                 if (renamed === null) return false;
-                if (renamed.index() !== extra.argumentsList.at(index).index()) {
+                if (renamed.index() !== types.substitutionArgument(extra, index).index()) {
                     found = false;
                     break;
                 }
