@@ -21,7 +21,7 @@ import {
     bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
-import { drain, leave, release, type Step } from "./release.js";
+import { drain, leave, liveDepth, release, type Step } from "./release.js";
 import { Layouts, transfer } from "./storage.js";
 
 
@@ -143,7 +143,7 @@ export class ScalarFacts {
         reports: mut<Reports>, demand: Demand | null, site: EvaluationSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
-            reports.resumeEvaluation(rowAt(saved.stack, rowCount(saved.stack) - 1).active, saved.trail);
+            reports.resumeEvaluation(liveDepth(rowAt(saved.stack, rowCount(saved.stack) - 1)), saved.trail);
             return this.execute(syntax, builder, types, saved.stack, saved.temporaries, reports, demand, truth);
         }
         let stack = createList<Step>();
@@ -163,7 +163,7 @@ export class ScalarFacts {
     private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: owned<List<Step>>,
         temporaries: owned<List<Temporary> | null>, reports: mut<Reports>): null {
         if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
-            const trail = reports.suspendEvaluation(rowAt(stack, rowCount(stack) - 1).active);
+            const trail = reports.suspendEvaluation(liveDepth(rowAt(stack, rowCount(stack) - 1)));
             appendRow(this.suspended, new Suspended(stack, temporaries, trail));
         }
         return null;
@@ -193,7 +193,7 @@ export class ScalarFacts {
                     if (!eligible(syntax, types, action, true, true, builder.instances, call.specialization)) {
                         return failure(syntax, demand.source, child, stack, "CONST03", reports);
                     }
-                    const active = frame.active + 1 + call.depth();
+                    const active = liveDepth(frame);
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
                     appendRow<Step>(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput,
                         temporaryCount(temporaries)));
@@ -436,7 +436,7 @@ export class ScalarFacts {
                 if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, builder.instances, specialization)) {
                     return request === null ? this.dynamic(stack, builder.preparation.trial(), false) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
-                const active = frame.active + (frame.invocation === null ? 0 : frame.invocation.depth());
+                const active = liveDepth(frame);
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
                 const start = frame.running || frame.action.kind === "ConstantRead" || frame.action.kind === "Comptime"
                     ? temporaryCount(temporaries) : null;
@@ -469,9 +469,10 @@ export class ScalarFacts {
                     if ((value === "ShiftRange" || value === "Bounds") && frame.environment === null
                         && (this.initializers || this.owner !== null)) {
                         const input = syntax.child(frame.node, 1);
-                        const trail = reports.suspendEvaluation(frame.active);
+                        const active = liveDepth(frame);
+                        const trail = reports.suspendEvaluation(active);
                         const fact = this.operand(syntax, builder, types, input, reports);
-                        reports.resumeEvaluation(frame.active, trail);
+                        reports.resumeEvaluation(active, trail);
                         if (fact === null || fact.value !== null) return null;
                     }
                     if (!propagateFault(syntax, types, request, frame.node, stack, temporaryCount(temporaries), value, reports)) return null;

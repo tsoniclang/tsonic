@@ -207,9 +207,12 @@ read a payload to obtain an address. Bindings reserve a slot on execution.
 Each reached statement or block control cursor costs one step, one
 active frame and 16 bytes; revisiting a loop body pays again even if it
 is empty. Expression uses within a statement pay their own charges.
-A parked initializer's live frames count while checking its callee and
-all nested dependencies. Restore that depth on resumption, not the
-consumed units. Thus `const n = comptime(square(8));` for a direct
+A release step remains live during its hook. Count the hook activation
+and all open statement cursors when the hook enters an expression or
+releases a local. The hook activation ends before field descent.
+A parked initializer's live frames, including open cursors, count while
+checking its callee and all nested dependencies. Restore that depth on
+resumption, not the consumed units. Thus `const n = comptime(square(8));` for a direct
 `return x * x;` has six expression frames, two cursors, one argument,
 one scratch reservation and two materialized results: eight steps,
 five simultaneous frames and 592 bytes.

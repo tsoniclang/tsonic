@@ -15,11 +15,18 @@ import type { Functions } from "./functions.js";
 
 export type Step = Frame | Release;
 
+export function liveDepth(frame: Step): uint32 {
+    const call = frame.invocation;
+    if (call === null) return frame.active;
+    // Source calls use their expression frame. A hook enters a separate activation.
+    return frame.active + (frame.kind === "Release" ? 1 : 0) + call.depth();
+}
+
 export function leave(syntax: Syntax, functions: Functions | null, frame: mut<Step>,
     reports: mut<Reports>): Release | null {
     let call = frame.invocation;
     if (call === null || call.release === null || call.source === null) throw new Error("Missing release");
-    const child = release(syntax, functions, call.release, call.source, frame.site, frame.active + call.depth(), reports);
+    const child = release(syntax, functions, call.release, call.source, frame.site, liveDepth(frame), reports);
     call.release = null;
     return child;
 }
@@ -97,7 +104,10 @@ export class Release {
             this.invocation.installReceiver(value);
         }
         const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
-        if (child === null && this.invocation.release === null && !this.invocation.failed()) this.called = true;
+        if (child === null && this.invocation.release === null && !this.invocation.failed()) {
+            this.called = true;
+            this.invocation = null;
+        }
         return child;
     }
 
