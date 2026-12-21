@@ -132,8 +132,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             const id = constants.at(constant);
             constant += 1;
             if (!builder.preparation.settled(id)) builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
-        } else if (request < values.requests.count()) {
-            values.request(syntax, headers, builder, values.requests.at(request), reports);
+        } else if (request < builder.moduleRequests.count()) {
+            values.request(syntax, headers, builder, builder.moduleRequests.at(request), reports);
             if (builder.preparation.pending()) builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
             else request += 1;
         } else if (declaration < bindings.count()) {
@@ -273,7 +273,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         trial = null;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
         builder.openScopes(id, null);
-        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, null, reports);
+        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, reports);
         builder.takeScopes();
         if (reports.stopped()) return false;
         if (builder.preparation.waitingArrow()) continue;
@@ -301,13 +301,12 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const root = initializer === null ? syntax.body(definition) : syntax.constantValue(definition);
     const first = initializer === null ? root : initializer.firstBlock;
     const mark = builder.beginAttempt();
-    const requests = values.requests.count();
     const requirements = headers.mark();
     while (true) {
         const findings = reports.bodyCheckpoint();
         builder.openScopes(id, first === null ? null : bindings.scopeOf(first));
         const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
-            && checkInvocation(syntax, bindings, headers, builder, id, root, null, initializer === null ? null : values.requests, reports);
+            && checkInvocation(syntax, bindings, headers, builder, id, root, null, reports);
         const scopes = builder.takeScopes();
         if (reports.stopped()) return false;
         if (!builder.preparation.pending()) {
@@ -327,7 +326,6 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);
-        values.requests.truncate(requests);
         if (builder.preparation.pending()) {
             builder.preparation.clearArrows();
             return true;

@@ -1,4 +1,3 @@
-import { type NodeList } from "../model/id-lists.js";
 import { OperandExits, type OperandExit } from "./operand-exits.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
@@ -32,6 +31,7 @@ import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
 export class Statement {
+    readonly initializer: boolean;
     pending: List<Visit>;
     checkPlaces: boolean;
     prepared: PreparedInputs | null;
@@ -44,7 +44,8 @@ export class Statement {
     inspect: boolean;
     preview: Alternatives | null;
 
-    constructor() {
+    constructor(initializer: boolean) {
+        this.initializer = initializer;
         this.pending = createList<Visit>();
         this.checkPlaces = false;
         this.prepared = null;
@@ -74,7 +75,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     const mark = builder.mark();
     const obligations = headers.mark();
     const findings = reports.beginFlow();
-    let inquiry = new Statement();
+    let inquiry = new Statement(false);
     let suffix = new Visit(syntax, bindings, owner, root, call.resultPosition, call.expected, call.checked,
         call.position, headers, builder, reports);
     if (reports.stopped()) return false;
@@ -86,7 +87,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
     let trial = new LocalFlow(flow, locals.arrow);
-    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, null, reports);
+    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
     if (established) locals.writes.restorePlaces(trial.writes);
     builder.preparation.inspectingArguments = false;
     if (reports.stopped() || builder.preparation.pending()) return false;
@@ -103,7 +104,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>,
-    reports: mut<Reports>, requests: mut<NodeList> | null): ExitKind | null {
+    reports: mut<Reports>): ExitKind | null {
     if (cursor.failed) {
         cursor.failed = false;
         cursor.suspended = null;
@@ -119,7 +120,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         if (builder.preparation.trial()) locals.beginTest();
         if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
         const form = syntax.kind(root);
-        const annotation = requests !== null ? syntax.localType(bindings.definition(owner))
+        const annotation = cursor.initializer ? syntax.localType(bindings.definition(owner))
             : form === "Let" || form === "Const" ? syntax.localType(root) : null;
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
@@ -131,13 +132,13 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
-        const statement = new Visit(syntax, bindings, owner, root, requests !== null || (expressionBody && cursor.returnsValue(headers)),
+        const statement = new Visit(syntax, bindings, owner, root, cursor.initializer || (expressionBody && cursor.returnsValue(headers)),
             destination, false, "Value", headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
     }
     while (true) {
-        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, reports);
+        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, reports);
         if (cursor.suspended !== null) return null;
         if (!cursor.inspect) {
             if (result === null) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
@@ -181,10 +182,9 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
 }
 
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
-    reports: mut<Reports>): ExitKind | null {
+    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitKind | null {
     const definition = bindings.definition(owner);
-    const initializer = requests !== null;
+    const initializer = cursor.initializer;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
     const trial = builder.preparation.trial();
     const inspecting = cursor.preview !== null;
@@ -420,7 +420,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 builder.failures.exclude(syntax, headers, node, action);
             }
             if (!trial && action.kind === "Comptime") {
-                if (requests !== null) requests.append(node);
+                if (initializer) builder.moduleRequests.append(node);
                 else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
             }
             locals.writes.observe(syntax, definition, node, action, reports);

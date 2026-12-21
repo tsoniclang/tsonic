@@ -1,4 +1,3 @@
-import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -50,7 +49,7 @@ export class Invocation {
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         owner: DeclarationId, root: NodeId, site: NodeId | null) {
-        this.cursor = new Statement();
+        this.cursor = new Statement(site === null && syntax.kind(bindings.definition(owner)) === "ModuleConstant");
         this.root = root;
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
@@ -65,8 +64,7 @@ export class Invocation {
 }
 
 export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, root: NodeId, site: NodeId | null,
-    requests: mut<NodeList> | null, reports: mut<Reports>): boolean {
+    owner: DeclarationId, root: NodeId, site: NodeId | null, reports: mut<Reports>): boolean {
     let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site);
     const definition = bindings.definition(owner);
     if (site === null && syntax.functionModifier(definition) !== null) {
@@ -85,8 +83,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         }
         let valid: boolean;
         if (frame.scan === null) {
-            const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
-                reports, arrow === null ? requests : null);
+            const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor, reports);
             valid = exit !== null;
             if (valid && exit !== "NoReturn") {
                 const boundary = arrow ?? definition;
@@ -284,7 +281,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             continue;
         }
         if (cursor.suspended === null) locals.writes.enter(scan.control.live());
-        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports, null);
+        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");

@@ -183,6 +183,12 @@ initializer with the ordinary expression owner; in particular a constant
 reference is not a flexible literal. Never manufacture an executable
 entry, block or writable location for a constant.
 
+Only the root invocation of a module constant checks an initializer.
+A nested arrow has its own result and a contextual inquiry cannot
+enqueue requests. Append mandatory initializer sites in the same order
+as their checked decisions. Save and rewind their prefix with the body
+mark, then service settled sites through the module evaluator.
+
 Keep value requests distinct from type requests. Use the
 [mandatory evaluation rules](../../GENERICS.md#mandatory-evaluation).
 For example, `const left:boolean = true || right; const right = left;`

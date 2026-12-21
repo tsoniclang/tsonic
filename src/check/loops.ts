@@ -66,8 +66,7 @@ export class Repetition {
             const initial = syntax.loopInitializer(node);
             if (initial !== null) {
                 if (cursor.suspended === null) locals.writes.enter(control.live());
-                const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports,
-                    null);
+                const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports);
                 if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
                 this.initialValid = completion !== null;
                 if (completion === "NoReturn") this.initialStop = initial;
@@ -83,7 +82,7 @@ export class Repetition {
             this.round = new Round(builder, headers, reports, locals);
             locals.writes.enter(reached);
         }
-        const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports, null);
+        const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
         if (result === "NoReturn" && reached) builder.editScopes().record(this.exits, new Completion("NoReturn", node, null));
@@ -122,7 +121,7 @@ export class Repetition {
         const step = syntax.loopStep(this.node);
         if (step !== null) {
             if (cursor.suspended === null) locals.writes.enter(backLive);
-            const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports, null);
+            const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports);
             if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
             if (backLive && completion === "NoReturn") {

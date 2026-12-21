@@ -505,7 +505,8 @@ export class Bodies {
     }
 }
 
-export class BodyMark {
+export class BodyMark implements ImplicitlyCopyable {
+    readonly moduleRequests: uint32;
     readonly sites: uint32;
     readonly roots: uint32;
     readonly payloads: uint32;
@@ -518,7 +519,8 @@ export class BodyMark {
     readonly supplies: uint32;
 
     constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, retention: uint32,
-        holdings: uint32, replacements: uint32, supplies: uint32) {
+        holdings: uint32, replacements: uint32, supplies: uint32, moduleRequests: uint32) {
+        this.moduleRequests = moduleRequests;
         this.supplies = supplies;
         this.replacements = replacements;
         this.holdings = holdings;
@@ -544,6 +546,7 @@ export class BodyBuilder {
     readonly substitutions: Substitutions;
     instances: Instances;
     roots: NodeList;
+    moduleRequests: NodeList;
     private readonly decided: Uint32Vector;
     private definitions: List<Definition | null> | null;
     private inventories: List<CheckedScopes>;
@@ -570,6 +573,7 @@ export class BodyBuilder {
         this.bindings = bindings;
         this.payloads = new NodeList();
         this.roots = new NodeList();
+        this.moduleRequests = new NodeList();
         this.decided = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
         this.sites = new Sites(nodes);
@@ -775,7 +779,8 @@ export class BodyBuilder {
 
     mark(): BodyMark {
         return new BodyMark(this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
-            this.retention.mark(), this.continuations.mark(), this.replacements.mark(), this.instances.interfaces.count());
+            this.retention.mark(), this.continuations.mark(), this.replacements.mark(), this.instances.interfaces.count(),
+            this.moduleRequests.count());
     }
 
     since(mark: BodyMark): uint32 { return this.decided.count() - mark.sites; }
@@ -788,6 +793,7 @@ export class BodyBuilder {
         this.replacements.rewind(mark.replacements);
         this.continuations.rewind(mark.holdings);
         this.roots.truncate(mark.roots);
+        this.moduleRequests.truncate(mark.moduleRequests);
         this.payloads.truncate(mark.payloads);
     }
 

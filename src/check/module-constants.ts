@@ -37,12 +37,10 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
 }
 
 export class ModuleValues {
-    requests: NodeList;
     private counts: NodeList;
     private facts: ScalarFacts;
 
     constructor() {
-        this.requests = new NodeList();
         this.counts = new NodeList();
         this.facts = new ScalarFacts("Initializers", null);
     }
