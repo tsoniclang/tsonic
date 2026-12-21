@@ -63,8 +63,11 @@ A seed client can supply a dense array and typed byte views. Contain
 their representation in the storage binding: indexed count and checked
 read, view length and strict decode. No direct array operations or
 `Uint8Array` in the portable algorithms. Use one synchronous read of
-each input field at admission; retain a short view for decoding, never a
-mutable array in `AdmittedProject`. Require ordinary, non-shared,
+each input field at admission. Input records own their opaque input lists
+and byte views. A descriptor copies the validated key and paths and
+borrows its input and byte view only through canonical decoding. Read
+the optional external module from that input when validating the decoded
+text. Only decoded units and validated rules enter `AdmittedProject`. Require ordinary, non-shared,
 non-detached byte views. Never retain an address across mutation. Unsupported
 external representations are invalid data, not an opportunity for
 duck typing. Safety against arbitrary hostile JS execution is not a

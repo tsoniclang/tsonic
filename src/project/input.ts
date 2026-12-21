@@ -1,11 +1,11 @@
 import { admitContracts } from "./contracts.js";
-import { InputIssue, type Problems } from "../model/admission.js";
+import { type DescriptorField, InputIssue, type Problems } from "../model/admission.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
+import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputBytes } from "../platform/input.js";
 import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
 import { decodeSource } from "../platform/utf8.js";
@@ -52,40 +52,20 @@ export class AdmittedProject {
     }
 }
 
-function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mut<Problems>): List<SourceInput> | null {
-    let rows = createList<SourceInput>();
-    let invalid: "key" | "logicalPath" | "diagnosticPath" | "utf8" | null = null;
-    for (let index: uint32 = 0; index < count; index += 1) {
-        const input = inputAt(inputs, index);
-        if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
-        if (invalid === "key") continue;
-        const key = input.key();
-        if (!ModuleKey.valid(key)) {
-            invalid = "key";
-            continue;
-        }
-        if (invalid === "logicalPath") continue;
-        const path = input.logicalPath();
-        if (!validLabel(path)) {
-            invalid = "logicalPath";
-            continue;
-        }
-        if (invalid === "diagnosticPath") continue;
-        const display = input.diagnosticPath();
-        if (!validLabel(display)) {
-            invalid = "diagnosticPath";
-            continue;
-        }
-        if (invalid === "utf8") continue;
-        const view = input.utf8();
-        if (!validBytes(view)) {
-            invalid = "utf8";
-            continue;
-        }
-        appendRow(rows, new SourceInput(key, path, display, view, input.external()));
+class SourceDescriptor {
+    readonly key: ModuleKey;
+    readonly path: string;
+    readonly display: string;
+    readonly bytes: borrow<InputBytes>;
+    readonly input: borrow<SourceInput>;
+
+    constructor(input: SourceInput, key: owned<ModuleKey>, path: owned<string>, display: owned<string>) {
+        this.key = key;
+        this.path = path;
+        this.display = display;
+        this.bytes = input.utf8();
+        this.input = input;
     }
-    if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
-    return rows;
 }
 
 export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
@@ -149,33 +129,62 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         }
         appendRow(routes, new ModuleMapping(owner, specifier, destination));
     }
-    const rows = descriptors(inputs, count, problems);
-    if (rows === null) return null;
-    const order = new OrderedPositions(count, (left, right) => rowAt(rows, left).key().compare(rowAt(rows, right).key()));
+    let rows = createList<SourceDescriptor>();
+    let invalid: DescriptorField | null = null;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const input = inputAt(inputs, index);
+        if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
+        if (invalid === "key") continue;
+        const key = input.key();
+        if (!ModuleKey.valid(key)) {
+            invalid = "key";
+            continue;
+        }
+        if (invalid === "logicalPath") continue;
+        const path = input.logicalPath();
+        if (!validLabel(path)) {
+            invalid = "logicalPath";
+            continue;
+        }
+        if (invalid === "diagnosticPath") continue;
+        const display = input.diagnosticPath();
+        if (!validLabel(display)) {
+            invalid = "diagnosticPath";
+            continue;
+        }
+        if (invalid === "utf8") continue;
+        const descriptor = new SourceDescriptor(input, key, path, display);
+        if (!validBytes(descriptor.bytes)) {
+            invalid = "utf8";
+            continue;
+        }
+        appendRow(rows, descriptor);
+    }
+    if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
+    const order = new OrderedPositions(count, (left, right) => rowAt(rows, left).key.compare(rowAt(rows, right).key));
     for (let index: uint32 = 1; index < count; index += 1) {
-        const previous = rowAt(rows, order.at(index - 1)).key();
-        const key = rowAt(rows, order.at(index)).key();
+        const previous = rowAt(rows, order.at(index - 1)).key;
+        const key = rowAt(rows, order.at(index)).key;
         if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
     }
     let units = createList<UnitSource | null>();
     for (let index: uint32 = 0; index < count; index += 1) {
-        const input = rowAt(rows, order.at(index));
-        const key = input.key();
-        const bytes = input.utf8();
+        const descriptor = rowAt(rows, order.at(index));
+        const key = descriptor.key;
         const remaining = problems.remainingBytes();
-        const size = problems.admitBytes(key, byteWidth(bytes));
+        const size = problems.admitBytes(key, byteWidth(descriptor.bytes));
         if (size === null) return null;
-        const decoded = decodeSource(bytes, remaining);
+        const decoded = decodeSource(descriptor.bytes, remaining);
         if (!isLeft(decoded)) {
             const capacity = rightValue(decoded);
             if (capacity) return problems.capacity(key, size);
-            return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
+            return problems.invalid(InputIssue.encoding(key, descriptor.display));
         }
         const text = leftValue(decoded);
-        const external = input.external();
+        const external = descriptor.input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;
-        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text, contracts));
+        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, descriptor.path, descriptor.display, text, contracts));
     }
     return new AdmittedProject(application, roots, limits, units, routes, prelude);
 }

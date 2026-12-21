@@ -1,7 +1,7 @@
 import { InputIssue, type Problems } from "../model/admission.js";
 import { ExternalRules, ExternalParameter, type ExternalAffinity, type ExternalFailure, type ExternalWrite } from "../model/external.js";
 import { ModuleKey, validFlag } from "../model/project.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { type SourceText, validLabel } from "../platform/text.js";
@@ -14,7 +14,7 @@ export class ExternalOperation {
     readonly #reentrant: boolean;
     readonly #obligation: string | null;
 
-    constructor(start: uint32, parameters: InputList<ExternalParameter>, failure: ExternalFailure,
+    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
         affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
         this.#start = start;
         this.#parameters = parameters;
@@ -29,7 +29,7 @@ export class ExternalOperation {
     }
 
     start(): uint32 { return this.#start; }
-    parameters(): InputList<ExternalParameter> { return this.#parameters; }
+    parameters(): borrow<InputList<ExternalParameter>> { return this.#parameters; }
     failure(): ExternalFailure { return this.#failure; }
     affinity(): ExternalAffinity { return this.#affinity; }
     reentrant(): boolean { return this.#reentrant; }
@@ -42,7 +42,7 @@ export class ExternalModule {
     readonly #text: string;
     readonly #operations: InputList<ExternalOperation>;
 
-    constructor(key: ModuleKey, revision: string, text: string, operations: InputList<ExternalOperation>) {
+    constructor(key: ModuleKey, revision: string, text: string, operations: owned<InputList<ExternalOperation>>) {
         this.#key = key;
         this.#revision = revision;
         this.#text = text;
@@ -56,7 +56,7 @@ export class ExternalModule {
     key(): ModuleKey { return this.#key; }
     revision(): string { return this.#revision; }
     text(): string { return this.#text; }
-    operations(): InputList<ExternalOperation> { return this.#operations; }
+    operations(): borrow<InputList<ExternalOperation>> { return this.#operations; }
 }
 
 function write(value: ExternalWrite): boolean {

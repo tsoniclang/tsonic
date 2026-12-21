@@ -4,8 +4,10 @@ import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { Charge, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "external" | "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
-    | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
+export type DescriptorField = "key" | "logicalPath" | "diagnosticPath" | "utf8";
+type RowField = "row" | DescriptorField;
+type EnvelopeField = "prelude" | "project" | "root" | "inputs" | "limits" | "evaluation";
+type InvalidField = "external" | "mappings" | EnvelopeField | Dimension | RowField;
 export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08" | "IN09";
 
 export class InputIssue {
@@ -21,7 +23,7 @@ export class InputIssue {
         this.#path = path;
     }
 
-    static envelope(field: "prelude" | "project" | "root" | "inputs" | "limits" | "evaluation"): InputIssue {
+    static envelope(field: EnvelopeField): InputIssue {
         return new InputIssue("IN01", field, null, null);
     }
 
@@ -29,7 +31,7 @@ export class InputIssue {
         return new InputIssue("IN02", field, null, null);
     }
 
-    static row(field: "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8"): InputIssue {
+    static row(field: RowField): InputIssue {
         return new InputIssue("IN03", field, null, null);
     }
 

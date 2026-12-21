@@ -1,3 +1,4 @@
+import type { borrow, owned } from "../platform/core.js";
 import type { ExternalModule } from "./contracts.js";
 import type { ModuleKey, ProjectLimits } from "../model/project.js";
 import { type InputBytes, type InputList, singleInput } from "../platform/input.js";
@@ -9,8 +10,8 @@ export class SourceInput {
     readonly #bytes: InputBytes;
     readonly #external: ExternalModule | null;
 
-    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: InputBytes,
-        external: ExternalModule | null = null) {
+    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: owned<InputBytes>,
+        external: owned<ExternalModule | null> = null) {
         this.#key = key;
         this.#logical = logicalPath;
         this.#diagnostic = diagnosticPath;
@@ -25,15 +26,15 @@ export class SourceInput {
     key(): ModuleKey { return this.#key; }
     logicalPath(): string { return this.#logical; }
     diagnosticPath(): string { return this.#diagnostic; }
-    external(): ExternalModule | null { return this.#external; }
-    utf8(): InputBytes { return this.#bytes; }
+    external(): borrow<ExternalModule | null> { return this.#external; }
+    utf8(): borrow<InputBytes> { return this.#bytes; }
 }
 
 export class ProjectRoot {
     readonly #application: boolean;
     readonly #keys: InputList<ModuleKey>;
 
-    private constructor(application: boolean, keys: InputList<ModuleKey>) {
+    private constructor(application: boolean, keys: owned<InputList<ModuleKey>>) {
         this.#application = application;
         this.#keys = keys;
     }
@@ -42,7 +43,7 @@ export class ProjectRoot {
         return new ProjectRoot(true, singleInput(entry));
     }
 
-    static library(exports: InputList<ModuleKey>): ProjectRoot {
+    static library(exports: owned<InputList<ModuleKey>>): ProjectRoot {
         return new ProjectRoot(false, exports);
     }
 
@@ -51,7 +52,7 @@ export class ProjectRoot {
     }
 
     isApplication(): boolean { return this.#application; }
-    keys(): InputList<ModuleKey> { return this.#keys; }
+    keys(): borrow<InputList<ModuleKey>> { return this.#keys; }
 }
 
 export class ModuleMapping {
@@ -81,8 +82,8 @@ export class SourceProject {
     readonly #prelude: boolean;
     readonly #limits: ProjectLimits;
 
-    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, mappings: InputList<ModuleMapping>, limits: ProjectLimits,
-        prelude: boolean = true) {
+    constructor(root: owned<ProjectRoot>, inputs: owned<InputList<SourceInput>>, mappings: owned<InputList<ModuleMapping>>,
+        limits: ProjectLimits, prelude: boolean = true) {
         this.#root = root;
         this.#inputs = inputs;
         this.#mappings = mappings;
@@ -94,9 +95,9 @@ export class SourceProject {
         return typeof value === "object" && value !== null && #root in value;
     }
 
-    root(): ProjectRoot { return this.#root; }
-    inputs(): InputList<SourceInput> { return this.#inputs; }
-    mappings(): InputList<ModuleMapping> { return this.#mappings; }
+    root(): borrow<ProjectRoot> { return this.#root; }
+    inputs(): borrow<InputList<SourceInput>> { return this.#inputs; }
+    mappings(): borrow<InputList<ModuleMapping>> { return this.#mappings; }
     prelude(): boolean { return this.#prelude; }
     limits(): ProjectLimits { return this.#limits; }
 }
