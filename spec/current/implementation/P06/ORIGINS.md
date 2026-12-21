@@ -112,7 +112,11 @@ requests storage; do not request an implicit copy from a noncopyable
 referent. Check each result leaf, including alternatives, against both
 the required access and the declaration's own origin set. Projection from
 a root preserves that root. A local loan transmits its source, not its
-own binding lifetime. Returning a local owner, an input owned by this
+own binding lifetime. A local owner carrying loans still owns its own
+storage. A borrow of that storage cannot escape by following its contents.
+When one owned input is forwarded intact, require that input in every
+covered result leaf. Alternatives within a leaf are a union of possible
+sources, while separate leaves impose separate requirements. Returning a local owner, an input owned by this
 activation, a temporary, or a place outside the declared bound is ORIGIN02.
 A non-place or an inexact exclusive location is not repaired by a
 conversion. Plain reads, whole writable storage and proven writable payloads
@@ -160,6 +164,15 @@ forward of the same backing is valid, as is a value carrying no loans.
 Unrelated and shorter backing must fail at the write, before a later
 throw or return. Apply this rule through aliases and projections. Keep
 initial installation of a constructor's loan field under its declared map.
+
+For a constructor, check each installation into owned receiver storage
+against the declared result path, including a second assignment or an
+update below a nested field. Keep the reaching supports on the receiver
+at those paths. A field place records the actual delivery convention.
+An empty loan field binds a location. A write through an initialized
+exclusive field supplies a value to the referent and must preserve its
+backing. Use that one decision to select the right hand side, account
+for ownership, run a required evaluation and expose the checked use.
 
 For an owned local that can receive a different view, install the new
 sources after successful evaluation. Retire the replaced supports,

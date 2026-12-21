@@ -540,6 +540,12 @@ export class CheckedUse {
         return action.resultCopy;
     }
 
+    fieldInstallation(): ResultAccess {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "FieldPlace") throw new Error("Not a field destination");
+        return action.installation;
+    }
+
     fieldAccess(): ResultAccess {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "FieldName" && action?.kind !== "FieldRead" && action?.kind !== "FieldCopy"

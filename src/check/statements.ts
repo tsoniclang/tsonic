@@ -206,9 +206,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
             const left = kind === "Assign" && visit.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
-            const loanField = left?.kind === "FieldPlace" && left.place?.root.index() === definition.index()
-                && left.place.depth === 1 && locals.writes.field(left.field) === "Empty"
-                && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(left.field))) !== "Value";
+            const loanField = left?.kind === "FieldPlace" && left.installation !== "Value";
             const result = visit.construction?.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
                 || kind === "Throw" || (kind === "Return" && cursor.contract?.access === "Value")

@@ -205,9 +205,10 @@ export class ScalarFacts {
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
             const action = frame.action;
-            if (action.kind === "InitializeField" && child !== null && frame.next === 1
-                && demand !== null && builder.borrowedField(syntax, demand.headers, action.field)) {
-                frame.borrowing = "Bind";
+            if (action.kind === "InitializeField" && child !== null && frame.next === 1) {
+                const target = decision(builder, syntax.ungroup(syntax.child(frame.node, 0)));
+                if (target.kind !== "FieldPlace") throw new Error("Missing initialized field");
+                if (target.installation !== "Value") frame.borrowing = "Bind";
             }
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");

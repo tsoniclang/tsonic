@@ -360,8 +360,7 @@ export class Resources {
                 const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
                 if (left === null) return false;
                 const installation = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite";
-                if (action.kind === "InitializeField"
-                    && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) !== "Value") return true;
+                if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
                 if (!this.register(syntax, bindings, headers, builder, node, left.type,
                     installation ? "Installation" : "Overwrite", region, reports)) return false;
                 if (installation && left.kind === "FieldPlace" && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {

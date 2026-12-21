@@ -144,7 +144,7 @@ function writeTarget(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
 }
 
 function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder, owner: DeclarationId, node: NodeId,
-    action: Action, reports: mut<Reports>): "Persistent" | "Invariant" | "Local" {
+    reports: mut<Reports>): "Persistent" | "Invariant" | "Constructor" | "Local" {
     let site = builder.delivered(syntax, syntax.child(node, 0));
     while (true) {
         if (!reports.admitWork("access", 1, syntax.span(site))) return "Local";
@@ -156,7 +156,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
                 const parent = bindings.parent(current.field);
                 if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return "Persistent";
                 if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
-                    return current.kind === "FieldPlace" && action.kind === "InitializeField" ? "Local" : "Invariant";
+                    return current.kind === "FieldPlace" && current.installation === "Mut" ? "Constructor" : "Invariant";
                 }
                 break;
             }
@@ -165,7 +165,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
                 return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
                     ? "Invariant" : "Local";
             case "LocalPlace": case "LocalRead": return current.access === "Mut" ? "Invariant" : "Local";
-            case "Receiver": return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Local" : "Invariant";
+            case "Receiver": return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Constructor" : "Invariant";
             default: return "Invariant";
         }
         site = builder.delivered(syntax, syntax.child(site, 0));
@@ -196,18 +196,31 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     const target = writeTarget(syntax, builder, node, action);
     if (target === null) return true;
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
-    if (!canCarry(syntax, bindings, headers, builder, target.storage, value, reports)) return !reports.stopped();
-    const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, action, reports);
+    const access = target.kind === "FieldPlace" ? target.installation : "Value";
+    if (access === "Value" && !canCarry(syntax, bindings, headers, builder, target.storage, value, reports)) return !reports.stopped();
+    const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
     if (reports.stopped()) return false;
     if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
     const place = writes.locate(syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
-    if (lifetime === "Local") {
-        if (syntax.kind(place.root) === "Constructor") return true;
-        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Environment");
+    if (lifetime === "Local" || lifetime === "Constructor") {
+        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut" ? "Mut" : "Read",
+            target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;
         if (incoming.count() === 0 && !writes.loans?.carries(place.root)) return true;
         const loans = writes.loans ??= new Loans();
+        if (lifetime === "Constructor") {
+            const contract = headers.types().resultBinding(headers.callableType(owner));
+            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place)) return false;
+            if (!reports.admitWork("access", incoming.count(), syntax.span(value))) return false;
+            for (let index: uint32 = 0; index < incoming.count(); index += 1) {
+                const root = incoming.at(index).place.root;
+                if (syntax.kind(root) === "Arrow" && loans.exclusive(root)) {
+                    reports.report(Finding.access("ARROW02", syntax.span(value), syntax.span(root)));
+                    return false;
+                }
+            }
+        }
         return loans.acquire(syntax, writes, incoming, syntax.span(value), reports)
             && loans.install(syntax, writes, place, incoming, syntax.span(node), reports);
     }
@@ -235,7 +248,7 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     if (signature === null || action.kind === "OperatorUpdate") {
         const target = writeTarget(syntax, builder, node, action);
         if (target === null || !types.open(target.storage)
-            || writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, action, reports) !== "Persistent") return !reports.stopped();
+            || writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports) !== "Persistent") return !reports.stopped();
         const storage = target.storage;
         if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;
         return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);

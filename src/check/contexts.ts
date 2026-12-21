@@ -86,7 +86,7 @@ class Sites {
                 this.actions.replace(slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
                 return;
             case "FieldRead":
-                this.actions.replace(slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place));
+                this.actions.replace(slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
                 return;
             case "ParameterRead":
                 this.actions.replace(slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
@@ -830,10 +830,6 @@ export class BodyBuilder {
 
     formalSlot(source: NodeId): uint32 | null {
         return this.sites.parameterAt(source);
-    }
-
-    borrowedField(syntax: Syntax, headers: Headers, field: DeclarationId): boolean {
-        return headers.loanAccess(this.bindings, syntax.fieldType(this.bindings.definition(field))) !== "Value";
     }
 
     needsBody(declaration: DeclarationId): boolean {

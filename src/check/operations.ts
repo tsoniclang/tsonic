@@ -304,7 +304,11 @@ export class FieldSelection {
     readonly storage: TypeId;
     readonly place: Place | null;
 
-    constructor(kind: Projection, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null) {
+    readonly installation: ResultAccess;
+
+    constructor(kind: Projection, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null,
+        installation: ResultAccess) {
+        this.installation = installation;
         this.kind = kind;
         this.type = type;
         this.field = field;

@@ -81,6 +81,22 @@ function rebase(source: Support, from: Place | null, into: Place | null): Suppor
     return new Support(source.place, source.site, source.carried, source.exclusive, result);
 }
 
+function commonPrefix(left: Origin, right: Origin | null): boolean {
+    if (right === null) return true;
+    for (let index: uint32 = 0; index < left.fieldCount() && index < right.fieldCount(); index += 1) {
+        if (left.field(index).index() !== right.field(index).index()) return false;
+    }
+    return true;
+}
+
+function throughLoan(syntax: Syntax, builder: BodyBuilder, headers: Headers, place: Place): boolean {
+    for (let part: Place | null = place; part !== null; part = part.parent) {
+        if (part.field !== null && headers.loanAccess(builder.bindings,
+            syntax.fieldType(builder.bindings.definition(part.field))) !== "Value") return true;
+    }
+    return false;
+}
+
 class Loan {
     readonly local: NodeId;
     readonly mode: Permission;
@@ -271,7 +287,7 @@ export class Loans {
             if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;
-            if (syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Assign") {
+            if (syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Constructor") {
                 reports.report(Finding.access("LOAN02", site, syntax.span(child.loan.local)));
                 return false;
             }
@@ -280,34 +296,43 @@ export class Loans {
         return true;
     }
 
-    within(syntax: Syntax, writes: Initialization, owner: NodeId, contract: ResultBinding, sources: List<Support>, site: Span, reports: mut<Reports>,
-        field: DeclarationId | null = null): boolean {
+    within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: Initialization, owner: NodeId, contract: ResultBinding,
+        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null = null): boolean {
         if (!reports.admitWork("access", sources.count(), site)) return false;
         const pending = new List<Support>();
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
             const seen = new PairIndex();
             const source = sources.at(index);
+            if (!reports.admitWork("access", (target?.depth ?? 0) + (source.path?.fieldCount() ?? 0), site)) return false;
+            const resultPath = rebase(source, null, target).path;
             pending.append(source);
             while (pending.count() !== 0) {
                 const current = pending.pop();
                 const root = current.place.root;
                 if (seen.insert(current.place.ordinal, current.carried ? 1 : 0, 0) !== null) continue;
+                if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
+                const projected = throughLoan(syntax, builder, headers, current.place);
+                let previous: Origin | null = null;
                 let permitted = false;
-                if (!reports.admitWork("access", contract.count(), site)) return false;
                 for (let position: uint32 = 0; position < contract.count(); position += 1) {
                     const expected = contract.at(position);
+                    if (!reports.admitWork("access", expected.fieldCount() * 2, site)) return false;
+                    if (!commonPrefix(expected, resultPath)) continue;
+                    if (previous !== null && (previous.fieldCount() !== expected.fieldCount() || !commonPrefix(previous, expected))) {
+                        if (!permitted) break;
+                        permitted = false;
+                    }
+                    previous = expected;
                     const parameter = expected.parameter;
                     const input = parameter === null ? owner : syntax.parameter(owner, parameter);
-                    if (input.index() !== root.index() || (expected.carried && !current.carried)) continue;
-                    if (field !== null && (expected.fieldCount() === 0 || expected.field(0).index() !== field.index())) continue;
-                    if (!reports.admitWork("access", source.path?.fieldCount() ?? 0, site)) return false;
-                    if (!suffix(expected, source.path)) continue;
-                    permitted = true;
-                    break;
+                    if (input.index() === root.index() && (!expected.carried || current.carried || projected)) permitted = true;
                 }
                 if (permitted) continue;
                 const loan = this.lookup(root)?.binding;
-                if (loan === null || loan === undefined || syntax.kind(root) === "Using") {
+                const local = builder.action(root);
+                const alias = local?.kind === "BindLocal" && local.access !== "Value";
+                if (loan == null || syntax.kind(root) === "Using"
+                    || (!current.carried && !projected && !alias && syntax.kind(root) !== "Arrow")) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
@@ -571,35 +596,20 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null, scope: NodeId,
     reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
-    let field: DeclarationId | null = null;
-    let storage = action.type;
-    if (writes.owner !== null && (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")) {
-        const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        if (left?.kind === "FieldPlace" && left.place?.root.index() === scope.index() && left.place.depth === 1) {
-            field = action.field;
-            storage = left.storage;
-            contract = headers.types().resultBinding(headers.callableType(owner));
-        }
-    }
     if (action.kind !== "BindLocal" && contract === null) return true;
-    const access: ResultAccess = field !== null ? headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field)))
-        : action.kind === "BindLocal" ? action.access : contract?.access ?? "Value";
-    if (field !== null && action.kind === "ConditionalFieldWrite" && access !== "Value") {
-        reports.report(Finding.access("LOAN01", syntax.span(node), syntax.span(bindings.nameNode(field))));
-        return false;
-    }
-    const operand = action.kind === "Return" || action.kind === "BindLocal" || field !== null
+    const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract?.access ?? "Value";
+    const operand = action.kind === "Return" || action.kind === "BindLocal"
         ? syntax.child(node, syntax.childCount(node) - 1) : node;
     const sourceAction = builder.action(syntax.ungroup(operand));
     const environment = access === "Value" && sourceAction !== null && canCarry(syntax, bindings, headers, builder, sourceAction.type, operand, reports);
     if (reports.stopped()) return false;
     if (access === "Value" && !environment) return true;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, access === "Value" ? "Read" : access,
-        storage, reports, environment ? "Environment" : "Referent");
+        action.type, reports, environment ? "Environment" : "Referent");
     if (sources === null) return false;
     if (environment && sources.count() === 0) return true;
     const loans = writes.loans ??= new Loans();
-    if (contract !== null && !loans.within(syntax, writes, scope, contract, sources, syntax.span(operand), reports, field)) return false;
+    if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports)) return false;
     let mode: Permission = access === "Mut" ? "Mut" : "Read";
     if (environment) {
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
@@ -615,6 +625,6 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);
-    else if (field !== null || (action.kind === "Return" && contract !== null)) loans.bind(writes, node, mode, sources, scope);
+    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, mode, sources, scope);
     return true;
 }
