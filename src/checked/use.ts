@@ -6,7 +6,7 @@ import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
 import type { Suspension } from "../check/continuations.js";
 import type { Capture } from "../check/environment.js";
-import type { ReleaseSlot } from "../check/release.js";
+import type { ReleaseKind, ReleaseRole, ReleaseSlot } from "../check/release.js";
 import { type Closure, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
@@ -56,6 +56,12 @@ export class CheckedInterfaceDelivery {
         const target = this.#data.bodies.interfaces().table(this.#witness).at(slot).target;
         return issueCredential(this.#data.refs.entry, this.#data.bodies.targetEntry(target).index());
     }
+}
+
+function requireRelease(data: ProgramData, owner: CheckedContext, node: NodeId): ReleaseSlot {
+    const slot = data.bodies.contextRelease(owner, node);
+    if (slot === null) throw new Error("Not a release site");
+    return slot;
 }
 
 export class CheckedUse {
@@ -679,28 +685,22 @@ export class CheckedUse {
         return this.#suspension().at(position).prepared ? "Prepared" : "Binding";
     }
 
-    releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        const slot = this.#releaseAtSource();
+    releaseKind(): ReleaseKind | null {
+        const slot = this.#data.bodies.contextRelease(this.#owner, this.#node);
         return slot === null ? null : slot.kind;
     }
 
-    #releaseAtSource(): ReleaseSlot | null {
-        const id = this.#owner.inventory;
-        if (id === null) return null;
-        return this.#data.bodies.releaseAt(id, this.#node, this.#owner.specialization);
+    releaseRole(): ReleaseRole { return requireRelease(this.#data, this.#owner, this.#node).role; }
+
+    releaseStorage(): TypeRef {
+        const slot = requireRelease(this.#data, this.#owner, this.#node);
+        return issueCredential(this.#data.refs.type, slot.storage.index());
     }
 
-    #release(): ReleaseSlot {
-        const slot = this.#releaseAtSource();
-        if (slot === null) throw new Error("Not a release site");
-        return slot;
+    releaseRegion(): NodeRef {
+        const slot = requireRelease(this.#data, this.#owner, this.#node);
+        return issueCredential(this.#data.refs.node, slot.region.index());
     }
-
-    releaseRole(): "Binding" | "Temporary" | "Installation" | "Overwrite" { return this.#release().role; }
-
-    releaseStorage(): TypeRef { return issueCredential(this.#data.refs.type, this.#release().storage.index()); }
-
-    releaseRegion(): NodeRef { return issueCredential(this.#data.refs.node, this.#release().region.index()); }
 
     requiresIndependentStorage(): boolean {
         return this.#data.bodies.requiresIndependent(this.#node);

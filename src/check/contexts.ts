@@ -438,6 +438,17 @@ export class Bodies {
         return this.scopes(id).rangeAt(slot).order(this.instances, instance);
     }
 
+    cleanupSource(id: ScopeTableId, slot: uint32, instance: InstanceId | null, index: uint32): NodeId {
+        const order = this.cleanup(id, slot, instance);
+        if (order === null) invalidRange("Invalid cleanup");
+        return order.at(index);
+    }
+
+    contextRelease(context: CheckedContext, site: NodeId): ReleaseSlot | null {
+        const inventory = context.inventory;
+        return inventory === null ? null : this.releaseAt(inventory, site, context.specialization);
+    }
+
     releaseAt(id: ScopeTableId, site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
         return this.instances.release(instance, this.scopes(id).releaseAtSource(site));
     }

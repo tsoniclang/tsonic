@@ -21,7 +21,7 @@ import { bindInput } from "./inputs.js";
 import { checkTransfer } from "./transport.js";
 
 type Duty = "Trivial" | "Release" | "MustFinish";
-type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
+export type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
 export type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
 
 export class ReleaseSlot implements ImplicitlyCopyable {
