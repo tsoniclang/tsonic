@@ -2,27 +2,27 @@ import { issueCredential } from "../platform/identity.js";
 import type { NumericKind } from "../model/core.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
-import type { Aggregate, ConstantProjection } from "../types/value.js";
+import type { Aggregate, ConstantValue } from "../types/value.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
-function numericBits(value: ConstantProjection): NumericBits {
+function numericBits(value: ConstantValue): NumericBits {
     if (value === "Absence" || value === true || value === false || value.kind !== "Number") throw new Error("Not a numeric constant");
     return value.bits;
 }
 
-function elements(value: ConstantProjection): borrow<Aggregate> {
+function elements(data: ProgramData, value: owned<ConstantValue>): borrow<Aggregate> {
     if (value === "Absence" || value === true || value === false || (value.kind !== "FixedArray" && value.kind !== "Nominal")) {
         throw new Error("Not a composite constant");
     }
-    return value.subject;
+    return data.bodies.constants.at(value);
 }
 
 export class CheckedConstant {
     readonly #data: borrow<ProgramData>;
-    readonly #value: ConstantProjection;
+    readonly #value: ConstantValue;
 
-    constructor(data: ProgramData, value: owned<ConstantProjection>) {
+    constructor(data: ProgramData, value: owned<ConstantValue>) {
         this.#data = data;
         this.#value = value;
     }
@@ -36,10 +36,7 @@ export class CheckedConstant {
     }
 
     type(): TypeRef {
-        const value = this.#value;
-        const type = value === "Absence" || value === true || value === false
-            || value.kind === "Number" || value.kind === "Text" || value.kind === "Fin"
-            ? this.#data.headers.types().valueType(value) : value.subject.type;
+        const type = this.#data.headers.types().valueType(this.#value);
         return issueCredential(this.#data.refs.type, type.index());
     }
 
@@ -64,10 +61,10 @@ export class CheckedConstant {
         return value.index;
     }
 
-    count(): uint32 { return elements(this.#value).count; }
+    count(): uint32 { return elements(this.#data, this.#value).count; }
 
     at(position: uint32): CheckedConstant {
         if (!isUint32(position)) invalidRange("Invalid constant position");
-        return new CheckedConstant(this.#data, elements(this.#value).constantAt(position));
+        return new CheckedConstant(this.#data, elements(this.#data, this.#value).constantAt(position));
     }
 }

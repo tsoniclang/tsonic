@@ -139,7 +139,7 @@ export class Activation {
     }
 
     depth(): uint32 { return rowCount(this.control); }
-    output(calls: Calls): RuntimeValue | null { return calls.read(this.result); }
+    output(calls: Calls, builder: BodyBuilder): RuntimeValue | null { return calls.read(builder.constants, this.result); }
     outputLocation(): Location | null { return storedLocation(this.result); }
     returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }

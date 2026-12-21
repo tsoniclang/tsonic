@@ -13,7 +13,7 @@ import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location } from "../types/value.js";
+import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
@@ -23,8 +23,10 @@ import {
 } from "./frame.js";
 import { Calls } from "./slots.js";
 import { drain, leave, liveDepth, popStep, release, type Step } from "./release.js";
-import { duplicateValue, Layouts, materializable } from "./storage.js";
+import { duplicateValue, Layouts, publishValue } from "./storage.js";
 
+
+type CachedFact = ConstantValue | "Dynamic" | "Fault";
 
 const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;
@@ -86,7 +88,7 @@ export class ScalarFacts {
     private pendingTest: boolean;
     private layouts: Layouts | null;
     private index: PairIndex;
-    private values: List<Fact>;
+    private values: List<CachedFact>;
     private codec: FloatCodec;
     private readonly initializers: boolean;
     private suspended: List<Suspended>;
@@ -97,7 +99,7 @@ export class ScalarFacts {
         this.pendingTest = false;
         this.layouts = null;
         this.index = new PairIndex();
-        this.values = createList<Fact>();
+        this.values = createList<CachedFact>();
         this.suspended = createList<Suspended>();
         this.owner = owner;
         this.codec = createFloatCodec();
@@ -116,7 +118,11 @@ export class ScalarFacts {
             this.index.insert(node.index(), eligibleOnly, 0);
             return;
         }
-        if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) appendRow(this.values, fact);
+        const cached = fact === "Dynamic" || fact === "Fault" ? fact : constantValue(fact);
+        if (cached === null) throw new Error("Live value in constant cache");
+        if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) {
+            appendRow<CachedFact>(this.values, cached === "Dynamic" || cached === "Fault" ? cached : publishedConstant(cached));
+        }
     }
 
     private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, calls: mut<Calls>, trial: boolean, deferredInput: boolean): Fact {
@@ -293,8 +299,9 @@ export class ScalarFacts {
             if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
                 if (frame.first === null) {
                     const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(headers.types(), action.type);
-                    frame.first = createArray(headers.types(), type, action.kind === "FixedArrayZero", frame.site, reports);
-                    if (frame.first === null) return null;
+                    const array = createArray(headers.types(), type, action.kind === "FixedArrayZero", frame.site, reports);
+                    if (array === null) return null;
+                    frame.first = run.calls.products.add(array);
                 }
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
@@ -317,8 +324,9 @@ export class ScalarFacts {
                 if (this.layouts === null) this.layouts = new Layouts();
                 const receiver = this.layouts.create(builder.bindings, headers, type, frame.site, reports);
                 if (receiver === null) return null;
-                if (frame.invocation === null) frame.first = receiver;
-                else run.calls.edit(frame.invocation.id).installReceiver(receiver);
+                const id = run.calls.products.add(receiver);
+                if (frame.invocation === null) frame.first = id;
+                else run.calls.edit(frame.invocation.id).installReceiver(id);
             }
             if (frame.invocation !== null) {
                 const signature = selectedSignature(action);
@@ -523,15 +531,15 @@ export class ScalarFacts {
                 : failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             if (materialize && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
-                value = constantValue(value);
-                if (value === null || !materializable(value, frame.site, frame.active, reports)) {
+                value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
+                if (value === null) {
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 builder.resolveComptime(frame.node, frame.specialization, value);
             }
             if (copies && value !== null && value !== "Fault") {
-                value = duplicateValue(value, frame.site, frame.active, reports);
+                value = duplicateValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
             const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
@@ -576,7 +584,8 @@ export class ScalarFacts {
     }
 
     private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, reports: mut<Reports>,
-        run: mut<Evaluation>, value: owned<Fact | null>, request: NodeId | null): boolean {
+        run: mut<Evaluation>, delivered: owned<Fact | null>, request: NodeId | null): boolean {
+        let value = delivered;
         const depth = rowCount(run.stack);
         const previous = depth === 1 ? null : rowAt(run.stack, depth - 2);
         const readsConstant = previous !== null && previous.kind === "Expression" && previous.role === "ConstantRead";
@@ -591,10 +600,12 @@ export class ScalarFacts {
             appendRow<Step>(run.stack, task);
             return true;
         }
-        if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.role !== "Comptime"
-            && (depth === 1 || readsConstant) && !materializable(value, frame.site, frame.active, reports)) {
-            failure(syntax, request, frame.node, run.stack, "CONST03", reports);
-            return false;
+        if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && (depth === 1 || readsConstant)) {
+            value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
+            if (value === null) {
+                failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                return false;
+            }
         }
         const finished = popStep(run.stack, run.calls);
         if (depth === 1) {

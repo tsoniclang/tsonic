@@ -31,7 +31,8 @@ their respective values. An absence has no payload. A Fin has a bounded
 positions outside the value or unmaterialized open requests fail. No
 exposed slots, caller-selected type tags or evaluation handles.
 
-A reader copies a scalar payload or borrows a completed aggregate.
+A reader copies a scalar payload or resolves a completed aggregate key
+through the checked program and borrows that row for the observation.
 Use the same bounds and sparse override lookup as evaluation. Return the
 shared scalar default when no override is stored. For an explicit slot,
 project its constant directly. Never follow a location into evaluation
@@ -178,6 +179,16 @@ storage, build one independent destination per reached aggregate. Install
 each completed child at its original position before advancing the parent.
 A retained location can travel through a permitted copy of a view, but
 prevents publication of that value as a constant.
+
+The evaluation owns working aggregates. The checked program owns completed
+ones. Carry an immutable key with the storage domain, row position, active
+kind and closed type. Resolve it on use. Only a working row accepts edits,
+move or cleanup. On publication validate each occupied row and transfer
+its storage after its children, replacing their keys at the original
+stored positions. Remove the source row before publishing its key. Keep
+completed children in place on subsequent reads. A failed traversal
+publishes no root and discards its newly completed rows. Only checked
+keys and scalar values can outlive the evaluation in a cache.
 
 An executed dynamic bound or shift failure is CONST04 (Bounds or
 ShiftRange). A statically invalid index or shift count is INDEX01 or

@@ -4,7 +4,7 @@ import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultAccess } from "../types/origins.js";
-import type { ConstantValue } from "../types/value.js";
+import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { ArgumentAccess, Partition, ReceiverAccess, Environment } from "../types/formation.js";
@@ -196,14 +196,14 @@ export class Comptime {
 
     resolvedCount(): uint32 { return rowCount(this.values); }
 
-    ready(ordinal: owned<uint32>): borrow<ConstantValue | null> {
+    ready(ordinal: uint32): ConstantValue | null {
         const slot = this.contexts.lookup(ordinal, 0);
         return slot === null ? null : rowAt(this.values, slot);
     }
 
     resolve(this: mut<Comptime>, ordinal: uint32, value: ConstantValue): void {
         if (this.contexts.insert(ordinal, 0, rowCount(this.values)) !== null) throw new Error("Repeated static evaluation");
-        appendRow(this.values, value);
+        appendRow(this.values, publishedConstant(value));
     }
 }
 
@@ -215,7 +215,7 @@ export class ModuleConstant {
     constructor(type: TypeId, value: ConstantValue) {
         this.kind = "ModuleConstant";
         this.type = type;
-        this.value = value;
+        this.value = publishedConstant(value);
     }
 }
 

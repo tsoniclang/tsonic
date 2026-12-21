@@ -10,7 +10,7 @@ import type { CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Replacements } from "./receiver.js";
-import type { ConstantValue } from "../types/value.js";
+import { AggregateTable, type ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
@@ -406,6 +406,7 @@ export class CheckedContext implements ImplicitlyCopyable {
 }
 
 export class Bodies {
+    readonly constants: AggregateTable;
     private readonly entries: Uint32Vector;
     private readonly contexts: List<CheckedContext | null>;
     private readonly inventories: List<CheckedScopes>;
@@ -415,8 +416,10 @@ export class Bodies {
     private readonly instances: Instances;
     private readonly independent: PairIndex;
 
-    constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: owned<PairIndex>, inventories: owned<List<CheckedScopes>>) {
+    constructor(entries: owned<Uint32Vector>, contexts: owned<List<CheckedContext | null>>, declarations: owned<Uint32Vector>,
+        sites: owned<Sites>, offsets: owned<Uint32Vector>, instances: owned<Instances>, independent: owned<PairIndex>,
+        inventories: owned<List<CheckedScopes>>, constants: owned<AggregateTable>) {
+        this.constants = constants;
         this.inventories = inventories;
         this.independent = independent;
         this.offsets = offsets;
@@ -568,6 +571,7 @@ export class BodyMark implements ImplicitlyCopyable {
 }
 
 export class BodyBuilder {
+    constants: AggregateTable;
     preparation: Preparation;
     failures: FailureChecks;
     retention: Retention;
@@ -589,6 +593,7 @@ export class BodyBuilder {
     readonly bindings: borrow<Bindings>;
 
     constructor(nodes: uint32, bindings: Bindings) {
+        this.constants = AggregateTable.constants();
         this.preparation = new Preparation();
         this.failures = new FailureChecks();
         this.retention = new Retention();
@@ -1081,7 +1086,7 @@ export class BodyBuilder {
         replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
-    finish(this: mut<BodyBuilder>, types: mut<Types>, independent: owned<PairIndex>, reports: mut<Reports>): Bodies | null {
+    finish(this: owned<BodyBuilder>, types: mut<Types>, independent: owned<PairIndex>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
         if (!reports.hasErrors()) this.sites.publish(this.continuations);
@@ -1119,6 +1124,6 @@ export class BodyBuilder {
             }
         }
         if (next !== instances.count()) throw new Error("Unpublished instances");
-        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, independent, this.inventories);
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, independent, this.inventories, this.constants);
     }
 }

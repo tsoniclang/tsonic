@@ -126,18 +126,21 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         : calls.captures.address(outer, inherited);
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
-        const value = aggregate(calls.readAt(place));
+        const id = aggregate(calls.readAt(builder.constants, place));
+        if (id === null) throw new Error("Missing capture owner");
+        const value = calls.contents(builder.constants, id);
         const step = decision(builder, calls.captures.projection(rest - 1));
-        if (value === null) throw new Error("Missing capture owner");
+        let position: uint32;
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
             if (value.fields === null) throw new Error("Missing captured field");
-            place = value.address(builder.bindings.fieldPosition(value.fields.declaration, step.field));
+            position = builder.bindings.fieldPosition(value.fields.declaration, step.field);
         } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
             && step.index !== null) {
             if (step.index >= value.count) throw new Error("Unvalidated fixed index");
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
-            place = value.address(step.index);
+            position = step.index;
         } else throw new Error("Missing retained projection");
+        place = value.binding(position) ?? new Location(id, position);
     }
     return place;
 }
@@ -160,7 +163,7 @@ function create(syntax: Syntax, builder: BodyBuilder, types: Types,
         const capture = action.captures.at(slot);
         const node = calls.captures.trace(syntax, capture, frame.site, reports);
         if (node === null) return null;
-        let place = root(calls, builder, node, capture, owner, frame.site, reports);
+        const place = root(calls, builder, node, capture, owner, frame.site, reports);
         if (place === null) return null;
         if (action.moving) {
             const moved = calls.take(place);

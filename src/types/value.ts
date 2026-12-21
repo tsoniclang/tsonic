@@ -5,7 +5,7 @@ import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";
 
 export class ConstantText implements ImplicitlyCopyable {
@@ -101,11 +101,11 @@ class CapturedCells implements ImplicitlyCopyable {
 
 export const capturedCells = new CapturedCells();
 
-type SlotOwner = CallId | CapturedCells | Aggregate | InterfaceValue;
+type SlotOwner = CallId | CapturedCells | AggregateId | InterfaceValue;
 
-export class Location {
+export class Location implements ImplicitlyCopyable {
     readonly kind: "Location";
-    owner: SlotOwner;
+    readonly owner: SlotOwner;
     readonly position: uint32;
 
     constructor(owner: SlotOwner, position: uint32) {
@@ -199,7 +199,7 @@ export class Aggregate {
         return this.fill.value();
     }
 
-    constantAt(position: owned<uint32>): ConstantProjection {
+    constantAt(position: uint32): ConstantValue {
         const slot = this.storedPosition(position);
         if (slot === null) return this.defaultElement();
         const value = rowAt(this.values, slot);
@@ -208,11 +208,12 @@ export class Aggregate {
         if (value.kind === "Location" || value.kind === "Error" || value.kind === "Callable" || value.kind === "Interface") {
             throw new Error("Missing published constant slot");
         }
-        return projectConstant(value);
+        return value;
     }
 
-    address(position: uint32): Location {
-        return this.binding(position) ?? new Location(this, position);
+    publishChild(this: mut<Aggregate>, slot: uint32, child: AggregateId): void {
+        if (!child.published) throw new Error("Unpublished child");
+        replaceRow<Stored>(this.values, slot, child);
     }
 
     direct(position: uint32): RuntimeValue | null {
@@ -257,27 +258,72 @@ export class Aggregate {
 
 export type FinResult = ConstantFin | "Absence";
 type ScalarConstant = ConstantNumber | ConstantText | boolean | FinResult;
-export type ConstantValue = ScalarConstant | Aggregate;
+export type ConstantValue = ScalarConstant | AggregateId;
 
-class AggregateView implements ImplicitlyCopyable {
+export class AggregateId implements ImplicitlyCopyable {
     readonly kind: AggregateKind;
-    readonly subject: borrow<Aggregate>;
+    readonly type: TypeId;
+    readonly position: uint32;
+    readonly published: boolean;
 
-    constructor(subject: Aggregate) {
-        this.kind = subject.kind;
-        this.subject = subject;
+    constructor(value: Aggregate, position: uint32, published: boolean) {
+        this.kind = value.kind;
+        this.type = value.type;
+        this.position = position;
+        this.published = published;
     }
 }
 
-export type ConstantProjection = ScalarConstant | AggregateView;
+export class AggregateTable {
+    private rows: List<Aggregate | null> | null;
+    private readonly published: boolean;
 
-export function projectConstant(value: ConstantValue): ConstantProjection {
-    if (value === true || value === false || value === "Absence") return value;
-    if (value.kind === "Number" || value.kind === "Text" || value.kind === "Fin") return value;
-    return new AggregateView(value);
+    private constructor(published: boolean) {
+        this.rows = null;
+        this.published = published;
+    }
+
+    static working(): AggregateTable { return new AggregateTable(false); }
+    static constants(): AggregateTable { return new AggregateTable(true); }
+
+    count(): uint32 { return this.rows === null ? 0 : rowCount(this.rows); }
+
+    add(this: mut<AggregateTable>, value: owned<Aggregate>): AggregateId {
+        if (this.rows === null) this.rows = createList<Aggregate | null>();
+        const id = new AggregateId(value, rowCount(this.rows), this.published);
+        appendRow<Aggregate | null>(this.rows, value);
+        return id;
+    }
+
+    at(id: owned<AggregateId>): borrow<Aggregate> {
+        if (this.rows === null || id.published !== this.published) throw new Error("Wrong aggregate table");
+        const row = rowAt(this.rows, id.position);
+        if (row === null || row.kind !== id.kind || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        return row;
+    }
+
+    edit(this: mut<AggregateTable>, id: owned<AggregateId>): mut<Aggregate> {
+        if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
+        let row = editRow(this.rows, id.position);
+        if (row === null || row.kind !== id.kind || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        return row;
+    }
+
+    take(this: mut<AggregateTable>, id: AggregateId): Aggregate {
+        if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
+        const value = exchangeRow<Aggregate | null>(this.rows, id.position, null);
+        if (value === null || value.kind !== id.kind || value.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        return value;
+    }
+
+    rewind(this: mut<AggregateTable>, mark: uint32): void {
+        if (!this.published || mark > this.count()) throw new Error("Invalid publication mark");
+        if (this.rows === null) return;
+        while (rowCount(this.rows) > mark) popRow(this.rows);
+    }
 }
 
-export class Callable {
+export class Callable implements ImplicitlyCopyable {
     readonly kind: "Callable";
     readonly type: TypeId;
     readonly site: NodeId;
@@ -319,13 +365,13 @@ export class LanguageError {
     }
 }
 
-export class InterfaceValue {
+export class InterfaceValue implements ImplicitlyCopyable {
     readonly kind: "Interface";
     readonly type: TypeId;
-    readonly payload: Aggregate;
+    readonly payload: AggregateId;
     readonly witness: WitnessId;
 
-    constructor(type: TypeId, payload: Aggregate, witness: WitnessId) {
+    constructor(type: TypeId, payload: AggregateId, witness: WitnessId) {
         this.kind = "Interface";
         this.type = type;
         this.payload = payload;
@@ -335,13 +381,19 @@ export class InterfaceValue {
 
 export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
 
-export function constantValue(value: owned<Stored>): ConstantValue | null {
+export function constantValue(value: Stored): ConstantValue | null {
     if (value === null || value === true || value === false || value === "Absence") return value;
     if (value.kind === "Location" || value.kind === "Callable" || value.kind === "Error" || value.kind === "Interface") return null;
     return value;
 }
 
-export function aggregate(value: RuntimeValue | null): Aggregate | null {
+export function publishedConstant(value: ConstantValue): ConstantValue {
+    const id = aggregate(value);
+    if (id !== null && !id.published) throw new Error("Unpublished aggregate");
+    return value;
+}
+
+export function aggregate(value: RuntimeValue | null): AggregateId | null {
     if (value === null || value === true || value === false || value === "Absence") return null;
     return value.kind === "FixedArray" || value.kind === "Nominal" ? value : null;
 }

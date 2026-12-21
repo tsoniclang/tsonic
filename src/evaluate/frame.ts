@@ -60,13 +60,13 @@ function result(types: Types, action: Action, value: NumericBits | boolean | Num
     return new ConstantNumber(domain, value);
 }
 
-function equal(types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, codec: mut<FloatCodec>): boolean {
+function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, codec: mut<FloatCodec>): boolean {
     if (left === "Absence") return right === "Absence";
     if (left === true) return right === true;
     if (left === false) return right === false;
     if (right === "Absence" || right === true || right === false) return false;
     if (left.kind === "Text") return right.kind === "Text" && left.value === right.value;
-    if (left.kind === "Nominal" && right.kind === "Nominal") return left.sameIdentity(right);
+    if (left.kind === "Nominal" && right.kind === "Nominal") return calls.products.at(left).sameIdentity(calls.products.at(right));
     const domain = numeric(types.kind(first.type));
     if (domain === null || left.kind !== "Number" || right.kind !== "Number") throw new Error("Wrong equality operands");
     return equalNumbers(left.bits, right.bits, domain, codec);
@@ -299,7 +299,7 @@ export class Frame {
                 || value === "Dynamic" || value === "Fault" || value === null) {
                 throw new Error("Unresolved array element");
             }
-            this.first.append(value);
+            calls.products.edit(this.first).append(value);
             return;
         }
         if (this.invocation !== null) {
@@ -379,11 +379,11 @@ export class Frame {
     }
 
     prior(calls: Calls, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
-        if (this.cell !== null) return calls.readAt(this.cell);
+        if (this.cell !== null) return calls.readAt(builder.constants, this.cell);
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.role === "OperatorUpdate"
             ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : decision(builder, this.node);
-        return calls.prior(this.environment, action);
+        return calls.prior(builder.constants, this.environment, action);
     }
 
     replacement(): boolean {
@@ -416,7 +416,7 @@ export class Frame {
         if (!this.enabled) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
-            return calls.readAt(this.captured);
+            return calls.readAt(builder.constants, this.captured);
         }
         const left = this.first;
         const right = this.later ?? left;
@@ -439,12 +439,13 @@ export class Frame {
         if (action.kind === "Construct") return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
-            return calls.receiver(this.environment);
+            return calls.receiver(builder.constants, this.environment);
         }
         if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
             || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
-            const base = aggregate(left);
-            if (base === null) throw new Error("Missing aggregate owner");
+            const id = aggregate(left);
+            if (id === null) throw new Error("Missing aggregate owner");
+            const base = calls.contents(builder.constants, id);
             let position: uint32;
             if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
                 if (base.fields === null) throw new Error("Expected declared fields");
@@ -457,9 +458,9 @@ export class Frame {
             const binding = base.binding(position);
             if (this.demand.needsCell()) {
                 if (!reports.admitEvaluationBytes(this.site, base.fill === null ? 16 : 48)) return null;
-                this.cell = binding ?? new Location(base, position);
+                this.cell = binding ?? new Location(id, position);
             }
-            return binding === null ? base.direct(position) : calls.readAt(binding);
+            return binding === null ? base.direct(position) : calls.readAt(builder.constants, binding);
         }
         if (action.kind === "InitializeField" || action.kind === "ReplaceField" || action.kind === "ConditionalFieldWrite"
             || action.kind === "ReplaceIndex" || action.kind === "InitializeLocal"
@@ -468,7 +469,7 @@ export class Frame {
             || action.kind === "ReplaceParameter") {
             return right;
         }
-        if (action.kind === "OperatorUpdate") return this.invocation === null ? null : this.invocation.output(calls);
+        if (action.kind === "OperatorUpdate") return this.invocation === null ? null : this.invocation.output(calls, builder);
         if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero") return left;
         if (action.kind === "FinFrom") {
             if (right === null) throw new Error("Missing bounded index input");
@@ -482,7 +483,7 @@ export class Frame {
         if (action.kind === "OperatorCall" || action.kind === "ValueCall" || action.kind === "MethodCall"
             || action.kind === "SourceCall") {
             if (!action.resultCopy) this.cell = this.invocation === null ? null : this.invocation.outputLocation();
-            return this.invocation === null ? null : this.invocation.output(calls);
+            return this.invocation === null ? null : this.invocation.output(calls, builder);
         }
         if (action.kind === "Discard") return null;
         if (action.kind === "ExplicitMove") {
@@ -502,7 +503,7 @@ export class Frame {
         }
         if (action.kind === "ParameterPlace" || action.kind === "ParameterCopy" || action.kind === "ParameterRead") {
             if (this.environment === null) throw new Error("Missing parameter activation");
-            return calls.parameter(this.environment, action.parameter);
+            return calls.parameter(builder.constants, this.environment, action.parameter);
         }
         if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right ?? "Dynamic";
         if (action.kind === "Numeric") return result(types, action, action.bits);
@@ -520,7 +521,7 @@ export class Frame {
         if (action.kind === "String") return new ConstantText(syntax.stringValue(this.node));
         if (action.kind === "Absence") return "Absence";
         if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") {
-            return this.environment === null ? right : calls.local(this.environment, action.local);
+            return this.environment === null ? right : calls.local(builder.constants, this.environment, action.local);
         }
         if (action.kind === "Group" || action.kind === "LiteralSign" || action.kind === "ExplicitCopy"
             || action.kind === "CheckOverflow" || action.kind === "Conditional" || action.kind === "Coalesce"
@@ -531,7 +532,7 @@ export class Frame {
         if (action.kind === "Equal" || action.kind === "NotEqual") {
             if (left === null || right === null) throw new Error("Missing equality operand");
             const operand = decision(builder, syntax.child(this.node, 0));
-            const same = equal(types, operand, left, right, codec);
+            const same = equal(calls, types, operand, left, right, codec);
             return action.kind === "Equal" ? same : !same;
         }
         if (action.kind === "Convert") {

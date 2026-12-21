@@ -6,7 +6,7 @@ import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { popRow, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
+import { type AggregateId, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
 import { type Frame, frameBytes, type Temporary } from "./frame.js";
@@ -54,17 +54,16 @@ export class Release {
     readonly node: NodeId;
     readonly site: EvaluationSite;
     readonly active: uint32;
-    private owner: Aggregate | Callable | null;
+    private owner: AggregateId | Callable | null;
     private remaining: uint32;
     private readonly order: OrderedPositions | null;
     private pendingHook: DeclarationId | null;
     invocation: Activation | null;
 
-    constructor(owner: owned<Aggregate | Callable>, node: NodeId, site: EvaluationSite, active: uint32,
-        order: owned<OrderedPositions | null>, count: uint32) {
+    constructor(owner: owned<AggregateId | Callable>, node: NodeId, site: EvaluationSite, active: uint32,
+        order: owned<OrderedPositions | null>, count: uint32, hook: DeclarationId | null) {
         this.kind = "Release";
-        this.pendingHook = owner.kind === "Nominal" && owner.complete() && owner.fields !== null
-            ? owner.fields.hook : null;
+        this.pendingHook = hook;
         this.invocation = null;
         this.owner = owner;
         this.node = node;
@@ -119,7 +118,7 @@ export class Release {
                     throw new Error("Missing capture owner");
                 }
                 value = calls.captures.withdraw(this.owner.environment, this.remaining);
-            } else value = this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
+            } else value = calls.products.edit(this.owner).takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, calls, value, this.node, this.site, this.active, reports);
             if (reports.stopped() || child !== null) return child;
@@ -131,13 +130,17 @@ export class Release {
 export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node: NodeId,
     origin: EvaluationSite, active: uint32, reports: mut<Reports>): Release | null {
     const value = input !== true && input !== false && input !== "Absence" && input.kind === "Interface" ? input.payload : input;
-    let owner: Aggregate | Callable;
+    let owner: AggregateId | Callable;
     let remaining: uint32;
-    const composite = aggregate(value);
-    if (composite !== null) {
+    let hook: DeclarationId | null = null;
+    const id = aggregate(value);
+    if (id !== null) {
+        if (id.published) return null;
+        const composite = calls.products.at(id);
         remaining = composite.releaseCount();
-        if (remaining === 0 && (!composite.complete() || composite.fields === null || composite.fields.hook === null)) return null;
-        owner = composite;
+        if (composite.complete() && composite.fields !== null) hook = composite.fields.hook;
+        if (remaining === 0 && hook === null) return null;
+        owner = id;
     } else {
         if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
             || value.environment === null) return null;
@@ -148,17 +151,18 @@ export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node:
     const site = reports.induced(syntax.span(node), origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
     let order: OrderedPositions | null = null;
-    if (owner.kind === "FixedArray" && owner.fill !== null && owner.stored() > 1) {
-        const count = owner.stored();
+    const array = owner.kind === "FixedArray" ? calls.products.at(owner) : null;
+    if (array !== null && array.fill !== null && array.stored() > 1) {
+        const count = array.stored();
         if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
         for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
             if (!reports.admitWork("constant", count, syntax.span(node))) return null;
         }
         order = new OrderedPositions(count, (first, second) => {
-            const left = owner.key(first);
-            const right = owner.key(second);
+            const left = array.key(first);
+            const right = array.key(second);
             return left < right ? -1 : left === right ? 0 : 1;
         });
     }
-    return new Release(owner, node, site, active + 1, order, remaining);
+    return new Release(owner, node, site, active + 1, order, remaining, hook);
 }

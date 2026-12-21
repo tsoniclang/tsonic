@@ -8,17 +8,19 @@ import { Error, type borrow, type mut, type owned, type uint32 } from "../platfo
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, CallId, Location, readDirect, type RuntimeValue, type Stored,
+import { aggregate, type Aggregate, type AggregateId, AggregateTable, CallId, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
 
 export class Calls {
     private rows: List<CallStorage> | null;
     private ordinal: uint32;
     captures: CaptureStore | null;
+    products: AggregateTable;
 
     constructor() {
         this.rows = null;
         this.ordinal = 0;
+        this.products = AggregateTable.working();
         this.captures = null;
     }
 
@@ -52,7 +54,11 @@ export class Calls {
         popRow(this.rows);
     }
 
-    readAt(address: Location): RuntimeValue | null {
+    contents(constants: AggregateTable, id: owned<AggregateId>): borrow<Aggregate> {
+        return id.published ? constants.at(id) : this.products.at(id);
+    }
+
+    readAt(constants: AggregateTable, address: Location): RuntimeValue | null {
         const owner = address.owner;
         const position = address.position;
         if (owner.kind === "Activation") return readDirect(this.at(owner).stored(position));
@@ -64,15 +70,15 @@ export class Calls {
             if (position !== 0) throw new Error("Invalid interface view");
             return owner;
         }
-        return owner.direct(position);
+        return this.contents(constants, owner).direct(position);
     }
 
-    read(value: Stored): RuntimeValue | null {
+    read(constants: AggregateTable, value: Stored): RuntimeValue | null {
         const address = storedLocation(value);
-        return address === null ? readDirect(value) : this.readAt(address);
+        return address === null ? readDirect(value) : this.readAt(constants, address);
     }
 
-    take(this: mut<Calls>, address: mut<Location>): RuntimeValue | null {
+    take(this: mut<Calls>, address: Location): RuntimeValue | null {
         const position = address.position;
         if (address.owner.kind === "Activation") return this.edit(address.owner).take(position);
         if (address.owner.kind === "CapturedCells") {
@@ -80,21 +86,21 @@ export class Calls {
             return this.captures.take(position);
         }
         if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
-        return address.owner.take(position);
+        return this.products.edit(address.owner).take(position);
     }
 
-    write(this: mut<Calls>, address: mut<Location>, value: owned<Stored>, retain: boolean): void {
+    write(this: mut<Calls>, address: Location, value: owned<Stored>, retain: boolean): void {
         const position = address.position;
         if (address.owner.kind === "Activation") this.edit(address.owner).write(position, value, retain);
         else if (address.owner.kind === "CapturedCells") {
             if (this.captures === null) throw new Error("Missing capture storage");
             this.captures.write(position, value, retain);
         } else if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
-        else address.owner.write(position, value, retain);
+        else this.products.edit(address.owner).write(position, value, retain);
     }
 
     private update(this: mut<Calls>, id: CallId, slot: uint32, value: owned<RuntimeValue>): void {
-        let target = storedLocation(this.at(id).stored(slot));
+        const target = storedLocation(this.at(id).stored(slot));
         if (target === null) this.edit(id).write(slot, value, false);
         else this.write(target, value, false);
     }
@@ -109,29 +115,29 @@ export class Calls {
         this.update(id, slot, value);
     }
 
-    prior(id: CallId, action: Action): RuntimeValue | null {
+    prior(constants: AggregateTable, id: CallId, action: Action): RuntimeValue | null {
         const storage = this.at(id);
         const position = storage.priorSlot(action);
-        return position === null ? null : this.read(storage.stored(position));
+        return position === null ? null : this.read(constants, storage.stored(position));
     }
 
-    receiver(id: CallId): Aggregate {
+    receiver(constants: AggregateTable, id: CallId): AggregateId {
         const storage = this.at(id);
-        const receiver = storage.hasReceiver() ? aggregate(this.read(storage.stored(0))) : null;
+        const receiver = storage.hasReceiver() ? aggregate(this.read(constants, storage.stored(0))) : null;
         if (receiver === null) throw new Error("Missing instance receiver");
         return receiver;
     }
 
-    parameter(id: CallId, slot: uint32): RuntimeValue {
+    parameter(constants: AggregateTable, id: CallId, slot: uint32): RuntimeValue {
         const storage = this.at(id);
-        const value = this.read(storage.stored(storage.parameterSlot(slot)));
+        const value = this.read(constants, storage.stored(storage.parameterSlot(slot)));
         if (value === null) throw new Error("Uninitialized argument");
         return value;
     }
 
-    local(id: CallId, node: NodeId): RuntimeValue {
+    local(constants: AggregateTable, id: CallId, node: NodeId): RuntimeValue {
         const storage = this.at(id);
-        const value = this.read(storage.stored(storage.localSlot(node)));
+        const value = this.read(constants, storage.stored(storage.localSlot(node)));
         if (value === null) throw new Error("Uninitialized local");
         return value;
     }
@@ -154,7 +160,7 @@ export class CallStorage {
         this.locals = null;
     }
 
-    installReceiver(this: mut<CallStorage>, receiver: owned<Aggregate | Location>): void {
+    installReceiver(this: mut<CallStorage>, receiver: owned<AggregateId | Location>): void {
         if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");
         appendRow<Stored>(this.slots, receiver);
         this.firstParameter = 1;
@@ -162,7 +168,7 @@ export class CallStorage {
 
     hasReceiver(): boolean { return this.firstParameter !== 0 && rowAt(this.slots, 0) !== null; }
 
-    takeReceiver(this: mut<CallStorage>): Aggregate {
+    takeReceiver(this: mut<CallStorage>): AggregateId {
         if (this.firstParameter === 0) throw new Error("Missing instance receiver");
         const value = this.take(0);
         if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Nominal") {

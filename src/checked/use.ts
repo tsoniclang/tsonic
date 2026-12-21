@@ -2,7 +2,6 @@ import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
-import { projectConstant } from "../types/value.js";
 import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Suspension } from "../check/continuations.js";
@@ -273,11 +272,11 @@ export class CheckedUse {
             return new CheckedConstant(this.#data, types.staticValue(this.#data.bodies.instance(key).type(types, action.variable)));
         }
         if (action !== null && action.kind === "ModuleConstant") {
-            return new CheckedConstant(this.#data, projectConstant(action.value));
+            return new CheckedConstant(this.#data, action.value);
         }
         if (action !== null && action.kind === "Comptime") {
             const value = action.ready(key === null ? 0 : key.key());
-            if (value !== null) return new CheckedConstant(this.#data, projectConstant(value));
+            if (value !== null) return new CheckedConstant(this.#data, value);
         }
         throw new Error("Not a materialized constant");
     }
