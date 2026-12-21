@@ -6,7 +6,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { NumericBits } from "../platform/bits.js";
+import { NumericBits } from "../platform/bits.js";
 
 export class ConstantText {
     readonly kind: "Text";
@@ -70,7 +70,23 @@ export class Fields {
     }
 }
 
-export type DefaultValue = ConstantNumber | false | "Absence";
+const zeroBits = new NumericBits(0, 0);
+
+export class DefaultValue implements ImplicitlyCopyable {
+    private readonly number: ConstantNumber | null;
+    private readonly logical: boolean;
+
+    constructor(domain: NumericKind | null, logical: boolean) {
+        if (domain !== null && logical) throw new Error("Conflicting array defaults");
+        this.number = domain === null ? null : new ConstantNumber(domain, zeroBits);
+        this.logical = logical;
+    }
+
+    value(): RuntimeValue {
+        if (this.number !== null) return this.number;
+        return this.logical ? false : "Absence";
+    }
+}
 
 export type Stored = RuntimeValue | Location | null;
 
@@ -172,9 +188,9 @@ export class Aggregate implements SlotOwner {
     private slot(position: uint32): Stored {
         if (position >= this.count) invalidRange("Invalid slot");
         if (this.fill === null) return rowAt(this.values, position);
-        if (this.changed === null) return this.fill;
+        if (this.changed === null) return this.fill.value();
         const slot = this.changed.lookup(position, 0);
-        return slot === null ? this.fill : rowAt(this.values, slot);
+        return slot === null ? this.fill.value() : rowAt(this.values, slot);
     }
 
     address(position: uint32): Location {

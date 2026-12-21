@@ -150,7 +150,12 @@ can produce a reached fault, but `1 << comptime(amount())` fixes the
 count statically. A call in either branch of a conditional count also
 prevents static status, even if not executed. A Fin is already bounded.
 An implicit-fill array stores only changed slots in addition to
-its default. An address of an untouched element can be acquired without
+its default. For a nonempty extent construct that default once after
+admitting its slot. Numeric zero preserves the selected domain and
+all-zero bits. The other defaults yield exactly false or source absence.
+Read the same default both before the first write and on a later sparse
+lookup that finds no stored element. An empty extent needs no default.
+An address of an untouched element can be acquired without
 creating the other elements. Moving clears exactly the consumed owner.
 Copying a value produces independent storage. Returning a materialized
 result to executing code also requires isolation from the completed
