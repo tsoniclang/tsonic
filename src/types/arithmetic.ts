@@ -12,12 +12,12 @@ function integer(bits: NumericBits, domain: NumericKind): Wide {
     return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
 }
 
-function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits | "Overflow" {
+function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits | null {
     const width = widthOf(domain);
     const raw = unsignedWide(value, width);
     if (checked) {
         const order = signedInteger(domain) ? compareWide(value, signedWide(raw, width)) : compareWide(value, raw);
-        if (order !== 0) return "Overflow";
+        if (order !== 0) return null;
     }
     return wideBits(raw);
 }
@@ -30,11 +30,10 @@ export function convert(bits: NumericBits, source: NumericKind, destination: Num
         if (floating(destination)) return packFloat(codec, value, destination === "Float32");
         const truncated = truncateWide(value);
         if (truncated === null) return "ConversionRange";
-        const encoded = store(truncated, destination, true);
-        return encoded === "Overflow" ? "ConversionRange" : encoded;
+        return store(truncated, destination, true) ?? "ConversionRange";
     }
     const value = integer(bits, source);
-    if (!floating(destination)) return store(value, destination, mode === "Checked");
+    if (!floating(destination)) return store(value, destination, mode === "Checked") ?? "Overflow";
     const width = widthOf(destination);
     const result = compareWide(value, wideWord(0)) < 0 ? floatBits(negateWide(value), wideWord(1), false, true, width)
         : floatBits(value, wideWord(1), false, false, width);
@@ -103,5 +102,5 @@ export function calculate(operator: NumericOperator, domain: NumericKind, mode: 
     const result = integerOperation(operator, domain, first, second);
     if (result === true || result === false || result === "Overflow" || result === "ZeroDivisor"
         || result === "ShiftRange" || result === "ConversionRange") return result;
-    return store(result, domain, mode === "Checked");
+    return store(result, domain, mode === "Checked") ?? "Overflow";
 }

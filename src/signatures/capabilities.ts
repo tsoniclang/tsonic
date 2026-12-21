@@ -1,4 +1,4 @@
-import { grantsTransfer } from "../model/core.js";
+import { grantsTransfer, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -7,7 +7,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { type CopyRequirement, supportsCopy } from "../types/relations.js";
+import { supportsCopy } from "../types/relations.js";
 import type { Annotations } from "./annotations.js";
 
 export class Claim {

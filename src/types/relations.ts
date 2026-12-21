@@ -1,4 +1,4 @@
-import { grantsTransfer } from "../model/core.js";
+import { grantsTransfer, type CopyRequirement } from "../model/core.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -33,8 +33,6 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     pair.append(right);
     return types.union(pair, reports, site);
 }
-
-export type CopyRequirement = "ImplicitlyCopyable" | "Copyable";
 
 function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);

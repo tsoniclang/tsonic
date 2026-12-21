@@ -172,7 +172,8 @@ export class OwnedAccess implements ImplicitlyCopyable {
 }
 
 export type ThreadCapability = "Sendable" | "Shareable";
-export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
+export type CopyRequirement = "Copyable" | "ImplicitlyCopyable";
+export type TransferCapability = "Movable" | CopyRequirement;
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
     return offered !== null && (required === "Movable" || offered === required || offered === "ImplicitlyCopyable");
