@@ -1,9 +1,9 @@
 import type { BodyBuilder } from "../check/contexts.js";
-import type { DeclarationId, InstanceId, NodeId } from "../model/ids.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { popRow, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
@@ -55,16 +55,17 @@ export class Release {
     readonly node: NodeId;
     readonly site: EvaluationSite;
     readonly active: uint32;
-    owner: Aggregate | Callable;
+    private owner: Aggregate | Callable | null;
     private remaining: uint32;
     private readonly order: OrderedPositions | null;
-    private called: boolean;
+    private pendingHook: DeclarationId | null;
     invocation: Activation | null;
 
-    constructor(owner: Aggregate | Callable, node: NodeId, site: EvaluationSite, active: uint32,
-        order: OrderedPositions | null, count: uint32) {
+    constructor(owner: owned<Aggregate | Callable>, node: NodeId, site: EvaluationSite, active: uint32,
+        order: owned<OrderedPositions | null>, count: uint32) {
         this.kind = "Release";
-        this.called = false;
+        this.pendingHook = owner.kind === "Nominal" && owner.complete() && owner.fields !== null
+            ? owner.fields.hook : null;
         this.invocation = null;
         this.owner = owner;
         this.node = node;
@@ -74,18 +75,23 @@ export class Release {
         this.order = order;
     }
 
-    hook(): DeclarationId | null {
-        if (this.called || this.owner.kind !== "Nominal" || !this.owner.complete()) return null;
-        return this.owner.fields === null ? null : this.owner.fields.hook;
+    hook(): DeclarationId | null { return this.pendingHook; }
+
+    receiverType(): TypeId {
+        if (this.pendingHook === null || this.owner === null) throw new Error("Missing release receiver");
+        return this.owner.type;
     }
 
     enter(this: mut<Release>, calls: mut<Calls>, instance: InstanceId | null, reports: mut<Reports>): boolean {
-        if (this.called || this.invocation !== null || this.owner.kind !== "Nominal") throw new Error("Invalid release invocation");
+        if (this.pendingHook === null || this.invocation !== null || this.owner === null || this.owner.kind !== "Nominal") {
+            throw new Error("Invalid release invocation");
+        }
         if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return false;
         this.invocation = new Activation(calls);
         let storage = calls.edit(this.invocation.id);
         storage.specialization = instance;
         storage.installReceiver(this.owner);
+        this.owner = null;
         return true;
     }
 
@@ -94,7 +100,8 @@ export class Release {
         if (this.invocation === null) throw new Error("Inactive release hook");
         const child = this.invocation.next(calls, syntax, builder, body, this.site, this.active + 1, reports);
         if (child === null && this.invocation.release === null && !this.invocation.failed()) {
-            this.called = true;
+            this.owner = calls.edit(this.invocation.id).takeReceiver();
+            this.pendingHook = null;
             calls.leave(this.invocation.id);
             this.invocation = null;
         }
@@ -103,6 +110,7 @@ export class Release {
 
     descend(this: mut<Release>, syntax: Syntax, functions: mut<Functions | null>,
         reports: mut<Reports>): Release | null {
+        if (this.owner === null || this.pendingHook !== null) throw new Error("Unfinished release hook");
         while (this.remaining > 0) {
             if (!reports.admitOperation(this.site)) return null;
             this.remaining -= 1;

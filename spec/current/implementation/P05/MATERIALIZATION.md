@@ -216,6 +216,12 @@ cannot be invoked or published. Only a successfully checked instance
 can supply the active call. Resolve these dependencies before entering
 a hook. After entry its cursor supplies only child sites or completion.
 
+While a hook is active its call storage holds the receiver. The release
+frame keeps the selected declaration through nested cleanup, handled
+faults and suspension. Take the updated receiver back before leaving the
+call and clear the hook before descending into the remaining fields.
+An incomplete construction does not select a hook.
+
 An explicit request inside a nontemplate body can run before that body's
 exit ranges close. Index each admitted release at registration, not at
 publication. The current body can observe its own checked prefix; other

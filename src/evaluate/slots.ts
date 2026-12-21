@@ -66,6 +66,15 @@ export class CallStorage implements SlotOwner {
         this.firstParameter = 1;
     }
 
+    takeReceiver(this: mut<CallStorage>): Aggregate {
+        if (this.firstParameter === 0) throw new Error("Missing instance receiver");
+        const value = this.take(0);
+        if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Nominal") {
+            throw new Error("Missing owned receiver");
+        }
+        return value;
+    }
+
     receiver(): Aggregate {
         const receiver = this.firstParameter === 0 ? null : aggregate(this.read(0));
         if (receiver === null) throw new Error("Missing instance receiver");

@@ -195,7 +195,7 @@ export class ScalarFacts {
                         let instance: InstanceId | null = null;
                         if (syntax.isTemplate(hook.index())) {
                             if (!reports.admitWork("specialization", 1, syntax.span(frame.node))) return null;
-                            const receiver = frame.owner.type;
+                            const receiver = frame.receiverType();
                             const key = headers.types().sequence(null, receiver);
                             instance = key === null ? null : builder.instances.find(hook, key);
                             const state = builder.instances.state(instance);
