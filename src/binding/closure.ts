@@ -35,10 +35,12 @@ class Discovery {
     private readonly paths: ModulePaths;
     private queue: Uint32Vector;
     private order: Uint32Vector;
-    private syntax = createList<ParsedFile>();
-    private edges = createList<List<ModuleTarget>>();
+    private syntax: List<ParsedFile>;
+    private edges: List<List<ModuleTarget>>;
 
     constructor(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths) {
+        this.syntax = createList<ParsedFile>();
+        this.edges = createList<List<ModuleTarget>>();
         this.input = input;
         this.paths = paths;
         this.queue = new Uint32Vector(input.count());

@@ -14,9 +14,10 @@ import type { ContextRef, NodeRef, ScopeRef } from "./references.js";
 class LoopRange {
     readonly outer: uint32;
     readonly first: uint32;
-    breaks: uint32 = 0;
+    breaks: uint32;
 
     constructor(outer: uint32, first: uint32) {
+        this.breaks = 0;
         this.outer = outer;
         this.first = first;
     }
@@ -27,10 +28,12 @@ class ProtectedRange {
     readonly next: uint32;
     readonly stream: uint32;
     readonly loops: uint32;
-    pending = createList<Completion>();
-    normal = false;
+    pending: List<Completion>;
+    normal: boolean;
 
     constructor(outer: ScopeExits, next: uint32, stream: uint32, loops: uint32) {
+        this.pending = createList<Completion>();
+        this.normal = false;
         this.outer = outer;
         this.next = next;
         this.stream = stream;

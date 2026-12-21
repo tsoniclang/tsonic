@@ -11,12 +11,13 @@ export class InputId {
 }
 
 export class View {
-    readonly kind: "View" = "View";
+    readonly kind: "View";
     readonly type: TypeId;
     readonly test: Span | null;
     readonly inputs: InputId | null;
 
     constructor(type: TypeId, test: Span | null, inputs: InputId | null) {
+        this.kind = "View";
         this.type = type;
         this.test = test;
         this.inputs = inputs;
@@ -27,9 +28,10 @@ class Inputs {
     readonly call: uint32 | null;
     readonly left: InputId | null;
     right: InputId | null;
-    seen: uint32 | null = null;
+    seen: uint32 | null;
 
     constructor(call: uint32 | null, left: InputId | null, right: InputId | null) {
+        this.seen = null;
         this.call = call;
         this.left = left;
         this.right = right;
@@ -40,11 +42,14 @@ class Pending {
     readonly node: NodeId;
     readonly site: Span;
     readonly reads: List<View>;
-    cause: uint32 | null = null;
-    test: Span | null = null;
-    entered = false;
+    cause: uint32 | null;
+    test: Span | null;
+    entered: boolean;
 
     constructor(node: NodeId, site: Span, reads: List<View>) {
+        this.cause = null;
+        this.test = null;
+        this.entered = false;
         this.node = node;
         this.site = site;
         this.reads = reads;
@@ -52,9 +57,15 @@ class Pending {
 }
 
 export class Dependencies {
-    private readonly settled = new PairIndex();
-    private waiting = createList<Pending>();
-    private inputs = createList<Inputs>();
+    private readonly settled: PairIndex;
+    private waiting: List<Pending>;
+    private inputs: List<Inputs>;
+
+    constructor() {
+        this.settled = new PairIndex();
+        this.waiting = createList<Pending>();
+        this.inputs = createList<Inputs>();
+    }
 
     mark(): uint32 { return rowCount(this.waiting); }
     size(): uint32 { return rowCount(this.inputs); }

@@ -77,9 +77,10 @@ export class Temporary {
     readonly source: NodeId;
     value: RuntimeValue | null;
     readonly prior: Temporary | null;
-    prepared: Temporary | null = null;
+    prepared: Temporary | null;
 
     constructor(source: NodeId, value: RuntimeValue, prior: Temporary | null) {
+        this.prepared = null;
         this.source = source;
         this.value = value;
         this.prior = prior;
@@ -87,23 +88,24 @@ export class Temporary {
 }
 
 export class Delivery {
-    readonly kind = "Delivery";
+    readonly kind: "Delivery";
     readonly value: RuntimeValue | null;
     readonly replace: boolean;
 
     constructor(value: RuntimeValue | null, replace: boolean) {
+        this.kind = "Delivery";
         this.value = value;
         this.replace = replace;
     }
 }
 
 export class Frame {
-    readonly kind = "Expression";
-    region: Frame | null = null;
-    temporaries: Temporary | null = null;
-    private prepared: Temporary | null = null;
-    forwarded: Temporary | null = null;
-    pending: Delivery | LanguageError | null = null;
+    readonly kind: "Expression";
+    region: Frame | null;
+    temporaries: Temporary | null;
+    private prepared: Temporary | null;
+    forwarded: Temporary | null;
+    pending: Delivery | LanguageError | null;
     readonly site: ChargeSite;
     readonly node: NodeId;
     readonly action: Action;
@@ -113,20 +115,36 @@ export class Frame {
     readonly instance: Instance | null;
     readonly environment: Activation | null;
     readonly invocation: Activation | null;
-    borrowing: "Mut" | "Read" | "Bind" | null = null;
-    private referent: Location | null = null;
-    cell: Location | null = null;
-    captured: Location | null = null;
-    callable: Callable | null = null;
-    witness: uint32 | null = null;
-    demand: Demand = "Value";
-    running = false;
+    borrowing: "Mut" | "Read" | "Bind" | null;
+    private referent: Location | null;
+    cell: Location | null;
+    captured: Location | null;
+    callable: Callable | null;
+    witness: uint32 | null;
+    demand: Demand;
+    running: boolean;
     next: uint32;
-    first: Fact | null = null;
-    last: Fact | null = null;
+    first: Fact | null;
+    last: Fact | null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
         active: uint32, environment: Activation | null, instance: Instance | null) {
+        this.kind = "Expression";
+        this.region = null;
+        this.temporaries = null;
+        this.prepared = null;
+        this.forwarded = null;
+        this.pending = null;
+        this.borrowing = null;
+        this.referent = null;
+        this.cell = null;
+        this.captured = null;
+        this.callable = null;
+        this.witness = null;
+        this.demand = "Value";
+        this.running = false;
+        this.first = null;
+        this.last = null;
         this.instance = instance;
         this.active = active;
         this.environment = environment;

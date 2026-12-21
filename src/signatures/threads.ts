@@ -32,12 +32,18 @@ class Input {
 
 class Requirements {
     readonly declaration: DeclarationId | null;
-    callers = createList<Demand>();
-    inputs = createList<Input>();
-    readonly required = new PairIndex();
-    readonly visited = new PairIndex();
+    callers: List<Demand>;
+    inputs: List<Input>;
+    readonly required: PairIndex;
+    readonly visited: PairIndex;
 
-    constructor(declaration: DeclarationId | null) { this.declaration = declaration; }
+    constructor(declaration: DeclarationId | null) {
+        this.callers = createList<Demand>();
+        this.inputs = createList<Input>();
+        this.required = new PairIndex();
+        this.visited = new PairIndex();
+        this.declaration = declaration;
+    }
 }
 
 class Demand {
@@ -59,11 +65,16 @@ function key(capability: ThreadCapability): uint32 {
 class Derivation {
     private readonly uses: mut<List<ThreadUse>>;
 
-    constructor(uses: mut<List<ThreadUse>>) { this.uses = uses; }
+    constructor(uses: mut<List<ThreadUse>>) {
+        this.known = new PairIndex();
+        this.classes = createList<Requirements>();
+        this.pending = createList<Demand>();
+        this.uses = uses;
+    }
 
-    private readonly known = new PairIndex();
-    private classes = createList<Requirements>();
-    private pending = createList<Demand>();
+    private readonly known: PairIndex;
+    private classes: List<Requirements>;
+    private pending: List<Demand>;
 
     private demand(this: mut<Derivation>, receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability): void {
         if (receiver.visited.insert(type.index(), key(capability), 0) === null) {

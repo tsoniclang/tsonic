@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -13,13 +13,16 @@ import type { Annotations } from "./annotations.js";
 
 class Schema {
     readonly owner: DeclarationId;
-    readonly stored = new Uint32Vector(0xffff_ffff);
+    readonly stored: Uint32Vector;
     readonly instance: TypeId;
     readonly specialized: boolean;
-    started = false;
-    finished = false;
+    started: boolean;
+    finished: boolean;
 
     constructor(owner: DeclarationId, instance: TypeId, specialized: boolean) {
+        this.stored = new Uint32Vector(0xffff_ffff);
+        this.started = false;
+        this.finished = false;
         this.owner = owner;
         this.instance = instance;
         this.specialized = specialized;
@@ -41,10 +44,11 @@ class Projection {
 
 class Frame {
     readonly schema: Schema;
-    pending = createList<Projection>();
+    pending: List<Projection>;
     private next: uint32;
 
     constructor(schema: Schema) {
+        this.pending = createList<Projection>();
         this.schema = schema;
         this.next = schema.owner.index() + 1;
     }
@@ -64,10 +68,17 @@ class Frame {
 }
 
 export class Storage {
-    private known = new PairIndex();
-    private schemas = createList<Schema>();
-    private visited = new PairIndex();
-    private substitutions = new Substitutions(null);
+    private known: PairIndex;
+    private schemas: List<Schema>;
+    private visited: PairIndex;
+    private substitutions: Substitutions;
+
+    constructor() {
+        this.known = new PairIndex();
+        this.schemas = createList<Schema>();
+        this.visited = new PairIndex();
+        this.substitutions = new Substitutions(null);
+    }
 
     private project(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         type: TypeId, reports: mut<Reports>): Schema | null {

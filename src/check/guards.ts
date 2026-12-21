@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -21,7 +21,11 @@ class Held {
 }
 
 export class Guards {
-    private active = createList<Held>();
+    private active: List<Held>;
+
+    constructor() {
+        this.active = createList<Held>();
+    }
 
     last(): NodeId | null {
         const count = rowCount(this.active);

@@ -4,7 +4,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { Literal, readLiteral } from "../types/literals.js";
@@ -25,11 +25,12 @@ class Fit {
 }
 
 export class PendingLiteral {
-    readonly kind: "Literal" = "Literal";
+    readonly kind: "Literal";
     private value: Literal;
     negative: boolean;
 
     constructor(floating: boolean) {
+        this.kind = "Literal";
         this.value = new Literal(floating);
         this.negative = false;
     }
@@ -106,22 +107,24 @@ export class PendingLiteral {
 }
 
 export class ChoiceArm {
-    readonly kind: "Arm" = "Arm";
+    readonly kind: "Arm";
     readonly site: NodeId;
     readonly type: TypeId;
 
     constructor(site: NodeId, type: TypeId) {
+        this.kind = "Arm";
         this.site = site;
         this.type = type;
     }
 }
 
 export class PendingChoice {
-    readonly kind: "PendingChoice" = "PendingChoice";
+    readonly kind: "PendingChoice";
     readonly left: ChoiceArm | PendingChoice;
     readonly right: ChoiceArm | PendingChoice;
 
     constructor(left: ChoiceArm | PendingChoice, right: ChoiceArm | PendingChoice) {
+        this.kind = "PendingChoice";
         this.left = left;
         this.right = right;
     }
@@ -174,8 +177,13 @@ export class PendingChoice {
 export type PendingOperand = PendingLiteral | PendingArrow | PendingChoice;
 
 export class PendingOperands {
-    private values = createList<PendingOperand | null>();
-    private contextual = false;
+    private values: List<PendingOperand | null>;
+    private contextual: boolean;
+
+    constructor() {
+        this.values = createList<PendingOperand | null>();
+        this.contextual = false;
+    }
 
     add(this: mut<PendingOperands>, slot: uint32, operand: PendingOperand): void {
         if (slot < rowCount(this.values)) throw new Error("Repeated pending argument");

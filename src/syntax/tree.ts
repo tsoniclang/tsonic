@@ -27,7 +27,7 @@ const firstModifier = 2;
 
 class TreeRows {
     readonly source: UnitSource;
-    kinds = createList<NodeKind>();
+    kinds: List<NodeKind>;
     starts: Uint32Vector;
     ends: Uint32Vector;
     payloads: Uint32Vector;
@@ -36,10 +36,13 @@ class TreeRows {
     items: Uint32Vector;
     paths: Uint32Vector;
     words: TextIndex;
-    strings = createList<string>();
-    modifiers = createList<FunctionModifier>();
+    strings: List<string>;
+    modifiers: List<FunctionModifier>;
 
     constructor(source: UnitSource) {
+        this.kinds = createList<NodeKind>();
+        this.strings = createList<string>();
+        this.modifiers = createList<FunctionModifier>();
         const limit = source.text().length + 1;
         this.source = source;
         this.starts = new Uint32Vector(limit);
@@ -206,7 +209,7 @@ export class SyntaxFile {
 }
 
 export class Syntax {
-    private files = createList<SyntaxFile>();
+    private files: List<SyntaxFile>;
     private readonly units: Uint32Vector;
     private readonly definitions: Uint32Vector;
     private readonly ends: Uint32Vector;
@@ -214,6 +217,7 @@ export class Syntax {
     private readonly names: uint32;
 
     constructor(sources: List<ParsedFile>) {
+        this.files = createList<SyntaxFile>();
         if (rowCount(sources) === 0) throw new Error("Missing project roots");
         let nodes: uint32 = 0;
         for (let position: uint32 = 0; position < rowCount(sources); position += 1) {

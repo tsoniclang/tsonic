@@ -9,40 +9,47 @@ import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from ".
 import type { NumericBits } from "../platform/bits.js";
 
 export class ConstantText {
-    readonly kind: "Text" = "Text";
+    readonly kind: "Text";
     readonly value: string;
-    constructor(value: string) { this.value = value; }
+    constructor(value: string) {
+        this.kind = "Text";
+        this.value = value;
+    }
 }
 
 export class ConstantNumber {
-    readonly kind: "Number" = "Number";
+    readonly kind: "Number";
     readonly domain: NumericKind;
     readonly bits: NumericBits;
 
     constructor(domain: NumericKind, bits: NumericBits) {
+        this.kind = "Number";
         this.domain = domain;
         this.bits = bits;
     }
 }
 
 export class ConstantFin {
-    readonly kind: "Fin" = "Fin";
+    readonly kind: "Fin";
     readonly type: TypeId;
     readonly index: uint32;
 
     constructor(type: TypeId, index: uint32) {
+        this.kind = "Fin";
         this.type = type;
         this.index = index;
     }
 }
 
 export class Fields {
-    private positions = new PairIndex();
-    private width: uint32 = 0;
+    private positions: PairIndex;
+    private width: uint32;
     readonly hook: DeclarationId | null;
     readonly materializable: boolean;
 
     constructor(identity: boolean, hook: DeclarationId | null, mustFinish: boolean) {
+        this.positions = new PairIndex();
+        this.width = 0;
         this.hook = hook;
         this.materializable = !identity && hook === null && !mustFinish;
     }
@@ -71,11 +78,12 @@ export interface SlotOwner {
 }
 
 export class Location {
-    readonly kind = "Location";
+    readonly kind: "Location";
     private readonly owner: SlotOwner;
     private readonly position: uint32;
 
     constructor(owner: SlotOwner, position: uint32) {
+        this.kind = "Location";
         this.owner = owner;
         this.position = position;
     }
@@ -97,12 +105,16 @@ export class Aggregate implements SlotOwner {
     readonly count: uint32;
     readonly fields: Fields | null;
     readonly fill: DefaultValue | null;
-    private values = createList<Stored>();
-    private changed: PairIndex | null = null;
-    private outstanding: uint32 = 0;
-    private installed: Uint32Vector | null = null;
+    private values: List<Stored>;
+    private changed: PairIndex | null;
+    private outstanding: uint32;
+    private installed: Uint32Vector | null;
 
     constructor(type: TypeId, count: uint32, fill: DefaultValue | null, fields: Fields | null) {
+        this.values = createList<Stored>();
+        this.changed = null;
+        this.outstanding = 0;
+        this.installed = null;
         this.kind = fields === null ? "FixedArray" : "Nominal";
         this.type = type;
         this.count = count;
@@ -172,13 +184,14 @@ export class Aggregate implements SlotOwner {
 export type ConstantValue = ConstantNumber | ConstantText | boolean | "Absence" | ConstantFin | Aggregate;
 
 export class Callable {
-    readonly kind: "Callable" = "Callable";
+    readonly kind: "Callable";
     readonly type: TypeId;
     readonly site: NodeId;
     readonly creator: uint32 | null;
     readonly environment: uint32 | null;
 
     constructor(type: TypeId, site: NodeId, creator: uint32 | null, environment: uint32 | null) {
+        this.kind = "Callable";
         this.type = type;
         this.site = site;
         this.creator = creator;
@@ -197,13 +210,15 @@ export class FailureOrigin {
 }
 
 export class LanguageError {
-    readonly kind: "Error" = "Error";
+    readonly kind: "Error";
     readonly type: TypeId;
     readonly reason: EvaluationFault;
     readonly text: string | null;
-    origin: FailureOrigin | null = null;
+    origin: FailureOrigin | null;
 
     constructor(type: TypeId, reason: EvaluationFault, text: string | null) {
+        this.kind = "Error";
+        this.origin = null;
         this.type = type;
         this.reason = reason;
         this.text = text;
@@ -211,12 +226,13 @@ export class LanguageError {
 }
 
 export class InterfaceValue implements SlotOwner {
-    readonly kind = "Interface";
+    readonly kind: "Interface";
     readonly type: TypeId;
     readonly payload: Aggregate;
     readonly witness: uint32;
 
     constructor(type: TypeId, payload: Aggregate, witness: uint32) {
+        this.kind = "Interface";
         this.type = type;
         this.payload = payload;
         this.witness = witness;

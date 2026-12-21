@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -22,10 +22,17 @@ class MethodPair {
 }
 
 export class Conformance {
-    readonly contracts = new Contracts();
-    readonly implementations = new PairIndex();
-    readonly requirements = new PairIndex();
-    private pending = createList<MethodPair>();
+    readonly contracts: Contracts;
+    readonly implementations: PairIndex;
+    readonly requirements: PairIndex;
+    private pending: List<MethodPair>;
+
+    constructor() {
+        this.contracts = new Contracts();
+        this.implementations = new PairIndex();
+        this.requirements = new PairIndex();
+        this.pending = createList<MethodPair>();
+    }
 
     implement(this: mut<Conformance>, head: uint32, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
         this.implementations.insert(head, required.index(), candidate.index());

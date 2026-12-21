@@ -40,14 +40,14 @@ export class Headers {
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
-    readonly conformance = new Conformance();
-    readonly inputs = new HeaderInputs();
-    threadUses = createList<ThreadUse>();
-    readonly external = new ExternalBindings();
-    private claims: List<Claim> | null = null;
+    readonly conformance: Conformance;
+    readonly inputs: HeaderInputs;
+    threadUses: List<ThreadUse>;
+    readonly external: ExternalBindings;
+    private claims: List<Claim> | null;
     private readonly domains: Uint32Vector;
-    private readonly hooks = new PairIndex();
-    private hasHooks = false;
+    private readonly hooks: PairIndex;
+    private hasHooks: boolean;
 
     protectsReceivers(): boolean { return this.hasHooks; }
 
@@ -82,6 +82,13 @@ export class Headers {
     private pending: SignatureFormation | null;
 
     constructor(types: Types, syntax: Syntax, formation: SignatureFormation) {
+        this.conformance = new Conformance();
+        this.inputs = new HeaderInputs();
+        this.threadUses = createList<ThreadUse>();
+        this.external = new ExternalBindings();
+        this.claims = null;
+        this.hooks = new PairIndex();
+        this.hasHooks = false;
         this.pendingStorage = new Storage();
         const domains = new Uint32Vector(syntax.definitionCount());
         for (let index: uint32 = 0; index < syntax.definitionCount(); index += 1) domains.append(index);

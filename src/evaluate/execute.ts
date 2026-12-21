@@ -5,7 +5,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -14,11 +14,15 @@ import { aggregate, type Aggregate, type LanguageError, Location, location, type
 import type { Action, Jump } from "../check/operations.js";
 
 export class Captures implements SlotOwner {
-    readonly kind = "Captures";
+    readonly kind: "Captures";
     readonly plan: CapturePlan;
-    private slots = createList<Stored>();
+    private slots: List<Stored>;
 
-    constructor(plan: CapturePlan) { this.plan = plan; }
+    constructor(plan: CapturePlan) {
+        this.kind = "Captures";
+        this.slots = createList<Stored>();
+        this.plan = plan;
+    }
 
     acquire(this: mut<Captures>, source: Location | RuntimeValue): void {
         const capture = this.plan.at(rowCount(this.slots));
@@ -73,36 +77,64 @@ class Resume {
 
 class Cursor {
     readonly site: NodeId;
-    position: uint32 = 0;
-    released: uint32 = 0;
-    phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume = "Start";
+    position: uint32;
+    released: uint32;
+    phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume;
 
-    constructor(site: NodeId) { this.site = site; }
+    constructor(site: NodeId) {
+        this.position = 0;
+        this.released = 0;
+        this.phase = "Start";
+        this.site = site;
+    }
 }
 
 type Awaiting = "Statement" | "Test" | "Return";
 
 export class Activation implements SlotOwner {
-    instance: Instance | null = null;
-    captures: Captures | null = null;
-    private control = createList<Cursor>();
-    private slots = createList<Stored>();
-    private firstParameter: uint32 = 0;
-    private locals: PairIndex | null = null;
-    private awaiting: Awaiting = "Statement";
-    private taken = false;
-    private started = false;
-    private exit: Exit = null;
-    private jump: NodeId | null = null;
-    private regions: uint32 = 0;
-    private throwing: NodeId | null = null;
-    private obligations = false;
-    private releasedInput: uint32 = 0;
-    private arrow: NodeId | null = null;
-    release: RuntimeValue | null = null;
-    source: NodeId | null = null;
-    private result: Stored = null;
-    loan = false;
+    instance: Instance | null;
+    captures: Captures | null;
+    private control: List<Cursor>;
+    private slots: List<Stored>;
+    private firstParameter: uint32;
+    private locals: PairIndex | null;
+    private awaiting: Awaiting;
+    private taken: boolean;
+    private started: boolean;
+    private exit: Exit;
+    private jump: NodeId | null;
+    private regions: uint32;
+    private throwing: NodeId | null;
+    private obligations: boolean;
+    private releasedInput: uint32;
+    private arrow: NodeId | null;
+    release: RuntimeValue | null;
+    source: NodeId | null;
+    private result: Stored;
+    loan: boolean;
+
+    constructor() {
+        this.instance = null;
+        this.captures = null;
+        this.control = createList<Cursor>();
+        this.slots = createList<Stored>();
+        this.firstParameter = 0;
+        this.locals = null;
+        this.awaiting = "Statement";
+        this.taken = false;
+        this.started = false;
+        this.exit = null;
+        this.jump = null;
+        this.regions = 0;
+        this.throwing = null;
+        this.obligations = false;
+        this.releasedInput = 0;
+        this.arrow = null;
+        this.release = null;
+        this.source = null;
+        this.result = null;
+        this.loan = false;
+    }
 
     installReceiver(this: mut<Activation>, receiver: Aggregate | Location): void {
         if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");

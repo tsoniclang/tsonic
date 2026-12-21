@@ -45,7 +45,11 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
 }
 
 export class Functions {
-    private instances: List<Captures> | null = null;
+    private instances: List<Captures> | null;
+
+    constructor() {
+        this.instances = null;
+    }
 
     private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
         frame: Frame, reports: mut<Reports>): Callable | null {

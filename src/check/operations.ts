@@ -3,7 +3,7 @@ import type { Suspension } from "./continuations.js";
 import type { ExternalContract } from "../model/external.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultAccess } from "../types/origins.js";
 import type { ConstantValue } from "../types/value.js";
 import type { Span } from "../model/span.js";
@@ -67,13 +67,14 @@ export class Conditional {
 }
 
 export class Coalesce {
-    readonly kind: "Coalesce" = "Coalesce";
+    readonly kind: "Coalesce";
     readonly type: TypeId;
     readonly present: TypeId;
 
     readonly outcome: BranchOutcome;
 
     constructor(result: TypeId, present: TypeId, outcome: BranchOutcome) {
+        this.kind = "Coalesce";
         this.outcome = outcome;
         this.type = result;
         this.present = present;
@@ -100,7 +101,7 @@ export class Refinement {
 }
 
 export class Protection {
-    readonly kind: "Try" = "Try";
+    readonly kind: "Try";
     readonly type: TypeId;
     readonly catches: boolean;
     readonly finalizes: boolean;
@@ -108,6 +109,7 @@ export class Protection {
     readonly continues: boolean;
 
     constructor(type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean) {
+        this.kind = "Try";
         this.resumes = resumes;
         this.type = type;
         this.catches = catches;
@@ -117,12 +119,13 @@ export class Protection {
 }
 
 export class Branch {
-    readonly kind: "Branch" = "Branch";
+    readonly kind: "Branch";
     readonly type: TypeId;
     readonly outcome: BranchOutcome;
     readonly refinement: Refinement | null;
 
     constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinement | null) {
+        this.kind = "Branch";
         this.refinement = refinement;
         this.type = type;
         this.outcome = outcome;
@@ -130,35 +133,40 @@ export class Branch {
 }
 
 export class StaticRead {
-    readonly kind: "StaticRead" = "StaticRead";
+    readonly kind: "StaticRead";
     readonly type: TypeId;
     readonly variable: TypeId;
 
     constructor(type: TypeId, variable: TypeId) {
+        this.kind = "StaticRead";
         this.type = type;
         this.variable = variable;
     }
 }
 
 export class ComptimeTarget {
-    readonly kind: "ComptimeTarget" = "ComptimeTarget";
+    readonly kind: "ComptimeTarget";
     readonly operation: ComptimeOperation;
     readonly type: TypeId;
 
     constructor(operation: ComptimeOperation, type: TypeId) {
+        this.kind = "ComptimeTarget";
         this.operation = operation;
         this.type = type;
     }
 }
 
 export class Comptime {
-    readonly kind: "Comptime" = "Comptime";
+    readonly kind: "Comptime";
     readonly target: ComptimeTarget;
     readonly type: TypeId;
-    private readonly contexts = new PairIndex();
-    private values = createList<ConstantValue>();
+    private readonly contexts: PairIndex;
+    private values: List<ConstantValue>;
 
     constructor(target: ComptimeTarget) {
+        this.kind = "Comptime";
+        this.contexts = new PairIndex();
+        this.values = createList<ConstantValue>();
         this.target = target;
         this.type = target.type;
     }
@@ -177,24 +185,26 @@ export class Comptime {
 }
 
 export class ModuleConstant {
-    readonly kind: "ModuleConstant" = "ModuleConstant";
+    readonly kind: "ModuleConstant";
     readonly type: TypeId;
     readonly value: ConstantValue;
 
     constructor(type: TypeId, value: ConstantValue) {
+        this.kind = "ModuleConstant";
         this.type = type;
         this.value = value;
     }
 }
 
 export class ConstantRead {
-    readonly kind: "ConstantRead" = "ConstantRead";
+    readonly kind: "ConstantRead";
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly definition: NodeId;
     readonly owned: boolean;
 
     constructor(type: TypeId, declaration: DeclarationId, definition: NodeId, owned: boolean) {
+        this.kind = "ConstantRead";
         this.type = type;
         this.declaration = declaration;
         this.definition = definition;
@@ -203,12 +213,14 @@ export class ConstantRead {
 }
 
 export class Closure {
-    captures: CapturePlan | null = null;
-    readonly kind: "Closure" = "Closure";
+    captures: CapturePlan | null;
+    readonly kind: "Closure";
     readonly type: TypeId;
     readonly moving: boolean;
 
     constructor(type: TypeId, moving: boolean) {
+        this.captures = null;
+        this.kind = "Closure";
         this.type = type;
         this.moving = moving;
     }
@@ -270,12 +282,14 @@ export class MethodSelection {
 }
 
 export class MethodCall {
-    resultCopy = false;
-    readonly kind: "MethodCall" = "MethodCall";
+    resultCopy: boolean;
+    readonly kind: "MethodCall";
     readonly type: TypeId;
     readonly target: MethodSelection;
 
     constructor(type: TypeId, target: MethodSelection) {
+        this.resultCopy = false;
+        this.kind = "MethodCall";
         if (target.kind !== "MethodTarget") throw new Error("Missing method target");
         this.type = type;
         this.target = target;
@@ -342,12 +356,13 @@ export class Initializer {
 }
 
 export class ResourceBuild {
-    readonly kind: "ResourceBuild" = "ResourceBuild";
+    readonly kind: "ResourceBuild";
     readonly type: TypeId;
     readonly resource: Resource;
     readonly signature: TypeId;
 
     constructor(type: TypeId, resource: Resource, signature: TypeId) {
+        this.kind = "ResourceBuild";
         this.type = type;
         this.resource = resource;
         this.signature = signature;
@@ -357,12 +372,13 @@ export class ResourceBuild {
 export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
 
 export class ResourceTarget {
-    readonly kind: "ResourceTarget" = "ResourceTarget";
+    readonly kind: "ResourceTarget";
     readonly type: TypeId;
     readonly base: NodeId;
     readonly operation: ResourceOperation;
 
     constructor(type: TypeId, base: NodeId, operation: ResourceOperation) {
+        this.kind = "ResourceTarget";
         this.type = type;
         this.base = base;
         this.operation = operation;
@@ -370,11 +386,12 @@ export class ResourceTarget {
 }
 
 export class ResourceCall {
-    readonly kind: "ResourceCall" = "ResourceCall";
+    readonly kind: "ResourceCall";
     readonly type: TypeId;
     readonly target: ResourceTarget;
 
     constructor(type: TypeId, target: ResourceTarget) {
+        this.kind = "ResourceCall";
         this.type = type;
         this.target = target;
     }
@@ -426,29 +443,31 @@ export class CollectionHead {
 }
 
 export class FinFrom {
-    readonly kind: "FinFrom" = "FinFrom";
+    readonly kind: "FinFrom";
     readonly type: TypeId;
     readonly target: CollectionHead;
 
     constructor(type: TypeId, target: CollectionHead) {
+        this.kind = "FinFrom";
         this.type = type;
         this.target = target;
     }
 }
 
 export class Construction {
-    readonly kind: "Construct" = "Construct";
+    readonly kind: "Construct";
     readonly type: TypeId;
     readonly initializer: Initializer | null;
 
     constructor(type: TypeId, initializer: Initializer | null) {
+        this.kind = "Construct";
         this.type = type;
         this.initializer = initializer;
     }
 }
 
 export class SlotCall {
-    resultCopy = false;
+    resultCopy: boolean;
     readonly kind: "OperatorCall" | "OperatorUpdate";
     readonly type: TypeId;
     readonly operator: SlotOperator;
@@ -458,6 +477,7 @@ export class SlotCall {
 
     constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, operator: SlotOperator,
         declaration: DeclarationId, signature: TypeId, actuals: TypeList | null) {
+        this.resultCopy = false;
         this.actuals = actuals;
         this.kind = kind;
         this.type = type;
@@ -496,22 +516,24 @@ export class OverflowAction {
 }
 
 export class NumericAction {
-    readonly kind: "Numeric" = "Numeric";
+    readonly kind: "Numeric";
     readonly type: TypeId;
     readonly bits: NumericBits;
 
     constructor(type: TypeId, bits: NumericBits) {
+        this.kind = "Numeric";
         this.type = type;
         this.bits = bits;
     }
 }
 
 export class ClassQualifier {
-    readonly kind: "ClassQualifier" = "ClassQualifier";
+    readonly kind: "ClassQualifier";
     readonly type: TypeId;
     readonly declaration: DeclarationId;
 
     constructor(type: TypeId, declaration: DeclarationId) {
+        this.kind = "ClassQualifier";
         this.type = type;
         this.declaration = declaration;
     }
@@ -558,12 +580,13 @@ export class NamedFunction {
 }
 
 export class PatternTarget {
-    readonly kind: "PatternTarget" = "PatternTarget";
+    readonly kind: "PatternTarget";
     readonly type: TypeId;
     readonly operation: PatternOperation;
     readonly pattern: TypeId;
 
     constructor(signature: TypeId, operation: PatternOperation, pattern: TypeId) {
+        this.kind = "PatternTarget";
         this.type = signature;
         this.operation = operation;
         this.pattern = pattern;
@@ -571,12 +594,13 @@ export class PatternTarget {
 }
 
 export class TypeTest {
-    readonly kind: "TypeTest" = "TypeTest";
+    readonly kind: "TypeTest";
     readonly type: TypeId;
     readonly target: PatternTarget;
     readonly partition: Partition;
 
     constructor(type: TypeId, target: PatternTarget, partition: Partition) {
+        this.kind = "TypeTest";
         this.partition = partition;
         this.type = type;
         this.target = target;
@@ -584,23 +608,25 @@ export class TypeTest {
 }
 
 export class MoveTarget {
-    readonly kind: "MoveTarget" = "MoveTarget";
+    readonly kind: "MoveTarget";
     readonly type: TypeId;
     readonly operation: MoveOperation;
 
     constructor(type: TypeId, operation: MoveOperation) {
+        this.kind = "MoveTarget";
         this.type = type;
         this.operation = operation;
     }
 }
 
 export class ExplicitMove {
-    readonly kind: "ExplicitMove" = "ExplicitMove";
+    readonly kind: "ExplicitMove";
     readonly type: TypeId;
     readonly target: MoveTarget;
     readonly live: boolean;
 
     constructor(target: MoveTarget, live: boolean) {
+        this.kind = "ExplicitMove";
         this.live = live;
         this.type = target.type;
         this.target = target;
@@ -608,45 +634,49 @@ export class ExplicitMove {
 }
 
 export class MoveClosure {
-    readonly kind: "MoveClosure" = "MoveClosure";
+    readonly kind: "MoveClosure";
     readonly type: TypeId;
     readonly target: MoveTarget;
 
     constructor(target: MoveTarget) {
+        this.kind = "MoveClosure";
         this.target = target;
         this.type = target.type;
     }
 }
 
 export class CopyTarget {
-    readonly kind: "CopyTarget" = "CopyTarget";
+    readonly kind: "CopyTarget";
     readonly type: TypeId;
     readonly operation: CopyOperation;
 
     constructor(signature: TypeId, operation: CopyOperation) {
+        this.kind = "CopyTarget";
         this.type = signature;
         this.operation = operation;
     }
 }
 
 export class ExplicitCopy {
-    readonly kind: "ExplicitCopy" = "ExplicitCopy";
+    readonly kind: "ExplicitCopy";
     readonly type: TypeId;
     readonly target: CopyTarget;
 
     constructor(type: TypeId, target: CopyTarget) {
+        this.kind = "ExplicitCopy";
         this.type = type;
         this.target = target;
     }
 }
 
 export class ConversionTarget {
-    readonly kind: "ConversionTarget" = "ConversionTarget";
+    readonly kind: "ConversionTarget";
     readonly type: TypeId;
     readonly scalar: Scalar;
     readonly rule: ConversionRule;
 
     constructor(signature: TypeId, scalar: Scalar, rule: ConversionRule) {
+        this.kind = "ConversionTarget";
         this.rule = rule;
         this.type = signature;
         this.scalar = scalar;
@@ -654,12 +684,13 @@ export class ConversionTarget {
 }
 
 export class Conversion {
-    readonly kind: "Convert" = "Convert";
+    readonly kind: "Convert";
     readonly type: TypeId;
     readonly target: ConversionTarget;
     readonly policy: ArithmeticPolicy;
 
     constructor(result: TypeId, target: ConversionTarget, checked: boolean) {
+        this.kind = "Convert";
         this.type = result;
         this.target = target;
         this.policy = target.rule === "IntegerModulo" ? (checked ? "Checked" : "Wrapping")
@@ -680,14 +711,16 @@ export class UnsafeAction {
 }
 
 export class ExternalCall {
-    resultCopy = false;
-    readonly kind: "ExternalCall" = "ExternalCall";
+    resultCopy: boolean;
+    readonly kind: "ExternalCall";
     readonly type: TypeId;
     readonly target: NamedFunction;
     readonly contract: ExternalContract;
     readonly acknowledgement: NodeId | null;
 
     constructor(type: TypeId, target: NamedFunction, contract: ExternalContract, acknowledgement: NodeId | null) {
+        this.resultCopy = false;
+        this.kind = "ExternalCall";
         this.type = type;
         this.target = target;
         this.contract = contract;
@@ -696,12 +729,14 @@ export class ExternalCall {
 }
 
 export class SourceCall {
-    resultCopy = false;
-    readonly kind: "SourceCall" = "SourceCall";
+    resultCopy: boolean;
+    readonly kind: "SourceCall";
     readonly type: TypeId;
     readonly target: NamedFunction;
 
     constructor(result: TypeId, target: NamedFunction) {
+        this.resultCopy = false;
+        this.kind = "SourceCall";
         if (target.kind !== "FunctionTarget") throw new Error("Missing source target");
         this.type = result;
         this.target = target;
@@ -709,13 +744,16 @@ export class SourceCall {
 }
 
 export class ValueCall {
-    private exclusive: NodeList | null = null;
-    resultCopy = false;
-    readonly kind: "ValueCall" = "ValueCall";
+    private exclusive: NodeList | null;
+    resultCopy: boolean;
+    readonly kind: "ValueCall";
     readonly type: TypeId;
     readonly signature: TypeId;
 
     constructor(result: TypeId, signature: TypeId) {
+        this.exclusive = null;
+        this.resultCopy = false;
+        this.kind = "ValueCall";
         this.type = result;
         this.signature = signature;
     }

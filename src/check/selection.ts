@@ -15,16 +15,25 @@ import type { BodyBuilder } from "./contexts.js";
 import { PendingChoice, type PendingOperands } from "./literals.js";
 
 export class Alternatives {
-    viable: List<Candidate> | null = null;
-    selected: Candidate | null = null;
+    viable: List<Candidate> | null;
+    selected: Candidate | null;
+
+    constructor() {
+        this.viable = null;
+        this.selected = null;
+    }
 }
 
 export class Methods {
-    readonly kind: "Methods" = "Methods";
+    readonly kind: "Methods";
     private readonly first: MethodSelection;
-    private rest: List<MethodSelection> | null = null;
+    private rest: List<MethodSelection> | null;
 
-    constructor(first: MethodSelection) { this.first = first; }
+    constructor(first: MethodSelection) {
+        this.kind = "Methods";
+        this.rest = null;
+        this.first = first;
+    }
 
     append(this: mut<Methods>, selection: MethodSelection): void {
         if (this.rest === null) this.rest = createList<MethodSelection>();
@@ -43,11 +52,12 @@ export class Methods {
 }
 
 export class JointFamily {
-    readonly kind: "JointFamily" = "JointFamily";
+    readonly kind: "JointFamily";
     private readonly first: Family;
     private readonly second: Family;
 
     constructor(first: Family, second: Family) {
+        this.kind = "JointFamily";
         this.first = first;
         this.second = second;
     }

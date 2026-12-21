@@ -25,9 +25,10 @@ class TypeFrame {
     container: Container;
     typeFirst: uint32;
     typeStart: uint32;
-    union = false;
+    union: boolean;
 
     constructor(container: Container, first: uint32, start: uint32) {
+        this.union = false;
         this.container = container;
         this.first = first;
         this.start = start;

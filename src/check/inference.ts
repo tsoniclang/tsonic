@@ -59,15 +59,27 @@ class Solution {
 }
 
 class Match {
-    readonly seen = new PairIndex();
-    pending = createList<Equation>();
+    readonly seen: PairIndex;
+    pending: List<Equation>;
+
+    constructor() {
+        this.seen = new PairIndex();
+        this.pending = createList<Equation>();
+    }
 }
 
 class Arm {
-    readonly match = new Match();
-    private readonly assigned = new PairIndex();
-    private inferred = createList<Solution>();
-    private unions: List<Equation> | null = null;
+    readonly match: Match;
+    private readonly assigned: PairIndex;
+    private inferred: List<Solution>;
+    private unions: List<Equation> | null;
+
+    constructor() {
+        this.match = new Match();
+        this.assigned = new PairIndex();
+        this.inferred = createList<Solution>();
+        this.unions = null;
+    }
 
     propose(this: mut<Arm>, slot: uint32, type: TypeId, site: Span): boolean {
         const previous = this.assigned.insert(slot, 0, rowCount(this.inferred));
@@ -113,13 +125,16 @@ class Arm {
 }
 
 class Solutions {
-    private values = createList<Solution | null>();
-    private direct = new Match();
-    private solved: uint32 = 0;
+    private values: List<Solution | null>;
+    private direct: Match;
+    private solved: uint32;
     readonly owner: DeclarationId;
     private readonly explicit: uint32;
 
     constructor(owner: DeclarationId, explicit: uint32, count: uint32) {
+        this.values = createList<Solution | null>();
+        this.direct = new Match();
+        this.solved = 0;
         this.owner = owner;
         this.explicit = explicit;
         for (let slot: uint32 = 0; slot < count; slot += 1) appendRow(this.values, null);

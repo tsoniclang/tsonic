@@ -7,7 +7,7 @@ import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
 import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
@@ -95,8 +95,13 @@ function decodeMode(code: uint32): ArgumentAccess {
 }
 
 export class ParameterList {
-    readonly types = new TypeList();
-    private modes = new Uint32Vector(0xffff_ffff);
+    readonly types: TypeList;
+    private modes: Uint32Vector;
+
+    constructor() {
+        this.types = new TypeList();
+        this.modes = new Uint32Vector(0xffff_ffff);
+    }
 
     clear(this: mut<ParameterList>): void {
         this.types.clear();
@@ -141,7 +146,7 @@ class TypeRange {
 }
 
 class Signature {
-    readonly kind: "Callable" = "Callable";
+    readonly kind: "Callable";
     readonly inputs: TypeRange;
     readonly accessStart: uint32;
     readonly accessMask: uint32;
@@ -153,6 +158,7 @@ class Signature {
 
     constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBinding, openResult: boolean,
         patternedResult: boolean) {
+        this.kind = "Callable";
         this.patterned = inputs.patterned || patternedResult;
         this.open = inputs.open || openResult;
         this.binding = binding;
@@ -164,11 +170,12 @@ class Signature {
 }
 
 export class Variable {
-    readonly kind: "Variable" = "Variable";
+    readonly kind: "Variable";
     readonly declaration: DeclarationId;
     readonly position: uint32;
 
     constructor(declaration: DeclarationId, position: uint32) {
+        this.kind = "Variable";
         this.declaration = declaration;
         this.position = position;
     }
@@ -180,9 +187,12 @@ class Primitive {
 }
 
 class Union {
-    readonly kind: "Union" = "Union";
+    readonly kind: "Union";
     readonly alternatives: TypeRange;
-    constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
+    constructor(alternatives: TypeRange) {
+        this.kind = "Union";
+        this.alternatives = alternatives;
+    }
 }
 
 class LibraryType {
@@ -211,12 +221,13 @@ class Nominal {
 }
 
 class ConstructorType {
-    readonly kind: "TypeConstructor" = "TypeConstructor";
+    readonly kind: "TypeConstructor";
     readonly declaration: DeclarationId;
     readonly arity: uint32;
     readonly template: TypeId;
 
     constructor(declaration: DeclarationId, arity: uint32, template: TypeId) {
+        this.kind = "TypeConstructor";
         this.declaration = declaration;
         this.arity = arity;
         this.template = template;
@@ -224,33 +235,42 @@ class ConstructorType {
 }
 
 class Application {
-    readonly kind: "Application" = "Application";
+    readonly kind: "Application";
     readonly head: TypeId;
     readonly actuals: TypeRange;
 
     constructor(head: TypeId, actuals: TypeRange) {
+        this.kind = "Application";
         this.head = head;
         this.actuals = actuals;
     }
 }
 
 class Self {
-    readonly kind: "Self" = "Self";
+    readonly kind: "Self";
     readonly contract: DeclarationId;
 
-    constructor(contract: DeclarationId) { this.contract = contract; }
+    constructor(contract: DeclarationId) {
+        this.kind = "Self";
+        this.contract = contract;
+    }
 }
 
 class Wildcard {
-    readonly kind: "Wildcard" = "Wildcard";
+    readonly kind: "Wildcard";
+
+    constructor() {
+        this.kind = "Wildcard";
+    }
 }
 
 class StaticValue {
-    readonly kind: "StaticValue" = "StaticValue";
+    readonly kind: "StaticValue";
     readonly domain: TypeId;
     readonly value: ConstantNumber | boolean;
 
     constructor(domain: TypeId, value: ConstantNumber | boolean) {
+        this.kind = "StaticValue";
         this.domain = domain;
         this.value = value;
     }
@@ -280,34 +300,61 @@ function primitiveSlot(kind: PrimitiveKind): uint32 {
 }
 
 export class Types {
-    private rows = createList<TypeRow>();
-    private hole: TypeId | null = null;
+    private rows: List<TypeRow>;
+    private hole: TypeId | null;
     private primitives: Words;
-    private variables = new PairIndex();
-    private constructors = new PairIndex();
-    private applications = new PairIndex();
-    private kinds = new PairIndex();
-    private staticDomains = new PairIndex();
-    private bitPatterns = new PairIndex();
-    private constants = new PairIndex();
-    private prefixes = new PairIndex();
-    private signatures = new PairIndex();
-    private results = new PairIndex();
-    readonly bindings = new ResultBindings();
-    private modePrefixes = new PairIndex();
-    private callInputs = new PairIndex();
-    private modes = new Uint32Vector(0xffff_ffff);
-    private nominals = new PairIndex();
-    private libraries = new PairIndex();
-    private error: TypeId | null = null;
-    private storageInstances = new TypeList();
-    private sends: PairIndex | null = null;
-    private shares: PairIndex | null = null;
-    private copyRights = new PairIndex();
-    private unions = new PairIndex();
-    private slots = new TypeList();
+    private variables: PairIndex;
+    private constructors: PairIndex;
+    private applications: PairIndex;
+    private kinds: PairIndex;
+    private staticDomains: PairIndex;
+    private bitPatterns: PairIndex;
+    private constants: PairIndex;
+    private prefixes: PairIndex;
+    private signatures: PairIndex;
+    private results: PairIndex;
+    readonly bindings: ResultBindings;
+    private modePrefixes: PairIndex;
+    private callInputs: PairIndex;
+    private modes: Uint32Vector;
+    private nominals: PairIndex;
+    private libraries: PairIndex;
+    private error: TypeId | null;
+    private storageInstances: TypeList;
+    private sends: PairIndex | null;
+    private shares: PairIndex | null;
+    private copyRights: PairIndex;
+    private unions: PairIndex;
+    private slots: TypeList;
 
-    constructor() { this.primitives = allocateWords(primitiveCount); }
+    constructor() {
+        this.rows = createList<TypeRow>();
+        this.hole = null;
+        this.variables = new PairIndex();
+        this.constructors = new PairIndex();
+        this.applications = new PairIndex();
+        this.kinds = new PairIndex();
+        this.staticDomains = new PairIndex();
+        this.bitPatterns = new PairIndex();
+        this.constants = new PairIndex();
+        this.prefixes = new PairIndex();
+        this.signatures = new PairIndex();
+        this.results = new PairIndex();
+        this.bindings = new ResultBindings();
+        this.modePrefixes = new PairIndex();
+        this.callInputs = new PairIndex();
+        this.modes = new Uint32Vector(0xffff_ffff);
+        this.nominals = new PairIndex();
+        this.libraries = new PairIndex();
+        this.error = null;
+        this.storageInstances = new TypeList();
+        this.sends = null;
+        this.shares = null;
+        this.copyRights = new PairIndex();
+        this.unions = new PairIndex();
+        this.slots = new TypeList();
+        this.primitives = allocateWords(primitiveCount);
+    }
 
     count(): uint32 { return rowCount(this.rows); }
     kind(id: TypeId): TypeKind { return rowAt(this.rows, id.index()).kind; }

@@ -10,12 +10,15 @@ class Expansion {
     readonly id: DeclarationId;
     private readonly definition: NodeId;
     private readonly parameters: NodeId | null;
-    private parameter: uint32 = 0;
-    private position: uint32 = 0;
-    private end: uint32 = 0;
+    private parameter: uint32;
+    private position: uint32;
+    private end: uint32;
     private alias: boolean;
 
     constructor(id: DeclarationId, bindings: Bindings, syntax: Syntax) {
+        this.parameter = 0;
+        this.position = 0;
+        this.end = 0;
         this.id = id;
         this.definition = bindings.definition(id);
         this.parameters = syntax.typeParameters(this.definition);

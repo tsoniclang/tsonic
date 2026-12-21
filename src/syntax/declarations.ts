@@ -19,10 +19,12 @@ function modifier(scanner: mut<Scanner>, name: "private" | "public" | "readonly"
 class Parser {
     private scanner: Scanner;
     private builder: SyntaxBuilder;
-    private complete = true;
-    private depth: uint32 = 0;
+    private complete: boolean;
+    private depth: uint32;
 
     constructor(unit: UnitSource) {
+        this.complete = true;
+        this.depth = 0;
         this.scanner = new Scanner(unit);
         this.builder = new SyntaxBuilder(unit);
     }

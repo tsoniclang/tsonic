@@ -29,14 +29,17 @@ class Cleanup {
 // of their loans have expired at this exact operation. Both contribute
 // to the same transfer before its handler can resume it.
 export class OperandExit {
-    readonly kind: "OperandExit" = "OperandExit";
+    readonly kind: "OperandExit";
     readonly node: NodeId;
     private readonly boundary: NodeId;
     readonly close: boolean;
-    private cleanup: List<Cleanup> | null = null;
-    state: Incoming | null = null;
+    private cleanup: List<Cleanup> | null;
+    state: Incoming | null;
 
     constructor(node: NodeId, boundary: NodeId, close: boolean) {
+        this.kind = "OperandExit";
+        this.cleanup = null;
+        this.state = null;
         this.node = node;
         this.boundary = boundary;
         this.close = close;
@@ -65,9 +68,15 @@ export class OperandExit {
 }
 
 export class OperandExits {
-    private readonly positions = new PairIndex();
-    private entries = createList<OperandExit>();
-    private cuts = false;
+    private readonly positions: PairIndex;
+    private entries: List<OperandExit>;
+    private cuts: boolean;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.entries = createList<OperandExit>();
+        this.cuts = false;
+    }
 
     suspends(): boolean { return this.cuts; }
 

@@ -7,9 +7,15 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 
 export class ExternalBindings {
-    private slots: PairIndex | null = null;
-    private file: uint32 = 0;
-    private next: uint32 = 0;
+    private slots: PairIndex | null;
+    private file: uint32;
+    private next: uint32;
+
+    constructor() {
+        this.slots = null;
+        this.file = 0;
+        this.next = 0;
+    }
 
     advance(this: mut<ExternalBindings>, syntax: Syntax, end: uint32, reports: mut<Reports>): boolean {
         while (this.file < end) {

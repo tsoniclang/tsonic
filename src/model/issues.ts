@@ -234,9 +234,10 @@ export interface LineIndex {
 }
 
 export class RelatedSites {
-    readonly #items = createList<Location>();
+    readonly #items: List<Location>;
 
     constructor(finding: Finding, lines: SourceIndex) {
+        this.#items = createList<Location>();
         if (finding.related !== null) appendRow(this.#items, new Location(finding.related, lines));
         const trail = finding.trail;
         if (trail !== null) {
@@ -431,18 +432,18 @@ export class TrialFindings {
 
 export class Reports {
     private nodes: Counter;
-    private priorNodes: Counter | null = null;
+    private priorNodes: Counter | null;
     private diagnostics: Counter;
     private work: Counter;
     private instances: Counter;
     private readonly depth: uint32;
     private readonly frames: uint32;
-    private suspended: uint32 = 0;
+    private suspended: uint32;
     private steps: Counter;
     private allocated: Counter;
-    private nestingFailure: LimitIssue | null = null;
-    private findings = createList<Finding>();
-    private flowDepth: uint32 = 0;
+    private nestingFailure: LimitIssue | null;
+    private findings: List<Finding>;
+    private flowDepth: uint32;
 
     beginTrial(this: mut<Reports>): TrialFindings {
         const depth = this.flowDepth;
@@ -491,6 +492,11 @@ export class Reports {
     }
 
     constructor(limits: ProjectLimits, work: Counter) {
+        this.priorNodes = null;
+        this.suspended = 0;
+        this.nestingFailure = null;
+        this.findings = createList<Finding>();
+        this.flowDepth = 0;
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
         this.work = work;

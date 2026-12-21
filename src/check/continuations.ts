@@ -7,11 +7,12 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";
 
 export class Crossing {
-    readonly kind: "Crossing" = "Crossing";
+    readonly kind: "Crossing";
     readonly cut: NodeId;
     readonly previous: Crossing | null;
 
     constructor(cut: NodeId, previous: Crossing | null) {
+        this.kind = "Crossing";
         this.cut = cut;
         this.previous = previous;
     }
@@ -47,9 +48,10 @@ class Holding {
 export class Suspension {
     readonly kind: "Await" | "Yield";
     readonly type: TypeId;
-    private live: List<Holding> | null = null;
+    private live: List<Holding> | null;
 
     constructor(kind: "Await" | "Yield", type: TypeId) {
+        this.live = null;
         this.kind = kind;
         this.type = type;
     }
@@ -71,7 +73,11 @@ export class Suspension {
 }
 
 export class Continuations {
-    private pending = createList<Holding>();
+    private pending: List<Holding>;
+
+    constructor() {
+        this.pending = createList<Holding>();
+    }
 
     mark(): uint32 { return rowCount(this.pending); }
 

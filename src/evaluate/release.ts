@@ -44,18 +44,21 @@ export function drain(syntax: Syntax, functions: Functions | null, stack: mut<Li
 }
 
 export class Release {
-    readonly kind = "Release";
+    readonly kind: "Release";
     readonly node: NodeId;
     readonly site: ChargeSite;
     readonly active: uint32;
     readonly owner: Aggregate | Captures;
     private remaining: uint32;
     private readonly order: OrderedPositions | null;
-    private called = false;
-    invocation: Activation | null = null;
+    private called: boolean;
+    invocation: Activation | null;
 
     constructor(owner: Aggregate | Captures, node: NodeId, site: ChargeSite, active: uint32,
         order: OrderedPositions | null) {
+        this.kind = "Release";
+        this.called = false;
+        this.invocation = null;
         this.owner = owner;
         this.node = node;
         this.site = site;

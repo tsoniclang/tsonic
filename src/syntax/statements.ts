@@ -54,16 +54,18 @@ class Enclosing {
 }
 
 class Statement {
-    readonly kind: "Statement" = "Statement";
+    readonly kind: "Statement";
     readonly part: Part;
     readonly depth: uint32;
     readonly first: uint32;
     readonly start: uint32;
     readonly keywordEnd: uint32;
     readonly form: Form;
-    update: "Assign" | UpdateToken | null = null;
+    update: "Assign" | UpdateToken | null;
 
     constructor(part: Part, depth: uint32, first: uint32, start: uint32, keywordEnd: uint32, form: Form) {
+        this.kind = "Statement";
+        this.update = null;
         this.part = part;
         this.depth = depth;
         this.first = first;
@@ -74,25 +76,31 @@ class Statement {
 }
 
 class Expression {
-    readonly kind: "Expression" = "Expression";
+    readonly kind: "Expression";
     readonly depth: uint32;
-    operators = createList<Operator>();
+    operators: List<Operator>;
 
     constructor(depth: uint32) {
+        this.kind = "Expression";
+        this.operators = createList<Operator>();
         this.depth = depth;
     }
 }
 
 class Protected {
-    readonly kind: "Try" = "Try";
+    readonly kind: "Try";
     readonly depth: uint32;
     readonly first: uint32;
     readonly start: uint32;
-    clause: "Catch" | "Finally" | null = null;
-    clauseStart: uint32 = 0;
-    clauseFirst: uint32 = 0;
+    clause: "Catch" | "Finally" | null;
+    clauseStart: uint32;
+    clauseFirst: uint32;
 
     constructor(depth: uint32, first: uint32, start: uint32) {
+        this.kind = "Try";
+        this.clause = null;
+        this.clauseStart = 0;
+        this.clauseFirst = 0;
         this.depth = depth;
         this.first = first;
         this.start = start;
@@ -214,8 +222,13 @@ function control(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<L
 }
 
 class Body {
-    private pending = createList<Frame>();
-    braces: uint32 = 0;
+    private pending: List<Frame>;
+    braces: uint32;
+
+    constructor() {
+        this.pending = createList<Frame>();
+        this.braces = 0;
+    }
 
     private block(this: mut<Body>, scanner: mut<Scanner>, events: Completions, depth: uint32, reports: mut<Reports>): boolean {
         appendRow(this.pending, new Enclosing("Block", depth, events.count(), scanner.start()));

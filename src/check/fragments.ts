@@ -3,7 +3,7 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Action } from "./operations.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -49,11 +49,12 @@ export class Fragment {
     readonly place: Place;
     readonly origin: Span;
     readonly terminal: boolean;
-    position: uint32 | null = null;
+    position: uint32 | null;
 
     readonly boundary: NodeId;
 
     constructor(place: Place, origin: Span, terminal: boolean, boundary: NodeId) {
+        this.position = null;
         this.boundary = boundary;
         this.terminal = terminal;
         this.place = place;
@@ -62,7 +63,11 @@ export class Fragment {
 }
 
 export class Holes {
-    private active = createList<Fragment>();
+    private active: List<Fragment>;
+
+    constructor() {
+        this.active = createList<Fragment>();
+    }
 
     set(this: mut<Holes>, fragment: mut<Fragment>, ready: boolean): void {
         const index = fragment.position;

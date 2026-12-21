@@ -28,11 +28,19 @@ export class Contract {
 }
 
 export class Contracts {
-    private instances = new PairIndex();
-    private heads = new PairIndex();
-    private claims = createList<Contract>();
-    private groups = createList<List<Contract>>();
-    private byType = new PairIndex();
+    private instances: PairIndex;
+    private heads: PairIndex;
+    private claims: List<Contract>;
+    private groups: List<List<Contract>>;
+    private byType: PairIndex;
+
+    constructor() {
+        this.instances = new PairIndex();
+        this.heads = new PairIndex();
+        this.claims = createList<Contract>();
+        this.groups = createList<List<Contract>>();
+        this.byType = new PairIndex();
+    }
 
     atHead(head: NodeId): Contract {
         const index = this.heads.lookup(head.index(), 0);

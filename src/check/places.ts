@@ -44,15 +44,27 @@ export class Place {
 }
 
 export class Places {
-    private roots = new PairIndex();
-    private steps: uint32 = 0;
-    private fields = new PairIndex();
-    private elements: PairIndex | null = null;
-    private payloads: PairIndex | null = null;
-    private projections = new PairIndex();
-    private records = createList<Place>();
-    private active = new PairIndex();
-    private children = createList<List<Place>>();
+    private roots: PairIndex;
+    private steps: uint32;
+    private fields: PairIndex;
+    private elements: PairIndex | null;
+    private payloads: PairIndex | null;
+    private projections: PairIndex;
+    private records: List<Place>;
+    private active: PairIndex;
+    private children: List<List<Place>>;
+
+    constructor() {
+        this.roots = new PairIndex();
+        this.steps = 0;
+        this.fields = new PairIndex();
+        this.elements = null;
+        this.payloads = null;
+        this.projections = new PairIndex();
+        this.records = createList<Place>();
+        this.active = new PairIndex();
+        this.children = createList<List<Place>>();
+    }
 
     lookup(binding: NodeId, storage: TypeId): Place | null {
         const slot = this.roots.lookup(binding.index(), storage.index());

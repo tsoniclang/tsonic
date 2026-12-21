@@ -64,9 +64,15 @@ export class InputIssue {
 }
 
 export class Problems {
-    private work: Counter | null = null;
-    private bytes: Counter | null = null;
-    private failure: Choice<InputIssue, LimitIssue> | null = null;
+    private work: Counter | null;
+    private bytes: Counter | null;
+    private failure: Choice<InputIssue, LimitIssue> | null;
+
+    constructor() {
+        this.work = null;
+        this.bytes = null;
+        this.failure = null;
+    }
 
     stopped(): boolean { return this.failure !== null; }
 

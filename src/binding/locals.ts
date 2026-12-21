@@ -21,8 +21,13 @@ export class CaptureUse {
 }
 
 export class Captures {
-    private readonly slots = new PairIndex();
-    private rows = createList<List<CaptureUse>>();
+    private readonly slots: PairIndex;
+    private rows: List<List<CaptureUse>>;
+
+    constructor() {
+        this.slots = new PairIndex();
+        this.rows = createList<List<CaptureUse>>();
+    }
 
     uses(arrow: NodeId): List<CaptureUse> | null {
         const index = this.slots.lookup(arrow.index(), 0);
@@ -63,9 +68,10 @@ class Shadow {
 
 export class LexicalNames {
     private visible: Uint32Vector;
-    private stack = createList<Shadow>();
+    private stack: List<Shadow>;
 
     constructor(names: uint32) {
+        this.stack = createList<Shadow>();
         this.visible = new Uint32Vector(names);
     }
 

@@ -36,10 +36,12 @@ class Cell {
     readonly backing: NodeId | null;
     readonly initial: Fact;
     state: Fact;
-    first: Fact | null = null;
-    second: Fact | null = null;
+    first: Fact | null;
+    second: Fact | null;
 
     constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null = null, support: boolean = false, backing: NodeId | null = null) {
+        this.first = null;
+        this.second = null;
         this.backing = backing;
         this.support = support;
         this.fragment = fragment;
@@ -65,11 +67,14 @@ export class Split {
     readonly mark: uint32;
     readonly outer: uint32;
     readonly entry: InputId | null;
-    firstPath: InputId | null = null;
-    first = createList<Change>();
-    second = createList<Change>();
+    firstPath: InputId | null;
+    first: List<Change>;
+    second: List<Change>;
 
     constructor(mark: uint32, outer: uint32, entry: InputId | null) {
+        this.firstPath = null;
+        this.first = createList<Change>();
+        this.second = createList<Change>();
         this.entry = entry;
         this.mark = mark;
         this.outer = outer;
@@ -105,10 +110,11 @@ class Arrival {
     readonly slot: uint32;
     readonly before: Fact;
     latest: uint32;
-    count: uint32 = 1;
+    count: uint32;
     value: Fact;
 
     constructor(slot: uint32, before: Fact, latest: uint32, value: Fact) {
+        this.count = 1;
         this.slot = slot;
         this.before = before;
         this.latest = latest;
@@ -117,10 +123,17 @@ class Arrival {
 }
 
 export class Incoming {
-    reach: InputId | null = null;
-    rows = createList<Arrival>();
-    readonly positions = new PairIndex();
-    paths: uint32 = 0;
+    reach: InputId | null;
+    rows: List<Arrival>;
+    readonly positions: PairIndex;
+    paths: uint32;
+
+    constructor() {
+        this.reach = null;
+        this.rows = createList<Arrival>();
+        this.positions = new PairIndex();
+        this.paths = 0;
+    }
 }
 
 export class Iteration {
@@ -129,14 +142,18 @@ export class Iteration {
     mark: uint32;
     readonly choices: uint32;
     readonly size: uint32;
-    private readonly sites = new PairIndex();
-    private reads = createList<View>();
+    private readonly sites: PairIndex;
+    private reads: List<View>;
     readonly boundary: uint32;
     readonly parent: uint32;
-    readonly exits = new Incoming();
-    readonly steps = new Incoming();
+    readonly exits: Incoming;
+    readonly steps: Incoming;
 
     constructor(mark: uint32, boundary: uint32, parent: uint32, dependencies: Dependencies, entry: InputId | null) {
+        this.sites = new PairIndex();
+        this.reads = createList<View>();
+        this.exits = new Incoming();
+        this.steps = new Incoming();
         this.entry = entry;
         this.base = mark;
         this.mark = mark;
@@ -159,33 +176,55 @@ export class Iteration {
 
 export class Initialization {
     readonly owner: DeclarationId | null;
-    readonly holes = new Holes();
-    loans: Loans | null = null;
-    private locks: Guards | null = null;
-    private continuation: Uint32Vector | null = null;
-    private scoped: Uint32Vector | null = null;
-    private indices = new PairIndex();
-    private paths: Places | null = null;
-    private cells = createList<Cell>();
-    private changes = createList<Change>();
-    private boundary: uint32 = 0;
-    private iterations = createList<Iteration>();
-    private refined = createList<Place>();
-    private occupied: PairIndex | null = null;
-    private vacant: TypeId | null = null;
-    private dependencies: Dependencies | null = null;
-    private reachable = true;
-    private transfers = false;
-    private movedCaptures: NodeList | null = null;
-    private reach: InputId | null = null;
-    private readyFields: uint32 = 0;
-    private fields: uint32 = 0;
-    private end: uint32 = 0;
+    readonly holes: Holes;
+    loans: Loans | null;
+    private locks: Guards | null;
+    private continuation: Uint32Vector | null;
+    private scoped: Uint32Vector | null;
+    private indices: PairIndex;
+    private paths: Places | null;
+    private cells: List<Cell>;
+    private changes: List<Change>;
+    private boundary: uint32;
+    private iterations: List<Iteration>;
+    private refined: List<Place>;
+    private occupied: PairIndex | null;
+    private vacant: TypeId | null;
+    private dependencies: Dependencies | null;
+    private reachable: boolean;
+    private transfers: boolean;
+    private movedCaptures: NodeList | null;
+    private reach: InputId | null;
+    private readyFields: uint32;
+    private fields: uint32;
+    private end: uint32;
 
     private readonly creator: Initialization | null;
     private readonly arrow: NodeId | null;
 
     constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null = null, creator: Initialization | null = null) {
+        this.holes = new Holes();
+        this.loans = null;
+        this.locks = null;
+        this.continuation = null;
+        this.scoped = null;
+        this.indices = new PairIndex();
+        this.paths = null;
+        this.cells = createList<Cell>();
+        this.changes = createList<Change>();
+        this.boundary = 0;
+        this.iterations = createList<Iteration>();
+        this.refined = createList<Place>();
+        this.occupied = null;
+        this.vacant = null;
+        this.dependencies = null;
+        this.reachable = true;
+        this.transfers = false;
+        this.movedCaptures = null;
+        this.reach = null;
+        this.readyFields = 0;
+        this.fields = 0;
+        this.end = 0;
         this.arrow = arrow;
         this.creator = creator;
         this.owner = owner;

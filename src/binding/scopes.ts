@@ -4,7 +4,7 @@ import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -13,23 +13,30 @@ import { type Constant, Family, Heads, Links, type ModuleValue, type NamedLink, 
 import { Captures, type CaptureUse, LexicalNames } from "./locals.js";
 
 class Local {
-    readonly kind: "Local" = "Local";
+    readonly kind: "Local";
     readonly declaration: NodeId;
-    constructor(declaration: NodeId) { this.declaration = declaration; }
+    constructor(declaration: NodeId) {
+        this.kind = "Local";
+        this.declaration = declaration;
+    }
 }
 
 class Parameter {
-    readonly kind: "Parameter" = "Parameter";
+    readonly kind: "Parameter";
     readonly slot: uint32;
-    constructor(slot: uint32) { this.slot = slot; }
+    constructor(slot: uint32) {
+        this.kind = "Parameter";
+        this.slot = slot;
+    }
 }
 
 class StaticParameter {
-    readonly kind: "StaticParameter" = "StaticParameter";
+    readonly kind: "StaticParameter";
     readonly owner: DeclarationId;
     readonly binder: NodeId;
 
     constructor(owner: DeclarationId, binder: NodeId) {
+        this.kind = "StaticParameter";
         this.owner = owner;
         this.binder = binder;
     }
@@ -67,22 +74,36 @@ class BindingRows {
     owners: Uint32Vector;
     heads: Heads;
     resolutions: Uint32Vector;
-    variables = new PairIndex();
-    inputs = new PairIndex();
-    inputBinders = new PairIndex();
-    sources = createList<InputSource>();
-    members = new PairIndex();
-    staticMembers = new PairIndex();
-    decorators = new PairIndex();
-    operators = new PairIndex();
-    operatorGroups = createList<OperatorGroup>();
-    operatorMethods = new PairIndex();
-    parameters = new PairIndex();
-    wildcards = new PairIndex();
-    originTerms = new PairIndex();
-    captures = new Captures();
+    variables: PairIndex;
+    inputs: PairIndex;
+    inputBinders: PairIndex;
+    sources: List<InputSource>;
+    members: PairIndex;
+    staticMembers: PairIndex;
+    decorators: PairIndex;
+    operators: PairIndex;
+    operatorGroups: List<OperatorGroup>;
+    operatorMethods: PairIndex;
+    parameters: PairIndex;
+    wildcards: PairIndex;
+    originTerms: PairIndex;
+    captures: Captures;
 
     constructor(syntax: Syntax, core: CoreCatalog) {
+        this.variables = new PairIndex();
+        this.inputs = new PairIndex();
+        this.inputBinders = new PairIndex();
+        this.sources = createList<InputSource>();
+        this.members = new PairIndex();
+        this.staticMembers = new PairIndex();
+        this.decorators = new PairIndex();
+        this.operators = new PairIndex();
+        this.operatorGroups = createList<OperatorGroup>();
+        this.operatorMethods = new PairIndex();
+        this.parameters = new PairIndex();
+        this.wildcards = new PairIndex();
+        this.originTerms = new PairIndex();
+        this.captures = new Captures();
         const count = syntax.definitionCount();
         this.syntax = syntax;
         this.names = new Uint32Vector(count);

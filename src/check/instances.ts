@@ -20,17 +20,25 @@ export class Instance {
     readonly enclosing: Environment | null;
     readonly environment: Environment;
     readonly site: Span;
-    private images = new PairIndex();
-    private tests = new PairIndex();
-    private partitions = createList<Partition>();
-    private releases: List<ReleaseSlot | null> | null = null;
-    private orders: List<List<ReleaseSlot> | null> | null = null;
-    private trivial: uint32 = 0;
-    private published: EntryId | null = null;
-    private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
+    private images: PairIndex;
+    private tests: PairIndex;
+    private partitions: List<Partition>;
+    private releases: List<ReleaseSlot | null> | null;
+    private orders: List<List<ReleaseSlot> | null> | null;
+    private trivial: uint32;
+    private published: EntryId | null;
+    private progress: "Cold" | "Checking" | "Ready" | "Failed";
 
     constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span, caller: uint32) {
+        this.images = new PairIndex();
+        this.tests = new PairIndex();
+        this.partitions = createList<Partition>();
+        this.releases = null;
+        this.orders = null;
+        this.trivial = 0;
+        this.published = null;
+        this.progress = "Cold";
         this.caller = caller;
         this.ordinal = ordinal;
         this.declaration = declaration;
@@ -155,13 +163,23 @@ export class Destination {
 }
 
 export class Instances {
-    readonly interfaces = new Interfaces();
-    private keys = new PairIndex();
-    private requests = createList<Instance>();
-    private edges = new PairIndex();
-    private targets = createList<Destination>();
-    private argumentsCount: uint32 = 0;
-    private order: OrderedPositions | null = null;
+    readonly interfaces: Interfaces;
+    private keys: PairIndex;
+    private requests: List<Instance>;
+    private edges: PairIndex;
+    private targets: List<Destination>;
+    private argumentsCount: uint32;
+    private order: OrderedPositions | null;
+
+    constructor() {
+        this.interfaces = new Interfaces();
+        this.keys = new PairIndex();
+        this.requests = createList<Instance>();
+        this.edges = new PairIndex();
+        this.targets = createList<Destination>();
+        this.argumentsCount = 0;
+        this.order = null;
+    }
 
     count(): uint32 { return rowCount(this.requests); }
 

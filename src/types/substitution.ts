@@ -9,12 +9,21 @@ import { libraryKind, ParameterList, TypeList, type Types } from "./formation.js
 type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 
 export class ValueRequirements {
-    private required = new PairIndex();
-    private reasons = createList<ValuePosition>();
-    private dependencies = new PairIndex();
-    private waiting = createList<List<Forward>>();
-    private ready = new TypeList();
-    private pending = createList<Forward>();
+    private required: PairIndex;
+    private reasons: List<ValuePosition>;
+    private dependencies: PairIndex;
+    private waiting: List<List<Forward>>;
+    private ready: TypeList;
+    private pending: List<Forward>;
+
+    constructor() {
+        this.required = new PairIndex();
+        this.reasons = createList<ValuePosition>();
+        this.dependencies = new PairIndex();
+        this.waiting = createList<List<Forward>>();
+        this.ready = new TypeList();
+        this.pending = createList<Forward>();
+    }
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
         const row = this.required.lookup(owner.index(), slot);
@@ -117,13 +126,14 @@ class Step {
 }
 
 class Resume {
-    readonly kind: "Resume" = "Resume";
+    readonly kind: "Resume";
     readonly context: Environment;
     readonly type: TypeId;
     readonly scope: uint32;
     readonly template: TypeId;
 
     constructor(context: Environment, type: TypeId, scope: uint32, template: TypeId) {
+        this.kind = "Resume";
         this.context = context;
         this.type = type;
         this.scope = scope;
@@ -195,12 +205,17 @@ export class Environment {
 }
 
 export class Substitutions {
-    private environments = new PairIndex();
-    private cache = new PairIndex();
-    private items = new TypeList();
+    private environments: PairIndex;
+    private cache: PairIndex;
+    private items: TypeList;
     private readonly obligations: ValueRequirements | null;
 
-    constructor(obligations: ValueRequirements | null) { this.obligations = obligations; }
+    constructor(obligations: ValueRequirements | null) {
+        this.environments = new PairIndex();
+        this.cache = new PairIndex();
+        this.items = new TypeList();
+        this.obligations = obligations;
+    }
 
     member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,
         reports: mut<Reports>, site: Span): TypeId | null {

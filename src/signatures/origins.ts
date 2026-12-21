@@ -17,7 +17,11 @@ export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
 }
 
 export class LoanPositions {
-    private readonly positions = new PairIndex();
+    private readonly positions: PairIndex;
+
+    constructor() {
+        this.positions = new PairIndex();
+    }
 
     authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
         const application = conventionRoot(syntax, annotation);
@@ -52,12 +56,17 @@ function invalid(syntax: Syntax, site: NodeId, reports: mut<Reports>): null {
 }
 
 class OriginMaps {
-    private readonly matched = new PairIndex();
-    private readonly terms = new PairIndex();
-    private readonly maps = new PairIndex();
+    private readonly matched: PairIndex;
+    private readonly terms: PairIndex;
+    private readonly maps: PairIndex;
     private entries: NodeList;
 
-    constructor() { this.entries = new NodeList(); }
+    constructor() {
+        this.matched = new PairIndex();
+        this.terms = new PairIndex();
+        this.maps = new PairIndex();
+        this.entries = new NodeList();
+    }
 
     select(this: mut<OriginMaps>, syntax: Syntax, bindings: Bindings, term: NodeId, field: DeclarationId,
         reports: mut<Reports>): NodeId | null {

@@ -34,15 +34,19 @@ class Projection {
 }
 
 class Delivery {
-    readonly kind: "Delivery" = "Delivery";
+    readonly kind: "Delivery";
     readonly site: NodeId;
-    loans = createList<Grant>();
+    loans: List<Grant>;
 
-    constructor(site: NodeId) { this.site = site; }
+    constructor(site: NodeId) {
+        this.kind = "Delivery";
+        this.loans = createList<Grant>();
+        this.site = site;
+    }
 }
 
 class Operand {
-    readonly kind: "Operand" = "Operand";
+    readonly kind: "Operand";
     readonly site: NodeId;
     readonly access: Access;
     readonly required: TypeId | null;
@@ -53,6 +57,7 @@ class Operand {
 
     constructor(site: NodeId, access: Access, required: TypeId | null, origin: NodeId | null,
         delivery: Delivery | null = null, suffix: Projection | null = null, presentOnly: boolean = false) {
+        this.kind = "Operand";
         this.presentOnly = presentOnly;
         this.delivery = delivery;
         this.suffix = suffix;
@@ -64,24 +69,26 @@ class Operand {
 }
 
 class Release {
-    readonly kind: "Release" = "Release";
+    readonly kind: "Release";
     readonly mark: uint32;
 
     readonly prepared: uint32;
 
     constructor(mark: uint32, prepared: uint32) {
+        this.kind = "Release";
         this.mark = mark;
         this.prepared = prepared;
     }
 }
 
 class Selection {
-    readonly kind: "Selection" = "Selection";
+    readonly kind: "Selection";
     readonly operand: Operand;
     readonly place: Place;
     readonly region: uint32 | null;
 
     constructor(operand: Operand, place: Place, region: uint32 | null) {
+        this.kind = "Selection";
         this.operand = operand;
         this.place = place;
         this.region = region;
@@ -110,14 +117,17 @@ class Grant {
 }
 
 class Grants {
-    branch: Arms | null = null;
-    private active = createList<Grant>();
-    private firstExclusive: uint32 | null = null;
+    branch: Arms | null;
+    private active: List<Grant>;
+    private firstExclusive: uint32 | null;
     private readonly writes: mut<Initialization>;
 
     prepared: NodeList | null;
 
     constructor(writes: mut<Initialization>, suspension: boolean) {
+        this.branch = null;
+        this.active = createList<Grant>();
+        this.firstExclusive = null;
         this.writes = writes;
         this.prepared = suspension ? new NodeList() : null;
     }
@@ -199,7 +209,7 @@ class Grants {
 }
 
 class Result {
-    readonly kind: "Result" = "Result";
+    readonly kind: "Result";
     readonly node: NodeId;
     readonly action: Action;
     readonly access: "Read" | "Mut" | "Value";
@@ -207,6 +217,7 @@ class Result {
     readonly suffix: Projection | null;
 
     constructor(node: NodeId, action: Action, access: "Read" | "Mut" | "Value", delivery: Delivery | null, suffix: Projection | null) {
+        this.kind = "Result";
         this.node = node;
         this.action = action;
         this.access = access;
@@ -230,12 +241,13 @@ class Result {
 }
 
 class Handoff {
-    readonly kind: "Handoff" = "Handoff";
+    readonly kind: "Handoff";
     readonly node: NodeId;
     readonly action: Action;
     readonly signature: TypeId;
 
     constructor(node: NodeId, action: Action, signature: TypeId) {
+        this.kind = "Handoff";
         this.node = node;
         this.action = action;
         this.signature = signature;
@@ -243,23 +255,30 @@ class Handoff {
 }
 
 class Prepared {
-    readonly kind: "Prepared" = "Prepared";
+    readonly kind: "Prepared";
     readonly node: NodeId;
 
-    constructor(node: NodeId) { this.node = node; }
+    constructor(node: NodeId) {
+        this.kind = "Prepared";
+        this.node = node;
+    }
 }
 
 class Arms {
-    readonly kind: "Arms" = "Arms";
+    readonly kind: "Arms";
     readonly node: NodeId;
     readonly outcome: BranchOutcome;
     readonly left: Operand | null;
     readonly right: Operand;
-    split: Split | null = null;
-    outer: Arms | null = null;
-    second = false;
+    split: Split | null;
+    outer: Arms | null;
+    second: boolean;
 
     constructor(node: NodeId, outcome: BranchOutcome, left: Operand | null, right: Operand) {
+        this.kind = "Arms";
+        this.split = null;
+        this.outer = null;
+        this.second = false;
         this.node = node;
         this.outcome = outcome;
         this.left = left;

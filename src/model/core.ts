@@ -1,5 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 
 export type StandardModule = "Core" | "Collections" | "Resources";
@@ -21,11 +21,12 @@ export function libraryArity(kind: LibraryKind): uint32 {
 }
 
 export class Resource {
-    readonly kind: "Resource" = "Resource";
+    readonly kind: "Resource";
     readonly name: ResourceKind;
     readonly position: uint32;
 
     constructor(position: uint32, name: ResourceKind) {
+        this.kind = "Resource";
         this.name = name;
         this.position = position;
     }
@@ -34,11 +35,12 @@ export class Resource {
 }
 
 export class Collection {
-    readonly kind: "Collection" = "Collection";
+    readonly kind: "Collection";
     readonly name: CollectionKind;
     readonly position: uint32;
 
     constructor(position: uint32, name: CollectionKind) {
+        this.kind = "Collection";
         this.name = name;
         this.position = position;
     }
@@ -66,12 +68,13 @@ export function conversionRule(source: NumericKind, destination: NumericKind): C
 }
 
 export class Scalar {
-    readonly kind: "Scalar" = "Scalar";
+    readonly kind: "Scalar";
     readonly position: uint32;
     readonly name: string;
     readonly domain: NumericKind;
 
     constructor(position: uint32, name: string, domain: NumericKind) {
+        this.kind = "Scalar";
         this.position = position;
         this.name = name;
         this.domain = domain;
@@ -79,19 +82,27 @@ export class Scalar {
 }
 
 export class ComptimeOperation {
-    readonly kind: "ComptimeOperation" = "ComptimeOperation";
-    readonly name = "comptime";
+    readonly kind: "ComptimeOperation";
+    readonly name: "comptime";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "ComptimeOperation";
+        this.name = "comptime";
+        this.position = position;
+    }
 }
 
 export class OverflowScope {
-    readonly kind: "OverflowScope" = "OverflowScope";
-    readonly name = "checked";
+    readonly kind: "OverflowScope";
+    readonly name: "checked";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "OverflowScope";
+        this.name = "checked";
+        this.position = position;
+    }
 }
 
 export class CoreDecorator {
@@ -107,35 +118,51 @@ export class CoreDecorator {
 }
 
 export class MutableAccess {
-    readonly kind: "MutableAccess" = "MutableAccess";
-    readonly name = "mut";
+    readonly kind: "MutableAccess";
+    readonly name: "mut";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "MutableAccess";
+        this.name = "mut";
+        this.position = position;
+    }
 }
 
 export class OriginContract {
-    readonly kind: "OriginContract" = "OriginContract";
-    readonly name = "origins";
+    readonly kind: "OriginContract";
+    readonly name: "origins";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "OriginContract";
+        this.name = "origins";
+        this.position = position;
+    }
 }
 
 export class BorrowAccess {
-    readonly kind: "BorrowAccess" = "BorrowAccess";
-    readonly name = "borrow";
+    readonly kind: "BorrowAccess";
+    readonly name: "borrow";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "BorrowAccess";
+        this.name = "borrow";
+        this.position = position;
+    }
 }
 
 export class OwnedAccess {
-    readonly kind: "OwnedAccess" = "OwnedAccess";
-    readonly name = "owned";
+    readonly kind: "OwnedAccess";
+    readonly name: "owned";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "OwnedAccess";
+        this.name = "owned";
+        this.position = position;
+    }
 }
 
 export type ThreadCapability = "Sendable" | "Shareable";
@@ -146,62 +173,87 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
 }
 
 export class Capability {
-    readonly kind: "Capability" = "Capability";
+    readonly kind: "Capability";
     readonly name: TransferCapability | ThreadCapability;
     readonly position: uint32;
 
     constructor(position: uint32, name: TransferCapability | ThreadCapability) {
+        this.kind = "Capability";
         this.position = position;
         this.name = name;
     }
 }
 
 export class OperatorTable {
-    readonly kind: "OperatorTable" = "OperatorTable";
-    readonly name = "operators";
+    readonly kind: "OperatorTable";
+    readonly name: "operators";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "OperatorTable";
+        this.name = "operators";
+        this.position = position;
+    }
 }
 
 export class ConstructorBound {
-    readonly kind: "ConstructorBound" = "ConstructorBound";
-    readonly name = "typefn";
+    readonly kind: "ConstructorBound";
+    readonly name: "typefn";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "ConstructorBound";
+        this.name = "typefn";
+        this.position = position;
+    }
 }
 
 export class PatternOperation {
-    readonly kind: "PatternOperation" = "PatternOperation";
-    readonly name = "is";
+    readonly kind: "PatternOperation";
+    readonly name: "is";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "PatternOperation";
+        this.name = "is";
+        this.position = position;
+    }
 }
 
 export class UnsafeOperation {
-    readonly kind: "UnsafeOperation" = "UnsafeOperation";
-    readonly name = "unsafe";
+    readonly kind: "UnsafeOperation";
+    readonly name: "unsafe";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "UnsafeOperation";
+        this.name = "unsafe";
+        this.position = position;
+    }
 }
 
 export class MoveOperation {
-    readonly kind: "MoveOperation" = "MoveOperation";
-    readonly name = "move";
+    readonly kind: "MoveOperation";
+    readonly name: "move";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "MoveOperation";
+        this.name = "move";
+        this.position = position;
+    }
 }
 
 export class CopyOperation {
-    readonly kind: "CopyOperation" = "CopyOperation";
-    readonly name = "copy";
+    readonly kind: "CopyOperation";
+    readonly name: "copy";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.kind = "CopyOperation";
+        this.name = "copy";
+        this.position = position;
+    }
 }
 
 export type CoreType = Resource | Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | OwnedAccess | BorrowAccess | OriginContract | Capability;
@@ -225,10 +277,12 @@ export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
 
 export class CoreCatalog {
     readonly prelude: boolean;
-    private names = new TextIndex(0xffff_ffff);
-    private declarations = createList<CoreDeclaration>();
+    private names: TextIndex;
+    private declarations: List<CoreDeclaration>;
 
     constructor(prelude: boolean) {
+        this.names = new TextIndex(0xffff_ffff);
+        this.declarations = createList<CoreDeclaration>();
         this.prelude = prelude;
         this.scalar("int8", "Int8");
         this.scalar("int16", "Int16");

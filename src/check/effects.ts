@@ -19,10 +19,14 @@ type Write = "Read" | "Payload" | "Whole";
 
 class Effects {
     readonly place: Place;
-    common: Write = "Whole";
-    possible: Write = "Read";
+    common: Write;
+    possible: Write;
 
-    constructor(place: Place) { this.place = place; }
+    constructor(place: Place) {
+        this.common = "Whole";
+        this.possible = "Read";
+        this.place = place;
+    }
 
     include(this: mut<Effects>, write: Write): void {
         if (write === "Read" || this.common === "Whole") this.common = write;

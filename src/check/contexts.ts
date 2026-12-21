@@ -25,12 +25,17 @@ import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type 
     ParameterAccess, type UseKind } from "./operations.js";
 
 class Sites {
-    private headers = createList<HeaderUse | null>();
+    private headers: List<HeaderUse | null>;
     private details: Uint32Vector;
-    private actions = createList<Action>();
-    private payloads: PairIndex | null = null;
+    private actions: List<Action>;
+    private payloads: PairIndex | null;
 
-    constructor(nodes: uint32) { this.details = new Uint32Vector(nodes); }
+    constructor(nodes: uint32) {
+        this.headers = createList<HeaderUse | null>();
+        this.actions = createList<Action>();
+        this.payloads = null;
+        this.details = new Uint32Vector(nodes);
+    }
 
     add(this: mut<Sites>, header: HeaderUse | null, slot: uint32 | null): void {
         appendRow(this.headers, header);
@@ -157,14 +162,18 @@ export class ScopeExits {
 }
 
 export class CheckedScopes {
-    readonly kind: "Scopes" = "Scopes";
+    readonly kind: "Scopes";
     readonly declaration: DeclarationId;
     private readonly firstScope: ScopeId | null;
-    private ranges = createList<ScopeExits | null>();
-    private releases: List<ReleaseSlot> | null = null;
-    private bySite: PairIndex | null = null;
+    private ranges: List<ScopeExits | null>;
+    private releases: List<ReleaseSlot> | null;
+    private bySite: PairIndex | null;
 
     constructor(declaration: DeclarationId, first: ScopeId | null) {
+        this.kind = "Scopes";
+        this.ranges = createList<ScopeExits | null>();
+        this.releases = null;
+        this.bySite = null;
         this.declaration = declaration;
         this.firstScope = first;
     }
@@ -244,13 +253,14 @@ export class CheckedScopes {
 }
 
 export class CheckedBody {
-    readonly kind: "Body" = "Body";
+    readonly kind: "Body";
     readonly scopes: CheckedScopes;
     private readonly site: NodeId;
     private readonly signature: TypeId;
     private readonly result: TypeId;
 
     constructor(scopes: CheckedScopes, site: NodeId, callable: TypeId, result: TypeId) {
+        this.kind = "Body";
         this.scopes = scopes;
         this.site = site;
         this.signature = callable;
@@ -432,20 +442,20 @@ export class BodyMark {
 }
 
 export class BodyBuilder {
-    readonly preparation = new Preparation();
-    readonly failures = new FailureChecks();
-    readonly retention = new Retention();
-    readonly replacements = new Replacements();
-    readonly continuations = new Continuations();
-    readonly releases = new Releases();
-    checking: CheckedScopes | null = null;
-    releaseRoots: DeclarationList | null = null;
+    readonly preparation: Preparation;
+    readonly failures: FailureChecks;
+    readonly retention: Retention;
+    readonly replacements: Replacements;
+    readonly continuations: Continuations;
+    readonly releases: Releases;
+    checking: CheckedScopes | null;
+    releaseRoots: DeclarationList | null;
     private payloads: NodeList;
-    readonly substitutions = new Substitutions(null);
-    readonly instances = new Instances();
+    readonly substitutions: Substitutions;
+    readonly instances: Instances;
     roots: NodeList;
     private readonly decided: Uint32Vector;
-    private definitions: List<Definition | null> | null = createList<Definition | null>();
+    private definitions: List<Definition | null> | null;
     private declarations: Uint32Vector;
     private sites: Sites;
     readonly bindings: Bindings;
@@ -453,6 +463,17 @@ export class BodyBuilder {
     private readonly headers: Headers;
 
     constructor(nodes: uint32, bindings: Bindings, headers: Headers) {
+        this.preparation = new Preparation();
+        this.failures = new FailureChecks();
+        this.retention = new Retention();
+        this.replacements = new Replacements();
+        this.continuations = new Continuations();
+        this.releases = new Releases();
+        this.checking = null;
+        this.releaseRoots = null;
+        this.substitutions = new Substitutions(null);
+        this.instances = new Instances();
+        this.definitions = createList<Definition | null>();
         this.headers = headers;
         this.bindings = bindings;
         this.payloads = new NodeList();

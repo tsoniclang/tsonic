@@ -33,16 +33,29 @@ import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
 export class Statement {
-    pending = createList<Visit>();
-    checkPlaces = false;
-    prepared: PreparedInputs | null = null;
-    exits: OperandExits | null = null;
-    returned: NodeId | null = null;
-    contract: ResultBinding | null = null;
-    inactive: PairIndex | null = null;
-    suspended: NodeId | null = null;
-    failed = false;
-    inspect = false;
+    pending: List<Visit>;
+    checkPlaces: boolean;
+    prepared: PreparedInputs | null;
+    exits: OperandExits | null;
+    returned: NodeId | null;
+    contract: ResultBinding | null;
+    inactive: PairIndex | null;
+    suspended: NodeId | null;
+    failed: boolean;
+    inspect: boolean;
+
+    constructor() {
+        this.pending = createList<Visit>();
+        this.checkPlaces = false;
+        this.prepared = null;
+        this.exits = null;
+        this.returned = null;
+        this.contract = null;
+        this.inactive = null;
+        this.suspended = null;
+        this.failed = false;
+        this.inspect = false;
+    }
 }
 
 function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,

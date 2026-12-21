@@ -1,6 +1,6 @@
 import { NodeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BranchOutcome } from "./operations.js";
@@ -14,12 +14,13 @@ function terminalProof(proof: uint32): uint32 {
 }
 
 class Block {
-    readonly kind: "Block" = "Block";
+    readonly kind: "Block";
     readonly node: NodeId;
     readonly end: uint32;
     readonly first: uint32;
 
     constructor(node: NodeId, end: uint32, first: uint32) {
+        this.kind = "Block";
         this.node = node;
         this.end = end;
         this.first = first;
@@ -27,13 +28,14 @@ class Block {
 }
 
 class Protection {
-    readonly kind: "Protection" = "Protection";
+    readonly kind: "Protection";
     readonly node: NodeId;
     readonly priorProof: uint32;
     body: NodeId;
     end: uint32;
 
     constructor(syntax: Syntax, node: NodeId, proof: uint32) {
+        this.kind = "Protection";
         this.node = node;
         this.priorProof = proof;
         this.body = syntax.tryBody(node);
@@ -42,17 +44,20 @@ class Protection {
 }
 
 class Fork {
-    readonly kind: "Fork" = "Fork";
+    readonly kind: "Fork";
     readonly node: NodeId;
     readonly alternate: uint32;
     readonly end: uint32;
     readonly entersElse: boolean;
     readonly pending: boolean;
     readonly priorProof: uint32;
-    thenProof: uint32 = 0;
-    leavesThen: boolean | null = null;
+    thenProof: uint32;
+    leavesThen: boolean | null;
 
     constructor(syntax: Syntax, node: NodeId, entersElse: boolean, pending: boolean, priorProof: uint32) {
+        this.kind = "Fork";
+        this.thenProof = 0;
+        this.leavesThen = null;
         this.node = node;
         this.priorProof = priorProof;
         this.pending = pending;
@@ -63,17 +68,20 @@ class Fork {
 }
 
 class Loop {
-    readonly kind: "Loop" = "Loop";
+    readonly kind: "Loop";
     readonly node: NodeId;
     readonly end: uint32;
     readonly entered: boolean;
     readonly skips: boolean;
     readonly pending: boolean;
     readonly priorProof: uint32;
-    exits = false;
-    steps = false;
+    exits: boolean;
+    steps: boolean;
 
     constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean, pending: boolean, priorProof: uint32) {
+        this.kind = "Loop";
+        this.exits = false;
+        this.steps = false;
         this.priorProof = priorProof;
         this.pending = pending;
         this.node = node;
@@ -87,12 +95,16 @@ export class Control {
     private readonly syntax: Syntax;
     private readonly end: uint32;
     private index: uint32;
-    private pending = createList<Block | Fork | Loop | Protection>();
-    private loops = createList<Loop>();
-    private reachable = true;
-    private proof: uint32 = nextStatement | nextOrBreak;
+    private pending: List<Block | Fork | Loop | Protection>;
+    private loops: List<Loop>;
+    private reachable: boolean;
+    private proof: uint32;
 
     constructor(syntax: Syntax, block: NodeId) {
+        this.pending = createList<Block | Fork | Loop | Protection>();
+        this.loops = createList<Loop>();
+        this.reachable = true;
+        this.proof = nextStatement | nextOrBreak;
         this.syntax = syntax;
         this.end = syntax.subtreeEnd(block);
         this.index = block.index();

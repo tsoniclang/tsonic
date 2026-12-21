@@ -41,18 +41,24 @@ class Demand {
 }
 
 export class ScalarFacts {
-    private functions: Functions | null = null;
-    private pendingTest = false;
-    private layouts: Layouts | null = null;
-    private index = new PairIndex();
-    private values = createList<Fact>();
+    private functions: Functions | null;
+    private pendingTest: boolean;
+    private layouts: Layouts | null;
+    private index: PairIndex;
+    private values: List<Fact>;
     private codec: FloatCodec;
     private readonly initializers: boolean;
-    private suspended = createList<List<Step>>();
+    private suspended: List<List<Step>>;
 
     private readonly owner: Instance | null;
 
     constructor(phase: "Initializers" | "Body", owner: Instance | null = null) {
+        this.functions = null;
+        this.pendingTest = false;
+        this.layouts = null;
+        this.index = new PairIndex();
+        this.values = createList<Fact>();
+        this.suspended = createList<List<Step>>();
         this.owner = owner;
         this.codec = createFloatCodec();
         this.initializers = phase === "Initializers";

@@ -145,11 +145,13 @@ export class ExpressionChoice {
     readonly kind: ChoiceKind;
     private first: boolean;
     private second: boolean;
-    private inSecond = false;
-    result: Edges | null = null;
+    private inSecond: boolean;
+    result: Edges | null;
 
     constructor(kind: ChoiceKind, node: NodeId, site: Span, decision: Edges | null, writes: mut<Initialization>,
         types: Types, reports: mut<Reports>) {
+        this.inSecond = false;
+        this.result = null;
         this.kind = kind;
         this.site = site;
         this.live = writes.live();

@@ -15,9 +15,12 @@ type Phase = "Body" | "Catch" | "Finally";
 
 export class Transfer {
     readonly exit: Completion;
-    readonly state = new Incoming();
+    readonly state: Incoming;
 
-    constructor(exit: Completion) { this.exit = exit; }
+    constructor(exit: Completion) {
+        this.state = new Incoming();
+        this.exit = exit;
+    }
 }
 
 export class Handler {
@@ -25,20 +28,31 @@ export class Handler {
     readonly site: NodeId;
     readonly outer: List<Completion>;
     readonly split: Split;
-    exits = createList<Completion>();
-    transfers = createList<Transfer>();
-    readonly normal = new Incoming();
-    private readonly combined = new Incoming();
-    private readonly changed = new Incoming();
-    private finalMark: uint32 = 0;
-    private catches = false;
-    private finalizes = false;
-    private phase: Phase = "Body";
+    exits: List<Completion>;
+    transfers: List<Transfer>;
+    readonly normal: Incoming;
+    private readonly combined: Incoming;
+    private readonly changed: Incoming;
+    private finalMark: uint32;
+    private catches: boolean;
+    private finalizes: boolean;
+    private phase: Phase;
     private readonly hasFinally: boolean;
-    private closing = false;
-    private pendingOwner: NodeId | null = null;
+    private closing: boolean;
+    private pendingOwner: NodeId | null;
 
     constructor(syntax: Syntax, site: NodeId, locals: mut<LocalFlow>, outer: List<Completion>) {
+        this.exits = createList<Completion>();
+        this.transfers = createList<Transfer>();
+        this.normal = new Incoming();
+        this.combined = new Incoming();
+        this.changed = new Incoming();
+        this.finalMark = 0;
+        this.catches = false;
+        this.finalizes = false;
+        this.phase = "Body";
+        this.closing = false;
+        this.pendingOwner = null;
         this.site = site;
         this.parent = locals.handler;
         this.outer = outer;

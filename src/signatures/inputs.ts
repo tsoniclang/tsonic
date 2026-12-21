@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -18,24 +18,35 @@ class Prerequisite {
 }
 
 export class HeaderTask {
-    readonly kind: "Header" = "Header";
+    readonly kind: "Header";
     readonly declaration: DeclarationId;
     readonly domain: boolean;
-    inputs = createList<Prerequisite>();
-    next: uint32 = 0;
-    done = false;
-    failed = false;
-    depth: uint32 | null = null;
+    inputs: List<Prerequisite>;
+    next: uint32;
+    done: boolean;
+    failed: boolean;
+    depth: uint32 | null;
 
     constructor(declaration: DeclarationId, domain: boolean) {
+        this.kind = "Header";
+        this.inputs = createList<Prerequisite>();
+        this.next = 0;
+        this.done = false;
+        this.failed = false;
+        this.depth = null;
         this.declaration = declaration;
         this.domain = domain;
     }
 }
 
 export class HeaderInputs {
-    private tasks = createList<HeaderTask>();
-    private byOwner = new PairIndex();
+    private tasks: List<HeaderTask>;
+    private byOwner: PairIndex;
+
+    constructor() {
+        this.tasks = createList<HeaderTask>();
+        this.byOwner = new PairIndex();
+    }
 
     count(): uint32 { return rowCount(this.tasks); }
 

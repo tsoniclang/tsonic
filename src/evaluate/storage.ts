@@ -2,7 +2,7 @@ import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -10,8 +10,13 @@ import type { Syntax } from "../syntax/tree.js";
 import { Aggregate, aggregate, type ConstantValue, Fields, isConstant, type Location, location, type RuntimeValue } from "../types/value.js";
 
 export class Layouts {
-    private owners = new PairIndex();
-    private layouts = createList<Fields>();
+    private owners: PairIndex;
+    private layouts: List<Fields>;
+
+    constructor() {
+        this.owners = new PairIndex();
+        this.layouts = createList<Fields>();
+    }
 
     create(this: mut<Layouts>, syntax: Syntax, headers: Headers, type: TypeId, site: ChargeSite,
         reports: mut<Reports>): Aggregate | null {
@@ -47,9 +52,10 @@ export class Layouts {
 class Traversal {
     readonly source: Aggregate;
     readonly target: Aggregate | null;
-    next: uint32 = 0;
+    next: uint32;
 
     constructor(source: Aggregate, duplicate: boolean) {
+        this.next = 0;
         this.source = source;
         this.target = duplicate ? new Aggregate(source.type, source.count, source.fill, source.fields) : null;
     }

@@ -88,10 +88,14 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
 
 class Summary {
     readonly body: NodeId;
-    callers = createList<Summary>();
-    failing = false;
+    callers: List<Summary>;
+    failing: boolean;
 
-    constructor(body: NodeId) { this.body = body; }
+    constructor(body: NodeId) {
+        this.callers = createList<Summary>();
+        this.failing = false;
+        this.body = body;
+    }
 }
 
 type Risk = "Hole" | "Capture" | "Disposal" | "Drop" | "Loan";
@@ -120,11 +124,19 @@ class Pending {
 }
 
 class FailureGraph {
-    private positions = new PairIndex();
-    private reached = createList<Summary>();
-    private failures = createList<Summary>();
-    private pending = createList<Pending>();
-    private facts = new ScalarFacts("Body");
+    private positions: PairIndex;
+    private reached: List<Summary>;
+    private failures: List<Summary>;
+    private pending: List<Pending>;
+    private facts: ScalarFacts;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.reached = createList<Summary>();
+        this.failures = createList<Summary>();
+        this.pending = createList<Pending>();
+        this.facts = new ScalarFacts("Body");
+    }
 
     private summary(this: mut<FailureGraph>, id: NodeId): mut<Summary> {
         const next = rowCount(this.reached);
@@ -252,8 +264,12 @@ export function failureEdge(syntax: Syntax, action: Action): boolean { return ef
 export class FailureChecks {
     private excluded: NodeList;
 
-    constructor() { this.excluded = new NodeList(); }
-    private exclusions: PairIndex | null = null;
+    constructor() {
+        this.exclusions = null;
+        this.obligations = createList<Boundary>();
+        this.excluded = new NodeList();
+    }
+    private exclusions: PairIndex | null;
 
     inactive(this: mut<FailureChecks>, site: Span, reports: mut<Reports>): PairIndex | null {
         if (this.exclusions !== null) return this.exclusions;
@@ -265,7 +281,7 @@ export class FailureChecks {
         this.exclusions = result;
         return result;
     }
-    private obligations = createList<Boundary>();
+    private obligations: List<Boundary>;
 
     skips(): uint32 { return this.excluded.count(); }
     count(): uint32 { return rowCount(this.obligations); }

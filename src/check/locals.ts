@@ -59,13 +59,16 @@ export class ArrowBody {
 }
 
 export class LocalFlow {
-    handler: Handler | null = null;
-    resources: Resources | null = null;
+    handler: Handler | null;
+    resources: Resources | null;
     readonly arrow: ArrowBody | null;
     readonly writes: Initialization;
-    private facts: ScalarFacts | null = null;
+    private facts: ScalarFacts | null;
 
     constructor(writes: Initialization, arrow: ArrowBody | null = null) {
+        this.handler = null;
+        this.resources = null;
+        this.facts = null;
         this.writes = writes;
         this.arrow = arrow;
     }

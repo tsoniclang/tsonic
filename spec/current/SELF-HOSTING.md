@@ -81,6 +81,10 @@ checker, compiler-specific rewriting pass, preprocessing or handwritten
 alternate compiler. Exclude a construct from compiler implementation code
 if its actual execution would differ. In particular:
 
+- Declare each instance field with its storage type and install it
+  explicitly in the constructor. Keep dependencies in initialization
+  order, including members built from an earlier field. Do not depend on
+  seed-only field initializers or automatic default values.
 - Use published scalar operations or prove the range of the actual update.
   If an ordinal is below an admitted length, increment only when the next
   value is representable. Do not assume that every JS `+` wraps. Numeric

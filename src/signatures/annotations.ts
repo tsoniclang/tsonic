@@ -5,7 +5,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -15,9 +15,9 @@ import { Substitutions, ValueRequirements } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
-    readonly loans = new LoanPositions();
-    private conventions = new PairIndex();
-    private readonly interfaces = new PairIndex();
+    readonly loans: LoanPositions;
+    private conventions: PairIndex;
+    private readonly interfaces: PairIndex;
 
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         this.interfaces.insert(id.index(), 0, template.index());
@@ -29,6 +29,9 @@ export class Annotations {
     }
 
     constructor(nodes: uint32) {
+        this.loans = new LoanPositions();
+        this.conventions = new PairIndex();
+        this.interfaces = new PairIndex();
         this.rows = new Uint32Vector(nodes);
         this.rows.reserve(nodes);
         for (let index: uint32 = 0; index < nodes; index += 1) this.rows.append(0);
@@ -188,9 +191,9 @@ export class BodyAnnotation {
 }
 
 export class SignatureFormation {
-    private delayed = createList<BodyAnnotation>();
-    private byRoot = new PairIndex();
-    private active = createList<BodyAnnotation>();
+    private delayed: List<BodyAnnotation>;
+    private byRoot: PairIndex;
+    private active: List<BodyAnnotation>;
 
     hasDeferred(): boolean { return rowCount(this.delayed) !== 0; }
 
@@ -213,13 +216,22 @@ export class SignatureFormation {
     }
 
     readonly annotations: Annotations;
-    private items = new TypeList();
-    readonly requirements = new ValueRequirements();
-    readonly substitutions = new Substitutions(this.requirements);
+    private items: TypeList;
+    readonly requirements: ValueRequirements;
+    readonly substitutions: Substitutions;
 
-    constructor(nodes: uint32) { this.annotations = new Annotations(nodes); }
+    constructor(nodes: uint32) {
+        this.delayed = createList<BodyAnnotation>();
+        this.byRoot = new PairIndex();
+        this.active = createList<BodyAnnotation>();
+        this.items = new TypeList();
+        this.requirements = new ValueRequirements();
+        this.substitutions = new Substitutions(this.requirements);
+        this.kinds = new Kinds();
+        this.annotations = new Annotations(nodes);
+    }
 
-    readonly kinds = new Kinds();
+    readonly kinds: Kinds;
 
     binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {

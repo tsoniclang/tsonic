@@ -28,8 +28,13 @@ class Edge {
 }
 
 export class Retention {
-    private edges = createList<Edge>();
-    readonly required = new PairIndex();
+    private edges: List<Edge>;
+    readonly required: PairIndex;
+
+    constructor() {
+        this.edges = createList<Edge>();
+        this.required = new PairIndex();
+    }
 
     mark(): uint32 { return rowCount(this.edges); }
 

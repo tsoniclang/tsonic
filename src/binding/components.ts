@@ -6,10 +6,11 @@ import type { Closure } from "./closure.js";
 
 class Visit {
     readonly file: uint32;
-    edge: uint32 = 0;
+    edge: uint32;
     low: uint32;
 
     constructor(file: uint32, order: uint32) {
+        this.edge = 0;
         this.file = file;
         this.low = order;
     }

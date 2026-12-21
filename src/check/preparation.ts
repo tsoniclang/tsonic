@@ -13,23 +13,25 @@ import type { HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class Demand {
-    readonly kind: "Demand" = "Demand";
+    readonly kind: "Demand";
     readonly declaration: DeclarationId;
     readonly source: NodeId;
 
     constructor(declaration: DeclarationId, source: NodeId) {
+        this.kind = "Demand";
         this.declaration = declaration;
         this.source = source;
     }
 }
 
 export class Witness {
-    readonly kind: "Witness" = "Witness";
+    readonly kind: "Witness";
     readonly contract: Contract;
     readonly required: DeclarationId;
     readonly source: NodeId;
 
     constructor(contract: Contract, required: DeclarationId, source: NodeId) {
+        this.kind = "Witness";
         this.contract = contract;
         this.required = required;
         this.source = source;
@@ -37,25 +39,29 @@ export class Witness {
 }
 
 class Header {
-    readonly kind: "Header" = "Header";
+    readonly kind: "Header";
     readonly task: HeaderTask;
     readonly source: NodeId;
 
     constructor(task: HeaderTask, source: NodeId) {
+        this.kind = "Header";
         this.task = task;
         this.source = source;
     }
 }
 
 export class Initializer {
-    readonly kind: "Initializer" = "Initializer";
-    firstBlock: NodeId | null = null;
-    arrowEnd: uint32 = 0;
+    readonly kind: "Initializer";
+    firstBlock: NodeId | null;
+    arrowEnd: uint32;
     readonly declaration: DeclarationId;
     readonly source: NodeId;
     next: uint32;
 
     constructor(syntax: Syntax, declaration: DeclarationId, source: NodeId) {
+        this.kind = "Initializer";
+        this.firstBlock = null;
+        this.arrowEnd = 0;
         this.declaration = declaration;
         this.source = source;
         this.next = syntax.constantValue(syntax.definition(declaration.index())).index();
@@ -63,19 +69,26 @@ export class Initializer {
 }
 
 export class Expansion {
-    readonly kind: "Expansion" = "Expansion";
+    readonly kind: "Expansion";
     readonly instance: Instance;
     readonly source: NodeId;
     requests: NodeList;
     counts: NodeList;
-    facts: ScalarFacts | null = null;
-    next: uint32 = 0;
-    countIndex: uint32 = 0;
-    cursor: uint32 | null = null;
-    prepared = false;
-    valid = true;
+    facts: ScalarFacts | null;
+    next: uint32;
+    countIndex: uint32;
+    cursor: uint32 | null;
+    prepared: boolean;
+    valid: boolean;
 
     constructor(instance: Instance, source: NodeId) {
+        this.kind = "Expansion";
+        this.facts = null;
+        this.next = 0;
+        this.countIndex = 0;
+        this.cursor = null;
+        this.prepared = false;
+        this.valid = true;
         this.requests = new NodeList();
         this.counts = new NodeList();
         this.instance = instance;
@@ -127,10 +140,12 @@ export class ArrowExpectation {
 export class ArrowTrials {
     readonly subject: ArrowExpectation | null;
     readonly independent: PairIndex;
-    private answers: PairIndex | null = null;
-    waiting: ArrowExpectation | null = null;
+    private answers: PairIndex | null;
+    waiting: ArrowExpectation | null;
 
     constructor(subject: ArrowExpectation | null, independent: PairIndex) {
+        this.answers = null;
+        this.waiting = null;
         this.subject = subject;
         this.independent = independent;
     }
@@ -153,12 +168,21 @@ export class ArrowTrials {
 }
 
 export class Preparation {
-    arrows: ArrowTrials | null = null;
-    inspectingArguments = false;
-    private stack = createList<Request | Expansion>();
-    private readonly states = new PairIndex();
-    private waiting: Request | null = null;
-    private application: Application | null = null;
+    arrows: ArrowTrials | null;
+    inspectingArguments: boolean;
+    private stack: List<Request | Expansion>;
+    private readonly states: PairIndex;
+    private waiting: Request | null;
+    private application: Application | null;
+
+    constructor() {
+        this.arrows = null;
+        this.inspectingArguments = false;
+        this.stack = createList<Request | Expansion>();
+        this.states = new PairIndex();
+        this.waiting = null;
+        this.application = null;
+    }
 
     settled(declaration: DeclarationId): boolean {
         return this.states.lookup(declaration.index(), settled) !== null;

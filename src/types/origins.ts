@@ -46,10 +46,17 @@ export class ResultBinding {
 }
 
 export class ResultBindings {
-    private readonly prefixes = new PairIndex();
-    private readonly terminals = new PairIndex();
-    private records = createList<ResultBinding>();
-    readonly owned = new ResultBinding("Value", 0, createList<Origin>());
+    private readonly prefixes: PairIndex;
+    private readonly terminals: PairIndex;
+    private records: List<ResultBinding>;
+    readonly owned: ResultBinding;
+
+    constructor() {
+        this.prefixes = new PairIndex();
+        this.terminals = new PairIndex();
+        this.records = createList<ResultBinding>();
+        this.owned = new ResultBinding("Value", 0, createList<Origin>());
+    }
 
     private extend(this: mut<ResultBindings>, prefix: uint32, token: uint32): uint32 {
         const next = this.prefixes.count() + 1;

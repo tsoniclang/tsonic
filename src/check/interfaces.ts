@@ -1,6 +1,6 @@
 import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { ReceiverAccess } from "../types/formation.js";
 import type { Destination, Instance } from "./instances.js";
@@ -38,11 +38,13 @@ export class Witness {
     readonly destination: TypeId;
     readonly head: NodeId;
     readonly ordinal: uint32;
-    slots = createList<WitnessSlot>();
-    ready = false;
+    slots: List<WitnessSlot>;
+    ready: boolean;
     readonly owner: DeclarationId;
 
     constructor(source: TypeId, destination: TypeId, head: NodeId, owner: DeclarationId, ordinal: uint32) {
+        this.slots = createList<WitnessSlot>();
+        this.ready = false;
         this.ordinal = ordinal;
         this.source = source;
         this.destination = destination;
@@ -58,11 +60,19 @@ export class Witness {
 }
 
 export class Interfaces {
-    private readonly positions = new PairIndex();
-    private supplies = createList<InterfaceSupply>();
-    private readonly keys = new PairIndex();
-    private witnesses = createList<Witness>();
-    private readonly links = new PairIndex();
+    private readonly positions: PairIndex;
+    private supplies: List<InterfaceSupply>;
+    private readonly keys: PairIndex;
+    private witnesses: List<Witness>;
+    private readonly links: PairIndex;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.supplies = createList<InterfaceSupply>();
+        this.keys = new PairIndex();
+        this.witnesses = createList<Witness>();
+        this.links = new PairIndex();
+    }
 
     count(): uint32 { return rowCount(this.supplies); }
     at(position: uint32): InterfaceSupply { return rowAt(this.supplies, position); }

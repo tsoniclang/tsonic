@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
@@ -198,12 +198,21 @@ class Invocation {
 }
 
 class Affinity {
-    pending = createList<Invocation>();
-    private readonly visited = new PairIndex();
-    private readonly released = new PairIndex();
-    private readonly environments = new PairIndex();
-    private owned = createList<Capture>();
-    unproven: NodeId | null = null;
+    pending: List<Invocation>;
+    private readonly visited: PairIndex;
+    private readonly released: PairIndex;
+    private readonly environments: PairIndex;
+    private owned: List<Capture>;
+    unproven: NodeId | null;
+
+    constructor() {
+        this.pending = createList<Invocation>();
+        this.visited = new PairIndex();
+        this.released = new PairIndex();
+        this.environments = new PairIndex();
+        this.owned = createList<Capture>();
+        this.unproven = null;
+    }
 
     call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
         if (this.visited.insert(definition.index(), instance?.ordinal ?? 0, 0) === null) {

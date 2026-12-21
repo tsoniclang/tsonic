@@ -48,16 +48,29 @@ export class DropSite {
 }
 
 class ReleaseEffects {
-    hooks = createList<DropSite>();
-    opaquePayload = false;
+    hooks: List<DropSite>;
+    opaquePayload: boolean;
+
+    constructor() {
+        this.hooks = createList<DropSite>();
+        this.opaquePayload = false;
+    }
 }
 
 class StorageProfile {
-    duty: Duty = "Trivial";
-    mandatory = false;
-    borrows = false;
-    possible = false;
-    usesLoans = false;
+    duty: Duty;
+    mandatory: boolean;
+    borrows: boolean;
+    possible: boolean;
+    usesLoans: boolean;
+
+    constructor() {
+        this.duty = "Trivial";
+        this.mandatory = false;
+        this.borrows = false;
+        this.possible = false;
+        this.usesLoans = false;
+    }
 }
 
 class StorageWork {
@@ -163,10 +176,17 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
 }
 
 export class Releases {
-    private readonly positions = new PairIndex();
-    private profiles = createList<StorageProfile>();
-    private readonly scalar = new StorageProfile();
-    private effectsByType = createList<ReleaseEffects>();
+    private readonly positions: PairIndex;
+    private profiles: List<StorageProfile>;
+    private readonly scalar: StorageProfile;
+    private effectsByType: List<ReleaseEffects>;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.profiles = createList<StorageProfile>();
+        this.scalar = new StorageProfile();
+        this.effectsByType = createList<ReleaseEffects>();
+    }
 
     effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
@@ -239,7 +259,11 @@ class PendingInput {
 }
 
 export class PreparedInputs {
-    private held = createList<PendingInput>();
+    private held: List<PendingInput>;
+
+    constructor() {
+        this.held = createList<PendingInput>();
+    }
 
     acquire(this: mut<PreparedInputs>, source: NodeId, call: NodeId, slot: uint32): void {
         appendRow(this.held, new PendingInput(source, call, slot));
@@ -288,19 +312,27 @@ function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId)
 }
 
 export class Resources {
-    private slots = createList<ReleaseSlot>();
-    private readonly mandatory = new PairIndex();
-    private children = createList<Place>();
-    private constructorOwner = false;
-    private readonly installations = new PairIndex();
-    private fields = createList<Place>();
+    private slots: List<ReleaseSlot>;
+    private readonly mandatory: PairIndex;
+    private children: List<Place>;
+    private constructorOwner: boolean;
+    private readonly installations: PairIndex;
+    private fields: List<Place>;
     private readonly types: Types;
-    private cases: PairIndex | null = null;
+    private cases: PairIndex | null;
     private readonly inventory: CheckedScopes;
-    private readonly interested = new PairIndex();
+    private readonly interested: PairIndex;
     readonly root: NodeId;
 
     constructor(inventory: CheckedScopes, root: NodeId, types: Types) {
+        this.slots = createList<ReleaseSlot>();
+        this.mandatory = new PairIndex();
+        this.children = createList<Place>();
+        this.constructorOwner = false;
+        this.installations = new PairIndex();
+        this.fields = createList<Place>();
+        this.cases = null;
+        this.interested = new PairIndex();
         this.types = types;
         this.inventory = inventory;
         this.root = root;

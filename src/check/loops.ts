@@ -36,14 +36,20 @@ class Round {
 export class Repetition {
     readonly node: NodeId;
     readonly previous: List<Completion>;
-    exits = createList<Completion>();
-    private initialStop: NodeId | null = null;
-    private before = true;
-    private initialValid = true;
-    private round: Round | null = null;
-    valid = true;
+    exits: List<Completion>;
+    private initialStop: NodeId | null;
+    private before: boolean;
+    private initialValid: boolean;
+    private round: Round | null;
+    valid: boolean;
 
     constructor(node: NodeId, previous: List<Completion>) {
+        this.exits = createList<Completion>();
+        this.initialStop = null;
+        this.before = true;
+        this.initialValid = true;
+        this.round = null;
+        this.valid = true;
         this.node = node;
         this.previous = previous;
     }

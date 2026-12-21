@@ -1,6 +1,6 @@
 import type { Bindings } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
-import { appendRow, createList } from "../platform/list.js";
+import { appendRow, createList, type List } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -40,15 +40,27 @@ export class Application {
 }
 
 export class Kinds {
-    applications = createList<Application>();
-    private constrained = new PairIndex();
-    private first = new PairIndex();
-    private arguments = new PairIndex();
-    private shapes = new PairIndex();
-    private declarations = new PairIndex();
-    private restricted = new PairIndex();
-    private requests = new PairIndex();
-    private statics = new PairIndex();
+    applications: List<Application>;
+    private constrained: PairIndex;
+    private first: PairIndex;
+    private arguments: PairIndex;
+    private shapes: PairIndex;
+    private declarations: PairIndex;
+    private restricted: PairIndex;
+    private requests: PairIndex;
+    private statics: PairIndex;
+
+    constructor() {
+        this.applications = createList<Application>();
+        this.constrained = new PairIndex();
+        this.first = new PairIndex();
+        this.arguments = new PairIndex();
+        this.shapes = new PairIndex();
+        this.declarations = new PairIndex();
+        this.restricted = new PairIndex();
+        this.requests = new PairIndex();
+        this.statics = new PairIndex();
+    }
 
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {

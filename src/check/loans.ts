@@ -104,11 +104,14 @@ class Loan {
     readonly local: NodeId;
     readonly mode: Permission;
     readonly sources: List<Support>;
-    positions: PairIndex | null = null;
-    cleanup = false;
-    pending = false;
+    positions: PairIndex | null;
+    cleanup: boolean;
+    pending: boolean;
 
     constructor(local: NodeId, mode: Permission, sources: List<Support>) {
+        this.positions = null;
+        this.cleanup = false;
+        this.pending = false;
         this.local = local;
         this.mode = mode;
         this.sources = sources;
@@ -166,14 +169,25 @@ class Demand {
 }
 
 class Family {
-    binding: Loan | null = null;
-    children = createList<Child>();
+    binding: Loan | null;
+    children: List<Child>;
+
+    constructor() {
+        this.binding = null;
+        this.children = createList<Child>();
+    }
 }
 
 export class Loans {
-    private readonly roots = new PairIndex();
-    private paths: PairIndex | null = null;
-    private families = createList<Family>();
+    private readonly roots: PairIndex;
+    private paths: PairIndex | null;
+    private families: List<Family>;
+
+    constructor() {
+        this.roots = new PairIndex();
+        this.paths = null;
+        this.families = createList<Family>();
+    }
 
     private family(this: mut<Loans>, root: NodeId): mut<Family> {
         const next = rowCount(this.families);

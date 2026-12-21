@@ -11,12 +11,13 @@ import type { Closure, ModuleTarget } from "./closure.js";
 import { components } from "./components.js";
 
 export class TypeBinding {
-    readonly kind: "Source" = "Source";
+    readonly kind: "Source";
     readonly owner: DeclarationId;
     readonly site: NodeId;
     readonly position: uint32 | null;
 
     constructor(owner: DeclarationId, site: NodeId, position: uint32 | null) {
+        this.kind = "Source";
         this.owner = owner;
         this.site = site;
         this.position = position;
@@ -24,11 +25,15 @@ export class TypeBinding {
 }
 
 export class Family {
-    readonly kind: "Family" = "Family";
+    readonly kind: "Family";
     private readonly first: DeclarationId;
-    private rest: Uint32Vector | null = null;
+    private rest: Uint32Vector | null;
 
-    constructor(first: DeclarationId) { this.first = first; }
+    constructor(first: DeclarationId) {
+        this.kind = "Family";
+        this.rest = null;
+        this.first = first;
+    }
 
     count(): uint32 { return 1 + (this.rest?.count() ?? 0); }
 
@@ -62,17 +67,23 @@ export class Family {
 }
 
 export class Constructor {
-    readonly kind: "Constructor" = "Constructor";
+    readonly kind: "Constructor";
     readonly owner: DeclarationId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(owner: DeclarationId) {
+        this.kind = "Constructor";
+        this.owner = owner;
+    }
 }
 
 export class Constant {
-    readonly kind: "Constant" = "Constant";
+    readonly kind: "Constant";
     readonly owner: DeclarationId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(owner: DeclarationId) {
+        this.kind = "Constant";
+        this.owner = owner;
+    }
 }
 
 type SourceValue = Family | Constructor | Constant;
@@ -86,13 +97,16 @@ function firstSource(value: ModuleValue | null): DeclarationId | null {
 export class Heads {
     readonly syntax: Syntax;
     readonly core: CoreCatalog;
-    private types = createList<TypeBinding | CoreDeclaration>();
+    private types: List<TypeBinding | CoreDeclaration>;
     typeNames: Uint32Vector;
     private values: Uint32Vector;
-    private sourceValues = createList<SourceValue>();
-    private published = createList<SourceValue | null>();
+    private sourceValues: List<SourceValue>;
+    private published: List<SourceValue | null>;
 
     constructor(syntax: Syntax, core: CoreCatalog) {
+        this.types = createList<TypeBinding | CoreDeclaration>();
+        this.sourceValues = createList<SourceValue>();
+        this.published = createList<SourceValue | null>();
         this.syntax = syntax;
         this.core = core;
         for (let index: uint32 = 0; index < core.count(); index += 1) appendRow(this.types, core.at(index));
@@ -215,11 +229,11 @@ class Edge {
 }
 
 class Group {
-    private pending: List<Edge> | null = createList<Edge>();
+    private pending: List<Edge> | null;
     answer: Targets;
-    state: "Waiting" | "Resolving" | "Finished" = "Waiting";
-    failed = false;
-    next: uint32 = 0;
+    state: "Waiting" | "Resolving" | "Finished";
+    failed: boolean;
+    next: uint32;
     typeSite: NodeId | null;
     valueSite: NodeId | null;
 
@@ -234,6 +248,10 @@ class Group {
     }
 
     constructor(heads: Heads, answer: Targets) {
+        this.pending = createList<Edge>();
+        this.state = "Waiting";
+        this.failed = false;
+        this.next = 0;
         this.answer = answer;
         this.typeSite = answer.type === 0 ? null : heads.syntax.definitionName(heads.sourceType(answer.type).site);
         const first = firstSource(answer.value);
@@ -243,12 +261,18 @@ class Group {
 
 export class Links {
     private readonly heads: Heads;
-    private index = new PairIndex();
-    private groups = createList<Group>();
-    private sites = new PairIndex();
-    private resolved = createList<NamedLink>();
+    private index: PairIndex;
+    private groups: List<Group>;
+    private sites: PairIndex;
+    private resolved: List<NamedLink>;
 
-    private constructor(heads: Heads) { this.heads = heads; }
+    private constructor(heads: Heads) {
+        this.index = new PairIndex();
+        this.groups = createList<Group>();
+        this.sites = new PairIndex();
+        this.resolved = createList<NamedLink>();
+        this.heads = heads;
+    }
 
     static bind(closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
         const links = new Links(heads);

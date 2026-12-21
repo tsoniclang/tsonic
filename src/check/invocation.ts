@@ -4,7 +4,7 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -22,13 +22,18 @@ import { checkStatement, Statement } from "./statements.js";
 
 class BlockScan {
     readonly control: Control;
-    loops = createList<Repetition>();
-    branches = createList<Split>();
-    exits = createList<Completion>();
-    retry: Repetition | null = null;
-    valid = true;
+    loops: List<Repetition>;
+    branches: List<Split>;
+    exits: List<Completion>;
+    retry: Repetition | null;
+    valid: boolean;
 
     constructor(syntax: Syntax, root: NodeId) {
+        this.loops = createList<Repetition>();
+        this.branches = createList<Split>();
+        this.exits = createList<Completion>();
+        this.retry = null;
+        this.valid = true;
         this.control = new Control(syntax, root);
     }
 
@@ -41,12 +46,13 @@ class BlockScan {
 
 class Invocation {
     readonly root: NodeId;
-    readonly cursor = new Statement();
+    readonly cursor: Statement;
     readonly locals: LocalFlow;
     readonly scan: BlockScan | null;
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
         owner: DeclarationId, root: NodeId, site: NodeId | null, creator: Initialization | null) {
+        this.cursor = new Statement();
         this.root = root;
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";

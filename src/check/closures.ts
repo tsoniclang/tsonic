@@ -101,13 +101,14 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
 }
 
 export class PendingArrow {
-    readonly kind: "Arrow" = "Arrow";
+    readonly kind: "Arrow";
     readonly site: NodeId;
     private readonly bindings: Bindings;
     private readonly headers: Headers;
     readonly movement: MoveOperation | null;
 
     constructor(site: NodeId, bindings: Bindings, headers: Headers, movement: MoveOperation | null) {
+        this.kind = "Arrow";
         this.movement = movement;
         this.site = site;
         this.bindings = bindings;

@@ -14,23 +14,25 @@ import { invokedDefinition } from "./failures.js";
 import { type Action, selectedSignature } from "./operations.js";
 
 class Source {
-    readonly kind = "Source";
+    readonly kind: "Source";
     readonly owner: DeclarationId;
     readonly site: NodeId;
 
     constructor(owner: DeclarationId, site: NodeId) {
+        this.kind = "Source";
         this.owner = owner;
         this.site = site;
     }
 }
 
 class Holding {
-    readonly kind = "Holding";
+    readonly kind: "Holding";
     readonly site: NodeId;
     readonly sources: List<Support>;
     readonly count: uint32;
 
     constructor(site: NodeId, sources: List<Support>) {
+        this.kind = "Holding";
         this.site = site;
         this.sources = sources;
         // The active prefix can grow when a later statement installs
@@ -79,13 +81,23 @@ class Demand {
 }
 
 class ReplacementGraph {
-    private readonly positions = new PairIndex();
-    private actuals = createList<List<Source>>();
-    private readonly reached = new PairIndex();
-    private readonly paths = new PairIndex();
-    private pending = createList<Demand>();
-    private readonly uses = new PairIndex();
-    private holdings = createList<Holding>();
+    private readonly positions: PairIndex;
+    private actuals: List<List<Source>>;
+    private readonly reached: PairIndex;
+    private readonly paths: PairIndex;
+    private pending: List<Demand>;
+    private readonly uses: PairIndex;
+    private holdings: List<Holding>;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.actuals = createList<List<Source>>();
+        this.reached = new PairIndex();
+        this.paths = new PairIndex();
+        this.pending = createList<Demand>();
+        this.uses = new PairIndex();
+        this.holdings = createList<Holding>();
+    }
 
     private field(this: mut<ReplacementGraph>, field: DeclarationId, path: Path): Field {
         const next = this.paths.count() + 2;
@@ -288,7 +300,11 @@ class ReplacementGraph {
 }
 
 export class Replacements {
-    private operations = createList<Source | Holding>();
+    private operations: List<Source | Holding>;
+
+    constructor() {
+        this.operations = createList<Source | Holding>();
+    }
 
     mark(): uint32 { return rowCount(this.operations); }
 

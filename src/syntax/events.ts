@@ -2,7 +2,7 @@ import type { UpdateToken } from "../model/token.js";
 import { type BinaryOperator, comparison, type NumericOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 
 export type BuiltinForm = "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
 export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
@@ -59,8 +59,13 @@ export class Completion implements ImplicitlyCopyable {
 }
 
 export class Completions {
-    private events = createList<Completion>();
-    private decoded = createList<string | null>();
+    private events: List<Completion>;
+    private decoded: List<string | null>;
+
+    constructor() {
+        this.events = createList<Completion>();
+        this.decoded = createList<string | null>();
+    }
 
     count(): uint32 { return rowCount(this.events); }
     at(position: uint32): Completion { return rowAt(this.events, position); }

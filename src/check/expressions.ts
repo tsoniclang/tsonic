@@ -26,13 +26,13 @@ import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifie
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
 export class Visit {
-    acknowledgement: NodeId | null = null;
-    inactiveRoot: NodeId | null = null;
-    alternatives: Alternatives | null = null;
-    conditionalExit = false;
-    runtime = true;
-    moving = false;
-    deferJoin = false;
+    acknowledgement: NodeId | null;
+    inactiveRoot: NodeId | null;
+    alternatives: Alternatives | null;
+    conditionalExit: boolean;
+    runtime: boolean;
+    moving: boolean;
+    deferJoin: boolean;
     readonly node: NodeId;
     readonly construction: Construction | ArrayBuild | ResourceBuild | null;
     readonly position: Position;
@@ -41,21 +41,36 @@ export class Visit {
     readonly operator: NumericOperator | null;
     readonly expected: TypeId | null;
     private readonly dependent: uint32 | null;
-    private candidates: Candidates | null = null;
+    private candidates: Candidates | null;
     readonly checked: boolean;
-    protectedOperation = false;
-    obligation: NodeId | null = null;
+    protectedOperation: boolean;
+    obligation: NodeId | null;
     callee: NamedCallee | null;
     next: uint32;
-    literals: PendingOperands | null = null;
-    blocked = false;
-    private choice: ExpressionChoice | null = null;
-    edges: Edges | null = null;
-    present: TypeId | null = null;
+    literals: PendingOperands | null;
+    blocked: boolean;
+    private choice: ExpressionChoice | null;
+    edges: Edges | null;
+    present: TypeId | null;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
         expected: TypeId | null, checked: boolean, position: Position,
         headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>) {
+        this.acknowledgement = null;
+        this.inactiveRoot = null;
+        this.alternatives = null;
+        this.conditionalExit = false;
+        this.runtime = true;
+        this.moving = false;
+        this.deferJoin = false;
+        this.candidates = null;
+        this.protectedOperation = false;
+        this.obligation = null;
+        this.literals = null;
+        this.blocked = false;
+        this.choice = null;
+        this.edges = null;
+        this.present = null;
         this.position = position;
         this.construction = syntax.kind(node) === "Construct"
             ? constructionTarget(syntax, bindings, owner, node, headers, builder, reports) : null;
