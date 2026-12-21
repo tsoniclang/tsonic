@@ -10,7 +10,7 @@ import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Annotations } from "./annotations.js";
 
-class Claim {
+export class Claim {
     readonly owner: uint32;
     readonly name: NodeId;
     readonly requirement: "Copyable" | "ImplicitlyCopyable";
@@ -22,8 +22,7 @@ class Claim {
     }
 }
 
-export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
-    reports: mut<Reports>): boolean {
+export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
     const first = new PairIndex();
     const claims = new List<Claim>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
@@ -39,22 +38,22 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             if (role === null || (role.kind === "Source" && syntax.kind(role.site) === "Interface")) continue;
             if (role.kind !== "Capability") {
                 const origin = role.kind === "Source" ? syntax.span(role.site) : null;
-                if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return false;
+                if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return null;
                 continue;
             }
             if (name.index() !== claimSite.index()) {
-                if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return false;
+                if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return null;
                 continue;
             }
             const previous = first.insert(index, role.position, slot);
             if (previous !== null) {
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return false;
+                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
             if (role.name === "Movable") continue;
             const decorator = syntax.decorator(definition);
             if (decorator !== null) {
-                if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return false;
+                if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
             if (claim === null || !grantsTransfer(claim.requirement, role.name)) claim = new Claim(index, name, role.name);
@@ -64,6 +63,11 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             claims.append(claim);
         }
     }
+    return claims;
+}
+
+export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+    claims: List<Claim>, reports: mut<Reports>): boolean {
     for (let index: uint32 = 0; index < claims.count(); index += 1) {
         const claim = claims.at(index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.containingDeclaration(member) === claim.owner; member += 1) {

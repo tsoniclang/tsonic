@@ -82,27 +82,25 @@ export class Contracts {
     }
 
     collect(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-        reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < bindings.count(); index += 1) {
-            const definition = syntax.definition(index);
-            const parameters = syntax.typeParameters(definition);
-            if (parameters !== null) {
-                for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
-                    const binder = syntax.child(parameters, position);
-                    const variable = formation.annotations.get(binder);
-                    if (variable === null) throw new Error("Missing parameter declaration");
-                    for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
-                        if (!this.record(syntax, bindings, types, formation, variable, syntax.child(binder, slot), reports)) return false;
-                    }
+        index: uint32, reports: mut<Reports>): boolean {
+        const definition = syntax.definition(index);
+        const parameters = syntax.typeParameters(definition);
+        if (parameters !== null) {
+            for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
+                const binder = syntax.child(parameters, position);
+                const variable = formation.annotations.get(binder);
+                if (variable === null) throw new Error("Missing parameter declaration");
+                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+                    if (!this.record(syntax, bindings, types, formation, variable, syntax.child(binder, slot), reports)) return false;
                 }
             }
-            const list = syntax.implementations(definition);
-            if (list === null) continue;
-            const receiver = formation.annotations.get(definition);
-            if (receiver === null) throw new Error("Missing class header");
-            for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-                if (!this.record(syntax, bindings, types, formation, receiver, syntax.child(list, slot), reports)) return false;
-            }
+        }
+        const list = syntax.implementations(definition);
+        if (list === null) return true;
+        const receiver = formation.annotations.get(definition);
+        if (receiver === null) throw new Error("Missing class header");
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            if (!this.record(syntax, bindings, types, formation, receiver, syntax.child(list, slot), reports)) return false;
         }
         return true;
     }

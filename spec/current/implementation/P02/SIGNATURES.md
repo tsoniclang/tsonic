@@ -308,6 +308,34 @@ annotations and obligations together. Check application bounds on the
 completed arguments before closing domain obligations. A named argument
 retains its source and its normalized type in the actual checked context.
 
+## Declaration inputs
+
+Bind the argument against the original declaration before following
+type dependencies. In `type size=Dim<size>` with a same-named module
+constant, a static slot needs the value; an ordinary slot would be an
+alias cycle. Register aggregate and variable identities before forming
+domains. Process domains and aliases in type dependency order. Record
+only unresolved prerequisites: a domain, an alias, or a bound constant
+at its exact occurrence. A domain can itself contain `Domain<size>`.
+A parameter's type must not guess a value from another runtime parameter.
+
+The session, not the signature producer, schedules dependencies.
+For each waiting input, retain the ordered cursor. Use the same module
+value and scalar-domain check as explicit call slots. Complete the type
+by normal application, substitution and interning. Expose the original
+value declaration separately on the argument. A failed value cannot
+supply a partial declaration. Keep other declarations checkable.
+
+Record known claims as their signatures become ready. A required call
+can need a particular interface requirement or its actual implementation
+before an unrelated signature has closed. Suspend for those members
+only. Use the same matching and projection at final conformance; never
+infer a missing member from an incomplete table. Resume the instance at
+the unfinished occurrence without repeating earlier linked operations.
+Close overload domains, interface checks, storage and copy obligations
+in canonical order after the last waiting header. Discard dependency
+cursors before publication.
+
 ## Open function headers
 
 Parse the same binder group on a function, between its name and the first

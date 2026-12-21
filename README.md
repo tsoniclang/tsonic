@@ -42,8 +42,10 @@ parameter or a named constant, including an imported one. With
 `const bits:uint32=3;`, `scale<bits>(x)` selects that same instance.
 A nominal input can also supply a static parameter by inference. Inside
 a body, a named constant can also set the shape of a local annotation,
-construction or type test, as in `new Dim<bits>()`. Named values in
-declaration signatures and fixed arrays are separate steps.
+construction or type test, as in `new Dim<bits>()`. In declarations the same rule
+lets `type Three=Dim<bits>` and `Dim<3>` name the same type. If the initializer
+uses a checked call, the checker waits for that value before matching
+overloads or interface implementations. Fixed arrays remain a separate step.
 
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,

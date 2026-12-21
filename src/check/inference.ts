@@ -254,7 +254,9 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             enclosing = outerContext(headers, builder, method, reports, site);
             if (enclosing === null) return null;
         }
-        const receiver = types.kind(actual) === "Nominal" ? headers.declaredType(types.nominalOwner(actual)) : actual;
+        const nominal = types.kind(actual) === "Nominal" ? types.nominalOwner(actual) : null;
+        if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs.pending(nominal), call, reports)) return null;
+        const receiver = nominal === null ? actual : headers.declaredType(nominal);
         for (let index: uint32 = 0; index < requirements.count(); index += 1) {
             const required = requirements.at(index);
             if (!reports.admitWork("conformance", 1, origin)) return null;

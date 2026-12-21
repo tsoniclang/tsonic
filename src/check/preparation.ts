@@ -7,6 +7,8 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+import type { Contract } from "../signatures/contracts.js";
+import type { HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class Demand {
@@ -16,6 +18,30 @@ export class Demand {
 
     constructor(declaration: DeclarationId, source: NodeId) {
         this.declaration = declaration;
+        this.source = source;
+    }
+}
+
+export class Witness {
+    readonly kind: "Witness" = "Witness";
+    readonly contract: Contract;
+    readonly required: DeclarationId;
+    readonly source: NodeId;
+
+    constructor(contract: Contract, required: DeclarationId, source: NodeId) {
+        this.contract = contract;
+        this.required = required;
+        this.source = source;
+    }
+}
+
+class Header {
+    readonly kind: "Header" = "Header";
+    readonly task: HeaderTask;
+    readonly source: NodeId;
+
+    constructor(task: HeaderTask, source: NodeId) {
+        this.task = task;
         this.source = source;
     }
 }
@@ -42,6 +68,8 @@ export class Expansion {
     facts: ScalarFacts | null = null;
     next: uint32 = 0;
     countIndex: uint32 = 0;
+    cursor: uint32 | null = null;
+    prepared = false;
     valid = true;
 
     constructor(instance: Instance, source: NodeId) {
@@ -69,10 +97,12 @@ const answered = 3;
 const typing = 4;
 const typed = 5;
 
+type Request = Demand | Initializer | Header | Witness;
+
 export class Preparation {
-    private readonly stack = new List<Demand | Initializer | Expansion>();
+    private readonly stack = new List<Request | Expansion>();
     private readonly states = new PairIndex();
-    private waiting: Demand | Initializer | null = null;
+    private waiting: Request | null = null;
     private application: Application | null = null;
 
     settled(declaration: DeclarationId): boolean {
@@ -111,12 +141,26 @@ export class Preparation {
 
     expand(this: mut<Preparation>, expansion: Expansion): void { this.stack.append(expansion); }
 
-    current(): Demand | Initializer | Expansion | null {
+    current(): Request | Expansion | null {
         return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1);
     }
 
-    begin(this: mut<Preparation>, request: Demand | Initializer): void {
-        if (this.states.insert(request.declaration.index(), request.kind === "Demand" ? entered : typing, this.stack.count()) !== null) {
+    requireWitness(this: mut<Preparation>, contract: Contract, required: DeclarationId, source: NodeId): void {
+        if (!this.pending()) this.waiting = new Witness(contract, required, source);
+    }
+
+    requireHeader(this: mut<Preparation>, syntax: Syntax, task: HeaderTask | null, site: NodeId, reports: mut<Reports>): boolean {
+        if (task === null || task.done) return true;
+        if (this.pending()) return false;
+        if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports);
+        else this.waiting = new Header(task, site);
+        return false;
+    }
+
+    begin(this: mut<Preparation>, request: Request): void {
+        if (request.kind === "Header") request.task.depth = this.stack.count();
+        else if (request.kind !== "Witness" && this.states.insert(request.declaration.index(),
+            request.kind === "Demand" ? entered : typing, this.stack.count()) !== null) {
             throw new Error("Duplicate declaration request");
         }
         this.stack.append(request);
@@ -126,24 +170,31 @@ export class Preparation {
         return this.states.lookup(declaration.index(), typed) !== null;
     }
 
-    needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId, reports: mut<Reports>): void {
+    typing(target: DeclarationId): boolean {
+        return !this.typed(target) && this.states.lookup(target.index(), typing) !== null;
+    }
+
+    needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
+        reports: mut<Reports>, execution: List<Span> | null = null): void {
         if (this.pending() || this.typed(target)) return;
         const first = this.states.lookup(target.index(), typing);
         if (first === null) this.waiting = new Initializer(syntax, target, site);
-        else this.cycle(syntax, first, site, true, reports);
+        else this.cycle(syntax, first, site, execution === null, reports, execution);
     }
 
-    need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId, reports: mut<Reports>): void {
+    need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
+        reports: mut<Reports>, execution: List<Span> | null = null): void {
         if (this.waiting !== null || this.settled(target)) return;
         const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.index(), typing));
         if (first === null) {
             this.waiting = new Demand(target, site);
             return;
         }
-        this.cycle(syntax, first, site, false, reports);
+        this.cycle(syntax, first, site, false, reports, execution);
     }
 
-    private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>): void {
+    private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>,
+        execution: List<Span> | null = null): void {
         const head = this.stack.at(first);
         let typeCycle = typeEdge && head.kind === "Initializer";
         const root = syntax.span(head.kind === "Initializer"
@@ -160,6 +211,12 @@ export class Preparation {
             if (edge === null) edge = syntax.span(step.source);
             else trail.append(syntax.span(step.source));
         }
+        if (execution !== null) {
+            for (let index: uint32 = 0; index < execution.count(); index += 1) {
+                if (edge === null) edge = execution.at(index);
+                else trail.append(execution.at(index));
+            }
+        }
         if (edge === null) edge = syntax.span(site);
         else trail.append(syntax.span(site));
         reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail));
@@ -171,7 +228,10 @@ export class Preparation {
             const finished = this.stack.pop();
             if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), settled, 0);
             else if (finished.kind === "Initializer") this.states.insert(finished.declaration.index(), typed, 0);
-            else finished.instance.finish(finished.valid);
+            else if (finished.kind === "Header") {
+                finished.task.done = true;
+                finished.task.depth = null;
+            } else if (finished.kind === "Expansion") finished.instance.finish(finished.valid);
         } else {
             this.begin(this.waiting);
             this.waiting = null;

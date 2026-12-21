@@ -3,14 +3,16 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
+import type { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
-import { checkInterfaces, type Conformance } from "./interfaces.js";
+import { HeaderInputs, type HeaderTask } from "./inputs.js";
+import { checkInterfaces, Conformance } from "./interfaces.js";
 import { checkApplications } from "./contracts.js";
-import { checkCapabilities } from "./capabilities.js";
+import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
@@ -29,14 +31,16 @@ export class Headers {
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
-    readonly conformance: Conformance;
+    readonly conformance = new Conformance();
+    readonly inputs = new HeaderInputs();
+    private claims: List<Claim> | null = null;
     private readonly domains: Uint32Vector;
     private pending: SignatureFormation | null;
 
-    constructor(types: Types, syntax: Syntax, formation: SignatureFormation, domains: Uint32Vector,
-        conformance: Conformance, storage: Storage) {
-        this.pendingStorage = storage;
-        this.conformance = conformance;
+    constructor(types: Types, syntax: Syntax, formation: SignatureFormation) {
+        this.pendingStorage = new Storage();
+        const domains = new Uint32Vector(syntax.definitionCount());
+        for (let index: uint32 = 0; index < syntax.definitionCount(); index += 1) domains.append(index);
         this.pending = formation;
         this.domains = domains;
         this.table = types;
@@ -58,10 +62,51 @@ export class Headers {
         this.formation().rewind(mark.annotations);
     }
 
+    form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const kind = this.syntax.kind(bindings.definition(id));
+        if (kind !== "Class" && kind !== "Interface") {
+            this.formation().header(this.syntax, bindings, id, this.table, reports);
+        }
+        return !reports.stopped();
+    }
+
+    private contracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        return this.conformance.contracts.collect(this.syntax, bindings, this.table, this.formation(), id.index(), reports);
+    }
+
+    resume(this: mut<Headers>, bindings: Bindings, task: HeaderTask, reports: mut<Reports>): boolean {
+        const id = task.declaration;
+        if (task.domain) return this.formation().declareKinds(this.syntax, bindings, id, this.table, reports);
+        return this.form(bindings, id, reports) && this.contracts(bindings, id, reports);
+    }
+
+    collect(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+        this.claims = declareCapabilities(this.syntax, bindings, this.table, reports);
+        if (this.claims === null) return false;
+        for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+            const id = bindings.declarationAt(position);
+            if (this.inputs.pending(id) === null && !this.contracts(bindings, id, reports)) return false;
+        }
+        return true;
+    }
+
+    complete(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+        const claims = this.claims;
+        if (claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
+        this.claims = null;
+        const formation = this.formation();
+        return checkOverloads(this.syntax, bindings, this, reports)
+            && checkInterfaces(this.syntax, bindings, this.table, formation, this.conformance, reports)
+            && this.pendingStorage.declare(this.syntax, bindings, this.table, this.annotations, reports)
+            && checkCapabilities(this.syntax, bindings, this.table, this.annotations, claims, reports)
+            && formation.requirements.finishRequirements(this.table, reports);
+    }
+
     finishDomains(this: mut<Headers>, reports: mut<Reports>): boolean {
         const formation = this.formation();
         const values = formation.requirements;
         this.pending = null;
+        this.inputs.finish();
         if (!checkApplications(this.syntax, this.table, formation, this.conformance.contracts, reports)) return false;
         return values.finishRequirements(this.table, reports)
             && this.conformance.checkDomains(this.syntax, this.table, values, reports);
@@ -110,6 +155,8 @@ export class Headers {
 
     annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }
 
+    duplicate(position: uint32, previous: uint32): void { this.domains.replace(position, previous); }
+
     sameDomain(left: DeclarationId, right: DeclarationId): boolean {
         return this.domains.at(left.index()) === this.domains.at(right.index());
     }
@@ -141,10 +188,8 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     if (order === null) return null;
     const types = new Types();
     const formation = new SignatureFormation(syntax.count());
-    const families = new PairIndex();
-    const signatures = new PairIndex();
-    const operators = new PairIndex();
-    const domains = new Uint32Vector(bindings.count());
+    const headers = new Headers(types, syntax, formation);
+    const inputs = headers.inputs;
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
@@ -155,49 +200,52 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     }
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
-        if (!formation.declareKinds(syntax, bindings, id, types, reports)) return null;
-        if (syntax.kind(bindings.definition(id)) === "TypeAlias") {
-            formation.header(syntax, bindings, id, types, reports);
-            if (reports.stopped()) return null;
-        }
+        if (!inputs.domains(syntax, bindings, id, reports)) return null;
+        if (!inputs.waitsForDomain(id) && !formation.declareKinds(syntax, bindings, id, types, reports)) return null;
+        if (syntax.kind(bindings.definition(id)) !== "TypeAlias") continue;
+        if (!inputs.declaration(syntax, bindings, id, reports)) return null;
+        if (inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
     }
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
+        if (syntax.kind(bindings.definition(id)) === "TypeAlias") continue;
+        if (!inputs.declaration(syntax, bindings, id, reports)) return null;
+        if (inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
+    }
+    if (!headers.collect(bindings, reports)) return null;
+    if (inputs.count() === 0 && !headers.complete(bindings, reports)) return null;
+    return headers;
+}
+
+function checkOverloads(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    const types = headers.types();
+    const formation = headers.formation();
+    const families = new PairIndex();
+    const signatures = new PairIndex();
+    const operators = new PairIndex();
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+        const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        domains.append(position);
         const kind = syntax.kind(definition);
         const operator = kind === "StaticMethod" ? bindings.operatorMethod(id) : null;
-        if (kind === "ModuleConstant" || kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method"
-            || (kind === "StaticMethod" && operator === null)) {
-            formation.header(syntax, bindings, id, types, reports);
-            if (reports.stopped()) return null;
-            continue;
-        }
         if (kind !== "Function" && operator === null) continue;
-        const callable = formation.header(syntax, bindings, id, types, reports);
-        if (reports.stopped()) return null;
+        const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);
         const arity = syntax.typeParameterCount(definition);
-        if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return null;
+        if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return false;
         const groups = operator === null ? families : operators;
         const key = operator === null ? syntax.nameId(name).index() : operator.family.at(0).index();
         const group = groups.insert(key, formation.kinds.shape(id), position) ?? position;
         const domain = formation.substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));
-        if (domain === null) return null;
+        if (domain === null) return false;
         const previous = signatures.insert(group, domain, position);
         if (previous !== null) {
-            domains.replace(position, previous);
+            headers.duplicate(position, previous);
             const first = bindings.nameNode(bindings.declarationAt(previous));
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
+            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
         }
     }
-    const conformance = checkInterfaces(syntax, bindings, types, formation, reports);
-    if (conformance === null) return null;
-    const storage = new Storage();
-    if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
-    if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
-    if (!formation.requirements.finishRequirements(types, reports)) return null;
-    return new Headers(types, syntax, formation, domains, conformance, storage);
+    return true;
 }

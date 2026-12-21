@@ -75,6 +75,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder.decide(name, new EvaluationAction("ConstructorName", type));
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));
     if (initializer === null) return new Construction(type, null);
+    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(initializer), target, reports)) return null;
     if (!headers.resolved(initializer)) return null;
     const signature = builder.substitutions.member(headers.types(), type, headers.callableType(initializer),
         reports, syntax.span(target));

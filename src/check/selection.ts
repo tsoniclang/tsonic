@@ -129,6 +129,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         const declaration = family.at(slot);
         const definition = syntax.definition(declaration.index());
         if (syntax.parameterCount(definition) !== count) continue;
+        if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(declaration), call, reports)) return null;
         if (!headers.resolved(declaration)) return null;
         const template = candidateType(headers, family, slot);
         let candidate: Candidate;

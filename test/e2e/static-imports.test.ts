@@ -103,3 +103,30 @@ test("a foreign instance of the same named static call cannot cross into another
         }
     }
 });
+
+test("evaluated re-exports close aliases and signatures without erasing the supplied value", () => {
+    const entry = 'import { extent } from "./relay.js";' +
+        "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}" +
+        "type Four=Dim<extent>;function input(value:Four):Dim<4>{return value;}";
+    const modules = [
+        source(entry + good),
+        moduleInput("relay", 'export { extent } from "./values.js";'),
+        moduleInput("values", "function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}" +
+            "export const extent:uint32=comptime(identity<uint32>(4));"),
+    ];
+    for (const order of [modules, [...modules].reverse()]) {
+        const result = checkInputs(order);
+        assert.equal(result.kind(), Accepted);
+        const program = result.program();
+        const { item, child, use } = observe(program);
+        const imported = program.link(child(item(0), 0)).value().valueAt(0);
+        const slot = use(child(child(item(2), 1), 1));
+        assert.equal(slot.declaration().same(imported), true);
+        const alias = program.declaration(use(item(2)).declaration()).value().declaredType();
+        const signature = program.type(use(item(3)).callableType()).value();
+        assert.equal(signature.parameterType(0).same(alias), true);
+        assert.equal(signature.resultType().same(alias), true);
+        assert.equal(program.type(alias).value().typeArgument(0).same(slot.type()), true);
+        assert.equal(program.type(slot.type()).value().staticLow(), 4);
+    }
+});

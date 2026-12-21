@@ -1,11 +1,54 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
+import type { HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
+
+function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
+    site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
+    if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return null;
+    const action = builder.action(syntax.definition(owner.index()));
+    if (action === null) {
+        builder.preparation.need(syntax, owner, site, reports);
+        return "Unavailable";
+    }
+    if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
+    const value = action.value;
+    return value === true || value === false || (value !== "Absence" && value.kind === "Number")
+        ? headers.types().constant(value) : null;
+}
+
+export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+    task: mut<HeaderTask>, reports: mut<Reports>): boolean {
+    while (task.next < task.inputs.count()) {
+        const input = task.inputs.at(task.next);
+        const site = input.site;
+        const target = input.target;
+        if (!reports.admitWork("dependency", 1, syntax.span(site))) return false;
+        if (target.kind === "Header") {
+            if (target.failed || !builder.preparation.requireHeader(syntax, target, site, reports)) return false;
+        } else {
+            const binder = bindings.staticInput(site);
+            if (binder === null) throw new Error("Missing static input");
+            const formal = headers.typeAt(binder);
+            const domain = formal === null ? null : headers.types().staticDomain(formal);
+            if (domain === null) return false;
+            const term = moduleInput(syntax, headers, builder, target.owner, site, domain, reports);
+            if (term === "Unavailable") return false;
+            if (term === null) {
+                reports.report(Finding.staticArgument(syntax.span(site), syntax.span(binder)));
+                return false;
+            }
+            headers.formation().annotations.assign(site, term);
+        }
+        task.next += 1;
+    }
+    return headers.resume(bindings, task, reports);
+}
 
 export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
@@ -13,18 +56,7 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     if (input === null) return headers.typeAt(site);
     if (input.kind === "Parameter") return null;
     const types = headers.types();
-    if (input.kind === "Constant") {
-        if (headers.resolved(input.owner) && headers.declaredType(input.owner).index() !== domain.index()) return null;
-        const action = builder.action(syntax.definition(input.owner.index()));
-        if (action === null) {
-            builder.preparation.need(syntax, input.owner, site, reports);
-            return "Unavailable";
-        }
-        if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
-        const value = action.value;
-        return value === true || value === false || (value !== "Absence" && value.kind === "Number")
-            ? types.constant(value) : null;
-    }
+    if (input.kind === "Constant") return moduleInput(syntax, headers, builder, input.owner, site, domain, reports);
     const local = input.declaration;
     if (syntax.kind(local) !== "Const" || builder.action(local)?.type.index() !== domain.index()) return null;
     const root = syntax.child(local, syntax.childCount(local) - 1);

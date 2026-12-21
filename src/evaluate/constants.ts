@@ -297,6 +297,21 @@ function eligible(syntax: Syntax, types: Types, action: Action, required: boolea
     }
 }
 
+function inducing(syntax: Syntax, frame: Frame, site: NodeId): Span | null {
+    if ((frame.action.kind !== "ConstantRead" && frame.invocation === null) || frame.node.index() === site.index()) return null;
+    return syntax.span(frame.node);
+}
+
+function executionTrail(syntax: Syntax, stack: List<Frame>, site: NodeId, reports: mut<Reports>): List<Span> | null {
+    if (!reports.admitWork("constant", stack.count(), syntax.span(site))) return null;
+    const execution = new List<Span>();
+    for (let index: uint32 = 0; index < stack.count(); index += 1) {
+        const span = inducing(syntax, stack.at(index), site);
+        if (span !== null) execution.append(span);
+    }
+    return execution;
+}
+
 function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: List<Frame>,
     cause: "CONST02" | "CONST03" | "CONST04", reports: mut<Reports>, fault: NumericFault | null = null): null {
     const trail = new List<Span>();
@@ -304,10 +319,10 @@ function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: List<Fram
     if (!reports.admitWork("constant", stack.count(), primary)) return null;
     let first: Span | null = null;
     for (let position: uint32 = 0; position < stack.count(); position += 1) {
-        const frame = stack.at(position);
-        if ((frame.action.kind !== "ConstantRead" && frame.invocation === null) || frame.node.index() === site.index()) continue;
-        if (first === null) first = syntax.span(frame.node);
-        else trail.append(syntax.span(frame.node));
+        const span = inducing(syntax, stack.at(position), site);
+        if (span === null) continue;
+        if (first === null) first = span;
+        else trail.append(span);
     }
     if (first !== null) trail.append(syntax.span(site));
     const instance = stack.count() === 0 ? null : stack.at(0).instance;
@@ -441,7 +456,10 @@ export class ScalarFacts {
             }
             if (child !== null) {
                 if (frame.action.kind === "ConstantRead" && frame.executeNext() && !builder.preparation.typed(frame.action.declaration)) {
-                    builder.preparation.needType(syntax, frame.action.declaration, frame.node, reports);
+                    const target = frame.action.declaration;
+                    const trail = builder.preparation.typing(target) ? executionTrail(syntax, stack, frame.node, reports) : null;
+                    if (reports.stopped()) return null;
+                    builder.preparation.needType(syntax, target, frame.node, reports, trail);
                     return this.suspend(builder, stack, frame.active, reports);
                 }
                 const input = at(syntax, child, frame.request());
@@ -468,7 +486,9 @@ export class ScalarFacts {
                     if (pending !== null) {
                         if (pending === request.index()) return failure(syntax, request, frame.node, stack, "CONST02", reports);
                         if (builder.preparation.active(frame.action.declaration)) {
-                            builder.preparation.need(syntax, frame.action.declaration, frame.node, reports);
+                            const execution = executionTrail(syntax, stack, frame.node, reports);
+                            if (execution === null) return null;
+                            builder.preparation.need(syntax, frame.action.declaration, frame.node, reports, execution);
                         }
                         return null;
                     }

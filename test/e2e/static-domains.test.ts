@@ -60,3 +60,25 @@ test("domain formation respects forward dependencies and never treats a static n
         assert.throws(() => outcome.program());
     }
 });
+
+test("a named static argument in the domain itself closes before the callable", () => {
+    const declarations = "const size:uint32=4;type Domain<N extends comptime<uint32>>=uint32;" +
+        "function width<M extends comptime<Domain<size>>>():uint32{return M;}";
+    const result = check(declarations + "const named=width<size>();const literal=width<4>();" + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { child, item, use } = observe(program);
+    const named = use(child(item(3), 1));
+    const literal = use(child(item(4), 1));
+    const term = named.typeArgument(0);
+    assert.equal(literal.typeArgument(0).same(term), true);
+    assert.equal(literal.entry().same(named.entry()), true);
+    assert.equal(program.type(term).value().staticDomain()?.same(use(item(0)).type()), true);
+
+    const invalid = declarations + "const bad=width<true>();" + good;
+    const rejected = check(invalid);
+    assert.equal(rejected.kind(), Rejected);
+    const diagnostic = rejected.diagnostics().at(0);
+    assert.equal(diagnostic.code(), "KIND03");
+    assert.equal(diagnostic.span().start(), invalid.indexOf("true"));
+});

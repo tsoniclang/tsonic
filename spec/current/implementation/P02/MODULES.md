@@ -221,8 +221,12 @@ uses and coverage in the same publication pass as callable declarations.
 
 ## Dependencies between calls and initializers
 
-Check the initializer expressions against headers before demanding any
-values. A concrete required invocation evaluates actuals in source order
+Check each initializer against the headers it uses before evaluating
+it. A header waiting for a value does not prevent checking an unrelated
+initializer. Follow prerequisites with the same declaration stack as
+body and value requests. Preserve actual request sites across suspended
+headers and include executing calls between the last such suspension
+and the closing read in a cycle diagnostic. A concrete required invocation evaluates actuals in source order
 and uses the selected declaration, never an overload search from actual
 values. Only execute an available checked body. The checker, not the
 evaluator, opens a missing declaration. The session keeps one ordered

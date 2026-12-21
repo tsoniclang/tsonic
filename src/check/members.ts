@@ -47,7 +47,7 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
 }
 
 function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId,
-    type: TypeId, reports: mut<Reports>): Methods | null {
+    type: TypeId, builder: mut<BodyBuilder>, reports: mut<Reports>): Methods | null {
     const group = headers.conformance.contracts.forType(type);
     if (group === null) return null;
     const name = syntax.child(node, 1);
@@ -60,7 +60,10 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
         const member = bindings.member(claim.environment.owner, name, "Instance");
         if (member === null) continue;
         const signature = headers.conformance.requirements.lookup(claim.head.index(), member.index());
-        if (signature === null) return null;
+        if (signature === null) {
+            builder.preparation.requireWitness(claim, member, name);
+            return null;
+        }
         if (seen !== null && seen.insert(member.index(), signature, 0) !== null) continue;
         const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
             syntax.child(node, 0), headers.receiverAccess(member), claim.head, null);
@@ -79,8 +82,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const name = syntax.child(node, 1);
     const types = headers.types();
     if (types.kind(base.type) === "Variable") {
-        const methods = requirements(syntax, bindings, headers, node, base.type, reports);
-        if (reports.stopped()) return null;
+        const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
+        if (reports.stopped() || builder.preparation.pending()) return null;
         if (methods !== null) {
             if (invoked) return methods;
             reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
@@ -99,6 +102,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         reports.report(Finding.member("FIELD02", syntax.span(name), related));
         return null;
     }
+    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(member), name, reports)) return null;
     if (!headers.resolved(member)) return null;
     const declaration = bindings.definition(member);
     const type = shared ? headers.declaredType(member)

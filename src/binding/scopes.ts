@@ -216,6 +216,8 @@ export class Bindings {
         return input?.owner.index() === owner.index() ? input.binder : null;
     }
 
+    hasInputCandidates(): boolean { return this.rows.inputBinders.count() !== 0; }
+
     staticInput(site: NodeId): NodeId | null {
         const target = this.rows.inputBinders.lookup(site.index(), 0);
         if (target === null) return null;

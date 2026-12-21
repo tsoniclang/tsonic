@@ -50,6 +50,10 @@ export class ModuleValues {
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         frame: mut<Initializer>, reports: mut<Reports>): boolean {
         const owner = frame.declaration;
+        if (headers.inputs.failed(owner)) {
+            this.facts.unavailable(syntax.constantValue(bindings.definition(owner)));
+            return true;
+        }
         const end = bindings.extent(owner);
         const preparation = builder.preparation;
         while (frame.next < end) {

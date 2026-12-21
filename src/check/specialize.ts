@@ -36,7 +36,7 @@ function request(headers: Headers, builder: mut<BodyBuilder>, declaration: Decla
 }
 
 function implementation(headers: Headers, builder: mut<BodyBuilder>, caller: Instance, bound: NodeId,
-    requirement: DeclarationId, receiver: TypeId, reports: mut<Reports>, site: Span): DeclarationId | null {
+    requirement: DeclarationId, receiver: TypeId, reports: mut<Reports>, site: Span, node: NodeId): DeclarationId | null {
     const types = headers.types();
     const template = headers.declaredType(types.nominalOwner(receiver));
     const claims = headers.conformance.contracts;
@@ -44,7 +44,10 @@ function implementation(headers: Headers, builder: mut<BodyBuilder>, caller: Ins
         caller.enclosing, caller.environment, reports, site);
     if (offered === null) return null;
     const chosen = headers.implementation(offered.head, requirement);
-    if (chosen === null) throw new Error("Unresolved requirement");
+    if (chosen === null) {
+        builder.preparation.requireWitness(offered, requirement, node);
+        return null;
+    }
     return new DeclarationId(chosen);
 }
 
@@ -69,7 +72,7 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
     let declaration = selected;
     if (method !== null && method.bound !== null) {
         if (caller === null || receiver === null) throw new Error("Requirement outside a template");
-        const actual = implementation(headers, builder, caller, method.bound, selected, receiver, reports, site);
+        const actual = implementation(headers, builder, caller, method.bound, selected, receiver, reports, site, node);
         if (actual === null) return false;
         declaration = actual;
     }
@@ -113,31 +116,21 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
         reports, syntax.span(application.site))?.instance ?? null;
 }
 
-export function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    instance: mut<Instance>, source: NodeId, reports: mut<Reports>): boolean {
-    instance.start();
-    const expansion = new Expansion(instance, source);
-    if (prepare(syntax, bindings, headers, builder, expansion, reports)) {
-        builder.preparation.expand(expansion);
-    } else {
-        if (reports.stopped()) return false;
-        if (!reports.hasErrors()) throw new Error("Unresolved instance");
-        instance.finish(false);
-    }
-    return true;
-}
-
-function prepare(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     expansion: mut<Expansion>, reports: mut<Reports>): boolean {
     const instance = expansion.instance;
     const declaration = instance.declaration;
-    const definition = bindings.definition(declaration);
     const end = bindings.extent(declaration);
-    if (!reports.admitWork("specialization", end - definition.index(), instance.site)) return false;
+    if (expansion.cursor === null) {
+        const first = bindings.definition(declaration).index();
+        if (!reports.admitWork("specialization", end - first, instance.site)) return false;
+        expansion.cursor = first;
+    }
     const types = headers.types();
     const substitutions = builder.substitutions;
-    for (let index = definition.index(); index < end; index += 1) {
-        const node = new NodeId(index);
+    while (expansion.cursor < end) {
+        const node = new NodeId(expansion.cursor);
+        expansion.cursor += 1;
         const site = syntax.span(node);
         const action = builder.action(node);
         const type = action?.type ?? headers.typeAt(node);
@@ -172,13 +165,17 @@ function prepare(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
                 break;
             }
             case "Construct": case "MethodCall": case "SourceCall": case "OperatorCall": case "OperatorUpdate":
-                if (!link(syntax, headers, builder, instance, node, action, reports)) return false;
+                if (!link(syntax, headers, builder, instance, node, action, reports)) {
+                    if (builder.preparation.pending()) expansion.cursor = node.index();
+                    return false;
+                }
                 break;
         }
     }
     if (instance.type(types, headers.callableType(declaration)).index() !== instance.signature.index()) {
         throw new Error("Inconsistent instance signature");
     }
+    expansion.prepared = true;
     return true;
 }
 

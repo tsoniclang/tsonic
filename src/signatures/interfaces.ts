@@ -82,55 +82,49 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     return renamed !== null && renamed.index() === actual.index();
 }
 
-function checkClaim(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-    contract: Contract, results: mut<Conformance>, reports: mut<Reports>): boolean {
+export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+    contract: Contract, required: DeclarationId, results: mut<Conformance>, reports: mut<Reports>): boolean {
     const site = syntax.span(contract.site);
     const head = contract.head;
-    const application = contract.environment;
+    const index = required.index();
     const owner = types.kind(contract.receiver) === "Nominal" ? types.nominalOwner(contract.receiver) : null;
-    const parent = application.owner.index();
-    for (let index = parent + 1; index < bindings.count() && syntax.containingDeclaration(index) === parent; index += 1) {
-        if (!reports.admitWork("conformance", 1, site)) return false;
-        const required = bindings.declarationAt(index);
-        const name = bindings.nameNode(required);
-        const expected = formation.annotations.get(bindings.definition(required));
-        if (expected === null) continue;
-        const signature = formation.substitutions.project(types, application, expected, reports, site);
-        if (signature === null) {
-            if (reports.stopped()) return false;
-            continue;
-        }
-        if (owner === null) {
-            results.requirements.insert(head.index(), index, signature.index());
-            continue;
-        }
-        const candidate = bindings.member(owner, name, "Instance");
-        if (candidate === null) {
-            if (!reports.report(Finding.member("IMPL01", site, syntax.span(name)))) return false;
-            continue;
-        }
-        const member = bindings.definition(candidate);
-        if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) continue;
-        if (!matches(syntax, types, formation, required, signature, candidate, results.contracts, contract, reports)) {
-            if (reports.stopped() || !reports.report(Finding.member("IMPL02",
-                syntax.span(bindings.nameNode(candidate)), syntax.span(name)))) return false;
-            continue;
-        }
-        results.implement(head.index(), required, candidate, syntax.typeParameterCount(member) !== 0);
+    const answers = owner === null ? results.requirements : results.implementations;
+    if (answers.lookup(head.index(), index) !== null) return true;
+    if (!reports.admitWork("conformance", 1, site)) return false;
+    const name = bindings.nameNode(required);
+    const expected = formation.annotations.get(bindings.definition(required));
+    if (expected === null) return true;
+    const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
+    if (signature === null) return !reports.stopped();
+    if (owner === null) {
+        results.requirements.insert(head.index(), index, signature.index());
+        return true;
     }
+    const candidate = bindings.member(owner, name, "Instance");
+    if (candidate === null) return reports.report(Finding.member("IMPL01", site, syntax.span(name)));
+    const member = bindings.definition(candidate);
+    if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) return true;
+    if (!matches(syntax, types, formation, required, signature, candidate, results.contracts, contract, reports)) {
+        return !reports.stopped() && reports.report(Finding.member("IMPL02",
+            syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
+    }
+    results.implement(head.index(), required, candidate, syntax.typeParameterCount(member) !== 0);
     return true;
 }
 
 export function checkInterfaces(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-    reports: mut<Reports>): Conformance | null {
-    const results = new Conformance();
+    results: mut<Conformance>, reports: mut<Reports>): boolean {
     const contracts = results.contracts;
-    if (!contracts.collect(syntax, bindings, types, formation, reports)) return null;
     for (let index: uint32 = 0; index < contracts.groupCount(); index += 1) {
         const group = contracts.group(index);
         for (let slot: uint32 = 0; slot < group.count(); slot += 1) {
-            if (!checkClaim(syntax, bindings, types, formation, group.at(slot), results, reports)) return null;
+            const contract = group.at(slot);
+            const parent = contract.environment.owner.index();
+            for (let member = parent + 1; member < bindings.count() && syntax.containingDeclaration(member) === parent; member += 1) {
+                const required = bindings.declarationAt(member);
+                if (!checkMember(syntax, bindings, types, formation, contract, required, results, reports)) return false;
+            }
         }
     }
-    return results;
+    return true;
 }

@@ -98,6 +98,7 @@ class Visit {
             }
             if (this.candidates.count() !== 1) return null;
             const only = this.candidates.at(0);
+            if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(only), this.node, reports)) return null;
             if (!headers.resolved(only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(only), this.dependent);
         }
@@ -194,6 +195,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return new StaticRead(domain, variable);
     }
     if (target.kind === "Constant") {
+        if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(target.owner), node, reports)) return null;
         if (!headers.resolved(target.owner)) {
             if (syntax.localType(bindings.definition(target.owner)) === null && builder.preparation.current()?.kind !== "Initializer") {
                 builder.preparation.needType(syntax, target.owner, node, reports);
@@ -227,6 +229,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.unselected(syntax.span(node), syntax.span(bindings.nameNode(first))));
             return null;
         }
+        if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(first), node, reports)) return null;
         if (!headers.resolved(first)) return null;
         return new NamedFunction("FunctionValue", headers.callableType(first), first, 0, null);
     }
