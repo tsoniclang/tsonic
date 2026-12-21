@@ -366,10 +366,9 @@ export class PreparedInputs {
 
     handoff(this: mut<PreparedInputs>, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
         while (rowCount(this.held) !== 0) {
-            const input = rowAt(this.held, rowCount(this.held) - 1);
-            if (input.call.index() !== site.index()) break;
+            if (rowAt(this.held, rowCount(this.held) - 1).call.index() !== site.index()) break;
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
-            popRow(this.held);
+            const input = popRow(this.held);
             const first = syntax.firstArgument(site);
             const signature = selectedSignature(action);
             if (input.slot < first) {

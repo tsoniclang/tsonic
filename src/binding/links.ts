@@ -362,9 +362,10 @@ export class Links {
                 const node = syntax.child(item, slot);
                 const edge = new Edge(syntax, node, source, remote, typed || syntax.kind(node) === "TypeLink");
                 const name = syntax.nameId(edge.bound);
-                const previous = this.index.insert(name.index(), exporting ? 1 : 0, rowCount(this.groups));
+                const next = rowCount(this.groups);
+                const previous = this.index.insert(name.index(), exporting ? 1 : 0, next);
                 if (previous === null) appendRow(this.groups, new Group(syntax, heads, heads.direct(syntax, name, exporting)));
-                editRow(this.groups, previous ?? (rowCount(this.groups) - 1)).add(edge);
+                editRow(this.groups, previous ?? next).add(edge);
             }
         }
         if (path !== file.parsed.pathCount()) throw new Error("Missing module edge");

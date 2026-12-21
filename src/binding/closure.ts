@@ -86,7 +86,10 @@ class Discovery {
             let row = editRow(edges, position);
             for (let slot: uint32 = 0; slot < rowCount(row); slot += 1) {
                 const target = rowAt(row, slot);
-                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") replaceRow<ModuleTarget>(row, slot, this.order.at(target) - 1);
+                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") {
+                    const destination = this.order.at(target) - 1;
+                    replaceRow<ModuleTarget>(row, slot, destination);
+                }
             }
         }
         return positions;
