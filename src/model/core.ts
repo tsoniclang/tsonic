@@ -52,8 +52,8 @@ export class Collection implements ImplicitlyCopyable {
     arity(): uint32 { return libraryArity(this.name); }
 }
 
-export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64"
-    | "Float32" | "Float64";
+export type DefaultNumericKind = "Int32" | "Float64";
+export type NumericKind = DefaultNumericKind | "Int8" | "Int16" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64" | "Float32";
 
 export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
 

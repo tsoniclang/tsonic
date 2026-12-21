@@ -1,8 +1,9 @@
 import type { Headers } from "../signatures/headers.js";
-import { floating, type NumericKind } from "../model/core.js";
+import { floating, type DefaultNumericKind, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
+import type { NumericToken } from "../model/token.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -15,7 +16,7 @@ import type { PendingArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { EvaluationAction, NumericAction } from "./operations.js";
 
-class Fit {
+class Fit implements ImplicitlyCopyable {
     readonly domain: NumericKind;
     readonly bits: NumericBits;
 
@@ -43,39 +44,45 @@ export class PendingLiteral {
         return false;
     }
 
-    defaultDomain(): "Int32" | "Float64" { return this.value.floating ? "Float64" : "Int32"; }
-    form(): "Integer" | "Float" { return this.value.floating ? "Float" : "Integer"; }
+    defaultDomain(): DefaultNumericKind { return this.value.floating ? "Float64" : "Int32"; }
+    form(): NumericToken { return this.value.floating ? "Float" : "Integer"; }
 
     private fit(domain: NumericKind): Fit | null {
         const bits = encodeLiteral(this.value, this.negative, domain);
         return bits === null ? null : new Fit(domain, bits);
     }
 
-    private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span): Fit | "Tie" | null {
+    private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span, diagnose: boolean): Fit | null {
         const preferred = this.defaultDomain();
-        if (destination === null) return this.fit(preferred);
-        const kind = types.kind(destination);
-        if (kind !== "Union") {
+        const kind = destination === null ? preferred : types.kind(destination);
+        let selected: Fit | null = null;
+        let ambiguous = false;
+        if (destination !== null && kind === "Union") {
+            const count = types.alternativeCount(destination);
+            if (!reports.admitWork("alternatives", count, site)) return null;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                const domain = numeric(types.kind(types.alternative(destination, index)));
+                if (domain === null) continue;
+                const result = this.fit(domain);
+                if (result === null) continue;
+                if (domain === preferred) return result;
+                if (selected === null) selected = result;
+                else ambiguous = true;
+            }
+        } else {
             const domain = numeric(kind);
-            return domain === null ? null : this.fit(domain);
+            if (domain !== null) selected = this.fit(domain);
         }
-        const count = types.alternativeCount(destination);
-        if (!reports.admitWork("alternatives", count, site)) return null;
-        let selected: Fit | "Tie" | null = null;
-        for (let index: uint32 = 0; index < count; index += 1) {
-            const domain = numeric(types.kind(types.alternative(destination, index)));
-            if (domain === null) continue;
-            const result = this.fit(domain);
-            if (result === null) continue;
-            if (domain === preferred) return result;
-            selected = selected === null ? result : "Tie";
+        if (!ambiguous && selected !== null) return selected;
+        if (diagnose && !reports.stopped()) {
+            reports.report(Finding.mismatch(ambiguous ? "NUM02" : "NUM01", site, null, kind, this.form()));
         }
-        return selected;
+        return null;
     }
 
     rank(types: Types, destination: TypeId, reports: mut<Reports>, site: Span): uint32 | null {
-        const selected = this.choose(types, destination, reports, site);
-        if (selected === null || selected === "Tie") return null;
+        const selected = this.choose(types, destination, reports, site, false);
+        if (selected === null) return null;
         const inclusion = types.kind(destination) === "Union" ? 1 : 0;
         return selected.domain === this.defaultDomain() ? inclusion : 2 + inclusion;
     }
@@ -87,13 +94,8 @@ export class PendingLiteral {
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId, expected: TypeId | null,
         reports: mut<Reports>): boolean {
         const site = syntax.span(node);
-        const selected = this.choose(types, expected, reports, site);
-        if (reports.stopped()) return false;
-        if (selected === null || selected === "Tie") {
-            const destination = expected === null ? this.defaultDomain() : types.kind(expected);
-            reports.report(Finding.mismatch(selected === "Tie" ? "NUM02" : "NUM01", site, null, destination, this.form()));
-            return false;
-        }
+        const selected = this.choose(types, expected, reports, site, true);
+        if (selected === null || reports.stopped()) return false;
         const type = types.primitive(selected.domain);
         let cursor = node;
         while (syntax.kind(cursor) === "GroupedExpression" || syntax.kind(cursor) === "UnaryMinus"

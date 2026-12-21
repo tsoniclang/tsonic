@@ -1,13 +1,15 @@
 export type AssignmentToken = "Assign" | "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" | "PercentAssign"
     | "XorAssign" | "AmpAssign" | "PipeAssign" | "ShiftLeftAssign" | "ShiftRightAssign";
 
+export type NumericToken = "Integer" | "Float";
+
 export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "LParen" | "RParen" | "Colon" | "LBrace" | "RBrace" | "Semicolon"
     | "LBracket" | "RBracket" | "At" | "Comma" | "Dot" | "Less" | "Greater" | "Tilde"
     | "LessEqual" | "GreaterEqual" | "ShiftLeft" | "ShiftRight"
     | "Plus" | "Minus" | "Star" | "Slash" | "Percent" | "Xor" | "Amp" | "Pipe"
     | AssignmentToken | "And" | "Or" | "Coalesce" | "Question"
-    | "Bang" | "Equal" | "NotEqual" | "Arrow" | "Integer" | "Float" | "String"
+    | "Bang" | "Equal" | "NotEqual" | "Arrow" | NumericToken | "String"
     | "End" | "Error" | "Other";
 
 export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression" | "CatchOrFinally";
