@@ -33,15 +33,15 @@ export class Read<Value> {
     }
 
     static success<Value>(value: Value): Read<Value> {
-        return new Read<Value>(Choice.left(value));
+        return new Read<Value>(Choice.left<Value, ReferenceIssue>(value));
     }
 
     static failure<Value>(issue: ReferenceIssue): Read<Value> {
-        return new Read<Value>(Choice.right(issue));
+        return new Read<Value>(Choice.right<Value, ReferenceIssue>(issue));
     }
 
     static crossed<Value>(): Read<Value> {
-        return Read.failure(new ReferenceIssue("REF04"));
+        return Read.failure<Value>(new ReferenceIssue("REF04"));
     }
 
     ok(): boolean { return this.#answer.isLeft(); }

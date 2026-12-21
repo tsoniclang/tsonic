@@ -61,6 +61,9 @@ No absent slot, sentinel, unknown data, type argument reflection, public
 tag mutation, cast or shape inspection. Nonmatching projection is an
 invariant violation. The native shape is a concrete sum owning only the
 active payload, not both payloads or a dynamic object container.
+Name both type arguments when constructing one arm. The absent arm has
+no input equation. Likewise specify the successful type at a failed or
+crossed `Read` construction.
 
 Use `Choice<CheckedProgram, Failure>` with the failure cases represented
 as `Choice<Diagnostics, Choice<InputIssues, LimitIssue>>`. Derive the four
@@ -77,7 +80,10 @@ storage to a closed program; an outcome may be read repeatedly.
 
 `checked/finalize.finish` receives `Syntax` with its selected source
 unit, `Bindings`, `Headers` and `Bodies` as owned completed values, plus the
-selected `DeclarationId`. No sink, filesystem or resolution callback.
+selected application `DeclarationId` or absence for a library. Discovery
+owns the sole ordered root vector. Publication takes the library roots
+from that closure and checks every position. No second input aliases
+this owner. No sink, filesystem or resolution callback.
 The session alone may invoke it, after it has checked both the stop and
 error states. Check these relations at closure:
 

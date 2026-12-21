@@ -2,7 +2,7 @@ import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
 import { Choice } from "../platform/choice.js";
-import type { uint32 } from "../platform/core.js";
+import { invalidRange, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
@@ -21,12 +21,13 @@ export class InputIssues {
     count(): uint32 { return 1; }
 
     at(position: uint32): InputIssue {
-        if (position !== 0) throw new RangeError("Invalid input issue position");
+        if (position !== 0) invalidRange("Invalid input issue position");
         return this.#issue;
     }
 }
 
-type Failure = Choice<Diagnostics, Choice<InputIssues, LimitIssue>>;
+type InputFailure = Choice<InputIssues, LimitIssue>;
+type Failure = Choice<Diagnostics, InputFailure>;
 
 export class Outcome {
     readonly #result: Choice<CheckedProgram, Failure>;
@@ -36,19 +37,21 @@ export class Outcome {
     }
 
     static accepted(program: CheckedProgram): Outcome {
-        return new Outcome(Choice.left(program));
+        return new Outcome(Choice.left<CheckedProgram, Failure>(program));
     }
 
     static rejected(diagnostics: Diagnostics): Outcome {
-        return new Outcome(Choice.right(Choice.left(diagnostics)));
+        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.left<Diagnostics, InputFailure>(diagnostics)));
     }
 
     static invalid(issue: InputIssue): Outcome {
-        return new Outcome(Choice.right(Choice.right(Choice.left(new InputIssues(issue)))));
+        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.right<Diagnostics, InputFailure>(
+            Choice.left<InputIssues, LimitIssue>(new InputIssues(issue)))));
     }
 
     static limited(limit: LimitIssue): Outcome {
-        return new Outcome(Choice.right(Choice.right(Choice.right(limit))));
+        return new Outcome(Choice.right<CheckedProgram, Failure>(Choice.right<Diagnostics, InputFailure>(
+            Choice.right<InputIssues, LimitIssue>(limit))));
     }
 
     kind(): OutcomeKind {

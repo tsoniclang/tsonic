@@ -13,7 +13,7 @@ import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./d
 import { CheckedProgram } from "./program.js";
 
 export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
-    selected: Choice<DeclarationId, Uint32Vector>): CheckedProgram {
+    selected: DeclarationId | null): CheckedProgram {
     const syntax = closure.syntax;
     if (syntax.definitionCount() !== bindings.count() || headers.count() !== bindings.count()
         || bodies.contextCount() !== bindings.count() + bodies.instanceCount()) throw new Error("Unclosed module");
@@ -289,19 +289,19 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
-    if (!selected.isLeft()) {
-        const roots = selected.right();
-        if (roots !== closure.roots || roots.count() === 0) throw new Error("No library root");
+    if (selected === null) {
+        const roots = closure.roots;
+        if (roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
-        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.right(roots)));
+        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.right<ApplicationEntry, Uint32Vector>(roots)));
     }
-    const root = bodies.entryFor(selected.left());
+    const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
     const file = syntax.file(closure.roots.at(0));
     const name = file.findName("main");
-    if (closure.roots.count() !== 1 || name === null || bindings.exportedValue(name)?.at(0).index() !== selected.left().index()) {
+    if (closure.roots.count() !== 1 || name === null || bindings.exportedValue(name)?.at(0).index() !== selected.index()) {
         throw new Error("Crossed application root");
     }
-    const published = new ApplicationEntry(file.position, root);
-    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.left(published)));
+    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies,
+        Choice.left<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root))));
 }

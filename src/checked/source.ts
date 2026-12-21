@@ -66,9 +66,9 @@ export class SourceUnit {
 
     node(reference: NodeRef): Read<CheckedNode> {
         const position = validate(this.#data.refs.node, reference, this.#data.syntax.count());
-        if (!position.ok()) return Read.failure(position.issue());
+        if (!position.ok()) return Read.failure<CheckedNode>(position.issue());
         const node = new NodeId(position.value());
-        if (this.#data.syntax.fileOf(node) !== this.#file) return Read.crossed();
+        if (this.#data.syntax.fileOf(node).position !== this.#file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(this.#data, node));
     }
 }

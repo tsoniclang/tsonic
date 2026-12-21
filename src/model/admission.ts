@@ -71,7 +71,7 @@ export class Problems {
     stopped(): boolean { return this.failure !== null; }
 
     invalid(this: mut<Problems>, issue: InputIssue): null {
-        if (!this.stopped()) this.failure = Choice.left(issue);
+        if (!this.stopped()) this.failure = Choice.left<InputIssue, LimitIssue>(issue);
         return null;
     }
 
@@ -80,7 +80,7 @@ export class Problems {
         if (this.bytes !== null) throw new Error("Inventory already admitted");
         const modules = new Counter("modules", limits.modules());
         if (!modules.admit(count, new ChargeSite(null, null, "inventory"))) {
-            this.failure = Choice.right(modules.issue());
+            this.failure = Choice.right<InputIssue, LimitIssue>(modules.issue());
             return false;
         }
         this.work = new Counter("work", limits.work());
@@ -92,7 +92,7 @@ export class Problems {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
         if (this.work.admit(count, new ChargeSite(null, null, "inventory"))) return true;
-        this.failure = Choice.right(this.work.issue());
+        this.failure = Choice.right<InputIssue, LimitIssue>(this.work.issue());
         return false;
     }
 
@@ -113,12 +113,12 @@ export class Problems {
         if (this.bytes === null) throw new Error("No inventory");
         const site = new ChargeSite(key, null, "decode");
         if (!isUint32(count)) {
-            this.failure = Choice.right(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
+            this.failure = Choice.right<InputIssue, LimitIssue>(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
                 this.bytes.used() + this.bytes.remaining(), site));
             return false;
         }
         if (this.bytes.admit(count, site)) return true;
-        this.failure = Choice.right(this.bytes.issue());
+        this.failure = Choice.right<InputIssue, LimitIssue>(this.bytes.issue());
         return false;
     }
 
@@ -126,7 +126,7 @@ export class Problems {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
             this.bytes.capacity(count, new ChargeSite(key, null, "decode"));
-            this.failure = Choice.right(this.bytes.issue());
+            this.failure = Choice.right<InputIssue, LimitIssue>(this.bytes.issue());
         }
         return null;
     }

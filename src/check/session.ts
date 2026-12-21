@@ -7,8 +7,6 @@ import { Outcome } from "../checked/outcome.js";
 import { Problems } from "../model/admission.js";
 import type { DeclarationId } from "../model/ids.js";
 import { Reports } from "../model/issues.js";
-import { Choice } from "../platform/choice.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
 import { admit } from "../project/input.js";
 import type { SourceProject } from "../project/input-data.js";
 import { resolveHeaders } from "../signatures/headers.js";
@@ -39,14 +37,11 @@ export function checkSource(project: SourceProject): Outcome {
     if (headers === null) return Outcome.limited(reports.limit());
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) return Outcome.limited(reports.limit());
-    let selected: Choice<DeclarationId, Uint32Vector>;
+    let selected: DeclarationId | null = null;
     if (input.isApplication()) {
-        const entry = selectApplication(syntax, syntax.file(positions.at(0)), bindings, headers, reports);
+        selected = selectApplication(syntax, syntax.file(positions.at(0)), bindings, headers, reports);
         if (reports.stopped()) return Outcome.limited(reports.limit());
-        if (entry === null) return Outcome.rejected(reports.rejection(syntax));
-        selected = Choice.left(entry);
-    } else {
-        selected = Choice.right(positions);
+        if (selected === null) return Outcome.rejected(reports.rejection(syntax));
     }
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
     if (!syntax.admitPass("publication", reports)) return Outcome.limited(reports.limit());

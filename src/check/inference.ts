@@ -368,9 +368,9 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     const count = list === null ? 0 : syntax.childCount(list);
     const site = syntax.span(call);
     if (supplied !== null && explicit > count) {
-        return Choice.right(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));
+        return Choice.right<Candidate, Finding>(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));
     }
-    if (list === null) return Choice.left(new Candidate(position, signature, null));
+    if (list === null) return Choice.left<Candidate, Finding>(new Candidate(position, signature, null));
     if (!reports.admitWork("candidate", count, site)) return null;
     const solution = new Solutions(declaration, explicit, count);
     const parameters = new TypeList();
@@ -387,7 +387,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             else if (named && domain !== null) {
                 if (locals === null) throw new Error("Missing explicit argument scope");
                 if (!builder.preparation.trial() && source.kind === "Local" && !locals.writes.readableInput(node)) {
-                    return Choice.right(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
+                    return Choice.right<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === "Unavailable") return null;
@@ -396,21 +396,21 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (actual === null && !literal && !named) return null;
             if (actual === null || types.staticDomain(actual)?.index() !== domain?.index()) {
-                return Choice.right(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
+                return Choice.right<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }
             const expected = types.binderArity(declaration, slot);
             const arity = types.constructorArity(actual);
             if (arity !== expected) {
-                return Choice.right(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
+                return Choice.right<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
             }
             const reason = headers.requirements().get(declaration, slot);
-            if (reason !== null && types.kind(actual) === "Void") return Choice.right(Finding.simple(reason, syntax.span(node)));
+            if (reason !== null && types.kind(actual) === "Void") return Choice.right<Candidate, Finding>(Finding.simple(reason, syntax.span(node)));
             if (arity > 0) hasConstructor = true;
             solution.assign(new Solution(slot, actual, syntax.span(node), false));
             parameters.append(arity > 0 ? actual : types.parameter(declaration, slot));
         } else {
             if (types.binderArity(declaration, slot) !== 0) {
-                return Choice.right(Finding.member("CALL06", site, syntax.span(syntax.child(list, slot))));
+                return Choice.right<Candidate, Finding>(Finding.member("CALL06", site, syntax.span(syntax.child(list, slot))));
             }
             parameters.append(types.parameter(declaration, slot));
         }
@@ -437,7 +437,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             }
             if (!solution.matchInput(syntax, headers, formal, argument, syntax.span(node), reports)) {
                 if (reports.stopped()) return null;
-                return Choice.right(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
+                return Choice.right<Candidate, Finding>(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }
         }
         if (deferred !== null && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
@@ -446,7 +446,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             for (let slot: uint32 = 0; slot < inputs; slot += 1) {
                 const origin = syntax.span(syntax.child(call, first + slot));
                 if (!solution.defaultLiteral(types, types.parameterType(domain, slot), literals, first + slot, origin)) {
-                    return Choice.right(Finding.member("CALL06", origin, syntax.span(syntax.parameter(definition, slot))));
+                    return Choice.right<Candidate, Finding>(Finding.member("CALL06", origin, syntax.span(syntax.parameter(definition, slot))));
                 }
             }
             if (deferred !== null && before !== solution.progress()
@@ -457,12 +457,12 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
-        if (actual === null) return Choice.right(Finding.member("CALL06", site, binder));
+        if (actual === null) return Choice.right<Candidate, Finding>(Finding.member("CALL06", site, binder));
         if (types.staticDomain(actual)?.index() !== types.binderDomain(declaration, slot)?.index()) {
-            return Choice.right(Finding.staticArgument(solution.site(slot), binder));
+            return Choice.right<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
         const reason = headers.requirements().get(declaration, slot);
-        if (types.kind(actual) === "Void" && reason !== null) return Choice.right(Finding.simple(reason, solution.site(slot)));
+        if (types.kind(actual) === "Void" && reason !== null) return Choice.right<Candidate, Finding>(Finding.simple(reason, solution.site(slot)));
         argumentsList.append(actual);
     }
     const context = substitutions.bind(types, declaration, argumentsList, reports, site);
@@ -479,7 +479,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, uses, reports, origin)
             || (requirements !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;
-            return Choice.right(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
+            return Choice.right<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
         }
         if (requirements === null) continue;
         if (method !== null && method.access !== "Static" && enclosing === null) {
@@ -494,10 +494,10 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             if (!reports.admitWork("conformance", 1, origin)) return null;
             if (findClaim(types, substitutions, claims, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
-                return Choice.right(Finding.member("BOUND01", origin, syntax.span(required.head)));
+                return Choice.right<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(required.head)));
             }
         }
     }
     const result = substitutions.project(types, context, signature, reports, site);
-    return result === null ? null : Choice.left(new Candidate(position, result, argumentsList, uses));
+    return result === null ? null : Choice.left<Candidate, Finding>(new Candidate(position, result, argumentsList, uses));
 }
