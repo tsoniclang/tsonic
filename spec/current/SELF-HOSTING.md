@@ -119,6 +119,10 @@ if its actual execution would differ. In particular:
 - Use no implementation annotation whose required behavior consists of
   passing a JS primitive by reference. Mutate a cursor's own field or
   return the new value. No universal box to pretend a local is a pointer.
+  Keep read inputs unchanged. Advance a local scalar or an identifier
+  into the owning table for traversal. State each function result and
+  distinguish a projection borrowed from an owner from an independent
+  value.
 - Core definitions, element storage, exact arithmetic, tables, Unicode and
   text output are part of the bootstrap dependency inventory, not free
   services. Give each the same semantic tests on all hosts. A missing

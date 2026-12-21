@@ -14,7 +14,7 @@ import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, isUint32, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -141,7 +141,7 @@ class Sites {
     }
 }
 
-export class Completion {
+export class Completion implements ImplicitlyCopyable {
     readonly kind: ExitKind;
     readonly source: NodeId;
 

@@ -1,8 +1,8 @@
 import { issueCredential } from "../platform/identity.js";
 import type { NumericKind } from "../model/core.js";
-import { isUint32, type uint32 } from "../platform/core.js";
+import { type borrow, isUint32, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
-import { aggregate, type ConstantValue, isConstant } from "../types/value.js";
+import { type Aggregate, aggregate, type ConstantValue, isConstant } from "../types/value.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
@@ -55,7 +55,7 @@ export class CheckedConstant {
         return value.index;
     }
 
-    #elements() {
+    #elements(): borrow<Aggregate> {
         const value = this.#value;
         if (!aggregate(value)) throw new Error("Not a composite constant");
         return value;

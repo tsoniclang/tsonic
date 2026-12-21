@@ -568,15 +568,15 @@ export class Initialization {
     invalidate(this: mut<Initialization>, place: Place | null, whole: boolean, site: Span, reports: mut<Reports>,
         effect: InputId | null): boolean {
         if (place === null) return true;
-        if (place.uncertain !== null) place = place.uncertain;
-        else if (whole) {
+        if (place.uncertain === null && whole) {
             this.restoreType(place, effect);
             this.installCases(place, place.storage);
         }
+        const root = place.uncertain ?? place;
         const paths = this.paths;
-        if (paths === null || paths.trackedChildren(place) === null) return true;
+        if (paths === null || paths.trackedChildren(root) === null) return true;
         let pending = createList<Place>();
-        appendRow(pending, place);
+        appendRow(pending, root);
         while (rowCount(pending) !== 0) {
             const children = paths.trackedChildren(popRow(pending));
             if (children === null) continue;

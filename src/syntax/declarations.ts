@@ -254,7 +254,8 @@ class Parser {
         return this.callable("Requirement", name.start(), first, name, events, reports);
     }
 
-    private aggregate(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+    private aggregate(this: mut<Parser>, start: uint32, leadingExport: boolean, reports: mut<Reports>): boolean {
+        let exported = leadingExport;
         const events = new Completions();
         const contract = keyword(this.scanner, "interface");
         const form = contract ? "Interface" : "Class";

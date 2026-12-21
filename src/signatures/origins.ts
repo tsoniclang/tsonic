@@ -124,7 +124,8 @@ function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, sl
     return mode === "MutArgument" || (mode === "ReadArgument" && access !== "Mut");
 }
 
-function inputDepth(bindings: Bindings, types: Types, owner: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
+function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
+    let owner = receiver;
     if (input !== null) {
         const kind = types.kind(input);
         if (kind !== "Nominal") {

@@ -1,11 +1,11 @@
-import { sameDeclarationId } from "../model/ids.js";
+import { sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { Control } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
-import type { uint32 } from "../platform/core.js";
+import type { borrow, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -25,14 +25,14 @@ class LoopRange {
 }
 
 class ProtectedRange {
-    readonly outer: ScopeExits;
+    readonly outer: ScopeId;
     readonly next: uint32;
     readonly stream: uint32;
     readonly loops: uint32;
     pending: List<Completion>;
     normal: boolean;
 
-    constructor(outer: ScopeExits, next: uint32, stream: uint32, loops: uint32) {
+    constructor(outer: ScopeId, next: uint32, stream: uint32, loops: uint32) {
         this.pending = createList<Completion>();
         this.normal = false;
         this.outer = outer;
@@ -42,8 +42,16 @@ class ProtectedRange {
     }
 }
 
-export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, root: ScopeExits): uint32 {
-    const control = new Control(syntax, root.block);
+function scopeRange(ranges: CheckedScopes, scope: owned<ScopeId>): borrow<ScopeExits> {
+    const range = ranges.exits(scope);
+    if (range === null) throw new Error("Missing scope exits");
+    return range;
+}
+
+export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, initial: ScopeId): uint32 {
+    const entry = scopeRange(ranges, initial);
+    let active = initial;
+    const control = new Control(syntax, entry.block);
     let count: uint32 = 0;
     let next: uint32 = 0;
     let stream: uint32 = 0;
@@ -52,13 +60,12 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     while (true) {
         const point = control.point();
         if (point === "End") break;
+        const root = scopeRange(ranges, active);
         let region = rowCount(protectedRanges) === 0 ? null : editLast(protectedRanges);
         if (point === "Protect") {
             const statement = control.statement();
-            const child = ranges.exits(bindings.scopeOf(syntax.tryBody(statement)));
-            if (child === null) throw new Error("Missing protected exits");
-            appendRow(protectedRanges, new ProtectedRange(root, next, stream, rowCount(loops)));
-            root = child;
+            appendRow(protectedRanges, new ProtectedRange(active, next, stream, rowCount(loops)));
+            active = bindings.scopeOf(syntax.tryBody(statement));
             next = 0;
             stream = 0;
             control.protect();
@@ -81,10 +88,8 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             }
             const following = first && caught !== null ? caught : last ? null : finalizer;
             if (following !== null) {
-                const selected = ranges.exits(bindings.scopeOf(following));
-                if (selected === null) throw new Error("Missing handler exits");
+                active = bindings.scopeOf(following);
                 control.section(following, first && caught !== null ? action.catches : action.finalizes);
-                root = selected;
                 next = 0;
                 continue;
             }
@@ -93,7 +98,8 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const completed = popRow(protectedRanges);
             const parent = rowCount(protectedRanges) === 0 ? null : rowAt(protectedRanges, rowCount(protectedRanges) - 1);
             next = completed.next;
-            root = completed.outer;
+            active = completed.outer;
+            const outer = scopeRange(ranges, active);
             stream = completed.stream;
             for (let index: uint32 = 0; index < rowCount(completed.pending); index += 1) {
                 const exit = rowAt(completed.pending, index);
@@ -104,7 +110,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                     if (exit.kind === "Break") editLast(loops).breaks += 1;
                     continue;
                 }
-                const observed = root.exit(next);
+                const observed = outer.exit(next);
                 if (exit.source.index() !== observed.source.index() || exit.kind !== observed.kind) throw new Error("Crossed handler exit");
                 next += 1;
             }
@@ -220,12 +226,13 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
         control.advance(terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
     }
+    if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");
     if (control.live()) {
-        const exit = root.exit(next);
-        if (exit.kind !== "Normal" || exit.source.index() !== root.block.index()) throw new Error("Missing fallthrough");
+        const exit = entry.exit(next);
+        if (exit.kind !== "Normal" || exit.source.index() !== entry.block.index()) throw new Error("Missing fallthrough");
         next += 1;
     }
-    if (next !== root.exitCount()) throw new Error("Unconsumed body exit");
+    if (next !== entry.exitCount()) throw new Error("Unconsumed body exit");
     return count;
 }
 

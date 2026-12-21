@@ -290,7 +290,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
-        const outer = checkExits(syntax, bindings, bodies, body.scopes, body.root());
+        const outer = checkExits(syntax, bindings, bodies, body.scopes, scope);
         const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, block.index() + 1, end);
         if (outer + nested !== body.scopes.count()) throw new Error("Unconsumed body scope");
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());

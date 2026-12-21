@@ -2,7 +2,7 @@ import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { borrow, mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -13,7 +13,7 @@ import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
 import { canCarry, carriedOrigins, dependencies, readCallable, type Support } from "./loans.js";
-import type { Action } from "./operations.js";
+import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge {
     readonly formal: NodeId | null;
@@ -135,13 +135,19 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Heade
     return true;
 }
 
-function writeTarget(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action) {
+type WriteTarget = FieldSelection | IndexSelection | LocalAction | ParameterAccess | PayloadSelection;
+
+function writeSite(syntax: Syntax, node: NodeId, action: Action): NodeId | null {
     if (action.kind !== "ReplaceParameter" && action.kind !== "ConditionalParameterWrite"
         && action.kind !== "InitializeParameter" && action.kind !== "ReplaceLocal"
         && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal"
         && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite" && action.kind !== "ReplaceField"
         && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload" && action.kind !== "OperatorUpdate") return null;
-    const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
+    return syntax.ungroup(syntax.child(node, 0));
+}
+
+function writeTarget(builder: BodyBuilder, site: owned<NodeId>): borrow<WriteTarget> {
+    const target = builder.action(site);
     if (target !== null && (target.kind === "ParameterPlace" || target.kind === "LocalPlace" || target.kind === "FieldPlace"
             || target.kind === "IndexPlace" || target.kind === "PayloadPlace")) return target;
     throw new Error("Missing write location");
@@ -196,8 +202,9 @@ function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, targe
 
 export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    const target = writeTarget(syntax, builder, node, action);
-    if (target === null) return true;
+    const site = writeSite(syntax, node, action);
+    if (site === null) return true;
+    const target = writeTarget(builder, site);
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
     const access = target.kind === "FieldPlace" ? target.installation : "Value";
     const carries = access !== "Value" || canCarry(syntax, bindings, headers, builder, target.storage, value, reports,
@@ -262,8 +269,10 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     instance: mut<Instance>, node: NodeId, action: Action, signature: TypeId | null, reports: mut<Reports>): boolean {
     const types = headers.types();
     if (signature === null || action.kind === "OperatorUpdate") {
-        const target = writeTarget(syntax, builder, node, action);
-        if (target === null || !types.open(target.storage)
+        const site = writeSite(syntax, node, action);
+        if (site === null) return !reports.stopped();
+        const target = writeTarget(builder, site);
+        if (!types.open(target.storage)
             || writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports) !== "Persistent") return !reports.stopped();
         const storage = target.storage;
         if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;

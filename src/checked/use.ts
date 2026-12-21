@@ -5,11 +5,14 @@ import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
-import { type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import type { Suspension } from "../check/continuations.js";
+import type { Capture, CapturePlan } from "../check/environment.js";
+import type { ReleaseSlot } from "../check/release.js";
+import { type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
-import { isUint32, type uint32 } from "../platform/core.js";
+import { type borrow, isUint32, type owned, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -315,7 +318,7 @@ export class CheckedUse {
         return action.outcome;
     }
 
-    #protection() {
+    #protection(): borrow<Protection> {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "Try") throw new Error("Not a protected region");
         return action;
@@ -531,13 +534,13 @@ export class CheckedUse {
         return this.#data.syntax.argumentCount(this.#node);
     }
 
-    #captures() {
+    #captures(): borrow<CapturePlan | null> {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "Closure") throw new Error("Not an arrow");
         return action.captures;
     }
 
-    #capture(position: uint32) {
+    #capture(position: owned<uint32>): borrow<Capture> {
         const plan = this.#captures();
         if (plan === null) throw new RangeError("Invalid capture");
         return plan.at(position);
@@ -644,7 +647,7 @@ export class CheckedUse {
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    #suspension() {
+    #suspension(): borrow<Suspension> {
         const operation = this.#data.bodies.actionAt(this.#node);
         if (operation === null || (operation.kind !== "Await" && operation.kind !== "Yield")) throw new Error("Not a suspension");
         return operation;
@@ -667,7 +670,7 @@ export class CheckedUse {
         return slot === null ? null : slot.kind;
     }
 
-    #release() {
+    #release(): borrow<ReleaseSlot> {
         const slot = this.#owner.scopes === null ? null : this.#owner.scopes.releaseAtSource(this.#node, this.#owner.instance);
         if (slot === null) throw new Error("Not a release site");
         return slot;

@@ -76,7 +76,8 @@ export class ScalarFacts {
         if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) appendRow(this.values, fact);
     }
 
-    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, trial: boolean, pending: boolean): Fact {
+    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, trial: boolean, deferredInput: boolean): Fact {
+        let pending = deferredInput;
         while (rowCount(stack) > 1) {
             const input = popRow(stack);
             const parent = rowAt(stack, rowCount(stack) - 1);

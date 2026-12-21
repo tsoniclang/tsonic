@@ -234,9 +234,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const root = syntax.arrowBody(site);
             if (syntax.kind(root) === "Block") {
                 if (scopes === null) throw new Error("Missing arrow scope");
-                const exits = scopes.exits(bindings.scopeOf(root));
+                const scope = bindings.scopeOf(root);
+                const exits = scopes.exits(scope);
                 if (exits === null || exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
-                nested += checkExits(syntax, bindings, bodies, scopes, exits);
+                nested += checkExits(syntax, bindings, bodies, scopes, scope);
             }
             if (arrows === null) arrows = new NodeList();
             arrows.append(site);
