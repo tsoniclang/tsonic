@@ -441,7 +441,7 @@ export class Resources {
         for (let index: uint32 = 0; index < this.slots.count(); index += 1) {
             const slot = this.slots.at(index);
             if (!unspent(syntax, writes, slot)) continue;
-            if (!checkTransfer(syntax, bindings, headers, builder, owner, site, slot.source, slot.storage, reports)) return false;
+            if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, site, slot.source, slot.storage, reports)) return false;
             builder.continuations.retain(site, slot.source, "Binding");
         }
         return true;

@@ -1,4 +1,4 @@
-import type { ResultAccess } from "../types/origins.js";
+import type { OriginShape, ResultAccess } from "../types/origins.js";
 import type { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../types/numbers.js";
 import type { NamedLink } from "../binding/links.js";
@@ -274,6 +274,10 @@ export class CheckedType {
 
     originAccess(position: uint32): ResultAccess {
         return this.#data.headers.types().resultBinding(this.#id).at(position).access;
+    }
+
+    originShape(position: uint32): OriginShape {
+        return this.#data.headers.types().resultBinding(this.#id).at(position).shape;
     }
 
     originCarried(position: uint32): boolean {

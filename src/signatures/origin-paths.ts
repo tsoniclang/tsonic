@@ -4,7 +4,7 @@ import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ResultAccess } from "../types/origins.js";
+import type { OriginShape, ResultAccess } from "../types/origins.js";
 
 class Path {
     readonly parent: Path | null;
@@ -48,7 +48,10 @@ export class LoanPath {
     readonly fields = new List<DeclarationId>();
     readonly access: ResultAccess;
 
-    constructor(path: Path | null, access: ResultAccess) {
+    readonly shape: OriginShape;
+
+    constructor(path: Path | null, access: ResultAccess, shape: OriginShape) {
+        this.shape = shape;
         this.access = access;
         if (path === null) return;
         for (let index: uint32 = 0; index < path.depth; index += 1) this.fields.append(path.field);
@@ -101,11 +104,13 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             continue;
         }
         let access: ResultAccess = "Value";
+        let generic = false;
         if (kind === "TypeName" || kind === "TypeApplication") {
             const head = kind === "TypeName" ? node : syntax.child(node, 0);
             const target = bindings.typeBinding(head);
             if (target?.kind === "Source") {
                 if (target.position !== null) {
+                    generic = true;
                     let scope = actuals;
                     while (scope !== null && scope.owner.index() !== target.owner.index()) {
                         if (!reports.admitWork("headers", 1, site)) return null;
@@ -150,12 +155,13 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             }
             if (same) {
                 if (access === "Mut" || (access === "Read" && previous.access === "Value")) {
-                    result.replace(result.count() - 1, new LoanPath(path, access));
+                    result.replace(result.count() - 1, new LoanPath(path, access, "Common"));
                 }
                 continue;
             }
         }
-        result.append(new LoanPath(path, access));
+        const shape = cursor.opaque ? "Common" : generic ? "Subtree" : access === "Value" ? "Common" : "Leaf";
+        result.append(new LoanPath(path, access, shape));
     }
     return result;
 }

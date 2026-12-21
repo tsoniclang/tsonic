@@ -51,8 +51,8 @@ function projects(origin: Origin | null, place: Place | null): boolean {
 
 function suffix(outer: Origin | null, inner: Origin | null): boolean {
     if (outer === null || inner === null || outer.fieldCount() === 0) return true;
+    if (outer.fieldCount() < inner.fieldCount()) return false;
     const offset = outer.fieldCount() - inner.fieldCount();
-    if (offset < 0) return false;
     for (let index: uint32 = 0; index < inner.fieldCount(); index += 1) {
         if (outer.field(index + offset).index() !== inner.field(index).index()) return false;
     }
@@ -77,7 +77,7 @@ function rebase(source: Support, from: Place | null, into: Place | null): Suppor
         for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
     }
     const result = fields.count() === 0 ? null : new Origin(fields, path?.parameter ?? null,
-        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried);
+        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried, path?.shape ?? "Common");
     return new Support(source.place, source.site, source.carried, source.exclusive, result);
 }
 
@@ -145,13 +145,20 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
 
-    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): List<Support> | null {
+    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null): List<Support> | null {
         const loan = this.lookup(root)?.binding;
-        if (loan == null || loan.positions === null) return loan?.sources ?? null;
+        if (loan == null) return null;
+        if (loan.positions === null && (part === null || part.depth === 0)) return loan.sources;
         if (!reports.admitWork("access", loan.sources.count(), site)) return null;
         const active = new List<Support>();
         for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
-            if (writes.holds(root, index)) active.append(loan.sources.at(index));
+            if (!writes.holds(root, index)) continue;
+            const source = loan.sources.at(index);
+            if (part === null || part.depth === 0) active.append(source);
+            else {
+                if (!reports.admitWork("access", part.depth + (source.path?.fieldCount() ?? 0), site)) return null;
+                if (projects(source.path, part)) active.append(rebase(source, part, null));
+            }
         }
         return active;
     }
@@ -317,36 +324,86 @@ export class Loans {
     }
 }
 
+// Call operands are visited outside in. Apply their result paths inside
+// out, once the actual support is known. A null origin groups all payloads.
+class Transfer {
+    readonly origin: Origin | null;
+    readonly outer: Transfer | null;
+
+    constructor(origin: Origin | null, outer: Transfer | null) {
+        this.origin = origin;
+        this.outer = outer;
+    }
+}
+
+function selects(bindings: Bindings, target: Origin, path: Origin): boolean {
+    const length = path.fieldCount();
+    if (target.shape !== "Leaf" || length === 0 || target.fieldCount() < length) return true;
+    const first = target.field(target.fieldCount() - length);
+    return bindings.parent(first)?.index() !== bindings.parent(path.field(0))?.index() || suffix(target, path);
+}
+
+function forward(bindings: Bindings, sources: mut<List<Support>>, source: Support,
+    transfer: Transfer | null, site: Span, reports: mut<Reports>): boolean {
+    let path = source.path;
+    for (let step = transfer; step !== null; step = step.outer) {
+        const target = step.origin;
+        const length = path?.fieldCount() ?? 0;
+        if (!reports.admitWork("access", 1 + length + (target?.fieldCount() ?? 0), site)) return false;
+        if (target === null || target.shape === "Common" || path === null || length === 0) {
+            path = target;
+            continue;
+        }
+        if (target.shape === "Subtree") {
+            if (target.fieldCount() === 0) continue;
+            const fields = new List<DeclarationId>();
+            for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
+            for (let index: uint32 = 0; index < length; index += 1) fields.append(path.field(index));
+            path = new Origin(fields, target.parameter, path.access, source.carried, path.shape);
+            continue;
+        }
+        // A known field map selects the corresponding carried leaf. A
+        // result without a corresponding map needs every possible support.
+        if (!selects(bindings, target, path)) return true;
+        path = target;
+    }
+    sources.append(path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path));
+    return true;
+}
+
 class Requirement {
     readonly node: NodeId;
     readonly mode: Permission;
     readonly required: TypeId | null;
+    readonly transfer: Transfer | null;
 
-    readonly path: Origin | null;
-
-    constructor(node: NodeId, mode: Permission, required: TypeId | null, path: Origin | null = null) {
-        this.path = path;
+    constructor(node: NodeId, mode: Permission, required: TypeId | null, transfer: Transfer | null = null) {
+        this.transfer = transfer;
         this.node = node;
         this.mode = mode;
         this.required = required;
     }
 }
 
-function derive(syntax: Syntax, headers: Headers, action: Action, node: NodeId, signature: TypeId, outer: Origin | null,
+function derive(syntax: Syntax, bindings: Bindings, headers: Headers, action: Action, node: NodeId, signature: TypeId, outer: Transfer | null,
     contract: ResultBinding, pending: mut<List<Requirement>>, reports: mut<Reports>): boolean {
     if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
     for (let next = contract.count(); next > 0; next -= 1) {
         const origin = contract.at(next - 1);
         const parameter = origin.parameter;
-        if (outer !== null && !reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-        if (!suffix(outer, origin)) continue;
-        const path = outer ?? origin;
+        // Narrow a known map before walking its inputs. Chains forwarding
+        // the same pair must not multiply the two choices at every call.
+        if (outer !== null && outer.origin !== null && origin.shape !== "Subtree") {
+            if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
+            if (!selects(bindings, outer.origin, origin)) continue;
+        }
+        const transfer = new Transfer(origin, outer);
         const mode = origin.access === "Mut" && !origin.carried ? "Mut" : "Read";
         if (parameter !== null) {
             const carrier = origin.carried ? headers.types().parameterType(signature, parameter) : null;
-            pending.append(new Requirement(syntax.argument(node, parameter), mode, carrier, path));
+            pending.append(new Requirement(syntax.argument(node, parameter), mode, carrier, transfer));
         } else if (action.kind === "MethodCall") {
-            pending.append(new Requirement(action.target.base, mode, origin.carried ? action.type : null, path));
+            pending.append(new Requirement(action.target.base, mode, origin.carried ? action.type : null, transfer));
         } else throw new Error("Missing origin receiver");
     }
     return true;
@@ -364,7 +421,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
     const environment = purpose === "Environment" || purpose === "Replacement";
     const sources = new List<Support>();
     const pending = new List<Requirement>();
-    pending.append(new Requirement(source, permission, type));
+    const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
+    pending.append(new Requirement(source, permission, type, common ? new Transfer(null, null) : null));
     while (pending.count() !== 0) {
         const demand = pending.pop();
         const node = builder.delivered(syntax, demand.node);
@@ -377,23 +435,25 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
             if (action.outcome === "Either" || action.outcome === "Else") {
-                pending.append(new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.path));
+                pending.append(new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.transfer));
             }
             if (action.outcome === "Either" || action.outcome === "Then") {
-                pending.append(new Requirement(syntax.child(node, count - 2), demand.mode, demand.required, demand.path));
+                pending.append(new Requirement(syntax.child(node, count - 2), demand.mode, demand.required, demand.transfer));
             }
             continue;
         }
-        const carrying = (environment || demand.path?.carried === true) && demand.required !== null;
+        const carrying = (environment || demand.transfer !== null) && demand.required !== null;
         if (carrying) {
             if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports)) continue;
             if (reports.stopped()) return null;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
-                pending.append(new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.path));
+                pending.append(new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind === "Closure") {
-                if (writes.loans?.carries(node)) sources.append(new Support(writes.places().root(node, action.type), node, false, action.captures?.writes === true, demand.path));
+                if (writes.loans?.carries(node) && !forward(bindings, sources,
+                    new Support(writes.places().root(node, action.type), node, false, action.captures?.writes === true),
+                    demand.transfer, site, reports)) return null;
                 continue;
             }
             if (action.kind === "FunctionValue" || action.kind === "ExternalValue" || action.kind === "ConstantRead"
@@ -401,8 +461,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (action.kind === "FixedArrayElements") {
                 const count = syntax.argumentCount(node);
                 if (!reports.admitWork("access", count, site)) return null;
+                const elements = new Transfer(null, demand.transfer);
                 for (let slot = count; slot > 0; slot -= 1) {
-                    pending.append(new Requirement(syntax.argument(node, slot - 1), demand.mode, demand.required, demand.path));
+                    pending.append(new Requirement(syntax.argument(node, slot - 1), demand.mode, demand.required, elements));
                 }
                 continue;
             }
@@ -421,26 +482,20 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                pending.append(new Requirement(place.root, place.grant, null, demand.path));
+                pending.append(new Requirement(place.root, place.grant, null, demand.transfer));
                 continue;
             }
             if (carrying) {
                 if (purpose === "Replacement" && writes.loans?.exclusive(place.root)) {
-                    sources.append(new Support(place, node, true, false, demand.path));
+                    if (!forward(bindings, sources, new Support(place, node, true, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const retained = writes.loans?.carried(writes, place.root, site, reports) ?? null;
+                const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
                 if (reports.stopped()) return null;
                 if (retained !== null) {
                     if (!reports.admitWork("access", retained.count(), site)) return null;
                     for (let index: uint32 = 0; index < retained.count(); index += 1) {
-                        const current = retained.at(index);
-                        if (!reports.admitWork("access", place.depth + (current.path?.fieldCount() ?? 0), site)) return null;
-                        if (!projects(current.path, place)) continue;
-                        const leaf = rebase(current, place, null);
-                        if (!suffix(demand.path, leaf.path)) continue;
-                        sources.append(demand.path === null ? leaf : new Support(current.place, current.site,
-                            current.carried, current.exclusive, demand.path));
+                        if (!forward(bindings, sources, retained.at(index), demand.transfer, site, reports)) return null;
                     }
                     continue;
                 }
@@ -448,11 +503,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
-            sources.append(new Support(place, node, carrying, demand.mode === "Mut", demand.path));
+            if (!forward(bindings, sources, new Support(place, node, carrying, demand.mode === "Mut"), demand.transfer, site, reports)) return null;
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
-            pending.append(new Requirement(syntax.child(node, 0), demand.mode, null, demand.path));
+            pending.append(new Requirement(syntax.child(node, 0), demand.mode, null, demand.transfer));
             continue;
         }
         const signature = selectedSignature(action);
@@ -460,8 +515,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             || (signature !== null && types.resultBinding(signature).access === "Value"))) continue;
         if (signature === null) return refuse(syntax, node, reports);
         const contract = types.resultBinding(signature);
-        if ((contract.access === "Value" && (!environment || demand.required === null)) || (demand.mode === "Mut" && contract.access !== "Mut")) return refuse(syntax, node, reports);
-        if (!derive(syntax, headers, action, node, signature, demand.path, contract, pending, reports)) return null;
+        if ((contract.access === "Value" && !carrying) || (demand.mode === "Mut" && contract.access !== "Mut")) return refuse(syntax, node, reports);
+        if (!derive(syntax, bindings, headers, action, node, signature, demand.transfer, contract, pending, reports)) return null;
     }
     return sources;
 }

@@ -68,6 +68,18 @@ are independent storage; they cannot declare a loan. Resolve an explicit
 field-map entry against the corresponding nominal owner, including across
 files. Consume every entry once by identity; omit only inferable paths.
 
+Record whether each path denotes a loan leaf, an intact abstract
+subtree or a common bound. For an owned forwarding input, compose the
+actual paths inside out. For example, installing a pair with two loan
+fields into the generic field `item: T` preserves `item.left` and
+`item.right`. The field named item alone cannot select either inner
+origin. A common bound instead keeps every contributing support at the
+same path. Do this at array construction and interface or union delivery
+as well as when applying a signature. An element write cannot retire
+the other elements' supports. A projection captured by move takes just
+the overlapping active supports. A retired support contributes neither
+a capture nor a suspension dependency.
+
 The constructor's selected signature has the same result binding as any
 other producer. Its paths describe the constructed owner, **not** a
 value returned by the constructor body. Execution of that body still

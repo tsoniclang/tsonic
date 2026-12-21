@@ -36,9 +36,15 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
 }
 
 export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    owner: DeclarationId, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
+    owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
+    const retained = writes.loans?.carried(writes, source, at, reports) ?? null;
+    if (reports.stopped()) return false;
+    if (retained !== null && retained.count() !== 0) {
+        reports.report(Finding.suspension("SUSPEND03", at, origin));
+        return false;
+    }
     if (syntax.kind(source) === "Parameter" && syntax.functionKind(bindings.definition(owner)) === "Async"
         && headers.parameterAccess(source) !== "OwnedArgument") {
         reports.report(Finding.suspension("SUSPEND03", at, origin));
@@ -54,11 +60,7 @@ function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     writes: mut<Initialization>, node: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     let crossed = writes.crossings(source);
     if (crossed === null) return true;
-    if (writes.loans?.carries(source)) {
-        reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(source)));
-        return false;
-    }
-    if (!checkTransfer(syntax, bindings, headers, builder, owner, node, source, storage, reports)) return false;
+    if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports)) return false;
     while (crossed !== null) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
         builder.continuations.retain(crossed.cut, source, "Binding");

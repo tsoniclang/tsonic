@@ -131,7 +131,7 @@ class Grants {
         for (let index: uint32 = 0; index < this.prepared.count(); index += 1) {
             const source = this.prepared.at(index);
             const actual = builder.action(builder.delivered(syntax, source));
-            if (actual === null || !checkTransfer(syntax, bindings, headers, builder, owner, node, source,
+            if (actual === null || !checkTransfer(syntax, bindings, headers, builder, owner, this.writes, node, source,
                 actual.type, reports)) return false;
             builder.continuations.retain(node, source, "Prepared");
         }
@@ -281,7 +281,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!held.acquire(syntax, demand, place, region, reports)) return false;
         if (!move) sources.append(new Support(place, capture.site, false, capture.writes));
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports)) {
-            const retained = writes.loans?.carried(writes, place.root, site, reports) ?? null;
+            const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
             if (reports.stopped()) return false;
             if (retained !== null) {
                 if (!reports.admitWork("access", retained.count(), site)) return false;

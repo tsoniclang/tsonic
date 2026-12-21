@@ -3,6 +3,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
+export type OriginShape = "Leaf" | "Subtree" | "Common";
 export type ResultAccess = "Read" | "Mut" | "Value";
 
 export class Origin {
@@ -11,8 +12,10 @@ export class Origin {
 
     readonly access: ResultAccess;
     readonly carried: boolean;
+    readonly shape: OriginShape;
 
-    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean) {
+    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean, shape: OriginShape) {
+        this.shape = shape;
         this.access = access;
         this.carried = carried;
         this.path = path;
@@ -58,6 +61,7 @@ export class ResultBindings {
         for (let slot: uint32 = 0; slot < origins.count(); slot += 1) {
             const origin = origins.at(slot);
             prefix = this.extend(prefix, origin.carried ? 1 : 0);
+            prefix = this.extend(prefix, origin.shape === "Leaf" ? 0 : origin.shape === "Common" ? 1 : 2);
             prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {

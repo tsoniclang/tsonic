@@ -24,4 +24,5 @@ export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { NodeKind } from "./syntax/tree.js";
 export type { ArithmeticPolicy, NumericOperator } from "./model/operators.js";
 export type { ConversionRule, NumericKind, ThreadCapability, TransferCapability } from "./model/core.js";
+export type { OriginShape } from "./types/origins.js";
 export type { ArgumentAccess, TypeKind } from "./types/formation.js";

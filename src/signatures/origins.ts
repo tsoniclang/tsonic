@@ -136,7 +136,7 @@ function choose(syntax: Syntax, bindings: Bindings, signature: NodeId, annotatio
     const first = origins.count();
     for (let slot: uint32 = 0; slot <= count; slot += 1) {
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
-            origins.append(new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, transferable.lookup(slot, 0) !== null));
+            origins.append(new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, transferable.lookup(slot, 0) !== null, path.shape));
         }
     }
     const added = origins.count() - first;
