@@ -16,6 +16,9 @@ import { type Action, selectedSignature } from "./operations.js";
 import type { Place } from "./places.js";
 
 type Permission = "Read" | "Mut";
+// A destination identifies the storage being installed. No reached
+// borrowing edge may lead back into this owner.
+type Need = "Value" | "Cleanup" | NodeId;
 
 export function canCarry(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     storage: TypeId, site: NodeId, reports: mut<Reports>, mode: "Potential" | "BorrowedStorage" = "Potential"): boolean {
@@ -227,12 +230,13 @@ export class Loans {
         return key;
     }
 
-    acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
+    acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
+        need: Need = "Value"): boolean {
         if (!reports.admitWork("access", sources.count(), site)) return false;
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
             const source = sources.at(index);
             if (source.carried) continue;
-            if (!this.touch(syntax, writes, source.place, source.exclusive ? "Mut" : "Read", site, reports)) return false;
+            if (!this.touch(syntax, writes, source.place, source.exclusive ? "Mut" : "Read", site, reports, need)) return false;
             if (source.exclusive && !writes.invalidate(source.place, true, site, reports)) return false;
         }
         return true;
@@ -284,15 +288,19 @@ export class Loans {
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null,
-        cleanupOnly: boolean = false): boolean {
-        const invalid = this.invalid(writes, root, part, site, reports, cleanupOnly);
+        need: Need = "Value"): boolean {
+        const invalid = this.invalid(writes, root, part, site, reports, need);
         if (invalid === null) return !reports.stopped();
-        reports.report(Finding.access("LOAN02", site, syntax.span(invalid)));
+        const self = need !== "Value" && need !== "Cleanup" && need.index() === invalid.index();
+        reports.report(Finding.access(self ? "ORIGIN02" : "LOAN02", site, syntax.span(invalid)));
         return false;
     }
 
     invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>,
-        cleanupOnly: boolean = false): NodeId | null {
+        need: Need = "Value"): NodeId | null {
+        const destination = need === "Value" || need === "Cleanup" ? null : need.index();
+        if (root.index() === destination) return root;
+        const cleanupOnly = need === "Cleanup";
         const loan = this.lookup(root)?.binding;
         if (loan === undefined || loan === null || (cleanupOnly && !loan.cleanup)) return null;
         const pending = new List<Demand>();
@@ -310,6 +318,7 @@ export class Loans {
                 if (!writes.holds(next.local, index) || !projects(source.path, demand.part)) continue;
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
+                if (source.place.root.index() === destination) return source.place.root;
                 const parent = this.lookup(source.place.root)?.binding;
                 if (parent !== null && parent !== undefined) pending.append(new Demand(parent, source.place));
             }
@@ -317,12 +326,13 @@ export class Loans {
         return null;
     }
 
-    touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Permission | "Store", site: Span, reports: mut<Reports>): boolean {
-        const family = this.lookup(place.root);
-        if (family === null) return true;
+    touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Permission | "Store", site: Span, reports: mut<Reports>,
+        need: Need = "Value"): boolean {
         // A store displaces children here. The write checks whether the
         // location or its cleanup actually needs the previous backing.
-        if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place)) return false;
+        if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place, need)) return false;
+        const family = this.lookup(place.root);
+        if (family === null) return true;
         if (!reports.admitWork("access", family.children.count(), site)) return false;
         for (let index: uint32 = 0; index < family.children.count(); index += 1) {
             const child = family.children.at(index);

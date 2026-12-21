@@ -212,7 +212,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!initializing) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports);
             if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
-                owned && !profile.usesLoans)) return false;
+                owned && !profile.usesLoans ? "Cleanup" : "Value")) return false;
         }
     }
     if (!carries) return true;
@@ -231,7 +231,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")
             && headers.types().kind(target.storage) === "Callable";
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
-        return loans.acquire(syntax, writes, incoming, syntax.span(value), reports)
+        return loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
             && loans.install(writes, place, incoming, syntax.span(node), reports);
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Replacement");

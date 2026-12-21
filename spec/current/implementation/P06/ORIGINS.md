@@ -189,6 +189,11 @@ invalidate overlapping derived grants even when overwriting the whole
 slot. Require the previous supports for a write through a loan, an update
 that reads the value, or teardown that can observe the old backing.
 Discarding the previous trivial loan needs no such access.
+At acquisition for installation, reject a loan of the destination owner
+itself (ORIGIN02). Follow active parent grants, including a borrow of
+a sibling inside the same relocatable value. Forwarding a loan already
+carried by an owner is distinct from borrowing its storage. Ordinary
+simultaneous accesses to disjoint fields remain legal.
 An absent alternative on one branch does not invalidate the
 other branch. A conflict on a path that actually carries that support
 does invalidate it. A later transfer sees the reaching sources rather
