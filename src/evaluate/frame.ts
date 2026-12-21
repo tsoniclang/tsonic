@@ -8,11 +8,11 @@ import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { FloatCodec } from "../platform/ieee.js";
+import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
-import type { NumericBits } from "../types/numbers.js";
+import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Callable, ConstantNumber, ConstantText, LanguageError, type Location, type RuntimeValue } from "../types/value.js";
 
 export type Fact = RuntimeValue | "Dynamic" | "Fault";

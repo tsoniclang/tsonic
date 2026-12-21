@@ -2,9 +2,8 @@ import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { Wide } from "../platform/wide.js";
 import { numeric, type Types } from "../types/formation.js";
-import { NumericBits } from "../types/numbers.js";
+import { NumericBits } from "../platform/bits.js";
 import { Aggregate, ConstantFin, ConstantNumber, type DefaultValue } from "../types/value.js";
 
 export function createArray(types: Types, type: TypeId, implicit: boolean, site: ChargeSite,
@@ -17,7 +16,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
         if (!reports.admitEvaluationBytes(site, 16)) return null;
         const kind = types.kind(types.argument(type, 0));
         const domain = numeric(kind);
-        fill = domain !== null ? new ConstantNumber(domain, new NumericBits(Wide.of(0)))
+        fill = domain !== null ? new ConstantNumber(domain, new NumericBits(0, 0))
             : kind === "Boolean" ? false : "Absence";
     }
     return new Aggregate(type, count, fill, null);

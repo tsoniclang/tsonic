@@ -1,6 +1,6 @@
 import type { OriginShape, ResultAccess } from "../types/origins.js";
 import type { ExternalContract } from "../model/external.js";
-import type { NumericBits } from "../types/numbers.js";
+import type { NumericBits } from "../platform/bits.js";
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody } from "../check/contexts.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";

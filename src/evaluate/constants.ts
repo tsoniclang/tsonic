@@ -7,7 +7,7 @@ import type { NodeId } from "../model/ids.js";
 import { ChargeSite } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { FloatCodec } from "../platform/ieee.js";
+import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -45,7 +45,7 @@ export class ScalarFacts {
     private layouts: Layouts | null = null;
     private index = new PairIndex();
     private values = new List<Fact>();
-    private codec = new FloatCodec();
+    private codec: FloatCodec;
     private readonly initializers: boolean;
     private readonly suspended = new List<List<Step>>();
 
@@ -53,6 +53,7 @@ export class ScalarFacts {
 
     constructor(phase: "Initializers" | "Body", owner: Instance | null = null) {
         this.owner = owner;
+        this.codec = createFloatCodec();
         this.initializers = phase === "Initializers";
     }
 

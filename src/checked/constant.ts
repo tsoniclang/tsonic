@@ -1,6 +1,6 @@
 import type { NumericKind } from "../model/core.js";
 import { isUint32, type uint32 } from "../platform/core.js";
-import type { NumericBits } from "../types/numbers.js";
+import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type ConstantValue, isConstant } from "../types/value.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";

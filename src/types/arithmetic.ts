@@ -1,10 +1,11 @@
 import { floating, type NumericKind } from "../model/core.js";
 import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/operators.js";
-import type { float64, mut } from "../platform/core.js";
-import type { FloatCodec } from "../platform/ieee.js";
+import type { NumericBits } from "../platform/bits.js";
+import { Error, type float64, type mut } from "../platform/core.js";
+import { type FloatCodec, packFloat, unpackFloat } from "../platform/ieee.js";
 import { Wide } from "../platform/wide.js";
 import { Literal } from "./literals.js";
-import { encodeLiteral, NumericBits, signedInteger, widthOf } from "./numbers.js";
+import { encodeLiteral, reducedBits, signedInteger, widthOf } from "./numbers.js";
 
 const zero = Wide.of(0);
 const one = Wide.of(1);
@@ -18,15 +19,15 @@ function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits 
     const width = widthOf(domain);
     const raw = value.unsigned(width);
     if (checked && value.compare(signedInteger(domain) ? raw.signed(width) : raw) !== 0) return "Overflow";
-    return new NumericBits(raw);
+    return reducedBits(raw);
 }
 
 export function convert(bits: NumericBits, source: NumericKind, destination: NumericKind,
     mode: ArithmeticPolicy, codec: mut<FloatCodec>): NumericBits | NumericFault {
     if (source === destination) return bits;
     if (floating(source)) {
-        const value = codec.unpack(bits.high, bits.low, source === "Float32");
-        if (floating(destination)) return new NumericBits(codec.pack(value, destination === "Float32"));
+        const value = unpackFloat(codec, bits, source === "Float32");
+        if (floating(destination)) return packFloat(codec, value, destination === "Float32");
         const truncated = Wide.truncate(value);
         if (truncated === null) return "ConversionRange";
         const encoded = store(truncated, destination, true);
@@ -44,7 +45,7 @@ export function convert(bits: NumericBits, source: NumericKind, destination: Num
 export function equalNumbers(left: NumericBits, right: NumericBits, domain: NumericKind, codec: mut<FloatCodec>): boolean {
     if (!floating(domain)) return left.high === right.high && left.low === right.low;
     const single = domain === "Float32";
-    return codec.unpack(left.high, left.low, single) === codec.unpack(right.high, right.low, single);
+    return unpackFloat(codec, left, single) === unpackFloat(codec, right, single);
 }
 
 function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 | boolean {
@@ -96,11 +97,11 @@ export function calculate(operator: NumericOperator, domain: NumericKind, mode: 
     second: NumericBits | null, codec: mut<FloatCodec>): NumericBits | boolean | NumericFault {
     if (floating(domain)) {
         const single = domain === "Float32";
-        const left = codec.unpack(first.high, first.low, single);
-        const right = second === null ? 0 : codec.unpack(second.high, second.low, single);
+        const left = unpackFloat(codec, first, single);
+        const right: float64 = second === null ? 0 : unpackFloat(codec, second, single);
         const result = floatOperation(operator, left, right);
         if (result === true || result === false) return result;
-        return new NumericBits(codec.pack(result, single));
+        return packFloat(codec, result, single);
     }
     const result = integerOperation(operator, domain, first, second);
     if (result === true || result === false || result === "Overflow" || result === "ZeroDivisor"

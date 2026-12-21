@@ -166,6 +166,7 @@ compiler operations.
 | `model/source.ts` | Portable forward cursor, bytes consumed, UTF-16 line starts and diagnostic lookup | One mutable cursor, one growable row vector. A lookup carries a branch and a single unsigned payload, never a pointer into the vector. |
 | `platform/core.ts` | Seed spellings for signed and unsigned 32-bit scalars, binary64 and exclusive receiver access; check external widths | Fixed-width scalar equivalents and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
 | `platform/wide.ts` | Exact integer arithmetic, signed and unsigned bit extraction | Bounded multiword operations. Only the scalar owner decides source width, checked overflow and rounding. |
+| `platform/bits.ts` | Portable immutable numeric encoding | Two unsigned words, high first. Place narrower payloads in the low word. |
 | `platform/ieee.ts` | Bit-preserving float reads and writes with an explicit precision | Reinterpret the selected format and pack at its own precision. No decimal parsing or shared mutable state. |
 | `platform/utf8.ts` | Host byte admission and strict decoding | Decode the supplied view once, preserving an initial BOM. |
 | `platform/text.ts` | Immutable portable SourceText, scalar and slice boundaries | Share the admitted text by value along with its byte and UTF-16 lengths. |
@@ -198,6 +199,16 @@ uint32. The invalid-range operation never returns normally. It reports
 a range failure with the supplied message, preserving the seed's
 RangeError for an out-of-domain ordinal. Keep range arithmetic and the
 decision to reject an ordinal in the portable owners.
+
+Pass `floatBinding(packageInstance)` for IEEE reinterpretation. Compile
+`platform/bits.ts` as ordinary source in the same instance. The binding
+creates one privately constructed scratch owner for the evaluator. Both
+operations have exclusive access for the call and retain nothing. Unpack
+interprets the low word alone as binary32 or both words as binary64.
+Pack rounds to the requested width and returns those words directly,
+with high zero for binary32. Preserve signed zero and infinities. NaN
+remains NaN. Scratch bytes are never observable. Only the portable scalar
+owner selects an operation, precision, literal rounding or fault.
 
 Pass `wordBinding(packageInstance)` for the host storage used by
 `platform/uint32-vector.ts`. The provider owns the representation of

@@ -12,7 +12,7 @@ import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOpe
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
 import { invalidRange, type mut, type uint32 } from "../platform/core.js";
-import type { NumericBits } from "../types/numbers.js";
+import type { NumericBits } from "../platform/bits.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";

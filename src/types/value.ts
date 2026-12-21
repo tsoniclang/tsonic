@@ -6,7 +6,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import type { NumericBits } from "./numbers.js";
+import type { NumericBits } from "../platform/bits.js";
 
 export class ConstantText {
     readonly kind: "Text" = "Text";

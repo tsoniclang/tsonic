@@ -39,6 +39,19 @@ export function coreBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/core.ts", "platform-core-1");
 }
 
+export function floatBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { float64, mut } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'import type { NumericBits } from "./bits.js";\n'
+        + 'export @reference class FloatCodec { private constructor() {} }\n');
+    library.operation("export declare function createFloatCodec(): FloatCodec;", [], "MayFail");
+    library.operation("export declare function packFloat(codec: mut<FloatCodec>, value: float64, single: boolean): NumericBits;",
+        [write, read, read], "Never");
+    library.operation("export declare function unpackFloat(codec: mut<FloatCodec>, bits: NumericBits, single: boolean): float64;",
+        [write, read, read], "Never");
+    return library.input(packageInstance, "platform/ieee.ts", "platform-ieee-1");
+}
+
 export function wordBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32, mut } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'

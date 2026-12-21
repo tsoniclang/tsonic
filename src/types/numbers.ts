@@ -1,3 +1,4 @@
+import { NumericBits } from "../platform/bits.js";
 import type { NumericKind } from "../model/core.js";
 import type { uint32 } from "../platform/core.js";
 import { Wide } from "../platform/wide.js";
@@ -5,15 +6,8 @@ import type { Literal } from "./literals.js";
 
 const one = Wide.of(1);
 
-export class NumericBits {
-    readonly kind: "Number" = "Number";
-    readonly high: uint32;
-    readonly low: uint32;
-
-    constructor(magnitude: Wide) {
-        this.high = magnitude.high();
-        this.low = magnitude.low();
-    }
+export function reducedBits(value: Wide): NumericBits {
+    return new NumericBits(value.high(), value.low());
 }
 
 export function widthOf(domain: NumericKind): uint32 {
@@ -59,14 +53,14 @@ function floatBits(value: Literal, negative: boolean, width: uint32): NumericBit
     const bias: uint32 = width === 32 ? 127 : 1023;
     const sign = negative ? one.shift(width - 1) : Wide.of(0);
     const numeratorBits = value.numerator.bits();
-    if (numeratorBits === 0) return new NumericBits(sign);
+    if (numeratorBits === 0) return reducedBits(sign);
     const exponent = biasedExponent(value, numeratorBits, bias);
     if (exponent > 2 * bias) return null;
     const significand = roundEven(value, exponent, fraction + bias);
     const offset = Wide.of(exponent - 1).shift(fraction);
     const bits = offset.add(significand);
     if (bits.compare(Wide.of(2 * bias + 1).shift(fraction)) >= 0) return null;
-    return new NumericBits(sign.add(bits));
+    return reducedBits(sign.add(bits));
 }
 
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericKind): NumericBits | null {
@@ -78,7 +72,7 @@ export function encodeLiteral(value: Literal, negative: boolean, domain: Numeric
     const limit = one.shift(signed ? width - 1 : width);
     if (negative && magnitude.bits() !== 0) {
         if (!signed || magnitude.compare(limit) > 0) return null;
-        return new NumericBits(one.shift(width).subtract(magnitude));
+        return reducedBits(one.shift(width).subtract(magnitude));
     }
-    return magnitude.compare(limit) < 0 ? new NumericBits(magnitude) : null;
+    return magnitude.compare(limit) < 0 ? reducedBits(magnitude) : null;
 }
