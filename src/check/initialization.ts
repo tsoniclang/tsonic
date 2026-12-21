@@ -1,3 +1,4 @@
+import type { Invocation } from "./invocation.js";
 import { NodeList } from "../model/id-lists.js";
 import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Guards } from "./guards.js";
@@ -10,7 +11,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -216,10 +217,10 @@ export class Initialization {
     private fields: uint32;
     private end: uint32;
 
-    private readonly creator: Initialization | null;
+    private creators: List<Invocation> | null;
     private readonly arrow: NodeId | null;
 
-    constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null, creator: Initialization | null) {
+    constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null) {
         this.holes = new Holes();
         this.loans = null;
         this.locks = null;
@@ -244,7 +245,7 @@ export class Initialization {
         this.fields = 0;
         this.end = 0;
         this.arrow = arrow;
-        this.creator = creator;
+        this.creators = null;
         this.owner = owner;
         if (owner === null) return;
         this.end = owner.index() + 1;
@@ -380,11 +381,24 @@ export class Initialization {
         return slot === null || rowAt(this.cells, slot).state === "Ready";
     }
 
-    loanScope(root: NodeId, site: Span, reports: mut<Reports>): Initialization | null {
-        // A nested literal sees the environments in force at formation.
-        // Its own local replacements have a separate journal.
-        for (let scope: Initialization | null = this; scope !== null; scope = scope.creator) {
+    takeCreators(this: mut<Initialization>): List<Invocation> | null {
+        const creators = this.creators;
+        this.creators = null;
+        return creators;
+    }
+
+    restoreCreators(this: mut<Initialization>, creators: List<Invocation>): void {
+        if (this.creators !== null) throw new Error("Invocation already has a creator stack");
+        this.creators = creators;
+    }
+
+    loanScope(root: NodeId, site: Span, reports: mut<Reports>): borrow<Initialization> | null {
+        if (!reports.admitWork("access", 1, site)) return null;
+        if (this.loans !== null && this.loans.carries(root)) return this;
+        if (this.creators === null || !this.captured(root)) return null;
+        for (let depth = rowCount(this.creators); depth > 0; depth -= 1) {
             if (!reports.admitWork("access", 1, site)) return null;
+            const scope = rowAt(this.creators, depth - 1).locals.writes;
             if (scope.loans !== null && scope.loans.carries(root)) return scope;
             if (!scope.captured(root)) break;
         }
@@ -447,7 +461,7 @@ export class Initialization {
 
     preview(syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
         if (!reports.admitWork("candidate", rowCount(this.refined), site)) return null;
-        const flow = new Initialization(null, syntax, this.arrow, null);
+        const flow = new Initialization(null, syntax, this.arrow);
         flow.reachable = this.reachable;
         flow.paths = this.paths;
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {

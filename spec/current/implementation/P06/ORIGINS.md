@@ -314,6 +314,15 @@ escape. A moving arrow consumes eligible owners in first-use order and
 retains carried origins. No transfer from a borrowed referent, inferred
 copy due to escape, or lost exclusive invocation requirement.
 
+While checking nested arrows, the current flow owns a single stack of
+paused invocations. Transfer the stack out of the current flow before
+pushing it, and give the stack back to the parent after removing that
+parent. A paused flow never retains its stack. Inspect the current
+journal first, then each enclosing journal from nearest to farthest
+only while the root is captured. Stop at the first carrying journal
+or the defining invocation. Admit one access step per inspected
+journal. A preview or detached trial starts with no enclosing stack.
+
 A stored callback needs exclusive invocation if any reaching environment
 writes. Replacing the callback retires that requirement along with its
 previous supports. An exclusive callback parameter can supply a writer.

@@ -62,7 +62,7 @@ export class LocalFlow {
     handler: Handler | null;
     resources: Resources | null;
     readonly arrow: ArrowBody | null;
-    readonly writes: Initialization;
+    writes: Initialization;
     private facts: ScalarFacts | null;
 
     constructor(writes: Initialization, arrow: ArrowBody | null) {

@@ -37,7 +37,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             continue;
         }
         if (kind === "Class" && bindings.initializer(id) === null) {
-            new Initialization(id, syntax, null, null).complete(syntax, bindings, bindings.nameNode(id), reports);
+            new Initialization(id, syntax, null).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
         const scheduled = headers.resolved(id) || headers.inputs.pending(id) !== null;

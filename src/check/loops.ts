@@ -59,13 +59,12 @@ export class Repetition {
     start(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
         control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, cursor: mut<Statement>, ranges: mut<CheckedScopes>,
         reports: mut<Reports>): boolean {
-        const writes = locals.writes;
         const node = this.node;
         const site = syntax.span(node);
         if (this.before) {
             const initial = syntax.loopInitializer(node);
             if (initial !== null) {
-                if (cursor.suspended === null) writes.enter(control.live());
+                if (cursor.suspended === null) locals.writes.enter(control.live());
                 const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports,
                     null);
                 if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
@@ -79,10 +78,10 @@ export class Repetition {
             this.valid = this.initialValid;
             if (this.initialStop !== null && control.live()) ranges.record(this.exits, new Completion("NoReturn", this.initialStop,
                 null));
-            const iteration = writes.beginIteration(syntax.loopBody(node), site, reports);
+            const iteration = locals.writes.beginIteration(syntax.loopBody(node), site, reports);
             if (iteration === null) return false;
             this.round = new Round(iteration, builder, headers, reports, ranges, locals);
-            writes.enter(reached);
+            locals.writes.enter(reached);
         }
         const iteration = this.round.iteration;
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports, null);
@@ -94,12 +93,12 @@ export class Repetition {
         control.open(syntax, this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
         const types = headers.types();
         if (control.skips()) {
-            const mark = writes.mark();
-            if (!applyEdge(writes, types, branch === null ? null : branch.refinement, false, site, reports)
-                || !writes.arrive(iteration, iteration.exits, types, site, reports)
-                || !writes.rewind(mark, site, reports)) return false;
+            const mark = locals.writes.mark();
+            if (!applyEdge(locals.writes, types, branch === null ? null : branch.refinement, false, site, reports)
+                || !locals.writes.arrive(iteration, iteration.exits, types, site, reports)
+                || !locals.writes.rewind(mark, site, reports)) return false;
         }
-        return applyEdge(writes, types, branch === null ? null : branch.refinement, true, site, reports);
+        return applyEdge(locals.writes, types, branch === null ? null : branch.refinement, true, site, reports);
     }
 
     transfer(this: mut<Repetition>, syntax: Syntax, headers: Headers, locals: LocalFlow, jump: Completion,
@@ -115,18 +114,17 @@ export class Repetition {
         reports: mut<Reports>): "Repeat" | "Done" | null {
         const round = this.round;
         if (round === null) throw new Error("Missing iteration");
-        const writes = locals.writes;
         const loop = round.iteration;
         const site = syntax.span(this.node);
         const types = headers.types();
         if (cursor.suspended === null) {
-            if (control.live() && !writes.arrive(loop, loop.steps, types, site, reports)) return null;
-            if (!writes.rewind(loop.mark, site, reports) || !writes.resume(loop.steps, types, site, reports)) return null;
+            if (control.live() && !locals.writes.arrive(loop, loop.steps, types, site, reports)) return null;
+            if (!locals.writes.rewind(loop.mark, site, reports) || !locals.writes.resume(loop.steps, types, site, reports)) return null;
         }
         let backLive = control.stepLive();
         const step = syntax.loopStep(this.node);
         if (step !== null) {
-            if (cursor.suspended === null) writes.enter(backLive);
+            if (cursor.suspended === null) locals.writes.enter(backLive);
             const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports, null);
             if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
@@ -136,18 +134,17 @@ export class Repetition {
             }
         }
         const back = new Incoming();
-        if (backLive && !writes.arrive(loop, back, types, site, reports)) return null;
-        if (!writes.rewind(loop.mark, site, reports)) return null;
-        const status = writes.feedback(loop, back, types, site, reports);
+        if (backLive && !locals.writes.arrive(loop, back, types, site, reports)) return null;
+        if (!locals.writes.rewind(loop.mark, site, reports)) return null;
+        const status = locals.writes.feedback(loop, back, types, site, reports);
         if (status === null || !reports.settleFlow(round.diagnostics, status === "Ready")) return null;
         if (status === "Cycle") {
             this.valid = false;
-            const choices = writes.choices();
+            const choices = locals.writes.choices();
             if (choices === null || !choices.diagnose(reports)) return null;
         }
-        if (status === "Ready" && !writes.resume(loop.exits, types, site, reports)) return null;
-        if (!writes.endIteration(loop, status === "Repeat", site, reports)) return null;
-        this.round = null;
+        if (status === "Ready" && !locals.writes.resume(loop.exits, types, site, reports)) return null;
+        if (!locals.writes.endIteration(loop, status === "Repeat", site, reports)) return null;
         if (status === "Repeat") {
             const end = syntax.subtreeEnd(this.node);
             if (!reports.admitWork("flow", end - this.node.index(), site)) return null;
@@ -158,9 +155,11 @@ export class Repetition {
             const handler = intercept(locals.handler, null);
             if (handler !== null) handler.rewind(round.transfers);
             ranges.restart(this.exits, round.streams);
+            this.round = null;
             control.close(true);
             return "Repeat";
         }
+        this.round = null;
         if (!reports.admitWork("flow", ranges.terminalCount(this.exits), site)) return null;
         const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? ranges.openStream() : null;
         for (let index: uint32 = 0; index < ranges.terminalCount(this.exits); index += 1) {
@@ -170,13 +169,13 @@ export class Repetition {
             if (edge.kind !== "Break") ranges.record(this.previous, edge);
         }
         if (scope !== null) {
-            if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, writes,
+            if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, locals.writes,
                 this.node, this.node, reports, null, null)) this.valid = false;
             ranges.store(bindings.scopeOf(this.node), this.node, 0, scope, control.skips(),
                 locals.resources === null ? null : locals.resources.leave(this.node));
         }
         control.close(false);
-        if (scope !== null && control.live() && !writes.leaveScope(syntax, this.node, reports)) {
+        if (scope !== null && control.live() && !locals.writes.leaveScope(syntax, this.node, reports)) {
             if (reports.stopped()) return null;
             this.valid = false;
         }
