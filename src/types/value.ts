@@ -4,11 +4,11 @@ import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";
 
-export class ConstantText {
+export class ConstantText implements ImplicitlyCopyable {
     readonly kind: "Text";
     readonly value: string;
     constructor(value: string) {
@@ -29,7 +29,7 @@ export class ConstantNumber implements ImplicitlyCopyable {
     }
 }
 
-export class ConstantFin {
+export class ConstantFin implements ImplicitlyCopyable {
     readonly kind: "Fin";
     readonly type: TypeId;
     readonly index: uint32;
@@ -82,7 +82,7 @@ export class DefaultValue implements ImplicitlyCopyable {
         this.logical = logical;
     }
 
-    value(): RuntimeValue {
+    value(): ScalarConstant {
         if (this.number !== null) return this.number;
         return this.logical ? false : "Absence";
     }
@@ -136,8 +136,10 @@ export function takeStored(slot: owned<Stored>): RuntimeValue | null {
     return slot;
 }
 
+type AggregateKind = "FixedArray" | "Nominal";
+
 export class Aggregate implements SlotOwner {
-    readonly kind: "FixedArray" | "Nominal";
+    readonly kind: AggregateKind;
     readonly type: TypeId;
     readonly count: uint32;
     readonly fields: Fields | null;
@@ -185,12 +187,32 @@ export class Aggregate implements SlotOwner {
         return releaseStored(exchangeRow<Stored>(this.values, position, null));
     }
 
-    private slot(position: uint32): Stored {
+    private storedPosition(position: uint32): uint32 | null {
         if (position >= this.count) invalidRange("Invalid slot");
-        if (this.fill === null) return rowAt(this.values, position);
-        if (this.changed === null) return this.fill.value();
-        const slot = this.changed.lookup(position, 0);
-        return slot === null ? this.fill.value() : rowAt(this.values, slot);
+        if (this.fill === null) return position;
+        return this.changed === null ? null : this.changed.lookup(position, 0);
+    }
+
+    private defaultElement(): ScalarConstant {
+        if (this.fill === null) throw new Error("Missing array default");
+        return this.fill.value();
+    }
+
+    private slot(position: uint32): Stored {
+        const slot = this.storedPosition(position);
+        return slot === null ? this.defaultElement() : rowAt(this.values, slot);
+    }
+
+    constantAt(position: owned<uint32>): ConstantProjection {
+        const slot = this.storedPosition(position);
+        if (slot === null) return this.defaultElement();
+        const value = rowAt(this.values, slot);
+        if (value === null) throw new Error("Missing published constant slot");
+        if (value === true || value === false || value === "Absence") return value;
+        if (value.kind === "Location" || value.kind === "Error" || value.kind === "Callable" || value.kind === "Interface") {
+            throw new Error("Missing published constant slot");
+        }
+        return projectConstant(value);
     }
 
     address(position: uint32): Location {
@@ -232,7 +254,26 @@ export class Aggregate implements SlotOwner {
 }
 
 export type FinResult = ConstantFin | "Absence";
-export type ConstantValue = ConstantNumber | ConstantText | boolean | FinResult | Aggregate;
+type ScalarConstant = ConstantNumber | ConstantText | boolean | FinResult;
+export type ConstantValue = ScalarConstant | Aggregate;
+
+class AggregateView implements ImplicitlyCopyable {
+    readonly kind: AggregateKind;
+    readonly subject: borrow<Aggregate>;
+
+    constructor(subject: Aggregate) {
+        this.kind = subject.kind;
+        this.subject = subject;
+    }
+}
+
+export type ConstantProjection = ScalarConstant | AggregateView;
+
+export function projectConstant(value: ConstantValue): ConstantProjection {
+    if (value === true || value === false || value === "Absence") return value;
+    if (value.kind === "Number" || value.kind === "Text" || value.kind === "Fin") return value;
+    return new AggregateView(value);
+}
 
 export class Callable {
     readonly kind: "Callable";

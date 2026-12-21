@@ -31,6 +31,13 @@ their respective values. An absence has no payload. A Fin has a bounded
 positions outside the value or unmaterialized open requests fail. No
 exposed slots, caller-selected type tags or evaluation handles.
 
+A reader copies a scalar payload or borrows a completed aggregate.
+Use the same bounds and sparse override lookup as evaluation. Return the
+shared scalar default when no override is stored. For an explicit slot,
+project its constant directly. Never follow a location into evaluation
+storage, copy the aggregate or retain a chain of parent readers. A
+missing explicit element or live evaluation object violates publication.
+
 * `Fin.from<4>(3)` has active type Fin<4> and index 3; input 4 or
   any input at extent zero yields absence. A failed factory is not a
   fault. Match alternatives by exact closed type, not by matching a kind

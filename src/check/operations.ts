@@ -196,7 +196,7 @@ export class Comptime {
 
     resolvedCount(): uint32 { return rowCount(this.values); }
 
-    ready(ordinal: uint32): ConstantValue | null {
+    ready(ordinal: owned<uint32>): borrow<ConstantValue | null> {
         const slot = this.contexts.lookup(ordinal, 0);
         return slot === null ? null : rowAt(this.values, slot);
     }

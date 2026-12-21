@@ -8,7 +8,7 @@ import type { CheckedBody } from "../check/contexts.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, TypeKind } from "../types/formation.js";
+import type { ArgumentAccess, TypeKind, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -152,6 +152,12 @@ export class CheckedDeclaration {
     resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#data.bindings.syntax(), this.#id).index()); }
 }
 
+function staticBits(types: Types, id: TypeId): NumericBits {
+    const value = types.staticValue(id);
+    if (value === true || value === false) throw new Error("Not a static integer");
+    return value.bits;
+}
+
 export class CheckedType {
     readonly #data: borrow<ProgramData>;
     readonly #id: TypeId;
@@ -212,14 +218,8 @@ export class CheckedType {
         return value;
     }
 
-    #staticBits(): NumericBits {
-        const value = this.#data.headers.types().staticValue(this.#id);
-        if (value === true || value === false) throw new Error("Not a static integer");
-        return value.bits;
-    }
-
-    staticLow(): uint32 { return this.#staticBits().low; }
-    staticHigh(): uint32 { return this.#staticBits().high; }
+    staticLow(): uint32 { return staticBits(this.#data.headers.types(), this.#id).low; }
+    staticHigh(): uint32 { return staticBits(this.#data.headers.types(), this.#id).high; }
 
     constructorArity(): uint32 { return this.#data.headers.types().constructorArity(this.#id); }
 
