@@ -1,3 +1,4 @@
+import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
@@ -9,6 +10,43 @@ import { isUint32, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type InvocationEndpoint = "SourceEndpoint" | "RequirementEndpoint" | "InterfaceEndpoint"
+    | "ExternalEndpoint" | "CallableValueEndpoint";
+
+export class CheckedInterfaceDelivery {
+    readonly #data: ProgramData;
+    readonly #supply: InterfaceSupply;
+    readonly #witness: Witness | null;
+
+    constructor(data: ProgramData, supply: InterfaceSupply, witness: Witness | null) {
+        this.#data = data;
+        this.#supply = supply;
+        this.#witness = witness;
+    }
+
+    sourceType(): TypeRef { return this.#data.refs.issue("type", (this.#witness ?? this.#supply).source.index()); }
+    interfaceType(): TypeRef { return this.#data.refs.issue("type", (this.#witness ?? this.#supply).destination.index()); }
+    claimHead(): NodeRef { return this.#data.refs.issue("node", (this.#witness ?? this.#supply).head.index()); }
+    access(): ReceiverAccess { return this.#supply.access; }
+    closed(): boolean { return this.#witness !== null; }
+
+    slotCount(): uint32 {
+        if (this.#witness === null) throw new Error("Open interface delivery");
+        return this.#witness.slots.count();
+    }
+
+    requirementAt(slot: uint32): DeclarationRef {
+        if (this.#witness === null) throw new Error("Open interface delivery");
+        return this.#data.refs.issue("declaration", this.#witness.slots.at(slot).requirement.index());
+    }
+
+    implementationAt(slot: uint32): EntryRef {
+        if (this.#witness === null) throw new Error("Open interface delivery");
+        const target = this.#witness.slots.at(slot).target;
+        return this.#data.refs.issue("entry", this.#data.bodies.targetEntry(target).index());
+    }
+}
 
 export class CheckedUse {
     readonly #role: UseKind;
@@ -268,6 +306,44 @@ export class CheckedUse {
     finallyReachable(): boolean { return this.#protection().finalizes; }
     resumesPendingExit(): boolean { return this.#protection().resumes; }
     continuesNormally(): boolean { return this.#protection().continues; }
+
+    interfaceDelivery(): CheckedInterfaceDelivery | null {
+        const interfaces = this.#data.bodies.interfaces();
+        const supply = interfaces.supply(this.#node);
+        if (supply === null) return null;
+        const witness = interfaces.witness(this.#owner.instance, this.#node);
+        if (witness === null && this.#owner.instance !== null) return null;
+        return new CheckedInterfaceDelivery(this.#data, supply, witness);
+    }
+
+    #interfaceReceiver(base: NodeId): TypeId | null {
+        const receiver = this.#data.bodies.actionAt(base);
+        if (receiver === null) throw new Error("Missing receiver");
+        const types = this.#data.headers.types();
+        const type = this.#owner.instance?.type(types, receiver.type) ?? receiver.type;
+        return types.kind(type) === "Interface" ? type : null;
+    }
+
+    interfaceType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "MethodCall") throw new Error("Not a method invocation");
+        const type = this.#interfaceReceiver(action.target.base);
+        if (type === null) throw new Error("Not an interface invocation");
+        return this.#data.refs.issue("type", type.index());
+    }
+
+    endpoint(): InvocationEndpoint {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "ExternalCall") return "ExternalEndpoint";
+        if (action?.kind === "ValueCall") return "CallableValueEndpoint";
+        if (action?.kind === "MethodCall") {
+            if (action.target.bound !== null && this.#owner.instance === null) return "RequirementEndpoint";
+            return this.#interfaceReceiver(action.target.base) === null ? "SourceEndpoint" : "InterfaceEndpoint";
+        }
+        if (action?.kind === "SourceCall" || action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate"
+            || (action?.kind === "Construct" && action.initializer !== null)) return "SourceEndpoint";
+        throw new Error("Not a callable invocation");
+    }
 
     requirementHead(): NodeRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
@@ -584,7 +660,7 @@ export class CheckedUse {
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Interface") throw new Error("An interface is not a value type");
+        if (this.#role === "Interface") return this.#type(this.#data.headers.declaredType(this.#owner.declaration));
         if (this.#role === "Requirement" || this.#role === "ExternalFunction" || this.#role === "Function" || this.#role === "FunctionTemplate"
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"

@@ -28,6 +28,35 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
         }
     }
+    const interfaces = bodies.interfaces();
+    const types = headers.types();
+    for (let position: uint32 = 0; position < interfaces.tableCount(); position += 1) {
+        const witness = interfaces.table(position);
+        const owner = witness.owner.index();
+        const claim = headers.conformance.contracts.atHead(witness.head);
+        const receiver = types.nominalOwner(witness.source);
+        if (!witness.ready || types.kind(witness.source) !== "Nominal" || types.kind(witness.destination) !== "Interface"
+            || types.open(witness.source) || types.open(witness.destination) || types.nominalOwner(witness.destination).index() !== owner
+            || claim.environment.owner.index() !== owner || types.nominalOwner(claim.receiver).index() !== receiver.index()) {
+            throw new Error("Invalid closed interface witness");
+        }
+        const end = owner + witness.slots.count() + 1;
+        if (end < syntax.definitionCount() && syntax.containingDeclaration(end) === owner) throw new Error("Incomplete witness");
+        for (let index = owner + 1; index < end; index += 1) {
+            const slot = witness.slots.at(index - owner - 1);
+            const target = slot.target;
+            const entry = bodies.entry(bodies.targetEntry(target));
+            if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
+                || headers.implementation(claim.head, slot.requirement) !== target.declaration.index()
+                || bindings.parent(target.declaration)?.index() !== receiver.index()
+                || entry.declaration().index() !== target.declaration.index()
+                || entry.callableType().index() !== slot.signature.index()
+                || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
+                || (target.instance !== null && target.instance.receiver?.index() !== witness.source.index())) {
+                throw new Error("Crossed interface implementation");
+            }
+        }
+    }
     let scopes: uint32 = 0;
     let entries: uint32 = 0;
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {

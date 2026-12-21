@@ -86,7 +86,7 @@ export class Storage {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
             }
-            instance = types.nominal(owner, argumentsList);
+            instance = types.nominal(owner, argumentsList, "Nominal");
         }
         const next = this.schemas.count();
         const prior = this.known.insert(owner.index(), instance.index(), next);

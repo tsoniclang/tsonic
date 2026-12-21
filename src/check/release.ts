@@ -111,8 +111,9 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
         } else if (kind === "Guard") {
             if (!detached) result.borrows = true;
         } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
-            || kind === "Sequence" || kind === "Callable" || kind === "Error") {
-            if (!detached && kind === "Callable") result.possible = true;
+            || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
+            if (!detached && (kind === "Callable" || kind === "Interface")) result.possible = true;
+            if (!detached && kind === "Interface") result.usesLoans = true;
             if (result.duty === "Trivial") result.duty = "Release";
             if (drops !== null && (kind === "Shared" || kind === "Mutex")) persistent.append(types.argument(type, 0));
         }
@@ -162,7 +163,7 @@ export class Releases {
         storage: TypeId, site: NodeId, reports: mut<Reports>): StorageProfile | null {
         const kind = headers.types().kind(storage);
         if (kind !== "Nominal" && kind !== "Union" && kind !== "FixedArray" && kind !== "Variable"
-            && kind !== "Application" && kind !== "Callable" && kind !== "Shared" && kind !== "Weak"
+            && kind !== "Application" && kind !== "Interface" && kind !== "Callable" && kind !== "Shared" && kind !== "Weak"
             && kind !== "Mutex" && kind !== "Task" && kind !== "Sequence" && kind !== "Error" && kind !== "Guard") return this.scalar;
         const prior = this.positions.lookup(storage.index(), 0);
         if (prior !== null) return this.profiles.at(prior);

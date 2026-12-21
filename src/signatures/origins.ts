@@ -95,7 +95,7 @@ class OriginMaps {
 function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     reports: mut<Reports>): boolean {
     const kind = types.kind(input);
-    if (kind === "Callable" || kind === "Application" || kind === "Variable") return true;
+    if (kind === "Callable" || kind === "Interface" || kind === "Application" || kind === "Variable") return true;
     if (kind !== "Nominal" && kind !== "FixedArray" && kind !== "Union") return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
@@ -163,7 +163,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(result);
     if (access === "Value" && !constructing && form !== "Callable" && form !== "Union" && form !== "Variable"
-        && form !== "Application" && form !== "Nominal" && form !== "FixedArray") {
+        && form !== "Application" && form !== "Interface" && form !== "Nominal" && form !== "FixedArray") {
         return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
     }
     const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, reports);

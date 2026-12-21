@@ -64,7 +64,7 @@ function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuild
         }
         const actual = builder.action(operand);
         if (actual === null) return false;
-        if (!accepts(types, required, actual.type, reports, syntax.span(operand))) {
+        if (!builder.fit(syntax, operand, required, actual.type, "Owned", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
                 syntax.span(syntax.child(node, 0)), types.kind(required), types.kind(actual.type)));
             return false;

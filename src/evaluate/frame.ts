@@ -118,6 +118,7 @@ export class Frame {
     cell: Location | null = null;
     captured: Location | null = null;
     callable: Callable | null = null;
+    witness: uint32 | null = null;
     demand: Demand = "Value";
     running = false;
     next: uint32;
@@ -175,7 +176,7 @@ export class Frame {
 
     record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
-            || (value.kind !== "Callable" && !aggregate(value))) return true;
+            || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return true;
         if (builder.releaseAt(this.node, this.instance)?.role !== "Temporary") return true;
         if (this.region === null && this.demand === "Owned") return true;
         if (!reports.admitEvaluationBytes(this.site, 32)) return false;
@@ -264,8 +265,13 @@ export class Frame {
                 this.callable = value;
             }
             else if (this.action.kind === "MethodCall" && this.next === 1) {
-                if (value === null || !aggregate(value)) throw new Error("Missing instance receiver");
-                this.invocation.installReceiver(this.borrowing !== null && cell !== null ? cell : value);
+                if (value !== null && value !== true && value !== false && value !== "Absence" && value.kind === "Interface") {
+                    this.witness = value.witness;
+                    this.invocation.installReceiver(value.payload);
+                } else {
+                    if (value === null || !aggregate(value)) throw new Error("Missing instance receiver");
+                    this.invocation.installReceiver(this.borrowing !== null && cell !== null ? cell : value);
+                }
             } else {
                 if (value === null || (this.borrowing === "Mut" && cell === null)) throw new Error("Missing selected argument");
                 this.invocation.argument(this.borrowing !== null && cell !== null ? cell : value);

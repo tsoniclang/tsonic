@@ -14,7 +14,6 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { accepts } from "../types/relations.js";
 import { checkAccess, needsAccessCheck } from "./access.js";
 import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
@@ -282,7 +281,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 && target.kind !== "FieldPlace" && target.kind !== "IndexPlace") {
                 const right = syntax.child(node, 1);
                 const value = builder.action(right);
-                if (value === null || !accepts(headers.types(), target.type, value.type, reports, syntax.span(right))) return null;
+                if (value === null || !builder.fit(syntax, right, target.type, value.type, null, reports)) return null;
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }

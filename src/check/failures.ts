@@ -46,7 +46,10 @@ export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: No
         case "Construct": return action.initializer === null ? null : syntax.definition(action.initializer.declaration.index());
         case "OperatorCall":
         case "OperatorUpdate": return syntax.definition(action.declaration.index());
-        case "MethodCall": return action.target.bound === null ? syntax.definition(action.target.declaration.index()) : "Dynamic";
+        case "MethodCall": {
+            const target = syntax.definition(action.target.declaration.index());
+            return syntax.kind(target) === "Requirement" ? "Dynamic" : target;
+        }
         case "ExternalCall":
         case "SourceCall": return syntax.definition(action.target.declaration.index());
         case "ValueCall": return callableSource(syntax, builder, syntax.child(call, 0), reports);

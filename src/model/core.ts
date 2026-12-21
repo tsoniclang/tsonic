@@ -52,7 +52,7 @@ export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt
 export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
 
 export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
-export type NonVoidKind = AtomKind | LibraryKind | "Callable" | "Union" | "Variable" | "Nominal"
+export type NonVoidKind = AtomKind | LibraryKind | "Callable" | "Union" | "Variable" | "Nominal" | "Interface"
     | "StaticValue" | "Self" | "TypeConstructor" | "Application" | "Wildcard";
 
 export function floating(kind: NumericKind): boolean {

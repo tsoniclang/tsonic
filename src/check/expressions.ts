@@ -11,10 +11,11 @@ import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
-import { accepts, supportsCopy, join } from "../types/relations.js";
+import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
 import { absentEdges, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, type Candidates, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, type Methods } from "./selection.js";
+import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
@@ -343,7 +344,21 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
     return new EvaluationAction(operation, types.primitive("Boolean"));
 }
 
-function coalesce(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit,
+function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId,
+    first: NodeId, left: TypeId, second: NodeId, right: TypeId, expected: TypeId | null, reports: mut<Reports>): TypeId | null {
+    const site = syntax.span(node);
+    if (accepts(types, left, right, reports, site)) return left;
+    if (reports.stopped()) return null;
+    if (accepts(types, right, left, reports, site)) return right;
+    if (reports.stopped()) return null;
+    if (expected !== null && (types.kind(expected) === "Interface" || types.kind(expected) === "Union")
+        && builder.fit(syntax, first, expected, left, null, reports)
+        && builder.fit(syntax, second, expected, right, null, reports)) return expected;
+    if (reports.stopped() || builder.preparation.pending()) return null;
+    return joinAbsence(types, left, right, reports, site);
+}
+
+function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
     reports: mut<Reports>): Coalesce | null {
     const node = visit.node;
     const first = syntax.child(node, 0);
@@ -358,7 +373,7 @@ function coalesce(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit
         return null;
     }
     const present = visit.present ?? left.type;
-    const result = kind === "Never" ? left.type : join(types, present, right.type, visit.expected, reports, syntax.span(node));
+    const result = kind === "Never" ? left.type : joinChoice(syntax, builder, types, node, first, present, second, right.type, visit.expected, reports);
     if (result === null) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
             types.kind(present), other));
@@ -367,7 +382,7 @@ function coalesce(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit
     return new Coalesce(result, present, visit.delivery());
 }
 
-function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit,
+function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
     reports: mut<Reports>): Action | null {
     const node = visit.node;
     const expected = visit.expected;
@@ -378,7 +393,7 @@ function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, vi
     const left = builder.action(first);
     const right = builder.action(second);
     if (left === null || right === null) return null;
-    const type = join(types, left.type, right.type, expected, reports, syntax.span(node));
+    const type = joinChoice(syntax, builder, types, node, first, left.type, second, right.type, expected, reports);
     if (type === null) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
@@ -389,14 +404,14 @@ function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, vi
     return valid ? new Conditional(type, visit.delivery()) : null;
 }
 
-export function checkResult(syntax: Syntax, builder: BodyBuilder, types: Types, annotation: NodeId, node: NodeId,
-    expected: TypeId, reports: mut<Reports>): boolean {
+export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, annotation: NodeId, node: NodeId,
+    expected: TypeId, reports: mut<Reports>, access: ResultAccess = "Value"): boolean {
     const statement = syntax.kind(node) === "Return" || syntax.kind(node) === "Yield";
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
     const actual = bare ? types.primitive("Void") : builder.action(value)?.type ?? null;
     if (actual === null) return false;
-    if (!accepts(types, expected, actual, reports, syntax.span(value))) {
+    if (!builder.fit(syntax, value, expected, actual, access, reports)) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY02", syntax.span(value), syntax.span(annotation),
                 types.kind(expected), types.kind(actual)));
@@ -452,7 +467,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 const right = syntax.child(node, 1);
                 const source = builder.action(right);
                 if (source === null) return null;
-                if (!accepts(types, place.type, source.type, reports, syntax.span(right))) {
+                if (!builder.fit(syntax, right, place.type, source.type, "Owned", reports)) {
                     const formal = syntax.parameter(bindings.definition(owner), place.parameter);
                     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
                         syntax.span(formal), types.kind(place.type), types.kind(source.type)));
@@ -527,7 +542,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const destination = arrow?.result ?? headers.bodyResult(owner);
             const annotation = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
                 : syntax.kind(bindings.definition(owner)) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
-            return checkResult(syntax, builder, types, annotation, node, destination, reports)
+            return checkResult(syntax, builder, types, annotation, node, destination, reports,
+                arrow === null ? types.resultBinding(headers.callableType(owner)).access : "Value")
                 ? new EvaluationAction("Return", destination) : null;
         }
         default: throw new Error("Unexpected body operation");

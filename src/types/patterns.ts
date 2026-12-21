@@ -16,7 +16,7 @@ function width(types: Types, root: TypeId): uint32 {
 
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind === "Nominal" || libraryKind(kind) !== null;
+    return kind === "Nominal" || kind === "Interface" || libraryKind(kind) !== null;
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
@@ -77,7 +77,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
             continue;
         }
         if (types.kind(source) !== types.kind(target)) return "No";
-        if (types.kind(source) === "Nominal" && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return "No";
+        if ((types.kind(source) === "Nominal" || types.kind(source) === "Interface") && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return "No";
         if (seen.insert(source.index(), target.index(), 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork("relation", count, site)) return null;

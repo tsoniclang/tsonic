@@ -1,3 +1,4 @@
+import { Interfaces } from "./interfaces.js";
 import { type DeclarationId, type EntryId, type NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -153,6 +154,7 @@ export class Destination {
 }
 
 export class Instances {
+    readonly interfaces = new Interfaces();
     private keys = new PairIndex();
     private requests = new List<Instance>();
     private edges = new PairIndex();

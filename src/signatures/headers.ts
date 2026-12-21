@@ -179,8 +179,9 @@ export class Headers {
     }
 
     declaredType(id: DeclarationId): TypeId {
-        const type = this.annotations.get(this.syntax.definition(id.index()));
-        if (type === null || this.table.kind(type) === "Self") throw new Error("Invalid declaration type");
+        const definition = this.syntax.definition(id.index());
+        const type = this.syntax.kind(definition) === "Interface" ? this.annotations.interfaceType(id) : this.annotations.get(definition);
+        if (type === null) throw new Error("No declared value type");
         return type;
     }
 
@@ -274,7 +275,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         }
         formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
-            formation.declareAggregate(syntax, definition, id, types);
+            if (!formation.declareAggregate(syntax, bindings, definition, id, types, reports)) return null;
         }
     }
     if (!headers.external.advance(syntax, syntax.fileCount(), reports)) return null;

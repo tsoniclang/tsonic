@@ -2,7 +2,7 @@ import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
-import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { List } from "../platform/list.js";
 import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -147,6 +147,28 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         const operation = bodies.actionAt(site);
         if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
+        const supply = bodies.interfaces().supply(site);
+        if (supply !== null) {
+            const types = headers.types();
+            const claim = headers.conformance.contracts.atHead(supply.head);
+            const sourceType = operation.kind === "OperatorUpdate" ? types.resultType(operation.signature) : operation.type;
+            if (types.kind(supply.destination) !== "Interface" || supply.access === "Mut"
+                || claim.environment.owner.index() !== types.nominalOwner(supply.destination).index()
+                || (supply.source.index() !== sourceType.index() && types.kind(sourceType) !== "Union")) {
+                throw new Error("Invalid interface delivery");
+            }
+            const width = bodies.width(context);
+            for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
+                const instance = bodies.context(new ContextId(context.index() + slot)).instance;
+                const witness = bodies.interfaces().witness(instance, site);
+                const source = instance?.type(types, supply.source) ?? supply.source;
+                const destination = instance?.type(types, supply.destination) ?? supply.destination;
+                if (source.index() === destination.index() ? witness !== null
+                    : witness === null || witness.source.index() !== source.index() || witness.destination.index() !== destination.index()) {
+                    throw new Error("Unclosed delivery");
+                }
+            }
+        }
         const form = syntax.kind(site);
         if (operation.kind === "Acknowledgement") {
             if (form !== "Arrow" || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
@@ -289,7 +311,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const bound = operation.bound;
                 const contract = bound === null ? null : bindings.typeBinding(bound);
                 const owner = base?.kind === "ClassQualifier" ? base.declaration : contract?.kind === "Source" ? contract.owner
-                    : base !== null && headers.types().kind(base.type) === "Nominal" ? headers.types().nominalOwner(base.type) : null;
+                    : base !== null && (headers.types().kind(base.type) === "Nominal" || headers.types().kind(base.type) === "Interface") ? headers.types().nominalOwner(base.type) : null;
                 if (base === null || member?.kind !== "MethodName" || owner === null
                     || member.bound?.index() !== bound?.index()
                     || (bound !== null && (contract?.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
@@ -314,7 +336,28 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed field selection");
             }
         }
-        if (!template && (operation.kind === "SourceCall" || operation.kind === "MethodCall"
+        if (operation.kind === "MethodCall" && syntax.kind(bindings.definition(operation.target.declaration)) === "Requirement") {
+            const types = headers.types();
+            const method = operation.target;
+            const base = bodies.actionAt(method.base);
+            if (base === null) throw new Error("Missing requirement receiver");
+            const width = bodies.width(context);
+            for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
+                const owner = bodies.context(new ContextId(context.index() + slot));
+                const receiver = owner.instance?.type(types, base.type) ?? base.type;
+                const signature = owner.instance?.type(types, method.type) ?? method.type;
+                const entry = bodies.selectedEntry(site, owner, method.declaration);
+                if (types.kind(receiver) === "Interface") {
+                    if (entry !== null || types.open(receiver) || types.open(signature)
+                        || bindings.parent(method.declaration)?.index() !== types.nominalOwner(receiver).index()) {
+                        throw new Error("Invalid interface endpoint");
+                    }
+                } else if (method.bound === null || entry === null || bodies.entry(entry).callableType().index() !== signature.index()
+                    || bindings.parent(bodies.entry(entry).declaration())?.index() !== types.nominalOwner(receiver).index()) {
+                    throw new Error("Unclosed requirement");
+                }
+            }
+        } else if (!template && (operation.kind === "SourceCall" || operation.kind === "MethodCall"
             || operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate")) {
             const named = operation.kind === "SourceCall" || operation.kind === "MethodCall";
             const chosen = named ? operation.target.declaration : operation.declaration;

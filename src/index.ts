@@ -10,7 +10,7 @@ export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
 export type { CheckedConstant } from "./checked/constant.js";
 export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./checked/observations.js";
-export type { CheckedUse } from "./checked/use.js";
+export type { CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from "./checked/use.js";
 export type { CheckedExit, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";

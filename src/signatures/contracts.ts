@@ -1,7 +1,7 @@
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -109,26 +109,47 @@ export class Contracts {
 
 export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
     actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): Contract | null {
+    const expected = required.environment;
+    const count = expected.argumentsList.count();
+    if (!reports.admitWork("conformance", count, site)) return null;
+    const wanted = new TypeList();
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const term = expected.argumentsList.at(slot);
+        const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
+        if (outer === null) return null;
+        const argument = substitutions.project(types, context, outer, reports, site);
+        if (argument === null) return null;
+        wanted.append(argument);
+    }
+    if (types.kind(actual) === "Interface") {
+        if (types.nominalOwner(actual).index() !== expected.owner.index()) return null;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            if (types.argument(actual, slot).index() !== wanted.at(slot).index()) return null;
+        }
+        return required;
+    }
+    return matchingClaim(types, substitutions, claims, receiver, actual, expected.owner, wanted, true, reports, site);
+}
+
+export function matchingClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
+    actual: TypeId, owner: DeclarationId, argumentsList: TypeList, patterns: boolean, reports: mut<Reports>, site: Span): Contract | null {
     const nominal = types.kind(actual) === "Nominal";
     const offered = claims.forType(receiver);
     if (offered === null) return null;
-    const expected = required.environment;
+    let found: Contract | null = null;
     for (let index: uint32 = 0; index < offered.count(); index += 1) {
         if (!reports.admitWork("conformance", 1, site)) return null;
         const candidate = offered.at(index).environment;
-        if (candidate.owner.index() !== expected.owner.index()) continue;
+        if (candidate.owner.index() !== owner.index()) continue;
+        if (!reports.admitWork("conformance", argumentsList.count(), site)) return null;
         let compatible = true;
-        for (let slot: uint32 = 0; slot < expected.argumentsList.count(); slot += 1) {
-            const term = expected.argumentsList.at(slot);
-            const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
-            if (outer === null) return null;
-            const wanted = substitutions.project(types, context, outer, reports, site);
-            if (wanted === null) return null;
+        for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
+            const wanted = argumentsList.at(slot);
             const template = candidate.argumentsList.at(slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
             if (provided === null) return null;
             if (provided.index() === wanted.index()) continue;
-            if (types.patterned(wanted) || types.patterned(provided)) {
+            if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
                 const match = matchPattern(types, provided, wanted, reports, site);
                 if (match === null) return null;
                 if (match !== "No") continue;
@@ -136,9 +157,12 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
             compatible = false;
             break;
         }
-        if (compatible) return offered.at(index);
+        if (!compatible) continue;
+        if (patterns) return offered.at(index);
+        if (found !== null) return null;
+        found = offered.at(index);
     }
-    return null;
+    return found;
 }
 
 export function permitsTransfer(syntax: Syntax, types: Types, annotations: Annotations, formal: TypeId, actual: TypeId,

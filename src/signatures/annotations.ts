@@ -16,6 +16,16 @@ export class Annotations {
     private rows: Uint32Vector;
     readonly loans = new LoanPositions();
     private conventions = new PairIndex();
+    private readonly interfaces = new PairIndex();
+
+    declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
+        this.interfaces.insert(id.index(), 0, template.index());
+    }
+
+    interfaceType(id: DeclarationId): TypeId | null {
+        const index = this.interfaces.lookup(id.index(), 0);
+        return index === null ? null : new TypeId(index);
+    }
 
     constructor(nodes: uint32) {
         this.rows = new Uint32Vector(nodes);
@@ -245,16 +255,32 @@ export class SignatureFormation {
         return this.kinds.declare(syntax, bindings, types, id, reports);
     }
 
-    declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
-        types: mut<Types>): void {
-        if (syntax.kind(definition) === "Interface") {
+    declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, definition: NodeId, id: DeclarationId,
+        types: mut<Types>, reports: mut<Reports>): boolean {
+        const contract = syntax.kind(definition) === "Interface";
+        if (contract) {
             this.annotations.assign(definition, types.declareSelf(id));
-            return;
+            const end = syntax.subtreeEnd(definition);
+            if (!reports.admitWork("headers", end - definition.index(), syntax.span(definition))) return false;
+            for (let index = id.index() + 1; index < bindings.count() && syntax.containingDeclaration(index) === id.index(); index += 1) {
+                const method = syntax.definition(index);
+                if (syntax.typeParameterCount(method) !== 0) return true;
+                const receiver = syntax.receiver(method);
+                const start = receiver === null ? method.index() : syntax.subtreeEnd(receiver);
+                const limit = syntax.subtreeEnd(method);
+                for (let position = start; position < limit; position += 1) {
+                    const node = new NodeId(position);
+                    if (syntax.kind(node) === "SelfType" && !bindings.originTerm(node)) return true;
+                }
+            }
         }
         this.items.clear();
         const arity = syntax.typeParameterCount(definition);
         for (let slot: uint32 = 0; slot < arity; slot += 1) this.items.append(types.parameter(id, slot));
-        this.annotations.assign(definition, types.nominal(id, this.items));
+        const template = types.nominal(id, this.items, contract ? "Interface" : "Nominal");
+        if (contract) this.annotations.declareInterface(id, template);
+        else this.annotations.assign(definition, template);
+        return true;
     }
 
     private constructorArgument(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId,
@@ -293,7 +319,9 @@ export class SignatureFormation {
         if (hasValue && target.kind !== "Scalar" && (target.kind !== "Source" || syntax.kind(target.site) === "Interface")) {
             return null;
         }
-        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
+        const contract = target.kind === "Source" && syntax.kind(target.site) === "Interface";
+        const value = contract ? this.annotations.interfaceType(target.owner) : null;
+        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability" || (contract && value === null)) {
             reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
             return null;
         }
@@ -348,7 +376,7 @@ export class SignatureFormation {
             reports.report(Finding.notConstructor(syntax.span(head), declared));
             return null;
         }
-        if (directInput && required > 0 && !application) {
+        if (!contract && directInput && required > 0 && !application) {
             const template = this.annotations.get(target.site);
             if (template === null) return null;
             if (target.position !== null) return template;
@@ -362,7 +390,7 @@ export class SignatureFormation {
             reports.report(Finding.arity(syntax.span(node), declared, required, supplied));
             return null;
         }
-        const template = this.annotations.get(target.site);
+        const template = value ?? this.annotations.get(target.site);
         if (template === null || !application) return template;
         this.items.clear();
         for (let position: uint32 = 0; position < supplied; position += 1) {

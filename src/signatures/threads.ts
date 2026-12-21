@@ -158,7 +158,7 @@ class Derivation {
                     if (capability === "Shareable") return false;
                     if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
                     break;
-                case "Guard": case "Callable": case "Self": case "Wildcard": case "StaticValue":
+                case "Guard": case "Callable": case "Interface": case "Self": case "Wildcard": case "StaticValue":
                 case "TypeConstructor": case "Application": case "Void": return false;
             }
         }

@@ -1,3 +1,4 @@
+import { linkInterface } from "../check/specialize.js";
 import { Application } from "../check/preparation.js";
 import type { Instance } from "../check/instances.js";
 import type { BodyBuilder } from "../check/contexts.js";
@@ -13,7 +14,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { type ConstantValue, isConstant } from "../types/value.js";
+import { aggregate, type ConstantValue, InterfaceValue, isConstant, Location } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate } from "./continuations.js";
 import { Functions } from "./functions.js";
@@ -190,6 +191,11 @@ export class ScalarFacts {
                 if (result !== "Continue") return result;
                 continue;
             }
+            const interfaces = builder.instances.interfaces;
+            const supply = demand === null || !frame.enabled ? null : interfaces.supply(frame.node);
+            if (demand !== null && supply !== null && !linkInterface(syntax, demand.headers, builder, frame.instance, supply, reports)) {
+                return builder.preparation.pending() ? this.suspend(builder, stack, frame.active, reports) : null;
+            }
             let child = frame.input(syntax, builder, request !== null, this.initializers);
             let owningArgument = false;
             if (frame.action.kind === "FixedArrayZero" || frame.action.kind === "FixedArrayElements") {
@@ -261,7 +267,9 @@ export class ScalarFacts {
                     child = frame.invocation.next(syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 } else {
-                    const linked = builder.instances.target(frame.instance, frame.node);
+                    const linked = frame.witness !== null && action.kind === "MethodCall"
+                        ? interfaces.table(frame.witness).implementation(action.target.declaration)
+                        : builder.instances.target(frame.instance, frame.node);
                     const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
                     const method = action.kind === "MethodCall" ? action.target : null;
                     const call = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
@@ -421,6 +429,13 @@ export class ScalarFacts {
             if (request !== null && value !== null && value !== "Fault" && frame.copies()) {
                 value = transfer(value, true, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, stack, "CONST03", reports);
+            }
+            const witness = supply === null ? null : interfaces.witness(frame.instance, frame.node);
+            if (witness !== null && value !== null && value !== "Fault" && value !== "Absence") {
+                if (!aggregate(value) || value.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
+                if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
+                value = new InterfaceValue(witness.destination, value, witness.ordinal);
+                if (frame.cell !== null) frame.cell = new Location(value, 0);
             }
             if (frame.action.kind === "FixedArrayElements" && !frame.commit(reports)) return null;
             if (frame.replacement()) {

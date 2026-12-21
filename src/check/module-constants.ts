@@ -9,12 +9,11 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { accepts } from "../types/relations.js";
 import { checkCount } from "./arithmetic.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ModuleConstant } from "./operations.js";
 
-export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: BodyBuilder,
+export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
     const annotation = syntax.localType(definition);
@@ -31,7 +30,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
         return true;
     }
     const destination = headers.declaredType(owner);
-    if (accepts(types, destination, action.type, reports, syntax.span(root))) return true;
+    if (builder.fit(syntax, root, destination, action.type, "Owned", reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
         syntax.span(annotation), types.kind(destination), types.kind(action.type)));
     return false;

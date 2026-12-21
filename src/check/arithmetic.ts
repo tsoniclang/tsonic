@@ -1,7 +1,6 @@
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
-import { accepts } from "../types/relations.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import { argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
@@ -64,7 +63,7 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
     const first = syntax.child(node, 0);
     const place = builder.action(first);
     if (place === null) throw new Error("Missing update destination");
-    if (!accepts(types, place.type, result, reports, syntax.span(node))) {
+    if (!builder.fit(syntax, node, place.type, result, "Owned", reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
             types.kind(place.type), types.kind(result)));
         return null;

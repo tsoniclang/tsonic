@@ -79,7 +79,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
             headers.requirements().forward(headers.types(), value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
             argumentsList.append(argument);
         }
-        type = headers.types().nominal(value.owner, argumentsList);
+        type = headers.types().nominal(value.owner, argumentsList, "Nominal");
     }
     builder.decide(name, new EvaluationAction("ConstructorName", type));
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));

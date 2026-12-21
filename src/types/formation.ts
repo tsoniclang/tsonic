@@ -21,7 +21,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Never":
         case "Absence":
         case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-        case "Nominal":
+        case "Interface": case "Nominal":
         case "Application":
         case "Wildcard":
         case "StaticValue":
@@ -191,13 +191,14 @@ class LibraryType {
 }
 
 class Nominal {
-    readonly kind: "Nominal" = "Nominal";
+    readonly kind: "Nominal" | "Interface";
     readonly declaration: DeclarationId;
     readonly actuals: TypeRange;
 
     readonly fixed: boolean;
 
-    constructor(declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
+    constructor(kind: "Nominal" | "Interface", declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
+        this.kind = kind;
         this.fixed = fixed;
         this.declaration = declaration;
         this.actuals = actuals;
@@ -270,7 +271,7 @@ export class Types {
     private modePrefixes = new PairIndex();
     private callInputs = new PairIndex();
     private modes = new Uint32Vector(0xffff_ffff);
-    private classes = new PairIndex();
+    private nominals = new PairIndex();
     private libraries = new PairIndex();
     private error: TypeId | null = null;
     private storageInstances = new TypeList();
@@ -404,7 +405,7 @@ export class Types {
             case "Wildcard": return true;
             case "Application":
             case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-            case "Nominal": return row.actuals.patterned;
+            case "Interface": case "Nominal": return row.actuals.patterned;
             case "Callable": return row.patterned;
             case "Union": return row.alternatives.patterned;
             default: return false;
@@ -418,7 +419,7 @@ export class Types {
             case "Application":
             case "Self": return true;
             case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-            case "Nominal": return row.actuals.open;
+            case "Interface": case "Nominal": return row.actuals.open;
             case "Callable": return row.open;
             case "Union": return row.alternatives.open;
             default: return false;
@@ -584,15 +585,15 @@ export class Types {
             && row.value.domain === "UInt32" && row.value.bits.low === 0;
     }
 
-    nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList): TypeId {
+    nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList, kind: "Nominal" | "Interface"): TypeId {
         const domain = this.internSequence(actuals);
         const index = this.count();
-        const known = this.classes.insert(declaration.index(), domain, index);
+        const known = this.nominals.insert(declaration.index(), domain, index);
         if (known !== null) return new TypeId(known);
         const type = new TypeId(index);
         const range = this.retain(domain, actuals);
         let fixed = false;
-        if (!range.patterned && (this.constructors.count() !== 0 || this.staticDomains.count() !== 0)) {
+        if (kind === "Nominal" && !range.patterned && (this.constructors.count() !== 0 || this.staticDomains.count() !== 0)) {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
                 if (this.projectsStorage(actuals.at(slot))) {
                     fixed = true;
@@ -601,7 +602,7 @@ export class Types {
                 }
             }
         }
-        this.rows.append(new Nominal(declaration, range, fixed));
+        this.rows.append(new Nominal(kind, declaration, range, fixed));
         return type;
     }
 
@@ -615,7 +616,7 @@ export class Types {
 
     private instance(id: TypeId): Nominal {
         const row = this.rows.at(id.index());
-        if (row.kind !== "Nominal") throw new Error("Expected nominal type");
+        if (row.kind !== "Nominal" && row.kind !== "Interface") throw new Error("Expected nominal type");
         return row;
     }
 
@@ -657,7 +658,7 @@ export class Types {
     private actuals(id: TypeId): TypeRange {
         const row = this.rows.at(id.index());
         switch (row.kind) {
-            case "Nominal": case "Application":
+            case "Interface": case "Nominal": case "Application":
             case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error": return row.actuals;
             default: throw new Error("Expected an application");
         }

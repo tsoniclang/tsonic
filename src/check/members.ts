@@ -7,7 +7,7 @@ import { Methods } from "./selection.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { accepts, supportsCopy } from "../types/relations.js";
+import { supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceTarget, type PayloadSelection, EvaluationAction, FieldAction, FieldSelection, MethodSelection, selectedSignature } from "./operations.js";
@@ -124,7 +124,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
     }
     const shared = base.kind === "ClassQualifier";
-    const owner = shared ? base.declaration : types.kind(base.type) === "Nominal" ? types.nominalOwner(base.type) : null;
+    const owner = shared ? base.declaration : kind === "Nominal" || kind === "Interface" ? types.nominalOwner(base.type) : null;
     const member = owner === null ? null : bindings.member(owner, name, shared ? "Static" : "Instance");
     if (owner === null || member === null) {
         reports.report(Finding.member("FIELD04", syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
@@ -192,7 +192,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     return new FieldSelection(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", view, member, type, place);
 }
 
-export function assignProjection(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: BodyBuilder,
+export function assignProjection(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, reports: mut<Reports>): FieldAction | EvaluationAction | null {
     const left = syntax.child(node, 0);
     const projection = syntax.ungroup(left);
@@ -209,7 +209,8 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: He
     const value = builder.action(right);
     if (value === null) return null;
     const types = headers.types();
-    if (!accepts(types, place.type, value.type, reports, syntax.span(right))) {
+    if (!builder.fit(syntax, right, place.type, value.type,
+        field === null ? "Value" : headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))), reports)) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY02", syntax.span(right), related, types.kind(place.type), types.kind(value.type)));
         }

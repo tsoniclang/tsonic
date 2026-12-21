@@ -23,14 +23,9 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     return true;
 }
 
-export function join(types: mut<Types>, left: TypeId, right: TypeId, expected: TypeId | null,
+export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     reports: mut<Reports>, site: Span): TypeId | null {
-    if (accepts(types, left, right, reports, site)) return left;
     if (reports.stopped()) return null;
-    if (accepts(types, right, left, reports, site)) return right;
-    if (reports.stopped()) return null;
-    if (expected !== null && types.kind(expected) === "Union" && accepts(types, expected, left, reports, site)
-        && accepts(types, expected, right, reports, site)) return expected;
     if (reports.stopped() || types.kind(left) === "Void" || types.kind(right) === "Void") return null;
     if (types.kind(left) !== "Absence" && types.kind(right) !== "Absence") return null;
     const pair = new TypeList();

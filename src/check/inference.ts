@@ -215,8 +215,8 @@ class Solutions {
                 continue;
             }
             if (scan.seen.insert(input.index(), value.index(), 0) !== null) continue;
-            if (kind === "Nominal" || kind === "Application" || libraryKind(kind) !== null) {
-                const equal = kind === "Nominal"
+            if (kind === "Nominal" || kind === "Interface" || kind === "Application" || libraryKind(kind) !== null) {
+                const equal = kind === "Nominal" || kind === "Interface"
                     ? types.nominalOwner(input).index() === types.nominalOwner(value).index()
                     : kind !== "Application" || types.applicationHead(input).index() === types.applicationHead(value).index();
                 if (!equal) {

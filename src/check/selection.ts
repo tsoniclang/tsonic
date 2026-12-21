@@ -10,7 +10,6 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
 
@@ -66,7 +65,7 @@ export function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
     return action.type;
 }
 
-function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, literals: PendingOperands | null,
+function rank(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, literals: PendingOperands | null,
     signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
     const node = syntax.argument(call, slot);
     const formal = types.parameterType(signature, slot);
@@ -80,10 +79,10 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, 
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
     const type = argumentType(builder, node);
     if (formal.index() === type.index()) return 0;
-    return accepts(types, formal, type, reports, syntax.span(node)) ? 1 : null;
+    return builder.fit(syntax, node, formal, type, null, reports) ? 1 : null;
 }
 
-export function mismatch(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
+export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, signature: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): uint32 | null {
     const count = types.parameterCount(signature);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
@@ -102,7 +101,7 @@ export function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder
         literals?.arrow(position) ? "Callable" : literals?.at(position)?.value.form ?? types.kind(argumentType(builder, node)));
 }
 
-function dominates(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, left: TypeId, right: TypeId,
+function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, left: TypeId, right: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const count = types.parameterCount(left);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
@@ -279,20 +278,32 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
 
 export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, signature: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    if (literals === null) return true;
     const first = syntax.firstArgument(call);
     for (let slot = first; slot < syntax.childCount(call); slot += 1) {
-        const arrow = literals.arrow(slot);
+        const arrow = literals?.arrow(slot) ?? null;
         if (arrow !== null) {
             const context = arrow.selected(syntax, types.parameterType(signature, slot - first), reports);
             if (context === null) return false;
             arrow.commit(syntax, builder, types, syntax.child(call, slot), context);
             continue;
         }
-        const literal = literals.at(slot);
-        if (literal === null) continue;
+        const literal = literals?.at(slot) ?? null;
         const destination = types.parameterType(signature, slot - first);
-        if (!literal.commit(syntax, builder, types, syntax.child(call, slot), destination, reports)) return false;
+        const argument = syntax.child(call, slot);
+        if (literal !== null) {
+            if (!literal.commit(syntax, builder, types, argument, destination, reports)) return false;
+            continue;
+        }
+        const actual = argumentType(builder, argument);
+        const access = types.parameterAccess(signature, slot - first);
+        if (!builder.fit(syntax, argument, destination, actual,
+            access === "ReadArgument" ? "Read" : access === "OwnedArgument" ? "Owned" : "Mut", reports)) {
+            if (!reports.stopped() && !builder.preparation.pending()) {
+                reports.report(access === "MutArgument" ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
+                    : Finding.mismatch("CALL03", syntax.span(argument), null, types.kind(destination), types.kind(actual)));
+            }
+            return false;
+        }
     }
     return true;
 }

@@ -1,3 +1,7 @@
+import { type ReceiverAccess, TypeList } from "../types/formation.js";
+import { accepts } from "../types/relations.js";
+import { matchingClaim } from "../signatures/contracts.js";
+import { InterfaceSupply, type Interfaces } from "./interfaces.js";
 import { Continuations } from "./continuations.js";
 import { Retention } from "./retention.js";
 import { Releases, type ReleaseSlot } from "./release.js";
@@ -7,7 +11,7 @@ import type { Reports } from "../model/issues.js";
 import { Replacements } from "./receiver.js";
 import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
-import { Instances, type Instance } from "./instances.js";
+import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -350,10 +354,18 @@ export class Bodies {
         return this.instances.find(declaration, key)?.entry() ?? null;
     }
 
+    interfaces(): Interfaces { return this.instances.interfaces; }
+
+    targetEntry(target: Destination): EntryId {
+        const entry = target.instance === null ? this.entryFor(target.declaration) : target.instance.entry();
+        if (entry === null) throw new Error("Unpublished destination");
+        return entry;
+    }
+
     selectedEntry(node: NodeId, owner: CheckedContext, declaration: DeclarationId): EntryId | null {
         const selected = this.instances.target(owner.instance, node);
         if (selected === null) return this.entryFor(declaration);
-        return selected.instance === null ? this.entryFor(selected.declaration) : selected.instance.entry();
+        return this.targetEntry(selected);
     }
 
     contextFor(node: NodeId): ContextId | null {
@@ -402,9 +414,11 @@ export class BodyMark {
     readonly retention: uint32;
     readonly replacements: uint32;
     readonly holdings: uint32;
+    readonly supplies: uint32;
 
     constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, retention: uint32,
-        holdings: uint32, replacements: uint32) {
+        holdings: uint32, replacements: uint32, supplies: uint32) {
+        this.supplies = supplies;
         this.replacements = replacements;
         this.holdings = holdings;
         this.retention = retention;
@@ -433,9 +447,12 @@ export class BodyBuilder {
     private definitions: List<Definition | null> | null = new List<Definition | null>();
     private declarations: Uint32Vector;
     private sites: Sites;
-    private readonly bindings: Bindings;
+    readonly bindings: Bindings;
 
-    constructor(nodes: uint32, bindings: Bindings) {
+    private readonly headers: Headers;
+
+    constructor(nodes: uint32, bindings: Bindings, headers: Headers) {
+        this.headers = headers;
         this.bindings = bindings;
         this.decided = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
@@ -642,13 +659,14 @@ export class BodyBuilder {
 
     mark(): BodyMark {
         return new BodyMark(this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
-            this.retention.mark(), this.continuations.mark(), this.replacements.mark());
+            this.retention.mark(), this.continuations.mark(), this.replacements.mark(), this.instances.interfaces.count());
     }
 
     since(mark: BodyMark): uint32 { return this.decided.count() - mark.sites; }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark): void {
         while (this.decided.count() > mark.sites) this.sites.discard(this.decided.pop());
+        this.instances.interfaces.rewind(mark.supplies);
         this.failures.rewind(mark.skips, mark.checks);
         this.retention.rewind(mark.retention);
         this.replacements.rewind(mark.replacements);
@@ -657,12 +675,87 @@ export class BodyBuilder {
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
     }
 
+    fit(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, destination: TypeId, source: TypeId,
+        access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
+        const types = this.headers.types();
+        if (!this.fitSource(syntax, node, destination, source, access, reports)) return false;
+        if (access === null || this.preparation.trial()) return true;
+        const kind = types.kind(source);
+        if (kind !== "Interface" && kind !== "Union") return true;
+        const root = this.delivered(syntax, node);
+        const form = syntax.kind(root);
+        if (form !== "Conditional" && form !== "Coalesce") return true;
+        // Commit only after the enclosing use has selected its convention.
+        const pending = new List<NodeId>();
+        pending.append(root);
+        while (pending.count() !== 0) {
+            const choice = pending.pop();
+            if (!reports.admitWork("relation", 2, syntax.span(choice))) return false;
+            const action = this.action(choice);
+            if (action?.kind !== "Conditional" && action?.kind !== "Coalesce") throw new Error("Missing choice");
+            const start = syntax.childCount(choice) - 2;
+            for (let slot = start; slot < start + 2; slot += 1) {
+                const operand = syntax.child(choice, slot);
+                const value = this.action(operand);
+                if (value === null) return false;
+                const actual = slot === start && action.kind === "Coalesce" ? action.present : value.type;
+                if (!this.fitSource(syntax, operand, action.type, actual, access, reports)) return false;
+                const child = this.delivered(syntax, operand);
+                if (syntax.kind(child) === "Conditional" || syntax.kind(child) === "Coalesce") pending.append(child);
+            }
+        }
+        return true;
+    }
+
+    private fitSource(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, destination: TypeId, source: TypeId,
+        access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
+        const types = this.headers.types();
+        const site = syntax.span(node);
+        if (accepts(types, destination, source, reports, site)) return true;
+        const kind = types.kind(source);
+        if (reports.stopped() || access === "Mut" || (kind !== "Nominal" && kind !== "Variable")) return false;
+        const union = types.kind(destination) === "Union";
+        if (!union && types.kind(destination) !== "Interface") return false;
+        const owner = kind === "Nominal" ? types.nominalOwner(source) : null;
+        if (owner !== null && !this.preparation.requireHeader(syntax, this.headers.inputs.pending(owner), node, reports)) return false;
+        const receiver = owner === null ? source : this.headers.declaredType(owner);
+        const claims = this.headers.conformance.contracts;
+        const count = union ? types.alternativeCount(destination) : 1;
+        if (!reports.admitWork("conformance", count, site)) return false;
+        let head: NodeId | null = null;
+        let selected: TypeId | null = null;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const arm = union ? types.alternative(destination, index) : destination;
+            if (types.kind(arm) !== "Interface") continue;
+            const width = types.argumentCount(arm);
+            if (!reports.admitWork("conformance", width, site)) return false;
+            const argumentsList = new TypeList();
+            for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(types.argument(arm, slot));
+            const claim = matchingClaim(types, this.substitutions, claims, receiver, source, types.nominalOwner(arm),
+                argumentsList, false, reports, site);
+            if (reports.stopped()) return false;
+            if (claim === null) continue;
+            if (head !== null) return false;
+            head = claim.head;
+            selected = arm;
+        }
+        if (head === null || selected === null) return false;
+        if (access !== null && !this.preparation.trial()) {
+            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access === "Value" ? "Owned" : access));
+        }
+        return true;
+    }
+
+    templateSite(syntax: Syntax, node: NodeId): boolean {
+        const owner = this.declarations.at(node.index());
+        if (owner === 0) throw new Error("Demand outside declaration");
+        return syntax.isTemplate(owner - 1);
+    }
+
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (this.preparation.trial()) return;
-        const owner = this.declarations.at(node.index());
-        if (owner === 0) throw new Error("Demand outside declaration");
-        if (!syntax.isTemplate(owner - 1)) this.roots.append(node);
+        if (!this.templateSite(syntax, node)) this.roots.append(node);
     }
 
     groups(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, type: TypeId): NodeId {

@@ -122,6 +122,7 @@ export class Release {
 
 export function release(syntax: Syntax, functions: Functions | null, value: RuntimeValue, node: NodeId,
     origin: ChargeSite, active: uint32, reports: mut<Reports>): Release | null {
+    if (value !== true && value !== false && value !== "Absence" && value.kind === "Interface") value = value.payload;
     let owner: Aggregate | Captures;
     if (aggregate(value)) {
         if (value.releaseCount() === 0 && (!value.complete() || value.fields === null || value.fields.hook === null)) return null;

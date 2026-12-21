@@ -215,10 +215,30 @@ export class LanguageError {
     }
 }
 
-export type RuntimeValue = ConstantValue | Callable | LanguageError;
+export class InterfaceValue implements SlotOwner {
+    readonly kind = "Interface";
+    readonly type: TypeId;
+    readonly payload: Aggregate;
+    readonly witness: uint32;
+
+    constructor(type: TypeId, payload: Aggregate, witness: uint32) {
+        this.type = type;
+        this.payload = payload;
+        this.witness = witness;
+    }
+
+    read(position: uint32): InterfaceValue {
+        if (position !== 0) throw new Error("Invalid interface view");
+        return this;
+    }
+
+    write(): void { throw new Error("Read-only interface view"); }
+}
+
+export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
 
 export function isConstant(value: RuntimeValue): value is ConstantValue {
-    return value === true || value === false || value === "Absence" || (value.kind !== "Callable" && value.kind !== "Error");
+    return value === true || value === false || value === "Absence" || (value.kind !== "Callable" && value.kind !== "Error" && value.kind !== "Interface");
 }
 
 export function aggregate(value: RuntimeValue): value is Aggregate {

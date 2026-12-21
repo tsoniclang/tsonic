@@ -3,7 +3,8 @@ import { type Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, NodeId, type TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
+import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { findClaim } from "../signatures/contracts.js";
@@ -71,6 +72,12 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
     if (template === undefined) throw new Error("No instance receiver");
     if (template !== null && caller !== null && !caller.prepare(types, builder.substitutions, template, reports, site)) return false;
     const receiver = caller === null || template === null ? template : caller.type(types, template);
+    if (receiver !== null && types.kind(receiver) === "Interface") {
+        if (method === null || syntax.containingDeclaration(selected.index()) !== types.nominalOwner(receiver).index()) {
+            throw new Error("Crossed interface requirement");
+        }
+        return true;
+    }
     const expected = caller === null ? signature : caller.type(types, signature);
     let declaration = selected;
     if (method !== null && method.bound !== null) {
@@ -117,6 +124,87 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
         reports, syntax.span(application.site))?.instance ?? null;
 }
 
+function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    actual: TypeId, node: NodeId, reports: mut<Reports>): boolean {
+    const site = syntax.span(node);
+    const releases = builder.releases.hooks(syntax, bindings, headers, builder, actual, node, reports);
+    if (releases === null) return false;
+    for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
+        const drop = releases.at(hook);
+        if (!syntax.isTemplate(drop.hook.index())) continue;
+        if (!reports.admitWork("specialization", 1, site)) return false;
+        const signature = headers.callableType(drop.hook);
+        if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site) === null) return false;
+    }
+    return true;
+}
+
+export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, caller: mut<Instance> | null,
+    supply: InterfaceSupply, reports: mut<Reports>): boolean {
+    const types = headers.types();
+    const interfaces = builder.instances.interfaces;
+    const node = supply.site;
+    const site = syntax.span(node);
+    if (interfaces.witness(caller, node)?.ready) return true;
+    if (!reports.admitWork("specialization", 1, site)) return false;
+    if (caller !== null && (!caller.prepare(types, builder.substitutions, supply.source, reports, site)
+        || !caller.prepare(types, builder.substitutions, supply.destination, reports, site))) return false;
+    const source = caller === null ? supply.source : caller.type(types, supply.source);
+    const destination = caller === null ? supply.destination : caller.type(types, supply.destination);
+    if (source.index() === destination.index()) return true;
+    if (types.kind(source) !== "Nominal" || types.open(source) || types.open(destination)) throw new Error("Invalid interface source");
+    const owner = types.nominalOwner(destination);
+    const claims = headers.conformance.contracts;
+    const proof = claims.atHead(supply.head);
+    const concrete = types.nominalOwner(source);
+    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(concrete), node, reports)) return false;
+    const claim = caller !== null && types.kind(supply.source) === "Variable"
+        ? findClaim(types, builder.substitutions, claims, headers.declaredType(concrete), source,
+            proof, caller.enclosing, caller.environment, reports, site) : proof;
+    if (claim === null) {
+        if (!reports.stopped()) reports.report(Finding.member("BOUND01", site, syntax.span(supply.head)));
+        return false;
+    }
+    if (claim.environment.owner.index() !== owner.index() || types.nominalOwner(claim.receiver).index() !== concrete.index()) {
+        throw new Error("Crossed witness claim");
+    }
+    const witness = interfaces.link(caller, node, source, destination, claim.head, owner);
+    const limit = syntax.definitionCount();
+    for (let next = owner.index() + 1 + witness.slots.count(); next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
+        if (!reports.admitWork("conformance", 1, site)) return false;
+        const requirement = new DeclarationId(next);
+        const selected = headers.implementation(claim.head, requirement);
+        if (selected === null) {
+            builder.preparation.requireWitness(claim, requirement, node);
+            return false;
+        }
+        const declaration = new DeclarationId(selected);
+        const signature = builder.substitutions.member(types, destination, headers.callableType(requirement), reports, site);
+        if (signature === null) return false;
+        const target = syntax.isTemplate(selected)
+            ? request(headers, builder, declaration, source, null, signature, reports, site)
+            : new Destination(declaration, null);
+        if (target === null) return false;
+        witness.slots.append(new WitnessSlot(requirement, signature, target));
+    }
+    witness.ready = true;
+    return true;
+}
+
+function closeSupply(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, caller: mut<Instance> | null,
+    supply: InterfaceSupply, reports: mut<Reports>): boolean {
+    if (!linkInterface(syntax, headers, builder, caller, supply, reports)) return false;
+    const witness = builder.instances.interfaces.witness(caller, supply.site);
+    if (supply.access !== "Owned" || witness === null) return true;
+    const profile = builder.releases.profile(syntax, builder.bindings, headers, builder, witness.source, supply.site, reports);
+    if (profile === null) return false;
+    if (profile.mandatory) {
+        reports.report(Finding.release("FINISH02", syntax.span(supply.site), syntax.span(witness.head)));
+        return false;
+    }
+    return linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, reports);
+}
+
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     declaration: DeclarationId, instance: mut<Instance> | null, reports: mut<Reports>): boolean {
     const scopes = builder.checkedScopes(declaration);
@@ -143,15 +231,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
             if (slot.role === "Binding") bindingsChanged = true;
             if (closed === null) continue;
         }
-        const releases = builder.releases.hooks(syntax, bindings, headers, builder, actual, slot.source, reports);
-        if (releases === null) return false;
-        for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
-            const drop = releases.at(hook);
-            if (!syntax.isTemplate(drop.hook.index())) continue;
-            if (!reports.admitWork("specialization", 1, site)) return false;
-            const signature = headers.callableType(drop.hook);
-            if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site) === null) return false;
-        }
+        if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, reports)) return false;
     }
     return !bindingsChanged || instance === null || scopes.projectOrders(instance, syntax, reports);
 }
@@ -176,6 +256,11 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         const type = action?.type ?? headers.typeAt(node);
         if (type !== null && !instance.prepare(types, substitutions, type, reports, site)) return false;
         if (action === null) continue;
+        const supply = builder.instances.interfaces.supply(node);
+        if (supply !== null && !closeSupply(syntax, headers, builder, instance, supply, reports)) {
+            if (builder.preparation.pending()) expansion.cursor = node.index();
+            return false;
+        }
         if ((action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "FixedArrayZero"
             || action.kind === "FixedArrayElements") && types.open(action.type)
             && !checkConstruction(syntax, bindings, headers, builder, instance.type(types, action.type), node, reports)) return false;
@@ -238,6 +323,11 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
 
 export function linkRoots(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
+    const interfaces = builder.instances.interfaces;
+    for (let index: uint32 = 0; index < interfaces.count(); index += 1) {
+        const supply = interfaces.at(index);
+        if (!builder.templateSite(syntax, supply.site) && !closeSupply(syntax, headers, builder, null, supply, reports)) return false;
+    }
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);
         const action = builder.action(node);

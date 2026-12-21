@@ -115,7 +115,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                         pending.append(new Cursor(syntax.child(scope.application, target.position + 1), path, scope.outer, cursor.opaque));
                         continue;
                     }
-                } else {
+                } else if (syntax.kind(target.site) !== "Interface") {
                     let recursive = false;
                     for (let scope = actuals; scope !== null; scope = scope.outer) {
                         if (!reports.admitWork("headers", 1, site)) return null;

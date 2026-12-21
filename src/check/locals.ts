@@ -8,7 +8,7 @@ import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { accepts, supportsCopy } from "../types/relations.js";
+import { supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import { LocalAction, selectedSignature } from "./operations.js";
@@ -30,7 +30,8 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Header
         if (source !== null && annotation === null) reports.report(Finding.local("LOCAL03", syntax.span(source), syntax.span(name)));
         return null;
     }
-    if (value !== null && source !== null && !accepts(types, type, value.type, reports, syntax.span(source))) {
+    if (value !== null && source !== null && !builder.fit(syntax, source, type, value.type,
+        annotation === null ? "Value" : headers.loanAccess(bindings, annotation), reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
             syntax.span(annotation ?? name), types.kind(type), types.kind(value.type)));
         return null;
@@ -116,13 +117,13 @@ export class LocalFlow {
         return new LocalAction(destination !== null ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local, binding.type, access);
     }
 
-    assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId,
+    assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: mut<BodyBuilder>, node: NodeId,
         place: LocalAction, reports: mut<Reports>): LocalAction | null {
         const right = syntax.child(node, 1);
         const value = builder.action(right);
         if (value === null) return null;
         const local = place.local;
-        if (!accepts(types, place.type, value.type, reports, syntax.span(right))) {
+        if (!builder.fit(syntax, right, place.type, value.type, "Owned", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
                 syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
             return null;
