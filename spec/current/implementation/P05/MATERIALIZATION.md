@@ -1,0 +1,269 @@
+# P05 — Required values
+
+[Execution](../../GENERICS.md#mandatory-evaluation) and the
+[checker budget](../../CHECKER.md) own eligibility. Check source once.
+Ordinary operand facts use only the closed scalar forms. An
+unselected candidate, an index query or a truth query cannot start a
+source function or publish a value. An explicit request or module demand
+runs the selected operations in the exact instance. A nested request
+does not inherit ordinary runtime inputs.
+
+## Identity and observation
+
+Only a completed demand has a checked constant. Read it through
+`CheckedUse.constant()`. The returned value's `kind()` and `type()` describe
+the **active closed arm**, not the wider declared type of the use.
+`high()` and `low()` return numeric words, `boolean()` and `text()` return
+their respective values. An absence has no payload. A Fin has a bounded
+`index()`, never a bare uint32 type. For composites, read `count()` and
+`at(position)` in element or declared field order. Wrong payload readers,
+positions outside the value or unmaterialized open requests fail. No
+exposed slots, caller-selected type tags or evaluation handles.
+
+* `Fin.from<4>(3)` has active type Fin<4> and index 3; input 4 or
+  any input at extent zero yields absence. A failed factory is not a
+  fault. Match alternatives by exact closed type, not by matching a kind
+  string, element count, index payload or a target representation.
+* An array stores a checked, closed element type and extent through
+  its own applied type. Zero length needs no element. An implicit fill
+  keeps one exact default (numeric zero, false, absence) independent of
+  the extent. Explicit elements are selected and evaluated once in
+  order. Never expand the definition to N fields or signature arguments.
+* A generic call's body, argument order and substitution come from
+  selection and instance closure, including when execution suspends for
+  a pending dependency. A cached result is never indexed by argument
+  spelling or inferred once for different invocations.
+
+## Cost and isolation
+
+Charge the existing frames, active calls, original sites and each actual
+operation before entry. Arrays retain one header and one admitted slot
+per explicit element or one shared default for nonempty fill, not a
+per-extent walk. A bounded index retains one value. Refusal before a
+slot or fault before its operand cannot expose a prefix or reach the next
+element. A required expression cannot substitute an unevaluated runtime
+operation. No target code or target heap identifiers participate.
+
+## Execution storage
+
+An activation owns its parameters, receiver and locals. A forwarded
+exclusive actual denotes the original storage, not the value observed at
+call entry. Resolve a field by its selected declaration in the closed
+receiver's class. Resolve the base and subscript before evaluating the
+right side; keep that cell for a write, compound operation or loan.
+Evaluate both operands once in source order even for a right-owned slot.
+The selected declaration and receiver/argument environment drive the call
+and its ordinary checked body. A constructor returns the initialized
+receiver, not its body result. A view or provider is not a value by default.
+
+Locations have one owner and position: an activation slot, a capture or an
+aggregate element. A slot holding a loan forwards the original location
+directly. A constructor's signature describes the resulting product even
+though the body returns void. A loan-bearing result must preserve actual
+source locations; reading a parameter's current value is insufficient.
+Opening a field in a borrowed, owned or explicitly moved view reaches the
+same checked referent. The input contract is permission to keep that
+location, not a recipe to choose one origin at runtime.
+
+Bind a loan field only on its selected initialization. Later reads, writes
+through an exclusive field and closure projections use the bound location;
+no write replaces the location itself. Release never owns the referent.
+An authorized private copy of a shared-only view preserves each location
+without copying its referent. A value containing a location cannot become
+a public constant, even through an array or a nested view.
+For example, after constructing a two-input view of cells `a` and `b`,
+writing through the second exclusive field must change `b`, not a
+temporary and not `a`. A readonly path gives no write permission.
+
+Taking a local binding on a loop back edge installs the next binding;
+an assignment through a loan instead updates its referent. For a loan
+result, carry the actual location selected on the reached return through
+grouping, alternatives, receiver and invocation. The declared origin set
+is a static permission, not runtime dispatch. `choose(flag, a, b)` returning
+a mutable loan must change exactly one original argument when incremented.
+Do not choose a possible origin from the type or copy the selected scalar.
+Only the retained copy action on a value operand or a verified result copy
+converts a read to an independent owner. A module constant reading a
+borrowed element cannot implicitly copy the array containing it. A fresh
+constructed array can be moved into an owned argument.
+
+Completed requests are immutable. When the checked consumer takes an owner
+from a request, provide independent storage even at module level where no
+caller activation exists. For example, in
+`mutate(comptime(new FixedArray<int32, 1>()))`, an owned formal may write
+slot zero without changing the checked request's original zero. Carry the
+consumer through grouping and the reached alternative of a choice. Cover
+initializations, replacements, owned formal and receiver positions, array
+elements and returning an owner. No clone for a mere read or the request's
+own immutable publication. This is isolation of a fresh materialization,
+not authority to copy a user-owned array.
+
+An executed dynamic bound or shift failure is CONST04 (Bounds or
+ShiftRange). A statically invalid index or shift count is INDEX01 or
+NUM04, including in unreachable code. When required execution reaches a
+fault before the deferred static check, ask the same ordinary operand
+query; never record a runtime result as a static fact. `1 << amount()`
+can produce a reached fault, but `1 << comptime(amount())` fixes the
+count statically. A call in either branch of a conditional count also
+prevents static status, even if not executed. A Fin is already bounded.
+An implicit-fill array stores only changed slots in addition to
+its default. An address of an untouched element can be acquired without
+creating the other elements. Moving clears exactly the consumed owner.
+Copying a value produces independent storage. Returning a materialized
+result to executing code also requires isolation from the completed
+constant, including when a selected function executes more than once.
+Charge traversal and storage by actual initialized components and modified
+slots, not by nominal extent. Never publish a partially built value,
+an identity owner, an address, or a cell referring to private activation
+state. Test a nested write through a forwarded parameter, a changed slot
+in a very large array, call-order counters, reference escape and the matrix
+and static width scenarios in [C03–C08](../../TESTING.md).
+
+An external selection has no source body or entry. A reached external
+operation is ineligible even inside an inline permission region. Neither
+permission nor a closure grants the evaluator the ability to execute
+foreign code. A constant's lexical scope does not create a callable.
+
+## Private cleanup and specialization
+
+Use the actual [release and continuation rules](../../RESOURCES.md) and
+the [checked exits](../P07/UNWIND.md). Owning private data can require a
+user hook. The hook's mere existence is not an observable effect. Its
+selected source body runs under the same permissions and budgets as any
+other reached call. An internal loop in that body can exhaust the budget;
+a reached prohibited effect cannot be hidden by dropping the enclosing
+object. A method that finishes an owner executes on the checked explicit
+call, never by automatic release. No public result may contain an owner
+with a hook or unresolved completion, including through nested fields
+or an active array element.
+
+Use the declaration's checked scope inventory for both named bodies and
+module initializers. For each release slot, specialize its storage in the
+enclosing instance first. Follow the same storage walk as release checking:
+apply the actual field substitutions, cover supported alternatives and
+skip empty arrays. Demand a generic hook by its declaration and closed
+receiver, with no own method arguments. Use ordinary instance deduplication,
+including across a source call, temporary, replacement and scope exit with
+the same receiver type. Do not replace the source occurrence's ordinary
+call link. In a template with no demand, check the hook definition but
+invent no receiver. A required call before ordinary linking requests the
+same specialization and resumes only when prepared.
+
+An explicit request inside a nontemplate body can run before that body's
+exit ranges close. Index each admitted release at registration, not at
+publication. The current body can observe its own checked prefix; other
+declarations require completed bodies. A loop rewind retracts exactly the
+speculative suffix from both the ordered rows and the site index. A trial
+or rejected signature cannot install a cleanup in a published context.
+
+At execution, act on the actual active payload and storage, never on all
+possible types. Keep a pending exit until the relevant reverse-ordered
+cleanup finishes. Consume installed elements and fields in reverse order;
+preserve the original initialized flag before extraction. Empty and untouched
+scalar-filled arrays have no per-element release walk. An overwritten value
+is released after evaluating the replacement and before installation.
+Failed calls still release pending owners whose arguments completed;
+successful handoff removes that debt. Only a completely initialized owner
+runs its own hook, before releasing remaining fields. A failed partial
+constructor releases just the installed fields, not a fabricated whole.
+Never repeat consumed slots or release a borrowed referent as an owner.
+In particular, a grouped or conditional owner returned to a caller leaves
+its expression's cleanup chain before that chain drains. A call does not
+take ownership of its prepared operands until entry. On early failure
+release those operands in reverse acquisition order, before the caller's
+handler. If finally supersedes a pending owned result, release that result
+instead of delivering it. Preserve the active exit, the next cleanup
+position and any pending installation while a hook body is being obtained.
+
+For example, two actual owners of `Lease<4>` and one of `Lease<8>` require
+two closed hook entries but three releases. An explicit early return
+does not skip them. A zero-width array of those owners invokes none.
+
+## Source callables
+
+An ordinary source function or an arrow may be passed and called inside
+an evaluation. Its private identity is the selected declaration, or the
+arrow occurrence, creator's closed instance and this creation's capture
+slots. No lexical captures means no capture storage; an arrow over a
+static parameter still uses its creator's closed instance. Dispatch by
+the actual callable, not by presence of an environment.
+Resolve a value callee once before actuals. Use ordinary call
+execution, including a fresh activation, for each invocation. A captured
+value lives across calls; an argument, local, result and control cursor
+do not. An expression-bodied arrow delivers its expression directly.
+Never execute an async or generator declaration as an ordinary function,
+even if its body has no reached suspension. An ordinary function is not
+classified as suspended by its result type.
+
+Use the [checked capture plan](../P06/CAPTURES.md), not a lexical search.
+If the outer closure already selected `p.x` and the inner one needs
+`p.x.y`, consume x from the root end of the path; only y remains.
+An explicit request in a function has no running caller frame. A read
+capture of an immutable scalar owner may still use the ordinary proven
+constant input, just as a direct read can. For example, given a constant
+uint32 n = 2, `comptime(apply(x => x + n, 3))` may observe 5. Resolve n
+by the same closed scalar rule, not by executing an arbitrary initializer.
+Use a read-only input in the evaluation environment, never a synthetic
+caller activation. A parameter, mutable local, loan, exclusive grant or
+move from outside the request cannot supply this evidence. This does
+not restrict local ownership or mutation inside an actual activation.
+For each capture in order, start at the enclosing activation or its
+already-selected capture. Follow only the fixed prefix beyond that
+capture. Read and write grants keep that storage; an owning capture
+moves it once. Preserve independent siblings. At a use, resolve the
+original occurrence to its capture ordinal and consume exactly the
+retained depth of field and constant index selections. Groups do not
+count. Any remaining projection, including a dynamic index, executes
+in ordinary order on each invocation. Neither a callback nor an
+environment can be materialized, even through an array or class. Check
+every stored component, including all overrides of a filled array;
+the implicit fill itself is a scalar zero, false or absence by construction.
+
+## Generic matrix and library calls
+
+For C03 use ordinary nested fixed arrays. Build each input from its
+written rows. An output with two explicit zero-filled scalar rows has
+an authored length requirement of two, not a new implicit zero rule
+for nested arrays. In this witness each output row has static width N;
+write every cell with the ordered multiply/add loop from k = 0 through
+K - 1. Results must be (38,44,50,56) and (83,98,113,128). A general M
+caller can supply an already-initialized output matrix; neither this
+test shape nor this operator grants implicit defaults for aggregates.
+
+For C08 check the open declaration without a consumer. On concrete
+demand project the instance types before evaluating required occurrences.
+Validate pending counts and extents in that instance. Order substitutions
+by their declaration positions and distinguish receiver environments.
+Two library calls can share an instance, not the runtime inputs or effects.
+A static mismatch carries both library operand and demanding use.
+
+## Language errors and continuations
+
+Apply [source continuations](../../RESOURCES.md#failure-and-control-flow)
+inside an evaluation, not host exceptions. A reached arithmetic or dynamic
+bounds fault and a checked throw travel to the innermost applicable source
+handler in the same required request. Preserve category, original operation
+and invocation chain through rethrow. A handler receives an owning Error;
+unbound catch consumes it. Error is not a publishable value. A failed
+callee leaves earlier writes through caller locations visible. A later
+argument failure must not enter the callee. A throw from a handler does not
+route back to itself.
+
+Keep the exact pending exit while running finally: normal continuation,
+return with its already-evaluated owner or location, jump to a selected loop,
+or error. A normal finally restores that exit and an abrupt finally replaces
+it. A break or continue within a protected region does not cross a finally
+outside the loop. Never traverse a suspended, unsafe or foreign body.
+Required operand typing, mandatory dependencies, static bounds and shifts,
+forbidden effects, cycles and evaluation refusals are not catchable. The
+observed failure at a request with an escaping language error is CONST04
+with the original causal chain. No error diagnostic on a handled path.
+
+## Evidence
+
+Exercise the public contract at module definitions and explicit requests,
+including two closed applications of one template, same-size different
+type alternatives, failed and successful bounds, default and explicit
+contents, empty shapes and exact budget prefixes. Keep the
+[execution witnesses](../../TESTING.md) separate from checking: frontend
+constants alone do not prove target arithmetic, order or cleanup.

@@ -1,0 +1,66 @@
+# Captured places and activation
+
+[Ownership, Closures](../../OWNERSHIP.md#closures) governs grants;
+[closure syntax and checking](../P03/CLOSURES.md) governs lexical scope
+and selection. [Origin contracts](ORIGINS.md) apply to the environment
+value and separately to the callable's eventual result.
+
+## Decision points
+
+1. Binding emits each free occurrence, its lexical declaration and the
+   immediate nested arrow, if any. Include occurrences in nested arrows
+   at their creation position. The outer arrow does not capture a local
+   declared within itself. A module constant is not a capture.
+2. A contextual trial does not consume, lend or record grants. Finish
+   checking the selected body on the explicit checker continuation stack.
+   Its captures are decided before checking the next actual operand. A
+   selected body is not replayed to arrive at a new overload.
+3. For a direct occurrence follow actual checked projections outward.
+   A direct stored field and known fixed element extend the place. A
+   dynamic index retains the array plus any captures of the index
+   expression; it does not cause the subscript, getter or invocation to
+   execute at creation. An actual selected mutable method, parameter,
+   projection assignment or update requires exclusive use. A nested
+   environment contributes the places it itself selected. Creating a
+   moving nested environment transfers, not merely reads, its inputs.
+4. Normalize required places in the creator's source order. Equal places
+   share one slot. If a required parent exists, it also supplies descendants;
+   otherwise independent fields stay independent. Keep the earliest use,
+   strongest required access and a mapping for every occurrence, including
+   nested sources. For example, reading `p.x` before writing `p.y` captures
+   two places, not one mutable `p`. Adding an actual use of `p` itself
+   instead yields one exclusive slot. No pairwise permutation search.
+5. Keep one capture plan on the selected Closure. At creation, reopen
+   the selected projections in the creator's own place inventory, check
+   readiness, authority, payload support and outstanding partial moves,
+   and activate the plan in lexical order. Consume each moved owner once,
+   including copyable scalars; use the ordinary partial extraction rules
+   for a moved field. Read and exclusive captures retain their parents
+   until last demand. Ownership of a captured value does not discard
+   obligations it carries. Rollback follows the same action mark as the
+   creator, not another persistent table. No invocation effect runs at
+   creation, including a possible fault or a move inside the literal.
+6. A caller must provide exclusive access to invoke an environment that
+   can write. Explicit annotations, calls, return and escaping assignments
+   cannot forget this permission. Every invocation restores its captures
+   on every exit. Captured ownership is not authority to make the function
+   single-use. An invocation cannot use an expired parent, including when
+   hidden under a stored callback, nor re-enter an exclusive grant.
+
+## Observable obligations
+
+The public occurrence-to-slot relation uses authenticated source identities.
+For each slot, observe its lexical root, selected place site, grant
+(Read/Mut/Owned) and write requirement. The enclosing signature advertises
+retained origins even when no body use can currently be observed. The result
+of invoking the closure obeys its distinct own result contract. Neither
+contract is a runtime test, and no backend chooses transfer mode.
+
+Close against [D09 and F01](../../TESTING.md): require real body proofs,
+same-root and sibling fields, lexical shadowing, nested retained and moved
+uses, real mutable receiver and mut parameter calls, duplicate references
+to one moved scalar, writable and frozen callback opposites, dead and
+loop-carried grants, owned snapshot vs returned local borrow, early
+failure, and no transfer during an unsuccessful trial. Preserve exact
+work cuts before touching candidate vectors, projections, nested captures
+or live grants. No checked program on a failing path.

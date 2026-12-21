@@ -1,4 +1,13 @@
-import { isUint32, type uint32 } from "./core.js";
+import { type int32, isUint32, type uint32 } from "./core.js";
+
+export function validLabel(text: string): boolean {
+    return typeof text === "string" && text.length > 0 && text.isWellFormed();
+}
+
+export function compareText(left: string, right: string): int32 {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+}
 
 export class SourceText {
     private readonly text: string;
@@ -32,6 +41,17 @@ export class SourceText {
         const scalar = this.text.codePointAt(offset);
         if (scalar === undefined || (scalar >= 0xdc00 && scalar <= 0xdfff)) return null;
         return scalar;
+    }
+
+    slice(start: uint32, end: uint32): string | null {
+        if (!isUint32(start) || !isUint32(end) || start > end || end > this.length
+            || (start < this.length && this.scalarAt(start) === null)
+            || (end < this.length && this.scalarAt(end) === null)) return null;
+        return this.text.slice(start, end);
+    }
+
+    content(): string {
+        return this.text;
     }
 
     matches(start: uint32, end: uint32, expected: string): boolean {

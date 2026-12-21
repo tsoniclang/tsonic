@@ -164,7 +164,9 @@ compiler operations.
 | --- | --- | --- |
 | `model/range.ts` | Portable bounds check over admitted unsigned operands | Compare, then subtract in the same width. |
 | `model/source.ts` | Portable forward cursor, bytes consumed, UTF-16 line starts and diagnostic lookup | One mutable cursor, one growable row vector. A lookup carries a branch and a single unsigned payload, never a pointer into the vector. |
-| `platform/core.ts` | Seed spelling for unsigned 32-bit scalars and exclusive receiver access; check external widths | UInt32 or equivalent and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
+| `platform/core.ts` | Seed spellings for signed and unsigned 32-bit scalars, binary64 and exclusive receiver access; check external widths | Fixed-width scalar equivalents and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
+| `platform/wide.ts` | Exact integer arithmetic, signed and unsigned bit extraction | Bounded multiword operations. Only the scalar owner decides source width, checked overflow and rounding. |
+| `platform/ieee.ts` | Bit-preserving float reads and writes with an explicit precision | Reinterpret the selected format and pack at its own precision. No decimal parsing or shared mutable state. |
 | `platform/text.ts` | Node adapter for strict UTF-8 admission, immutable source text, scalar access and exact range comparison | Share immutable text by value. Direct UTF-16 access on CIL; on a byte-oriented host use a contiguous decoded unit buffer or indexed view, never a prefix rescan per access. |
 | `platform/uint32-vector.ts` | Bounded packed storage, reservation, append and indexed scalar read | UInt32 array or contiguous typed list. Copy live rows on growth, not on read. |
 | `platform/text-index.ts` | Exact scalar-string interning and lookup; duplicate hits still succeed at capacity | Ordinal string dictionary or equivalent exact keyed storage with an unsigned ordinal. Never derive IDs from map iteration. |

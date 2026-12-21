@@ -1,0 +1,606 @@
+import type { NumericFault } from "./operators.js";
+import type { NonVoidKind } from "./core.js";
+import type { int32, mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
+    type SyntaxCharge } from "./limits.js";
+import { orderedPositions } from "./order.js";
+import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
+import type { Span } from "./span.js";
+import type { Expectation, Production, TokenKind } from "./token.js";
+
+export type EvaluationFault = NumericFault | "Bounds" | "Throw";
+export type Actual = EvaluationFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
+export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+
+export class Finding {
+    readonly code: SourceCode;
+    readonly span: Span;
+    readonly related: Span | null;
+    readonly trail: List<Span> | null;
+    readonly expected: Expected | null;
+    readonly actual: Actual | null;
+    readonly production: Production | null;
+    readonly spelling: string | null;
+
+    private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
+        actual: Actual | null, production: Production | null, spelling: string | null, trail: List<Span> | null = null) {
+        this.code = code;
+        this.span = span;
+        this.related = related;
+        this.trail = trail;
+        this.expected = expected;
+        this.actual = actual;
+        this.production = production;
+        this.spelling = spelling;
+    }
+
+    static release(code: "DROP01" | "DROP02" | "DROP03" | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01",
+        span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static suspension(code: "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static resource(code: "RESOURCE01" | "LOCK01" | "LOCK02", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static external(code: "EXTERNAL01" | "EXTERNAL02" | "UNSAFE01" | "UNSAFE02" | "UNSAFE03", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
+        const trail = new List<Span>();
+        trail.append(test);
+        return new Finding("LOOP02", call, dependency, null, null, null, null, trail);
+    }
+
+    static constant(code: "CONST01" | "CONST02" | "CONST03" | "CONST04", request: Span,
+        origin: Span, trail: List<Span>, fault: EvaluationFault | null = null): Finding {
+        return new Finding(code, request, origin, null, fault, null, null, trail);
+    }
+
+    static simple(code: "ARROW01" | "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
+        return new Finding(code, span, null, null, null, null, null);
+    }
+
+    static token(span: Span, expected: Expectation, actual: TokenKind): Finding {
+        return new Finding("SYN03", span, null, expected, actual, null, null);
+    }
+
+    static missingBody(span: Span, name: Span): Finding {
+        return new Finding("SYN04", span, name, "LBrace", null, null, null);
+    }
+
+    static reserved(span: Span, spelling: string): Finding {
+        return new Finding("SYN05", span, null, "BindingName", null, null, spelling);
+    }
+
+    static unsupported(span: Span, production: Production, actual: TokenKind): Finding {
+        return new Finding("SYN06", span, null, null, actual, production, null);
+    }
+
+    static duplicate(span: Span, first: Span): Finding {
+        return new Finding("BIND01", span, first, null, null, null, null);
+    }
+
+    static link(code: LinkCode, span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, spelling);
+    }
+
+    static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding("BIND05", span, related, null, null, "Decorator", spelling);
+    }
+
+    static missingValue(span: Span, spelling: string): Finding {
+        return new Finding("BIND04", span, null, null, null, null, spelling);
+    }
+
+    static missingType(span: Span, spelling: string): Finding {
+        return new Finding("BIND02", span, null, null, null, null, spelling);
+    }
+
+    static cyclicAlias(span: Span, definition: Span): Finding {
+        return new Finding("BIND03", span, definition, null, null, null, null);
+    }
+
+    static arity(span: Span, definition: Span | null, expected: uint32, actual: uint32): Finding {
+        return new Finding("SIG03", span, definition, expected, actual, null, null);
+    }
+
+    static operator(code: "OP01" | "OP02" | "OP03", span: Span, origin: Span | null): Finding {
+        return new Finding(code, span, origin, null, null, null, null);
+    }
+
+    static staticArgument(span: Span, binder: Span | null): Finding {
+        return new Finding("KIND03", span, binder, null, null, null, null);
+    }
+
+    static kindBound(span: Span): Finding {
+        return new Finding("KIND01", span, null, null, null, null, null);
+    }
+
+    static kindArgument(span: Span, binder: Span, expected: uint32, actual: uint32): Finding {
+        return new Finding("KIND02", span, binder, expected, actual, null, null);
+    }
+
+    static notConstructor(span: Span, definition: Span | null): Finding {
+        return new Finding("SIG04", span, definition, "TypeConstructor", "Type", null, null);
+    }
+
+    static overloadedEntry(span: Span, first: Span): Finding {
+        return new Finding("ENTRY04", span, first, null, null, null, null);
+    }
+
+    static entryResult(span: Span, actual: NonVoidKind): Finding {
+        return new Finding("ENTRY02", span, null, "Void", actual, null, null);
+    }
+
+    static unselected(span: Span, declaration: Span | null): Finding {
+        return new Finding("BODY05", span, declaration, "Callable", null, null, null);
+    }
+
+    static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
+        return new Finding("CALL02", span, origin, expected, actual, null, null);
+    }
+
+    static capability(code: "CAP01" | "CAP02" | "CAP03" | "CAP04", site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
+    }
+
+    static access(code: "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02" | "ORIGIN01" | "ORIGIN02" | "LOAN01" | "LOAN02", site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
+    }
+
+    static local(code: "LOCAL01" | "LOCAL02" | "LOCAL03", site: Span, origin: Span): Finding {
+        return new Finding(code, site, origin, null, null, null, null);
+    }
+
+    static member(code: "CALL06" | "BOUND01" | "IMPL01" | "IMPL02" | "SIG07" | "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
+        site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
+    }
+
+    static notConstructible(span: Span, origin: Span | null, spelling: string): Finding {
+        return new Finding("CALL05", span, origin, "Constructor", null, null, spelling);
+    }
+
+    static ambiguousCall(span: Span, declaration: Span): Finding {
+        return new Finding("CALL04", span, declaration, null, null, null, null);
+    }
+
+    static bound(code: "NUM04" | "INDEX01", count: Span, operand: Span, limit: uint32, actual: uint32, instance: Span | null): Finding {
+        const trail = new List<Span>();
+        if (instance !== null) trail.append(instance);
+        return new Finding(code, count, operand, limit, actual, null, null, trail);
+    }
+
+    static mismatch(code: "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
+        expected: Expected, actual: Actual): Finding {
+        return new Finding(code, span, origin, expected, actual, null, null);
+    }
+
+    static fallthrough(span: Span, result: Span, expected: NonVoidKind): Finding {
+        return new Finding("BODY01", span, result, expected, "Fallthrough", null, null);
+    }
+}
+
+export class Location {
+    readonly #path: string;
+    readonly #span: Span;
+    readonly #line: uint32;
+    readonly #column: uint32;
+
+    constructor(span: Span, index: SourceIndex) {
+        const lines = index.fileFor(span.key());
+        const unit = lines.unit();
+        const line = lines.lineAt(span.start());
+        const column = lines.columnAt(span.start());
+        if (span.key().compare(unit.key()) !== 0 || line === null || column === null || !span.within(unit.text().length)) {
+            throw new Error("Location outside scanned text");
+        }
+        this.#path = unit.diagnosticPath();
+        this.#span = span;
+        this.#line = line;
+        this.#column = column;
+    }
+
+    key(): ModuleKey { return this.#span.key(); }
+    diagnosticPath(): string { return this.#path; }
+    span(): Span { return this.#span; }
+    line(): uint32 { return this.#line; }
+    column(): uint32 { return this.#column; }
+}
+
+export interface SourceIndex {
+    fileFor(key: ModuleKey): LineIndex;
+}
+
+export interface LineIndex {
+    unit(): UnitSource;
+    lineAt(offset: uint32): uint32 | null;
+    columnAt(offset: uint32): uint32 | null;
+}
+
+export class RelatedSites {
+    readonly #items = new List<Location>();
+
+    constructor(finding: Finding, lines: SourceIndex) {
+        if (finding.related !== null) this.#items.append(new Location(finding.related, lines));
+        const trail = finding.trail;
+        if (trail !== null) {
+            for (let index: uint32 = 0; index < trail.count(); index += 1) {
+                this.#items.append(new Location(trail.at(index), lines));
+            }
+        }
+    }
+
+    count(): uint32 { return this.#items.count(); }
+    at(position: uint32): Location { return this.#items.at(position); }
+}
+
+export class Diagnostic {
+    readonly #finding: Finding;
+    readonly #primary: Location;
+    readonly #related: RelatedSites;
+
+    constructor(finding: Finding, lines: SourceIndex) {
+        this.#finding = finding;
+        this.#primary = new Location(finding.span, lines);
+        this.#related = new RelatedSites(finding, lines);
+    }
+
+    code(): SourceCode { return this.#finding.code; }
+    key(): ModuleKey { return this.#primary.key(); }
+    diagnosticPath(): string { return this.#primary.diagnosticPath(); }
+    span(): Span { return this.#primary.span(); }
+    line(): uint32 { return this.#primary.line(); }
+    column(): uint32 { return this.#primary.column(); }
+    related(): RelatedSites { return this.#related; }
+    expected(): Expected | null { return this.#finding.expected; }
+    actual(): Actual | null { return this.#finding.actual; }
+    production(): Production | null { return this.#finding.production; }
+    spelling(): string | null { return this.#finding.spelling; }
+}
+
+export class Diagnostics {
+    readonly #items: List<Diagnostic>;
+
+    constructor(items: List<Diagnostic>) {
+        if (items.count() === 0) throw new Error("Empty rejection");
+        this.#items = items;
+    }
+
+    count(): uint32 { return this.#items.count(); }
+    at(position: uint32): Diagnostic { return this.#items.at(position); }
+}
+
+function rank(code: SourceCode): uint32 {
+    switch (code) {
+        case "SYN01": return 0;
+        case "SYN02": return 1;
+        case "SYN03": return 2;
+        case "SYN04": return 3;
+        case "SYN05": return 4;
+        case "SYN06": return 5;
+        case "SYN07": return 6;
+        case "SYN08": return 7;
+        case "SYN09": return 8;
+        case "SYN10": return 9;
+        case "BIND01": return 10;
+        case "BIND02": return 11;
+        case "BIND03": return 12;
+        case "BIND04": return 13;
+        case "SIG01": return 14;
+        case "SIG02": return 15;
+        case "SIG03": return 16;
+        case "SIG04": return 17;
+        case "ENTRY01": return 18;
+        case "ENTRY02": return 19;
+        case "ENTRY03": return 20;
+        case "ENTRY04": return 21;
+        case "ENTRY05": return 22;
+        case "BODY01": return 23;
+        case "BODY02": return 24;
+        case "BODY03": return 25;
+        case "BODY04": return 26;
+        case "BODY05": return 27;
+        case "LINK01": return 28;
+        case "LINK02": return 29;
+        case "LINK03": return 30;
+        case "LINK04": return 31;
+        case "LINK05": return 32;
+        case "LINK06": return 33;
+        case "CALL01": return 34;
+        case "CALL02": return 35;
+        case "CALL03": return 36;
+        case "CALL04": return 37;
+        case "NUM01": return 38;
+        case "NUM02": return 39;
+        case "NUM03": return 40;
+        case "NUM04": return 41;
+        case "BIND05": return 42;
+        case "CALL05": return 43;
+        case "SIG05": return 44;
+        case "SIG06": return 45;
+        case "FIELD01": return 46;
+        case "FIELD02": return 47;
+        case "FIELD03": return 48;
+        case "FIELD04": return 49;
+        case "FIELD05": return 50;
+        case "FIELD06": return 51;
+        case "SIG07": return 52;
+        case "LOCAL01": return 53;
+        case "LOCAL02": return 54;
+        case "LOCAL03": return 55;
+        case "SIG08": return 56;
+        case "ACCESS01": return 57;
+        case "ACCESS02": return 58;
+        case "ACCESS03": return 59;
+        case "CAP01": return 60;
+        case "CAP02": return 61;
+        case "CAP03": return 62;
+        case "CAP04": return 63;
+        case "SIG09": return 64;
+        case "IMPL01": return 65;
+        case "IMPL02": return 66;
+        case "KIND01": return 67;
+        case "KIND02": return 68;
+        case "OP01": return 69;
+        case "OP02": return 70;
+        case "OP03": return 71;
+        case "SIG10": return 72;
+        case "BOUND01": return 73;
+        case "CALL06": return 74;
+        case "LOOP01": return 75;
+        case "LOOP02": return 76;
+        case "CONST01": return 77;
+        case "CONST02": return 78;
+        case "CONST03": return 79;
+        case "CONST04": return 80;
+        case "KIND03": return 81;
+        case "MOVE01": return 82;
+        case "MOVE02": return 83;
+        case "INDEX01": return 84;
+        case "INDEX02": return 85;
+        case "ORIGIN01": return 88;
+        case "ORIGIN02": return 89;
+        case "LOAN01": return 90;
+        case "LOAN02": return 91;
+        case "DROP01": return 100;
+        case "DROP02": return 101;
+        case "DROP03": return 102;
+        case "FINISH01": return 103;
+        case "FINISH02": return 104;
+        case "FINISH03": return 105;
+        case "CLOSE01": return 106;
+        case "ARROW01": return 86;
+        case "ARROW02": return 87;
+        case "EXTERNAL01": return 92;
+        case "EXTERNAL02": return 93;
+        case "UNSAFE01": return 94;
+        case "UNSAFE02": return 95;
+        case "UNSAFE03": return 96;
+        case "RESOURCE01": return 97;
+        case "LOCK01": return 98;
+        case "LOCK02": return 99;
+        case "SUSPEND01": return 120;
+        case "SUSPEND02": return 121;
+        case "SUSPEND03": return 122;
+        case "SEND01": return 123;
+    }
+}
+
+function compareSpans(first: Span, second: Span): int32 {
+    const order = first.key().compare(second.key());
+    if (order !== 0) return order;
+    if (first.start() !== second.start()) return first.start() < second.start() ? -1 : 1;
+    if (first.end() === second.end()) return 0;
+    return first.end() < second.end() ? -1 : 1;
+}
+
+function compareFindings(first: Finding, second: Finding): int32 {
+    const primary = compareSpans(first.span, second.span);
+    if (primary !== 0) return primary;
+    if (first.code !== second.code) return rank(first.code) < rank(second.code) ? -1 : 1;
+    if (first.related === null) return second.related === null ? 0 : -1;
+    if (second.related === null) return 1;
+    return compareSpans(first.related, second.related);
+}
+
+export class TrialFindings {
+    readonly count: uint32;
+    readonly depth: uint32;
+
+    constructor(count: uint32, depth: uint32) {
+        this.count = count;
+        this.depth = depth;
+    }
+}
+
+export class Reports {
+    private nodes: Counter;
+    private priorNodes: Counter | null = null;
+    private diagnostics: Counter;
+    private work: Counter;
+    private instances: Counter;
+    private readonly depth: uint32;
+    private readonly frames: uint32;
+    private suspended: uint32 = 0;
+    private steps: Counter;
+    private allocated: Counter;
+    private nestingFailure: LimitIssue | null = null;
+    private findings = new List<Finding>();
+    private flowDepth: uint32 = 0;
+
+    beginTrial(this: mut<Reports>): TrialFindings {
+        const depth = this.flowDepth;
+        return new TrialFindings(this.beginFlow(), depth);
+    }
+
+    discardTrial(this: mut<Reports>, mark: TrialFindings): boolean {
+        if (this.flowDepth <= mark.depth || this.findings.count() < mark.count) throw new Error("Invalid trial boundary");
+        const clean = this.findings.count() === mark.count;
+        this.flowDepth = mark.depth;
+        while (this.findings.count() > mark.count) this.findings.pop();
+        return clean;
+    }
+
+    beginFlow(this: mut<Reports>): uint32 {
+        this.flowDepth += 1;
+        return this.findings.count();
+    }
+
+    bodyCheckpoint(): Counter {
+        if (this.flowDepth !== 0) throw new Error("Unclosed flow boundary");
+        return this.diagnostics.fork();
+    }
+
+    abandonBody(this: mut<Reports>, checkpoint: Counter): void {
+        if (this.stopped() || checkpoint.used() > this.diagnostics.used()) throw new Error("Invalid body boundary");
+        this.flowDepth = 0;
+        this.diagnostics = checkpoint;
+        while (this.findings.count() > checkpoint.used()) this.findings.pop();
+    }
+
+    settleFlow(this: mut<Reports>, mark: uint32, stable: boolean): boolean {
+        if (this.flowDepth === 0 || mark > this.findings.count()) throw new Error("Invalid flow boundary");
+        this.flowDepth -= 1;
+        if (!stable) {
+            while (this.findings.count() > mark) this.findings.pop();
+            return true;
+        }
+        if (this.flowDepth === 0) {
+            for (let index = mark; index < this.findings.count(); index += 1) {
+                const finding = this.findings.at(index);
+                if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
+            }
+        }
+        return true;
+    }
+
+    constructor(limits: ProjectLimits, work: Counter) {
+        this.nodes = new Counter("nodes", limits.nodes());
+        this.diagnostics = new Counter("diagnostics", limits.diagnostics());
+        this.work = work;
+        this.instances = new Counter("instances", limits.instances());
+        this.depth = limits.depth();
+        const evaluation = limits.evaluation();
+        this.frames = evaluation.frames();
+        this.steps = new Counter("evaluationSteps", evaluation.steps());
+        this.allocated = new Counter("evaluationBytes", evaluation.bytes());
+    }
+
+    stopped(): boolean {
+        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped()
+            || this.instances.stopped() || this.steps.stopped() || this.allocated.stopped();
+    }
+    hasErrors(): boolean { return this.findings.count() !== 0; }
+    beginSyntaxTrial(this: mut<Reports>): void {
+        if (this.stopped() || this.priorNodes !== null) throw new Error("Invalid syntax trial");
+        this.priorNodes = this.nodes;
+        this.nodes = this.nodes.fork();
+    }
+
+    settleSyntaxTrial(this: mut<Reports>, commit: boolean): void {
+        if (this.priorNodes === null) throw new Error("Missing syntax trial");
+        if (!commit && !this.stopped()) this.nodes = this.priorNodes;
+        this.priorNodes = null;
+    }
+
+    nodeCount(): uint32 { return this.nodes.used(); }
+    errorCount(): uint32 { return this.diagnostics.used(); }
+    limit(): LimitIssue {
+        if (this.nestingFailure !== null) return this.nestingFailure;
+        if (this.work.stopped()) return this.work.issue();
+        if (this.instances.stopped()) return this.instances.issue();
+        if (this.steps.stopped()) return this.steps.issue();
+        if (this.allocated.stopped()) return this.allocated.issue();
+        return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+    }
+
+    admitEvaluationBytes(this: mut<Reports>, site: ChargeSite, bytes: uint32): boolean {
+        return !this.stopped() && this.allocated.admit(bytes, site);
+    }
+
+    suspendEvaluation(this: mut<Reports>, active: uint32): void {
+        if (active > this.frames - this.suspended) throw new Error("Unadmitted evaluator stack");
+        this.suspended += active;
+    }
+
+    resumeEvaluation(this: mut<Reports>, active: uint32): void {
+        if (active > this.suspended) throw new Error("Missing evaluator stack");
+        this.suspended -= active;
+    }
+
+    admitEvaluation(this: mut<Reports>, site: ChargeSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
+        if (this.stopped()) return false;
+        if (enabled && !this.steps.admit(1, site)) return false;
+        if (active >= this.frames - this.suspended) {
+            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", this.suspended + active, 1, this.frames, site);
+            return false;
+        }
+        return this.allocated.admit(bytes, site);
+    }
+
+    admitInstance(this: mut<Reports>, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.instances.admit(1, new ChargeSite(span.key(), span, "specialization"));
+    }
+
+    admitOperation(this: mut<Reports>, site: ChargeSite): boolean {
+        return !this.stopped() && this.work.admit(1, site);
+    }
+
+    admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.work.admit(count, new ChargeSite(span.key(), span, site));
+    }
+
+    enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
+        if (this.stopped()) return false;
+        const site = new ChargeSite(span.key(), span, operation);
+        if (active >= this.depth) {
+            this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
+            return false;
+        }
+        return this.nodes.admit(1, site);
+    }
+
+    admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.nodes.admit(count, new ChargeSite(span.key(), span, site));
+    }
+
+    capacity(this: mut<Reports>, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.nodes.capacity(1, new ChargeSite(span.key(), span, "function"));
+    }
+
+    lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.report(Finding.simple(code, span));
+    }
+
+    report(this: mut<Reports>, finding: Finding): boolean {
+        if (this.stopped() || this.priorNodes !== null) return false;
+        if (this.flowDepth !== 0 && this.findings.count() - this.diagnostics.used() > this.diagnostics.remaining()) return true;
+        if (this.flowDepth === 0 && !this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
+        this.findings.append(finding);
+        return true;
+    }
+
+    rejection(lines: SourceIndex): Diagnostics {
+        if (this.stopped()) throw new Error("Cannot publish a truncated rejection");
+        const order = orderedPositions(this.findings.count(), (first, second) =>
+            compareFindings(this.findings.at(first), this.findings.at(second)));
+        const items = new List<Diagnostic>();
+        for (let index: uint32 = 0; index < order.count(); index += 1) {
+            items.append(new Diagnostic(this.findings.at(order.at(index)), lines));
+        }
+        return new Diagnostics(items);
+    }
+}

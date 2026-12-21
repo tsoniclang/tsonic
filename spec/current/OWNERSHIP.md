@@ -166,6 +166,26 @@ writable `c`. `move(c).finish()` consumes a nonimplicit owner. Unqualified
 ordinary argument checks to the receiver first. Do not silently bind an
 unbound method to save its receiver. No privilege from being inside a method.
 
+For an [interface value](GENERICS.md#interface-values), distinguish the
+**slot** from the **implementation inside it**:
+
+- `s: Shape` can read a Tile without moving or copying it. A result
+  borrowed from `this` keeps that actual source alive, not a temporary
+  representation manufactured by a target.
+- `s: mut<Shape>` can replace the slot with a different implementing
+  class. A variable declared `let s: Shape = new Tile();` can supply that
+  slot. A variable declared `let t = new Tile();` cannot: writing a
+  UnitSquare into Tile storage would be unsound. Use `mut<T>` with
+  `T extends Shape` for exact concrete storage. A mutable method on the
+  hidden receiver acts on the existing payload, not on a widened slot.
+- `s: owned<Shape>`, storage and value returns require ordinary acquisition.
+  Preserve the payload's supporting grants and release exactly once on
+  overwrite, abandonment or scope exit unless handed off. A concrete
+  implicit copy, if authorized, happens **before** hiding the class.
+  The interface does not promise copyability, transfer across threads or
+  shared access. Never erase a mandatory completion that the receiver
+  contract cannot discharge, or store a loan beyond its backing lifetime.
+
 ## Provenance in signatures
 
 ```ts

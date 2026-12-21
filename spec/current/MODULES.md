@@ -70,6 +70,7 @@ may validate identity and preconditions, not recompute it.
 | `types/scalars` | Token digits or typed operands, domain and policy | Exact value, result domain, fault or invalid fit | Single versus double rounding |
 | `types/storage` | Declared stored paths and selected arguments | Containment, capability and obligation facts | Phantom argument versus stored editor |
 | `signatures/headers` | Bound declarations and types | Formal, receiver, result and callable contracts | Method and free function receiver count |
+| `signatures/interfaces` | Applied claims, requirements and class members | Verified member per claim and requirement; eligibility of the interface as a value type | A concrete self argument is legal in a bound, not through a hidden receiver |
 | `signatures/origins` | Signature parameters and stored slots | Declared origin relation | Same-typed inputs in opposite result paths |
 | `signatures/external` | Actual declaration and source contract | Checked foreign requirements | Unrelated overload or escape |
 | `check/expressions` | One node and expected position | Typed use, scalar constant fact or demand for a child | Built-in sum versus pure ordinary call |
@@ -77,7 +78,7 @@ may validate identity and preconditions, not recompute it.
 | `check/candidates` | Member visibility, receiver and family slots | Unique candidate identities, no selection | Two operands expose one operator |
 | `check/inference` | One candidate and typed/latent arguments | Private substitutions and applicability | Mismatch on repeated K |
 | `check/selection` | Candidates, ranks and independent refinements | Winner, required flow fact or conflict | Circular dependency versus fresh test |
-| `check/calls` | Selected declaration or callable use, positions and actuals | One invocation with handoff, dependency, effects and result | Same callback use with two runtime values |
+| `check/calls` | Selected declaration, interface slot or callable use, positions and actuals | One invocation with handoff, dependency, effects and result | Same receiver use with two runtime implementations |
 | `check/patterns` | Selected test and normalized alternatives | True and false subsets | Root union versus nested type argument |
 | `check/captures` | Free actual uses and capture syntax | Ordered environment and invocation needs | Writable capture under read-only call |
 | `check/statements` | Typed source actions and active scopes | Successor points and continuation identity | Continue through finally |
@@ -90,7 +91,7 @@ may validate identity and preconditions, not recompute it.
 | `evaluate/eligibility` | Reached checked effect | Permission or prohibited dependency | Clock hidden beneath an ordinary call |
 | `evaluate/execute` | Checked uses and finite frames | Exact evaluation result or cause | Resource stop during recursion |
 | `evaluate/materialize` | Completed value and dependencies | Owned constant data | Pointer or borrowed view cannot escape |
-| `check/instances` | Exact declaration and substitutions | Interned key, queued body and actual dependency | Same-key recursion versus growing recursion |
+| `check/instances` | Exact declaration, substitutions and selected deliveries | Interned key, queued body and actual dependency, including witness entries | Same-key recursion versus growing recursion |
 | `check/session` | Typed work and completion states | Scheduling, limits and diagnostic collection | Repeat request from another caller |
 | `checked/finalize` | Closed input graph and results | Owned checked program or invariant failure | Wrong context with matching local ordinal |
 

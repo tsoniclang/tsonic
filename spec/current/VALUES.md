@@ -129,6 +129,8 @@ concrete alternatives or parameters which become closed on substitution.
 Do not model a union by arbitrary object membership. No implicit conversion
 between numerically similar arms. Identity injection is permitted into a
 union containing that exact type; a smaller union can widen by inclusion.
+For a concrete supplier without an exact arm, apply the
+[interface delivery rule](GENERICS.md#interface-values) before injection.
 A literal uses the unique best arm under the literal selection rules.
 Reject ambiguous injection. Never drop an owned alternative by widening.
 

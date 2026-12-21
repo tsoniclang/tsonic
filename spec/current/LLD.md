@@ -82,7 +82,7 @@ unresolved authored import or contract contradicting a real signature is
 a source failure. Do not silently discard duplicate rows or rescan the disk.
 
 The adapter enumerates the explicit project and selected package inventory
-without parsing language syntax. Starting at the roots, `binding/modules`
+without parsing language syntax. Starting at the roots, the binding layer
 resolves each parsed specifier against that immutable input by the
 [language rules](LANGUAGE.md). Key resolution by importing module and
 decoded specifier, retain every occurrence for diagnostics and edge role,
@@ -149,6 +149,7 @@ not equivalent to an absent property.
 | --- | --- |
 | Declaration | Module, defining syntax, symbol and kind. Distinguish overloads by actual declaration; imported aliases point to it. |
 | Type | Exact built-in domain, or declaration and ordered type/static arguments, or normalized closed alternatives, or a callable signature, or a symbolic parameter/application. No erased `number`. |
+| Interface delivery | Supplying use and selected destination, applied interface, actual access and payload origins. A new concrete supplier binds its verified claim and closed implementations; forwarding retains the existing evidence. |
 | Value argument | Selected type and exact value, not token spelling or lossy numeric hash. Static `uint32(4)` and `int32(4)` are not the same input. |
 | Specialization | Defining declaration, containing instance, ordered kind-tagged type, constructor and static substitutions. Include lexical enclosing substitutions for nested bodies. Never key on runtime argument values. |
 | Use | Original occurrence plus its checking context (declaration/template, concrete instance or required evaluation). One selected meaning per use. Temporary trial states do not enter publication. |
@@ -165,6 +166,131 @@ unrelated clone. Keep transient work private. An owned index may accelerate
 one lookup where measurements justify it; never reconstruct a decision by
 comparing printed text.
 
+### Decisions shared by subsystems
+
+- Distinguish a bound, an interface value type and the private self
+  parameter of a requirement. They share one declaration, not one type.
+  A **witness** is the proof linking a specific implementing class and
+  interface application to the actual methods. Create it at a selected
+  delivery, never by inspecting the receiver at a later call. The public
+  proof is not a mandated runtime object. See
+  [P04](implementation/P04/RESOLUTION.md#interface-delivery-and-invocation).
+- The source of a decision is unique. Binding records the free lexical
+  occurrence, its declaration and any nested creation through which it
+  passes. Only the selected body fixes the projection. Capture formation
+  applies the plan in the creator before its next operand. No move in a
+  private trial, no deferred creation after a later argument. A constant
+  initializer may contain a block-bodied arrow; use those real scope
+  ranges without manufacturing an entry for the constant.
+- The committed body must be checked before a required evaluation can
+  invoke it, **including a literal with no captures**. Only capture
+  acquisition depends on the free-root count. A trial selects a signature;
+  its discarded body is not evidence for execution. See the
+  [invocation schedule](implementation/P03/CLOSURES.md).
+- Rewind a partial check by decisions actually made, not by every
+  syntax position below the first unfinished expression. A preview
+  selecting an outer callback need not have entered its nested callbacks.
+  Pair each new action with its source ordinal while the declaration
+  is open. Restore the mark by popping the same suffix from both and
+  clearing only its use references. Do not modify committed prefix
+  actions from a trial. Discard the ordinal scratch space at closure;
+  no extra reverse map belongs to a checked program.
+- Borrowing a call result and consuming an independent copy are distinct.
+  Record the latter once on the selected call. The evaluator follows
+  the actual caller location for a loan and detaches only a selected
+  copy, never because the host representation happens to alias. The same
+  rule holds when a destination is selected after checking the operand.
+- A constructor's body has a void return destination, but the selected
+  construction produces the object. Its signature maps each borrowed
+  field path to formal sources, distinguishing a loan **of** the
+  argument from a dependency carried **by** it. The caller substitutes
+  the actual argument. Initialization installs that reference; a later
+  write through a mutable field changes the referent, not the source
+  relation. A read-only field cannot be used to write through it.
+  Evaluation and the checked reader use the same field access and
+  path relation. Never copy or discharge a borrowed field as an owner.
+- A contract-only declaration is not an executable entry. The literal
+  arrow in the resolved unsafe operation is an inline acknowledgement,
+  not a closure or control-flow boundary. Use the ordinary selected call
+  and its grants; bind the permission only to that occurrence. See
+  [external calls](implementation/P08/EXTERNAL.md).
+- An intrinsic payload has no fabricated source field. Its projection
+  is a child of the actual owner's place. A protected payload additionally
+  depends on its exact using binding through every derived loan. See
+  [standard resources](implementation/P08/LIBRARY.md).
+- A function's declared result and its body's return destination are
+  different for suspension. Retain both at their owners, not as an
+  erased task or an invented generator invocation. The source modifier,
+  not the return type alone, governs the body and failure timing.
+  [Suspension](implementation/P08/SUSPENSION.md) shares the ordinary
+  initialization joins, call grants, storage and exit machinery. The
+  provider owns the machine, scheduling and close synchronization.
+- Thread transfer and concurrent access require separate stored-component
+  and operation checks. Neither is a level in the copyability hierarchy.
+  Retain actual invocation and cleanup dependencies until selected bodies
+  are complete. Follow the selected supplier, not a name or signature.
+- Unscoped retention is a demand on actual carried origins, including
+  through forwarding formals. Roll back call edges alongside abandoned
+  decisions. Do not manufacture a loan for a transferred fresh value.
+  Scope and temporary cleanup come from one inventory, with lexical
+  release order and executable closed hooks as distinct observations.
+  An actual required evaluation may inspect the selected prefix of the
+  body currently being checked. The operation, its release slot and any
+  continuation demands belong to the same attempt. Remove all three
+  on retry, not just the operation; no trial may execute a user hook.
+  Distinguish inline layout edges from ownership edges: a reference
+  object's owned children still participate in cleanup. Specialization
+  projects the same source slots to their closed obligations before
+  execution. Readers and evaluation share that projection.
+  See [unwind](implementation/P07/UNWIND.md) and
+  [materialization](implementation/P05/MATERIALIZATION.md).
+- A read-result operator used for compound assignment must deliver an
+  independent value to the saved place. Use the selected signature's
+  result, not the statement's void type, for that decision.
+- Syntax retains the written head and argument positions. Only binding of
+  the head selects a core convention. The same rule applies to renamed
+  collections, access modes and origin annotations. In an origin position
+  a name resolves to the exact input, `this` is the existing SelfType,
+  and a map associates ordered fields with nested terms. Never infer the
+  convention from text. A map elsewhere is not an object type.
+- One callable type records the ordered parameter modes, referent types,
+  result mode and per-path formal origins. Keep receiver identity distinct
+  from argument zero. Substitution preserves those relationships. At a call
+  translate each advertised dependency to actual storage, not just the
+  branch observed in a particular body. The type of an arrow input comes
+  from that invocation, not the enclosing function's numbered slot.
+- An owning destination may be known immediately (a fixed array element)
+  or only after selection (an overloaded formal). Record one copy or
+  transfer on the supplied occurrence. A projection of a choice retains
+  the ordered field and element path for each possible root. Protect the
+  bases while evaluating a shared index once; retain only actual read
+  grants through a call, never an already-delivered independent copy.
+  See [places and handoff](implementation/P06/OWNED.md).
+- A closure creates a value in one invocation and runs its body in another.
+  Keep lexical bindings but separate control flow, ownership state, exits
+  and scope ranges. Creation effects belong to the creator; invocation
+  effects do not. Overload trials must not supply either set of effects.
+  Their rollback covers pending work, decisions, origin and failure
+  obligations and provisional findings, never spent budget.
+- A fact query can read a known scalar under a required expression without
+  making an evaluation request. It cannot execute source, manufacture a
+  return proof from an unknown condition or publish a constant. Only a
+  selected request can materialize an immutable result. Its active type
+  is distinct from the declared result union. Read numeric words as such,
+  a bounded index with its extent, and aggregate children in source order
+  without projecting a runtime storage representation.
+- Evaluating an eligible body obeys the same protected control and
+  finally continuations as its ordinary execution. A language fault
+  escaping the required request is a request failure. A handler cannot
+  intercept a type error, invalid static count, refused budget, missing
+  authority or forbidden execution. In particular, a nonconstant shift
+  operand reached during evaluation does not turn into a static count.
+- The source modifier on a named function, not a result called Task,
+  determines when its body can run. Preserve the distinction at direct
+  calls and on actual callable values. A nested ordinary arrow never
+  inherits suspension authority. An ownership handoff before a delayed
+  body starts already entails a close obligation.
+
 ## 5. Read surface
 
 `CheckedProgram` is a concrete owner, not an open implementation interface.
@@ -178,7 +304,10 @@ or callback visitors. Every use of a range is bounded by its owner.
 | `root()` | CheckedRoot |
 | `modules()` | ModuleRange |
 | `source(module: ModuleRef)` | SourceUnit |
+| `core(binding: CoreRef)` | CheckedCore: compiler-owned declaration, not a fabricated source unit or executable body |
+| `link(node: NodeRef)` | CheckedLink: immediate module and original type and/or value declaration family of a named edge |
 | `declaration(binding: DeclarationRef)` | CheckedDeclaration |
+| `implementation(head: NodeRef, requirement: DeclarationRef)` | Actual class method selected for this constraint head and exact interface requirement |
 | `type(identity: TypeRef)` | CheckedType |
 | `entries()` | EntryRange |
 | `entry(identity: EntryRef)` | CheckedEntry |
@@ -211,6 +340,7 @@ possibilities. Common source identity plus:
 | Borrow or projection | Actual place, read/exclusive grant, supporting origin map, static/dynamic extent rule. |
 | Unary, binary, compound | Built-in operator/domain and overflow policy **or** exact selected callable; ordered uses and update destination where present. |
 | Construction or invocation | Constructor/receiver, argument roles and endpoint as above, result use, normal and error dispositions. |
+| Delivery to an interface | Source operation remains inspectable. Its delivery exposes the destination, concrete witness or forwarding, grants and obligations. No synthetic conversion syntax. |
 | Branch, short circuit or type test | Evaluated discriminator, concrete partitions, conditional continuations; preserve evaluation even for a known result. |
 | Block, loop or abrupt exit | Scope identities, source action, destination and ordered exit obligations. No target blocks. |
 | Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. |
@@ -239,6 +369,7 @@ do not encode this as optional metadata on a syntax node.
 | CopyAcquisition | ReadAccess and CopyRef |
 | SourceEndpoint | DeclarationRef and exact source EntryRef |
 | RequirementEndpoint | DeclarationRef and RequirementRef (open template only) |
+| InterfaceEndpoint | Receiver UseRef, applied interface TypeRef and exact requirement DeclarationRef. The receiver supplies the verified implementation. |
 | ExternalEndpoint | DeclarationRef and ContractRef |
 | CallableValueEndpoint | Callee UseRef, environment access (read or exclusive) and capture dependencies |
 
@@ -256,7 +387,9 @@ available owned storage. A copy records explicit versus implicit selection
 in its operation. ResultBinding distinguishes no result, owned result with
 carried origins, shared loan, exclusive loan and no normal exit. ExitContract
 states immediate effects separately from any task/sequence completion.
-Requirements cannot occur in a closed runtime invocation. An operator
+An unresolved RequirementEndpoint cannot occur in a closed invocation.
+An InterfaceEndpoint is closed when its interface, slot, receiver and
+signature are closed; it does not promise one executable entry. An operator
 resolved to a function uses the same invocation record, not a second
 operator ABI. An intrinsic with no callee body has its own checked kind.
 
@@ -268,6 +401,15 @@ signature and environment govern access and captured effects; the same
 ExitContract covers the actual invocation. Check the relationship to this
 context, just as for other argument uses. Keep actual function creation
 dependencies on the supplying uses. Never key an instance by callback value.
+
+For [`read(pick(flag))`](GENERICS.md#interface-values), both return
+operands in `pick` retain their construction decisions. Each contributes
+its own witness for Shape. The use in `read` has one InterfaceEndpoint
+for `Shape.area`. The entry for `Tile.area` is reachable from the Tile
+delivery, not an unconditional callee of `read`. Crossed receiver,
+requirement, claim, specialization or session identities must fail
+validation. A consumer can follow both supplies without invoking the
+checker again or enumerating classes by name.
 
 For `advance(pixel.red)`, the invocation refers to the actual `advance`
 entry, a null receiver, one exclusive place rooted at parameter `pixel`
@@ -287,8 +429,10 @@ an independently serialized operation with the expected shape.
    work when its selected inputs are ready. Evaluate no ordinary runtime call
    during checking. Signatures are available before recursive bodies finish.
 3. Seed concrete non-generic declarations and precisely requested instances.
-   Instantiate bound operations and resolve requirements, never rerank a
-   template's chosen declaration or demand an entry per callback value.
+   Instantiate bound operations and resolve requirements. Close concrete
+   interface deliveries over their method and release dependencies.
+   Forwarding a receiver keeps its evidence. Never rerank a template's
+   chosen declaration or demand an entry per callback or receiver value.
    Check each exact key once, add dependency edges even when it is in progress,
    and process to closure. A recursive signature can be used; uncomputed
    effects cannot be treated as final. Reject effect or value cycles that

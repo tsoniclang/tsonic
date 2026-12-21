@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Accepted, type NodeRef } from "@tsonic/host";
+import { check, good, observe } from "../fixtures/consumer.ts";
+
+test("two arrow literals passed to the same run keep independent closures and one run entry", () => {
+    const text = "function run(f: () => int32): int32 { return f(); } " +
+        "function choose(first: boolean): int32 { if (first) return run(() => 1); return run(() => 2); }" + good;
+    const result = check(text);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    assert.equal(program.entries().count(), 3);
+    const runEntry = program.entries().at(0);
+    const run = program.entry(runEntry).value();
+    const choose = program.entry(program.entries().at(1)).value();
+    const seen = observe(program);
+    const children = (node: NodeRef) => seen.unit.node(node).value().children();
+    const runReturn = children(run.body()).at(0);
+    const valueCall = seen.use(children(runReturn).at(0));
+    assert.equal(valueCall.kind(), "ValueCall");
+    const parameterRead = seen.use(valueCall.callee());
+    assert.equal(parameterRead.kind(), "ParameterRead");
+    assert.equal(parameterRead.parameterPosition(), 0);
+    assert.equal(seen.unit.node(valueCall.callee()).value().name(), "f");
+    const chosen = children(choose.body());
+    const firstReturn = children(chosen.at(0)).at(1);
+    const expected = program.type(run.callableType()).value().parameterType(0);
+    const inspectArm = (callNode: NodeRef, value: number) => {
+        const call = seen.use(callNode);
+        assert.equal(call.kind(), "SourceCall");
+        assert.equal(call.entry().same(runEntry), true);
+        const target = seen.use(call.callee());
+        assert.equal(target.kind(), "FunctionTarget");
+        assert.equal(target.entry().same(runEntry), true);
+        assert.equal(call.type().same(run.resultType()), true);
+        assert.equal(call.argumentAccess(0), "ReadArgument");
+        const arrow = call.argumentAt(0);
+        const closure = seen.use(arrow);
+        assert.equal(closure.kind(), "Closure");
+        assert.equal(closure.type().same(expected), true);
+        assert.throws(() => closure.entry(), /Not an executable function/);
+        const literal = seen.use(seen.child(arrow, 0));
+        assert.equal(literal.kind(), "Numeric");
+        assert.equal(literal.type().same(run.resultType()), true);
+        assert.equal(literal.literalLow(), value);
+        assert.equal(literal.literalHigh(), 0);
+        return arrow;
+    };
+    const first = inspectArm(children(firstReturn).at(0), 1);
+    const second = inspectArm(children(chosen.at(1)).at(0), 2);
+    assert.equal(first.same(second), false);
+});

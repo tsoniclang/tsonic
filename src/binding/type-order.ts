@@ -1,0 +1,93 @@
+import { type DeclarationId, NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Bindings } from "./scopes.js";
+
+class Expansion {
+    readonly id: DeclarationId;
+    private readonly definition: NodeId;
+    private readonly parameters: NodeId | null;
+    private parameter: uint32 = 0;
+    private position: uint32 = 0;
+    private end: uint32 = 0;
+    private alias: boolean;
+
+    constructor(id: DeclarationId, bindings: Bindings, syntax: Syntax) {
+        this.id = id;
+        this.definition = bindings.definition(id);
+        this.parameters = syntax.typeParameters(this.definition);
+        this.alias = syntax.kind(this.definition) === "TypeAlias";
+    }
+
+    next(this: mut<Expansion>, syntax: Syntax, bindings: Bindings): NodeId | null {
+        while (true) {
+            while (this.position < this.end) {
+                const site = new NodeId(this.position);
+                this.position += 1;
+                if (syntax.kind(site) === "TypeName" || syntax.kind(site) === "TypeHead") return site;
+            }
+            if (this.parameters !== null && this.parameter < syntax.childCount(this.parameters)) {
+                const bound = bindings.staticBound(syntax.child(this.parameters, this.parameter));
+                this.parameter += 1;
+                if (bound === null || syntax.childCount(bound) !== 2) continue;
+                this.position = syntax.child(bound, 1).index();
+                this.end = syntax.subtreeEnd(bound);
+            } else if (this.alias) {
+                this.alias = false;
+                this.position = syntax.aliasTarget(this.definition).index();
+                this.end = bindings.extent(this.id);
+            } else return null;
+        }
+    }
+}
+
+const unseen = 0;
+const active = 1;
+const finished = 2;
+
+function needed(syntax: Syntax, definition: NodeId): boolean {
+    return syntax.kind(definition) === "TypeAlias" || syntax.typeParameters(definition) !== null;
+}
+
+export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Uint32Vector | null {
+    if (reports.stopped()) return null;
+    const order = new Uint32Vector(bindings.count());
+    const state = new Uint32Vector(bindings.count());
+    const path = new List<Expansion>();
+    for (let index: uint32 = 0; index < bindings.count(); index += 1) state.append(unseen);
+    for (let index: uint32 = 0; index < bindings.count(); index += 1) {
+        if (state.at(index) !== unseen) continue;
+        const id = bindings.declarationAt(index);
+        if (!needed(syntax, bindings.definition(id))) continue;
+        state.replace(index, active);
+        path.append(new Expansion(id, bindings, syntax));
+        while (path.count() !== 0) {
+            const frame = path.pop();
+            const site = frame.next(syntax, bindings);
+            if (site === null) {
+                order.append(frame.id.index());
+                state.replace(frame.id.index(), finished);
+                continue;
+            }
+            if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
+            path.append(frame);
+            if (bindings.staticInput(site) !== null) continue;
+            const binding = bindings.typeBinding(site);
+            if (binding === null || binding.kind !== "Source" || binding.position !== null) continue;
+            const target = binding.owner;
+            if (!needed(syntax, bindings.definition(target))) continue;
+            const status = state.at(target.index());
+            if (status === active) {
+                const first = syntax.span(bindings.nameNode(target));
+                if (!reports.report(Finding.cyclicAlias(syntax.span(site), first))) return null;
+            } else if (status === unseen) {
+                state.replace(target.index(), active);
+                path.append(new Expansion(target, bindings, syntax));
+            }
+        }
+    }
+    return order;
+}

@@ -1,0 +1,241 @@
+import { supportsThread, type ThreadUse } from "./threads.js";
+import { matchPattern } from "../types/patterns.js";
+import type { Bindings } from "../binding/scopes.js";
+import { NodeId, type TypeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import { TypeList, type Types } from "../types/formation.js";
+import { supportsCopy } from "../types/relations.js";
+import type { Environment, Substitutions } from "../types/substitution.js";
+import type { Annotations, SignatureFormation } from "./annotations.js";
+
+export class Contract {
+    readonly site: NodeId;
+    readonly head: NodeId;
+    readonly receiver: TypeId;
+    readonly environment: Environment;
+
+    constructor(site: NodeId, head: NodeId, receiver: TypeId, environment: Environment) {
+        this.site = site;
+        this.head = head;
+        this.receiver = receiver;
+        this.environment = environment;
+    }
+}
+
+export class Contracts {
+    private instances = new PairIndex();
+    private heads = new PairIndex();
+    private claims = new List<Contract>();
+    private groups = new List<List<Contract>>();
+    private byType = new PairIndex();
+
+    atHead(head: NodeId): Contract {
+        const index = this.heads.lookup(head.index(), 0);
+        if (index === null) throw new Error("Missing contract head");
+        return this.claims.at(index);
+    }
+
+    groupCount(): uint32 { return this.groups.count(); }
+
+    group(index: uint32): List<Contract> { return this.groups.at(index); }
+
+    forType(type: TypeId): List<Contract> | null {
+        const index = this.byType.lookup(type.index(), 0);
+        return index === null ? null : this.groups.at(index);
+    }
+
+    private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
+        const head = syntax.constraintHead(claim);
+        const role = bindings.typeBinding(head);
+        if (role?.kind !== "Source" || syntax.kind(role.site) !== "Interface") return true;
+        const declared = syntax.span(bindings.nameNode(role.owner));
+        const site = syntax.span(claim);
+        const arity = syntax.typeParameterCount(role.site);
+        const count = syntax.kind(claim) === "TypeApplication" ? syntax.childCount(claim) - 1 : 0;
+        if (count !== 0 && arity === 0) return reports.report(Finding.notConstructor(syntax.span(head), declared));
+        if (count !== arity) return reports.report(Finding.arity(site, declared, arity, count));
+        const variable = types.kind(receiver) === "Variable" ? types.variable(receiver) : null;
+        const parent = variable === null ? null : bindings.parent(variable.declaration);
+        const self = parent !== null && variable !== null && syntax.kind(bindings.definition(variable.declaration)) !== "StaticMethod"
+            ? formation.annotations.get(bindings.definition(parent)) : null;
+        const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
+        if (argumentsList === null) return !reports.stopped();
+        const contract = formation.annotations.get(role.site);
+        if (contract === null) throw new Error("Missing interface header");
+        const environment = formation.substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
+        if (environment === null) return !reports.stopped();
+        const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
+        if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new NodeId(duplicate))));
+        const instance = new Contract(claim, head, receiver, environment);
+        this.heads.insert(head.index(), 0, this.claims.count());
+        this.claims.append(instance);
+        const next = this.groups.count();
+        const known = this.byType.insert(receiver.index(), 0, next);
+        if (known === null) this.groups.append(new List<Contract>());
+        this.groups.at(known ?? next).append(instance);
+        return true;
+    }
+
+    collect(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        index: uint32, reports: mut<Reports>): boolean {
+        const definition = syntax.definition(index);
+        const parameters = syntax.typeParameters(definition);
+        if (parameters !== null) {
+            for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
+                const binder = syntax.child(parameters, position);
+                const variable = formation.annotations.get(binder);
+                if (variable === null) throw new Error("Missing parameter declaration");
+                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+                    if (!this.record(syntax, bindings, types, formation, variable, syntax.child(binder, slot), reports)) return false;
+                }
+            }
+        }
+        const list = syntax.implementations(definition);
+        if (list === null) return true;
+        const receiver = formation.annotations.get(definition);
+        if (receiver === null) throw new Error("Missing class header");
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            if (!this.record(syntax, bindings, types, formation, receiver, syntax.child(list, slot), reports)) return false;
+        }
+        return true;
+    }
+}
+
+export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
+    actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): Contract | null {
+    const nominal = types.kind(actual) === "Nominal";
+    const offered = claims.forType(receiver);
+    if (offered === null) return null;
+    const expected = required.environment;
+    for (let index: uint32 = 0; index < offered.count(); index += 1) {
+        if (!reports.admitWork("conformance", 1, site)) return null;
+        const candidate = offered.at(index).environment;
+        if (candidate.owner.index() !== expected.owner.index()) continue;
+        let compatible = true;
+        for (let slot: uint32 = 0; slot < expected.argumentsList.count(); slot += 1) {
+            const term = expected.argumentsList.at(slot);
+            const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
+            if (outer === null) return null;
+            const wanted = substitutions.project(types, context, outer, reports, site);
+            if (wanted === null) return null;
+            const template = candidate.argumentsList.at(slot);
+            const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
+            if (provided === null) return null;
+            if (provided.index() === wanted.index()) continue;
+            if (types.patterned(wanted) || types.patterned(provided)) {
+                const match = matchPattern(types, provided, wanted, reports, site);
+                if (match === null) return null;
+                if (match !== "No") continue;
+            }
+            compatible = false;
+            break;
+        }
+        if (compatible) return offered.at(index);
+    }
+    return null;
+}
+
+export function permitsTransfer(syntax: Syntax, types: Types, annotations: Annotations, formal: TypeId, actual: TypeId,
+    uses: mut<List<ThreadUse>> | null, reports: mut<Reports>, site: Span): boolean {
+    const variable = types.variable(formal);
+    const transfer = types.transferBound(variable.declaration, variable.position);
+    if (uses === null && types.threadConstrained(variable.declaration, variable.position)) throw new Error("Missing thread demands");
+    if (uses !== null && types.threadBound(variable.declaration, variable.position, "Sendable")
+        && !supportsThread(syntax, types, annotations, actual, "Sendable", uses, reports, site)) return false;
+    if (uses !== null && types.threadBound(variable.declaration, variable.position, "Shareable")
+        && !supportsThread(syntax, types, annotations, actual, "Shareable", uses, reports, site)) return false;
+    if (transfer === null) return true;
+    if (types.kind(actual) === "Void") return false;
+    return transfer === "Movable" || supportsCopy(types, actual, transfer, reports, site);
+}
+
+export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
+    claims: Contracts, uses: mut<List<ThreadUse>>, reports: mut<Reports>): boolean {
+    const applications = formation.kinds.applications;
+    for (let index: uint32 = 0; index < applications.count(); index += 1) {
+        const application = applications.at(index);
+        const target = application.target;
+        const owner = application.owner;
+        const parameters = syntax.typeParameters(syntax.definition(owner.index()));
+        if (parameters === null) throw new Error("Missing constrained binder");
+        const count = syntax.childCount(parameters);
+        if (!reports.admitWork("conformance", count, syntax.span(target))) return false;
+        const actuals = new TypeList();
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const actual = formation.annotations.get(syntax.child(target, slot + 1));
+            if (actual === null) break;
+            actuals.append(actual);
+        }
+        if (actuals.count() !== count) continue;
+        let context: Environment | null = null;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const transfer = types.transferBound(owner, slot);
+            const required = claims.forType(types.parameter(owner, slot));
+            if (transfer === null && required === null && !types.threadConstrained(owner, slot)) continue;
+            const binder = syntax.child(parameters, slot);
+            const site = syntax.span(syntax.child(target, slot + 1));
+            const actual = actuals.at(slot);
+            if (types.kind(actual) === "Wildcard") continue;
+            if (types.kind(actual) === "Variable") formation.requirements.value(types, actual, "SIG01", reports, site);
+            if (types.kind(actual) === "Void" || !permitsTransfer(syntax, types, formation.annotations, types.parameter(owner, slot), actual, uses, reports, site)) {
+                if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
+                continue;
+            }
+            if (required === null) continue;
+            if (context === null) {
+                context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
+                if (reports.stopped()) return false;
+                if (context === null) break;
+            }
+            const receiver = types.kind(actual) === "Nominal"
+                ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
+            if (receiver === null) throw new Error("Missing receiver declaration");
+            for (let position: uint32 = 0; position < required.count(); position += 1) {
+                if (!reports.admitWork("conformance", 1, site)) return false;
+                const bound = required.at(position);
+                if (findClaim(types, formation.substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
+                    if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(bound.head)))) return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substitutions: mut<Substitutions>,
+    required: TypeId, candidate: TypeId, parent: Environment, rename: Environment, reports: mut<Reports>, site: Span): boolean {
+    const added = claims.forType(candidate);
+    if (added === null) return true;
+    const offered = claims.forType(required);
+    if (offered === null) return false;
+    for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
+        if (!reports.admitWork("conformance", 1, site)) return false;
+        const extra = added.at(slot).environment;
+        let found = false;
+        for (let position: uint32 = 0; position < offered.count(); position += 1) {
+            if (!reports.admitWork("conformance", 1, site)) return false;
+            const promise = offered.at(position).environment;
+            if (extra.owner.index() !== promise.owner.index()) continue;
+            found = true;
+            for (let index: uint32 = 0; index < promise.argumentsList.count(); index += 1) {
+                const applied = substitutions.project(types, parent, promise.argumentsList.at(index), reports, site);
+                if (applied === null) return false;
+                const renamed = substitutions.project(types, rename, applied, reports, site);
+                if (renamed === null) return false;
+                if (renamed.index() !== extra.argumentsList.at(index).index()) {
+                    found = false;
+                    break;
+                }
+            }
+            if (found) break;
+        }
+        if (!found) return false;
+    }
+    return true;
+}

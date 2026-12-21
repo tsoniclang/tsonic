@@ -1,0 +1,457 @@
+import type { Instance } from "../check/instances.js";
+import type { CapturePlan } from "../check/environment.js";
+import type { BodyBuilder } from "../check/contexts.js";
+import type { NodeId } from "../model/ids.js";
+import type { Reports } from "../model/issues.js";
+import { ChargeSite } from "../model/limits.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import { aggregate, type Aggregate, type LanguageError, Location, location, type RuntimeValue,
+    type SlotOwner, type Stored } from "../types/value.js";
+import type { Action, Jump } from "../check/operations.js";
+
+export class Captures implements SlotOwner {
+    readonly kind = "Captures";
+    readonly plan: CapturePlan;
+    private readonly slots = new List<Stored>();
+
+    constructor(plan: CapturePlan) { this.plan = plan; }
+
+    acquire(this: mut<Captures>, source: Location | RuntimeValue): void {
+        const capture = this.plan.at(this.slots.count());
+        if (!location(source)) {
+            if (capture.grant !== "Read") throw new Error("Non-reading static capture");
+            this.slots.append(source);
+        } else if (capture.grant === "Owned") {
+            const value = source.read();
+            if (value === null) throw new Error("Missing moved capture");
+            source.write(null, false);
+            this.slots.append(value);
+        } else this.slots.append(source);
+    }
+
+    address(slot: uint32): Location {
+        const value = this.slots.at(slot);
+        return location(value) ? value : new Location(this, slot);
+    }
+
+    take(this: mut<Captures>, slot: uint32): RuntimeValue | null {
+        if (this.plan.at(slot).grant !== "Owned") return null;
+        const value = this.read(slot);
+        this.slots.replace(slot, null);
+        return value;
+    }
+
+    read(slot: uint32): RuntimeValue | null {
+        const value = this.slots.at(slot);
+        if (location(value)) throw new Error("Indirect capture");
+        return value;
+    }
+
+    write(this: mut<Captures>, slot: uint32, value: Stored, retain: boolean): void {
+        if (this.plan.at(slot).grant !== "Owned" || retain || location(value)) throw new Error("Invalid capture write");
+        this.slots.replace(slot, value);
+    }
+}
+
+type Exit = "Return" | LanguageError | Jump | null;
+
+class Resume {
+    readonly exit: Exit;
+    readonly result: Stored;
+    readonly jump: NodeId | null;
+
+    constructor(exit: Exit, result: Stored, jump: NodeId | null) {
+        this.exit = exit;
+        this.result = result;
+        this.jump = jump;
+    }
+}
+
+class Cursor {
+    readonly site: NodeId;
+    position: uint32 = 0;
+    released: uint32 = 0;
+    phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume = "Start";
+
+    constructor(site: NodeId) { this.site = site; }
+}
+
+type Awaiting = "Statement" | "Test" | "Return";
+
+export class Activation implements SlotOwner {
+    instance: Instance | null = null;
+    captures: Captures | null = null;
+    private readonly control = new List<Cursor>();
+    private readonly slots = new List<Stored>();
+    private firstParameter: uint32 = 0;
+    private locals: PairIndex | null = null;
+    private awaiting: Awaiting = "Statement";
+    private taken = false;
+    private started = false;
+    private exit: Exit = null;
+    private jump: NodeId | null = null;
+    private regions: uint32 = 0;
+    private throwing: NodeId | null = null;
+    private obligations = false;
+    private releasedInput: uint32 = 0;
+    private arrow: NodeId | null = null;
+    release: RuntimeValue | null = null;
+    source: NodeId | null = null;
+    private result: Stored = null;
+    loan = false;
+
+    installReceiver(this: mut<Activation>, receiver: Aggregate | Location): void {
+        if (this.slots.count() !== 0) throw new Error("Receiver follows arguments");
+        this.slots.append(receiver);
+        this.firstParameter = 1;
+    }
+
+    receiver(): Aggregate {
+        const receiver = this.firstParameter === 0 ? null : this.read(0);
+        if (receiver === null || !aggregate(receiver)) throw new Error("Missing instance receiver");
+        return receiver;
+    }
+
+    argument(this: mut<Activation>, value: RuntimeValue | Location): void {
+        this.slots.append(value);
+    }
+
+    enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: Captures | null,
+        site: ChargeSite, reports: mut<Reports>): boolean {
+        this.captures = captures;
+        this.arrow = arrow;
+        const count = syntax.parameterCount(arrow);
+        this.releasedInput = count;
+        if (this.slots.count() !== count) throw new Error("Crossed arrow arguments");
+        if (count === 0) return true;
+        this.locals = new PairIndex();
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return false;
+            this.locals.insert(syntax.parameter(arrow, slot).index(), 0, slot);
+        }
+        return true;
+    }
+
+    private localSlot(node: NodeId): uint32 {
+        const slot = this.locals?.lookup(node.index(), 0);
+        if (slot === undefined || slot === null) throw new Error("Missing local storage");
+        return slot;
+    }
+
+    private direct(action: Action): uint32 {
+        if ((action.kind === "Receiver" || action.kind === "ReceiverCopy") && this.firstParameter !== 0) return 0;
+        if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") return this.localSlot(action.local);
+        if (action.kind === "ParameterRead" || action.kind === "ParameterPlace" || action.kind === "ParameterCopy") return this.firstParameter + action.parameter;
+        throw new Error("Expected direct place");
+    }
+
+    consume(this: mut<Activation>, action: Action): void {
+        const slot = this.direct(action);
+        const input = this.slots.at(slot);
+        if (input === null || location(input)) throw new Error("Missing owner");
+        this.slots.replace(slot, null);
+    }
+
+    address(action: Action): Location {
+        const slot = this.direct(action);
+        const value = this.slots.at(slot);
+        if (value === null) throw new Error("Borrow of uninitialized place");
+        return location(value) ? value : new Location(this, slot);
+    }
+
+    read(slot: uint32): RuntimeValue | null {
+        const value = this.slots.at(slot);
+        return location(value) ? value.read() : value;
+    }
+
+    write(this: mut<Activation>, slot: uint32, value: Stored, retain: boolean): void {
+        if (retain || location(value)) throw new Error("Field initialization in activation");
+        const target = this.slots.at(slot);
+        if (location(target)) target.write(value, false);
+        else this.slots.replace(slot, value);
+    }
+
+    parameter(slot: uint32): RuntimeValue {
+        const value = this.read(this.firstParameter + slot);
+        if (value === null) throw new Error("Uninitialized argument");
+        return value;
+    }
+
+    replace(this: mut<Activation>, slot: uint32, value: RuntimeValue): void {
+        this.write(this.firstParameter + slot, value, false);
+    }
+
+    bind(this: mut<Activation>, node: NodeId, value: Stored): void {
+        this.locals ??= new PairIndex();
+        const previous = this.locals.insert(node.index(), 0, this.slots.count());
+        if (previous === null) this.slots.append(value);
+        else this.slots.replace(previous, value);
+    }
+
+    assign(this: mut<Activation>, node: NodeId, value: RuntimeValue): void {
+        this.write(this.localSlot(node), value, false);
+    }
+
+    prior(action: Action): RuntimeValue | null {
+        if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite") {
+            const slot = this.locals?.lookup(action.local.index(), 0);
+            return slot === null || slot === undefined ? null : this.read(slot);
+        }
+        if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.read(this.direct(action));
+        if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") {
+            return this.read(this.firstParameter + action.parameter);
+        }
+        throw new Error("Missing replaced owner");
+    }
+
+    local(node: NodeId): RuntimeValue {
+        const value = this.read(this.localSlot(node));
+        if (value === null) throw new Error("Uninitialized local");
+        return value;
+    }
+
+    depth(): uint32 { return this.control.count(); }
+    output(): RuntimeValue | null { return location(this.result) ? this.result.read() : this.result; }
+    outputLocation(): Location | null { return location(this.result) ? this.result : null; }
+    returning(): boolean { return this.awaiting === "Return"; }
+    throwSite(): NodeId | null { return this.throwing; }
+    protected(): boolean { return this.regions !== 0 || this.obligations; }
+
+    failure(): LanguageError | null {
+        return this.exit !== "Return" && this.exit?.kind === "Error" ? this.exit : null;
+    }
+
+    raise(this: mut<Activation>, error: LanguageError): void {
+        this.awaiting = "Statement";
+        this.result = null;
+        this.throwing = null;
+        this.exit = error;
+    }
+
+    receive(this: mut<Activation>, value: RuntimeValue | null, source: Location | null): void {
+        if (this.awaiting === "Test") {
+            if (value !== true && value !== false) throw new Error("Expected checked test");
+            this.taken = value;
+        } else if (this.awaiting === "Return") {
+            if (this.loan && source === null) throw new Error("Missing selected return location");
+            this.exit = "Return";
+            this.result = this.loan ? source : value;
+        }
+        this.awaiting = "Statement";
+    }
+
+    private enter(this: mut<Activation>, syntax: Syntax, site: NodeId, origin: ChargeSite, depth: uint32,
+        reports: mut<Reports>): boolean {
+        const span = syntax.span(site);
+        const edge = new ChargeSite(span.key(), span, "constant", origin);
+        if (!reports.admitOperation(edge) || !reports.admitEvaluation(edge, depth + this.depth(), true, 16)) return false;
+        this.control.append(new Cursor(site));
+        return true;
+    }
+
+    private region(this: mut<Activation>, cursor: mut<Cursor>, syntax: Syntax, origin: ChargeSite,
+        depth: uint32, reports: mut<Reports>): boolean {
+        const site = cursor.site;
+        if (cursor.phase === "Start") {
+            cursor.phase = "Protected";
+            this.regions += 1;
+            return this.enter(syntax, syntax.tryBody(site), origin, depth, reports);
+        }
+        if (cursor.phase === "Protected" || cursor.phase === "Catch") {
+            const error = this.failure();
+            if (cursor.phase === "Protected" && error !== null) {
+                const handler = syntax.catchBody(site);
+                if (handler !== null) {
+                    const parameter = syntax.catchParameter(site);
+                    if (parameter !== null) {
+                        if (!reports.admitEvaluationBytes(origin, 16)) return false;
+                        this.bind(parameter, error);
+                    }
+                    cursor.phase = "Catch";
+                    this.exit = null;
+                    return this.enter(syntax, handler, origin, depth, reports);
+                }
+            }
+            const finalizer = syntax.finallyBody(site);
+            if (finalizer !== null) {
+                if (!reports.admitEvaluationBytes(origin, 24)) return false;
+                cursor.phase = new Resume(this.exit, this.result, this.jump);
+                this.exit = null;
+                this.result = null;
+                this.jump = null;
+                return this.enter(syntax, finalizer, origin, depth, reports);
+            }
+        } else if (typeof cursor.phase !== "string") {
+            if (this.exit === null) {
+                this.exit = cursor.phase.exit;
+                this.result = cursor.phase.result;
+                this.jump = cursor.phase.jump;
+            } else if (cursor.phase.result !== null && !location(cursor.phase.result)) {
+                this.release = cursor.phase.result;
+                this.source = cursor.site;
+            }
+        }
+        this.regions -= 1;
+        this.control.pop();
+        return true;
+    }
+
+    private withdraw(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, source: NodeId): void {
+        const kind = syntax.kind(source);
+        let slot: uint32;
+        if (kind === "Method") slot = 0;
+        else if (kind === "Parameter") {
+            const parameter = builder.formalSlot(source);
+            if (parameter === null) throw new Error("Missing cleanup parameter");
+            slot = this.firstParameter + parameter;
+        } else {
+            const index = this.locals?.lookup(source.index(), 0);
+            if (index === undefined || index === null) return;
+            slot = index;
+        }
+        const value = this.slots.at(slot);
+        if (location(value)) throw new Error("Cannot release borrowed storage");
+        this.slots.replace(slot, null);
+        this.source = source;
+        this.release = value;
+    }
+
+    private leave(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, cursor: mut<Cursor>,
+        reports: mut<Reports>): boolean {
+        const kind = syntax.kind(cursor.site);
+        if (this.obligations && (kind === "Block" || kind === "For")) {
+            const scope = builder.cleanup(cursor.site, this.instance);
+            while (scope !== null && cursor.released < scope.count()) {
+                if (!reports.admitWork("constant", 1, syntax.span(cursor.site))) return false;
+                const slot = scope.at(cursor.released);
+                cursor.released += 1;
+                this.withdraw(syntax, builder, slot.source);
+                if (this.release !== null) return false;
+            }
+        }
+        this.control.pop();
+        return true;
+    }
+
+    next(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: ChargeSite, depth: uint32,
+        reports: mut<Reports>): NodeId | null {
+        if (!this.started) {
+            this.started = true;
+            this.obligations = builder.hasReleases(body, this.instance);
+            if (syntax.kind(body) !== "Block") {
+                this.awaiting = "Return";
+                return body;
+            }
+            if (!this.enter(syntax, body, origin, depth, reports)) return null;
+        }
+        if (this.obligations && syntax.kind(body) !== "Block") {
+            const arrow = this.arrow;
+            if (arrow === null) throw new Error("Missing expression owner");
+            while (this.releasedInput > 0) {
+                if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
+                this.releasedInput -= 1;
+                const parameter = syntax.parameter(arrow, this.releasedInput);
+                if (builder.releaseAt(parameter, this.instance)?.role !== "Binding") continue;
+                this.withdraw(syntax, builder, parameter);
+                if (this.release !== null) return null;
+            }
+        }
+        while (this.control.count() !== 0) {
+            const cursor = this.control.at(this.control.count() - 1);
+            const site = cursor.site;
+            const kind = syntax.kind(site);
+            if (kind === "Try") {
+                if (!this.region(cursor, syntax, origin, depth, reports) || this.release !== null) return null;
+                continue;
+            }
+            if (this.exit !== null) {
+                if (this.exit === "Return" || this.exit.kind === "Error") {
+                    if (!this.protected()) return null;
+                } else {
+                    if (site.index() === this.exit.target.index()) {
+                        if (this.exit.kind === "Break" && !this.leave(syntax, builder, cursor, reports)) return null;
+                        this.exit = null;
+                        this.jump = null;
+                        continue;
+                    }
+                    if (this.jump === null) throw new Error("Missing checked jump");
+                }
+                if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
+                if (!this.leave(syntax, builder, cursor, reports)) return null;
+                continue;
+            }
+            if (kind === "Block") {
+                if (cursor.position === syntax.childCount(site)) {
+                    if (!this.leave(syntax, builder, cursor, reports)) return null;
+                }
+                else {
+                    const child = syntax.child(site, cursor.position);
+                    cursor.position += 1;
+                    if (!this.enter(syntax, child, origin, depth, reports)) return null;
+                }
+                continue;
+            }
+            if (kind === "If") {
+                if (cursor.phase === "Start") {
+                    cursor.phase = "Body";
+                    this.awaiting = "Test";
+                    return syntax.child(site, 0);
+                }
+                this.control.pop();
+                const branch = this.taken ? 1 : 2;
+                if (syntax.childCount(site) > branch && !this.enter(syntax, syntax.child(site, branch), origin, depth, reports)) return null;
+                continue;
+            }
+            if (kind === "While" || kind === "For") {
+                if (cursor.phase === "Start") {
+                    cursor.phase = "Test";
+                    const initializer = syntax.loopInitializer(site);
+                    if (initializer !== null) return initializer;
+                }
+                if (cursor.phase === "Test") {
+                    cursor.phase = "Body";
+                    const test = syntax.loopTest(site);
+                    if (test !== null) {
+                        this.awaiting = "Test";
+                        return test;
+                    }
+                    this.taken = true;
+                }
+                if (cursor.phase === "Body") {
+                    if (!this.taken) {
+                        if (!this.leave(syntax, builder, cursor, reports)) return null;
+                    }
+                    else {
+                        cursor.phase = "Step";
+                        if (!this.enter(syntax, syntax.loopBody(site), origin, depth, reports)) return null;
+                    }
+                    continue;
+                }
+                cursor.phase = "Test";
+                const step = syntax.loopStep(site);
+                if (step !== null) return step;
+                continue;
+            }
+            this.control.pop();
+            if (kind === "Return") {
+                if (syntax.childCount(site) === 0) this.exit = "Return";
+                else {
+                    this.awaiting = "Return";
+                    return syntax.child(site, 0);
+                }
+            } else if (kind === "Throw") {
+                this.throwing = site;
+                return syntax.child(site, 0);
+            } else if (kind === "Continue" || kind === "Break") {
+                const jump = builder.action(site);
+                if (jump?.kind !== kind) throw new Error("Missing checked loop edge");
+                this.exit = jump;
+                this.jump = site;
+            } else return site;
+        }
+        return null;
+    }
+}

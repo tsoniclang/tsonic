@@ -1,0 +1,76 @@
+import type { DeclarationId } from "../model/ids.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+
+export type ResultAccess = "Read" | "Mut" | "Value";
+
+export class Origin {
+    private readonly path: List<DeclarationId>;
+    readonly parameter: uint32 | null;
+
+    readonly access: ResultAccess;
+    readonly carried: boolean;
+
+    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean) {
+        this.access = access;
+        this.carried = carried;
+        this.path = path;
+        this.parameter = parameter;
+    }
+
+    fieldCount(): uint32 { return this.path.count(); }
+    field(position: uint32): DeclarationId { return this.path.at(position); }
+}
+
+export class ResultBinding {
+    readonly access: ResultAccess;
+    readonly index: uint32;
+    private readonly origins: List<Origin>;
+
+    constructor(access: ResultAccess, index: uint32, origins: List<Origin>) {
+        this.access = access;
+        this.index = index;
+        this.origins = origins;
+    }
+
+    count(): uint32 { return this.origins.count(); }
+    at(position: uint32): Origin { return this.origins.at(position); }
+}
+
+export class ResultBindings {
+    private readonly prefixes = new PairIndex();
+    private readonly terminals = new PairIndex();
+    private readonly records = new List<ResultBinding>();
+    readonly owned = new ResultBinding("Value", 0, new List<Origin>());
+
+    private extend(this: mut<ResultBindings>, prefix: uint32, token: uint32): uint32 {
+        const next = this.prefixes.count() + 1;
+        return this.prefixes.insert(prefix, token, next) ?? next;
+    }
+
+    intern(this: mut<ResultBindings>, access: ResultAccess, origins: List<Origin>): ResultBinding {
+        if (origins.count() === 0) {
+            if (access !== "Value") throw new Error("Loan without origin");
+            return this.owned;
+        }
+        let prefix: uint32 = 0;
+        for (let slot: uint32 = 0; slot < origins.count(); slot += 1) {
+            const origin = origins.at(slot);
+            prefix = this.extend(prefix, origin.carried ? 1 : 0);
+            prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
+            prefix = this.extend(prefix, origin.fieldCount());
+            for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
+                prefix = this.extend(prefix, origin.field(step).index());
+            }
+            prefix = this.extend(prefix, origin.parameter === null ? 0 : origin.parameter + 1);
+        }
+        const mode = access === "Value" ? 0 : access === "Read" ? 1 : 2;
+        const position = this.records.count();
+        const previous = this.terminals.insert(prefix, mode, position);
+        if (previous !== null) return this.records.at(previous);
+        const binding = new ResultBinding(access, position + 1, origins);
+        this.records.append(binding);
+        return binding;
+    }
+}

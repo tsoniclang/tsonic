@@ -1,0 +1,370 @@
+import { type DeclarationId, TypeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import { libraryKind, ParameterList, TypeList, type Types } from "./formation.js";
+
+type ValuePosition = "SIG01" | "SIG02" | "SIG05";
+
+export class ValueRequirements {
+    private required = new PairIndex();
+    private reasons = new List<ValuePosition>();
+    private dependencies = new PairIndex();
+    private waiting = new List<List<Forward>>();
+    private ready = new TypeList();
+    private pending = new List<Forward>();
+
+    get(owner: DeclarationId, slot: uint32): ValuePosition | null {
+        const row = this.required.lookup(owner.index(), slot);
+        return row === null ? null : this.reasons.at(row);
+    }
+
+    private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
+        if (this.required.insert(owner.index(), slot, this.reasons.count()) !== null) return false;
+        this.reasons.append(reason);
+        return true;
+    }
+
+    value(this: mut<ValueRequirements>, types: Types, type: TypeId, reason: ValuePosition,
+        reports: mut<Reports>, site: Span): boolean {
+        const kind = types.kind(type);
+        if (kind === "Void") {
+            reports.report(Finding.simple(reason, site));
+            return false;
+        }
+        if (kind === "Variable") {
+            const variable = types.variable(type);
+            if (this.require(variable.declaration, variable.position, reason)
+                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
+        }
+        return true;
+    }
+
+    forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
+        const kind = types.kind(actual);
+        if (kind !== "Variable" && kind !== "Void") return;
+        this.pending.append(new Forward(owner, slot, actual, site));
+    }
+
+    mark(): uint32 { return this.pending.count(); }
+
+    rewind(this: mut<ValueRequirements>, mark: uint32): void {
+        while (this.pending.count() > mark) this.pending.pop();
+    }
+
+    finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
+            const edge = this.pending.at(index);
+            const reason = this.get(edge.owner, edge.slot);
+            if (reason !== null) {
+                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                this.value(types, edge.actual, reason, reports, edge.site);
+                if (reports.stopped()) return false;
+                continue;
+            }
+            const position = this.waiting.count();
+            const previous = this.dependencies.insert(edge.owner.index(), edge.slot, position);
+            if (previous === null) this.waiting.append(new List<Forward>());
+            this.waiting.at(previous ?? position).append(edge);
+        }
+        if (this.pending.count() !== 0) this.pending = new List<Forward>();
+        for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
+            const variable = types.variable(this.ready.at(index));
+            const owner = variable.declaration;
+            const slot = variable.position;
+            const row = this.dependencies.lookup(owner.index(), slot);
+            const reason = this.get(owner, slot);
+            if (row === null || reason === null) throw new Error("Missing type obligation");
+            const edges = this.waiting.at(row);
+            for (let position: uint32 = 0; position < edges.count(); position += 1) {
+                const edge = edges.at(position);
+                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                this.value(types, edge.actual, reason, reports, edge.site);
+                if (reports.stopped()) return false;
+            }
+        }
+        this.ready.clear();
+        return true;
+    }
+}
+
+class Forward {
+    readonly owner: DeclarationId;
+    readonly slot: uint32;
+    readonly actual: TypeId;
+    readonly site: Span;
+
+    constructor(owner: DeclarationId, slot: uint32, actual: TypeId, site: Span) {
+        this.owner = owner;
+        this.slot = slot;
+        this.actual = actual;
+        this.site = site;
+    }
+}
+
+class Step {
+    readonly kind: "Visit" | "Build";
+    readonly context: Environment;
+    readonly type: TypeId;
+
+    constructor(context: Environment, type: TypeId, kind: "Visit" | "Build") {
+        this.context = context;
+        this.type = type;
+        this.kind = kind;
+    }
+}
+
+class Resume {
+    readonly kind: "Resume" = "Resume";
+    readonly context: Environment;
+    readonly type: TypeId;
+    readonly scope: uint32;
+    readonly template: TypeId;
+
+    constructor(context: Environment, type: TypeId, scope: uint32, template: TypeId) {
+        this.context = context;
+        this.type = type;
+        this.scope = scope;
+        this.template = template;
+    }
+}
+
+function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
+    const row = cache.lookup(scope, type.index());
+    if (row === null) throw new Error("Unresolved substitution child");
+    return new TypeId(row);
+}
+
+function children(types: Types, type: TypeId): uint32 {
+    switch (types.kind(type)) {
+        case "Callable": return types.parameterCount(type);
+        case "Union": return types.alternativeCount(type);
+        case "Application":
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
+        case "Nominal": return types.argumentCount(type);
+        default: throw new Error("Expected composite type");
+    }
+}
+
+function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
+    switch (types.kind(type)) {
+        case "Callable": return types.parameterType(type, slot);
+        case "Union": return types.alternative(type, slot);
+        case "Application":
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
+        case "Nominal": return types.argument(type, slot);
+        default: throw new Error("Expected composite type");
+    }
+}
+
+function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairIndex, items: mut<TypeList>,
+    reports: mut<Reports>, site: Span): TypeId | null {
+    items.clear();
+    const width = children(types, type);
+    if (types.kind(type) === "Callable") {
+        const parameters = new ParameterList();
+        for (let slot: uint32 = 0; slot < width; slot += 1) {
+            const original = types.parameterType(type, slot);
+            parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
+        }
+        return types.callable(parameters, mapped(cache, scope, types.resultType(type)), types.resultBinding(type));
+    }
+    for (let index: uint32 = 0; index < width; index += 1) {
+        const child = childAt(types, type, index);
+        items.append(mapped(cache, scope, child));
+    }
+    const kind = types.kind(type);
+    const standard = libraryKind(kind);
+    if (standard !== null) return types.library(standard, items);
+    if (kind === "Nominal") return types.nominal(types.nominalOwner(type), items);
+    return types.union(items, reports, site);
+}
+
+export class Environment {
+    readonly scope: uint32;
+    readonly owner: DeclarationId;
+    readonly argumentsList: TypeList;
+
+    constructor(scope: uint32, owner: DeclarationId, argumentsList: TypeList) {
+        this.scope = scope;
+        this.owner = owner;
+        this.argumentsList = argumentsList;
+    }
+}
+
+export class Substitutions {
+    private environments = new PairIndex();
+    private cache = new PairIndex();
+    private items = new TypeList();
+    private readonly obligations: ValueRequirements | null;
+
+    constructor(obligations: ValueRequirements | null) { this.obligations = obligations; }
+
+    member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        if (types.argumentCount(receiver) === 0) return template;
+        const enclosing = this.receiver(types, receiver, reports, site);
+        return enclosing === null ? null : this.project(types, enclosing, template, reports, site);
+    }
+
+    receiver(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId,
+        reports: mut<Reports>, site: Span): Environment | null {
+        const count = types.argumentCount(receiver);
+        if (!reports.admitWork("substitution", count, site)) return null;
+        const argumentsList = new TypeList();
+        for (let slot: uint32 = 0; slot < count; slot += 1) argumentsList.append(types.argument(receiver, slot));
+        const owner = types.nominalOwner(receiver);
+        const scope = this.environment(owner, types.internSequence(argumentsList));
+        return new Environment(scope, owner, argumentsList);
+    }
+
+    private environment(this: mut<Substitutions>, owner: DeclarationId, sequence: uint32): uint32 {
+        const next = this.environments.count();
+        return this.environments.insert(owner.index(), sequence, next) ?? next;
+    }
+
+    renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
+        representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
+        const count = types.parameterCount(signature);
+        if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
+        if (!reports.admitWork("substitution", arity, site)) return null;
+        const variables = new TypeList();
+        for (let position: uint32 = 0; position < arity; position += 1) {
+            variables.append(types.parameter(representative, position));
+        }
+        const scope = this.environment(owner, types.internSequence(variables));
+        const parameters = new TypeList();
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const template = types.parameterType(signature, slot);
+            const type = this.image(types, owner, template, variables, scope, reports, site);
+            if (type === null) return null;
+            parameters.append(type);
+        }
+        return types.internSequence(parameters);
+    }
+
+    private validate(this: mut<Substitutions>, types: Types, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): boolean {
+        if (!reports.admitWork("substitution", actuals.count(), site)) return false;
+        for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
+            const actual = actuals.at(slot);
+            if (types.kind(actual) === "Wildcard") continue;
+            if (types.constructorArity(actual) !== types.binderArity(owner, slot)
+                || types.staticDomain(actual)?.index() !== types.binderDomain(owner, slot)?.index()) return false;
+            if (this.obligations === null) continue;
+            const reason = this.obligations.get(owner, slot);
+            if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
+            else if (!this.obligations.value(types, actual, reason, reports, site)) return false;
+        }
+        return true;
+    }
+
+    implementation(this: mut<Substitutions>, types: mut<Types>, contract: TypeId, receiver: TypeId, argumentsList: TypeList,
+        reports: mut<Reports>, site: Span): Environment | null {
+        const owner = types.selfOwner(contract);
+        if (!this.validate(types, owner, argumentsList, reports, site)) return null;
+        const domain = types.internSequence(argumentsList);
+        const key = types.extendSequence(domain, receiver);
+        const scope = this.environment(owner, key);
+        this.cache.insert(scope, contract.index(), receiver.index());
+        return new Environment(scope, owner, argumentsList);
+    }
+
+    bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): Environment | null {
+        if (!this.validate(types, owner, actuals, reports, site)) return null;
+        return new Environment(this.environment(owner, types.internSequence(actuals)), owner, actuals);
+    }
+
+    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, signature: TypeId,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        return this.image(types, environment.owner, signature, environment.argumentsList, environment.scope, reports, site);
+    }
+
+    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
+        actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
+        const bound = this.bind(types, owner, actuals, reports, site);
+        return bound === null ? null : this.project(types, bound, template, reports, site);
+    }
+
+    private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
+        pending: mut<List<Step | Resume>>, reports: mut<Reports>, site: Span): boolean {
+        const head = mapped(this.cache, context.scope, types.applicationHead(type));
+        const argumentsList = new TypeList();
+        for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
+            argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
+        }
+        if (types.kind(head) === "Variable") {
+            const application = types.application(head, argumentsList);
+            this.cache.insert(context.scope, type.index(), application.index());
+            return true;
+        }
+        if (types.kind(head) === "Wildcard") {
+            reports.report(Finding.simple("SIG10", site));
+            return false;
+        }
+        const target = types.constructorInfo(head);
+        if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;
+        if (!reports.admitWork("substitution", 1, site)) return false;
+        const scope = this.environment(target.declaration, types.internSequence(argumentsList));
+        const prior = this.cache.lookup(scope, target.template.index());
+        if (prior !== null) {
+            this.cache.insert(context.scope, type.index(), prior);
+        } else {
+            pending.append(new Resume(context, type, scope, target.template));
+            pending.append(new Step(new Environment(scope, target.declaration, argumentsList), target.template, "Visit"));
+        }
+        return true;
+    }
+
+    private image(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
+        actuals: TypeList, key: uint32, reports: mut<Reports>, site: Span): TypeId | null {
+        if (!reports.admitWork("substitution", 1, site)) return null;
+        const previous = this.cache.lookup(key, template.index());
+        if (previous !== null) return new TypeId(previous);
+        const pending = new List<Step | Resume>();
+        pending.append(new Step(new Environment(key, owner, actuals), template, "Visit"));
+        while (pending.count() !== 0) {
+            const step = pending.pop();
+            const type = step.type;
+            const context = step.context;
+            const scope = context.scope;
+            if (this.cache.lookup(scope, type.index()) !== null) continue;
+            const kind = types.kind(type);
+            if (step.kind === "Resume") {
+                const result = mapped(this.cache, step.scope, step.template);
+                this.cache.insert(scope, type.index(), result.index());
+            } else if (step.kind === "Build") {
+                if (kind === "Application") {
+                    if (!this.expand(types, context, type, pending, reports, site)) return null;
+                    continue;
+                }
+                const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
+                if (result === null) return null;
+                this.cache.insert(scope, type.index(), result.index());
+            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application" || libraryKind(kind) !== null) {
+                const width = children(types, type);
+                if (!reports.admitWork("substitution", width, site)) return null;
+                pending.append(new Step(context, type, "Build"));
+                if (kind === "Callable" || kind === "Application") {
+                    if (!reports.admitWork("substitution", 1, site)) return null;
+                    const extra = kind === "Callable" ? types.resultType(type) : types.applicationHead(type);
+                    pending.append(new Step(context, extra, "Visit"));
+                }
+                for (let end = width; end > 0; end -= 1) {
+                    const child = childAt(types, type, end - 1);
+                    pending.append(new Step(context, child, "Visit"));
+                }
+            } else if (kind === "Variable") {
+                const variable = types.variable(type);
+                const image = variable.declaration.index() === context.owner.index() ? context.argumentsList.at(variable.position) : type;
+                this.cache.insert(scope, type.index(), image.index());
+            } else {
+                this.cache.insert(scope, type.index(), type.index());
+            }
+        }
+        return mapped(this.cache, key, template);
+    }
+}

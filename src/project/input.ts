@@ -1,0 +1,163 @@
+import { admitContracts } from "./contracts.js";
+import { InputIssue, type Problems } from "../model/admission.js";
+import { CoreCatalog } from "../model/core.js";
+import { ModuleId } from "../model/ids.js";
+import { orderedPositions } from "../model/order.js";
+import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
+import { List } from "../platform/list.js";
+import { SourceText, validLabel } from "../platform/text.js";
+import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
+
+export class AdmittedProject {
+    readonly core: CoreCatalog;
+    private readonly application: boolean;
+    private readonly roots: List<ModuleKey>;
+    private readonly routes: List<ModuleMapping>;
+    private readonly bounds: ProjectLimits;
+    private readonly rows: List<UnitSource>;
+
+    constructor(application: boolean, roots: List<ModuleKey>, limits: ProjectLimits, units: List<UnitSource>,
+        mappings: List<ModuleMapping>, prelude: boolean) {
+        this.core = new CoreCatalog(prelude);
+        this.application = application;
+        this.roots = roots;
+        this.bounds = limits;
+        this.rows = units;
+        this.routes = mappings;
+    }
+
+    isApplication(): boolean { return this.application; }
+    rootCount(): uint32 { return this.roots.count(); }
+    rootAt(index: uint32): ModuleKey { return this.roots.at(index); }
+    mappingCount(): uint32 { return this.routes.count(); }
+    mapping(position: uint32): ModuleMapping { return this.routes.at(position); }
+    limits(): ProjectLimits { return this.bounds; }
+    count(): uint32 { return this.rows.count(); }
+    keyAt(position: uint32): ModuleKey { return this.rows.at(position).key(); }
+    unit(id: ModuleId): UnitSource { return this.rows.at(id.index()); }
+}
+
+function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mut<Problems>): List<SourceInput> | null {
+    const rows = new List<SourceInput>();
+    let invalid: "key" | "logicalPath" | "diagnosticPath" | "utf8" | null = null;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const input = inputAt(inputs, index);
+        if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
+        if (invalid === "key") continue;
+        const key = input.key();
+        if (!ModuleKey.valid(key)) {
+            invalid = "key";
+            continue;
+        }
+        if (invalid === "logicalPath") continue;
+        const path = input.logicalPath();
+        if (!validLabel(path)) {
+            invalid = "logicalPath";
+            continue;
+        }
+        if (invalid === "diagnosticPath") continue;
+        const display = input.diagnosticPath();
+        if (!validLabel(display)) {
+            invalid = "diagnosticPath";
+            continue;
+        }
+        if (invalid === "utf8") continue;
+        const view = input.utf8();
+        if (!validBytes(view)) {
+            invalid = "utf8";
+            continue;
+        }
+        rows.append(new SourceInput(key, path, display, view, input.external()));
+    }
+    if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
+    return rows;
+}
+
+export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
+    if (problems.stopped()) return null;
+    if (!SourceProject.present(project)) return problems.invalid(InputIssue.envelope("project"));
+    const root = project.root();
+    if (!ProjectRoot.present(root)) return problems.invalid(InputIssue.envelope("root"));
+    const application = root.isApplication();
+    const keys = root.keys();
+    if (!validInputs(keys)) return problems.invalid(InputIssue.envelope("root"));
+    const size = inputCount(keys);
+    if (size === 0 || (application && size !== 1)) return problems.invalid(InputIssue.envelope("root"));
+    const roots = new List<ModuleKey>();
+    if (size === 1) {
+        const key = inputAt(keys, 0);
+        if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+        roots.append(key);
+    }
+    const inputs = project.inputs();
+    if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
+    const mappings = project.mappings();
+    if (!validInputs(mappings)) return problems.invalid(InputIssue.mapping(null));
+    const prelude = project.prelude();
+    if (typeof prelude !== "boolean") return problems.invalid(InputIssue.envelope("prelude"));
+    const limits = project.limits();
+    if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
+    if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit("modules"));
+    if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit("bytes"));
+    if (!isUint32(limits.nodes())) return problems.invalid(InputIssue.limit("nodes"));
+    if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit("diagnostics"));
+    if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit("depth"));
+    if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit("work"));
+    if (!isUint32(limits.instances())) return problems.invalid(InputIssue.limit("instances"));
+    const evaluation = limits.evaluation();
+    if (!EvaluationLimits.present(evaluation)) return problems.invalid(InputIssue.envelope("evaluation"));
+    if (!isUint32(evaluation.steps())) return problems.invalid(InputIssue.limit("evaluationSteps"));
+    if (!isUint32(evaluation.frames())) return problems.invalid(InputIssue.limit("evaluationFrames"));
+    if (!isUint32(evaluation.bytes())) return problems.invalid(InputIssue.limit("evaluationBytes"));
+    const count = inputCount(inputs);
+    if (!problems.admitModules(limits, count)) return null;
+    if (size > 1) {
+        if (size > count) return problems.invalid(InputIssue.envelope("root"));
+        for (let position: uint32 = 0; position < size; position += 1) {
+            const key = inputAt(keys, position);
+            if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+            roots.append(key);
+        }
+    }
+    const sizeOfMappings = inputCount(mappings);
+    if (!problems.admitRows(sizeOfMappings)) return null;
+    const routes = new List<ModuleMapping>();
+    for (let index: uint32 = 0; index < sizeOfMappings; index += 1) {
+        const row = inputAt(mappings, index);
+        if (row === null || !ModuleMapping.present(row)) return problems.invalid(InputIssue.mapping(null));
+        const owner = row.packageInstance();
+        const specifier = row.specifier();
+        const destination = row.destination();
+        if (!validLabel(owner) || !validLabel(specifier) || !ModuleKey.valid(destination)) {
+            return problems.invalid(InputIssue.mapping(null));
+        }
+        routes.append(new ModuleMapping(owner, specifier, destination));
+    }
+    const rows = descriptors(inputs, count, problems);
+    if (rows === null) return null;
+    const order = orderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
+    for (let index: uint32 = 1; index < count; index += 1) {
+        const previous = rows.at(order.at(index - 1)).key();
+        const key = rows.at(order.at(index)).key();
+        if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
+    }
+    const units = new List<UnitSource>();
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const input = rows.at(order.at(index));
+        const key = input.key();
+        const bytes = input.utf8();
+        const size = byteWidth(bytes);
+        const remaining = problems.remainingBytes();
+        if (!problems.admitBytes(key, size)) return null;
+        const text = SourceText.decode(bytes, remaining);
+        if (text === "text-limit") return problems.capacity(key, size);
+        if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
+        const external = input.external();
+        const contracts = external === null ? null : admitContracts(external, key, text, problems);
+        if (external !== null && contracts === null) return null;
+        units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text, contracts));
+    }
+    return new AdmittedProject(application, roots, limits, units, routes, prelude);
+}

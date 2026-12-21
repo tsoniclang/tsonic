@@ -1,0 +1,172 @@
+import { floating, type NumericKind } from "../model/core.js";
+import type { NodeId, TypeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import { comparison, type NumericOperator, shift } from "../model/operators.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { Syntax } from "../syntax/tree.js";
+import { numeric, type Types } from "../types/formation.js";
+import { type Literal, readLiteral } from "../types/literals.js";
+import { encodeLiteral, type NumericBits } from "../types/numbers.js";
+import type { PendingArrow } from "./closures.js";
+import type { BodyBuilder } from "./contexts.js";
+import { EvaluationAction, NumericAction } from "./operations.js";
+
+class Fit {
+    readonly domain: NumericKind;
+    readonly bits: NumericBits;
+
+    constructor(domain: NumericKind, bits: NumericBits) {
+        this.domain = domain;
+        this.bits = bits;
+    }
+}
+
+export class PendingLiteral {
+    readonly kind: "Literal" = "Literal";
+    readonly value: Literal;
+    readonly sign: "Plus" | "Minus" | null;
+
+    constructor(value: Literal, sign: "Plus" | "Minus" | null) {
+        this.value = value;
+        this.sign = sign;
+    }
+
+    private fit(domain: NumericKind): Fit | null {
+        const bits = encodeLiteral(this.value, this.sign === "Minus", domain);
+        return bits === null ? null : new Fit(domain, bits);
+    }
+
+    private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span): Fit | "Tie" | null {
+        const preferred = this.value.defaultDomain();
+        if (destination === null) return this.fit(preferred);
+        const kind = types.kind(destination);
+        if (kind !== "Union") {
+            const domain = numeric(kind);
+            return domain === null ? null : this.fit(domain);
+        }
+        const count = types.alternativeCount(destination);
+        if (!reports.admitWork("alternatives", count, site)) return null;
+        let selected: Fit | "Tie" | null = null;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const domain = numeric(types.kind(types.alternative(destination, index)));
+            if (domain === null) continue;
+            const result = this.fit(domain);
+            if (result === null) continue;
+            if (domain === preferred) return result;
+            selected = selected === null ? result : "Tie";
+        }
+        return selected;
+    }
+
+    rank(types: Types, destination: TypeId, reports: mut<Reports>, site: Span): uint32 | null {
+        const selected = this.choose(types, destination, reports, site);
+        if (selected === null || selected === "Tie") return null;
+        const inclusion = types.kind(destination) === "Union" ? 1 : 0;
+        return selected.domain === this.value.defaultDomain() ? inclusion : 2 + inclusion;
+    }
+
+    conversionInput(domain: NumericKind): NumericKind {
+        return this.value.form === "Float" && !floating(domain) ? "Float64" : domain;
+    }
+
+    commit(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId, expected: TypeId | null,
+        reports: mut<Reports>): boolean {
+        const site = syntax.span(node);
+        const selected = this.choose(types, expected, reports, site);
+        if (reports.stopped()) return false;
+        if (selected === null || selected === "Tie") {
+            const destination = expected === null ? this.value.defaultDomain() : types.kind(expected);
+            reports.report(Finding.mismatch(selected === "Tie" ? "NUM02" : "NUM01", site, null, destination, this.value.form));
+            return false;
+        }
+        const type = types.primitive(selected.domain);
+        let cursor = node;
+        while (syntax.kind(cursor) === "GroupedExpression" || syntax.kind(cursor) === "UnaryMinus"
+            || syntax.kind(cursor) === "UnaryPlus") {
+            const action = syntax.kind(cursor) === "GroupedExpression" ? "Group" : "LiteralSign";
+            builder.decide(cursor, new EvaluationAction(action, type));
+            cursor = syntax.child(cursor, 0);
+        }
+        builder.decide(cursor, new NumericAction(type, selected.bits));
+        return true;
+    }
+}
+
+export class PendingOperands {
+    private values = new List<PendingLiteral | PendingArrow | null>();
+    private contextual = false;
+
+    add(this: mut<PendingOperands>, slot: uint32, operand: PendingLiteral | PendingArrow): void {
+        if (slot < this.values.count()) throw new Error("Repeated pending argument");
+        while (slot > this.values.count()) this.values.append(null);
+        this.values.append(operand);
+        if (operand.kind === "Arrow") this.contextual = true;
+    }
+
+    hasArrows(): boolean { return this.contextual; }
+
+    prefix(): PendingOperands {
+        const copy = new PendingOperands();
+        for (let slot: uint32 = 0; slot < this.values.count(); slot += 1) {
+            const value = this.values.at(slot);
+            if (value !== null) copy.add(slot, value);
+        }
+        return copy;
+    }
+
+    at(slot: uint32): PendingLiteral | null {
+        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        return operand?.kind === "Literal" ? operand : null;
+    }
+
+    arrow(slot: uint32): PendingArrow | null {
+        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        return operand?.kind === "Arrow" ? operand : null;
+    }
+
+    has(slot: uint32): boolean {
+        return slot < this.values.count() && this.values.at(slot) !== null;
+    }
+}
+
+export function prepareLiteral(syntax: Syntax, node: NodeId, form: "IntegerLiteral" | "FloatLiteral",
+    reports: mut<Reports>): PendingLiteral | null {
+    const span = syntax.span(node);
+    if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
+    const shape = form === "IntegerLiteral" ? "Integer" : "Float";
+    const value = readLiteral(syntax.fileOf(node).parsed.unit().text(), span, shape);
+    if (value !== null) return new PendingLiteral(value, null);
+    reports.report(Finding.mismatch("NUM01", span, null, "Numeric", shape));
+    return null;
+}
+
+export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, site: NodeId,
+    pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
+    const kind = syntax.kind(site);
+    const count = syntax.childCount(site);
+    const equality = kind === "StrictEqual" || kind === "StrictNotEqual";
+    let context = kind === "Let" || kind === "Const" || kind === "Assign" || kind === "Return" || kind === "Conditional" || kind === "Coalesce" || operator !== null ? expected : null;
+    if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
+    const shifted = operator !== null && shift(operator);
+    if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
+    if (equality || (kind === "Coalesce" && context === null) || (operator !== null && !shifted && count === 2)) {
+        const left = pending.at(0);
+        const right = pending.at(1);
+        if (left !== null && right !== null) {
+            if (context === null) context = types.primitive(left.value.form === "Float" || right.value.form === "Float" ? "Float64" : "Int32");
+        } else {
+            const other = builder.action(syntax.child(site, left === null ? 0 : 1));
+            context = other !== null && numeric(types.kind(other.type)) !== null ? other.type : null;
+        }
+    }
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const value = pending.at(slot);
+        if (value === null) continue;
+        const target = (shifted || kind === "Index") && slot === 1 ? types.primitive("UInt32")
+            : kind === "Conditional" && slot === 0 ? null : context;
+        value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);
+        if (reports.stopped()) return;
+    }
+}

@@ -14,6 +14,17 @@ export class Uint32Vector {
         return this.used;
     }
 
+    clear(this: mut<Uint32Vector>): void {
+        this.used = 0;
+    }
+
+    pop(this: mut<Uint32Vector>): uint32 {
+        if (this.used === 0) throw new RangeError("Empty index stack");
+        const value = this.at(this.used - 1);
+        this.used -= 1;
+        return value;
+    }
+
     reserve(this: mut<Uint32Vector>, count: uint32): boolean {
         if (!isUint32(count) || count > this.limit) return false;
         if (count > this.storage.length) {
@@ -33,6 +44,11 @@ export class Uint32Vector {
         }
         this.storage[this.used] = value;
         this.used += 1;
+    }
+
+    replace(this: mut<Uint32Vector>, index: uint32, value: uint32): void {
+        if (!isUint32(index) || index >= this.used || !isUint32(value)) throw new RangeError("Invalid row replacement");
+        this.storage[index] = value;
     }
 
     at(index: uint32): uint32 {

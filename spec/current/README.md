@@ -32,6 +32,8 @@ are not fallback behavior.
 - [JavaScript project and execution contract](JAVASCRIPT.md)
 - [Acceptance tests and expected observations](TESTING.md)
 - [Ordered implementation plan](PLAN.md)
+- [P01 implementation contracts, work order and exact acceptance cases](implementation/P01/README.md)
+- [P02 syntax, source closure and signature implementation order](implementation/P02/README.md)
 
 **Evidence and review**
 - [Design study, primary references and target counterexamples](STUDY.md)
@@ -90,7 +92,7 @@ in Testing, not completed tests. One example may distinguish several rules.
 | 43 | Wrapping and checked fixed-width arithmetic | Values | B03 |
 | 44 | Closed alternatives, one absence | Values | B05 |
 | 45 | Exact and wildcard type patterns | Values | B05 |
-| 46 | Explicit nominal conformance | Generics | B06 |
+| 46 | Explicit nominal conformance; static bounds and [interface values](GENERICS.md#interface-values) | Generics | B06, F01, F04 |
 | 47 | Declared intersection bounds | Generics | B06 |
 | 48 | Fixed-arity higher-kinded parameters | Generics | C01, C02 |
 | 49 | Static slots on participating operands | Generics | B08, C03 |

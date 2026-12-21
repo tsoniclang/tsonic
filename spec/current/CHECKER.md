@@ -71,6 +71,15 @@ the runtime value. Bind that endpoint to the same argument preparation,
 handoff and exit rules as a direct call. Merely passing a callback is not
 invoking it; apply invocation effects where its contract permits a call.
 
+For an interface receiver, select one declared requirement from the
+applied interface. The actual receiver supplies the implementation of
+that slot. A proof of conformance belongs to the **delivery** of the
+payload, not to overload resolution at each invocation. Passing a value
+does not invoke its methods. Use the ordinary argument order, origins,
+grants and exit contracts below; a call through a slot cannot assume a
+particular implementation's stronger guarantees. See
+[resolution](implementation/P04/RESOLUTION.md#interface-delivery-and-invocation).
+
 For a declaration family or operator:
 
 1. Bind receiver, lexical candidate set and explicit argument syntax.
@@ -95,9 +104,11 @@ For a declaration family or operator:
    completion when relevant. Bind providers to the same exact instance.
 5. Enqueue the selected body key when concrete. Direct recursion references
    its header. Instantiate ordinary template selections without reranking.
-   A constrained call references its requirement until substitution, then
-   the verified conforming member. No unresolved requirement or fallback
-   to searching an object.
+   Resolve a constrained call to the verified class member or the
+   corresponding slot of its applied interface receiver. An interface
+   delivery links concrete implementations; an invocation through that
+   interface does not request a second body. No unresolved requirement
+   or fallback to searching an object.
 
 **Example.** For `tag(int16(10))`, bind the actual core conversion, check
 the literal fits 16 signed bits, select the `int16` overload over `uint16`,
@@ -346,7 +357,8 @@ Publication is allowed only after the source closure is stable: all
 declarations and concrete uses have well-formed identities, obligations
 and exits, all required static data is materializable, and every runtime
 decision refers to its actual source. Each invocation names its checked
-endpoint, including the actual callee use for a function value. Private
+endpoint, including the actual callee use for a function value or the
+actual receiver and requirement for an interface call. Private
 analysis state, speculative candidates and transient interpreter storage
 are not an alternate public program. This construction boundary checks
 its own invariants; it is not a second type checker or a serialized IR

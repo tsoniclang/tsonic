@@ -1,0 +1,536 @@
+import { Application } from "../check/preparation.js";
+import type { Instance } from "../check/instances.js";
+import type { BodyBuilder } from "../check/contexts.js";
+import { selectedSignature } from "../check/operations.js";
+import type { NodeId } from "../model/ids.js";
+import { ChargeSite } from "../model/limits.js";
+import type { Span } from "../model/span.js";
+import type { Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { FloatCodec } from "../platform/ieee.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
+import { type ConstantValue, isConstant } from "../types/value.js";
+import { createArray } from "./collections.js";
+import { captured, executionTrail, failure, propagate } from "./continuations.js";
+import { Functions } from "./functions.js";
+import { at, decision, Delivery, eligible, type Fact, Frame, frameBytes, scalarBytes, scratchBytes } from "./frame.js";
+import { drain, leave, release, type Step } from "./release.js";
+import { Layouts, transfer } from "./storage.js";
+
+
+
+const answer: uint32 = 0;
+const eligibleOnly: uint32 = 1;
+const requester: uint32 = 2;
+const attempted: uint32 = 3;
+const deferred: uint32 = 4;
+
+class Demand {
+    readonly source: NodeId;
+    readonly headers: Headers;
+
+    constructor(source: NodeId, headers: Headers) {
+        this.source = source;
+        this.headers = headers;
+    }
+}
+
+export class ScalarFacts {
+    private functions: Functions | null = null;
+    private pendingTest = false;
+    private layouts: Layouts | null = null;
+    private index = new PairIndex();
+    private values = new List<Fact>();
+    private codec = new FloatCodec();
+    private readonly initializers: boolean;
+    private readonly suspended = new List<List<Step>>();
+
+    private readonly owner: Instance | null;
+
+    constructor(phase: "Initializers" | "Body", owner: Instance | null = null) {
+        this.owner = owner;
+        this.initializers = phase === "Initializers";
+    }
+
+    specialization(): Span | null { return this.owner?.site ?? null; }
+
+    beginTest(this: mut<ScalarFacts>): void { this.pendingTest = false; }
+    pendingTruth(): boolean { return this.pendingTest; }
+
+    private remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
+        if (fact === null) {
+            this.index.insert(node.index(), eligibleOnly, 0);
+            return;
+        }
+        if (this.index.insert(node.index(), answer, this.values.count()) === null) this.values.append(fact);
+    }
+
+    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, trial: boolean, pending: boolean = false): Fact {
+        while (stack.count() > 1) {
+            const input = stack.pop();
+            const parent = stack.at(stack.count() - 1);
+            if (parent.kind !== "Expression" || input.kind !== "Expression") throw new Error("Cleanup in ordinary fact query");
+            const consumer = parent.action;
+            if (trial && input.action.kind === "Comptime") pending = true;
+            if (consumer.kind === "LocalRead" || consumer.kind === "LocalCopy") {
+                this.remember(input.node, "Dynamic");
+                if (pending) this.index.insert(input.node.index(), deferred, 0);
+            }
+        }
+        const root = stack.at(0);
+        if (trial && (pending || (root.kind === "Expression" && root.action.kind === "Comptime"))) {
+            this.pendingTest = true;
+            this.index.insert(root.node.index(), deferred, 0);
+        }
+        return "Dynamic";
+    }
+
+    private resuming(root: NodeId): boolean {
+        const count = this.suspended.count();
+        return count !== 0 && this.suspended.at(count - 1).at(0).node.index() === root.index();
+    }
+
+    private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
+        reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth = false): Fact | null {
+        if (this.resuming(root)) {
+            const saved = this.suspended.pop();
+            reports.resumeEvaluation(saved.at(saved.count() - 1).active);
+            return this.execute(syntax, builder, types, saved, reports, demand, truth);
+        }
+        const stack = new List<Step>();
+        const initial = decision(builder, root);
+        const request = demand?.source ?? null;
+        if (request !== null) {
+            this.index.insert(root.index(), requester, request.index());
+            if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
+        }
+        if (!eligible(syntax, types, initial, request !== null, false, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
+
+        if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
+        stack.append(new Frame(root, initial, true, site, false, 1, null, this.owner));
+        return this.execute(syntax, builder, types, stack, reports, demand, truth);
+    }
+
+    private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: List<Step>, active: uint32,
+        reports: mut<Reports>): null {
+        if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
+            reports.suspendEvaluation(active);
+            this.suspended.append(stack);
+        }
+        return null;
+    }
+
+    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: mut<List<Step>>,
+        reports: mut<Reports>, demand: Demand | null, truth: boolean): Fact | null {
+        const request = demand?.source ?? null;
+        while (stack.count() !== 0) {
+            const frame = stack.at(stack.count() - 1);
+            if (frame.kind === "Release") {
+                if (demand === null) throw new Error("Release in ordinary fact query");
+                const child = frame.next(syntax, builder, demand.headers, reports);
+                if (reports.stopped() || child === "Failed") return null;
+                if (builder.preparation.pending()) return this.suspend(builder, stack, frame.active, reports);
+                if (child === "Cycle") return failure(syntax, demand.source, frame.node, stack, "CONST02", reports);
+                const call = frame.invocation;
+                if (call !== null && call.release !== null) {
+                    if (!leave(syntax, this.functions, stack, frame, reports)) return null;
+                } else if (child !== null) {
+                    if (call === null) throw new Error("Missing release invocation");
+                    const site = at(syntax, child, frame.site);
+                    if (!reports.admitOperation(site)) return null;
+                    const action = decision(builder, child);
+                    if (!eligible(syntax, types, action, true, true, call.instance)) {
+                        return failure(syntax, demand.source, child, stack, "CONST03", reports);
+                    }
+                    const active = frame.active + 1 + call.depth();
+                    if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
+                    stack.append(new Frame(child, action, true, site, false, active + 1, call, call.instance));
+                } else {
+                    const error = call?.failure() ?? null;
+                    if (error !== null) {
+                        if (!propagate(syntax, types, demand.source, frame.node, stack, error, reports)) return null;
+                    } else if (!frame.descend(syntax, stack, this.functions, reports)) return null;
+                }
+                continue;
+            }
+            if (frame.pending !== null) {
+                if (request === null) throw new Error("Unrequested continuation");
+                const pending = frame.pending;
+                if (pending.kind === "Error") {
+                    if (frame.action.kind === "Construct" && frame.running && frame.first !== null) {
+                        const receiver = frame.first;
+                        if (receiver === "Fault" || receiver === "Dynamic") throw new Error("Missing construction storage");
+                        frame.first = null;
+                        const child = release(syntax, this.functions, receiver, frame.node, frame.site, frame.active, reports);
+                        if (reports.stopped()) return null;
+                        if (child !== null) {
+                            stack.append(child);
+                            continue;
+                        }
+                    }
+                    if (!drain(syntax, this.functions, stack, frame, reports)) {
+                        if (reports.stopped()) return null;
+                        continue;
+                    }
+                    stack.pop();
+                    if (!propagate(syntax, types, request, frame.node, stack, pending, reports)) return null;
+                    continue;
+                }
+                frame.pending = null;
+                let value = pending.value;
+                if (pending.replace) {
+                    if (value === null) throw new Error("Missing replacement");
+                    value = frame.update(syntax, builder, value);
+                }
+                const result = this.deliver(syntax, types, builder, reports, stack, frame, value, request);
+                if (result !== "Continue") return result;
+                continue;
+            }
+            let child = frame.input(syntax, builder, request !== null, this.initializers);
+            let owningArgument = false;
+            if (frame.action.kind === "FixedArrayZero" || frame.action.kind === "FixedArrayElements") {
+                if (frame.first === null) {
+                    const type = frame.instance === null ? frame.action.type : frame.instance.type(types, frame.action.type);
+                    frame.first = createArray(types, type, frame.action.kind === "FixedArrayZero", frame.site, reports);
+                    if (frame.first === null) return null;
+                }
+                if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+            }
+            const action = frame.action;
+            if (action.kind === "InitializeField" && child !== null && frame.next === 1
+                && demand !== null && builder.borrowedField(syntax, demand.headers, action.field)) {
+                frame.borrowing = "Bind";
+            }
+            if (action.kind === "FunctionValue" || action.kind === "Closure") {
+                if (request === null) throw new Error("Unexpected callable during scalar inquiry");
+                this.functions ??= new Functions();
+                const input = this.functions.next(syntax, builder, types, frame, reports);
+                if (input === "Invalid") return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                child = input;
+            }
+            if (action.kind === "Construct" && frame.first === null) {
+                if (demand === null) throw new Error("Construction outside required evaluation");
+                const type = frame.instance === null ? action.type : frame.instance.type(types, action.type);
+                this.layouts ??= new Layouts();
+                frame.first = this.layouts.create(syntax, demand.headers, type, frame.site, reports);
+                if (frame.first === null) return null;
+                if (frame.invocation !== null) frame.invocation.installReceiver(frame.first);
+            }
+            if (frame.invocation !== null) {
+                const signature = selectedSignature(action);
+                if (request === null || signature === null) throw new Error("Unexpected runtime call");
+                const binding = types.resultBinding(signature);
+                frame.invocation.loan = action.kind !== "Construct" && binding.access !== "Value";
+                if (child !== null) {
+                    const first = syntax.firstArgument(frame.node);
+                    const passing = frame.next < first ? null : types.parameterAccess(signature, frame.next - first);
+                    owningArgument = passing === "OwnedArgument"
+                        || (passing === null && action.kind === "MethodCall" && action.target.access === "Owned");
+                    if (passing === "MutArgument") {
+                        const actual = syntax.ungroup(child);
+                        const place = decision(builder, actual);
+                        if (frame.environment !== null && frame.environment.captures === null
+                            && (place.kind === "LocalRead" || place.kind === "ParameterRead"
+                            || place.kind === "Receiver")) {
+                            const input = at(syntax, child, frame.site);
+                            if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
+                            frame.invocation.argument(frame.environment.address(place));
+                            frame.next += 1;
+                            continue;
+                        }
+                        frame.borrowing = "Mut";
+                    } else if (passing === "ReadArgument" && binding.count() !== 0) frame.borrowing = "Read";
+                    else if (passing === null && action.kind === "MethodCall" && action.target.access !== "Owned"
+                        && (action.target.access === "Mut" || binding.count() !== 0)) frame.borrowing = "Read";
+                    if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+                } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
+                    const arrow = frame.callable.site;
+                    if (!frame.running) {
+                        if (this.functions === null) throw new Error("Missing arrow environment");
+                        const closure = this.functions.environment(frame.callable.environment);
+                        const creator = frame.callable.creator;
+                        frame.invocation.instance = creator === null ? null : builder.instances.request(creator - 1);
+                        if (!frame.invocation.enterArrow(syntax, arrow, closure, frame.site, reports)) return null;
+                        if (!frame.commit(reports)) return null;
+                        frame.running = true;
+                    }
+                    child = frame.invocation.next(syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
+                    if (reports.stopped()) return null;
+                } else {
+                    const linked = builder.instances.target(frame.instance, frame.node);
+                    const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
+                    const method = action.kind === "MethodCall" ? action.target : null;
+                    const call = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
+                        : action.kind === "SourceCall" ? action.target : indirect?.kind === "FunctionValue" ? indirect : method;
+                    const target = linked?.declaration ?? (action.kind === "Construct" ? action.initializer?.declaration : call?.declaration);
+                    if (target === undefined) throw new Error("Missing call destination");
+                    const body = builder.checkedBody(target);
+                    if (body === null) {
+                        builder.preparation.need(syntax, target, frame.node, reports);
+                        return this.suspend(builder, stack, frame.active, reports);
+                    }
+                    if (!frame.running && syntax.isTemplate(target.index())) {
+                        const actuals = call?.actuals ?? null;
+                        const receiver = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
+                            ? null : decision(builder, method.base).type;
+                        if (!reports.admitWork("specialization", (actuals?.count() ?? 0) + 1, syntax.span(frame.node))) return null;
+                        let instance: Instance | null;
+                        if (linked !== null) instance = linked.instance;
+                        else {
+                            if (frame.instance !== null) throw new Error("Missing closed call destination");
+                            const key = types.sequence(actuals, receiver);
+                            instance = key === null ? null : builder.instances.find(target, key);
+                        }
+                        if (instance === null || instance.phase() === "Cold") {
+                            builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
+                            return this.suspend(builder, stack, frame.active, reports);
+                        }
+                        if (instance.phase() === "Checking") return failure(syntax, request, frame.node, stack, "CONST02", reports);
+                        if (instance.phase() === "Failed") return null;
+                        frame.invocation.instance = instance;
+                    }
+                    if (!frame.running && !frame.commit(reports)) return null;
+                    frame.running = true;
+                    child = frame.invocation.next(syntax, builder, body.body(), frame.site, frame.active, reports);
+                    if (reports.stopped()) return null;
+                }
+                if (child === null) {
+                    if (frame.invocation.release !== null) {
+                        if (!leave(syntax, this.functions, stack, frame, reports)) return null;
+                        continue;
+                    }
+                    const escaped = frame.invocation.failure();
+                    if (escaped !== null) {
+                        if (!propagate(syntax, types, request, frame.node, stack, escaped, reports)) return null;
+                        continue;
+                    }
+                }
+            }
+            if (child !== null) {
+                if (frame.action.kind === "ConstantRead" && frame.executeNext() && !builder.preparation.typed(frame.action.declaration)) {
+                    const target = frame.action.declaration;
+                    const trail = builder.preparation.typing(target) ? executionTrail(syntax, stack, frame.node, reports) : null;
+                    if (reports.stopped()) return null;
+                    builder.preparation.needType(syntax, target, frame.node, reports, trail);
+                    return this.suspend(builder, stack, frame.active, reports);
+                }
+                const input = at(syntax, child, frame.request());
+                if (!reports.admitOperation(input)) return null;
+                const enabled = frame.executeNext();
+                if (!frame.running) frame.next += 1;
+                const environment = frame.running ? frame.invocation : frame.action.kind === "ConstantRead" ? null : frame.environment;
+                const staticInput = frame.staticInput || (environment === null
+                    && (frame.action.kind === "LocalRead" || frame.action.kind === "LocalCopy"));
+                if (request !== null && !enabled && !staticInput) continue;
+                const slot = environment === null ? this.index.lookup(child.index(), answer) : null;
+                if (slot !== null) {
+                    const fact = this.values.at(slot);
+                    if (request !== null && (fact === "Dynamic" || (enabled && fact === "Fault"))) {
+                        return failure(syntax, request, child, stack, "CONST03", reports);
+                    }
+                    if (fact === "Dynamic") return this.dynamic(stack, builder.preparation.trial(),
+                        this.index.lookup(child.index(), deferred) !== null);
+                    frame.take(enabled ? fact : null);
+                    continue;
+                }
+                if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
+                if (request !== null && frame.action.kind === "ConstantRead") {
+                    const pending = this.index.insert(child.index(), requester, request.index());
+                    if (pending !== null) {
+                        if (pending === request.index()) return failure(syntax, request, frame.node, stack, "CONST02", reports);
+                        if (builder.preparation.active(frame.action.declaration)) {
+                            const execution = executionTrail(syntax, stack, frame.node, reports);
+                            if (execution === null) return null;
+                            builder.preparation.need(syntax, frame.action.declaration, frame.node, reports, execution);
+                        }
+                        return null;
+                    }
+                    builder.preparation.follow(frame.action.declaration);
+                }
+                const action = decision(builder, child);
+                const instance = environment === null ? this.owner : environment.instance;
+                if (request !== null && action.kind === "Comptime" && action.ready(instance?.ordinal ?? 0) === null) {
+                    if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
+                }
+                if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, instance)) {
+                    return request === null ? this.dynamic(stack, builder.preparation.trial()) : failure(syntax, request, child, stack, "CONST03", reports);
+                }
+                const active = frame.active + (frame.invocation?.depth() ?? 0);
+                if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
+                const next = new Frame(child, action, enabled, input, staticInput, active + 1, environment, instance);
+                next.demand = owningArgument ? "Owned" : frame.delivery();
+                if (!frame.running && frame.action.kind !== "ConstantRead" && frame.action.kind !== "Comptime") {
+                    next.region = frame.region ?? frame;
+                }
+                stack.append(next);
+                if (environment !== null && environment.captures !== null && !captured(syntax, stack, next, reports)) return null;
+                continue;
+            }
+            if (frame.enabled && frame.action.kind === "ConstantRead" && !this.initializers
+                && builder.preparation.current() !== null && builder.action(frame.action.definition) === null) {
+                if (truth && builder.preparation.active(frame.action.declaration)) return "Dynamic";
+                builder.preparation.need(syntax, frame.action.declaration, frame.node, reports);
+                return this.suspend(builder, stack, frame.active, reports);
+            }
+            if ((frame.action.kind === "BindLocal" || frame.action.kind === "DeclareLocal")
+                && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+            if (frame.enabled && (frame.action.kind === "Convert" || frame.action.kind === "Arithmetic" || frame.action.kind === "Compound")
+                && frame.first !== "Fault" && frame.last !== "Fault" && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
+            let value = frame.complete(syntax, builder, types, this.codec, reports);
+            if (reports.stopped()) return null;
+            if (value === "Dynamic" && frame.action.kind === "ConstantRead" && this.initializers) {
+                const initializer = syntax.constantValue(frame.action.definition);
+                const slot = this.index.lookup(initializer.index(), answer);
+                if (slot !== null) value = this.values.at(slot);
+            }
+            if (value === "ShiftRange" || value === "Overflow" || value === "ZeroDivisor" || value === "ConversionRange" || value === "Bounds") {
+                if (request !== null) {
+                    if (frame.staticInput) return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                    if ((value === "ShiftRange" || value === "Bounds") && frame.environment === null
+                        && (this.initializers || this.owner !== null)) {
+                        const input = syntax.child(frame.node, 1);
+                        reports.suspendEvaluation(frame.active);
+                        const fact = this.query(syntax, builder, types, input, reports, "Operand");
+                        reports.resumeEvaluation(frame.active);
+                        if (fact === null || (fact !== "Dynamic" && fact !== "Fault")) return null;
+                    }
+                    if (!propagate(syntax, types, request, frame.node, stack, value, reports)) return null;
+                    continue;
+                }
+                value = "Fault";
+            }
+            if (value === null && frame.enabled && frame.environment === null && request !== null) {
+                return failure(syntax, request, frame.node, stack, "CONST03", reports);
+            }
+            if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
+            if (value === "Dynamic") return request === null ? this.dynamic(stack, builder.preparation.trial())
+                : failure(syntax, request, frame.node, stack, "CONST03", reports);
+            if (request !== null && frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
+                if (value === "Fault") throw new Error("Fault cannot be materialized");
+                value = transfer(value, false, frame.site, frame.active, reports);
+                if (value === null) {
+                    return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                }
+                if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+                frame.action.resolve(frame.instance?.ordinal ?? 0, value);
+            }
+            if (request !== null && value !== null && value !== "Fault" && frame.copies()) {
+                value = transfer(value, true, frame.site, frame.active, reports);
+                if (value === null) return failure(syntax, request, frame.node, stack, "CONST03", reports);
+            }
+            if (frame.action.kind === "FixedArrayElements" && !frame.commit(reports)) return null;
+            if (frame.replacement()) {
+                if (value === null || value === "Fault") throw new Error("Missing replacement value");
+                const slot = builder.releaseAt(frame.node, frame.instance);
+                if (slot?.role === "Overwrite" || slot?.role === "Installation") {
+                    if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
+                    const old = frame.prior(syntax, builder);
+                    if (old !== null) {
+                        const child = release(syntax, this.functions, old, slot.source, frame.site, frame.active, reports);
+                        if (reports.stopped()) return null;
+                        if (child !== null) {
+                            if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+                            frame.pending = new Delivery(value, true);
+                            stack.append(child);
+                            continue;
+                        }
+                    }
+                }
+                value = frame.update(syntax, builder, value);
+            }
+            if (request !== null && value !== null && value !== "Fault" && !frame.record(builder, value, reports)) return null;
+            const result = this.deliver(syntax, types, builder, reports, stack, frame, value, request);
+            if (result !== "Continue") return result;
+        }
+        throw new Error("Empty scalar request");
+    }
+
+    private deliver(this: mut<ScalarFacts>, syntax: Syntax, types: Types, builder: BodyBuilder, reports: mut<Reports>,
+        stack: mut<List<Step>>, frame: mut<Frame>, value: Fact | null, request: NodeId | null): Fact | "Continue" | null {
+        if (frame.temporaries !== null && !drain(syntax, this.functions, stack, frame, reports)) {
+            if (reports.stopped()) return null;
+            if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
+            if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+            frame.pending = new Delivery(value, false);
+            return "Continue";
+        }
+        const parent = stack.count() === 1 ? null : stack.at(stack.count() - 2);
+        const readsConstant = parent?.kind === "Expression" && parent.action.kind === "ConstantRead";
+        if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.action.kind !== "Comptime"
+            && (parent === null || readsConstant) && transfer(value, false, frame.site, frame.active, reports) === null) {
+            return failure(syntax, request, frame.node, stack, "CONST03", reports);
+        }
+        stack.pop();
+        if (parent === null) return value;
+        const throwing = parent.invocation?.throwSite() ?? null;
+        if (throwing !== null) {
+            if (request === null || value === null || value === "Dynamic" || value === "Fault" || value === true || value === false
+                || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
+            return propagate(syntax, types, request, throwing, stack, value, reports) ? "Continue" : null;
+        }
+        if (parent.kind === "Release") {
+            if (parent.invocation === null || value === "Fault" || value === "Dynamic") throw new Error("Invalid hook delivery");
+            parent.invocation.receive(value, frame.cell);
+        } else {
+            if (parent.action.kind === "ConstantRead") builder.preparation.answered(parent.action.declaration);
+            if (readsConstant || parent.action.kind === "LocalRead" || parent.action.kind === "LocalCopy") {
+                this.remember(frame.node, value);
+            }
+            if (frame.forwarded !== null && frame.demand === "Owned") parent.handoff(frame.forwarded);
+            parent.take(value, frame.cell);
+        }
+        return "Continue";
+    }
+
+    unavailable(this: mut<ScalarFacts>, node: NodeId): void {
+        this.index.insert(node.index(), requester, node.index());
+    }
+
+    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+        reports: mut<Reports>): boolean {
+        const site = at(syntax, node, at(syntax, syntax.child(node, 0), null));
+        if (!reports.admitOperation(site)) return false;
+        const action = builder.action(node);
+        if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
+        if (action.ready(this.owner?.ordinal ?? 0) !== null) return true;
+        if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
+        return this.read(syntax, builder, headers.types(), node, reports, new Demand(node, headers), site) !== null;
+    }
+
+    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, definition: NodeId,
+        reports: mut<Reports>): ConstantValue | null {
+        const node = syntax.constantValue(definition);
+        const request = syntax.definitionName(definition);
+        const site = at(syntax, node, at(syntax, request, null));
+        if (!reports.admitOperation(site)) return null;
+        const prior = this.index.lookup(node.index(), answer);
+        if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
+        const value = prior === null ? this.read(syntax, builder, headers.types(), node, reports, new Demand(request, headers), site)
+            : this.values.at(prior);
+        if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
+        if (value === null || !isConstant(value) || !reports.admitEvaluationBytes(site, scalarBytes)) return null;
+        return value;
+    }
+
+    query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+        reports: mut<Reports>, purpose: "Truth" | "Operand"): Fact | null {
+        const site = at(syntax, node, null);
+        if (!reports.admitOperation(site)) return null;
+        const prior = this.index.lookup(node.index(), answer);
+        if (prior !== null) {
+            if (builder.preparation.trial() && this.index.lookup(node.index(), deferred) !== null) this.pendingTest = true;
+            return this.values.at(prior);
+        }
+        const value = this.read(syntax, builder, types, node, reports, null, site, purpose === "Truth");
+        if (value === null) {
+            if (!reports.stopped() && !builder.preparation.pending() && !reports.hasErrors()) throw new Error("Unresolved constant");
+            return null;
+        }
+        this.remember(node, value);
+        return value;
+    }
+}

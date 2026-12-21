@@ -1,0 +1,34 @@
+import { InputIssue, type Problems } from "../model/admission.js";
+import { ModuleId } from "../model/ids.js";
+import type { ModuleKey } from "../model/project.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { AdmittedProject } from "../project/input.js";
+
+export function lookupModule(input: AdmittedProject, root: ModuleKey): ModuleId | null {
+    let first: uint32 = 0;
+    let end = input.count();
+    while (first < end) {
+        const width = end - first;
+        const middle = first + (width - width % 2) / 2;
+        const comparison = input.keyAt(middle).compare(root);
+        if (comparison === 0) return new ModuleId(middle);
+        if (comparison < 0) first = middle + 1;
+        else end = middle;
+    }
+    return null;
+}
+
+export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null {
+    if (issues.stopped()) return null;
+    const seen = new Uint32Vector(input.count());
+    for (let position: uint32 = 0; position < input.count(); position += 1) seen.append(0);
+    for (let position: uint32 = 0; position < input.rootCount(); position += 1) {
+        const key = input.rootAt(position);
+        const id = lookupModule(input, key);
+        if (id === null) return issues.invalid(InputIssue.missing(key));
+        if (seen.at(id.index()) !== 0) return issues.invalid(InputIssue.repeatedRoot(key));
+        seen.replace(id.index(), position + 1);
+    }
+    return seen;
+}

@@ -1,0 +1,114 @@
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+
+export class Place {
+    readonly ordinal: uint32;
+    readonly root: NodeId;
+    readonly storage: TypeId;
+    readonly parent: Place | null;
+    readonly field: DeclarationId | null;
+    readonly depth: uint32;
+    readonly uncertain: Place | null;
+    readonly indexed: boolean;
+
+    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null) {
+        this.field = field;
+        this.ordinal = ordinal;
+        this.root = root;
+        this.storage = storage;
+        this.parent = parent;
+        this.indexed = element !== null || parent?.indexed === true;
+        this.uncertain = parent?.uncertain ?? (element === "Dynamic" ? parent : null);
+        this.depth = parent === null ? 0 : parent.depth + 1;
+    }
+
+    overlaps(other: Place): boolean {
+        const left = this.uncertain ?? this;
+        const right = other.uncertain ?? other;
+        return left.depth <= right.depth ? left.contains(right) : right.contains(left);
+    }
+
+    contains(other: Place): boolean {
+        if (this.root.index() !== other.root.index()) return false;
+        let current = other;
+        while (current.depth > this.depth && current.parent !== null) current = current.parent;
+        return current.ordinal === this.ordinal;
+    }
+}
+
+export class Places {
+    private roots = new PairIndex();
+    private steps: uint32 = 0;
+    private fields = new PairIndex();
+    private elements: PairIndex | null = null;
+    private payloads: PairIndex | null = null;
+    private projections = new PairIndex();
+    private records = new List<Place>();
+    private active = new PairIndex();
+    private children = new List<List<Place>>();
+
+    lookup(binding: NodeId, storage: TypeId): Place | null {
+        const slot = this.roots.lookup(binding.index(), storage.index());
+        return slot === null ? null : this.records.at(slot);
+    }
+
+    root(this: mut<Places>, binding: NodeId, storage: TypeId): Place {
+        const position = this.records.count();
+        const previous = this.roots.insert(binding.index(), storage.index(), position);
+        if (previous !== null) return this.records.at(previous);
+        const place = new Place(position, binding, storage, null);
+        this.records.append(place);
+        return place;
+    }
+
+    project(this: mut<Places>, parent: Place, field: DeclarationId, storage: TypeId): Place {
+        return this.projected(parent, this.fields, field.index(), storage, null, field);
+    }
+
+    payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
+        this.payloads ??= new PairIndex();
+        return this.projected(parent, this.payloads, 0, storage, null);
+    }
+
+    element(this: mut<Places>, parent: Place, index: uint32 | "Dynamic" | "Bounded", storage: TypeId): Place {
+        if (index === "Dynamic" || index === "Bounded") {
+            const place = new Place(this.records.count(), parent.root, storage, parent, "Dynamic");
+            this.records.append(place);
+            return place;
+        }
+        this.elements ??= new PairIndex();
+        return this.projected(parent, this.elements, index, storage, index);
+    }
+
+    private projected(this: mut<Places>, parent: Place, table: mut<PairIndex>, key: uint32, storage: TypeId,
+        element: uint32 | null, field: DeclarationId | null = null): Place {
+        const step = table.insert(key, storage.index(), this.steps) ?? this.steps;
+        if (step === this.steps) this.steps += 1;
+        const position = this.records.count();
+        const previous = this.projections.insert(parent.ordinal, step, position);
+        if (previous !== null) return this.records.at(previous);
+        const place = new Place(position, parent.root, storage, parent, element, field);
+        this.records.append(place);
+        return place;
+    }
+
+    track(this: mut<Places>, place: Place): void {
+        let current = place;
+        while (current.parent !== null) {
+            if (this.active.insert(current.ordinal, 0, 0) !== null) return;
+            const parent = current.parent;
+            const next = this.children.count();
+            const prior = this.active.insert(parent.ordinal, 1, next);
+            if (prior === null) this.children.append(new List<Place>());
+            this.children.at(prior ?? next).append(current);
+            current = parent;
+        }
+    }
+
+    trackedChildren(place: Place): List<Place> | null {
+        const slot = this.active.lookup(place.ordinal, 1);
+        return slot === null ? null : this.children.at(slot);
+    }
+}

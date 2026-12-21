@@ -1,0 +1,74 @@
+import { NodeId } from "../model/ids.js";
+import type { ModuleKey } from "../model/project.js";
+import type { Span } from "../model/span.js";
+import type { uint32 } from "../platform/core.js";
+import type { NodeKind, SyntaxFile } from "../syntax/tree.js";
+import type { ProgramData } from "./data.js";
+import { type NodeRef, Read, ReferenceRange } from "./references.js";
+
+export type NodeRange = ReferenceRange<"node">;
+
+export class ChildRange {
+    readonly #data: ProgramData;
+    readonly #node: NodeId;
+
+    constructor(data: ProgramData, node: NodeId) {
+        this.#data = data;
+        this.#node = node;
+    }
+
+    count(): uint32 { return this.#data.syntax.childCount(this.#node); }
+
+    at(position: uint32): NodeRef {
+        const child = this.#data.syntax.child(this.#node, position);
+        return this.#data.refs.issue("node", child.index());
+    }
+}
+
+export class CheckedNode {
+    readonly #data: ProgramData;
+    readonly #node: NodeId;
+
+    constructor(data: ProgramData, node: NodeId) {
+        this.#data = data;
+        this.#node = node;
+    }
+
+    kind(): NodeKind { return this.#data.syntax.kind(this.#node); }
+    span(): Span { return this.#data.syntax.span(this.#node); }
+    functionModifier(): Span | null { return this.#data.syntax.functionModifier(this.#node)?.span ?? null; }
+    children(): ChildRange { return new ChildRange(this.#data, this.#node); }
+    exported(): boolean { return this.#data.syntax.isExported(this.#node); }
+    stringValue(): string { return this.#data.syntax.stringValue(this.#node); }
+    name(): string { return this.#data.syntax.spelling(this.#node); }
+}
+
+export class SourceUnit {
+    readonly #data: ProgramData;
+    readonly #file: SyntaxFile;
+
+    constructor(data: ProgramData, file: SyntaxFile) {
+        this.#data = data;
+        this.#file = file;
+    }
+
+    key(): ModuleKey { return this.#file.parsed.unit().key(); }
+    logicalPath(): string { return this.#file.parsed.unit().logicalPath(); }
+    diagnosticPath(): string { return this.#file.parsed.unit().diagnosticPath(); }
+    text(): string { return this.#file.parsed.unit().text().content(); }
+    lineAt(offset: uint32): uint32 | null { return this.#file.parsed.lineAt(offset); }
+    columnAt(offset: uint32): uint32 | null { return this.#file.parsed.columnAt(offset); }
+    root(): NodeRef { return this.#data.refs.issue("node", this.#file.root().index()); }
+
+    nodes(): NodeRange {
+        return new ReferenceRange(this.#data.refs, "node", this.#file.start, this.#file.parsed.count());
+    }
+
+    node(reference: NodeRef): Read<CheckedNode> {
+        const position = this.#data.refs.validate("node", reference, this.#data.syntax.count());
+        if (!position.ok()) return Read.failure(position.issue());
+        const node = new NodeId(position.value());
+        if (this.#data.syntax.fileOf(node) !== this.#file) return Read.crossed();
+        return Read.success(new CheckedNode(this.#data, node));
+    }
+}

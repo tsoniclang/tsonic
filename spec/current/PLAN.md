@@ -6,13 +6,17 @@ an implementation receipt. The design stage ends at source and architecture
 review. Work on product code starts only under a separate implementation
 instruction.
 
-The IDs below are work packages, not percentages or deadlines. Build in
-number order. Each consumes the established contracts of earlier packages.
+The IDs below are work packages, not percentages or deadlines. Close them
+in dependency order. Each consumes the established contracts of earlier
+packages. Independent implementation can overlap as described in the
+[frontend run](#frontend-completion-run); the acceptance order still applies.
 Acceptance of a cross-cutting case belongs to the final required producer,
 not the earliest partial experiment. A package can have smaller reviewable
 changes, but it does not close until actual evidence meets its exit criteria.
-Acceptance cases refer to [Testing](TESTING.md). Each milestone has its own
-review and merge. Base the next change on the merged tree.
+Acceptance cases refer to [Testing](TESTING.md). Review, commit and push
+each verified milestone to the active feature branch. Continue at its
+exact revision without waiting for a PR or a merge. Prepare one coordinated
+review per changed repository only after P12 integrated acceptance.
 
 ## 0. Design review
 
@@ -39,6 +43,12 @@ or public subpaths at this milestone. Build and test from a clean checkout
 with only the seed development dependencies.
 
 **P01 — Project and first valid program.** Owner: Tsonic.
+
+Use the [P01 implementation contract](implementation/P01/README.md)
+for the grammar slice, shared types, decision owners and precise errors.
+The [assignment order](implementation/P01/ASSIGNMENTS.md) separates
+independent starts from required producer handoffs. Review the actual
+integrated compiler against the [workbook](implementation/P01/VERIFICATION.md).
 
 1. Expose only `checkSource` and the typed project/result boundary at
    the package root. Check independent clients against the actual emitted
@@ -69,6 +79,8 @@ access private storage or a second checker. Run A01–A06 and F01 at the boundar
 so far; keep their remaining fixtures required.
 
 **P02 — Syntax, binding and signatures.** Owner: syntax, binding, types.
+
+Follow the [implementation order](implementation/P02/README.md) across the actual source owners.
 
 - Complete the positive inventory including angle ambiguity, origin slots,
   arrow and receiver syntax, computed operator properties and decorator
@@ -108,6 +120,10 @@ selection.
 - Add explicit interface requirements, kind checking, fixed-arity
   constructors and aliases. Check unused bodies. Resolve a unique overload
   and both operand slot directions; bind actuals only after selection.
+- Distinguish static bounds from [interface values](GENERICS.md#interface-values).
+  Link concrete deliveries and checked receiver slots without class
+  inheritance. Carry the same decisions through P05 evaluation, P06–P08
+  grants, cleanup and effects, and P09 independent reads.
 - Rank on independently established types. Exercise real loop dependencies
   in B07. Build callable-value invocations without inventing a declaration.
   Preserve definition-time choices; fill only actual requirements. Retest
@@ -197,8 +213,9 @@ separate from frontend certification.
 
 1. Build from a clean dependency graph. Verify every source family and
    each checked variant through a separately compiled client, including
-   all four call endpoints. Reverse read order and cross modules,
-   overloads, contexts and sessions deliberately.
+   all five [call endpoints](LLD.md#5-read-surface), distinguishing an
+   open template requirement from a closed interface call. Reverse read
+   order and cross modules, overloads, contexts and sessions deliberately.
 2. Run every source A–E case and F01 through normal project entry. Repeat
    failures with exact source diagnostics and reduced resource cuts.
    Include no-target, library template and multiple-application clients.
@@ -212,6 +229,114 @@ separate from frontend certification.
 
 Exit: accepted frontend on its own, including G04: check its actual portable
 source without any compiler privileges. This does **not** certify JS.
+
+### Frontend completion run
+
+Start from the consolidated compiler, not empty phase directories. This
+is a dependency plan, not an implementation receipt. Each branch owns a
+whole decision from its producer to its consumers. Siblings can proceed
+independently on the named contracts. A join requires one integrated
+source tree, not reports from separate builds. In one lane, take the
+same work in dependency order. Do not create a second semantic path
+to obtain parallelism.
+
+```text
+Consolidated frontend + reviewed source contracts
+|
++-- Places and origins ---------+
+|   returned locations          |
+|   invariant replacement       |
+|   nested views and captures   |
++-- Interface values -----------+--> Integrated calls and storage
+|   types, fit, witnesses       |    |
++-- Static inputs --------------+    +-- Unwind and obligations
+|   aliases, specialization          |   +-- Initial close and suspension
+|                                    |   +-- Transfer and indirect effects
+|                                    +-- Required evaluation
+|                                        (consumes final unwind facts)
++-- Project inputs --------------------> External contracts and effects
+|                                        (joins transfer and exits)
++-- Portable foundations
+    actual core, collections, privacy
+    +-- Model, syntax, binding, types
+
+All semantic paths + file/memory parity
+    +-- Public checked source and independent client (F01)
+    +-- Portable remaining owners on those foundations
+    +-- Integrated source cases and limits (A-E, G01-G03)
+                       |
+                       v
+Complete portable frontend checks itself (G04)
+    -> same-revision frontend acceptance (P09)
+    -> JavaScript work starts separately (P10)
+```
+
+**1. Establish the common contracts.** Review the integrated tree and
+existing work before changing it. Pin the source use and context, endpoint,
+place and grant, origin map, invocation handoff, release inventory and
+public reference rules in [LLD](LLD.md). One owner changes each shared
+decision. When a counterexample changes a rule, correct the defining
+specification and owner design, check both directions of the example,
+then update every consuming owner together. Do not build competing
+implementations of a shared table. Keep the strict seed usable throughout.
+
+**2. Independent starts.** These can start with the same input tree.
+They do not require five simultaneous writers.
+
+| Work and owner | Required implementation and distinguishing control | Output needed at the join |
+| --- | --- | --- |
+| Places and origins (P03/P06) | Carry a selected mutable result through field and index projections. `edit(a)[0] = 7` writes once to a; `edit(a)[change(a)]` must not invalidate a protected base. Separate writing through a view from replacing its backing. Reject shorter-lived backing even on normal return. | Exact location and access through choices, reborrows, moved wrappers, returned closures and loops. Preserve parent grant resumption and expose the actual source. B09, D03-D06, D09-D10. |
+| Interface values (P02/P04) | Distinguish Self, constraints and applied interface types. Resolve nominal deliveries, method slots, modes and overload rank. Link witnesses once; retain direct class calls, bounds, HKT and operator behavior. Migrate the former ordinary-interface rejection controls, not the capability or invalid-self refusals. | One selected endpoint and one delivery decision per applicable use/context. Check two suppliers, exact mutable storage, generic forwarding and wrong claims. B06-B08, C01-C02. |
+| Static inputs (P04/P05) | One eligibility rule for structural and call inputs. Follow `const a = N; const b = a;` to its symbolic owner, not through loans. Retain the concrete instantiation trail through nested requests. | Closed substitutions, domains and bounds available to storage and evaluation. Distinguish compile-time proof from executed failure. C04-C08. |
+| Project inputs (P01/P08) | Carry the same explicit external operation contract through file and memory inputs. Preserve module identity, revisions and lexical acknowledgement. Missing or contradictory evidence fails in either path. | Identical admitted source or structured failure, including the source part of F03. No filesystem service in the pure checker. A01-A06, E08-E09. |
+| Portable foundations (P00/P09) | Use real core identities and platform operations. Establish typed success/failure payloads, scoped collection access, fixed-width range/ID handling and private program handles under both source and seed rules. Start with actual model modules, not substitute examples. | A usable common subset and library boundary for every owner. Zero is a valid success; wrong-domain and foreign handles fail. No erased predicate, privileged path or exposed state. G01-G04. |
+
+**3. Join calls and storage.** The selection owner consumes the input
+and signature proofs; the access owner applies the chosen handoff only
+once. Close the same choices in templates, applied HKT and scalar/static
+instances, interface slots, operator updates and indirect callbacks.
+Keep the original RHS and target place across failure. Audit rollback
+for trials, loop feedback and header retries. Ownership, specialization
+and evaluation must consume the same operations, including result copies.
+No parallel edits to competing versions of call selection or body scheduling.
+
+**4. Close execution semantics.**
+
+1. **P06-P07:** Follow moved fields across the actual exits of their
+   owner. Settle recursive call failures, catch and finally replacement,
+   prepared operands, constructor installation order versus whole cleanup,
+   protected drop receivers, mandatory finish and generic teardown.
+   The checked release inventory is shared by the evaluator and readers.
+2. **P08:** Use that inventory before a generator's first instruction as
+   well as at every await or yield. Check closing an unstarted sequence
+   holding an owned transaction. Cover pending arguments, captures, dead
+   loans versus live guards, task completion and close. Check transfer
+   separately from shared access across callbacks, cleanup and external
+   calls. Consume the project contract on both normal and failure exits.
+3. **P03-P05 in parallel with 1-2:** Use the same decisions in
+   required evaluation, not a second resolver. Finish the matrix,
+   projection, callback and interface paths, faults, exact numeric
+   boundaries and limits. Finalize only after integrating 1-2: a forbidden
+   effect must fail if reached, and a skipped action must not run.
+
+**5. Publish and close portability.** As each producing contract stabilizes,
+expose its exact decision. Include conditional and coalescing outcomes,
+protected continuations, suspension, witnesses, origins and cleanup.
+Check the installed surface from a consumer with no private imports.
+In parallel with the semantic work migrate stable portable owners from
+model and syntax through binding and types. Then migrate signatures,
+checking, evaluation and publication on the integrated contracts. Replace
+seed-only tags, initialization forms, control flow and private state at
+their owners, not by widening the language for the compiler. Keep private
+ownership real in the seed. Feed the actual complete portable closure
+through the public checker; change one genuine body and require rejection.
+
+**6. Accept once.** Compose one revision. Apply the P09 gates above,
+including the full [case matrix](TESTING.md), independent reader, limit
+cuts, storage growth, hot-path cost review and positive/negative G04.
+Separate source observations from future emitted behavior. Successful
+strict compilation is a checkpoint, not evidence for these gates. No
+G05 rebuild, JS execution or native target is a frontend prerequisite.
 
 ## 5. JavaScript through execution
 
@@ -234,7 +359,7 @@ implementations.
 - Implement concrete generic entries, static materialization, closed unions,
   exact conversions and fixed storage. Test controls B/C against independent
   arithmetic and event oracles. Execute F03 and its changed inputs.
-- Realize payload writes on both exits, callable-value invocation and
+- Realize payload writes on both exits, interface and callable-value invocation and
   closure environments, transfer, observable cleanup,
   errors, partial construction, weak upgrades, shared mutation and supported
   deferred execution. Test through the actual emitted consumer, including

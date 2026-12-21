@@ -1,0 +1,801 @@
+import { Continuations } from "./continuations.js";
+import { Retention } from "./retention.js";
+import { Releases, type ReleaseSlot } from "./release.js";
+import type { CapturePlan } from "./environment.js";
+import type { Bindings, InputSource } from "../binding/scopes.js";
+import type { Reports } from "../model/issues.js";
+import { Replacements } from "./receiver.js";
+import { FailureChecks } from "./failures.js";
+import { Preparation } from "./preparation.js";
+import { Instances, type Instance } from "./instances.js";
+import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
+import { List } from "../platform/list.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Headers } from "../signatures/headers.js";
+import { Substitutions } from "../types/substitution.js";
+import type { Syntax } from "../syntax/tree.js";
+import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
+    ParameterAccess, type UseKind } from "./operations.js";
+
+class Sites {
+    private headers = new List<HeaderUse | null>();
+    private details: Uint32Vector;
+    private actions = new List<Action>();
+    private payloads: PairIndex | null = null;
+
+    constructor(nodes: uint32) { this.details = new Uint32Vector(nodes); }
+
+    add(this: mut<Sites>, header: HeaderUse | null, slot: uint32 | null): void {
+        this.headers.append(header);
+        this.details.append(slot === null ? 0 : slot + 1);
+    }
+
+    discard(this: mut<Sites>, index: uint32): void {
+        if (this.details.at(index) !== this.actions.count()) throw new Error("Crossed body decision");
+        this.details.replace(index, 0);
+        this.actions.pop();
+    }
+
+    decide(this: mut<Sites>, node: NodeId, action: Action): void {
+        const index = node.index();
+        if (this.headers.at(index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
+        this.actions.append(action);
+        this.details.replace(index, this.actions.count());
+    }
+
+    action(node: NodeId): Action | null {
+        const index = node.index();
+        if (this.headers.at(index) !== null) return null;
+        const slot = this.details.at(index);
+        return slot === 0 ? null : this.actions.at(slot - 1);
+    }
+
+    parameterAt(node: NodeId): uint32 | null {
+        if (this.headers.at(node.index()) === null) {
+            const action = this.action(node);
+            if (action === null || (action.kind !== "ArrowParameter" && action.kind !== "ArrowParameterName"
+                && action.kind !== "ParameterRead" && action.kind !== "ParameterCopy"
+                && action.kind !== "ParameterPlace" && action.kind !== "InitializeParameter"
+                && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceParameter")) return null;
+            return action.parameter;
+        }
+        const slot = this.details.at(node.index());
+        return slot === 0 ? null : slot - 1;
+    }
+
+    copyInput(this: mut<Sites>, node: NodeId, read: Action): void {
+        const slot = this.details.at(node.index()) - 1;
+        if (this.actions.at(slot) !== read) throw new Error("Crossed owned input");
+        switch (read.kind) {
+            case "ConstantRead":
+                this.actions.replace(slot, new ConstantRead(read.type, read.declaration, read.definition, true));
+                return;
+            case "LocalRead":
+                this.actions.replace(slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
+                return;
+            case "PayloadRead":
+                this.actions.replace(slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
+                return;
+            case "IndexRead":
+                this.actions.replace(slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
+                return;
+            case "FieldRead":
+                this.actions.replace(slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place));
+                return;
+            case "ParameterRead":
+                this.actions.replace(slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
+                return;
+            case "Receiver":
+                this.actions.replace(slot, new EvaluationAction("ReceiverCopy", read.type));
+                return;
+            default: throw new Error("Expected a place read");
+        }
+    }
+
+    takePayload(this: mut<Sites>, argument: NodeId): void {
+        if (this.payloads === null) this.payloads = new PairIndex();
+        if (this.payloads.insert(argument.index(), 0, 0) !== null) throw new Error("Repeated payload grant");
+    }
+
+    takesPayload(argument: NodeId): boolean {
+        return this.payloads !== null && this.payloads.lookup(argument.index(), 0) !== null;
+    }
+
+    role(node: NodeId): UseKind | null {
+        return this.headers.at(node.index()) ?? this.action(node)?.kind ?? null;
+    }
+}
+
+export class Completion {
+    readonly kind: ExitKind;
+    readonly source: NodeId;
+
+    readonly obligation: NodeId | null;
+
+    constructor(kind: ExitKind, source: NodeId, obligation: NodeId | null = null) {
+        this.obligation = obligation;
+        this.kind = kind;
+        this.source = source;
+    }
+}
+
+export class ScopeExits {
+    readonly block: NodeId;
+    readonly first: uint32;
+    readonly after: uint32;
+    readonly normal: boolean;
+    private readonly terminals: List<Completion>;
+    private readonly cleanups: List<ReleaseSlot> | null;
+
+    constructor(block: NodeId, first: uint32, terminals: List<Completion>, normal: boolean, cleanups: List<ReleaseSlot> | null) {
+        this.cleanups = cleanups;
+        this.block = block;
+        this.first = first;
+        this.after = terminals.count();
+        this.normal = normal;
+        this.terminals = terminals;
+    }
+
+    cleanup(instance: Instance | null): List<ReleaseSlot> | null {
+        return instance === null || this.cleanups === null ? this.cleanups : instance.cleanup(this.block, this.cleanups);
+    }
+
+    exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
+
+    exit(position: uint32): Completion {
+        if (!isUint32(position) || position >= this.exitCount()) throw new RangeError("Invalid exit");
+        const index = this.first + position;
+        return index === this.after ? new Completion("Normal", this.block) : this.terminals.at(index);
+    }
+}
+
+export class CheckedScopes {
+    readonly kind: "Scopes" = "Scopes";
+    readonly declaration: DeclarationId;
+    private readonly firstScope: ScopeId | null;
+    private ranges = new List<ScopeExits | null>();
+    private releases: List<ReleaseSlot> | null = null;
+    private bySite: PairIndex | null = null;
+
+    constructor(declaration: DeclarationId, first: ScopeId | null) {
+        this.declaration = declaration;
+        this.firstScope = first;
+    }
+
+    first(): ScopeId {
+        if (this.firstScope === null) throw new Error("No lexical scope");
+        return this.firstScope;
+    }
+
+    recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
+        this.releases ??= new List<ReleaseSlot>();
+        this.bySite ??= new PairIndex();
+        if (this.bySite.insert(slot.source.index(), 0, this.releases.count()) !== null) throw new Error("Duplicate release site");
+        this.releases.append(slot);
+    }
+
+    releaseAtSource(site: NodeId, instance: Instance | null): ReleaseSlot | null {
+        const index = this.bySite?.lookup(site.index(), 0);
+        if (index === null || index === undefined) return null;
+        const slot = this.releaseAt(index);
+        return instance === null ? slot : instance.release(slot);
+    }
+
+    releaseCount(): uint32 { return this.releases?.count() ?? 0; }
+
+    releaseAt(index: uint32): ReleaseSlot {
+        if (this.releases === null || !isUint32(index) || index >= this.releases.count()) throw new RangeError("Invalid release");
+        return this.releases.at(index);
+    }
+
+    count(): uint32 { return this.ranges.count(); }
+
+    projectOrders(instance: mut<Instance>, syntax: Syntax, reports: mut<Reports>): boolean {
+        const where = syntax.span(syntax.definition(this.declaration.index()));
+        if (!reports.admitWork("specialization", this.ranges.count(), where)) return false;
+        for (let index: uint32 = 0; index < this.ranges.count(); index += 1) {
+            const exits = this.ranges.at(index);
+            if (exits === null) continue;
+            const slots = exits.cleanup(null);
+            if (slots === null) continue;
+            if (!reports.admitWork("specialization", slots.count(), syntax.span(exits.block))) return false;
+            instance.projectOrder(exits.block, slots);
+        }
+        return true;
+    }
+
+    store(this: mut<CheckedScopes>, scope: ScopeId, exits: ScopeExits): void {
+        if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
+        const slot = scope.index() - this.first().index();
+        while (this.ranges.count() <= slot) this.ranges.append(null);
+        if (this.ranges.at(slot) !== null) throw new Error("Repeated scope completion");
+        this.ranges.replace(slot, exits);
+    }
+
+    rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
+        while (this.releases !== null && this.releases.count() > releases) {
+            if (this.bySite === null) throw new Error("Missing release index");
+            this.bySite.pop();
+            this.releases.pop();
+        }
+        const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
+        const end = syntax.subtreeEnd(loop);
+        for (let position = start.index(); position < end; position += 1) {
+            const node = new NodeId(position);
+            const kind = syntax.kind(node);
+            if (kind !== "Block" && kind !== "For") continue;
+            const slot = bindings.scopeOf(node).index() - this.first().index();
+            if (slot < this.ranges.count()) this.ranges.replace(slot, null);
+        }
+    }
+
+    exits(scope: ScopeId): ScopeExits | null {
+        if (this.firstScope === null || scope.index() < this.firstScope.index()) return null;
+        const slot = scope.index() - this.firstScope.index();
+        return slot < this.ranges.count() ? this.ranges.at(slot) : null;
+    }
+}
+
+export class CheckedBody {
+    readonly kind: "Body" = "Body";
+    readonly scopes: CheckedScopes;
+    private readonly site: NodeId;
+    private readonly signature: TypeId;
+    private readonly result: TypeId;
+
+    constructor(scopes: CheckedScopes, site: NodeId, callable: TypeId, result: TypeId) {
+        this.scopes = scopes;
+        this.site = site;
+        this.signature = callable;
+        this.result = result;
+    }
+
+    declaration(): DeclarationId { return this.scopes.declaration; }
+    functionNode(): NodeId { return this.site; }
+    body(): NodeId { return this.root().block; }
+    callableType(): TypeId { return this.signature; }
+    resultType(): TypeId { return this.result; }
+
+    specialize(instance: Instance): CheckedBody {
+        return new CheckedBody(this.scopes, this.site, instance.signature, instance.bodyResult);
+    }
+
+    root(): ScopeExits {
+        const root = this.scopes.exits(this.scopes.first());
+        if (root === null) throw new Error("Missing body exits");
+        return root;
+    }
+}
+
+class Definition {
+    readonly declaration: DeclarationId;
+    readonly body: CheckedBody | null;
+    readonly executable: boolean;
+    readonly scopes: CheckedScopes | null;
+
+    constructor(syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null) {
+        this.declaration = declaration;
+        this.body = checked?.kind === "Body" ? checked : null;
+        this.scopes = checked?.kind === "Body" ? checked.scopes : checked;
+        this.executable = this.body !== null && !syntax.isTemplate(declaration.index());
+    }
+}
+
+export class CheckedContext {
+    readonly declaration: DeclarationId;
+    readonly entry: EntryId | null;
+    readonly instance: Instance | null;
+    readonly body: CheckedBody | null;
+    readonly scopes: CheckedScopes | null;
+
+    constructor(definition: Definition, body: CheckedBody | null, entry: EntryId | null, instance: Instance | null) {
+        this.scopes = definition.scopes;
+        this.instance = instance;
+        this.declaration = definition.declaration;
+        this.body = body;
+        this.entry = entry;
+    }
+}
+
+export class Bodies {
+    private readonly entries: Uint32Vector;
+    private readonly contexts: List<CheckedContext | null>;
+    private readonly declarations: Uint32Vector;
+    private readonly sites: Sites;
+    private readonly offsets: Uint32Vector;
+    private readonly instances: Instances;
+    private readonly independent: PairIndex;
+
+    constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
+        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: PairIndex) {
+        this.independent = independent;
+        this.offsets = offsets;
+        this.instances = instances;
+        this.entries = entries;
+        this.contexts = contexts;
+        this.declarations = declarations;
+        this.sites = sites;
+    }
+
+    count(): uint32 { return this.entries.count(); }
+    entry(id: EntryId): CheckedBody {
+        const body = this.context(this.contextOf(id)).body;
+        if (body === null) throw new Error("Missing executable body");
+        return body;
+    }
+
+    instanceCount(): uint32 { return this.instances.count(); }
+
+    contextCount(): uint32 { return this.contexts.count(); }
+
+    context(id: ContextId): CheckedContext {
+        const row = this.contexts.at(id.index());
+        if (row === null) throw new Error("Unresolved context");
+        return row;
+    }
+
+    contextOf(entry: EntryId): ContextId {
+        return new ContextId(this.entries.at(entry.index()));
+    }
+
+    requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.index(), 0) !== null; }
+
+    entryFor(declaration: DeclarationId): EntryId | null {
+        return this.contexts.at(this.offsets.at(declaration.index()))?.entry ?? null;
+    }
+
+    instanceEntry(declaration: DeclarationId, key: uint32): EntryId | null {
+        return this.instances.find(declaration, key)?.entry() ?? null;
+    }
+
+    selectedEntry(node: NodeId, owner: CheckedContext, declaration: DeclarationId): EntryId | null {
+        const selected = this.instances.target(owner.instance, node);
+        if (selected === null) return this.entryFor(declaration);
+        return selected.instance === null ? this.entryFor(selected.declaration) : selected.instance.entry();
+    }
+
+    contextFor(node: NodeId): ContextId | null {
+        const occurrence = this.declarations.at(node.index());
+        if (occurrence === 0) return null;
+        const offset = this.offsets.at(occurrence - 1);
+        return this.contexts.at(offset) === null ? null : new ContextId(offset);
+    }
+
+    width(first: ContextId): uint32 {
+        const next = this.context(first).declaration.index() + 1;
+        const end = next === this.offsets.count() ? this.contexts.count() : this.offsets.at(next);
+        return end - first.index();
+    }
+
+    parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
+    takesPayload(argument: NodeId): boolean { return this.sites.takesPayload(argument); }
+    actionAt(node: NodeId): Action | null { return this.sites.action(node); }
+
+    useAt(node: NodeId, context: ContextId): UseKind | null {
+        const owner = this.context(context);
+        if (this.declarations.at(node.index()) !== owner.declaration.index() + 1) return null;
+        const role = this.sites.role(node);
+        if (owner.instance === null) return role;
+        switch (role) {
+            case "ConstructorTemplate": return "Constructor";
+            case "MethodTemplate": return "Method";
+            case "StaticMethodTemplate": return "StaticMethod";
+            case "FunctionTemplate": return "Function";
+            default: return role;
+        }
+    }
+
+    exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {
+        return this.context(context).scopes?.exits(scope) ?? null;
+    }
+}
+
+export class BodyMark {
+    readonly sites: uint32;
+    readonly roots: uint32;
+    readonly payloads: uint32;
+
+    readonly skips: uint32;
+    readonly checks: uint32;
+    readonly retention: uint32;
+    readonly replacements: uint32;
+    readonly holdings: uint32;
+
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, retention: uint32,
+        holdings: uint32, replacements: uint32) {
+        this.replacements = replacements;
+        this.holdings = holdings;
+        this.retention = retention;
+        this.skips = failures.skips();
+        this.checks = failures.count();
+        this.sites = sites;
+        this.roots = roots;
+        this.payloads = payloads;
+    }
+}
+
+export class BodyBuilder {
+    readonly preparation = new Preparation();
+    readonly failures = new FailureChecks();
+    readonly retention = new Retention();
+    readonly replacements = new Replacements();
+    readonly continuations = new Continuations();
+    readonly releases = new Releases();
+    checking: CheckedScopes | null = null;
+    releaseRoots: List<DeclarationId> | null = null;
+    private payloads = new List<NodeId>();
+    readonly substitutions = new Substitutions(null);
+    readonly instances = new Instances();
+    readonly roots = new List<NodeId>();
+    private readonly decided: Uint32Vector;
+    private definitions: List<Definition | null> | null = new List<Definition | null>();
+    private declarations: Uint32Vector;
+    private sites: Sites;
+    private readonly bindings: Bindings;
+
+    constructor(nodes: uint32, bindings: Bindings) {
+        this.bindings = bindings;
+        this.decided = new Uint32Vector(nodes);
+        this.declarations = new Uint32Vector(nodes);
+        this.sites = new Sites(nodes);
+    }
+
+    inputSource(site: NodeId): InputSource | null { return this.bindings.inputSource(site); }
+
+    outsideDeclarations(this: mut<BodyBuilder>, limit: uint32): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        while (this.declarations.count() < limit) {
+            this.declarations.append(0);
+            this.sites.add(null, null);
+        }
+    }
+
+    private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
+        slot: uint32 | null): void {
+        if (node.index() !== this.declarations.count()) throw new Error("Use outside syntax order");
+        this.declarations.append(declaration.index() + 1);
+        this.sites.add(role, slot);
+    }
+
+    private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
+        declaration: DeclarationId, slot: uint32 | null): void {
+        for (let index = start.index(); index < end; index += 1) {
+            const type = new NodeId(index);
+            const kind = syntax.kind(type);
+            if (this.bindings.originTerm(type)) this.associate(type, "OriginTerm", declaration, slot);
+            else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, "StaticArgument", declaration, slot);
+            else if (kind === "TypeName" || kind === "TypeHead" || kind === "Magnitude") this.associate(type, kind, declaration, slot);
+            else if (kind === "SignatureInput") this.associate(type, "SignatureInput", declaration, slot);
+            else if (kind === "BindingName") this.associate(type, "SignatureName", declaration, slot);
+            else this.associate(type, "Annotation", declaration, slot);
+        }
+    }
+
+    private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        kind: DeclarationUse | null): void {
+        this.associate(definition, kind, declaration, null);
+        const count = syntax.namePosition(definition);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const modifier = syntax.child(definition, index);
+            const form = syntax.kind(modifier);
+            if (form !== "Decorator" && form !== "Private" && form !== "Public" && form !== "Readonly" && form !== "Static") {
+                throw new Error("Unexpected modifier");
+            }
+            this.associate(modifier, form, declaration, null);
+            if (form === "Decorator") this.associate(syntax.child(modifier, 0), "DecoratorName", declaration, null);
+        }
+        const key = syntax.operatorKey(definition);
+        if (key !== null) {
+            this.associate(key, "OperatorKey", declaration, null);
+            this.associate(syntax.child(key, 0), "OperatorBase", declaration, null);
+        }
+        this.associate(syntax.definitionName(definition), "DefiningName", declaration, null);
+        const list = syntax.typeParameters(definition);
+        if (list !== null) {
+            this.associate(list, "TypeParameters", declaration, null);
+            for (let position: uint32 = 0; position < syntax.childCount(list); position += 1) {
+                const binder = syntax.child(list, position);
+                this.associate(binder, "TypeParameter", declaration, null);
+                this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
+                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+                    const bound = syntax.child(binder, slot);
+                    if (syntax.kind(bound) === "TypeHead") {
+                        this.associate(bound, "TypeHead", declaration, null);
+                        continue;
+                    }
+                    const first = syntax.child(bound, 1);
+                    const role = this.bindings.typeBinding(syntax.child(bound, 0));
+                    const constructor = role?.kind === "ConstructorBound";
+                    this.associate(bound, constructor ? "ConstructorBound" : role?.kind === "ComptimeOperation" ? "StaticBound"
+                        : "ConstraintApplication", declaration, null);
+                    this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
+                    if (constructor) this.associate(first, "ArityLiteral", declaration, null);
+                    this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
+                }
+            }
+        }
+    }
+
+    private signature(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        annotation: NodeId | null, limit: uint32): void {
+        const receiver = syntax.receiver(definition);
+        if (receiver !== null) {
+            this.associate(receiver, "ReceiverParameter", declaration, null);
+            this.associate(syntax.child(receiver, 0), "ReceiverName", declaration, null);
+            this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
+        }
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
+            const parameter = syntax.parameter(definition, slot);
+            this.associate(parameter, "Parameter", declaration, slot);
+            this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation?.index() ?? limit : syntax.parameter(definition, slot + 1).index();
+            this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
+        }
+        if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
+    }
+
+    typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
+        valid: boolean): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Type outside declaration order");
+        this.definitions.append(valid ? new Definition(syntax, declaration, null) : null);
+        const kind = syntax.kind(definition);
+        if (kind !== "Interface" && kind !== "ExternalFunction" && kind !== "Requirement" && kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
+        this.head(syntax, declaration, definition, kind);
+        const implementations = syntax.implementations(definition);
+        if (implementations !== null) {
+            this.associate(implementations, "Implements", declaration, null);
+            for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
+                const claim = syntax.child(implementations, index);
+                const head = syntax.constraintHead(claim);
+                if (head.index() !== claim.index()) this.associate(claim, "ConstraintApplication", declaration, null);
+                this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
+            }
+        }
+        if (kind === "Requirement" || kind === "ExternalFunction") this.signature(syntax, declaration, definition, syntax.result(definition), end);
+        if (kind === "Field") this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
+        if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
+    }
+
+    constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Constant outside declaration order");
+        this.definitions.append(null);
+        this.head(syntax, declaration, definition, null);
+        const start = syntax.constantValue(definition).index();
+        const annotation = syntax.localType(definition);
+        if (annotation !== null) this.annotation(syntax, annotation, start, declaration, null);
+        this.expressions(syntax, declaration, start, end);
+    }
+
+    begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        annotation: NodeId | null, block: NodeId, extent: uint32): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Body outside declaration order");
+        const template = syntax.isTemplate(declaration.index());
+        this.definitions.append(null);
+        const form = syntax.kind(definition);
+        const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
+            : form === "Method" ? template ? "MethodTemplate" : "Method"
+            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
+            : template ? "FunctionTemplate" : "Function";
+        this.head(syntax, declaration, definition, kind);
+        this.signature(syntax, declaration, definition, annotation, block.index());
+        this.associate(block, "Block", declaration, null);
+        this.expressions(syntax, declaration, block.index() + 1, extent);
+    }
+
+    private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
+        let position = start;
+        while (position < extent) {
+            const node = new NodeId(position);
+            const form = syntax.kind(node);
+            this.associate(node, form === "Block" || form === "TypeArguments" ? form : null, declaration, null);
+            position += 1;
+            if (form === "Arrow") {
+                for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
+                    const parameter = syntax.parameter(node, slot);
+                    this.associate(parameter, null, declaration, null);
+                    this.associate(syntax.child(parameter, 0), null, declaration, null);
+                    const annotation = syntax.localType(parameter);
+                    if (annotation !== null) this.annotation(syntax, annotation, syntax.subtreeEnd(parameter), declaration, slot);
+                }
+                const result = syntax.arrowResult(node);
+                position = syntax.arrowBody(node).index();
+                if (result !== null) this.annotation(syntax, result, position, declaration, null);
+            } else if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+                this.associate(syntax.child(node, 0), null, declaration, null);
+                position += 1;
+                const annotation = syntax.localType(node);
+                if (annotation !== null) {
+                    position = syntax.subtreeEnd(annotation);
+                    this.annotation(syntax, annotation, position, declaration, null);
+                }
+            } else if (form === "TypeArguments") {
+                position = syntax.subtreeEnd(node);
+                for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
+                    const argument = syntax.child(node, index);
+                    if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
+                        this.associate(argument, null, declaration, null);
+                        if (syntax.kind(argument) === "NegativeArgument") {
+                            this.associate(syntax.child(argument, 0), "Magnitude", declaration, null);
+                        }
+                    } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
+                }
+            } else if (form === "ConstructorTarget") {
+                this.associate(syntax.child(node, 0), null, declaration, null);
+                position += 1;
+                if (syntax.childCount(node) > 1) {
+                    position = syntax.subtreeEnd(node);
+                    this.annotation(syntax, syntax.child(node, 1), position, declaration, null);
+                }
+            }
+        }
+    }
+
+    beginAttempt(this: mut<BodyBuilder>): BodyMark {
+        this.decided.clear();
+        return this.mark();
+    }
+
+    mark(): BodyMark {
+        return new BodyMark(this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
+            this.retention.mark(), this.continuations.mark(), this.replacements.mark());
+    }
+
+    since(mark: BodyMark): uint32 { return this.decided.count() - mark.sites; }
+
+    rewind(this: mut<BodyBuilder>, mark: BodyMark): void {
+        while (this.decided.count() > mark.sites) this.sites.discard(this.decided.pop());
+        this.failures.rewind(mark.skips, mark.checks);
+        this.retention.rewind(mark.retention);
+        this.replacements.rewind(mark.replacements);
+        this.continuations.rewind(mark.holdings);
+        while (this.roots.count() > mark.roots) this.roots.pop();
+        while (this.payloads.count() > mark.payloads) this.payloads.pop();
+    }
+
+    demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.preparation.trial()) return;
+        const owner = this.declarations.at(node.index());
+        if (owner === 0) throw new Error("Demand outside declaration");
+        if (!syntax.isTemplate(owner - 1)) this.roots.append(node);
+    }
+
+    groups(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, type: TypeId): NodeId {
+        let current = node;
+        while (syntax.kind(current) === "GroupedExpression") {
+            this.decide(current, new EvaluationAction("Group", type));
+            current = syntax.child(current, 0);
+        }
+        return current;
+    }
+
+    decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        this.sites.decide(node, action);
+        this.decided.append(node.index());
+    }
+
+    action(node: NodeId): Action | null { return this.sites.action(node); }
+
+    delivered(syntax: Syntax, source: NodeId): NodeId {
+        const site = syntax.ungroup(source);
+        if (this.action(site)?.kind !== "Unsafe") return site;
+        const literal = syntax.ungroup(syntax.argument(site, 0));
+        return syntax.ungroup(syntax.arrowBody(literal));
+    }
+
+    copyInput(this: mut<BodyBuilder>, node: NodeId, read: Action): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        this.sites.copyInput(node, read);
+    }
+
+    recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: CapturePlan): void {
+        const closure = this.action(arrow);
+        if (closure?.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
+        closure.captures = plan;
+    }
+
+    takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        this.payloads.append(argument);
+    }
+
+    checkedBody(declaration: DeclarationId): CheckedBody | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        return this.definitions.at(declaration.index())?.body ?? null;
+    }
+
+    checkedScopes(declaration: DeclarationId): CheckedScopes | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        return this.definitions.at(declaration.index())?.scopes ?? null;
+    }
+
+    private scopesAt(site: NodeId): CheckedScopes | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        const owner = this.declarations.at(site.index());
+        if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
+        return owner === 0 ? null : this.definitions.at(owner - 1)?.scopes ?? null;
+    }
+
+    releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
+        return this.scopesAt(site)?.releaseAtSource(site, instance) ?? null;
+    }
+
+    hasReleases(body: NodeId, instance: Instance | null): boolean {
+        const count = this.scopesAt(body)?.releaseCount() ?? 0;
+        return instance === null ? count !== 0 : instance.hasReleases(count);
+    }
+
+    cleanup(scope: NodeId, instance: Instance | null): List<ReleaseSlot> | null {
+        return this.scopesAt(scope)?.exits(this.bindings.scopeOf(scope))?.cleanup(instance) ?? null;
+    }
+
+    formalSlot(source: NodeId): uint32 | null {
+        return this.sites.parameterAt(source);
+    }
+
+    borrowedField(syntax: Syntax, headers: Headers, field: DeclarationId): boolean {
+        return headers.loanAccess(this.bindings, syntax.fieldType(this.bindings.definition(field))) !== "Value";
+    }
+
+    needsBody(declaration: DeclarationId): boolean {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        return this.definitions.at(declaration.index()) === null;
+    }
+
+    complete(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.at(declaration.index()) !== null) throw new Error("Already completed body");
+        const scopes = checked?.kind === "Body" ? checked.scopes : checked;
+        if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
+            this.releaseRoots ??= new List<DeclarationId>();
+            this.releaseRoots.append(declaration);
+        }
+        this.definitions.replace(declaration.index(), new Definition(syntax, declaration, checked));
+    }
+
+    finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
+        const definitions = this.definitions;
+        if (definitions === null) throw new Error("Closed bodies");
+        if (!reports.hasErrors()) this.continuations.publish(this);
+        this.definitions = null;
+        const instances = reports.hasErrors() ? new Instances() : this.instances;
+        if (!instances.seal(reports)) return null;
+        for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
+            this.sites.takePayload(this.payloads.at(index));
+        }
+        const entries = new Uint32Vector(0xffff_ffff);
+        const offsets = new Uint32Vector(definitions.count());
+        const contexts = new List<CheckedContext | null>();
+        let next: uint32 = 0;
+        for (let position: uint32 = 0; position < definitions.count(); position += 1) {
+            const row = definitions.at(position);
+            offsets.append(contexts.count());
+            if (row === null) {
+                contexts.append(null);
+                continue;
+            }
+            const id = row.executable ? new EntryId(entries.count()) : null;
+            if (id !== null) entries.append(contexts.count());
+            contexts.append(new CheckedContext(row, row.body, id, null));
+            while (next < instances.count()) {
+                const instance = instances.ordered(next);
+                if (instance.declaration.index() !== position) break;
+                if (row.body === null || row.executable) throw new Error("Expected body template");
+                const entry = new EntryId(entries.count());
+                instance.publish(entry);
+                entries.append(contexts.count());
+                const body = row.body.specialize(instance);
+                contexts.append(new CheckedContext(row, body, entry, instance));
+                next += 1;
+            }
+        }
+        if (next !== instances.count()) throw new Error("Unpublished instances");
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, this.retention.required);
+    }
+}

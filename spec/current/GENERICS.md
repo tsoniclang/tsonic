@@ -30,14 +30,69 @@ and compatible exit guarantees. Parameter *names* may differ if the origin
 relations still match. No structurally inferred conformance. An interface
 cannot claim a compiler-derived transfer or sharing capability.
 
-An interface is a dictionary of **requirements at check time**, not a
-runtime dictionary value. Require all intersection members. The template
-is valid only for operations justified by its declared bounds or universal
+In a **bound**, an interface supplies requirements at check time. No
+runtime argument is added for the bound. Require all intersection members.
+The template is valid only for operations justified by its bounds or universal
 rules, even if all known callers happen to offer more. Where two bounds
 refer to the same member, coalesce only the same compatible requirement;
 a conflicting call needs a uniquely selected declaration. Store the actual
-conforming member for each concrete use. Implementations cannot turn read
+conforming member for each concrete class use. Implementations cannot turn read
 access into exclusive access or introduce new caller obligations.
+
+## Interface values
+
+```ts
+interface Shape { area(): int32; }
+class UnitSquare implements Shape { area(): int32 { return 1; } }
+class Tile implements Shape { area(): int32 { return 4; } }
+
+function measure<T extends Shape>(s: T): int32 { return s.area(); }
+function read(s: Shape): int32 { return s.area(); }
+
+function pick(large: boolean): Shape {
+    if (large) return new Tile();
+    return new UnitSquare();
+}
+```
+
+`measure(new Tile())` specializes to a direct call. In `read(pick(flag))`,
+the very same checked `read` body returns 4 or 1. The selector is the
+receiver's verified implementation of `Shape.area`, not a lookup for a
+property called "area". A class with an identical method but no claim
+cannot supply either parameter. Neither class inherits from Shape.
+
+- Write the ordinary interface name in a type position, including a local,
+  field, parameter, result, element or alias. It denotes a value whose
+  concrete class is hidden. It is not a constructor or a value-level name.
+  An unannotated `new Tile()` still has type Tile. Never infer a common
+  interface by scanning unrelated classes.
+- The interface application must fix its arguments, for example
+  `Sink<int32>`. Enclosing parameters may supply them until specialization.
+  Each requirement must have a single callable signature independent of
+  the hidden class, apart from its receiver. Receiver modes and the
+  **origin** `this` are allowed. A method with its own generic parameters
+  denotes a family rather than one fixed slot. A method using concrete
+  `this` as an input or result would expose the hidden type. For example,
+  `same(other: this)` cannot take an arbitrary second Shape: the two
+  hidden classes might differ. Either form keeps the interface usable
+  as a bound only. Never silently remove such methods. Core capabilities
+  remain bounds only.
+- A matching explicit claim permits delivery to the requested interface,
+  including from a parameter with that exact bound. An existing interface
+  value already supplies its own contract: `measure<Shape>(s)` forwards
+  the same choice, not a second wrapper or a guessed class method.
+  There is no conversion between different interfaces, variance through
+  containers, or recovery of the hidden class by `is`. A union test sees
+  the declared interface arm. For an individual supplier entering a
+  union, an exact arm wins. Otherwise one uniquely matching interface
+  arm may receive it: a Tile can enter `Shape | null` as Shape, but
+  enters `Tile | Shape` as Tile. Two matching interfaces require a
+  choice in source. This does not rewrite an existing union's arms.
+- [Access and ownership](OWNERSHIP.md#receivers-and-actual-access) stay
+  independent of dispatch. A read borrows, a mutable slot must have the
+  exact storage type, and ownership transfer keeps the concrete cleanup.
+
+## Type constructors
 
 ```ts
 class Box<T> {
@@ -99,16 +154,26 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    inversion of arbitrary static computations or guessing a type constructor.
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
-   value must match exactly or by union inclusion. No numeric conversions,
+   value must match exactly, by union inclusion, or by delivery to a
+   declared interface as above. Test delivery against a fixed destination,
+   not as a way of guessing generic arguments. No numeric conversions,
    coercions or optional parameters invented during applicability.
-4. Per argument prefer exact to union inclusion. For a literal, prefer its
+   An arrow missing annotations needs one callable expectation. In a
+   union consider only callable arms of that arity consistent with every
+   written component, including grants and result origins. Exactly one
+   such arm supplies the missing information. Do not use the body to
+   choose an arm; add annotations to disambiguate. A callable that fits
+   via a union ranks by inclusion, not exact match. Distinct overloads
+   still test their respective callable expectations independently.
+4. Per argument prefer exact to inclusion or interface delivery. Both
+   nonexact fits have equal rank. For a literal, prefer its
    fitting default over other fitting nondefault types; those tie. Compare
    elementwise, not by summing costs: a better candidate must be no worse
    everywhere and better somewhere. Apply the same test to literal injection
    within a union before considering inclusion. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
-   contextual result requirements. Union inclusion for values is not a
+   contextual result requirements. Neither nonexact fit is a
    conversion of writable storage; check the [exact place](OWNERSHIP.md).
    Never choose another candidate to hide an illegal borrow, missing
    permission or invalid result. No trial moves a value, performs a call
@@ -141,8 +206,9 @@ disputed fact are not selection cycles. See [Checker](CHECKER.md).
 In a generic definition, bind ordinary calls and operators once under the
 declared bounds. Specialization substitutes the selected declaration's
 arguments, not a fresh candidate set. Fill a selected requirement with its
-verified implementation and discharge explicit static and storage
-obligations. Do not reopen ordinary overloads, even if substitution reveals
+verified implementation or the identical slot on an interface input.
+Discharge explicit static and storage obligations. Do not reopen ordinary
+overloads, even if substitution reveals
 a more specific input, a newly matching overload or an unreachable branch.
 
 ```ts

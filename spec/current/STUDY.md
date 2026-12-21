@@ -254,6 +254,7 @@ Do not claim a target complete from its easiest case.
 | Transfer and suspension | Real provider and cancellation behavior | Retained guards and detached borrows | Task-origin and transfer guarantees | Frame storage and close order |
 | Scalars and unions | Exact midpoint probes and equal physical alternatives | Exceptional arithmetic | Format behavior and case selection | Layout, boxing and zero extent |
 | Generics and shapes | No runtime type factory; ordinary effects repeated | Legal source after substitution | Concrete HKT and overload lowering | Non-type parameter specialization |
+| Interface values | Two suppliers, one checked slot, no object search | Borrowed versus owned receiver lifetime | Fixed method signature and concrete release | Value receiver mutation without accidental boxing or copying |
 | External operations | Real registered provider, absence case | Unwind and lifetime assumptions | Exact ABI and retention | Pinning, error and callback lifetime |
 
 These are tests to run at each target's admission, not workarounds and

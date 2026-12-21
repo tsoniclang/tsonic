@@ -1,4 +1,4 @@
-import type { mut, uint32 } from "../platform/core.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { fits } from "./range.js";
@@ -41,6 +41,8 @@ export class SourceCursor {
     private bytes: uint32;
     private starts: Uint32Vector;
     private readonly source: SourceText;
+    private saved: uint32 | null = null;
+    private savedBytes: uint32 = 0;
 
     constructor(source: SourceText) {
         this.source = source;
@@ -58,6 +60,22 @@ export class SourceCursor {
         return this.bytes;
     }
 
+    mark(this: mut<SourceCursor>): void {
+        if (this.saved !== null) throw new Error("Nested cursor mark");
+        this.saved = this.offset;
+        this.savedBytes = this.bytes;
+    }
+
+    settle(this: mut<SourceCursor>, commit: boolean): void {
+        if (this.saved === null) throw new Error("Unmarked cursor");
+        if (!commit) {
+            this.offset = this.saved;
+            this.bytes = this.savedBytes;
+            while (this.starts.at(this.starts.count() - 1) > this.offset) this.starts.pop();
+        }
+        this.saved = null;
+    }
+
     read(this: mut<SourceCursor>): uint32 | null {
         const scalar = this.source.scalarAt(this.offset);
         if (scalar === null) return null;
@@ -72,7 +90,7 @@ export class SourceCursor {
     }
 
     lineAt(offset: uint32): LineLookup {
-        if (!fits(offset, 0, this.offset)) return LineLookup.beyond(this.offset);
+        if (!isUint32(offset) || !fits(offset, 0, this.offset)) return LineLookup.beyond(this.offset);
         let first: uint32 = 0;
         let end = this.starts.count();
         while (end - first > 1) {

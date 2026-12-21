@@ -76,7 +76,10 @@ test("name lookup uses exact keys, with stable ordinal zero and repeat hits even
     for (const [ordinal, name] of names.entries()) {
         assert.equal(index.intern(name), ordinal);
         assert.equal(index.lookup(name), ordinal);
+        assert.equal(index.key(ordinal), name);
     }
     assert.equal(index.count(), names.length);
+    assert.throws(() => index.key(names.length), RangeError);
+    assert.throws(() => index.key(-1), RangeError);
     assert.equal(new TextIndex(0).intern("main"), null);
 });

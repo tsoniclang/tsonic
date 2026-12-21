@@ -1,0 +1,135 @@
+import type { Family } from "../binding/links.js";
+import type { Bindings } from "../binding/scopes.js";
+import type { Headers } from "../signatures/headers.js";
+import { accepts } from "../types/relations.js";
+import { type PendingOperands, resolveOperands } from "./literals.js";
+import { argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
+import type { ScalarFacts } from "../evaluate/constants.js";
+import { floating } from "../model/core.js";
+import type { NodeId, TypeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import { comparison, integerOnly, type NumericOperator, overloadable, shift, type SlotOperator } from "../model/operators.js";
+import type { mut } from "../platform/core.js";
+import type { NodeKind, Syntax } from "../syntax/tree.js";
+import { numeric, type Types } from "../types/formation.js";
+import { widthOf } from "../types/numbers.js";
+import type { BodyBuilder } from "./contexts.js";
+import { Arithmetic, SlotCall } from "./operations.js";
+
+export function updateOperator(kind: NodeKind): NumericOperator | null {
+    switch (kind) {
+        case "PlusAssign": return "Add";
+        case "MinusAssign": return "Subtract";
+        case "StarAssign": return "Multiply";
+        case "SlashAssign": return "Divide";
+        case "PercentAssign": return "Remainder";
+        case "AmpAssign": return "BitAnd";
+        case "PipeAssign": return "BitOr";
+        case "XorAssign": return "BitXor";
+        case "ShiftLeftAssign": return "ShiftLeft";
+        case "ShiftRightAssign": return "ShiftRight";
+        default: return null;
+    }
+}
+
+export type Candidates = Family | JointFamily;
+
+function slotFamily(bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId, operator: SlotOperator): Family | null {
+    const operand = builder.action(node);
+    if (operand === null || types.kind(operand.type) !== "Nominal") return null;
+    return bindings.operatorFamily(types.nominalOwner(operand.type), operator);
+}
+
+export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId,
+    operator: SlotOperator, reports: mut<Reports>): Candidates | null {
+    const left = slotFamily(bindings, types, builder, syntax.child(node, 0), operator);
+    const right = slotFamily(bindings, types, builder, syntax.child(node, 1), operator);
+    const family = left === null ? right : right === null || left === right ? left : new JointFamily(left, right);
+    if (family !== null && !reports.admitWork("candidate", family.count(), syntax.span(node))) return null;
+    return family;
+}
+
+function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
+    candidates: Candidates, literals: PendingOperands | null, update: boolean, reports: mut<Reports>): SlotCall | null {
+    if (!argumentsReady(syntax, node, builder, literals)) return null;
+    const winner = select(syntax, node, builder, headers, candidates, literals, null, null, reports);
+    if (winner === null) return null;
+    const declaration = candidates.at(winner.position);
+    const signature = winner.signature;
+    const types = headers.types();
+    if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
+    if (winner.actuals !== null) builder.demand(syntax, node);
+    const result = types.resultType(signature);
+    if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
+    const first = syntax.child(node, 0);
+    const place = builder.action(first);
+    if (place === null) throw new Error("Missing update destination");
+    if (!accepts(types, place.type, result, reports, syntax.span(node))) {
+        if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
+            types.kind(place.type), types.kind(result)));
+        return null;
+    }
+    return new SlotCall("OperatorUpdate", types.primitive("Void"), operator, declaration, signature, winner.actuals);
+}
+
+export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers,
+    node: NodeId, operator: NumericOperator, literals: PendingOperands | null, expected: TypeId | null,
+    checked: boolean, update: boolean, family: Candidates | null, reports: mut<Reports>): Arithmetic | SlotCall | null {
+    const types = headers.types();
+    const first = syntax.child(node, 0);
+    if (update) {
+        const place = builder.action(syntax.ungroup(first));
+        if (place === null && (literals === null || literals.at(0) === null)) return null;
+        if (!builder.preparation.trial() && place?.kind !== "PayloadPlace" && place?.kind !== "IndexPlace" && place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace" && place?.kind !== "ParameterPlace") {
+            reports.report(Finding.member("FIELD06", syntax.span(first), null));
+            return null;
+        }
+    }
+    if (family !== null) {
+        if (!overloadable(operator)) throw new Error("Unexpected operator family");
+        return callSlot(syntax, headers, builder, node, operator, family, literals, update, reports);
+    }
+    if (literals !== null) {
+        resolveOperands(syntax, builder, types, node, literals, expected, operator, reports);
+        if (reports.stopped()) return null;
+    }
+    const left = builder.action(first);
+    if (left === null) return null;
+    const second = syntax.childCount(node) === 2 ? syntax.child(node, 1) : null;
+    const right = second === null ? null : builder.action(second);
+    if (second !== null && right === null) return null;
+    const firstKind = types.kind(left.type);
+    const secondKind = right === null ? null : types.kind(right.type);
+    let domain = numeric(firstKind);
+    if (firstKind === "Never") {
+        if (secondKind !== null && !shift(operator)) domain = numeric(secondKind);
+        if (domain === null && expected !== null && !comparison(operator)) domain = numeric(types.kind(expected));
+    }
+    if (domain === null || (integerOnly(operator) && floating(domain))) {
+        reports.report(Finding.mismatch("BODY03", syntax.span(first), null, integerOnly(operator) ? "Integer" : "Numeric", firstKind));
+        return null;
+    }
+    const required = shift(operator) ? "UInt32" : domain;
+    if (second !== null && secondKind !== null && secondKind !== "Never" && secondKind !== required) {
+        reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first), required, secondKind));
+        return null;
+    }
+    const result = update ? "Void" : comparison(operator) ? "Boolean" : domain;
+    return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, types.primitive(result), checked);
+}
+
+export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
+    action: Arithmetic, reports: mut<Reports>): boolean {
+    const count = syntax.child(site, 1);
+    const value = facts.query(syntax, builder, types, count, reports, "Operand");
+    if (value === null) return false;
+    if (value === "Dynamic" || value === "Fault") return true;
+    if (value === true || value === false || value === "Absence" || value.kind !== "Number") {
+        throw new Error("Expected a uint32 count");
+    }
+    const width = widthOf(action.domain);
+    if (value.bits.low < width) return true;
+    reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low,
+        facts.specialization()));
+    return false;
+}
