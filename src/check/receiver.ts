@@ -1,7 +1,7 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -13,62 +13,41 @@ import type { BodyBuilder } from "./contexts.js";
 import { invokedDefinition } from "./failures.js";
 import { type Action, selectedSignature } from "./operations.js";
 
-class Source {
-    readonly kind: "Source";
+class Source implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly site: NodeId;
 
     constructor(owner: DeclarationId, site: NodeId) {
-        this.kind = "Source";
         this.owner = owner;
         this.site = site;
     }
 }
 
-class Holding {
-    readonly kind: "Holding";
+class Observation {
+    readonly owner: DeclarationId;
     readonly site: NodeId;
-    readonly sources: List<Support>;
+    readonly sources: List<Support> | null;
     readonly count: uint32;
 
-    constructor(site: NodeId, sources: List<Support>) {
-        this.kind = "Holding";
+    constructor(owner: DeclarationId, site: NodeId, sources: List<Support> | null) {
+        this.owner = owner;
         this.site = site;
         this.sources = sources;
-        // The active prefix can grow when a later statement installs
-        // a new backing. A use observes only the current alternatives.
-        this.count = rowCount(sources);
+        this.count = sources === null ? 0 : rowCount(sources);
     }
 }
 
-type Path = Field | "Carried" | null;
+class Path implements ImplicitlyCopyable {
+    readonly key: uint32;
 
-function key(path: Path): uint32 {
-    return path === null ? 0 : path === "Carried" ? 1 : path.index;
+    constructor(key: uint32) { this.key = key; }
+
+    whole(): boolean { return this.key === 0; }
+    carried(): boolean { return this.key === 1; }
 }
 
-class Field {
-    readonly declaration: DeclarationId;
-    readonly rest: Path;
-    readonly index: uint32;
-
-    constructor(declaration: DeclarationId, rest: Path, index: uint32) {
-        this.declaration = declaration;
-        this.rest = rest;
-        this.index = index;
-    }
-}
-
-function remaining(path: Path, origin: Origin | null): Path | "Disjoint" {
-    if (origin === null) return path;
-    let rest = path;
-    for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
-        if (rest === "Carried") return rest;
-        if (rest === null || rest.declaration.index() !== origin.field(step).index()) return "Disjoint";
-        rest = rest.rest;
-    }
-    return rest;
-}
+const whole = new Path(0);
+const carried = new Path(1);
 
 class Demand {
     readonly source: Source;
@@ -81,13 +60,12 @@ class Demand {
 }
 
 class ReplacementGraph {
-    private readonly positions: PairIndex;
+    private positions: PairIndex;
     private actuals: List<List<Source>>;
-    private readonly reached: PairIndex;
-    private readonly paths: PairIndex;
+    private reached: PairIndex;
+    private paths: PairIndex;
     private pending: List<Demand>;
-    private readonly uses: PairIndex;
-    private holdings: List<Holding>;
+    private uses: PairIndex;
 
     constructor() {
         this.positions = new PairIndex();
@@ -96,13 +74,24 @@ class ReplacementGraph {
         this.paths = new PairIndex();
         this.pending = createList<Demand>();
         this.uses = new PairIndex();
-        this.holdings = createList<Holding>();
     }
 
-    private field(this: mut<ReplacementGraph>, field: DeclarationId, path: Path): Field {
+    private field(this: mut<ReplacementGraph>, field: DeclarationId, path: Path): Path {
+        // The two terminal keys precede the first pair. Every new pair
+        // has an admitted flow step after project and body admission.
         const next = this.paths.count() + 2;
-        const index = this.paths.insert(field.index(), key(path), next) ?? next;
-        return new Field(field, path, index);
+        return new Path(this.paths.insert(field.index(), path.key, next) ?? next);
+    }
+
+    private remaining(path: Path, origin: Origin | null): Path | null {
+        if (origin === null || origin.fieldCount() === 0) return path;
+        let key = path.key;
+        for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
+            if (key === carried.key) return carried;
+            if (key === whole.key || this.paths.leftAt(key - 2) !== origin.field(step).index()) return null;
+            key = this.paths.rightAt(key - 2);
+        }
+        return key === whole.key ? whole : key === carried.key ? carried : new Path(key);
     }
 
     private connect(this: mut<ReplacementGraph>, formal: NodeId, source: Source): void {
@@ -128,11 +117,10 @@ class ReplacementGraph {
         appendRow(this.pending, new Demand(new Source(owner, site), path));
     }
 
-    record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Source | Holding,
-        reports: mut<Reports>): boolean {
-        if (source.kind === "Holding") {
-            this.uses.insert(source.site.index(), 0, rowCount(this.holdings));
-            appendRow(this.holdings, source);
+    record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Observation,
+        position: uint32, reports: mut<Reports>): boolean {
+        if (source.sources !== null) {
+            this.uses.insert(source.site.index(), 0, position);
             return true;
         }
         const node = source.site;
@@ -141,7 +129,7 @@ class ReplacementGraph {
         if (action === null) throw new Error("Missing committed replacement");
         const signature = selectedSignature(action);
         if (signature === null || action.kind === "OperatorUpdate") {
-            this.demand(owner, syntax.child(node, 0), null);
+            this.demand(owner, syntax.child(node, 0), whole);
             return true;
         }
         const target = invokedDefinition(syntax, builder, node, action, reports);
@@ -151,7 +139,7 @@ class ReplacementGraph {
         if (!reports.admitWork("flow", count, syntax.span(node))) return false;
         if (action.kind === "MethodCall" && (action.target.access === "Mut" || action.target.access === "Owned")) {
             if (target !== "Dynamic") this.connect(target, new Source(owner, action.target.base));
-            else if (action.target.access === "Mut") this.demand(owner, action.target.base, null);
+            else if (action.target.access === "Mut") this.demand(owner, action.target.base, whole);
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
@@ -167,20 +155,21 @@ class ReplacementGraph {
                 if (contract !== null && contract.parameter(slot).normalWrite() !== "Replace"
                     && (contract.failure() === "Never" || contract.parameter(slot).failureWrite() !== "Replace")) continue;
             }
-            this.demand(owner, argument, null);
+            this.demand(owner, argument, whole);
         }
         return true;
     }
 
-    private trace(this: mut<ReplacementGraph>, syntax: Syntax, owner: DeclarationId, use: Holding, path: Path,
+    private trace(this: mut<ReplacementGraph>, syntax: Syntax, owner: DeclarationId, use: Observation, path: Path,
         reports: mut<Reports>): boolean {
+        if (use.sources === null) throw new Error("Missing replacement supports");
         const site = syntax.span(use.site);
         if (!reports.admitWork("flow", use.count, site)) return false;
         for (let slot: uint32 = 0; slot < use.count; slot += 1) {
-            let source = editRow(use.sources, slot);
+            const source = rowAt(use.sources, slot);
             if (!reports.admitWork("flow", (source.path === null ? 0 : source.path.fieldCount()) + source.place.depth, site)) return false;
-            const rest = remaining(path, source.path);
-            if (rest === "Disjoint") continue;
+            const rest = this.remaining(path, source.path);
+            if (rest === null) continue;
             if (source.carried && source.site.index() === source.place.root.index()) {
                 // This input may have moved. Follow its original projection
                 // to the caller independently of later writes to this slot.
@@ -194,14 +183,14 @@ class ReplacementGraph {
                 this.demand(owner, source.site, rest);
             } else if (source.exclusive) {
                 const common = source.path === null || source.path.shape === "Common";
-                this.demand(owner, source.site, common || rest === "Carried" ? null : rest);
+                this.demand(owner, source.site, common || rest.carried() ? whole : rest);
             }
         }
         return true;
     }
 
     solve(this: mut<ReplacementGraph>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
-        reports: mut<Reports>): boolean {
+        operations: List<Observation>, reports: mut<Reports>): boolean {
         const types = headers.types();
         while (rowCount(this.pending) !== 0) {
             const demand = popRow(this.pending);
@@ -209,11 +198,10 @@ class ReplacementGraph {
             const site = builder.delivered(syntax, demand.source.site);
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
             const path = demand.path;
-            const index = key(path);
-            if (this.reached.insert(site.index(), index, 0) !== null) continue;
-            const holding = path === null ? null : this.uses.lookup(site.index(), 0);
+            if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
+            const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
             if (holding !== null) {
-                if (!this.trace(syntax, owner, rowAt(this.holdings, holding), path, reports)) return false;
+                if (!this.trace(syntax, owner, rowAt(operations, holding), path, reports)) return false;
                 continue;
             }
             const action = builder.action(site);
@@ -221,7 +209,7 @@ class ReplacementGraph {
             if (action.kind === "Receiver") {
                 const definition = bindings.definition(owner);
                 const role = bindings.decorator(owner);
-                if (path === null && role !== null) {
+                if (path.whole() && role !== null) {
                     return reports.report(Finding.release(role.kind === "DropDecorator" ? "DROP03" : "FINISH03",
                         syntax.span(site), syntax.span(definition)));
                 }
@@ -247,12 +235,12 @@ class ReplacementGraph {
             }
             if (action.kind === "FieldPlace" || action.kind === "FieldRead") {
                 const field = action.field;
-                if (path === null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
+                if (path.whole() && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
                 this.demand(owner, syntax.child(site, 0), this.field(field, path));
                 continue;
             }
             if (action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
-                if (path !== null) this.demand(owner, syntax.argument(site, 0), path);
+                if (!path.whole()) this.demand(owner, syntax.argument(site, 0), path);
                 continue;
             }
             if (action.kind === "Conditional" || action.kind === "Coalesce") {
@@ -262,7 +250,7 @@ class ReplacementGraph {
                 continue;
             }
             if (action.kind === "IndexRead" || action.kind === "IndexPlace") {
-                if (path !== null) this.demand(owner, syntax.child(site, 0), "Carried");
+                if (!path.whole()) this.demand(owner, syntax.child(site, 0), carried);
                 continue;
             }
             if (action.kind === "FixedArrayElements") {
@@ -274,24 +262,24 @@ class ReplacementGraph {
             const signature = selectedSignature(action);
             if (signature === null) continue;
             const result = types.resultBinding(signature);
-            if (path === null && result.access !== "Mut") continue;
+            if (path.whole() && result.access !== "Mut") continue;
             if (!reports.admitWork("flow", result.count(), syntax.span(site))) return false;
             for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
                 const origin = result.at(slot);
                 if (!reports.admitWork("flow", origin.fieldCount(), syntax.span(site))) return false;
-                const selected = remaining(path, origin);
-                if (selected === "Disjoint") continue;
-                let rest: Path = origin.shape === "Common" ? "Carried" : selected;
+                const selected = this.remaining(path, origin);
+                if (selected === null) continue;
+                let rest: Path = origin.shape === "Common" ? carried : selected;
                 if (origin.carried) {
                     const depth = origin.inputDepth;
-                    if (depth === null) rest = "Carried";
+                    if (depth === null) rest = carried;
                     else {
                         const first = origin.fieldCount() - depth;
                         for (let end = origin.fieldCount(); end > first; end -= 1) rest = this.field(origin.field(end - 1), rest);
                     }
-                } else if (rest === "Carried") {
+                } else if (rest.carried()) {
                     if (origin.access !== "Mut") continue;
-                    rest = null;
+                    rest = whole;
                 }
                 if (origin.parameter !== null) this.demand(owner, syntax.argument(site, origin.parameter), rest);
                 else if (action.kind === "MethodCall") this.demand(owner, action.target.base, rest);
@@ -302,10 +290,10 @@ class ReplacementGraph {
 }
 
 export class Replacements {
-    private operations: List<Source | Holding>;
+    private operations: List<Observation>;
 
     constructor() {
-        this.operations = createList<Source | Holding>();
+        this.operations = createList<Observation>();
     }
 
     mark(): uint32 { return rowCount(this.operations); }
@@ -314,7 +302,7 @@ export class Replacements {
         while (rowCount(this.operations) > mark) popRow(this.operations);
     }
 
-    private hold(this: mut<Replacements>, syntax: Syntax, writes: Initialization, node: NodeId, root: NodeId,
+    private hold(this: mut<Replacements>, syntax: Syntax, owner: DeclarationId, writes: Initialization, node: NodeId, root: NodeId,
         reports: mut<Reports>): boolean {
         const site = syntax.span(node);
         if (writes.loans === null && !writes.captured(root)) return true;
@@ -322,17 +310,17 @@ export class Replacements {
         if (scope === null || scope.loans === null) return !reports.stopped();
         const sources = scope.loans.carried(scope, root, site, reports, null);
         if (sources === null || !reports.admitWork("flow", 1, site)) return false;
-        appendRow(this.operations, new Holding(node, sources));
+        appendRow(this.operations, new Observation(owner, node, sources));
         return true;
     }
 
     observe(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
         writes: Initialization, node: NodeId, action: Action, reports: mut<Reports>): boolean {
         if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
-            return action.access !== "Value" || this.hold(syntax, writes, node, action.local, reports);
+            return action.access !== "Value" || this.hold(syntax, owner, writes, node, action.local, reports);
         }
         if (action.kind === "ParameterRead" || action.kind === "ParameterCopy") {
-            return this.hold(syntax, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);
+            return this.hold(syntax, owner, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);
         }
         if (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "ValueCall"
             || action.kind === "Construct" || action.kind === "MethodCall") {
@@ -342,18 +330,17 @@ export class Replacements {
         } else if (action.kind !== "ReplaceLocal" && action.kind !== "ConditionalLocalWrite" && action.kind !== "ReplaceParameter"
             && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceField" && action.kind !== "OperatorUpdate") return true;
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        appendRow(this.operations, new Source(owner, node));
+        appendRow(this.operations, new Observation(owner, node, null));
         return true;
     }
 
-    close(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
+    close(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
         reports: mut<Reports>): boolean {
         if (rowCount(this.operations) === 0 || reports.hasErrors()) return true;
-        const graph = new ReplacementGraph();
+        let graph = new ReplacementGraph();
         for (let index: uint32 = 0; index < rowCount(this.operations); index += 1) {
-            if (!graph.record(syntax, headers, builder, rowAt(this.operations, index), reports)) return false;
+            if (!graph.record(syntax, headers, builder, rowAt(this.operations, index), index, reports)) return false;
         }
-        this.rewind(0);
-        return graph.solve(syntax, bindings, headers, builder, reports);
+        return graph.solve(syntax, bindings, headers, builder, this.operations, reports);
     }
 }

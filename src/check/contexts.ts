@@ -516,7 +516,7 @@ export class BodyBuilder {
     readonly preparation: Preparation;
     readonly failures: FailureChecks;
     readonly retention: Retention;
-    readonly replacements: Replacements;
+    replacements: Replacements;
     readonly continuations: Continuations;
     readonly releases: Releases;
     checking: CheckedScopes | null;

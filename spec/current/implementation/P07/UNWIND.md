@@ -227,6 +227,15 @@ bound follow all possible exclusive supports. Keep a demand on stored
 loans distinct from a replacement of the owner holding them. Reuse the
 ordinary grant journal for these facts and discard use records on retry.
 
+For the replacement analysis, refer to an observed use by its position
+in the committed operation sequence. Keep that sequence stable until
+the effect graph settles. Represent the whole location and a demand on
+carried loans as distinct terminal paths. Intern each pair of a field
+declaration and a tail exactly once. A demand stores just the path key.
+Match the field prefix against those same rows, including after table
+growth. A mismatch contributes no demand. An exact match with an empty
+suffix still demands the whole selected location.
+
 Class hooks use exact decorator bindings. A drop requires an exclusive
 receiver, no additional inputs and void result, cannot escape failure or
 suspend and cannot recursively replace the receiver. It precedes reverse

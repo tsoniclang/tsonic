@@ -24,7 +24,7 @@ import { type Bodies, BodyBuilder, type BodyMark, CheckedBody, CheckedScopes } f
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
-    const builder = new BodyBuilder(syntax.count(), bindings, headers);
+    let builder = new BodyBuilder(syntax.count(), bindings, headers);
     let constants = new DeclarationList();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
@@ -157,8 +157,9 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     }
     if (reports.stopped()) return null;
     if (!headers.finishStorage(bindings, reports)) return null;
-    if (!builder.replacements.close(syntax, bindings, headers, builder, reports)
-        || !builder.failures.close(syntax, builder, headers, reports)) return null;
+    if (!builder.replacements.close(syntax, bindings, headers, builder, reports)) return null;
+    builder.replacements.rewind(0);
+    if (!builder.failures.close(syntax, builder, headers, reports)) return null;
     if (!builder.retention.close(syntax, reports) || !checkAffinity(syntax, bindings, headers, builder, reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish(reports);
