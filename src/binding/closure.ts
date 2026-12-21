@@ -93,15 +93,14 @@ class Discovery {
     }
 }
 
-export function discover(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths,
+export function discover(input: owned<AdmittedProject>, roots: Uint32Vector, paths: ModulePaths,
     reports: mut<Reports>): DiscoveredProject | null {
     if (reports.stopped()) return null;
     let discovery = new Discovery(input, roots);
     let files = createList<ParsedFile>();
     let edges = createList<List<ModuleTarget>>();
     for (let position: uint32 = 0; position < discovery.count(); position += 1) {
-        const source = input.unit(discovery.module(position));
-        const file = parseModule(source, reports);
+        const file = parseModule(input.takeUnit(discovery.module(position)), reports);
         if (file === null) return null;
         let row = createList<ModuleTarget>();
         for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
@@ -113,7 +112,7 @@ export function discover(input: AdmittedProject, roots: Uint32Vector, paths: Mod
                 appendRow<ModuleTarget>(row, standard);
                 continue;
             }
-            const destination = paths.resolveSource(source, text, site, reports);
+            const destination = paths.resolveSource(file.unit(), text, site, reports);
             if (destination === null) {
                 if (reports.stopped()) return null;
                 appendRow<ModuleTarget>(row, null);

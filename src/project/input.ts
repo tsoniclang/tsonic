@@ -4,9 +4,9 @@ import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
 import { decodeSource } from "../platform/utf8.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
@@ -17,10 +17,10 @@ export class AdmittedProject {
     private readonly roots: List<ModuleKey>;
     private readonly routes: List<ModuleMapping>;
     private readonly bounds: ProjectLimits;
-    private readonly rows: List<UnitSource>;
+    private rows: List<UnitSource | null>;
 
-    constructor(application: boolean, roots: List<ModuleKey>, limits: ProjectLimits, units: List<UnitSource>,
-        mappings: List<ModuleMapping>, prelude: boolean) {
+    constructor(application: boolean, roots: owned<List<ModuleKey>>, limits: ProjectLimits, units: owned<List<UnitSource | null>>,
+        mappings: owned<List<ModuleMapping>>, prelude: boolean) {
         this.prelude = prelude;
         this.application = application;
         this.roots = roots;
@@ -33,11 +33,23 @@ export class AdmittedProject {
     rootCount(): uint32 { return rowCount(this.roots); }
     rootAt(index: uint32): ModuleKey { return rowAt(this.roots, index); }
     mappingCount(): uint32 { return rowCount(this.routes); }
-    mapping(position: uint32): ModuleMapping { return rowAt(this.routes, position); }
+    mapping(position: owned<uint32>): borrow<ModuleMapping> { return rowAt(this.routes, position); }
     limits(): ProjectLimits { return this.bounds; }
     count(): uint32 { return rowCount(this.rows); }
-    keyAt(position: uint32): ModuleKey { return rowAt(this.rows, position).key(); }
-    unit(id: ModuleId): UnitSource { return rowAt(this.rows, id.index()); }
+    keyAt(position: uint32): ModuleKey { return this.sourceAt(position).key(); }
+    unit(id: owned<ModuleId>): borrow<UnitSource> { return this.sourceAt(id.index()); }
+
+    private sourceAt(position: owned<uint32>): borrow<UnitSource> {
+        const source = rowAt(this.rows, position);
+        if (source === null) throw new Error("Source unit already transferred");
+        return source;
+    }
+
+    takeUnit(this: mut<AdmittedProject>, id: ModuleId): UnitSource {
+        const source = exchangeRow<UnitSource | null>(this.rows, id.index(), null);
+        if (source === null) throw new Error("Repeated source discovery");
+        return source;
+    }
 }
 
 function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mut<Problems>): List<SourceInput> | null {
@@ -145,7 +157,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const key = rowAt(rows, order.at(index)).key();
         if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
     }
-    let units = createList<UnitSource>();
+    let units = createList<UnitSource | null>();
     for (let index: uint32 = 0; index < count; index += 1) {
         const input = rowAt(rows, order.at(index));
         const key = input.key();
@@ -163,7 +175,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const external = input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;
-        appendRow(units, new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text, contracts));
+        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text, contracts));
     }
     return new AdmittedProject(application, roots, limits, units, routes, prelude);
 }

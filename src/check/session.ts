@@ -29,9 +29,11 @@ export function checkSource(project: SourceProject): Outcome {
     const paths = ModulePaths.create(input, problems);
     if (paths === null) return failedInput(problems);
     let reports = new Reports(input.limits(), problems.takeWork());
+    const prelude = input.prelude;
+    const application = input.isApplication();
     const discovered = discover(input, roots, paths, reports);
     if (discovered === null) return Outcome.limited(reports.limit());
-    const bindings = bindProject(discovered.closure, input.prelude, reports);
+    const bindings = bindProject(discovered.closure, prelude, reports);
     if (bindings === null) return Outcome.limited(reports.limit());
     const syntax = bindings.syntax();
     let headers = resolveHeaders(bindings, reports);
@@ -39,7 +41,7 @@ export function checkSource(project: SourceProject): Outcome {
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) return Outcome.limited(reports.limit());
     let selected: DeclarationId | null = null;
-    if (input.isApplication()) {
+    if (application) {
         selected = selectApplication(syntax, syntax.file(discovered.roots.at(0)), bindings, headers, reports);
         if (reports.stopped()) return Outcome.limited(reports.limit());
         if (selected === null) return Outcome.rejected(reports.rejection(syntax));

@@ -1,6 +1,6 @@
 import type { ExternalRules } from "./external.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import { invalidRange, type borrow, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
+import { invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
 
@@ -123,7 +123,7 @@ export class UnitSource {
     private readonly contracts: List<ExternalRules> | null;
 
     constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText,
-        contracts: List<ExternalRules> | null) {
+        contracts: owned<List<ExternalRules> | null>) {
         this.identity = id;
         this.name = key;
         this.path = logicalPath;

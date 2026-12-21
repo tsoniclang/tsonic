@@ -42,7 +42,7 @@ class TreeRows {
     strings: List<string>;
     modifiers: List<FunctionModifier>;
 
-    constructor(source: UnitSource) {
+    constructor(source: owned<UnitSource>) {
         this.kinds = createList<NodeKind>();
         this.strings = createList<string>();
         this.modifiers = createList<FunctionModifier>();
@@ -56,7 +56,7 @@ class TreeRows {
         this.items = new Uint32Vector(limit);
         this.paths = new Uint32Vector(limit);
         this.words = new TextIndex(limit);
-        this.append("Module", new Span(source.key(), 0, source.text().length), 0);
+        this.append("Module", new Span(this.source.key(), 0, this.source.text().length), 0);
     }
 
     append(this: mut<TreeRows>, kind: NodeKind, span: Span, payload: uint32): void {
@@ -92,9 +92,10 @@ export class SyntaxBuilder {
     private rows: TreeRows | null;
     private pending: Uint32Vector;
 
-    constructor(unit: UnitSource) {
+    constructor(unit: owned<UnitSource>) {
+        const limit = unit.text().length + 1;
         this.rows = new TreeRows(unit);
-        this.pending = new Uint32Vector(unit.text().length + 1);
+        this.pending = new Uint32Vector(limit);
     }
 
     appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>,

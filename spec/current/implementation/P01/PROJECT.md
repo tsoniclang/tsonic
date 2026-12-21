@@ -127,9 +127,12 @@ at its own envelope or contract field.
    returns `Invalid`, never a scan for a function. A fresh equal key
    selects the same unit. A duplicate is rejected at step 3, not hidden
    by a first-match search.
-6. Carry that exact immutable unit into syntax and then publication.
-   Share the text value, not a pointer into the inventory. Drop remaining
-   descriptors and texts when no longer needed. A single selected module
+6. Root selection and path indexing borrow the admitted rows. Discovery
+   then consumes the inventory. Take each reached unit by its original
+   module ID exactly once, leaving the other positions stable. Syntax owns
+   the unit with its decoded text and external rules. Resolve imports
+   against that parsed unit. Release the remaining descriptors and texts
+   when discovery finishes. A single selected module
    may have internal ordinal 7 but public enumeration position 0. Do not
    treat position as identity. No dependency on caller mutations after
    `checkSource` returns, even for text not yet inspected through a reader.

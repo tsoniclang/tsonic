@@ -21,7 +21,7 @@ class Parser {
     private complete: boolean;
     private depth: uint32;
 
-    constructor(unit: UnitSource) {
+    constructor(unit: owned<UnitSource>) {
         this.complete = true;
         this.depth = 0;
         this.scanner = new Scanner(unit);
@@ -362,7 +362,7 @@ class Parser {
     }
 }
 
-export function parseModule(unit: UnitSource, reports: mut<Reports>): ParsedFile | null {
+export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
     if (!reports.admitNodes("module", 1, new Span(unit.key(), 0, 0))) return null;
     return new Parser(unit).parse(reports);
 }
