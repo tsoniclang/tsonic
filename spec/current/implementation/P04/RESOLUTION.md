@@ -106,6 +106,14 @@ the implementation is proved** from **where a method is called**.
    On commitment preserve the selected operation and attach delivery to
    its supplying occurrence in this context. For a choice of different
    suppliers, record the deliveries at the arms; execute only the one taken.
+   If a conditional or coalescing argument has no ordinary join and
+   there is no single fixed input, retain the pending arms during the
+   argument preview. Every arm must fit the same substituted formal.
+   A contextual join ranks as a nonexact fit. It supplies no inference
+   equation and cannot invent an interface or a union. Thus for
+   `draw(flag ? new Tile() : new Disk(), scale)`, a Shape input can
+   accept both claims. Two equally good destinations remain ambiguous.
+   Check the actual argument under the winner after rewinding the trial.
 3. **Linking.** A bound supplier in a template retains the proof
    obligation until substitution. For a class, share one witness per
    (closed class application, applied interface, actual claim head).

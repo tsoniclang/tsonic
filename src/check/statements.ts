@@ -216,9 +216,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             let expected = visit.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             visit.next += 1;
+            let deferJoin = visit.deferJoin && (kind === "GroupedExpression"
+                || ((kind === "Conditional" || kind === "Coalesce") && visit.next > 1));
             if (expected === null && (visit.callee?.kind === "Family" || visit.callee?.kind === "Methods")) {
                 const arrow = contextualArrow(syntax, bindings, owner, child, headers);
-                if (arrow !== null) {
+                const expression = syntax.kind(syntax.ungroup(child));
+                const choice = expression === "Conditional" || expression === "Coalesce";
+                if (arrow !== null || choice) {
                     const winner = visit.alternatives?.selected ?? null;
                     if (winner !== null) {
                         expected = headers.types().parameterType(winner.signature, visit.next - 1 - syntax.firstArgument(node));
@@ -226,17 +230,18 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                         visit.next -= 1;
                         cursor.inspect = visit;
                         return null;
-                    } else {
+                    } else if (arrow !== null) {
                         if (!prepareInputs(syntax, bindings, headers, builder, locals, arrow.site, reports)) return null;
                         visit.defer(arrow);
                         continue;
-                    }
+                    } else if (pending.count() === 1) deferJoin = true;
                 }
             }
             if (visit.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             const operand = new Visit(syntax, bindings, owner, child, result, expected,
                 visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports);
+            operand.deferJoin = deferJoin;
             operand.moving = visit.callee?.kind === "MoveOperation" || (kind === "GroupedExpression" && visit.moving);
             if (visit.callee?.kind === "UnsafeOperation") operand.acknowledgement = node;
             else if (kind === "GroupedExpression") operand.acknowledgement = visit.acknowledgement;
@@ -298,6 +303,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             throw new Error("Wrong suspended closure");
         }
         cursor.suspended = null;
+        if (decision?.kind === "PendingChoice") {
+            if (!inspecting || pending.count() === 0) throw new Error("Choice outside argument preview");
+            const parent = pending.at(pending.count() - 1);
+            parent.defer(decision);
+            parent.completeChild(syntax, visit.edges, visit.blocked);
+            continue;
+        }
         let action = decision?.kind === "Methods" ? null : decision;
         if (!trial && action?.kind === "ResourceCall" && action.target.operation === "Lock"
             && (form !== "Using" || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {

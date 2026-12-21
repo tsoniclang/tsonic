@@ -94,11 +94,51 @@ export class PendingLiteral {
     }
 }
 
+export class ChoiceArm {
+    readonly kind: "Arm" = "Arm";
+    readonly site: NodeId;
+    readonly type: TypeId;
+
+    constructor(site: NodeId, type: TypeId) {
+        this.site = site;
+        this.type = type;
+    }
+}
+
+export class PendingChoice {
+    readonly kind: "PendingChoice" = "PendingChoice";
+    readonly left: ChoiceArm | PendingChoice;
+    readonly right: ChoiceArm | PendingChoice;
+
+    constructor(left: ChoiceArm | PendingChoice, right: ChoiceArm | PendingChoice) {
+        this.left = left;
+        this.right = right;
+    }
+
+    mismatch(syntax: Syntax, builder: mut<BodyBuilder>, formal: TypeId, site: Span, reports: mut<Reports>): ChoiceArm | null {
+        const pending = new List<ChoiceArm | PendingChoice>();
+        pending.append(this);
+        while (pending.count() !== 0) {
+            if (!reports.admitWork("candidate", 1, site)) return null;
+            const arm = pending.pop();
+            if (arm.kind === "Arm") {
+                if (!builder.fit(syntax, arm.site, formal, arm.type, null, reports)) return arm;
+            } else {
+                pending.append(arm.right);
+                pending.append(arm.left);
+            }
+        }
+        return null;
+    }
+}
+
+export type PendingOperand = PendingLiteral | PendingArrow | PendingChoice;
+
 export class PendingOperands {
-    private values = new List<PendingLiteral | PendingArrow | null>();
+    private values = new List<PendingOperand | null>();
     private contextual = false;
 
-    add(this: mut<PendingOperands>, slot: uint32, operand: PendingLiteral | PendingArrow): void {
+    add(this: mut<PendingOperands>, slot: uint32, operand: PendingOperand): void {
         if (slot < this.values.count()) throw new Error("Repeated pending argument");
         while (slot > this.values.count()) this.values.append(null);
         this.values.append(operand);
@@ -124,6 +164,11 @@ export class PendingOperands {
     arrow(slot: uint32): PendingArrow | null {
         const operand = slot >= this.values.count() ? null : this.values.at(slot);
         return operand?.kind === "Arrow" ? operand : null;
+    }
+
+    choice(slot: uint32): PendingChoice | null {
+        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        return operand?.kind === "PendingChoice" ? operand : null;
     }
 
     has(slot: uint32): boolean {

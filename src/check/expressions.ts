@@ -1,6 +1,6 @@
 import { Suspension } from "./continuations.js";
 import { selectIndex } from "./indexing.js";
-import { formClosure, type PendingArrow } from "./closures.js";
+import { formClosure } from "./closures.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -19,7 +19,7 @@ import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
-import { type PendingLiteral, PendingOperands } from "./literals.js";
+import { ChoiceArm, PendingChoice, type PendingOperand, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
@@ -32,6 +32,7 @@ export class Visit {
     conditionalExit = false;
     runtime = true;
     moving = false;
+    deferJoin = false;
     readonly node: NodeId;
     readonly construction: Construction | ArrayBuild | ResourceBuild | null;
     readonly position: Position;
@@ -137,7 +138,7 @@ export class Visit {
         return candidatesFor(syntax, bindings, types, builder, this.node, this.operator, reports);
     }
 
-    defer(this: mut<Visit>, operand: PendingLiteral | PendingArrow): void {
+    defer(this: mut<Visit>, operand: PendingOperand): void {
         if (this.literals === null) this.literals = new PendingOperands();
         this.literals.add(this.slot(this.next - 1), operand);
     }
@@ -358,14 +359,28 @@ function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>
     return joinAbsence(types, left, right, reports, site);
 }
 
+function pendingChoice(syntax: Syntax, builder: BodyBuilder, visit: Visit): PendingChoice | null {
+    const node = visit.node;
+    const slot = syntax.childCount(node) - 2;
+    const first = syntax.child(node, slot);
+    const second = syntax.child(node, slot + 1);
+    const left = visit.literals?.choice(slot) ?? null;
+    const right = visit.literals?.choice(slot + 1) ?? null;
+    const present = visit.present ?? builder.action(first)?.type ?? null;
+    const other = builder.action(second)?.type ?? null;
+    const firstArm = left ?? (present === null ? null : new ChoiceArm(first, present));
+    const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
+    return firstArm === null || secondArm === null ? null : new PendingChoice(firstArm, secondArm);
+}
+
 function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
-    reports: mut<Reports>): Coalesce | null {
+    reports: mut<Reports>): Coalesce | PendingChoice | null {
     const node = visit.node;
     const first = syntax.child(node, 0);
     const second = syntax.child(node, 1);
     const left = builder.action(first);
     const right = builder.action(second);
-    if (left === null || right === null) return null;
+    if (left === null || right === null) return visit.deferJoin ? pendingChoice(syntax, builder, visit) : null;
     const kind = types.kind(left.type);
     const other = types.kind(right.type);
     if (kind === "Void" || other === "Void") {
@@ -375,6 +390,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
     const present = visit.present ?? left.type;
     const result = kind === "Never" ? left.type : joinChoice(syntax, builder, types, node, first, present, second, right.type, visit.expected, reports);
     if (result === null) {
+        if (visit.deferJoin && !reports.stopped()) return pendingChoice(syntax, builder, visit);
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
             types.kind(present), other));
         return null;
@@ -383,7 +399,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
 }
 
 function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
-    reports: mut<Reports>): Action | null {
+    reports: mut<Reports>): Conditional | PendingChoice | null {
     const node = visit.node;
     const expected = visit.expected;
     const valid = condition(syntax, builder, types, syntax.child(node, 0), reports);
@@ -392,9 +408,10 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
     const second = syntax.child(node, 2);
     const left = builder.action(first);
     const right = builder.action(second);
-    if (left === null || right === null) return null;
+    if (left === null || right === null) return valid && visit.deferJoin ? pendingChoice(syntax, builder, visit) : null;
     const type = joinChoice(syntax, builder, types, node, first, left.type, second, right.type, expected, reports);
     if (type === null) {
+        if (valid && visit.deferJoin && !reports.stopped()) return pendingChoice(syntax, builder, visit);
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
                 types.kind(left.type), types.kind(right.type)));
@@ -422,7 +439,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Ty
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | null {
+    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
@@ -489,6 +506,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
         case "GroupedExpression": {
             if (visit.callee?.kind === "Methods") return visit.callee;
+            const pending = visit.literals?.choice(0) ?? null;
+            if (pending !== null) return pending;
             const child = builder.action(syntax.child(node, 0));
             return child === null ? null : new EvaluationAction("Group", child.type);
         }

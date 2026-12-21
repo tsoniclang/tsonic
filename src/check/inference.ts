@@ -424,7 +424,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const first = syntax.firstArgument(call);
         let deferred: List<CallableEquation> | null = null;
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
-            if (literals !== null && literals.at(first + slot) !== null) continue;
+            if (literals !== null && (literals.at(first + slot) !== null || literals.choice(first + slot) !== null)) continue;
             const node = syntax.child(call, first + slot);
             const argument = literals?.arrow(first + slot) ?? builder.action(node);
             if (argument === null) throw new Error("Missing input equation");

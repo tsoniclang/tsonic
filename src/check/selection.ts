@@ -75,6 +75,8 @@ function rank(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Ty
         const context = arrow.context(syntax, formal, reports);
         return context === null ? null : context.index() === formal.index() ? 0 : 1;
     }
+    // Applicability has already checked both arms against this candidate.
+    if (literals?.choice(position)) return 1;
     const literal = literals?.at(position) ?? null;
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
     const type = argumentType(builder, node);
@@ -83,16 +85,29 @@ function rank(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Ty
 }
 
 export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, signature: TypeId,
-    literals: PendingOperands | null, reports: mut<Reports>): uint32 | null {
+    definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: Finding | null = null): Finding | null {
     const count = types.parameterCount(signature);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
+    const first = syntax.firstArgument(call);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (rank(syntax, call, builder, types, literals, signature, slot, reports) === null) return slot;
+        const choice = literals?.choice(first + slot) ?? null;
+        if (choice !== null) {
+            const formal = types.parameterType(signature, slot);
+            const failed = choice.mismatch(syntax, builder, formal, syntax.span(syntax.argument(call, slot)), reports);
+            if (reports.stopped() || builder.preparation.pending()) return null;
+            if (failed === null) continue;
+            const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
+            return prior ?? Finding.mismatch("CALL03", syntax.span(failed.site), related, types.kind(formal), types.kind(failed.type));
+        }
+        if (rank(syntax, call, builder, types, literals, signature, slot, reports) === null) {
+            if (reports.stopped() || builder.preparation.pending()) return null;
+            return prior ?? wrongArgument(syntax, call, builder, types, signature, slot, definition, literals);
+        }
     }
     return null;
 }
 
-export function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
+function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
     slot: uint32, definition: NodeId | null, literals: PendingOperands | null): Finding {
     const node = syntax.argument(call, slot);
     const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
@@ -171,10 +186,10 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     const types = headers.types();
     const owner = family.at(winner.position);
     if (selected !== null) {
-        const wrong = mismatch(syntax, call, builder, types, selected.signature, literals, reports);
-        if (reports.stopped()) return null;
+        const wrong = mismatch(syntax, call, builder, types, selected.signature, syntax.definition(owner.index()), literals, reports);
+        if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
-            reports.report(wrongArgument(syntax, call, builder, types, selected.signature, wrong, syntax.definition(owner.index()), literals));
+            reports.report(wrong);
             return null;
         }
     }
@@ -224,10 +239,10 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             candidate = trial.left();
         }
         const signature = candidate.signature;
-        const wrong = mismatch(syntax, call, builder, types, signature, literals, reports);
-        if (reports.stopped()) return null;
+        const wrong = mismatch(syntax, call, builder, types, signature, definition, literals, reports, rejected);
+        if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
-            rejected ??= wrongArgument(syntax, call, builder, types, signature, wrong, definition, literals);
+            rejected = wrong;
             continue;
         }
         if (family.kind === "Methods" && family.count() > 1 && candidate.actuals !== null) {

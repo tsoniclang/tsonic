@@ -13,7 +13,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
+import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceBuild, ResourceCall, type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveClosure, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, ExternalCall, UnsafeAction, SourceCall, ValueCall } from "./operations.js";
@@ -95,10 +95,10 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
     target: Construction | ArrayBuild | ResourceBuild | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
     if (target?.kind === "ResourceBuild") {
         if (!argumentsReady(syntax, node, builder, literals)) return null;
-        const wrong = mismatch(syntax, node, builder, types, target.signature, literals, reports);
-        if (reports.stopped()) return null;
+        const wrong = mismatch(syntax, node, builder, types, target.signature, null, literals, reports);
+        if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
-            reports.report(wrongArgument(syntax, node, builder, types, target.signature, wrong, null, literals));
+            reports.report(wrong);
             return null;
         }
         return commitArguments(syntax, node, builder, types, target.signature, literals, reports) ? target : null;
@@ -107,11 +107,11 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
     if (target === null || target.initializer === null) return target;
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const signature = target.initializer.signature;
-    const wrong = mismatch(syntax, node, builder, types, signature, literals, reports);
-    if (reports.stopped()) return null;
+    const definition = bindings.definition(target.initializer.declaration);
+    const wrong = mismatch(syntax, node, builder, types, signature, definition, literals, reports);
+    if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
-        const definition = bindings.definition(target.initializer.declaration);
-        reports.report(wrongArgument(syntax, node, builder, types, signature, wrong, definition, literals));
+        reports.report(wrong);
         return null;
     }
     if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
@@ -172,10 +172,10 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
         reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), count, supplied));
         return null;
     }
-    const wrong = mismatch(syntax, call, builder, types, value.type, literals, reports);
-    if (reports.stopped()) return null;
+    const wrong = mismatch(syntax, call, builder, types, value.type, null, literals, reports);
+    if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
-        reports.report(wrongArgument(syntax, call, builder, types, value.type, wrong, null, literals));
+        reports.report(wrong);
         return null;
     }
     const result = types.resultType(value.type);
