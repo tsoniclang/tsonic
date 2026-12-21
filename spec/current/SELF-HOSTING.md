@@ -220,7 +220,15 @@ respectively. XOR the result with its logical right shift by 16.
 no greater than 2^31. Equality always compares both original words.
 Rebuild chains in insertion order so the last inserted row remains its
 bucket head and can be rolled back. Only links use ordinal plus one.
-Zero is an ordinary key and payload.
+Zero is an ordinary key and payload. A row's first key is readable by
+its live insertion ordinal. Use it to recover a sparse array index for
+copying or ordered release without storing a second copy of every key.
+
+Keep stacks of angle offsets, flow cell positions and partially installed
+field ordinals in packed unsigned vectors. The source length bounds the
+angle stack. The field count bounds the partial installation log. Grow
+only when a live entry needs storage. Reuse the existing flow cell
+ordinal domain for the sparse suspension and backing lists.
 
 Use `stringBinding(packageInstance)` for the string primitives. Offsets
 and lengths count UTF-16 units. A scalar read at the end, beyond it or

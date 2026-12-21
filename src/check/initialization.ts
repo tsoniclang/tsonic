@@ -12,6 +12,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Types } from "../types/formation.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -160,8 +161,8 @@ export class Initialization {
     readonly holes = new Holes();
     loans: Loans | null = null;
     private locks: Guards | null = null;
-    private continuation: List<uint32> | null = null;
-    private scoped: List<uint32> | null = null;
+    private continuation: Uint32Vector | null = null;
+    private scoped: Uint32Vector | null = null;
     private indices = new PairIndex();
     private paths: Places | null = null;
     private cells = new List<Cell>();
@@ -218,7 +219,7 @@ export class Initialization {
         const existing = this.indices.insert(source.index(), 5, slot);
         if (existing === null) {
             this.cells.append(new Cell(source.index(), "Ready"));
-            this.continuation ??= new List<uint32>();
+            if (this.continuation === null) this.continuation = new Uint32Vector(0xffff_ffff);
             this.continuation.append(slot);
         } else this.transition(existing, "Ready");
     }
@@ -250,7 +251,10 @@ export class Initialization {
         const existing = this.indices.insert(local.index(), 6 + ordinal, next);
         if (existing === null) {
             this.cells.append(new Cell(lifetime.index(), "Empty", null, true, backing));
-            if (backing !== null) (this.scoped ??= new List<uint32>()).append(next);
+            if (backing !== null) {
+                if (this.scoped === null) this.scoped = new Uint32Vector(0xffff_ffff);
+                this.scoped.append(next);
+            }
         }
         this.transition(existing ?? next, "Ready");
     }

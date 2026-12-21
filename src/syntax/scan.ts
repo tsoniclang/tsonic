@@ -1,5 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import { SourceCursor } from "../model/source.js";
@@ -200,7 +200,7 @@ export class Scanner {
     beginCallAngles(this: mut<Scanner>): boolean {
         if (this.kind() !== "Less" || this.start() < this.angleFloor) return false;
         this.markAngle();
-        const opens = new List<uint32>();
+        let opens = new Uint32Vector(this.source.length);
         let maps: uint32 = 0;
         let typeStart = false;
         while (true) {

@@ -23,6 +23,8 @@ export class PairIndex {
 
     count(): uint32 { return this.values.count(); }
 
+    leftAt(row: uint32): uint32 { return this.lefts.at(row); }
+
     lookup(left: uint32, right: uint32): uint32 | null {
         if (!isUint32(left) || !isUint32(right)) invalidRange("Invalid pair key");
         const width = wordCapacity(this.heads);

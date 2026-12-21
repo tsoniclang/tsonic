@@ -3,6 +3,7 @@ import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { NumericBits } from "./numbers.js";
@@ -60,11 +61,6 @@ export class Fields {
     }
 }
 
-class Overrides {
-    readonly positions = new PairIndex();
-    readonly keys = new List<uint32>();
-}
-
 export type DefaultValue = ConstantNumber | false | "Absence";
 
 export type Stored = RuntimeValue | Location | null;
@@ -102,9 +98,9 @@ export class Aggregate implements SlotOwner {
     readonly fields: Fields | null;
     readonly fill: DefaultValue | null;
     private readonly values = new List<Stored>();
-    private changed: Overrides | null = null;
+    private changed: PairIndex | null = null;
     private outstanding: uint32 = 0;
-    private installed: List<uint32> | null = null;
+    private installed: Uint32Vector | null = null;
 
     constructor(type: TypeId, count: uint32, fill: DefaultValue | null, fields: Fields | null) {
         this.kind = fields === null ? "FixedArray" : "Nominal";
@@ -120,7 +116,7 @@ export class Aggregate implements SlotOwner {
     }
 
     stored(): uint32 { return this.values.count(); }
-    key(slot: uint32): uint32 { return this.changed?.keys.at(slot) ?? slot; }
+    key(slot: uint32): uint32 { return this.changed === null ? slot : this.changed.leftAt(slot); }
     storedAt(slot: uint32): Stored { return this.values.at(slot); }
 
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
@@ -134,8 +130,9 @@ export class Aggregate implements SlotOwner {
     private slot(position: uint32): Stored {
         if (position >= this.count) throw new RangeError("Invalid slot");
         if (this.fill === null) return this.values.at(position);
-        const slot = this.changed?.positions.lookup(position, 0);
-        return slot === undefined || slot === null ? this.fill : this.values.at(slot);
+        if (this.changed === null) return this.fill;
+        const slot = this.changed.lookup(position, 0);
+        return slot === null ? this.fill : this.values.at(slot);
     }
 
     address(position: uint32): Location {
@@ -158,19 +155,17 @@ export class Aggregate implements SlotOwner {
                 this.outstanding -= 1;
                 if (this.outstanding === 0) this.installed = null;
                 else if (retain && !location(value)) {
-                    this.installed ??= new List<uint32>();
+                    if (this.installed === null) this.installed = new Uint32Vector(this.count);
                     this.installed.append(position);
                 }
             }
             this.values.replace(position, value);
             return;
         }
-        this.changed ??= new Overrides();
-        const slot = this.changed.positions.insert(position, 0, this.values.count());
-        if (slot === null) {
-            this.values.append(value);
-            this.changed.keys.append(position);
-        } else this.values.replace(slot, value);
+        if (this.changed === null) this.changed = new PairIndex();
+        const slot = this.changed.insert(position, 0, this.values.count());
+        if (slot === null) this.values.append(value);
+        else this.values.replace(slot, value);
     }
 }
 
