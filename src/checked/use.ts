@@ -252,9 +252,22 @@ export class CheckedUse {
 
     branchOutcome(): BranchOutcome {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Branch") throw new Error("Not a branch");
+        if (action?.kind !== "Branch" && action?.kind !== "Conditional" && action?.kind !== "Coalesce") {
+            throw new Error("Not a branch");
+        }
         return action.outcome;
     }
+
+    #protection() {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Try") throw new Error("Not a protected region");
+        return action;
+    }
+
+    catchReachable(): boolean { return this.#protection().catches; }
+    finallyReachable(): boolean { return this.#protection().finalizes; }
+    resumesPendingExit(): boolean { return this.#protection().resumes; }
+    continuesNormally(): boolean { return this.#protection().continues; }
 
     requirementHead(): NodeRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
