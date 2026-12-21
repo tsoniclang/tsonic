@@ -31,6 +31,10 @@ class TextPieces {
         output.#parts.push(String.fromCodePoint(scalar));
     }
 
+    static removePart(output: mut<TextPieces>): boolean {
+        return output.#parts.pop() !== undefined;
+    }
+
     static finishText(output: TextPieces): string {
         return output.#parts.join("");
     }
@@ -40,4 +44,5 @@ export type { TextPieces };
 export const createText = TextPieces.createText;
 export const appendText = TextPieces.appendText;
 export const appendScalar = TextPieces.appendScalar;
+export const removePart = TextPieces.removePart;
 export const finishText = TextPieces.finishText;

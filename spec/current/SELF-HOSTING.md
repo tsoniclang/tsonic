@@ -246,9 +246,16 @@ text assembly. The predicates test ID_Start and ID_Continue on one scalar.
 Invalid scalars have neither property. The private TextPieces owner starts
 empty. Each exclusive append adds an immutable string or a validated
 scalar without retaining a loan. Failure leaves earlier parts intact.
-Reading the joined text preserves the exact order, including embedded
-NULs, and does not consume the buffer. No operation interprets escapes,
+Each nonempty append contributes one part. Removing the last part
+returns false on an empty buffer. Reading the joined text preserves
+the exact order, including embedded NULs, and does not consume the buffer. No operation interprets escapes,
 reserved words, local paths or module identities.
+
+For logical module paths, `findUnits` and `lastUnits` in the string
+binding locate an exact nonempty sequence. Return a UTF-16 offset or
+absence, including absence when the starting offset is beyond the text.
+Use a forward start for successive directory searches. Keep separators,
+relative paths, traversal rules and suffix selection in `binding/relative`.
 
 The decoder admits at most UInt32 bytes and leaves room for the initial
 line in the unit count. Each scalar advances by its original UTF-8 width

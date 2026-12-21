@@ -27,6 +27,18 @@ export function sliceUnits(text: string, start: uint32, end: uint32): string | n
     return text.slice(start, end);
 }
 
+export function findUnits(text: string, part: string, start: uint32): uint32 | null {
+    if (!isUint32(start) || part === "") return null;
+    const offset = text.indexOf(part, start);
+    return offset < 0 ? null : offset;
+}
+
+export function lastUnits(text: string, part: string): uint32 | null {
+    if (part === "") return null;
+    const offset = text.lastIndexOf(part);
+    return offset < 0 ? null : offset;
+}
+
 export function startsAt(text: string, start: uint32, expected: string): boolean {
     return text.startsWith(expected, start);
 }

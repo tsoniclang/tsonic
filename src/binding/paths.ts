@@ -6,51 +6,9 @@ import type { UnitSource } from "../model/project.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
-import { appendText, createText, finishText } from "../platform/unicode.js";
 import type { AdmittedProject } from "../project/input.js";
 import { lookupModule } from "./modules.js";
-
-function relative(text: string): boolean {
-    return text === "." || text === ".." || text.startsWith("./") || text.startsWith("../");
-}
-
-function validPackagePath(text: string): boolean {
-    return text.length > 0 && !relative(text) && !text.startsWith("/") && !text.includes("\\") && !text.includes("\0");
-}
-
-function directories(parts: mut<List<string>>, text: string, end: uint32): boolean {
-    let start: uint32 = 0;
-    while (start < end) {
-        const separator = text.indexOf("/", start);
-        if (separator < start || separator >= end) throw new Error("Invalid directory range");
-        const part = text.slice(start, separator);
-        if (part === "") return false;
-        if (part === "..") {
-            if (parts.count() === 0) return false;
-            parts.pop();
-        } else if (part !== ".") parts.append(part);
-        start = separator + 1;
-    }
-    return true;
-}
-
-export function sourcePath(importer: string, text: string): string | null {
-    if (!relative(text) || !text.endsWith(".js") || text.includes("\\") || text.includes("\0")) return null;
-    const path = new List<string>();
-    const basename = text.lastIndexOf("/") + 1;
-    if (!directories(path, importer, importer.lastIndexOf("/") + 1)
-        || !directories(path, text, basename)) return null;
-    const name = text.slice(basename, text.length - 3);
-    if (name === "") return null;
-    let output = createText();
-    for (let index: uint32 = 0; index < path.count(); index += 1) {
-        appendText(output, path.at(index));
-        appendText(output, "/");
-    }
-    appendText(output, name);
-    appendText(output, ".ts");
-    return finishText(output);
-}
+import { relative, sourcePath, validPackagePath } from "./relative.js";
 
 function packageExists(input: AdmittedProject, key: string): boolean {
     let first: uint32 = 0;

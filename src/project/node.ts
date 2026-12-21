@@ -64,7 +64,10 @@ export function stringBinding(packageInstance: string): SourceInput {
         [read, read, read], "MayFail");
     library.operation("export declare function startsAt(text: string, start: uint32, expected: string): boolean;",
         [read, read, read], "Never");
-    return library.input(packageInstance, "platform/strings.ts", "platform-strings-1");
+    library.operation("export declare function findUnits(text: string, part: string, start: uint32): uint32 | null;",
+        [read, read, read], "Never");
+    library.operation("export declare function lastUnits(text: string, part: string): uint32 | null;", [read, read], "Never");
+    return library.input(packageInstance, "platform/strings.ts", "platform-strings-2");
 }
 
 export function nameBinding(packageInstance: string): SourceInput {
@@ -89,7 +92,8 @@ export function unicodeBinding(packageInstance: string): SourceInput {
     library.operation("export declare function appendText(output: mut<TextPieces>, part: string): void;", [write, read], "MayFail");
     library.operation("export declare function appendScalar(output: mut<TextPieces>, scalar: uint32): void;", [write, read], "MayFail");
     library.operation("export declare function finishText(output: TextPieces): string;", [read], "MayFail");
-    return library.input(packageInstance, "platform/unicode.ts", "platform-unicode-1");
+    library.operation("export declare function removePart(output: mut<TextPieces>): boolean;", [write], "Never");
+    return library.input(packageInstance, "platform/unicode.ts", "platform-unicode-2");
 }
 
 export class FileInput {

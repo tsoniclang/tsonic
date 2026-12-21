@@ -82,7 +82,12 @@ Never use the display path as identity, even when every file has the same path.
   Charge one work unit per path before resolution. Resolve its decoded text
   in the importing module, not at the process working directory. A relative
   path requires a final `.js`; match its normalized logical `.ts` source
-  within that instance only. A destination enters the queue once. After
+  within that instance only. The relative-path owner appends each retained
+  directory and its slash in one part, first from the importing path and
+  then from the requested path. Skip a dot. A parent removes one part and
+  fails at the root. Reject empty directory components and a missing
+  basename. All offsets are UTF-16 positions in the original strings.
+  A destination enters the queue once. After
   discovery translate edges into reached positions, preserving occurrence
   order. No shared map keyed only by specifier.
 - Index intact declarations before linking. Partition the graph iteratively
