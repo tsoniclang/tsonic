@@ -51,6 +51,13 @@ completion before evaluating the update. Only live completion of this
 position goes back to the header. A nonreturning initializer, discriminator
 or update ends that path at its actual source role.
 
+Undo each change before handing it to a saved arm. Consume arm
+projections before installing the joined value. A conditional exit
+needs a case comparison against the old view. Record a dependency
+on reachability only if it protects that view. Do not keep a dependency
+for the discarded comparison. Give each arriving path one ordinal and
+each changed slot one contribution per path.
+
 Merge changed cells only. An untouched incoming path contributes the
 previous state, not an empty cell. The initial header always participates:
 a back edge may widen the stored cases or change definite initialization
@@ -59,6 +66,11 @@ bindings introduced inside the body. Track both a binding and its
 actual storage type: a fresh inferred local in a repeated region can
 have a wider domain than an initial observation of its initializer.
 Never grant whole-slot access from a stale inferred type.
+
+The flow owns its pending choices. Record the reads once at the call
+and keep the graph private through invalidation and cycle reporting.
+Carry a single stable, retry or cyclic result from feedback through
+closing or restarting the round.
 
 The flow stack owns the current header marks and the sparse reads
 visible to nested loops. The scheduler's active round owns the two

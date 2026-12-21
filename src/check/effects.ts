@@ -77,8 +77,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     reports: mut<Reports>): "Known" | "PendingWrite" | "PendingExit" | null {
     const types = headers.types();
     if (family === null) throw new Error("Missing overload family");
-    const dependencies = writes.choices();
-    if (!writes.hasIteration() || dependencies === null) throw new Error("Unbound selection dependencies");
+    if (!writes.hasIteration()) throw new Error("Unbound selection dependencies");
     const site = syntax.span(node);
     let inputs = createList<View>();
     let effects = createList<Effects>();
@@ -94,7 +93,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     if (family.kind === "Methods" && action.kind === "MethodCall") {
         const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
         if (receiver !== null) {
-            const effect = new Effects(receiver);
+            let effect = new Effects(receiver);
             if (!reports.admitWork("flow", candidates.count(), site)) return null;
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
                 if (types.kind(types.resultType(candidates.signature(index))) === "Never") continue;
@@ -110,7 +109,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         const argument = syntax.ungroup(syntax.argument(node, slot));
         const place = writes.locate(syntax, owner, builder.action(argument));
         if (place === null) continue;
-        const effect = new Effects(place);
+        let effect = new Effects(place);
         const domain = types.parameterType(candidates.signature(0), slot);
         let distinct = false;
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
@@ -129,7 +128,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         if (effect.possible !== "Read") appendRow(effects, effect);
     }
     if ((!varies && !stops) || rowCount(inputs) === 0) return "Known";
-    const source = dependencies.defer(node, site, inputs);
+    const source = writes.deferChoice(node, site, inputs);
     for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
         const effect = rowAt(effects, index);
         if (effect.common !== "Read" && !writes.invalidate(effect.place, effect.common === "Whole", site, reports, null)) return null;

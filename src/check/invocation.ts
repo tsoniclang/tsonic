@@ -222,7 +222,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             const outcome = editLast(scan.loops).finish(syntax, bindings, headers, id, scan.control, builder, locals, cursor, reports);
             if (outcome === null) return false;
             scan.exits = rowAt(scan.loops, rowCount(scan.loops) - 1).previous;
-            if (outcome !== "Repeat" && !popRow(scan.loops).valid) scan.reject();
+            if (!outcome.repeat() && !popRow(scan.loops).valid) scan.reject();
             continue;
         }
         if (point.same(enterBlock)) {

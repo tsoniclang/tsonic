@@ -1,9 +1,27 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+
+class Feedback implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Invalid iteration feedback");
+        this.code = code;
+    }
+
+    stable(): boolean { return this.code === 0; }
+    repeat(): boolean { return this.code === 1; }
+    cycle(): boolean { return this.code === 2; }
+}
+
+export type { Feedback };
+export const stableRound = new Feedback(0);
+export const repeatRound = new Feedback(1);
+const choiceCycle = new Feedback(2);
 
 export class InputId implements ImplicitlyCopyable {
     readonly slot: uint32;
@@ -49,7 +67,7 @@ class Pending {
     test: Span | null;
     entered: boolean;
 
-    constructor(node: NodeId, site: Span, reads: List<View>) {
+    constructor(node: NodeId, site: Span, reads: owned<List<View>>) {
         this.cause = null;
         this.test = null;
         this.entered = false;
@@ -101,7 +119,7 @@ export class Dependencies {
 
     open(node: NodeId): boolean { return this.settled.lookup(node.index(), 0) === null; }
 
-    defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: List<View>): InputId {
+    defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: owned<List<View>>): InputId {
         const ordinal = rowCount(this.waiting);
         appendRow(this.waiting, new Pending(node, site, reads));
         return this.append(new Inputs(ordinal, null, null));
@@ -131,8 +149,8 @@ export class Dependencies {
         return true;
     }
 
-    solve(this: mut<Dependencies>, reports: mut<Reports>): "Ready" | "Repeat" | "Cycle" | null {
-        if (rowCount(this.waiting) === 0) return "Ready";
+    solve(this: mut<Dependencies>, reports: mut<Reports>): Feedback | null {
+        if (rowCount(this.waiting) === 0) return stableRound;
         let released = false;
         for (let index: uint32 = 0; index < rowCount(this.waiting); index += 1) {
             if (!this.resolve(index, reports)) return null;
@@ -141,7 +159,7 @@ export class Dependencies {
             this.settled.insert(choice.node.index(), 0, 0);
             released = true;
         }
-        return released ? "Repeat" : "Cycle";
+        return released ? repeatRound : choiceCycle;
     }
 
     diagnose(this: mut<Dependencies>, reports: mut<Reports>): boolean {
