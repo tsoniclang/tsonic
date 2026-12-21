@@ -4,7 +4,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -45,7 +45,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     if (composed !== null) {
         if (positive) return composed;
         let reversed: Refinements | null = null;
-        const facts = composed.refinement;
+        const facts: borrow<Refinements | null> = composed.refinement;
         for (let i: uint32 = 0; facts !== null && i < facts.count(); i += 1) {
             const fact = facts.at(i);
             if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
@@ -69,10 +69,9 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     const right = builder.action(second);
     const testLeft = left !== null && left.kind === "Absence";
     if (!testLeft && (right === null || right.kind !== "Absence")) return null;
+    if (left === null || right === null) throw new Error("Missing tested operand");
     const subject = testLeft ? second : first;
-    const read = testLeft ? right : left;
-    if (read === null) throw new Error("Missing tested operand");
-    const cases = partitionAbsence(types, read.type, reports, syntax.span(node));
+    const cases = partitionAbsence(types, testLeft ? right.type : left.type, reports, syntax.span(node));
     if (cases === null) return null;
     return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
 }
@@ -160,7 +159,7 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
     const indirect = runs && allows(right, !and);
     let combined: Refinements | null = null;
     for (let group: uint32 = 0; group < 2; group += 1) {
-        const facts = group === 0 ? additions : rightFacts;
+        const facts: borrow<Refinements | null> = group === 0 ? additions : rightFacts;
         if (facts === null) continue;
         for (let i: uint32 = 0; i < facts.count(); i += 1) {
             const fact = facts.at(i);
@@ -242,11 +241,11 @@ export class ExpressionChoice {
         if (!this.order.logical()) throw new Error("Expected a logical choice");
         const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
         if (reports.stopped()) return null;
-        const facts = right === null ? null : right.refinement;
-        const additions = evaluatedLeft(this.test, facts, locals.writes, this.site, reports);
+        const additions = evaluatedLeft(this.test, right === null ? null : right.refinement, locals.writes, this.site, reports);
         if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return null;
-        return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions, facts,
-            right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
+        return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions,
+            right === null ? null : right.refinement, right === null ? "Either" : right.outcome,
+            this.first, this.second, this.site, reports);
     }
 
     finish(this: mut<ExpressionChoice>, locals: mut<LocalFlow>, headers: mut<Headers>, reports: mut<Reports>): boolean {

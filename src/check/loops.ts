@@ -87,15 +87,17 @@ export class Repetition {
         if (result === null) this.valid = false;
         if (result === "NoReturn" && reached) builder.editScopes().record(this.exits, new Completion("NoReturn", node, null));
         const action = builder.action(node);
-        const branch = action !== null && action.kind === "Branch" ? action : null;
-        control.open(syntax, this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
+        const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
+        control.open(syntax, this.initialStop !== null, outcome, locals.pendingTruth());
         if (control.skips()) {
             const mark = locals.writes.mark();
-            if (!applyEdge(locals.writes, headers.types(), branch === null ? null : branch.refinement, false, site, reports)
-                || !locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
+            if (action !== null && action.kind === "Branch"
+                && !applyEdge(locals.writes, headers.types(), action.refinement, false, site, reports)) return false;
+            if (!locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
                 || !locals.writes.rewind(mark, site, reports)) return false;
         }
-        return applyEdge(locals.writes, headers.types(), branch === null ? null : branch.refinement, true, site, reports);
+        return action === null || action.kind !== "Branch"
+            || applyEdge(locals.writes, headers.types(), action.refinement, true, site, reports);
     }
 
     transfer(this: mut<Repetition>, syntax: Syntax, headers: mut<Headers>, locals: mut<LocalFlow>, jump: Completion,
