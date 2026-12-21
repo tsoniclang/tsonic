@@ -1,3 +1,4 @@
+import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -141,9 +142,37 @@ function outerContext(headers: Headers, builder: mut<BodyBuilder>, method: Metho
 
 type Trial = Choice<Candidate, Finding>;
 
+function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+    site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
+    const input = builder.inputSource(site);
+    if (input === null) return headers.typeAt(site);
+    if (input.kind === "Parameter") return null;
+    const types = headers.types();
+    if (input.kind === "Constant") {
+        if (headers.resolved(input.owner) && headers.declaredType(input.owner).index() !== domain.index()) return null;
+        const action = builder.action(syntax.definition(input.owner.index()));
+        if (action === null) {
+            builder.preparation.need(syntax, input.owner, site, reports);
+            return "Unavailable";
+        }
+        if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
+        const value = action.value;
+        return value === true || value === false || (value !== "Absence" && value.kind === "Number")
+            ? types.constant(value) : null;
+    }
+    const local = input.declaration;
+    if (syntax.kind(local) !== "Const" || builder.action(local)?.type.index() !== domain.index()) return null;
+    const root = syntax.child(local, syntax.childCount(local) - 1);
+    const action = builder.action(syntax.ungroup(root));
+    if (action?.kind === "StaticRead") return action.variable;
+    const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
+    if (fact === null || fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
+    return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
+}
+
 export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
-    literals: PendingOperands | null, reports: mut<Reports>): Trial | null {
+    literals: PendingOperands | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Trial | null {
     const types = headers.types();
     const definition = syntax.definition(declaration.index());
     const list = syntax.typeParameters(definition);
@@ -164,9 +193,17 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             const node = syntax.child(supplied, slot);
             const domain = types.binderDomain(declaration, slot);
             const literal = syntax.staticLiteral(node);
-            const actual = literal ? domain === null ? null : staticLiteral(syntax, types, node, domain, reports) : headers.typeAt(node);
-            if (reports.stopped()) return null;
-            if (actual === null && !literal) return null;
+            const named = builder.inputSource(node) !== null;
+            let actual: TypeId | null;
+            if (literal) actual = domain === null ? null : staticLiteral(syntax, types, node, domain, reports);
+            else if (named && domain !== null) {
+                if (locals === null) throw new Error("Missing explicit argument scope");
+                const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
+                if (input === "Unavailable") return null;
+                actual = input;
+            } else actual = headers.typeAt(node);
+            if (reports.stopped() || builder.preparation.pending()) return null;
+            if (actual === null && !literal && !named) return null;
             if (actual === null || types.staticDomain(actual)?.index() !== domain?.index()) {
                 return Choice.right(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }

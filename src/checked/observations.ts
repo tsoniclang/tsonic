@@ -455,6 +455,10 @@ export class CheckedUse {
     }
 
     local(): NodeRef {
+        if (this.#role === "StaticArgument") {
+            const source = this.#data.bindings.inputSource(this.#node);
+            if (source?.kind === "Local") return this.#data.refs.issue("node", source.declaration.index());
+        }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "LocalName" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
             && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
@@ -543,6 +547,10 @@ export class CheckedUse {
     }
 
     declaration(): DeclarationRef {
+        if (this.#role === "StaticArgument") {
+            const source = this.#data.bindings.inputSource(this.#node);
+            if (source?.kind === "Constant") return this.#data.refs.issue("declaration", source.owner.index());
+        }
         const decision = this.#data.bodies.actionAt(this.#node);
         if (decision?.kind === "ConstantRead" || decision?.kind === "OperatorCall" || decision?.kind === "OperatorUpdate") {
             return this.#data.refs.issue("declaration", decision.declaration.index());

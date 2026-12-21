@@ -193,7 +193,12 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return new StaticRead(domain, variable);
     }
     if (target.kind === "Constant") {
-        if (!headers.resolved(target.owner)) return null;
+        if (!headers.resolved(target.owner)) {
+            if (syntax.localType(bindings.definition(target.owner)) === null && builder.preparation.current()?.kind !== "Initializer") {
+                builder.preparation.needType(syntax, target.owner, node, reports);
+            }
+            return null;
+        }
         const origin = bindings.nameNode(target.owner);
         const type = headers.declaredType(target.owner);
         if (visit.destination() !== null) {
@@ -428,7 +433,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
                 && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives = new Alternatives();
             return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
-                visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, reports);
+                visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
         case "ForUpdate":
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));

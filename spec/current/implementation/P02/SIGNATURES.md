@@ -271,6 +271,21 @@ an ordinary type position reports KIND03, relating the binder when known.
 Do not infer a value from a runtime operand or a return type. A structural
 match of an input such as `Dim<N>` against `Dim<4>` can bind N directly.
 
+For explicit calls, bind a simple name in both namespaces before overload
+selection. Keep the actual local, parameter or module constant at the
+site. A type slot uses the type binding; a static slot uses the value
+binding. A runtime parameter or mutable local hides an outer constant
+but cannot supply the value. A static parameter forwards its own variable.
+For immutable locals query the initializer with the ordinary static
+knowledge rules, not the mandatory evaluator for arbitrary calls.
+For module constants demand the defining declaration's typed value.
+Do not issue a type-bound diagnostic for a discarded type alternative.
+
+Only the selected application commits the argument use. Retain the
+source declaration or local separately from the normalized typed value:
+`width<size>()` can identify the declaration of size and still share
+the same entry as `width<4>()`. The argument is not a runtime operand.
+
 ## Open function headers
 
 Parse the same binder group on a function, between its name and the first

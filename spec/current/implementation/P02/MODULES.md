@@ -190,6 +190,16 @@ runtime faults outside mandatory evaluation. For an ordinary operation
 requiring a statically known scalar, require the entire expression to
 qualify; a module constant is known by its already computed result.
 
+A static argument in an initializer can require another constant's value
+before that declaration has been checked. Suspend at the use, abandon
+provisional body selections, diagnostics, requests and inferred obligations,
+but keep the work spent. Prepare the dependency on the same explicit stack:
+type its initializer if necessary, then evaluate its value. Resume the
+caller only after the dependency settles. Do not revisit its already
+scanned type dependencies. Only source dependencies belong in the cycle
+trail: preparing an initializer to answer its own value request is not a
+second read. A cycle through a required value is not pure type inference.
+
 | Cause | Primary and ordered related locations |
 | --- | --- |
 | CONST01 | Inference request; unresolved type dependency reads through the closing edge |

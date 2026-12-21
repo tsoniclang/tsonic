@@ -20,6 +20,19 @@ export class Demand {
     }
 }
 
+export class Initializer {
+    readonly kind: "Initializer" = "Initializer";
+    readonly declaration: DeclarationId;
+    readonly source: NodeId;
+    next: uint32;
+
+    constructor(syntax: Syntax, declaration: DeclarationId, source: NodeId) {
+        this.declaration = declaration;
+        this.source = source;
+        this.next = syntax.constantValue(syntax.definition(declaration.index())).index();
+    }
+}
+
 export class Expansion {
     readonly kind: "Expansion" = "Expansion";
     readonly instance: Instance;
@@ -49,29 +62,36 @@ export class Application {
     }
 }
 
+const entered = 0;
+const settled = 1;
+const followedBy = 2;
+const answered = 3;
+const typing = 4;
+const typed = 5;
+
 export class Preparation {
-    private readonly stack = new List<Demand | Expansion>();
+    private readonly stack = new List<Demand | Initializer | Expansion>();
     private readonly states = new PairIndex();
-    private waiting: Demand | null = null;
+    private waiting: Demand | Initializer | null = null;
     private application: Application | null = null;
 
     settled(declaration: DeclarationId): boolean {
-        return this.states.lookup(declaration.index(), 1) !== null;
+        return this.states.lookup(declaration.index(), settled) !== null;
     }
 
     follow(this: mut<Preparation>, declaration: DeclarationId): void {
         const root = this.current();
-        if (root?.kind === "Demand") this.states.insert(declaration.index(), 2, root.declaration.index());
+        if (root?.kind === "Demand") this.states.insert(declaration.index(), followedBy, root.declaration.index());
     }
 
     answered(this: mut<Preparation>, declaration: DeclarationId): void {
-        this.states.insert(declaration.index(), 3, 0);
+        this.states.insert(declaration.index(), answered, 0);
     }
 
     private origin(target: DeclarationId): uint32 | null {
         const id = target.index();
-        const root = this.states.lookup(id, 3) === null ? this.states.lookup(id, 2) ?? id : id;
-        return this.states.lookup(root, 1) === null ? this.states.lookup(root, 0) : null;
+        const root = this.states.lookup(id, answered) === null ? this.states.lookup(id, followedBy) ?? id : id;
+        return this.states.lookup(root, settled) === null ? this.states.lookup(root, entered) : null;
     }
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
@@ -91,43 +111,66 @@ export class Preparation {
 
     expand(this: mut<Preparation>, expansion: Expansion): void { this.stack.append(expansion); }
 
-    current(): Demand | Expansion | null {
+    current(): Demand | Initializer | Expansion | null {
         return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1);
     }
 
-    begin(this: mut<Preparation>, request: Demand): void {
-        if (this.states.insert(request.declaration.index(), 0, this.stack.count()) !== null) {
+    begin(this: mut<Preparation>, request: Demand | Initializer): void {
+        if (this.states.insert(request.declaration.index(), request.kind === "Demand" ? entered : typing, this.stack.count()) !== null) {
             throw new Error("Duplicate declaration request");
         }
         this.stack.append(request);
     }
 
+    typed(declaration: DeclarationId): boolean {
+        return this.states.lookup(declaration.index(), typed) !== null;
+    }
+
+    needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId, reports: mut<Reports>): void {
+        if (this.pending() || this.typed(target)) return;
+        const first = this.states.lookup(target.index(), typing);
+        if (first === null) this.waiting = new Initializer(syntax, target, site);
+        else this.cycle(syntax, first, site, true, reports);
+    }
+
     need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId, reports: mut<Reports>): void {
         if (this.waiting !== null || this.settled(target)) return;
-        const first = this.origin(target);
+        const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.index(), typing));
         if (first === null) {
             this.waiting = new Demand(target, site);
             return;
         }
-        const root = syntax.span(this.stack.at(first).source);
+        this.cycle(syntax, first, site, false, reports);
+    }
+
+    private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>): void {
+        const head = this.stack.at(first);
+        let typeCycle = typeEdge && head.kind === "Initializer";
+        const root = syntax.span(head.kind === "Initializer"
+            ? syntax.definitionName(syntax.definition(head.declaration.index())) : head.source);
         if (!reports.admitWork("constant", this.stack.count() - first, root)) return;
         const trail = new List<Span>();
-        let edge = syntax.span(site);
-        if (first + 1 < this.stack.count()) {
-            edge = syntax.span(this.stack.at(first + 1).source);
-            for (let index: uint32 = first + 2; index < this.stack.count(); index += 1) {
-                trail.append(syntax.span(this.stack.at(index).source));
-            }
-            trail.append(syntax.span(site));
+        let edge: Span | null = null;
+        for (let index: uint32 = first + 1; index < this.stack.count(); index += 1) {
+            const step = this.stack.at(index);
+            const caller = this.stack.at(index - 1);
+            if (step.kind === "Initializer" && caller.kind === "Demand"
+                && step.declaration.index() === caller.declaration.index()) continue;
+            if (step.kind !== "Initializer") typeCycle = false;
+            if (edge === null) edge = syntax.span(step.source);
+            else trail.append(syntax.span(step.source));
         }
-        reports.report(Finding.constant("CONST02", root, edge, trail));
+        if (edge === null) edge = syntax.span(site);
+        else trail.append(syntax.span(site));
+        reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail));
     }
 
     advance(this: mut<Preparation>): void {
         if (this.application !== null) return;
         if (this.waiting === null) {
             const finished = this.stack.pop();
-            if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), 1, 0);
+            if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), settled, 0);
+            else if (finished.kind === "Initializer") this.states.insert(finished.declaration.index(), typed, 0);
             else finished.instance.finish(finished.valid);
         } else {
             this.begin(this.waiting);

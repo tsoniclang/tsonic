@@ -1,3 +1,4 @@
+import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
 import { List } from "../platform/list.js";
 import type { MethodSelection } from "./operations.js";
@@ -116,7 +117,7 @@ export function candidateType(headers: Headers, family: Candidates, slot: uint32
 }
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
-    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, reports: mut<Reports>): Candidate | null {
+    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);
@@ -135,7 +136,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             candidate = new Candidate(slot, template, null);
         } else {
             const method = family.kind === "Methods" ? family.method(slot) : null;
-            const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, reports);
+            const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, locals, reports);
             if (trial === null) return null;
             if (!trial.isLeft()) {
                 inference ??= trial.right();

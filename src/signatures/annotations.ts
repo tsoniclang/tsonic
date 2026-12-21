@@ -182,6 +182,10 @@ export class SignatureFormation {
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
+        const hasValue = directInput && !application && bindings.inputSource(node) !== null;
+        if (hasValue && target.kind !== "Scalar" && (target.kind !== "Source" || syntax.kind(target.site) === "Interface")) {
+            return null;
+        }
         if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
             reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
             return null;
@@ -218,7 +222,7 @@ export class SignatureFormation {
             if (this.kinds.unrestricted(target.owner) && types.kind(template) !== "Void") {
                 return types.constructorType(target.owner, required, template);
             }
-            reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
+            if (!hasValue) reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
             return null;
         }
         if (required !== supplied) {

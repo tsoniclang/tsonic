@@ -18,7 +18,7 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
 type JumpKind = "Break" | "Continue";
-type Evaluation = "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";

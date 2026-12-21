@@ -24,8 +24,18 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const last = syntax.subtreeEnd(site);
             for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
                 const root = syntax.child(site, slot);
+                const source = bindings.inputSource(root);
+                const argument = bodies.actionAt(root);
+                if (source !== null && argument?.kind === "StaticArgument") {
+                    const origin = source.kind === "Constant" ? bindings.definition(source.owner)
+                        : source.kind === "Local" && syntax.kind(source.declaration) === "Const" ? source.declaration : null;
+                    const domain = headers.types().staticDomain(argument.type);
+                    if (origin === null || domain === null || domain.index() !== bodies.actionAt(origin)?.type.index()) {
+                        throw new Error("Wrong static input");
+                    }
+                    continue;
+                }
                 if (syntax.staticLiteral(root)) {
-                    const argument = bodies.actionAt(root);
                     if (argument?.kind !== "StaticArgument" || headers.types().kind(argument.type) !== "StaticValue"
                         || (syntax.kind(root) === "NegativeArgument" && bodies.useAt(syntax.child(root, 0), context) !== "Magnitude")) {
                         throw new Error("Missing static argument");
@@ -34,6 +44,9 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
                 const type = headers.typeAt(root);
                 if (type === null) throw new Error("Missing call annotation");
+                if (source !== null && (argument?.kind !== "TypeName" || argument.type.index() !== type.index())) {
+                    throw new Error("Wrong explicit type input");
+                }
                 checkAnnotation(bindings, headers, bodies, root, syntax.subtreeEnd(root), context, null, type);
             }
             index = last - 1;
@@ -245,7 +258,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
                         const node = syntax.child(list, slot);
                         const actual = operation.target.actuals?.at(slot);
-                        const term = syntax.staticLiteral(node) ? bodies.actionAt(node)?.type : headers.typeAt(node);
+                        const term = bodies.actionAt(node)?.type ?? headers.typeAt(node);
                         if (actual === undefined || term?.index() !== actual.index()) throw new Error("Crossed explicit argument");
                     }
                 }

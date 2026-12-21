@@ -36,9 +36,11 @@ A static generic parameter fixes a typed integer or boolean, not a runtime
 operand. For example, `function scale<N extends comptime<uint32>>(x:int32):int32
 {return x << N;}` shares one checked instance for `scale<3>(x)` and
 `scale<0x3>(y)`. The arguments `x` and `y` are still evaluated at their
-respective calls. Literal arguments, forwarding an outer static parameter
-and inferring it from a nominal input are supported. Named constant
-arguments and fixed arrays are separate steps.
+respective calls. A direct call can use a literal, an outer static
+parameter or a named constant, including an imported one. With
+`const bits:uint32=3;`, `scale<bits>(x)` selects that same instance.
+A nominal input can also supply a static parameter by inference. Named
+values in type declarations and fixed arrays are separate steps.
 
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,

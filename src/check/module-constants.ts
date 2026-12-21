@@ -3,10 +3,9 @@ import { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
-import type { Span } from "../model/span.js";
+import type { Initializer } from "./preparation.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { accepts } from "../types/relations.js";
@@ -16,28 +15,6 @@ import { checkStatement } from "./expressions.js";
 import { Initialization } from "./initialization.js";
 import { LocalFlow } from "./locals.js";
 import { ModuleConstant } from "./operations.js";
-
-class Demand {
-    readonly owner: DeclarationId;
-    readonly end: uint32;
-    next: uint32;
-
-    constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId) {
-        this.owner = owner;
-        this.end = bindings.extent(owner);
-        this.next = syntax.constantValue(bindings.definition(owner)).index();
-    }
-}
-
-function cycle(syntax: Syntax, bindings: Bindings, stack: List<Demand>, reports: mut<Reports>): void {
-    const request = syntax.span(bindings.nameNode(stack.at(0).owner));
-    if (!reports.admitWork("constant", stack.count(), request)) return;
-    const trail = new List<Span>();
-    for (let position: uint32 = 1; position < stack.count(); position += 1) {
-        trail.append(syntax.span(new NodeId(stack.at(position).next - 1)));
-    }
-    reports.report(Finding.constant("CONST01", request, syntax.span(new NodeId(stack.at(0).next - 1)), trail));
-}
 
 function initializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, requests: mut<List<NodeId>>, reports: mut<Reports>): boolean {
@@ -65,55 +42,46 @@ function initializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     return false;
 }
 
-function checkTypes(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    constants: List<DeclarationId>, facts: mut<ScalarFacts>, counts: mut<List<NodeId>>, requests: mut<List<NodeId>>, reports: mut<Reports>): boolean {
-    const stack = new List<Demand>();
-    const seen = new PairIndex();
-    for (let position: uint32 = 0; position < constants.count(); position += 1) {
-        const owner = constants.at(position);
-        if (seen.insert(owner.index(), 0, 0) !== null) continue;
-        stack.append(new Demand(syntax, bindings, owner));
-        while (stack.count() !== 0) {
-            const frame = stack.at(stack.count() - 1);
-            if (frame.next === frame.end) {
-                if (!initializer(syntax, bindings, headers, builder, frame.owner, requests, reports)) {
-                    if (reports.stopped()) return false;
-                    facts.unavailable(syntax.constantValue(bindings.definition(frame.owner)));
-                }
-                seen.insert(frame.owner.index(), 1, 0);
-                stack.pop();
-                continue;
-            }
-            const site = new NodeId(frame.next);
-            if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
-            frame.next += 1;
-            const form = syntax.kind(site);
-            if (form !== "ValueName") {
-                if (form === "ShiftLeft" || form === "ShiftRight") counts.append(site);
-                continue;
-            }
-            const target = bindings.expressionValue(syntax, frame.owner, site);
-            if (target === "Absence" || target?.kind !== "Constant" || headers.resolved(target.owner)) continue;
-            if (syntax.localType(bindings.definition(target.owner)) !== null || seen.lookup(target.owner.index(), 1) !== null) continue;
-            if (seen.insert(target.owner.index(), 0, 0) !== null) {
-                cycle(syntax, bindings, stack, reports);
-                if (reports.stopped()) return false;
-                continue;
-            }
-            stack.append(new Demand(syntax, bindings, target.owner));
-        }
-    }
-    return true;
-}
-
 export class ModuleValues {
     readonly requests = new List<NodeId>();
     private counts = new List<NodeId>();
     private facts = new ScalarFacts("Initializers");
 
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-        constants: List<DeclarationId>, reports: mut<Reports>): boolean {
-        return checkTypes(syntax, bindings, headers, builder, constants, this.facts, this.counts, this.requests, reports);
+        frame: mut<Initializer>, reports: mut<Reports>): boolean {
+        const owner = frame.declaration;
+        const end = bindings.extent(owner);
+        const preparation = builder.preparation;
+        while (frame.next < end) {
+            const site = new NodeId(frame.next);
+            if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
+            frame.next += 1;
+            const form = syntax.kind(site);
+            if (form !== "ValueName") {
+                if (form === "ShiftLeft" || form === "ShiftRight") this.counts.append(site);
+                continue;
+            }
+            const target = bindings.expressionValue(syntax, owner, site);
+            if (target === "Absence" || target?.kind !== "Constant" || headers.resolved(target.owner)) continue;
+            if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
+            preparation.needType(syntax, target.owner, site, reports);
+            if (reports.stopped() || preparation.pending()) return !reports.stopped();
+        }
+        const mark = builder.mark();
+        const requirements = headers.requirements().mark();
+        const findings = reports.bodyCheckpoint();
+        const count = this.requests.count();
+        if (initializer(syntax, bindings, headers, builder, owner, this.requests, reports)) return true;
+        if (reports.stopped()) return false;
+        const root = syntax.constantValue(bindings.definition(owner));
+        if (preparation.pending()) {
+            if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
+            builder.rewind(mark, root.index(), end);
+            headers.requirements().rewind(requirements);
+            reports.abandonBody(findings);
+            while (this.requests.count() > count) this.requests.pop();
+        } else this.facts.unavailable(root);
+        return true;
     }
 
     evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,

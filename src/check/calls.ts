@@ -1,3 +1,4 @@
+import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -228,7 +229,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
-    alternatives: mut<Alternatives> | null, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
+    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
@@ -266,7 +267,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         return new OverflowAction("CheckOverflow", named, type);
     }
     if (named.kind === "Family" || named.kind === "Methods") {
-        const winner = select(syntax, call, builder, headers, named, literals, alternatives, reports);
+        const winner = select(syntax, call, builder, headers, named, literals, alternatives, locals, reports);
         if (winner === null) return null;
         const declaration = named.at(winner.position);
         const signature = winner.signature;
@@ -275,7 +276,10 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         if (supplied !== null && winner.actuals !== null) {
             for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {
                 const term = syntax.child(supplied, slot);
-                if (syntax.staticLiteral(term)) builder.decide(term, new EvaluationAction("StaticArgument", winner.actuals.at(slot)));
+                if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) {
+                    const role = headers.types().binderDomain(declaration, slot) === null ? "TypeName" : "StaticArgument";
+                    builder.decide(term, new EvaluationAction(role, winner.actuals.at(slot)));
+                }
             }
         }
         if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);

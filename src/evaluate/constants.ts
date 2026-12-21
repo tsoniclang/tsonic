@@ -440,6 +440,10 @@ export class ScalarFacts {
                 }
             }
             if (child !== null) {
+                if (frame.action.kind === "ConstantRead" && frame.executeNext() && !builder.preparation.typed(frame.action.declaration)) {
+                    builder.preparation.needType(syntax, frame.action.declaration, frame.node, reports);
+                    return this.suspend(builder, stack, frame.active, reports);
+                }
                 const input = at(syntax, child, frame.request());
                 if (!reports.admitOperation(input)) return null;
                 const enabled = frame.executeNext();

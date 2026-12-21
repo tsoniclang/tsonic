@@ -1,6 +1,6 @@
 import { ScalarFacts } from "../evaluate/constants.js";
 import { checkCount } from "./arithmetic.js";
-import { Demand, type Expansion } from "./preparation.js";
+import { Demand, type Expansion, Initializer } from "./preparation.js";
 import { ModuleValues } from "./module-constants.js";
 import type { DeclarationId } from "../model/ids.js";
 import { applicationInstance, expand, linkRoots } from "./specialize.js";
@@ -52,7 +52,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
     }
     const values = new ModuleValues();
-    if (!values.prepare(syntax, bindings, headers, builder, constants, reports)) return null;
+    let initializer: uint32 = 0;
     const preparation = builder.preparation;
     let constant: uint32 = 0;
     let request: uint32 = 0;
@@ -71,11 +71,18 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (current !== null) {
             if (current.kind === "Expansion") {
                 if (!completeExpansion(syntax, headers, builder, current, reports)) return null;
+            } else if (current.kind === "Initializer") {
+                if (!values.prepare(syntax, bindings, headers, builder, current, reports)) return null;
             } else if (syntax.kind(bindings.definition(current.declaration)) === "ModuleConstant") {
-                values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
+                if (!preparation.typed(current.declaration)) preparation.needType(syntax, current.declaration, current.source, reports);
+                else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
             } else if (!prepareBody(syntax, bindings, headers, builder, current.declaration, reports)) return null;
             if (reports.stopped()) return null;
             preparation.advance();
+        } else if (initializer < constants.count()) {
+            const id = constants.at(initializer);
+            initializer += 1;
+            if (!preparation.typed(id)) preparation.begin(new Initializer(syntax, id, bindings.nameNode(id)));
         } else if (constant < constants.count()) {
             const id = constants.at(constant);
             constant += 1;

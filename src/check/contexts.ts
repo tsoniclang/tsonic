@@ -1,4 +1,4 @@
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
@@ -289,6 +289,8 @@ export class BodyBuilder {
         this.sites = new Sites(nodes);
     }
 
+    inputSource(site: NodeId): InputSource | null { return this.bindings.inputSource(site); }
+
     outsideDeclarations(this: mut<BodyBuilder>, limit: uint32): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         while (this.declarations.count() < limit) {
@@ -453,7 +455,7 @@ export class BodyBuilder {
                 position = syntax.subtreeEnd(node);
                 for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
                     const argument = syntax.child(node, index);
-                    if (syntax.staticLiteral(argument)) {
+                    if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
                         this.associate(argument, null, declaration, null);
                         if (syntax.kind(argument) === "NegativeArgument") {
                             this.associate(syntax.child(argument, 0), "Magnitude", declaration, null);
