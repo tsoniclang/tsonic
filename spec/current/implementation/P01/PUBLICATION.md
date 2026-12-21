@@ -78,12 +78,18 @@ storage to a closed program; an outcome may be read repeatedly.
 
 ## 2. Publication is a transfer, not another checker
 
-`checked/finalize.finish` receives `Syntax` with its selected source
-unit, `Bindings`, `Headers` and `Bodies` as owned completed values, plus the
-selected application `DeclarationId` or absence for a library. Discovery
-owns the sole ordered root vector. Publication takes the library roots
-from that closure and checks every position. No second input aliases
-this owner. No sink, filesystem or resolution callback.
+Discovery produces a source closure and a separate ordered root
+vector. Binding consumes the closure. Once linking finishes, `Bindings`
+owns the syntax tree and its source units. The temporary dependency
+edges can be released. Headers read that tree during formation and
+subsequent queries without retaining it.
+
+`checked/finalize.finish` takes ownership of the completed `Bindings`,
+`Headers`, `Bodies` and the sole ordered root vector, plus the selected
+application `DeclarationId` or absence for a library. Publication checks
+every library root position or resolves the application entry before
+transferring the tables to the program. Readers consult the tree through
+the completed bindings. No sink, filesystem or resolution callback.
 The session alone may invoke it, after it has checked both the stop and
 error states. Check these relations at closure:
 
