@@ -291,6 +291,9 @@ slots. No lexical captures means no capture storage; an arrow over a
 static parameter still uses its creator's closed instance. Dispatch by
 the actual callable, not by presence of an environment.
 Keep the same creation key through calls, nested captures and release.
+Scope creation keys, captured cells and capture traversal storage to one
+evaluation. Suspend this storage with its calls. A separate demand has
+its own creations, and a completed query retains no capture storage.
 An active invocation cannot retain a row in the collection of creations.
 Resolve the plan at its checked creation site and each acquired cell
 by position. A suspended static capture may be separated from the next
