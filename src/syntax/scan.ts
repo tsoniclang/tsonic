@@ -107,7 +107,7 @@ export class Scanner {
         const start = this.tokenStart;
         const line = this.breakBefore;
         this.cursor.mark();
-        const following = this.readToken(null) && (allowLineBreak || !this.lineBefore()) ? this.kind() : null;
+        const following = this.readToken() === null && (allowLineBreak || !this.lineBefore()) ? this.kind() : null;
         this.cursor.settle(false);
         this.current = "Word";
         this.decoded = null;
@@ -131,16 +131,16 @@ export class Scanner {
     }
 
     private parameterHead(this: mut<Scanner>, consequent: boolean): boolean {
-        if (!this.readToken(null)) return false;
+        if (this.readToken() !== null) return false;
         if (this.kind() === "RParen") return true;
         while (this.kind() !== "RParen") {
             if (this.kind() !== "Word" && this.kind() !== "BooleanType") return false;
-            if (!this.readToken(null)) return false;
+            if (this.readToken() !== null) return false;
             if (this.kind() === "Colon") return true;
             if (this.kind() !== "Comma") break;
-            if (!this.readToken(null)) return false;
+            if (this.readToken() !== null) return false;
         }
-        if (this.kind() !== "RParen" || !this.readToken(null)) return false;
+        if (this.kind() !== "RParen" || this.readToken() !== null) return false;
         if (this.kind() === "Arrow") return !this.lineBefore();
         return this.kind() === "Colon" && (!consequent || this.returnBeforeAlternative());
     }
@@ -152,7 +152,7 @@ export class Scanner {
         let questions: uint32 = 0;
         let body = false;
         let head: "Open" | "Single" | "Inputs" | "Other" = "Other";
-        while (this.readToken(null)) {
+        while (this.readToken() === null) {
             const kind = this.kind();
             if (kind === "End") return false;
             if (depth === 1 && head === "Open") {
@@ -223,7 +223,7 @@ export class Scanner {
             if (kind === "RBrace") maps -= 1;
             typeStart = kind === "Less" || kind === "Comma" || kind === "Colon"
                 || kind === "LParen" || kind === "Arrow" || kind === "Pipe";
-            if (!this.readToken(null)) {
+            if (this.readToken() !== null) {
                 this.angleFloor = this.end();
                 break;
             }
@@ -247,11 +247,16 @@ export class Scanner {
     }
 
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
-        return !reports.stopped() && this.readToken(reports);
+        if (reports.stopped()) return false;
+        const code = this.readToken();
+        if (code === null) return true;
+        if (!reports.lexical(code, this.range(this.tokenStart, this.end()))) return false;
+        this.current = "Error";
+        return true;
     }
 
-    private readToken(this: mut<Scanner>, reports: mut<Reports> | null): boolean {
-        if (this.current === "End") return true;
+    private readToken(this: mut<Scanner>): LexicalCode | null {
+        if (this.current === "End") return null;
         this.decoded = null;
         this.breakBefore = false;
         while (true) {
@@ -278,20 +283,20 @@ export class Scanner {
                 if (next === 0x2a) {
                     this.cursor.read();
                     if (this.blockComment()) continue;
-                    return this.error(reports, "SYN01");
+                    return "SYN01";
                 }
                 this.current = punctuation(this.source, this.cursor, scalar);
             } else if (scalar === 0) {
-                return this.error(reports, "SYN02");
+                return "SYN02";
             } else if (scalar === 0x27 || scalar === 0x22) {
                 const quoted = quotedText(this.source, this.cursor, scalar);
-                if (quoted === null) return this.error(reports, "SYN09");
-                if (quoted.value === null) return this.error(reports, "SYN10");
+                if (quoted === null) return "SYN09";
+                if (quoted.value === null) return "SYN10";
                 this.decoded = quoted.value;
                 this.current = "String";
             } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
                 const floating = floatingToken(this.source, this.cursor, scalar);
-                if (floating === null) return this.error(reports, "SYN08");
+                if (floating === null) return "SYN08";
                 this.current = floating ? "Float" : "Integer";
             } else if (scalar === 0x5c || identifierStart(scalar)) {
                 if (scalar !== 0x5c) {
@@ -302,17 +307,17 @@ export class Scanner {
                     }
                     if (following !== 0x5c) {
                         this.current = this.word();
-                        return true;
+                        return null;
                     }
                     this.cursor.read();
                 }
                 this.decoded = escapedName(this.source, this.cursor, this.tokenStart);
-                if (this.decoded === null) return this.error(reports, "SYN07");
+                if (this.decoded === null) return "SYN07";
                 this.current = "Word";
             } else {
                 this.current = punctuation(this.source, this.cursor, scalar);
             }
-            return true;
+            return null;
         }
     }
 
@@ -330,12 +335,6 @@ export class Scanner {
             }
             if (this.isLineBreak(scalar)) this.breakBefore = true;
         }
-    }
-
-    private error(this: mut<Scanner>, reports: mut<Reports> | null, code: LexicalCode): boolean {
-        if (reports === null || !reports.lexical(code, this.range(this.tokenStart, this.end()))) return false;
-        this.current = "Error";
-        return true;
     }
 
     private word(): TokenKind {

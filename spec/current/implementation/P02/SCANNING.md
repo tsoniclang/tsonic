@@ -81,6 +81,10 @@ or separator. Return absence for a malformed token. Otherwise report
 whether a dot or exponent selected floating form. The scanner publishes
 the corresponding Integer or Float token. A failed lookahead restores
 the input position and the previous line-break decision.
+Token recognition returns a lexical code on failure. Lookahead stops
+at that failure without reporting it. Only the consuming scan submits
+the code and current token range and installs an Error token if the
+report was admitted.
 
 ## Interactions
 
