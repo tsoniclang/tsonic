@@ -170,10 +170,10 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const view = place === null || destination === "Write" ? type : writes.view(place);
     let installation: ResultAccess = "Value";
     if (destination !== null) {
-        const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";
+        const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : null;
         const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
-        if (destination === "Write" && state === "Empty") installation = access;
-        if (!builder.preparation.trial() && destination === "Write" && state === "Partial" && access !== "Value") {
+        if (destination === "Write" && state !== null && state.empty()) installation = access;
+        if (!builder.preparation.trial() && destination === "Write" && state !== null && state.partial() && access !== "Value") {
             reports.report(Finding.access("LOAN01", syntax.span(node), related));
             return null;
         }
@@ -181,7 +181,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
-        if (!builder.preparation.trial() && (state !== "Empty" || destination === "Update")
+        if (!builder.preparation.trial() && (state === null || !state.empty() || destination === "Update")
             && (syntax.readonlyField(declaration) || access === "Read"
                 || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
@@ -231,6 +231,6 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: He
     const state = receiver !== null && receiver.kind === "Receiver" ? writes.installField(field)
         : writes.refill(place.place, syntax.span(left), reports);
     if (state === null) return null;
-    const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";
+    const action = state.empty() ? "InitializeField" : state.partial() ? "ConditionalFieldWrite" : "ReplaceField";
     return new FieldAction(action, types.primitive("Void"), field);
 }

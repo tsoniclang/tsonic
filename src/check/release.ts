@@ -239,7 +239,7 @@ export class Releases {
 }
 
 function unspent(syntax: Syntax, writes: Initialization, slot: ReleaseSlot): boolean {
-    return writes.ownerState(slot.source, syntax.kind(slot.source) !== "UninitializedLet") !== "Empty";
+    return !writes.ownerState(slot.source, syntax.kind(slot.source) !== "UninitializedLet").empty();
 }
 
 function abandon(site: Span, source: Span, reports: mut<Reports>): false {
@@ -554,7 +554,7 @@ export class Resources {
             for (let index: uint32 = 0; index < rowCount(this.fields); index += 1) {
                 const field = rowAt(this.fields, index);
                 if (field.field === null) throw new Error("Missing constructed field");
-                if (writes.field(field.field) !== "Empty" && this.owes(types, field.storage, writes.installedCases(field), span, reports)) {
+                if (!writes.field(field.field).empty() && this.owes(types, field.storage, writes.installedCases(field), span, reports)) {
                     return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
                 }
                 if (reports.stopped()) return false;

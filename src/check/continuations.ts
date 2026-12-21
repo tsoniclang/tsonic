@@ -7,11 +7,9 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";
 
 export class CrossingId implements ImplicitlyCopyable {
-    readonly kind: "Crossing";
     private readonly position: uint32;
 
     constructor(position: uint32) {
-        this.kind = "Crossing";
         this.position = position;
     }
 

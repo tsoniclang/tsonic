@@ -11,7 +11,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
-import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -19,23 +19,65 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Types } from "../types/formation.js";
 import type { Syntax } from "../syntax/tree.js";
 
-type State = "Empty" | "Partial" | "Ready";
+class State implements ImplicitlyCopyable {
+    private readonly code: uint32;
 
-type Fact = State | View | CrossingId;
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Invalid readiness");
+        this.code = code;
+    }
 
-function isState(fact: Fact): fact is State {
-    return fact === "Ready" || fact === "Empty" || fact === "Partial";
+    empty(): boolean { return this.code === 0; }
+    partial(): boolean { return this.code === 1; }
+    ready(): boolean { return this.code === 2; }
+    same(other: State): boolean { return this.code === other.code; }
 }
 
-function isView(fact: Fact): fact is View {
-    return !isState(fact) && fact.kind === "View";
+class Fact implements ImplicitlyCopyable {
+    readonly storage: State | null;
+    readonly view: View | null;
+    private readonly head: CrossingId | null;
+
+    private constructor(storage: State | null, view: View | null, head: CrossingId | null) {
+        this.storage = storage;
+        this.view = view;
+        this.head = head;
+    }
+
+    static installed(state: State): Fact { return new Fact(state, null, null); }
+
+    static refined(type: TypeId, test: Span | null, inputs: InputId | null): Fact {
+        return new Fact(null, new View(type, test, inputs), null);
+    }
+
+    static held(head: CrossingId | null): Fact { return new Fact(null, null, head); }
+
+    readiness(): State {
+        if (this.storage === null) throw new Error("Expected initialization fact");
+        return this.storage;
+    }
+
+    history(): CrossingId | null {
+        if (this.storage !== null || this.view !== null) throw new Error("Expected continuation holding");
+        return this.head;
+    }
 }
 
-function sameFact(first: Fact, second: Fact, compareProof: boolean): boolean {
-    if (isState(first)) return isState(second) && first === second;
-    if (isState(second)) return false;
-    if (!isView(first)) return !isView(second) && first.index() === second.index();
-    if (!isView(second) || !first.sameInputs(second)) return false;
+const empty = Fact.installed(new State(0));
+const partial = Fact.installed(new State(1));
+const ready = Fact.installed(new State(2));
+const uncrossed = Fact.held(null);
+
+function sameFact(left: Fact, right: Fact, compareProof: boolean): boolean {
+    if (left.storage !== null || right.storage !== null) return left.readiness().same(right.readiness());
+    const first = left.view;
+    const second = right.view;
+    if (first === null || second === null) {
+        const a = left.history();
+        const b = right.history();
+        return a === null ? b === null : b !== null && a.index() === b.index();
+    }
+    if (!first.sameInputs(second)) return false;
     if (!compareProof) return true;
     // Both proofs are local to this invocation's source unit.
     if (first.test === null) return second.test === null;
@@ -98,30 +140,33 @@ export class Split {
     }
 }
 
-function mergeFact(dependencies: mut<Dependencies> | null, history: mut<Crossings> | null, cell: Cell, first: Fact, second: Fact,
+function mergeFact(dependencies: mut<Dependencies> | null, history: mut<Crossings> | null, cell: Cell, left: Fact, right: Fact,
     types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
-    if (sameFact(first, second, true)) return first;
-    if (cell.support) {
-        // A backing can be absent, live, or invalidated on a reaching path.
-        // Absence contributes no demand. A reached conflict survives a join.
-        if (first === "Empty") return second;
-        if (second === "Empty") return first;
-        return "Partial";
+    if (sameFact(left, right, true)) return left;
+    if (left.storage !== null && right.storage !== null) {
+        // Absence of backing contributes no demand. A reached conflict survives a join.
+        if (cell.support && left.storage.empty()) return right;
+        if (cell.support && right.storage.empty()) return left;
+        return partial;
     }
-    if (isState(first) && isState(second)) return "Partial";
-    if (!isView(first) && !isView(second)) {
-        if (first === "Ready") return second;
-        if (second === "Ready") return first;
-        if (isState(first) || isState(second)) throw new Error("Invalid suspension state");
+    const first = left.view;
+    const second = right.view;
+    if (first === null || second === null) {
+        const a = left.history();
+        const b = right.history();
+        if (a === null) return right;
+        if (b === null) return left;
         if (history === null) throw new Error("Missing continuation history");
-        return history.join(first, second, site, reports);
+        const joined = history.join(a, b, site, reports);
+        return joined === null ? null : Fact.held(joined);
     }
-    if (!isView(first) || !isView(second) || !isView(cell.initial)) throw new Error("Crossed flow domains");
-    const type = types.joinCases(cell.initial.type, first.type, second.type, reports, site);
+    const original = cell.initial.view;
+    if (original === null) throw new Error("Missing initial view");
+    const type = types.joinCases(original.type, first.type, second.type, reports, site);
     if (type === null) return null;
-    if (type.index() === cell.initial.type.index()) return cell.initial;
+    if (type.index() === original.type.index()) return cell.initial;
     const inputs = dependencies === null ? null : dependencies.join(first.inputs, second.inputs);
-    return new View(type, first.inputs !== null ? first.test : second.test ?? first.test, inputs);
+    return Fact.refined(type, first.inputs !== null ? first.test : second.test ?? first.test, inputs);
 }
 
 class Arrival {
@@ -256,7 +301,7 @@ export class Initialization {
         return this.arrow !== null && root.index() < this.arrow.index();
     }
 
-    field(id: DeclarationId): State { return this.at(id.index(), true, "Empty"); }
+    field(id: DeclarationId): State { return this.at(id.index(), true, empty); }
 
     ensureLoans(this: mut<Initialization>): mut<Loans> {
         if (this.loans === null) this.loans = new Loans();
@@ -268,21 +313,21 @@ export class Initialization {
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
 
     ownerState(local: NodeId, initialized: boolean): State {
-        return this.at(local.index(), false, initialized ? "Ready" : "Empty");
+        return this.at(local.index(), false, initialized ? ready : empty);
     }
 
     readableLocal(local: NodeId, initialized: boolean): boolean {
-        return !this.reachable || this.ownerState(local, initialized) === "Ready";
+        return !this.reachable || this.ownerState(local, initialized).ready();
     }
 
     establish(this: mut<Initialization>, source: NodeId): void {
         const slot = rowCount(this.cells);
         const existing = this.indices.insert(source.index(), 5, slot);
         if (existing === null) {
-            appendRow(this.cells, Cell.storage(source.index(), "Ready"));
+            appendRow(this.cells, Cell.storage(source.index(), uncrossed));
             if (this.continuation === null) this.continuation = new Uint32Vector(0xffff_ffff);
             this.continuation.append(slot);
-        } else this.transition(existing, "Ready");
+        } else this.transition(existing, uncrossed);
     }
 
     suspend(this: mut<Initialization>, cut: NodeId, site: Span, reports: mut<Reports>): boolean {
@@ -291,12 +336,9 @@ export class Initialization {
         if (this.history === null) this.history = new Crossings();
         for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
             const slot = this.continuation.at(index);
-            const previous = rowAt(this.cells, slot).state;
-            if (previous !== "Ready" && (isState(previous) || previous.kind !== "Crossing")) {
-                throw new Error("Invalid continuation holding");
-            }
-            const next = this.history.extend(cut, previous === "Ready" ? null : previous);
-            this.transition(slot, next);
+            const previous = rowAt(this.cells, slot).state.history();
+            const next = this.history.extend(cut, previous);
+            this.transition(slot, Fact.held(next));
         }
         return true;
     }
@@ -309,43 +351,40 @@ export class Initialization {
     crossings(source: NodeId): CrossingId | null {
         const slot = this.indices.lookup(source.index(), 5);
         if (slot === null) return null;
-        const state = rowAt(this.cells, slot).state;
-        if (state === "Ready") return null;
-        if (isState(state) || state.kind !== "Crossing") throw new Error("Invalid continuation holding");
-        return state;
+        return rowAt(this.cells, slot).state.history();
     }
 
     grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId, backing: NodeId | null): void {
         const next = rowCount(this.cells);
         const existing = this.indices.insert(local.index(), 6 + ordinal, next);
         if (existing === null) {
-            appendRow(this.cells, new Cell(lifetime.index(), "Empty", null, true, backing));
+            appendRow(this.cells, new Cell(lifetime.index(), empty, null, true, backing));
             if (backing !== null) {
                 if (this.scoped === null) this.scoped = new Uint32Vector(0xffff_ffff);
                 this.scoped.append(next);
             }
         }
-        this.transition(existing ?? next, "Ready");
+        this.transition(existing ?? next, ready);
     }
 
     expire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
-        if (slot !== null) this.transition(slot, "Partial");
+        if (slot !== null) this.transition(slot, partial);
     }
 
     retire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
-        if (slot !== null) this.transition(slot, "Empty");
+        if (slot !== null) this.transition(slot, empty);
     }
 
     holds(local: NodeId, ordinal: uint32): boolean {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
-        return slot !== null && rowAt(this.cells, slot).state !== "Empty";
+        return slot !== null && !rowAt(this.cells, slot).state.readiness().empty();
     }
 
     granted(local: NodeId, ordinal: uint32): boolean {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
-        return slot !== null && rowAt(this.cells, slot).state === "Ready";
+        return slot !== null && rowAt(this.cells, slot).state.readiness().ready();
     }
 
     guards(this: mut<Initialization>): mut<Guards> {
@@ -365,9 +404,9 @@ export class Initialization {
 
     observeInput(this: mut<Initialization>, site: NodeId, local: NodeId): void {
         const slot = this.indices.lookup(site.index(), 3);
-        const state = this.readableLocal(local, true) ? "Ready" : "Empty";
+        const state = this.readableLocal(local, true) ? ready : empty;
         if (slot !== null) editRow(this.cells, slot).state = state;
-        else if (state === "Empty") {
+        else if (state.readiness().empty()) {
             this.indices.insert(site.index(), 3, rowCount(this.cells));
             appendRow(this.cells, Cell.storage(local.index(), state));
         }
@@ -375,7 +414,7 @@ export class Initialization {
 
     readableInput(site: NodeId): boolean {
         const slot = this.indices.lookup(site.index(), 3);
-        return slot === null || rowAt(this.cells, slot).state === "Ready";
+        return slot === null || rowAt(this.cells, slot).state.readiness().ready();
     }
 
     takeCreators(this: mut<Initialization>): List<Invocation> | null {
@@ -407,13 +446,12 @@ export class Initialization {
         return scope !== null && scope.loans !== null && scope.loans.writing(syntax, scope, root, site, reports);
     }
 
-    readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field) === "Ready"; }
+    readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field).ready(); }
 
-    private at(index: uint32, field: boolean, initial: State): State {
+    private at(index: uint32, field: boolean, initial: Fact): State {
         const slot = this.indices.lookup(index, field ? 1 : 0);
         const state = slot === null ? initial : rowAt(this.cells, slot).state;
-        if (!isState(state)) throw new Error("Expected initialization fact");
-        return state;
+        return state.readiness();
     }
 
     hasPlaces(): boolean { return this.paths !== null; }
@@ -480,8 +518,8 @@ export class Initialization {
         flow.paths = this.paths;
         this.paths = null;
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
-            const view = rowAt(this.cells, this.refinedSlot(index)).state;
-            if (isView(view) && view.test !== null) flow.refine(rowAt(this.refined, index), view.type, view.test, site);
+            const view = rowAt(this.cells, this.refinedSlot(index)).state.view;
+            if (view !== null && view.test !== null) flow.refine(rowAt(this.refined, index), view.type, view.test, site);
         }
         return flow;
     }
@@ -495,8 +533,8 @@ export class Initialization {
     view(place: Place): TypeId {
         const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return place.storage;
-        const fact = rowAt(this.cells, slot).state;
-        if (!isView(fact)) throw new Error("Expected a type refinement");
+        const fact = rowAt(this.cells, slot).state.view;
+        if (fact === null) throw new Error("Expected a type refinement");
         return fact.type;
     }
 
@@ -540,8 +578,8 @@ export class Initialization {
         if (place === null) return;
         const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return;
-        const state = rowAt(this.cells, slot).state;
-        if (isView(state) && state.inputs !== null) editRow(this.iterations, top).observe(node, state);
+        const state = rowAt(this.cells, slot).state.view;
+        if (state !== null && state.inputs !== null) editRow(this.iterations, top).observe(node, state);
     }
 
     // For cleanup a moved arm contributes no payload. Readability still
@@ -551,9 +589,9 @@ export class Initialization {
         if (this.vacant === null) this.vacant = types.primitive("Never");
         const next = rowCount(this.cells);
         if (this.occupied.insert(place.id.index(), 0, next) === null) {
-            const cell = Cell.storage(place.root.index(), new View(place.storage, null, null));
+            const cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));
             // A constructor may install this field in just one arm.
-            if (this.owner !== null && place.depth !== 0) cell.state = new View(this.vacant, null, null);
+            if (this.owner !== null && place.depth !== 0) cell.state = Fact.refined(this.vacant, null, null);
             appendRow(this.cells, cell);
             this.places().track(place);
         }
@@ -563,8 +601,8 @@ export class Initialization {
     installedCases(place: Place): TypeId {
         const slot = this.occupied === null ? null : this.occupied.lookup(place.id.index(), 0);
         if (slot === null) return place.storage;
-        const state = rowAt(this.cells, slot).state;
-        if (!isView(state)) throw new Error("Missing installed alternatives");
+        const state = rowAt(this.cells, slot).state.view;
+        if (state === null) throw new Error("Missing installed alternatives");
         return state.type;
     }
 
@@ -575,7 +613,7 @@ export class Initialization {
 
     installCases(this: mut<Initialization>, place: Place, current: TypeId): void {
         const slot = this.occupied === null ? null : this.occupied.lookup(place.id.index(), 0);
-        if (slot !== null) this.transition(slot, new View(current, null, null));
+        if (slot !== null) this.transition(slot, Fact.refined(current, null, null));
     }
 
     refine(this: mut<Initialization>, place: Place, current: TypeId, proof: Span | null, site: Span): void {
@@ -587,14 +625,14 @@ export class Initialization {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(place.id.index(), 2, next);
         if (previous === null) {
-            appendRow(this.cells, Cell.storage(place.root.index(), new View(place.storage, null, null)));
+            appendRow(this.cells, Cell.storage(place.root.index(), Fact.refined(place.storage, null, null)));
             appendRow(this.refined, place);
             this.places().track(place);
         }
         const slot = previous ?? next;
-        const original = rowAt(this.cells, slot).state;
-        if (!isView(original)) throw new Error("Expected tested value");
-        this.transition(slot, new View(current, proof ?? original.test ?? site, proof === null ? original.inputs : null));
+        const original = rowAt(this.cells, slot).state.view;
+        if (original === null) throw new Error("Expected tested value");
+        this.transition(slot, Fact.refined(current, proof ?? original.test ?? site, proof === null ? original.inputs : null));
     }
 
     private restoreType(this: mut<Initialization>, place: Place, effect: InputId | null): void {
@@ -605,10 +643,10 @@ export class Initialization {
             this.transition(slot, cell.initial);
             return;
         }
-        const view = cell.state;
-        if (!isView(view) || this.dependencies === null) throw new Error("Unknown conditional write");
+        const view = cell.state.view;
+        if (view === null || this.dependencies === null) throw new Error("Unknown conditional write");
         if (view.type.index() === place.storage.index()) return;
-        this.transition(slot, new View(view.type, view.test, this.dependencies.join(view.inputs, effect)));
+        this.transition(slot, Fact.refined(view.type, view.test, this.dependencies.join(view.inputs, effect)));
     }
 
     invalidateBinding(this: mut<Initialization>, binding: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
@@ -652,7 +690,7 @@ export class Initialization {
 
     spent(place: Place): boolean {
         const slot = this.indices.lookup(place.id.index(), 4);
-        return slot !== null && rowAt(this.cells, slot).state === "Empty";
+        return slot !== null && rowAt(this.cells, slot).state.readiness().empty();
     }
 
     extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>, terminal: boolean): boolean {
@@ -662,22 +700,21 @@ export class Initialization {
         const prior = this.indices.insert(place.id.index(), 4, next);
         if (prior === null) {
             const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
-            appendRow(this.cells, new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal, boundary),
+            appendRow(this.cells, new Cell(place.root.index(), ready, new Fragment(place, origin, terminal, boundary),
                 false, null));
         }
-        this.transition(prior ?? next, "Empty");
+        this.transition(prior ?? next, empty);
         if (this.vacant !== null) this.installCases(place, this.vacant);
         return true;
     }
 
     refill(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): State | null {
-        if (place === null || !this.reachable || this.holes.first() === null) return "Ready";
+        if (place === null || !this.reachable || this.holes.first() === null) return ready.readiness();
         if (!this.available(place, true, site, reports)) return null;
         const slot = this.indices.lookup(place.id.index(), 4);
-        if (slot === null) return "Ready";
-        const state = rowAt(this.cells, slot).state;
-        if (!isState(state)) throw new Error("Expected field readiness");
-        this.transition(slot, "Ready");
+        if (slot === null) return ready.readiness();
+        const state = rowAt(this.cells, slot).state.readiness();
+        this.transition(slot, ready);
         return state;
     }
 
@@ -692,13 +729,13 @@ export class Initialization {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(local.index(), 0, next);
         if (previous === null) {
-            appendRow(this.cells, Cell.storage(local.index(), "Ready"));
+            appendRow(this.cells, Cell.storage(local.index(), ready));
             if (this.captured(local)) {
                 if (this.movedCaptures === null) this.movedCaptures = new NodeList();
                 this.movedCaptures.append(local);
             }
         }
-        this.transition(previous ?? next, "Empty");
+        this.transition(previous ?? next, empty);
         return true;
     }
 
@@ -707,24 +744,23 @@ export class Initialization {
         if (roots === null || !reports.admitWork("flow", roots.count(), site)) return null;
         for (let index: uint32 = 0; index < roots.count(); index += 1) {
             const root = roots.at(index);
-            if (this.ownerState(root, true) !== "Ready") return root;
+            if (!this.ownerState(root, true).ready()) return root;
         }
         return null;
     }
 
     installLocal(this: mut<Initialization>, local: NodeId, initialized: boolean): State {
-        if (initialized && this.indices.lookup(local.index(), 0) === null) return "Ready";
+        if (initialized && this.indices.lookup(local.index(), 0) === null) return ready.readiness();
         return this.install(local.index(), false);
     }
 
     private install(this: mut<Initialization>, index: uint32, field: boolean): State {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(index, field ? 1 : 0, next);
-        if (previous === null) appendRow(this.cells, Cell.storage(field ? null : index, "Empty"));
+        if (previous === null) appendRow(this.cells, Cell.storage(field ? null : index, empty));
         const slot = previous ?? next;
-        const state = rowAt(this.cells, slot).state;
-        if (!isState(state)) throw new Error("Expected initialization fact");
-        this.transition(slot, "Ready");
+        const state = rowAt(this.cells, slot).state.readiness();
+        this.transition(slot, ready);
         return state;
     }
 
@@ -734,8 +770,8 @@ export class Initialization {
             for (let index: uint32 = 0; index < this.scoped.count(); index += 1) {
                 const slot = this.scoped.at(index);
                 const cell = rowAt(this.cells, slot);
-                if (cell.state === "Ready" && cell.backing !== null && cell.backing.index() >= block.index()
-                    && cell.local !== null && cell.local < block.index()) this.transition(slot, "Partial");
+                if (cell.state.readiness().ready() && cell.backing !== null && cell.backing.index() >= block.index()
+                    && cell.local !== null && cell.local < block.index()) this.transition(slot, partial);
             }
         }
         if (this.holes.count() === 0) return true;
@@ -759,8 +795,8 @@ export class Initialization {
         if (rowCount(this.iterations) !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             appendRow(this.changes, new Change(slot, cell.state, after));
         }
-        if (cell.fragment !== null) this.holes.set(cell.fragment, after === "Ready");
-        if (cell.local === null && after === "Ready") this.readyFields += 1;
+        if (cell.fragment !== null) this.holes.set(cell.fragment, after.readiness().ready());
+        if (cell.local === null && after.readiness().ready()) this.readyFields += 1;
         cell.state = after;
     }
 
@@ -777,14 +813,17 @@ export class Initialization {
 
     private contribution(this: mut<Initialization>, cell: Cell, before: Fact, after: Fact, reach: InputId | null,
         types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
-        if (reach === null || !isView(before) || !isView(after) || before.test === null
-            || before.type.index() === after.type.index()) return after;
+        const initial = before.view;
+        const result = after.view;
+        if (reach === null || initial === null || result === null || initial.test === null
+            || initial.type.index() === result.type.index()) return after;
         const dependencies = this.dependencies;
         if (dependencies === null) throw new Error("Unknown conditional exit");
         const merged = mergeFact(dependencies, this.history, cell, before, after, types, site, reports);
-        if (merged === null || !isView(merged)) return null;
-        if (merged.type.index() === before.type.index()) return after;
-        return new View(before.type, before.test, dependencies.join(before.inputs, reach));
+        if (merged === null) return null;
+        if (merged.view === null) throw new Error("Missing joined refinement");
+        if (merged.view.type.index() === initial.type.index()) return after;
+        return Fact.refined(initial.type, initial.test, dependencies.join(initial.inputs, reach));
     }
 
     split(this: mut<Initialization>, statement: NodeId): Split {
@@ -795,8 +834,8 @@ export class Initialization {
 
     private undo(this: mut<Initialization>, change: Change): void {
         let cell = editRow(this.cells, change.slot);
-        if (cell.fragment !== null) this.holes.set(cell.fragment, change.before === "Ready");
-        if (cell.local === null && change.after === "Ready") this.readyFields -= 1;
+        if (cell.fragment !== null) this.holes.set(cell.fragment, change.before.readiness().ready());
+        if (cell.local === null && change.after.readiness().ready()) this.readyFields -= 1;
         cell.state = change.before;
     }
 
@@ -868,9 +907,9 @@ export class Initialization {
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const slot = this.refinedSlot(index);
             const cell = rowAt(this.cells, slot);
-            const value = cell.state;
-            if (!isView(value) || value.test === null) continue;
-            this.transition(slot, new View(value.type, value.test, this.dependencies.header(value.inputs)));
+            const value = cell.state.view;
+            if (value === null || value.test === null) continue;
+            this.transition(slot, Fact.refined(value.type, value.test, this.dependencies.header(value.inputs)));
         }
         const mark = this.mark();
         editLast(this.iterations).mark = mark;
@@ -911,8 +950,8 @@ export class Initialization {
             const prior = incoming.positions.insert(change.slot, 0, rowCount(incoming.rows));
             const row = prior === null ? null : editRow(incoming.rows, prior);
             if (row !== null && row.latest === incoming.paths) continue;
-            const crossing = cell.backing !== null && cell.backing.index() >= boundary && cell.state === "Ready";
-            const value = crossing ? "Partial" : this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
+            const crossing = cell.backing !== null && cell.backing.index() >= boundary && cell.state.readiness().ready();
+            const value = crossing ? partial : this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
             if (value === null) return false;
             if (row === null) {
                 appendRow(incoming.rows, new Arrival(change.slot, change.before, incoming.paths, value));
@@ -994,11 +1033,13 @@ export class Initialization {
             const entry = cell.state;
             const merged = mergeFact(this.dependencies, this.history, cell, entry, row.value, types, site, reports);
             if (merged === null) return null;
-            if (!isView(entry) || !isView(merged)) {
+            if (entry.view === null || merged.view === null) {
                 if (!sameFact(entry, merged, false)) appendRow(widened, new Change(row.slot, entry, merged));
-            } else if (entry.type.index() !== merged.type.index()) {
+            } else if (entry.view.type.index() !== merged.view.type.index()) {
                 appendRow(widened, new Change(row.slot, entry, merged));
-            } else if (entry.inputs !== null && isView(row.value)) this.dependencies.link(entry.inputs, row.value.inputs);
+            } else if (entry.view.inputs !== null && row.value.view !== null) {
+                this.dependencies.link(entry.view.inputs, row.value.view.inputs);
+            }
         }
         const result = rowCount(widened) !== 0 ? "Repeat" : rowCount(this.iterations) === 1 ? this.dependencies.solve(reports) : "Ready";
         if (result !== "Repeat") return result;
@@ -1012,12 +1053,12 @@ export class Initialization {
         this.dependencies.rewind(choices, size);
         for (let index: uint32 = 0; index < rowCount(widened); index += 1) {
             const change = rowAt(widened, index);
-            const previous = rowAt(this.cells, change.slot).state;
-            const next = change.after;
-            if (!isView(next) || next.test === null) this.transition(change.slot, next);
+            const previous = rowAt(this.cells, change.slot).state.view;
+            const next = change.after.view;
+            if (next === null || next.test === null) this.transition(change.slot, change.after);
             else {
-                if (!isView(previous)) throw new Error("Invalid refinement input");
-                this.transition(change.slot, new View(next.type, previous.test, previous.inputs));
+                if (previous === null) throw new Error("Invalid refinement input");
+                this.transition(change.slot, Fact.refined(next.type, previous.test, previous.inputs));
             }
         }
         return "Repeat";
@@ -1030,8 +1071,8 @@ export class Initialization {
             if (!reports.admitWork("flow", rowCount(this.refined), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
                 const slot = this.refinedSlot(index);
-                const state = rowAt(this.cells, slot).state;
-                if (isView(state) && state.inputs !== null) this.transition(slot, new View(state.type, state.test, null));
+                const state = rowAt(this.cells, slot).state.view;
+                if (state !== null && state.inputs !== null) this.transition(slot, Fact.refined(state.type, state.test, null));
             }
             this.dependencies = null;
             this.reach = null;
@@ -1051,7 +1092,7 @@ export class Initialization {
         if (!reports.admitWork("flow", this.end - start, syntax.span(exit))) return false;
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);
-            if (syntax.kind(bindings.definition(field)) !== "Field" || this.field(field) === "Ready") continue;
+            if (syntax.kind(bindings.definition(field)) !== "Field" || this.field(field).ready()) continue;
             if (!reports.report(Finding.member("FIELD01", syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
         }
         return false;

@@ -136,7 +136,7 @@ export class LocalFlow {
         const state = this.writes.installLocal(local, binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
                                                           || binding.kind === "ArrowParameter")
             || this.writes.captured(local));
-        const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
+        const action = state.empty() ? "InitializeLocal" : state.partial() ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage, place.access);
     }

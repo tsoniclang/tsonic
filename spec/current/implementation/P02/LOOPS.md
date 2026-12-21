@@ -35,6 +35,15 @@ reader. Do not lower loops to branches or recursively check their bodies.
 
 ## Facts and iteration
 
+Keep one immutable fact per observation in the sparse log. Storage
+carries definite absence, possible installation or definite readiness.
+A tested view carries its exact cases, proof and choice dependencies.
+A held continuation carries an optional suspension history key. An
+empty history is the identity for joining histories. Only backing
+support may treat absence as no demand at a storage join. Select
+observations by their typed payload and compare their facts by value.
+A join across domains is an internal error.
+
 Use the same sparse undo log as [branches](EXPRESSIONS.md). Mark the
 header after the initializer. Snapshot changes on the false edge and on
 break for the exit join. Merge all live continues with normal body

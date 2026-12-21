@@ -11,13 +11,11 @@ export class InputId implements ImplicitlyCopyable {
 }
 
 export class View implements ImplicitlyCopyable {
-    readonly kind: "View";
     readonly type: TypeId;
     readonly test: Span | null;
     readonly inputs: InputId | null;
 
     constructor(type: TypeId, test: Span | null, inputs: InputId | null) {
-        this.kind = "View";
         this.type = type;
         this.test = test;
         this.inputs = inputs;

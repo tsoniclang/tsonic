@@ -501,7 +501,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (types.parameterAccess(headers.callableType(owner), place.parameter) === "OwnedArgument"
                 && !locals.writes.availableRoot(binding, place.storage, syntax.span(node), reports)) return null;
             const state = locals.writes.installLocal(binding, true);
-            const action = state === "Empty" ? "InitializeParameter" : state === "Partial" ? "ConditionalParameterWrite" : "ReplaceParameter";
+            const action = state.empty() ? "InitializeParameter" : state.partial() ? "ConditionalParameterWrite" : "ReplaceParameter";
             if (!locals.writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
             return new ParameterAccess(action, types.primitive("Void"), place.parameter, place.storage);
         }
