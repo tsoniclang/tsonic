@@ -208,7 +208,10 @@ comparing printed text.
   write through a mutable field changes the referent, not the source
   relation. A read-only field cannot be used to write through it.
   Evaluation and the checked reader use the same field access and
-  path relation. Never copy or discharge a borrowed field as an owner.
+  path relation. For each carried origin, `originInputDepth()` gives
+  the number of trailing result fields selecting the incoming path.
+  Zero forwards an intact abstract input. Null gives no field selection.
+  Never copy or discharge a borrowed field as an owner.
 - A contract-only declaration is not an executable entry. The literal
   arrow in the resolved unsafe operation is an inline acknowledgement,
   not a closure or control-flow boundary. Use the ordinary selected call

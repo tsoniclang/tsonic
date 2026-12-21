@@ -14,6 +14,7 @@ import type { LocalFlow } from "./locals.js";
 import { type Action, selectedSignature } from "./operations.js";
 import { cleanupConflict, type OperandExit } from "./operand-exits.js";
 import type { Place } from "./places.js";
+import { bindInput } from "./inputs.js";
 import { checkTransfer } from "./transport.js";
 
 type Duty = "Trivial" | "Release" | "MustFinish";
@@ -366,6 +367,7 @@ export class Resources {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
             const receiver = headers.declaredType(parent);
+            if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, this.root, receiver, reports)) return false;
             if (kind === "Constructor") {
                 this.constructorOwner = headers.requiresFinish(parent);
             } else if (bindings.decorator(owner)?.kind === "FinishDecorator") {
@@ -400,7 +402,8 @@ export class Resources {
             if (types.parameterAccess(signature, slot) !== "OwnedArgument") continue;
             const source = syntax.parameter(this.root, slot);
             const storage = types.parameterType(signature, slot);
-            if (!this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
+            if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
+                || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
             if (types.kind(storage) === "Union" && this.inventory.releaseAtSource(source, null)?.kind === "MustFinish"
                 && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage), storage, reports)) return false;
             if (modifier?.kind === "Generator"

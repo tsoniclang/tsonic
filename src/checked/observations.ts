@@ -280,6 +280,10 @@ export class CheckedType {
         return this.#data.headers.types().resultBinding(this.#id).at(position).shape;
     }
 
+    originInputDepth(position: uint32): uint32 | null {
+        return this.#data.headers.types().resultBinding(this.#id).at(position).inputDepth;
+    }
+
     originCarried(position: uint32): boolean {
         return this.#data.headers.types().resultBinding(this.#id).at(position).carried;
     }

@@ -54,22 +54,7 @@ function projects(origin: Origin | null, place: Place | null): boolean {
     return true;
 }
 
-function suffix(outer: Origin | null, inner: Origin | null): boolean {
-    if (outer === null || inner === null || outer.fieldCount() === 0) return true;
-    if (outer.fieldCount() < inner.fieldCount()) return false;
-    const offset = outer.fieldCount() - inner.fieldCount();
-    for (let index: uint32 = 0; index < inner.fieldCount(); index += 1) {
-        if (outer.field(index + offset).index() !== inner.field(index).index()) return false;
-    }
-    return true;
-}
-
-// Rebase a carried leaf at the selected subobject. An element or union
-// payload retains the common bound at its enclosing aggregate.
-function rebase(source: Support, from: Place | null, into: Place | null): Support {
-    const path = source.path;
-    const skip = from?.depth ?? 0;
-    if (skip === 0 && (into === null || into.depth === 0)) return source;
+function projection(into: Place | null): List<DeclarationId> {
     const prefix = new List<DeclarationId>();
     for (let current = into; current !== null && current.parent !== null; current = current.parent) {
         if (current.field === null) {
@@ -78,11 +63,25 @@ function rebase(source: Support, from: Place | null, into: Place | null): Suppor
     }
     const fields = new List<DeclarationId>();
     while (prefix.count() !== 0) fields.append(prefix.pop());
+    return fields;
+}
+
+export function incomingPath(place: Place): Origin | null {
+    return place.depth === 0 ? null : new Origin(projection(place), null, "Value", true, "Common", null);
+}
+
+// Rebase a carried leaf at the selected subobject. An element or union
+// payload retains the common bound at its enclosing aggregate.
+function rebase(source: Support, from: Place | null, into: Place | null): Support {
+    const path = source.path;
+    const skip = from?.depth ?? 0;
+    if (skip === 0 && (into === null || into.depth === 0)) return source;
+    const fields = projection(into);
     if (path !== null && !into?.indexed) {
         for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
     }
     const result = fields.count() === 0 ? null : new Origin(fields, path?.parameter ?? null,
-        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried, path?.shape ?? "Common");
+        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried, path?.shape ?? "Common", null);
     return new Support(source.place, source.site, source.carried, source.exclusive, result, source.cleanup);
 }
 
@@ -370,7 +369,7 @@ export class Loans {
                 const root = current.place.root;
                 if (seen.insert(current.place.ordinal, current.carried ? 1 : 0, 0) !== null) continue;
                 if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
-                const projected = throughLoan(syntax, builder, headers, current.place);
+                const incoming = current.carried ? incomingPath(current.place) : null;
                 let previous: Origin | null = null;
                 let permitted = false;
                 for (let position: uint32 = 0; position < contract.count(); position += 1) {
@@ -384,14 +383,15 @@ export class Loans {
                     previous = expected;
                     const parameter = expected.parameter;
                     const input = parameter === null ? owner : syntax.parameter(owner, parameter);
-                    if (input.index() === root.index() && (!expected.carried || current.carried || projected)) permitted = true;
+                    if (input.index() !== root.index()) continue;
+                    if (!expected.carried || (current.carried && selects(expected, incoming))) permitted = true;
                 }
                 if (permitted) continue;
                 const loan = this.lookup(root)?.binding;
                 const local = builder.action(root);
                 const alias = local?.kind === "BindLocal" && local.access !== "Value";
-                if (loan == null || syntax.kind(root) === "Using"
-                    || (!current.carried && !projected && !alias)) {
+                if (current.carried || loan == null || syntax.kind(root) === "Using"
+                    || (!alias && !throughLoan(syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
@@ -420,36 +420,34 @@ class Transfer {
     }
 }
 
-function selects(bindings: Bindings, target: Origin, path: Origin): boolean {
-    const length = path.fieldCount();
-    if (target.shape !== "Leaf" || length === 0 || target.fieldCount() < length) return true;
-    const first = target.field(target.fieldCount() - length);
-    return bindings.parent(first)?.index() !== bindings.parent(path.field(0))?.index() || suffix(target, path);
+function selects(target: Origin, path: Origin | null): boolean {
+    const depth = target.inputDepth;
+    if (depth === null || path === null) return true;
+    const start = target.fieldCount() - depth;
+    for (let index: uint32 = 0; index < depth && index < path.fieldCount(); index += 1) {
+        if (target.field(start + index).index() !== path.field(index).index()) return false;
+    }
+    return true;
 }
 
-function forward(bindings: Bindings, sources: mut<List<Support>>, source: Support,
+function forward(sources: mut<List<Support>>, source: Support,
     transfer: Transfer | null, site: Span, reports: mut<Reports>): boolean {
     let path = source.path;
     for (let step = transfer; step !== null; step = step.outer) {
         const target = step.origin;
         const length = path?.fieldCount() ?? 0;
         if (!reports.admitWork("access", 1 + length + (target?.fieldCount() ?? 0), site)) return false;
-        if (target === null || target.shape === "Common" || path === null || length === 0) {
+        if (target !== null && !selects(target, path)) return true;
+        const depth = target?.inputDepth ?? null;
+        if (target === null || target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
             path = target;
             continue;
         }
-        if (target.shape === "Subtree") {
-            if (target.fieldCount() === 0) continue;
-            const fields = new List<DeclarationId>();
-            for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
-            for (let index: uint32 = 0; index < length; index += 1) fields.append(path.field(index));
-            path = new Origin(fields, target.parameter, path.access, source.carried, path.shape);
-            continue;
-        }
-        // A known field map selects the corresponding carried leaf. A
-        // result without a corresponding map needs every possible support.
-        if (!selects(bindings, target, path)) return true;
-        path = target;
+        if (target.fieldCount() === 0) continue;
+        const fields = new List<DeclarationId>();
+        for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
+        for (let index = depth; index < length; index += 1) fields.append(path.field(index));
+        path = new Origin(fields, target.parameter, path.access, source.carried, path.shape, null);
     }
     sources.append(path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path, source.cleanup));
     return true;
@@ -469,7 +467,7 @@ class Requirement {
     }
 }
 
-function derive(syntax: Syntax, bindings: Bindings, headers: Headers, action: Action, node: NodeId, signature: TypeId, outer: Transfer | null,
+function derive(syntax: Syntax, headers: Headers, action: Action, node: NodeId, signature: TypeId, outer: Transfer | null,
     contract: ResultBinding, pending: mut<List<Requirement>>, reports: mut<Reports>): boolean {
     if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
     for (let next = contract.count(); next > 0; next -= 1) {
@@ -477,9 +475,9 @@ function derive(syntax: Syntax, bindings: Bindings, headers: Headers, action: Ac
         const parameter = origin.parameter;
         // Narrow a known map before walking its inputs. Chains forwarding
         // the same pair must not multiply the two choices at every call.
-        if (outer !== null && outer.origin !== null && origin.shape !== "Subtree") {
+        if (outer !== null && outer.origin !== null) {
             if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-            if (!selects(bindings, outer.origin, origin)) continue;
+            if (!selects(outer.origin, origin)) continue;
         }
         const transfer = new Transfer(origin, outer);
         const mode = origin.access === "Mut" && !origin.carried ? "Mut" : "Read";
@@ -543,12 +541,12 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!reports.admitWork("access", captures.count(), site)) return null;
                     const environment = new Transfer(null, demand.transfer);
                     for (let index: uint32 = 0; index < captures.count(); index += 1) {
-                        if (!forward(bindings, sources, captures.at(index), environment, site, reports)) return null;
+                        if (!forward(sources, captures.at(index), environment, site, reports)) return null;
                     }
                 }
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
-                if (action.captures?.writes && !forward(bindings, sources,
+                if (action.captures?.writes && !forward(sources,
                     new Support(writes.places().root(node, action.type), node, true, true),
                     demand.transfer, site, reports)) return null;
                 continue;
@@ -592,7 +590,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
             if (carrying) {
                 if (purpose === "Replacement" && writes.loans?.exclusive(place.root)) {
-                    if (!forward(bindings, sources, new Support(place, node, true, false), demand.transfer, site, reports)) return null;
+                    if (!forward(sources, new Support(place, node, true, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
                 const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
@@ -600,7 +598,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (retained !== null) {
                     if (!reports.admitWork("access", retained.count(), site)) return null;
                     for (let index: uint32 = 0; index < retained.count(); index += 1) {
-                        if (!forward(bindings, sources, retained.at(index), demand.transfer, site, reports)) return null;
+                        if (!forward(sources, retained.at(index), demand.transfer, site, reports)) return null;
                     }
                     continue;
                 }
@@ -609,7 +607,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
-            if (!forward(bindings, sources, new Support(place, node, carrying, demand.mode === "Mut"), demand.transfer, site, reports)) return null;
+            if (!forward(sources, new Support(place, node, carrying, demand.mode === "Mut"), demand.transfer, site, reports)) return null;
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
@@ -621,7 +619,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         // Even a temporary with no inner loans cannot support an escape.
         if (immediate && !carrying && demand.mode === "Read" && (signature === null || types.resultBinding(signature).access === "Value")) {
             const temporary = new Support(writes.places().root(node, delivered), node, false, false);
-            if (!forward(bindings, sources, temporary, demand.transfer, site, reports)) return null;
+            if (!forward(sources, temporary, demand.transfer, site, reports)) return null;
             pending.append(new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
             continue;
         }
@@ -630,7 +628,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (signature === null) return refuse(syntax, node, reports);
         const contract = types.resultBinding(signature);
         if ((contract.access === "Value" && !carrying) || (demand.mode === "Mut" && contract.access !== "Mut")) return refuse(syntax, node, reports);
-        if (!derive(syntax, bindings, headers, action, node, signature, demand.transfer, contract, pending, reports)) return null;
+        if (!derive(syntax, headers, action, node, signature, demand.transfer, contract, pending, reports)) return null;
     }
     return sources;
 }
@@ -644,20 +642,13 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     const roots = new List<NodeId>();
     if (sources.count() === 0) return roots;
     const seen = new PairIndex();
-    const pending = new List<Support>();
     if (!reports.admitWork("access", sources.count(), syntax.span(source))) return null;
-    for (let index = sources.count(); index !== 0; index -= 1) pending.append(sources.at(index - 1));
-    while (pending.count() > 0) {
-        const current = pending.pop();
+    for (let index: uint32 = 0; index < sources.count(); index += 1) {
+        const current = sources.at(index);
         const root = current.place.root;
         if (seen.insert(root.index(), current.carried ? 1 : 0, 0) !== null) continue;
-        const parent = writes.loans?.carried(writes, root, syntax.span(source), reports) ?? null;
-        if (reports.stopped()) return null;
-        if (parent !== null && current.carried) {
-            if (!reports.admitWork("access", parent.count(), syntax.span(source))) return null;
-            for (let index = parent.count(); index !== 0; index -= 1) pending.append(parent.at(index - 1));
-            continue;
-        }
+        // Delivery has already resolved every carried input. Following
+        // the slot again would read a later installation in that slot.
         roots.append(current.carried ? root : current.site);
     }
     return roots;

@@ -111,7 +111,24 @@ function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, sl
     return mode === "MutArgument" || (mode === "ReadArgument" && access !== "Mut");
 }
 
-function choose(syntax: Syntax, bindings: Bindings, signature: NodeId, annotation: NodeId, path: LoanPath,
+function inputDepth(bindings: Bindings, types: Types, owner: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
+    if (input !== null) {
+        const kind = types.kind(input);
+        if (kind !== "Nominal") {
+            return path.shape === "Subtree" && (kind === "Variable" || kind === "Application") ? 0 : null;
+        }
+        owner = types.nominalOwner(input);
+    }
+    if (owner === null) return null;
+    const length = path.fields.count();
+    for (let index: uint32 = 0; index < length; index += 1) {
+        if (bindings.parent(path.fields.at(index))?.index() === owner.index()) return length - index;
+    }
+    return null;
+}
+
+function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: DeclarationId | null,
+    signature: NodeId, annotation: NodeId, path: LoanPath,
     term: NodeId | null, receiver: ReceiverAccess | null, parameters: ParameterList, transferable: PairIndex,
     origins: mut<List<Origin>>, reports: mut<Reports>): boolean {
     const count = parameters.types.count();
@@ -136,7 +153,10 @@ function choose(syntax: Syntax, bindings: Bindings, signature: NodeId, annotatio
     const first = origins.count();
     for (let slot: uint32 = 0; slot <= count; slot += 1) {
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
-            origins.append(new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, transferable.lookup(slot, 0) !== null, path.shape));
+            const carried = transferable.lookup(slot, 0) !== null;
+            if (carried && !reports.admitWork("headers", path.fields.count(), syntax.span(annotation))) return false;
+            const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types.at(slot - 1)) : null;
+            origins.append(new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth));
         }
     }
     const added = origins.count() - first;
@@ -196,7 +216,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
             selected = maps.select(syntax, bindings, selected, path.fields.at(step), reports);
             if (reports.stopped()) return null;
         }
-        if (!choose(syntax, bindings, signature, source, path, selected, receiver, parameters, transferable, origins, reports)) return null;
+        if (!choose(syntax, bindings, types, owner, signature, source, path, selected, receiver, parameters, transferable, origins, reports)) return null;
     }
     if (!maps.complete(syntax, reports)) return null;
     return types.bindings.intern(access, origins);

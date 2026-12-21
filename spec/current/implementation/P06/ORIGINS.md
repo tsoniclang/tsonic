@@ -80,6 +80,24 @@ the other elements' supports. A projection captured by move takes just
 the overlapping active supports. A retired support contributes neither
 a capture nor a suspension dependency.
 
+Form the correspondence on the declared signature. For a carried input
+whose nominal owner occurs along the result path, take the suffix from
+that owner's first field. For example, `item.left` selects `left` of
+an incoming pair and `item.left` of an incoming wrapper. Match by
+declaration. For an intact abstract input the selected path is empty.
+With no correspondence, preserve the common bound. Intern this choice
+and keep it under substitution. Select overlapping incoming leaves,
+strip the selected prefix and attach the result path once. Only an
+intact subtree retains further detail beneath it.
+
+At body entry, distinguish the carried leaves of an owned input from
+borrows of the storage holding it. Track the original input path as
+well as its present path through moves and installations. Replacing
+one field must leave the other incoming leaves available. Require
+each forwarded leaf to satisfy the same path selection the caller
+will apply. A carried input is a terminal origin for retention even if
+the original slot has since been reused.
+
 The constructor's selected signature has the same result binding as any
 other producer. Its paths describe the constructed owner, **not** a
 value returned by the constructor body. Execution of that body still

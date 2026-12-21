@@ -13,8 +13,11 @@ export class Origin {
     readonly access: ResultAccess;
     readonly carried: boolean;
     readonly shape: OriginShape;
+    readonly inputDepth: uint32 | null;
 
-    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean, shape: OriginShape) {
+    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean, shape: OriginShape,
+        inputDepth: uint32 | null) {
+        this.inputDepth = inputDepth;
         this.shape = shape;
         this.access = access;
         this.carried = carried;
@@ -63,6 +66,7 @@ export class ResultBindings {
             prefix = this.extend(prefix, origin.carried ? 1 : 0);
             prefix = this.extend(prefix, origin.shape === "Leaf" ? 0 : origin.shape === "Common" ? 1 : 2);
             prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
+            prefix = this.extend(prefix, origin.inputDepth === null ? 0 : origin.inputDepth + 1);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
                 prefix = this.extend(prefix, origin.field(step).index());

@@ -312,6 +312,13 @@ ambiguous or extra fields, duplicates and a body that swaps the left and
 right origins are errors. A single explicit input can cover an opaque
 generic carried subtree; forwarding it preserves its actual inner mapping.
 
+Forwarding an owned `StereoView` as a `StereoView` preserves each
+corresponding field. Both may name the same input. Rebuilding its left
+field from the input's right field violates that promise, including after
+moving the input into a local. Wrapping the pair adds an outer field
+without changing which loan supports each side. Where a result cannot
+identify a corresponding input path, keep all possible supports.
+
 A value containing a loan is lifetime-bound transitively through fields,
 union arms, fixed arrays, generic storage and closure environments. It can
 be moved and returned by value while its supporting origins live. It cannot

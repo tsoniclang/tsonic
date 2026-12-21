@@ -47,9 +47,15 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     const origin = syntax.span(source);
     const retained = writes.loans?.carried(writes, source, at, reports) ?? null;
     if (reports.stopped()) return false;
-    if (retained !== null && retained.count() !== 0) {
-        reports.report(Finding.suspension("SUSPEND03", at, origin));
-        return false;
+    if (retained !== null) {
+        if (!reports.admitWork("access", retained.count(), at)) return false;
+        for (let index: uint32 = 0; index < retained.count(); index += 1) {
+            // A symbolic owned input still gets the structural transfer
+            // check below. A local grant cannot cross the cut.
+            if (retained.at(index).carried) continue;
+            reports.report(Finding.suspension("SUSPEND03", at, origin));
+            return false;
+        }
     }
     if (syntax.kind(source) === "Parameter" && syntax.functionKind(bindings.definition(owner)) === "Async"
         && headers.parameterAccess(source) !== "OwnedArgument") {
