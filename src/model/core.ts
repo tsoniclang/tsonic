@@ -293,59 +293,53 @@ export class CoreCatalog {
         this.names = new TextIndex(0xffff_ffff);
         this.declarations = createList<CoreDeclaration>();
         this.prelude = prelude;
-        this.scalar("int8", "Int8");
-        this.scalar("int16", "Int16");
-        this.scalar("int32", "Int32");
-        this.scalar("int64", "Int64");
-        this.scalar("uint8", "UInt8");
-        this.scalar("uint16", "UInt16");
-        this.scalar("uint32", "UInt32");
-        this.scalar("uint64", "UInt64");
-        this.scalar("float32", "Float32");
-        this.scalar("float64", "Float64");
-        this.declare(new OverflowScope(rowCount(this.declarations)));
-        this.declare(new CoreDecorator(rowCount(this.declarations), "reference"));
-        this.declare(new CoreDecorator(rowCount(this.declarations), "drop"));
-        this.declare(new CoreDecorator(rowCount(this.declarations), "finish"));
-        this.declare(new MutableAccess(rowCount(this.declarations)));
-        this.declare(new Capability(rowCount(this.declarations), "Movable"));
-        this.declare(new Capability(rowCount(this.declarations), "Copyable"));
-        this.declare(new Capability(rowCount(this.declarations), "ImplicitlyCopyable"));
-        this.declare(new CopyOperation(rowCount(this.declarations)));
-        this.declare(new PatternOperation(rowCount(this.declarations)));
-        this.declare(new ConstructorBound(rowCount(this.declarations)));
-        this.declare(new OperatorTable(rowCount(this.declarations)));
-        this.declare(new ComptimeOperation(rowCount(this.declarations)));
-        this.declare(new MoveOperation(rowCount(this.declarations)));
-        this.declare(new Collection(rowCount(this.declarations), "FixedArray"));
-        this.declare(new Collection(rowCount(this.declarations), "Fin"));
-        this.declare(new OwnedAccess(rowCount(this.declarations)));
-        this.declare(new BorrowAccess(rowCount(this.declarations)));
-        this.declare(new OriginContract(rowCount(this.declarations)));
-        this.declare(new UnsafeOperation(rowCount(this.declarations)));
-        this.resource("Shared");
-        this.resource("Weak");
-        this.resource("Mutex");
-        this.resource("Atomic");
-        this.resource("Task");
-        this.resource("Sequence");
-        this.resource("Error");
-        this.declare(new Capability(rowCount(this.declarations), "Sendable"));
-        this.declare(new Capability(rowCount(this.declarations), "Shareable"));
+        let next: uint32 = 0;
+        next = this.declare(new Scalar(next, "int8", "Int8"));
+        next = this.declare(new Scalar(next, "int16", "Int16"));
+        next = this.declare(new Scalar(next, "int32", "Int32"));
+        next = this.declare(new Scalar(next, "int64", "Int64"));
+        next = this.declare(new Scalar(next, "uint8", "UInt8"));
+        next = this.declare(new Scalar(next, "uint16", "UInt16"));
+        next = this.declare(new Scalar(next, "uint32", "UInt32"));
+        next = this.declare(new Scalar(next, "uint64", "UInt64"));
+        next = this.declare(new Scalar(next, "float32", "Float32"));
+        next = this.declare(new Scalar(next, "float64", "Float64"));
+        next = this.declare(new OverflowScope(next));
+        next = this.declare(new CoreDecorator(next, "reference"));
+        next = this.declare(new CoreDecorator(next, "drop"));
+        next = this.declare(new CoreDecorator(next, "finish"));
+        next = this.declare(new MutableAccess(next));
+        next = this.declare(new Capability(next, "Movable"));
+        next = this.declare(new Capability(next, "Copyable"));
+        next = this.declare(new Capability(next, "ImplicitlyCopyable"));
+        next = this.declare(new CopyOperation(next));
+        next = this.declare(new PatternOperation(next));
+        next = this.declare(new ConstructorBound(next));
+        next = this.declare(new OperatorTable(next));
+        next = this.declare(new ComptimeOperation(next));
+        next = this.declare(new MoveOperation(next));
+        next = this.declare(new Collection(next, "FixedArray"));
+        next = this.declare(new Collection(next, "Fin"));
+        next = this.declare(new OwnedAccess(next));
+        next = this.declare(new BorrowAccess(next));
+        next = this.declare(new OriginContract(next));
+        next = this.declare(new UnsafeOperation(next));
+        next = this.declare(new Resource(next, "Shared"));
+        next = this.declare(new Resource(next, "Weak"));
+        next = this.declare(new Resource(next, "Mutex"));
+        next = this.declare(new Resource(next, "Atomic"));
+        next = this.declare(new Resource(next, "Task"));
+        next = this.declare(new Resource(next, "Sequence"));
+        next = this.declare(new Resource(next, "Error"));
+        next = this.declare(new Capability(next, "Sendable"));
+        this.declare(new Capability(next, "Shareable"));
     }
 
-    private resource(this: mut<CoreCatalog>, name: ResourceKind): void {
-        this.declare(new Resource(rowCount(this.declarations), name));
-    }
-
-    private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
-        this.declare(new Scalar(rowCount(this.declarations), name, domain));
-    }
-
-    private declare(this: mut<CoreCatalog>, value: CoreDeclaration): void {
+    private declare(this: mut<CoreCatalog>, value: CoreDeclaration): uint32 {
         const slot = this.names.intern(value.name);
         if (slot !== rowCount(this.declarations) || slot !== value.position) throw new Error("Duplicate core declaration");
         appendRow(this.declarations, value);
+        return rowCount(this.declarations);
     }
 
     count(): uint32 { return rowCount(this.declarations); }
