@@ -67,11 +67,11 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
             if (!literal.commit(syntax, builder, headers.editTypes(), operand, required, reports)) return false;
             continue;
         }
-        const actual = builder.action(operand);
+        const actual = builder.actionType(operand);
         if (actual === null) return false;
-        if (!builder.fit(syntax, headers, operand, required, actual.type, "Owned", reports)) {
+        if (!builder.fit(syntax, headers, operand, required, actual, "Value", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
-                syntax.span(syntax.child(node, 0)), headers.types().kind(required), headers.types().kind(actual.type)));
+                syntax.span(syntax.child(node, 0)), headers.types().kind(required), headers.types().kind(actual)));
             return false;
         }
     }

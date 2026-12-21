@@ -482,26 +482,29 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         return declareLocal(syntax, bindings, headers, builder, node, reports);
     }
     if (kind === "Assign") {
-        const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
+        const site = syntax.ungroup(syntax.child(node, 0));
+        const place = builder.action(site);
         if (place !== null && place.kind === "ParameterPlace") {
             const right = syntax.child(node, 1);
-            const source = builder.action(right);
+            const source = builder.actionType(right);
             if (source === null) return null;
-            if (!builder.fit(syntax, headers, right, place.type, source.type, "Owned", reports)) {
-                const formal = syntax.parameter(bindings.definition(owner), place.parameter);
+            const destination = place.type;
+            const parameter = place.parameter;
+            const storage = place.storage;
+            const binding = syntax.parameter(bindings.definition(owner), parameter);
+            if (!builder.fit(syntax, headers, right, destination, source, "Value", reports)) {
                 if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
-                    syntax.span(formal), headers.types().kind(place.type), headers.types().kind(source.type)));
+                    syntax.span(binding), headers.types().kind(destination), headers.types().kind(source)));
                 return null;
             }
-            const binding = syntax.parameter(bindings.definition(owner), place.parameter);
-            if (headers.types().parameterAccess(headers.callableType(owner), place.parameter) === "OwnedArgument"
-                && !locals.writes.availableRoot(binding, place.storage, syntax.span(node), reports)) return null;
+            if (headers.types().parameterAccess(headers.callableType(owner), parameter) === "OwnedArgument"
+                && !locals.writes.availableRoot(binding, storage, syntax.span(node), reports)) return null;
             const state = locals.writes.installLocal(binding, true);
             const action = state.empty() ? "InitializeParameter" : state.partial() ? "ConditionalParameterWrite" : "ReplaceParameter";
-            if (!locals.writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
-            return new ParameterAccess(action, headers.editTypes().primitive("Void"), place.parameter, place.storage);
+            if (!locals.writes.invalidateBinding(binding, storage, syntax.span(node), reports)) return null;
+            return new ParameterAccess(action, headers.editTypes().primitive("Void"), parameter, storage);
         }
-        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, headers, builder, node, place, reports)
+        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, headers, builder, node, site, reports)
             : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);

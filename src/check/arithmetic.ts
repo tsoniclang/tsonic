@@ -61,11 +61,11 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     const result = headers.types().resultType(signature);
     if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
     const first = syntax.child(node, 0);
-    const place = builder.action(first);
-    if (place === null) throw new Error("Missing update destination");
-    if (!builder.fit(syntax, headers, node, place.type, result, "Owned", reports)) {
+    const destination = builder.actionType(first);
+    if (destination === null) throw new Error("Missing update destination");
+    if (!builder.fit(syntax, headers, node, destination, result, "Value", reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
-            headers.types().kind(place.type), headers.types().kind(result)));
+            headers.types().kind(destination), headers.types().kind(result)));
         return null;
     }
     return new SlotCall("OperatorUpdate", headers.editTypes().primitive("Void"), operator, declaration, signature, winner.actuals);

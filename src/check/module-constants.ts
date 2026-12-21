@@ -18,20 +18,20 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     const definition = bindings.definition(owner);
     const annotation = syntax.localType(definition);
     const root = syntax.constantValue(definition);
-    const action = builder.action(root);
-    if (action === null) throw new Error("Missing constant initializer");
+    const source = builder.actionType(root);
+    if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
-        if (headers.types().kind(action.type) === "Void") {
+        if (headers.types().kind(source) === "Void") {
             reports.report(Finding.local("LOCAL03", syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
-        headers.inferConstant(owner, action.type);
+        headers.inferConstant(owner, source);
         return true;
     }
     const destination = headers.declaredType(owner);
-    if (builder.fit(syntax, headers, root, destination, action.type, "Owned", reports)) return true;
+    if (builder.fit(syntax, headers, root, destination, source, "Value", reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
-        syntax.span(annotation), headers.types().kind(destination), headers.types().kind(action.type)));
+        syntax.span(annotation), headers.types().kind(destination), headers.types().kind(source)));
     return false;
 }
 

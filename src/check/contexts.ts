@@ -1,5 +1,6 @@
 import { DeclarationList, NodeList } from "../model/id-lists.js";
-import { type ReceiverAccess, TypeList, type Types } from "../types/formation.js";
+import type { ResultAccess } from "../types/origins.js";
+import { TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply, type Interfaces } from "./interfaces.js";
 import { Continuations } from "./continuations.js";
@@ -817,7 +818,7 @@ export class BodyBuilder {
     }
 
     fit(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
-        access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
+        access: ResultAccess | null, reports: mut<Reports>): boolean {
         if (!this.fitSource(syntax, headers, node, destination, source, access, reports)) return false;
         if (access === null || this.preparation.trial()) return true;
         const kind = headers.types().kind(source);
@@ -833,13 +834,15 @@ export class BodyBuilder {
             if (!reports.admitWork("relation", 2, syntax.span(choice))) return false;
             const action = this.action(choice);
             if (action === null || (action.kind !== "Conditional" && action.kind !== "Coalesce")) throw new Error("Missing choice");
+            const result = action.type;
+            const present = action.kind === "Coalesce" ? action.present : null;
             const start = syntax.childCount(choice) - 2;
             for (let slot = start; slot < start + 2; slot += 1) {
                 const operand = syntax.child(choice, slot);
-                const value = this.action(operand);
+                const value = this.actionType(operand);
                 if (value === null) return false;
-                const actual = slot === start && action.kind === "Coalesce" ? action.present : value.type;
-                if (!this.fitSource(syntax, headers, operand, action.type, actual, access, reports)) return false;
+                const actual = slot === start && present !== null ? present : value;
+                if (!this.fitSource(syntax, headers, operand, result, actual, access, reports)) return false;
                 const child = this.delivered(syntax, operand);
                 if (syntax.kind(child) === "Conditional" || syntax.kind(child) === "Coalesce") pending.append(child);
             }
@@ -848,7 +851,7 @@ export class BodyBuilder {
     }
 
     private fitSource(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
-        access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
+        access: ResultAccess | null, reports: mut<Reports>): boolean {
         const site = syntax.span(node);
         if (accepts(headers.types(), destination, source, reports, site)) return true;
         const kind = headers.types().kind(source);

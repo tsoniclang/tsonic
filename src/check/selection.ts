@@ -379,7 +379,7 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
         const actual = argumentType(builder, argument);
         const access = headers.types().parameterAccess(signature, slot - first);
         if (!builder.fit(syntax, headers, argument, destination, actual,
-            access === "ReadArgument" ? "Read" : access === "OwnedArgument" ? "Owned" : "Mut", reports)) {
+            access === "ReadArgument" ? "Read" : access === "OwnedArgument" ? "Value" : "Mut", reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
                 reports.report(access === "MutArgument" ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
                     : Finding.mismatch("CALL03", syntax.span(argument), null, headers.types().kind(destination), headers.types().kind(actual)));

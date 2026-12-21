@@ -23,18 +23,18 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (annotation !== null && declared === null) return null;
     const empty = syntax.kind(node) === "UninitializedLet";
     const source = empty ? null : syntax.child(node, syntax.childCount(node) - 1);
-    const value = source === null ? null : builder.action(source);
+    const value = source === null ? null : builder.actionType(source);
     if (source !== null && value === null) return null;
-    const type = declared ?? (value === null ? null : value.type) ?? null;
+    const type = declared ?? value;
     if (type === null) throw new Error("Missing local type");
     if (headers.types().kind(type) === "Void") {
         if (source !== null && annotation === null) reports.report(Finding.local("LOCAL03", syntax.span(source), syntax.span(name)));
         return null;
     }
     const annotated = annotation === null ? null : headers.loanAccess(bindings, annotation);
-    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value.type, annotated ?? "Value", reports)) {
+    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value, annotated ?? "Value", reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
-            syntax.span(annotation ?? name), headers.types().kind(type), headers.types().kind(value.type)));
+            syntax.span(annotation ?? name), headers.types().kind(type), headers.types().kind(value)));
         return null;
     }
     const base = source === null ? null : builder.action(builder.delivered(syntax, source));
@@ -134,23 +134,28 @@ export class LocalFlow {
     }
 
     assign(this: mut<LocalFlow>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-        place: LocalAction, reports: mut<Reports>): LocalAction | null {
+        site: NodeId, reports: mut<Reports>): LocalAction | null {
+        const place = builder.action(site);
+        if (place === null || place.kind !== "LocalPlace") throw new Error("Missing local destination");
+        const type = place.type;
+        const storage = place.storage;
+        const access = place.access;
         const right = syntax.child(node, 1);
-        const value = builder.action(right);
+        const value = builder.actionType(right);
         if (value === null) return null;
         const local = place.local;
-        if (!builder.fit(syntax, headers, right, place.type, value.type, "Owned", reports)) {
+        if (!builder.fit(syntax, headers, right, type, value, "Value", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
-                syntax.span(syntax.child(local, 0)), headers.types().kind(place.type), headers.types().kind(value.type)));
+                syntax.span(syntax.child(local, 0)), headers.types().kind(type), headers.types().kind(value)));
             return null;
         }
-        if (!this.writes.availableRoot(local, place.storage, syntax.span(node), reports)) return null;
+        if (!this.writes.availableRoot(local, storage, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
         const state = this.writes.installLocal(local, binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
                                                           || binding.kind === "ArrowParameter")
             || this.writes.captured(local));
         const action = state.empty() ? "InitializeLocal" : state.partial() ? "ConditionalLocalWrite" : "ReplaceLocal";
-        if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
-        return new LocalAction(action, headers.editTypes().primitive("Void"), local, place.storage, place.access);
+        if (!this.writes.invalidateBinding(local, storage, syntax.span(node), reports)) return null;
+        return new LocalAction(action, headers.editTypes().primitive("Void"), local, storage, access);
     }
 }

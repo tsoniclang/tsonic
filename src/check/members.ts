@@ -214,21 +214,24 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
     const field = place.kind === "FieldPlace" ? place.field : null;
     const related = syntax.span(field === null ? base : bindings.nameNode(field));
     const right = syntax.child(node, 1);
-    const value = builder.action(right);
+    const value = builder.actionType(right);
     if (value === null) return null;
     const access = place.kind === "FieldPlace" ? place.installation : "Value";
-    if (!builder.fit(syntax, headers, right, place.type, value.type, access, reports)) {
+    const destination = place.type;
+    const location = place.place;
+    const payload = place.kind === "PayloadPlace";
+    if (!builder.fit(syntax, headers, right, destination, value, access, reports)) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY02", syntax.span(right), related, headers.types().kind(place.type), headers.types().kind(value.type)));
+            reports.report(Finding.mismatch("BODY02", syntax.span(right), related, headers.types().kind(destination), headers.types().kind(value)));
         }
         return null;
     }
-    if (!writes.invalidateAssignment(place.place, syntax.span(node), reports)) return null;
-    if (place.kind === "PayloadPlace") return new EvaluationAction("ReplacePayload", headers.editTypes().primitive("Void"));
+    if (!writes.invalidateAssignment(location, syntax.span(node), reports)) return null;
+    if (payload) return new EvaluationAction("ReplacePayload", headers.editTypes().primitive("Void"));
     if (field === null) return new EvaluationAction("ReplaceIndex", headers.editTypes().primitive("Void"));
     const receiver = writes.owner === null ? null : builder.action(base);
     const state = receiver !== null && receiver.kind === "Receiver" ? writes.installField(field)
-        : writes.refill(place.place, syntax.span(left), reports);
+        : writes.refill(location, syntax.span(left), reports);
     if (state === null) return null;
     const action = state.empty() ? "InitializeField" : state.partial() ? "ConditionalFieldWrite" : "ReplaceField";
     return new FieldAction(action, headers.editTypes().primitive("Void"), field);
