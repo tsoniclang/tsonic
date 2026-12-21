@@ -133,6 +133,13 @@ has no such demand. Abandoned candidates and failed loop iterations
 rewind edges. Publish the resulting input requirement on the checked
 formal occurrence, not the temporary edge list.
 
+An expression temporary supporting a prepared view is a local origin.
+For `consume(new View(new Item()))`, keep the Item occurrence as well
+as any loans it carries. A synchronous consumer may use the view during
+the call. A consumer forwarding it to retained storage requires an
+independent input, which fails at this call. An immediate loan never
+authorizes a stored local or a return to outlive the expression.
+
 For example, if `install(cb)` forwards its owned argument to a retaining
 external, wrapping that call in another function cannot make a closure
 borrowing a caller local safe. An independently captured snapshot has no

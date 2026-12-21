@@ -617,9 +617,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             continue;
         }
         const signature = selectedSignature(action);
-        // A fresh read input survives the full expression. Follow what
-        // it carries without creating a persistent place for the temporary.
+        // Keep the actual temporary as a local origin through the call.
+        // Even a temporary with no inner loans cannot support an escape.
         if (immediate && !carrying && demand.mode === "Read" && (signature === null || types.resultBinding(signature).access === "Value")) {
+            const temporary = new Support(writes.places().root(node, delivered), node, false, false);
+            if (!forward(bindings, sources, temporary, demand.transfer, site, reports)) return null;
             pending.append(new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
             continue;
         }
@@ -637,7 +639,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): List<NodeId> | null {
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, "Read", action.type, reports, "Environment");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, "Read", action.type, reports, "Prepared");
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     const roots = new List<NodeId>();
     if (sources.count() === 0) return roots;
