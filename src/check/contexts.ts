@@ -535,7 +535,7 @@ export class BodyMark implements ImplicitlyCopyable {
 
 export class BodyBuilder {
     preparation: Preparation;
-    readonly failures: FailureChecks;
+    failures: FailureChecks;
     readonly retention: Retention;
     replacements: Replacements;
     readonly continuations: Continuations;

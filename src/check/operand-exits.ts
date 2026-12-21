@@ -2,16 +2,16 @@ import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
+import type { FailureChecks } from "./failures.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Handlers } from "./handlers.js";
 import type { Initialization } from "./initialization.js";
 
-export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failure: mut<BodyBuilder> | null,
-    reports: mut<Reports>): boolean {
-    if (failure !== null) return failure.failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
+export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failures: mut<FailureChecks>,
+    failing: boolean, reports: mut<Reports>): boolean {
+    if (failing) return failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
     reports.report(Finding.access("LOAN02", syntax.span(site), syntax.span(invalid)));
     return false;
 }
@@ -78,14 +78,14 @@ export class OperandExit {
             const invalid = loans.invalidOnExit(writes, slot.source, site, reports, slot.cleanupOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
-            return cleanupConflict(syntax, this.node, invalid, this.close ? null : builder, reports);
+            return cleanupConflict(syntax, this.node, invalid, builder.failures, !this.close, reports);
         }
         return true;
     }
 }
 
 export class OperandExits {
-    private readonly positions: PairIndex;
+    private positions: PairIndex;
     private entries: List<OperandExit | null>;
     private cuts: boolean;
 
@@ -97,14 +97,21 @@ export class OperandExits {
 
     suspends(): boolean { return this.cuts; }
 
-    record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): mut<OperandExit> {
-        if (this.positions.insert(node.index(), close ? 1 : 0, rowCount(this.entries)) !== null) {
+    record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): uint32 {
+        const position = rowCount(this.entries);
+        if (this.positions.insert(node.index(), close ? 1 : 0, position) !== null) {
             throw new Error("Duplicate operand exit");
         }
         if (close) this.cuts = true;
         appendRow(this.entries, new OperandExit(node, boundary, close));
-        let entry = editLast(this.entries);
-        if (entry === null) throw new Error("Missing operand exit");
+        return position;
+    }
+
+    edit(this: mut<OperandExits>, position: uint32, node: NodeId, close: boolean): mut<OperandExit> {
+        let entry = editRow(this.entries, position);
+        if (entry === null || entry.node.index() !== node.index() || entry.close !== close) {
+            throw new Error("Crossed operand exit");
+        }
         return entry;
     }
 

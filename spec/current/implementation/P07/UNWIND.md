@@ -37,6 +37,12 @@ infer either from a target exception table.
   finalizer can then select the recipient and check for a displaced owner
   in constant time. A jump still stops at its target loop. Suspension
   separately visits every active finalizer under the flow budget.
+  The invocation retains the statement's sparse operand exits across
+  nested body checks. Use the entry position, source and leg to attach
+  cleanup and handler routing. Failure protection is specific to a
+  failure edge. Report an actual close conflict directly. Transfer the
+  table to ordered access once, leaving it intact during a compile-time
+  argument check.
   A pending operand identifies its handler and transfer by position.
   Both stay in place until ordered access takes that operand and completes
   the same edge. Resolve the row after any growth. Never retain an address

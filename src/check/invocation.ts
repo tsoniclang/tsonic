@@ -89,7 +89,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
                 const boundary = arrow ?? definition;
                 valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)
                     && (frame.locals.resources === null || frame.locals.resources.check(syntax, headers.types(), frame.locals.writes,
-                        boundary, frame.root, reports, null, null));
+                        boundary, frame.root, reports, builder.failures, false, frame.locals.exits, null));
             }
         } else valid = checkBlock(syntax, bindings, headers, builder, owner, frame.root, frame.locals, frame.cursor, frame.scan, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
@@ -133,8 +133,9 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     if (exit.kind === "Throw") {
         if (locals.resources !== null && !releaseFailure(syntax, headers.types(), builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!locals.writes.holes.complete(boundary, syntax.span(exit.source), reports)
-        || (locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, exit.source, reports, null, null))) scan.reject();
-    if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, null);
+        || (locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, exit.source, reports,
+            builder.failures, false, locals.exits, null))) scan.reject();
+    if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, locals.exits, null);
     const site = syntax.span(exit.source);
     if (exit.kind === "Break" || exit.kind === "Continue") {
         let current = editLast(scan.loops);
@@ -233,7 +234,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             const boundary = closed.node.index() === block.index() ? definition
                 : depth === 0 ? closed.node : locals.handlers.at(depth - 1).boundary(syntax, closed.node);
             if (scan.control.live() && locals.resources !== null
-                && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, closed.node, reports, null, null)) scan.reject();
+                && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, closed.node, reports,
+                    builder.failures, false, locals.exits, null)) scan.reject();
             const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);
             let guard = locals.writes.lastGuard();
             while (guard !== null && guard.index() > closed.node.index()) {

@@ -14,7 +14,8 @@ import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
 import { type Action, selectedSignature } from "./operations.js";
-import { cleanupConflict, type OperandExit } from "./operand-exits.js";
+import type { FailureChecks } from "./failures.js";
+import { cleanupConflict, type OperandExits } from "./operand-exits.js";
 import type { Place } from "./places.js";
 import { bindInput } from "./inputs.js";
 import { checkTransfer } from "./transport.js";
@@ -586,7 +587,7 @@ export class Resources {
     }
 
     check(syntax: Syntax, types: Types, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,
-        failure: mut<BodyBuilder> | null, operand: mut<OperandExit> | null): boolean {
+        failures: mut<FailureChecks>, failing: boolean, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.index() === this.root.index();
         if (leaving && syntax.kind(this.root) === "Arrow") {
@@ -594,26 +595,26 @@ export class Resources {
             if (reports.stopped()) return false;
             if (missing !== null) {
                 const origin = syntax.span(missing);
-                if (failure !== null) return failure.failures.protect(syntax, site, origin, "Capture", reports);
+                if (failing) return failures.protect(syntax, site, origin, "Capture", reports);
                 reports.report(Finding.access("ARROW02", span, origin));
                 return false;
             }
         }
-        if (leaving && failure !== null) {
+        if (leaving && failing) {
             if (this.constructorOwner && writes.readableReceiver()) {
-                return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
             if (!reports.admitWork("flow", rowCount(this.fields), span)) return false;
             for (let index: uint32 = 0; index < rowCount(this.fields); index += 1) {
                 const field = rowAt(this.fields, index);
                 if (field.field === null) throw new Error("Missing constructed field");
                 if (!writes.field(field.field).empty() && this.owes(types, field.storage, writes.installedCases(field), span, reports)) {
-                    return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                    return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
                 }
                 if (reports.stopped()) return false;
             }
         }
-        if (leaving || failure !== null) {
+        if (leaving || failing) {
             if (!reports.admitWork("flow", rowCount(this.children), span)) return false;
             for (let index: uint32 = 0; index < rowCount(this.children); index += 1) {
                 const child = rowAt(this.children, index);
@@ -621,8 +622,8 @@ export class Resources {
                     if (reports.stopped()) return false;
                     continue;
                 }
-                if (failure === null) return abandon(span, syntax.span(this.root), reports);
-                return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                if (!failing) return abandon(span, syntax.span(this.root), reports);
+                return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
         }
         for (let index = rowCount(this.slots); index !== 0; index -= 1) {
@@ -631,21 +632,22 @@ export class Resources {
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
             if (slot.kind === "MustFinish" && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
-                if (failure === null) return abandon(span, syntax.span(slot.source), reports);
-                return failure.failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
+                if (!failing) return abandon(span, syntax.span(slot.source), reports);
+                return failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
             }
             if (reports.stopped()) return false;
             if (writes.loans === null) continue;
             const cleanupOnly = this.interested.lookup(slot.source.index(), 0) === null;
             if (!writes.loans.required(slot.source, cleanupOnly)) continue;
             if (operand !== null) {
-                operand.retain(slot.source, cleanupOnly);
+                if (exits === null) throw new Error("Missing operand cleanup");
+                exits.edit(operand, site, !failing).retain(slot.source, cleanupOnly);
                 continue;
             }
             const invalid = writes.loans.invalidOnExit(writes, slot.source, span, reports, cleanupOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
-            return cleanupConflict(syntax, site, invalid, failure, reports);
+            return cleanupConflict(syntax, site, invalid, failures, failing, reports);
         }
         return true;
     }
@@ -663,11 +665,12 @@ export class Resources {
     }
 }
 
-export function releaseFailure(syntax: Syntax, types: Types, builder: mut<BodyBuilder>, locals: LocalFlow, site: NodeId,
-    boundary: NodeId, reports: mut<Reports>, operand: mut<OperandExit> | null): boolean {
+export function releaseFailure(syntax: Syntax, types: Types, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, site: NodeId,
+    boundary: NodeId, reports: mut<Reports>, operand: uint32 | null): boolean {
     const resources = locals.resources;
     const hole = locals.writes.holes.outstanding(boundary, syntax.span(site), reports);
     if (reports.stopped()) return false;
     if (hole !== null) return builder.failures.protect(syntax, site, hole, "Hole", reports);
-    return resources === null || resources.check(syntax, types, locals.writes, boundary, site, reports, builder, operand);
+    return resources === null || resources.check(syntax, types, locals.writes, boundary, site, reports,
+        builder.failures, true, locals.exits, operand);
 }

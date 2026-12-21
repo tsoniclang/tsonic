@@ -7,7 +7,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder, Completion, ExitStreamId } from "./contexts.js";
 import type { Control } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
-import type { OperandExit } from "./operand-exits.js";
+import type { OperandExits } from "./operand-exits.js";
 import { EvaluationAction, LocalAction, Protection } from "./operations.js";
 
 class Transfer {
@@ -61,12 +61,15 @@ class Handler {
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
-        reports: mut<Reports>, operand: mut<OperandExit> | null): boolean {
+        reports: mut<Reports>, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         if (this.finalizing()) throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
         const slot = rowCount(this.transfers);
         appendRow(this.transfers, new Transfer(exit));
-        if (operand !== null) operand.route(this.position, slot);
+        if (operand !== null) {
+            if (exits === null || (exit.kind !== "Throw" && exit.kind !== "Close")) throw new Error("Missing operand route");
+            exits.edit(operand, exit.source, exit.kind === "Close").route(this.position, slot);
+        }
         return writes.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
             headers.types(), syntax.span(exit.source), reports);
     }

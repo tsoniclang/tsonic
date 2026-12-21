@@ -166,7 +166,7 @@ export class Repetition {
         }
         if (scope !== null) {
             if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, types, locals.writes,
-                this.node, this.node, reports, null, null)) this.valid = false;
+                this.node, this.node, reports, builder.failures, false, locals.exits, null)) this.valid = false;
             builder.editScopes().store(bindings.scopeOf(this.node), this.node, 0, scope, control.skips(),
                 locals.resources === null ? null : locals.resources.leave(this.node));
         }

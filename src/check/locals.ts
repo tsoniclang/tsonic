@@ -1,10 +1,11 @@
 import type { Resources } from "./release.js";
+import { OperandExits } from "./operand-exits.js";
 import { Handlers } from "./handlers.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -60,6 +61,7 @@ export class ArrowBody implements ImplicitlyCopyable {
 
 export class LocalFlow {
     handlers: Handlers;
+    exits: OperandExits | null;
     resources: Resources | null;
     readonly arrow: ArrowBody | null;
     writes: Initialization;
@@ -67,10 +69,22 @@ export class LocalFlow {
 
     constructor(writes: Initialization, arrow: ArrowBody | null) {
         this.handlers = new Handlers();
+        this.exits = null;
         this.resources = null;
         this.facts = null;
         this.writes = writes;
         this.arrow = arrow;
+    }
+
+    recordExit(this: mut<LocalFlow>, node: NodeId, boundary: NodeId, close: boolean): uint32 {
+        if (this.exits === null) this.exits = new OperandExits();
+        return this.exits.record(node, boundary, close);
+    }
+
+    takeExits(this: mut<LocalFlow>): OperandExits | null {
+        const exits = this.exits;
+        this.exits = null;
+        return exits;
     }
 
     forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
