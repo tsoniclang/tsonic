@@ -523,7 +523,7 @@ export class Bodies {
 
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
     takesPayload(argument: NodeId): boolean { return this.sites.takesPayload(argument); }
-    actionAt(node: NodeId): Action | null { return this.sites.action(node); }
+    actionAt(node: owned<NodeId>): borrow<Action | null> { return this.sites.action(node); }
     actionTypeAt(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     useAt(node: NodeId, context: ContextId): UseKind | null {

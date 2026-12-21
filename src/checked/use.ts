@@ -3,7 +3,7 @@ import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
-import type { CheckedContext } from "../check/contexts.js";
+import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Suspension } from "../check/continuations.js";
 import type { Capture } from "../check/environment.js";
 import type { ReleaseKind, ReleaseRole, ReleaseSlot } from "../check/release.js";
@@ -12,6 +12,7 @@ import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { ArgumentAccess, ReceiverAccess, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -58,6 +59,87 @@ export class CheckedInterfaceDelivery {
     }
 }
 
+function functionTarget(bodies: Bodies, node: owned<NodeId>): DeclarationId {
+    const action = bodies.actionAt(node);
+    if (action !== null && (action.kind === "ExternalCall" || action.kind === "SourceCall")) return action.target.declaration;
+    if (action === null || (action.kind !== "FunctionValue" && action.kind !== "FunctionTarget"
+            && action.kind !== "ExternalValue" && action.kind !== "ExternalTarget")) throw new Error("Not a source function");
+    return action.declaration;
+}
+
+function indexSelection(bodies: Bodies, node: owned<NodeId>): borrow<IndexSelection> {
+    const action = bodies.actionAt(node);
+    if (action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")) {
+        throw new Error("Not an element selection");
+    }
+    return action;
+}
+
+function elementOrdinal(bodies: Bodies, owner: CheckedContext, node: NodeId, action: IndexSelection): uint32 | null {
+    const key = owner.specialization;
+    if (!action.dynamic() || key === null) return action.index;
+    return bodies.instance(key).constantIndex(node);
+}
+
+function requireLoop(syntax: Syntax, node: NodeId): void {
+    const form = syntax.kind(node);
+    if (form !== "While" && form !== "For") throw new Error("Not a loop");
+}
+
+function protection(bodies: Bodies, node: owned<NodeId>): borrow<Protection> {
+    const action = bodies.actionAt(node);
+    if (action === null || action.kind !== "Try") throw new Error("Not a protected region");
+    return action;
+}
+
+function valueCall(bodies: Bodies, node: owned<NodeId>): borrow<ValueCall> {
+    const action = bodies.actionAt(node);
+    if (action === null || action.kind !== "ValueCall") throw new Error("Not a callable value invocation");
+    return action;
+}
+
+function typeArguments(bodies: Bodies, node: owned<NodeId>): Environment | null {
+    const action = bodies.actionAt(node);
+    if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
+            || action.kind === "MethodTarget" || action.kind === "MethodName"
+            || action.kind === "FunctionTarget" || action.kind === "ExternalTarget")) return action.actuals;
+    if (action !== null && (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall")) return action.target.actuals;
+    throw new Error("No named selection");
+}
+
+function selectedClosure(bodies: Bodies, node: owned<NodeId>): borrow<Closure> {
+    const action = bodies.actionAt(node);
+    if (action === null || action.kind !== "Closure") throw new Error("Not an arrow");
+    return action;
+}
+
+function captureAt(bodies: Bodies, node: owned<NodeId>, position: owned<uint32>): borrow<Capture> {
+    const plan = selectedClosure(bodies, node).captures;
+    if (plan === null) invalidRange("Invalid capture");
+    return plan.at(position);
+}
+
+function suspension(bodies: Bodies, node: owned<NodeId>): borrow<Suspension> {
+    const operation = bodies.actionAt(node);
+    if (operation === null || (operation.kind !== "Await" && operation.kind !== "Yield")) throw new Error("Not a suspension");
+    return operation;
+}
+
+function projectedType(data: ProgramData, owner: CheckedContext, template: TypeId): TypeRef {
+    const key = owner.specialization;
+    const actual = data.bodies.projectType(data.headers.types(), key, template);
+    return issueCredential(data.refs.type, actual.index());
+}
+
+function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeId): TypeId | null {
+    const receiver = data.bodies.actionAt(base);
+    if (receiver === null) throw new Error("Missing receiver");
+    const types = data.headers.types();
+    const key = owner.specialization;
+    const type = data.bodies.projectType(types, key, receiver.type);
+    return types.kind(type) === "Interface" ? type : null;
+}
+
 function requireRelease(data: ProgramData, owner: CheckedContext, node: NodeId): ReleaseSlot {
     const slot = data.bodies.contextRelease(owner, node);
     if (slot === null) throw new Error("Not a release site");
@@ -77,12 +159,6 @@ export class CheckedUse {
         this.#role = role;
         this.#node = node;
         this.#context = context;
-    }
-
-    #type(template: TypeId): TypeRef {
-        const key = this.#owner.specialization;
-        const actual = this.#data.bodies.projectType(this.#data.headers.types(), key, template);
-        return issueCredential(this.#data.refs.type, actual.index());
     }
 
     kind(): UseKind { return this.#role; }
@@ -132,7 +208,7 @@ export class CheckedUse {
     presentType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "Coalesce") throw new Error("Not a coalescing expression");
-        return this.#type(action.present);
+        return projectedType(this.#data, this.#owner, action.present);
     }
 
     matchedType(): TypeRef {
@@ -155,7 +231,7 @@ export class CheckedUse {
         const action = this.#data.bodies.actionAt(this.#node);
         const target = action !== null && action.kind === "TypeTest" ? action.target : action;
         if (target === null || target.kind !== "PatternTarget") throw new Error("Not a type test");
-        return this.#type(target.pattern);
+        return projectedType(this.#data, this.#owner, target.pattern);
     }
 
     operator(): NumericOperator {
@@ -219,14 +295,6 @@ export class CheckedUse {
         return action.target.rule;
     }
 
-    #functionTarget(): DeclarationId {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action !== null && (action.kind === "ExternalCall" || action.kind === "SourceCall")) return action.target.declaration;
-        if (action === null || (action.kind !== "FunctionValue" && action.kind !== "FunctionTarget"
-                && action.kind !== "ExternalValue" && action.kind !== "ExternalTarget")) throw new Error("Not a source function");
-        return action.declaration;
-    }
-
     localAccess(): ResultAccess {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "LocalName" && action.kind !== "CatchParameter" && action.kind !== "BindLocal"
@@ -250,28 +318,15 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, action.local.index());
     }
 
-    #index(): IndexSelection {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")) {
-            throw new Error("Not an element selection");
-        }
-        return action;
-    }
-
-    #ordinal(action: IndexSelection): uint32 | null {
-        const key = this.#owner.specialization;
-        if (!action.dynamic() || key === null) return action.index;
-        return this.#data.bodies.instance(key).constantIndex(this.#node);
-    }
-
     indexMode(): "Constant" | "Bounded" | "Dynamic" {
-        const action = this.#index();
+        const action = indexSelection(this.#data.bodies, this.#node);
         if (action.bounded) return "Bounded";
-        return this.#ordinal(action) === null ? "Dynamic" : "Constant";
+        return elementOrdinal(this.#data.bodies, this.#owner, this.#node, action) === null ? "Dynamic" : "Constant";
     }
 
     constantIndex(): uint32 {
-        const index = this.#ordinal(this.#index());
+        const action = indexSelection(this.#data.bodies, this.#node);
+        const index = elementOrdinal(this.#data.bodies, this.#owner, this.#node, action);
         if (index === null) throw new Error("Not a constant index");
         return index;
     }
@@ -285,35 +340,34 @@ export class CheckedUse {
                 && action.kind !== "PayloadPlace" && action.kind !== "IndexRead"
                 && action.kind !== "IndexCopy" && action.kind !== "IndexPlace"
                 && action.kind !== "FieldCopy" && action.kind !== "FieldPlace")) throw new Error("Not a storage access");
-        return this.#type(action.storage);
-    }
-
-    #requireLoop(): void {
-        const form = this.#data.bindings.syntax().kind(this.#node);
-        if (form !== "While" && form !== "For") throw new Error("Not a loop");
+        return projectedType(this.#data, this.#owner, action.storage);
     }
 
     loopInitializer(): NodeRef | null {
-        this.#requireLoop();
-        const init = this.#data.bindings.syntax().loopInitializer(this.#node);
+        const syntax = this.#data.bindings.syntax();
+        requireLoop(syntax, this.#node);
+        const init = syntax.loopInitializer(this.#node);
         return init === null ? null : issueCredential(this.#data.refs.node, init.index());
     }
 
     loopTest(): NodeRef | null {
-        this.#requireLoop();
-        const test = this.#data.bindings.syntax().loopTest(this.#node);
+        const syntax = this.#data.bindings.syntax();
+        requireLoop(syntax, this.#node);
+        const test = syntax.loopTest(this.#node);
         return test === null ? null : issueCredential(this.#data.refs.node, test.index());
     }
 
     loopStep(): NodeRef | null {
-        this.#requireLoop();
-        const step = this.#data.bindings.syntax().loopStep(this.#node);
+        const syntax = this.#data.bindings.syntax();
+        requireLoop(syntax, this.#node);
+        const step = syntax.loopStep(this.#node);
         return step === null ? null : issueCredential(this.#data.refs.node, step.index());
     }
 
     loopBody(): NodeRef {
-        this.#requireLoop();
-        return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().loopBody(this.#node).index());
+        const syntax = this.#data.bindings.syntax();
+        requireLoop(syntax, this.#node);
+        return issueCredential(this.#data.refs.node, syntax.loopBody(this.#node).index());
     }
 
     jumpTarget(): NodeRef {
@@ -331,16 +385,10 @@ export class CheckedUse {
         return action.outcome;
     }
 
-    #protection(): borrow<Protection> {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || action.kind !== "Try") throw new Error("Not a protected region");
-        return action;
-    }
-
-    catchReachable(): boolean { return this.#protection().catches; }
-    finallyReachable(): boolean { return this.#protection().finalizes; }
-    resumesPendingExit(): boolean { return this.#protection().resumes; }
-    continuesNormally(): boolean { return this.#protection().continues; }
+    catchReachable(): boolean { return protection(this.#data.bodies, this.#node).catches; }
+    finallyReachable(): boolean { return protection(this.#data.bodies, this.#node).finalizes; }
+    resumesPendingExit(): boolean { return protection(this.#data.bodies, this.#node).resumes; }
+    continuesNormally(): boolean { return protection(this.#data.bodies, this.#node).continues; }
 
     interfaceDelivery(): CheckedInterfaceDelivery | null {
         const interfaces = this.#data.bodies.interfaces();
@@ -351,40 +399,30 @@ export class CheckedUse {
         return new CheckedInterfaceDelivery(this.#data, supply, witness);
     }
 
-    #interfaceReceiver(base: NodeId): TypeId | null {
-        const receiver = this.#data.bodies.actionAt(base);
-        if (receiver === null) throw new Error("Missing receiver");
-        const types = this.#data.headers.types();
-        const key = this.#owner.specialization;
-        const type = this.#data.bodies.projectType(types, key, receiver.type);
-        return types.kind(type) === "Interface" ? type : null;
-    }
-
     interfaceType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "MethodCall") throw new Error("Not a method invocation");
-        const type = this.#interfaceReceiver(action.target.base);
+        const type = interfaceReceiver(this.#data, this.#owner, action.target.base);
         if (type === null) throw new Error("Not an interface invocation");
         return issueCredential(this.#data.refs.type, type.index());
-    }
-
-    #sourceEndpoint(declaration: DeclarationId): InvocationEndpoint {
-        const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, declaration);
-        return entry === null ? "TemplateEndpoint" : "SourceEndpoint";
     }
 
     endpoint(): InvocationEndpoint {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action !== null && action.kind === "ExternalCall") return "ExternalEndpoint";
         if (action !== null && action.kind === "ValueCall") return "CallableValueEndpoint";
-        if (action !== null && action.kind === "MethodCall") {
+        if (action === null) throw new Error("Not a callable invocation");
+        let declaration: DeclarationId;
+        if (action.kind === "MethodCall") {
             if (action.target.bound !== null && this.#owner.specialization === null) return "RequirementEndpoint";
-            return this.#interfaceReceiver(action.target.base) === null ? this.#sourceEndpoint(action.target.declaration) : "InterfaceEndpoint";
-        }
-        if (action !== null && action.kind === "SourceCall") return this.#sourceEndpoint(action.target.declaration);
-        if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate")) return this.#sourceEndpoint(action.declaration);
-        if (action !== null && action.kind === "Construct" && action.initializer !== null) return this.#sourceEndpoint(action.initializer.declaration);
-        throw new Error("Not a callable invocation");
+            if (interfaceReceiver(this.#data, this.#owner, action.target.base) !== null) return "InterfaceEndpoint";
+            declaration = action.target.declaration;
+        } else if (action.kind === "SourceCall") declaration = action.target.declaration;
+        else if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") declaration = action.declaration;
+        else if (action.kind === "Construct" && action.initializer !== null) declaration = action.initializer.declaration;
+        else throw new Error("Not a callable invocation");
+        const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, declaration);
+        return entry === null ? "TemplateEndpoint" : "SourceEndpoint";
     }
 
     requirementHead(): NodeRef | null {
@@ -394,18 +432,12 @@ export class CheckedUse {
         return method.bound === null ? null : issueCredential(this.#data.refs.node, method.bound.index());
     }
 
-    #valueCall(): ValueCall {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || action.kind !== "ValueCall") throw new Error("Not a callable value invocation");
-        return action;
-    }
-
     callableAccess(): "Read" | "Mut" { return this.exclusiveCallableCount() === 0 ? "Read" : "Mut"; }
 
-    exclusiveCallableCount(): uint32 { return this.#valueCall().exclusiveCount(); }
+    exclusiveCallableCount(): uint32 { return valueCall(this.#data.bodies, this.#node).exclusiveCount(); }
 
     exclusiveCallableAt(index: uint32): NodeRef {
-        return issueCredential(this.#data.refs.node, this.#valueCall().exclusiveAt(index).index());
+        return issueCredential(this.#data.refs.node, valueCall(this.#data.bodies, this.#node).exclusiveAt(index).index());
     }
 
     receiverAccess(): ReceiverAccess | "Static" {
@@ -462,7 +494,7 @@ export class CheckedUse {
         }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall"
             || this.#role === "ExternalValue" || this.#role === "ExternalTarget" || this.#role === "ExternalCall") {
-            return issueCredential(this.#data.refs.declaration, this.#functionTarget().index());
+            return issueCredential(this.#data.refs.declaration, functionTarget(this.#data.bodies, this.#node).index());
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const type = this.#data.bindings.typeBinding(this.#node);
@@ -484,12 +516,13 @@ export class CheckedUse {
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
-            return this.#type(this.#data.headers.callableType(this.#data.bindings.syntax(), this.#owner.declaration));
+            const template = this.#data.headers.callableType(this.#data.bindings.syntax(), this.#owner.declaration);
+            return projectedType(this.#data, this.#owner, template);
         }
         const action = this.#data.bodies.actionAt(this.#node);
         const signature = action === null ? null : selectedSignature(action);
         if (signature === null) throw new Error("Not a function or call");
-        return this.#type(signature);
+        return projectedType(this.#data, this.#owner, signature);
     }
 
     callee(): NodeRef {
@@ -520,24 +553,15 @@ export class CheckedUse {
         return action.acknowledgement === null ? null : issueCredential(this.#data.refs.node, action.acknowledgement.index());
     }
 
-    #arguments(): Environment | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
-                || action.kind === "MethodTarget" || action.kind === "MethodName"
-                || action.kind === "FunctionTarget" || action.kind === "ExternalTarget")) return action.actuals;
-        if (action !== null && (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall")) return action.target.actuals;
-        throw new Error("No named selection");
-    }
-
     typeArgumentCount(): uint32 {
-        const actuals = this.#arguments();
+        const actuals = typeArguments(this.#data.bodies, this.#node);
         return actuals === null ? 0 : actuals.count;
     }
 
     typeArgument(position: uint32): TypeRef {
-        const argumentsList = this.#arguments();
+        const argumentsList = typeArguments(this.#data.bodies, this.#node);
         if (argumentsList === null) invalidRange("No type arguments");
-        return this.#type(this.#data.headers.types().substitutionArgument(argumentsList, position));
+        return projectedType(this.#data, this.#owner, this.#data.headers.types().substitutionArgument(argumentsList, position));
     }
 
     argumentCount(): uint32 {
@@ -548,62 +572,50 @@ export class CheckedUse {
         return this.#data.bindings.syntax().argumentCount(this.#node);
     }
 
-    #closure(): borrow<Closure> {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || action.kind !== "Closure") throw new Error("Not an arrow");
-        return action;
-    }
-
-    #capture(position: owned<uint32>): borrow<Capture> {
-        const plan = this.#closure().captures;
-        if (plan === null) invalidRange("Invalid capture");
-        return plan.at(position);
-    }
-
     captureCount(): uint32 {
-        const plan = this.#closure().captures;
+        const plan = selectedClosure(this.#data.bodies, this.#node).captures;
         return plan === null ? 0 : plan.count();
     }
 
     captureRoot(position: uint32): NodeRef {
-        return issueCredential(this.#data.refs.node, this.#capture(position).root.index());
+        return issueCredential(this.#data.refs.node, captureAt(this.#data.bodies, this.#node, position).root.index());
     }
 
     captureSite(position: uint32): NodeRef {
-        return issueCredential(this.#data.refs.node, this.#capture(position).site.index());
+        return issueCredential(this.#data.refs.node, captureAt(this.#data.bodies, this.#node, position).site.index());
     }
 
     captureStorage(position: uint32): TypeRef {
-        const selected = this.#data.bodies.actionAt(this.#capture(position).site);
+        const selected = this.#data.bodies.actionAt(captureAt(this.#data.bodies, this.#node, position).site);
         if (selected === null) throw new Error("Missing captured place");
-        return this.#type(captureStorage(selected));
+        return projectedType(this.#data, this.#owner, captureStorage(selected));
     }
 
-    captureDepth(position: uint32): uint32 { return this.#capture(position).depth; }
+    captureDepth(position: uint32): uint32 { return captureAt(this.#data.bodies, this.#node, position).depth; }
 
     captureGrant(position: uint32): ReceiverAccess {
-        const closure = this.#closure();
+        const closure = selectedClosure(this.#data.bodies, this.#node);
         const plan = closure.captures;
         if (plan === null) invalidRange("Invalid capture");
         const capture = plan.at(position);
         return closure.moving ? "Owned" : capture.writes ? "Mut" : "Read";
     }
 
-    captureWrites(position: uint32): boolean { return this.#capture(position).writes; }
+    captureWrites(position: uint32): boolean { return captureAt(this.#data.bodies, this.#node, position).writes; }
 
     captureUseCount(): uint32 {
-        this.#closure();
+        selectedClosure(this.#data.bodies, this.#node);
         return this.#data.bindings.captureCount(this.#node);
     }
 
     captureOccurrence(position: uint32): NodeRef {
-        this.#closure();
+        selectedClosure(this.#data.bodies, this.#node);
         const use = this.#data.bindings.capture(this.#node, position);
         return issueCredential(this.#data.refs.node, use.occurrence.index());
     }
 
     captureSlot(position: uint32): uint32 {
-        const plan = this.#closure().captures;
+        const plan = selectedClosure(this.#data.bodies, this.#node).captures;
         const use = this.#data.bindings.capture(this.#node, position);
         const slot = plan === null ? null : plan.position(use.occurrence);
         if (slot === null) throw new Error("Unresolved capture");
@@ -667,22 +679,16 @@ export class CheckedUse {
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    #suspension(): borrow<Suspension> {
-        const operation = this.#data.bodies.actionAt(this.#node);
-        if (operation === null || (operation.kind !== "Await" && operation.kind !== "Yield")) throw new Error("Not a suspension");
-        return operation;
-    }
+    reachesSuspension(): boolean { return suspension(this.#data.bodies, this.#node).reached(); }
 
-    reachesSuspension(): boolean { return this.#suspension().reached(); }
-
-    liveCount(): uint32 { return this.#suspension().count(); }
+    liveCount(): uint32 { return suspension(this.#data.bodies, this.#node).count(); }
 
     liveSource(position: uint32): NodeRef {
-        return issueCredential(this.#data.refs.node, this.#suspension().at(position).source.index());
+        return issueCredential(this.#data.refs.node, suspension(this.#data.bodies, this.#node).at(position).source.index());
     }
 
     liveRole(position: uint32): "Binding" | "Prepared" {
-        return this.#suspension().at(position).prepared ? "Prepared" : "Binding";
+        return suspension(this.#data.bodies, this.#node).at(position).prepared ? "Prepared" : "Binding";
     }
 
     releaseKind(): ReleaseKind | null {
@@ -737,7 +743,7 @@ export class CheckedUse {
             return issueCredential(this.#data.refs.entry, entry.index());
         }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
-            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, this.#functionTarget());
+            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, functionTarget(this.#data.bodies, this.#node));
             if (entry === null) throw new Error("Missing function entry");
             return issueCredential(this.#data.refs.entry, entry.index());
         }
@@ -749,14 +755,17 @@ export class CheckedUse {
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Interface") return this.#type(this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#owner.declaration));
+        if (this.#role === "Interface") {
+            const template = this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#owner.declaration);
+            return projectedType(this.#data, this.#owner, template);
+        }
         if (this.#role === "Requirement" || this.#role === "ExternalFunction" || this.#role === "Function" || this.#role === "FunctionTemplate"
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
         const type = this.#data.bodies.actionTypeAt(this.#node) ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
-        return this.#type(type);
+        return projectedType(this.#data, this.#owner, type);
     }
 
     scope(): ScopeRef {
