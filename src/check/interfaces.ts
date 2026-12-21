@@ -86,7 +86,7 @@ export class Interfaces {
     at(position: uint32): InterfaceSupply { return rowAt(this.supplies, position); }
 
     record(this: mut<Interfaces>, supply: InterfaceSupply): void {
-        if (this.positions.insert(supply.site.index(), 0, this.count()) !== null) throw new Error("Repeated delivery");
+        if (this.positions.insert(supply.site.index(), 0, rowCount(this.supplies)) !== null) throw new Error("Repeated delivery");
         appendRow(this.supplies, supply);
     }
 

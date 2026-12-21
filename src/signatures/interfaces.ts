@@ -102,7 +102,8 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);
     if (rename === null) return false;
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
-        if (!acceptsRestrictions(types, claims, formation.substitutions, types.parameter(required, slot),
+        const parameter = types.parameter(required, slot);
+        if (!acceptsRestrictions(types, claims, formation.substitutions, parameter,
             argumentsList.at(slot), parent.environment, rename, reports, site)) return false;
     }
     const renamed = formation.substitutions.project(types, rename, signature, reports, site);

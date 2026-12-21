@@ -53,7 +53,8 @@ class Traversal {
     }
 
     visit(this: mut<Traversal>, node: NodeId, field: DeclarationId | null, actuals: uint32 | null, opaque: boolean): void {
-        appendRow(this.pending, new Cursor(node, this.depth(), opaque ? null : field, actuals, this.scopeCount, opaque));
+        const depth = this.depth();
+        appendRow(this.pending, new Cursor(node, depth, opaque ? null : field, actuals, this.scopeCount, opaque));
     }
 
     depth(): uint32 { return this.fields === null ? 0 : this.fields.count(); }

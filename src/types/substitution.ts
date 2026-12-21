@@ -232,7 +232,10 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     const kind = types.kind(type);
     const standard = libraryKind(kind);
     if (standard !== null) return types.library(standard, items);
-    if (kind === "Nominal" || kind === "Interface") return types.nominal(types.nominalOwner(type), items, kind);
+    if (kind === "Nominal" || kind === "Interface") {
+        const owner = types.nominalOwner(type);
+        return types.nominal(owner, items, kind);
+    }
     return types.union(items, reports, site);
 }
 

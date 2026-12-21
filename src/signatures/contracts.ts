@@ -287,7 +287,8 @@ export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substi
             if (extra.owner.index() !== promise.owner.index()) continue;
             found = true;
             for (let index: uint32 = 0; index < promise.count; index += 1) {
-                const applied = substitutions.project(types, parent, types.substitutionArgument(promise, index), reports, site);
+                const argument = types.substitutionArgument(promise, index);
+                const applied = substitutions.project(types, parent, argument, reports, site);
                 if (applied === null) return false;
                 const renamed = substitutions.project(types, rename, applied, reports, site);
                 if (renamed === null) return false;

@@ -46,7 +46,8 @@ export class Uint32Vector {
             const remaining = this.limit - this.used;
             const wanted: uint32 = this.used < 8 ? 8 : this.used;
             const growth = remaining < wanted ? remaining : wanted;
-            if (!this.reserve(this.used + growth)) throw new Error("Invalid admitted capacity");
+            const capacity = this.used + growth;
+            if (!this.reserve(capacity)) throw new Error("Invalid admitted capacity");
         }
         writeWord(this.storage, this.used, value);
         this.used += 1;
