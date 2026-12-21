@@ -833,6 +833,21 @@ export class ValueCall {
     }
 }
 
+export function sourceDeclaration(action: Action): DeclarationId | null {
+    if (action.kind === "SourceCall" || action.kind === "MethodCall") return action.target.declaration;
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return action.declaration;
+    if (action.kind === "Construct" && action.initializer !== null) return action.initializer.declaration;
+    return null;
+}
+
+export function selectedTypeArguments(action: Action): Environment | null {
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
+        || action.kind === "MethodTarget" || action.kind === "MethodName"
+        || action.kind === "FunctionTarget" || action.kind === "ExternalTarget") return action.actuals;
+    if (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall") return action.target.actuals;
+    throw new Error("No named selection");
+}
+
 export function selectedSignature(action: Action): TypeId | null {
     if (action.kind === "FinFrom" || action.kind === "MethodCall" || action.kind === "SourceCall"
         || action.kind === "ResourceCall" || action.kind === "ExternalCall" || action.kind === "TypeTest"

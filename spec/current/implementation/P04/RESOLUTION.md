@@ -103,6 +103,13 @@ bounds cannot change that answer.
   into the implementing declaration's context. Check the resulting
   slots on first demand. A call with only a containing receiver has
   no method argument range.
+- The selected operation supplies the direct source declaration and
+  argument environment to specialization, evaluation and checked reads.
+  Project these facts without copying the mutable operation. Constructors
+  use their selected initializer and containing type. An indirect function
+  supplies its own declaration and arguments. Where evaluation has a
+  linked destination or a witness slot, use its verified implementation.
+  Preserve distinct public endpoints for indirect and external calls.
 - Assign each new request an immutable instance ID in discovery order.
   Its owner retains the single mutable row. Preserve that ID in call
   destinations, witness slots, pending work, closure creators and

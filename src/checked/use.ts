@@ -7,7 +7,7 @@ import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
-import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -100,11 +100,8 @@ function valueCall(bodies: Bodies, node: owned<NodeId>): borrow<ValueCall> {
 
 function typeArguments(bodies: Bodies, node: owned<NodeId>): Environment | null {
     const action = bodies.actionAt(node);
-    if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
-            || action.kind === "MethodTarget" || action.kind === "MethodName"
-            || action.kind === "FunctionTarget" || action.kind === "ExternalTarget")) return action.actuals;
-    if (action !== null && (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall")) return action.target.actuals;
-    throw new Error("No named selection");
+    if (action === null) throw new Error("No named selection");
+    return selectedTypeArguments(action);
 }
 
 function selectedMethod(bodies: Bodies, node: owned<NodeId>, message: owned<string>): borrow<MethodSelection> {
@@ -425,15 +422,12 @@ export class CheckedUse {
         if (action !== null && action.kind === "ExternalCall") return "ExternalEndpoint";
         if (action !== null && action.kind === "ValueCall") return "CallableValueEndpoint";
         if (action === null) throw new Error("Not a callable invocation");
-        let declaration: DeclarationId;
         if (action.kind === "MethodCall") {
             if (action.target.bound !== null && this.#owner.specialization === null) return "RequirementEndpoint";
             if (interfaceReceiver(this.#data, this.#owner, action.target.base) !== null) return "InterfaceEndpoint";
-            declaration = action.target.declaration;
-        } else if (action.kind === "SourceCall") declaration = action.target.declaration;
-        else if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") declaration = action.declaration;
-        else if (action.kind === "Construct" && action.initializer !== null) declaration = action.initializer.declaration;
-        else throw new Error("Not a callable invocation");
+        }
+        const declaration = sourceDeclaration(action);
+        if (declaration === null) throw new Error("Not a callable invocation");
         const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, declaration);
         return entry === null ? "TemplateEndpoint" : "SourceEndpoint";
     }

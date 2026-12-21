@@ -2,7 +2,7 @@ import { linkInterface } from "../check/specialize.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import { type BranchOutcome, selectedSignature } from "../check/operations.js";
+import { type BranchOutcome, selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
@@ -388,21 +388,19 @@ export class ScalarFacts {
                         ? builder.instances.interfaces.table(frame.witness).implementation(action.target.declaration)
                         : builder.instances.target(frame.specialization, frame.node);
                     const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
-                    const method = action.kind === "MethodCall" ? action.target : null;
-                    const call = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
-                        : action.kind === "SourceCall" ? action.target : indirect !== null && indirect.kind === "FunctionValue" ? indirect : method;
-                    const destination = linked ?? (action.kind === "Construct" ? action.initializer : call);
-                    if (destination === null) throw new Error("Missing call destination");
-                    const target = destination.declaration;
+                    const target = linked !== null ? linked.declaration
+                        : indirect !== null && indirect.kind === "FunctionValue" ? indirect.declaration : sourceDeclaration(action);
+                    if (target === null) throw new Error("Missing call destination");
                     const body = builder.checkedBody(target);
                     if (body === null) {
                         builder.preparation.need(syntax, target, frame.node, reports, null);
                         return this.suspend(builder, run, reports);
                     }
                     if (!frame.running && syntax.isTemplate(target.index())) {
-                        const actuals = call === null ? null : call.actuals;
-                        const receiver = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
-                            ? null : decision(builder, method.base).type;
+                        const actuals = indirect !== null && indirect.kind === "FunctionValue" ? indirect.actuals
+                            : action.kind === "Construct" ? null : selectedTypeArguments(action);
+                        const receiver = action.kind === "Construct" ? action.type
+                            : action.kind === "MethodCall" && action.target.access !== "Static" ? decision(builder, action.target.base).type : null;
                         if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
                         let instance: InstanceId | null;
                         if (linked !== null) instance = linked.specialization;

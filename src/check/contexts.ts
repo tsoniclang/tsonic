@@ -578,7 +578,7 @@ export class BodyBuilder {
     continuations: Continuations;
     releases: Releases;
     private checking: CheckedScopes | null;
-    releaseRoots: DeclarationList | null;
+    private releaseRoots: DeclarationList | null;
     private payloads: NodeList;
     substitutions: Substitutions;
     instances: Instances;
@@ -1070,6 +1070,15 @@ export class BodyBuilder {
 
     formalSlot(source: NodeId): uint32 | null {
         return this.sites.parameterAt(source);
+    }
+
+    releaseRootCount(): uint32 {
+        return this.releaseRoots === null ? 0 : this.releaseRoots.count();
+    }
+
+    releaseRoot(index: uint32): DeclarationId {
+        if (this.releaseRoots === null) throw new Error("Missing release root");
+        return this.releaseRoots.at(index);
     }
 
     needsBody(declaration: DeclarationId): boolean {

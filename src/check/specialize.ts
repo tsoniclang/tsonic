@@ -12,9 +12,9 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Environment, TypeList } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import type { BodyBuilder } from "./contexts.js";
-import { Destination, type Instance } from "./instances.js";
+import { Destination } from "./instances.js";
 import { checkArrayShape } from "./collections.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "./operations.js";
 import { checkConstruction, ReleaseSlot } from "./release.js";
 
 function request(headers: mut<Headers>, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
@@ -40,10 +40,11 @@ function request(headers: mut<Headers>, builder: mut<BodyBuilder>, declaration: 
     return new Destination(declaration, instance);
 }
 
-function implementation(headers: mut<Headers>, builder: mut<BodyBuilder>, caller: Instance, bound: NodeId,
+function implementation(headers: mut<Headers>, builder: mut<BodyBuilder>, specialization: InstanceId, bound: NodeId,
     requirement: DeclarationId, receiver: TypeId, reports: mut<Reports>, site: Span, node: NodeId): DeclarationId | null {
     const template = headers.declaredType(builder.bindings.syntax(), headers.types().nominalOwner(receiver));
     const required = headers.contracts.atHead(bound);
+    const caller = builder.instances.request(specialization);
     const offered = headers.resolveClaim(builder.substitutions, template, receiver, required,
         caller.enclosing, caller.environment, reports, site);
     if (offered === null) return null;
@@ -56,49 +57,52 @@ function implementation(headers: mut<Headers>, builder: mut<BodyBuilder>, caller
 }
 
 function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, specialization: InstanceId | null, node: NodeId,
-    action: Action, reports: mut<Reports>): boolean {
-    const method = action.kind === "MethodCall" ? action.target : null;
-    const selection = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
-        : action.kind === "SourceCall" ? action.target : method;
-    const destination = action.kind === "Construct" ? action.initializer : selection;
-    if (destination === null) return true;
-    const selected = destination.declaration;
-    if ((method === null || method.bound === null) && !syntax.isTemplate(selected.index())) return true;
+    reports: mut<Reports>): boolean {
+    const action = builder.action(node);
+    if (action === null) throw new Error("Missing invocation");
+    const selected = sourceDeclaration(action);
+    if (selected === null) return true;
+    const bound = action.kind === "MethodCall" ? action.target.bound : null;
+    if (bound === null && !syntax.isTemplate(selected.index())) return true;
     const site = syntax.span(node);
     if (!reports.admitWork("specialization", 1, site)) return false;
     const signature = selectedSignature(action);
     if (signature === null) throw new Error("No instance signature");
+    const method = action.kind === "MethodCall";
+    const sourceCall = action.kind === "SourceCall";
+    const provided = action.kind === "Construct" ? null : selectedTypeArguments(action);
     let template: TypeId | null = action.kind === "Construct" ? action.type : null;
-    if (method !== null && method.access !== "Static") {
-        const base = builder.action(method.base);
+    if (action.kind === "MethodCall" && action.target.access !== "Static") {
+        const base = builder.action(action.target.base);
         if (base === null) throw new Error("No instance receiver");
         template = base.type;
     }
-    let caller = specialization === null ? null : builder.instances.edit(specialization);
-    if (template !== null && caller !== null && !caller.prepare(headers.editTypes(), builder.substitutions, template, reports, site)) return false;
-    const receiver = caller === null || template === null ? template : caller.type(headers.types(), template);
+    if (template !== null && specialization !== null
+        && !builder.instances.edit(specialization).prepare(headers.editTypes(), builder.substitutions, template, reports, site)) return false;
+    const receiver = specialization === null || template === null ? template
+        : builder.instances.request(specialization).type(headers.types(), template);
     if (receiver !== null && headers.types().kind(receiver) === "Interface") {
-        if (method === null || syntax.containingDeclaration(selected.index()) !== headers.types().nominalOwner(receiver).index()) {
+        if (!method || syntax.containingDeclaration(selected.index()) !== headers.types().nominalOwner(receiver).index()) {
             throw new Error("Crossed interface requirement");
         }
         return true;
     }
-    const expected = caller === null ? signature : caller.type(headers.types(), signature);
+    const expected = specialization === null ? signature : builder.instances.request(specialization).type(headers.types(), signature);
     let declaration = selected;
-    if (method !== null && method.bound !== null) {
-        if (caller === null || receiver === null) throw new Error("Requirement outside a template");
-        const actual = implementation(headers, builder, caller, method.bound, selected, receiver, reports, site, node);
+    if (bound !== null) {
+        if (specialization === null || receiver === null) throw new Error("Requirement outside a template");
+        const actual = implementation(headers, builder, specialization, bound, selected, receiver, reports, site, node);
         if (actual === null) return false;
         declaration = actual;
     }
     if ((receiver !== null && headers.types().open(receiver)) || headers.types().open(expected)) throw new Error("Unresolved demand");
     let target: Destination | null;
     if (syntax.isTemplate(declaration.index())) {
-        const provided = selection === null ? null : selection.actuals;
         let inputs = provided;
         if (provided !== null) {
             if (!reports.admitWork("specialization", provided.count, site)) return false;
-            if (caller !== null) {
+            if (specialization !== null) {
+                let caller = builder.instances.edit(specialization);
                 let projected = new TypeList();
                 for (let slot: uint32 = 0; slot < provided.count; slot += 1) {
                     const term = headers.types().substitutionArgument(provided, slot);
@@ -115,10 +119,10 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
         target = new Destination(declaration, null);
     }
     builder.instances.retain(specialization, node, target);
-    if (method !== null || action.kind === "SourceCall") {
+    if (method || sourceCall) {
         const callee = syntax.ungroup(syntax.child(node, 0));
         builder.instances.retain(specialization, callee, target);
-        if (method !== null) builder.instances.retain(specialization, syntax.child(callee, 1), target);
+        if (method) builder.instances.retain(specialization, syntax.child(callee, 1), target);
     }
     return true;
 }
@@ -321,7 +325,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
             builder.instances.edit(id).recordTest(node, result);
         } else if (action.kind === "Construct" || action.kind === "MethodCall" || action.kind === "SourceCall"
             || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
-            if (!link(syntax, headers, builder, id, node, action, reports)) {
+            if (!link(syntax, headers, builder, id, node, reports)) {
                 if (builder.preparation.pending()) expansion.cursor = node.index();
                 return false;
             }
@@ -347,13 +351,11 @@ export function linkRoots(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     }
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);
-        const action = builder.action(node);
-        if (action === null) throw new Error("Missing root invocation");
-        if (!link(syntax, headers, builder, null, node, action, reports)) return false;
+        if (!link(syntax, headers, builder, null, node, reports)) return false;
     }
-    const releases = builder.releaseRoots;
-    for (let index: uint32 = 0; releases !== null && index < releases.count(); index += 1) {
-        if (!linkReleases(syntax, bindings, headers, builder, releases.at(index), null, reports)) return false;
+    for (let index: uint32 = 0; index < builder.releaseRootCount(); index += 1) {
+        const declaration = builder.releaseRoot(index);
+        if (!linkReleases(syntax, bindings, headers, builder, declaration, null, reports)) return false;
     }
     return true;
 }
