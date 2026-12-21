@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -62,7 +62,7 @@ class Traversal {
     static open(working: mut<AggregateTable>, constants: AggregateTable, id: AggregateId, duplicate: boolean,
         site: EvaluationSite, active: uint32, reports: mut<Reports>): Traversal | null {
         if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
-        const source = id.published ? constants.at(id) : working.at(id);
+        const source: borrow<Aggregate> = id.published ? constants.at(id) : working.at(id);
         if (!source.complete() || (source.fields !== null && !source.fields.materializable)
             || (source.fill === null && source.stored() !== source.count)) return null;
         if (!duplicate) return new Traversal(id, null);
@@ -84,7 +84,7 @@ class Traversal {
             working.edit(this.source).publishChild(index, value);
             return;
         }
-        const source = this.source.published ? constants.at(this.source) : working.at(this.source);
+        const source: borrow<Aggregate> = this.source.published ? constants.at(this.source) : working.at(this.source);
         const position = source.fill === null ? null : source.key(index);
         let target = working.edit(this.target);
         if (position === null) target.append(value);
@@ -101,7 +101,7 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
     while (rowCount(stack) !== 0) {
         let current = editLast(stack);
         const id = current.source;
-        const source = id.published ? constants.at(id) : working.at(id);
+        const source: borrow<Aggregate> = id.published ? constants.at(id) : working.at(id);
         if (current.next === source.stored()) {
             const finished = popRow(stack).finish(working, constants);
             if (rowCount(stack) === 0) return finished;
@@ -126,8 +126,7 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
         }
         if (slot.kind !== "FixedArray" && slot.kind !== "Nominal") return null;
         if (!duplicate && slot.published) continue;
-        const child: AggregateId = slot;
-        const next = Traversal.open(working, constants, child, duplicate, site, active + rowCount(stack), reports);
+        const next = Traversal.open(working, constants, slot, duplicate, site, active + rowCount(stack), reports);
         if (next === null) return null;
         appendRow(stack, next);
     }

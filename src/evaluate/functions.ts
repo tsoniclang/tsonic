@@ -9,7 +9,7 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, Callable, type CallId, capturedCells, Location, readDirect, type RuntimeValue, type Stored,
+import { aggregate, type Aggregate, Callable, type CallId, capturedCells, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import { decision, type Frame } from "./frame.js";
@@ -128,7 +128,7 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         if (!reports.admitOperation(site)) return null;
         const id = aggregate(calls.readAt(builder.constants, place));
         if (id === null) throw new Error("Missing capture owner");
-        const value = calls.contents(builder.constants, id);
+        const value: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
         const step = decision(builder, calls.captures.projection(rest - 1));
         let position: uint32;
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {

@@ -70,10 +70,6 @@ export class Calls {
         popRow(this.rows);
     }
 
-    contents(constants: AggregateTable, id: owned<AggregateId>): borrow<Aggregate> {
-        return id.published ? constants.at(id) : this.products.at(id);
-    }
-
     readAt(constants: AggregateTable, address: Location): RuntimeValue | null {
         const owner = address.owner;
         const position = address.position;
@@ -86,7 +82,8 @@ export class Calls {
             if (position !== 0) throw new Error("Invalid interface view");
             return owner;
         }
-        return this.contents(constants, owner).direct(position);
+        const base: borrow<Aggregate> = owner.published ? constants.at(owner) : this.products.at(owner);
+        return base.direct(position);
     }
 
     read(constants: AggregateTable, value: Stored): RuntimeValue | null {

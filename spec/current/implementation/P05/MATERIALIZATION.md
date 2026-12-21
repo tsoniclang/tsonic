@@ -200,7 +200,9 @@ prevents publication of that value as a constant.
 
 The evaluation owns working aggregates. The checked program owns completed
 ones. Carry an immutable key with the storage domain, row position, active
-kind and closed type. Resolve it on use. Only a working row accepts edits,
+kind and closed type. Resolve it on use. Borrow the row locally from the
+selected table. Take the stored scalar, location or key by value before
+an installation can modify that table. Only a working row accepts edits,
 move or cleanup. On publication validate each occupied row and transfer
 its storage after its children, replacing their keys at the original
 stored positions. Remove the source row before publishing its key. Keep

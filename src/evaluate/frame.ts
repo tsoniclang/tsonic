@@ -16,7 +16,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
-import { aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
+import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
 
 export class InputMode implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -483,7 +483,7 @@ export class Frame {
             || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
             const id = aggregate(left);
             if (id === null) throw new Error("Missing aggregate owner");
-            const base = calls.contents(builder.constants, id);
+            const base: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
             let position: uint32;
             if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
                 if (base.fields === null) throw new Error("Expected declared fields");

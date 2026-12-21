@@ -177,7 +177,7 @@ export class Aggregate {
 
     stored(): uint32 { return rowCount(this.values); }
     key(slot: uint32): uint32 { return this.changed === null ? slot : this.changed.leftAt(slot); }
-    storedAt(slot: owned<uint32>): borrow<Stored> { return rowAt(this.values, slot); }
+    storedAt(slot: uint32): Stored { return rowAt(this.values, slot); }
 
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
     complete(): boolean { return this.outstanding === 0; }
