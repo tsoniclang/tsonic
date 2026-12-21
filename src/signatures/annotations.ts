@@ -5,8 +5,8 @@ import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -170,28 +170,50 @@ function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Ty
     throw new Error("Unexpected type syntax");
 }
 
-export class BodyAnnotation {
+class AnnotationRole implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Invalid annotation role");
+        this.code = code;
+    }
+
+    local(): boolean { return this.code === 0; }
+    pattern(): boolean { return this.code === 1; }
+}
+
+const localRole = new AnnotationRole(0);
+const patternRole = new AnnotationRole(1);
+const argumentRole = new AnnotationRole(2);
+
+class BodyAnnotation implements ImplicitlyCopyable {
+    readonly position: uint32;
     readonly root: NodeId;
     readonly end: uint32;
     readonly self: TypeId | null;
-    readonly role: "Local" | "Pattern" | "Argument";
+    readonly role: AnnotationRole;
     readonly direct: NodeId | null;
-    inputs: NodeList;
+    readonly first: uint32;
+    readonly count: uint32;
 
-    constructor(root: NodeId, end: uint32, self: TypeId | null, role: "Local" | "Pattern" | "Argument", direct: NodeId | null) {
-        this.inputs = new NodeList();
+    constructor(position: uint32, root: NodeId, end: uint32, self: TypeId | null, role: AnnotationRole,
+        direct: NodeId | null, first: uint32, count: uint32) {
+        this.position = position;
         this.root = root;
         this.end = end;
         this.self = self;
         this.role = role;
         this.direct = direct;
+        this.first = first;
+        this.count = count;
     }
 }
 
 export class SignatureFormation {
     private delayed: List<BodyAnnotation>;
     private byRoot: PairIndex;
-    private active: List<BodyAnnotation>;
+    private active: Uint32Vector;
+    private inputs: NodeList;
 
     hasDeferred(): boolean { return rowCount(this.delayed) !== 0; }
 
@@ -200,17 +222,22 @@ export class SignatureFormation {
         return index === null ? null : rowAt(this.delayed, index);
     }
 
-    mark(): uint32 { return rowCount(this.active); }
+    input(range: BodyAnnotation, slot: uint32): NodeId {
+        if (slot >= range.count) invalidRange("Invalid annotation input");
+        return this.inputs.at(range.first + slot);
+    }
+
+    mark(): uint32 { return this.active.count(); }
 
     rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        while (rowCount(this.active) > mark) {
-            const range = popRow(this.active);
+        while (this.active.count() > mark) {
+            const range = rowAt(this.delayed, this.active.pop());
             this.annotations.forget(range.root.index(), range.end);
         }
     }
 
     open(this: mut<SignatureFormation>, range: BodyAnnotation): void {
-        appendRow(this.active, range);
+        this.active.append(range.position);
     }
 
     readonly annotations: Annotations;
@@ -220,7 +247,8 @@ export class SignatureFormation {
     constructor(nodes: uint32) {
         this.delayed = createList<BodyAnnotation>();
         this.byRoot = new PairIndex();
-        this.active = createList<BodyAnnotation>();
+        this.active = new Uint32Vector(nodes);
+        this.inputs = new NodeList();
         this.items = new TypeList();
         this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
@@ -422,20 +450,15 @@ export class SignatureFormation {
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
-        role: "Local" | "Pattern" | "Argument" | null): boolean {
-        if (role === "Local") this.annotations.loans.authorize(syntax, bindings, new NodeId(start), false);
-        let deferred: BodyAnnotation | null = null;
+        role: AnnotationRole | null): boolean {
+        if (role !== null && role.local()) this.annotations.loans.authorize(syntax, bindings, new NodeId(start), false);
+        const first = this.inputs.count();
         for (let index = start; index < end; index += 1) {
             const input = new NodeId(index);
             if (bindings.originTerm(input)) continue;
             const form = syntax.kind(input);
             if (role !== null && form === "TypeName" && bindings.staticInput(input) !== null) {
-                if (deferred === null) {
-                    deferred = new BodyAnnotation(new NodeId(start), end, self, role, direct);
-                    this.byRoot.insert(start, 0, rowCount(this.delayed));
-                    appendRow(this.delayed, deferred);
-                }
-                deferred.inputs.append(input);
+                this.inputs.append(input);
             } else if (form === "Parameter" || form === "ArrowParameter" || form === "ReceiverParameter" || form === "SignatureInput") {
                 this.annotations.authorize(syntax, bindings, input);
             } else if (form === "FunctionType") {
@@ -446,7 +469,14 @@ export class SignatureFormation {
                     && !this.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
-        return deferred !== null || this.formRange(syntax, bindings, types, start, end, self, reports, direct, role);
+        const count = this.inputs.count() - first;
+        if (count === 0) return this.formRange(syntax, bindings, types, start, end, self, reports, direct, role);
+        if (role === null) throw new Error("Missing delayed annotation role");
+        const position = rowCount(this.delayed);
+        const range = new BodyAnnotation(position, new NodeId(start), end, self, role, direct, first, count);
+        if (this.byRoot.insert(start, 0, position) !== null) throw new Error("Duplicate delayed annotation");
+        appendRow(this.delayed, range);
+        return true;
     }
 
     resume(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>, range: BodyAnnotation,
@@ -456,7 +486,7 @@ export class SignatureFormation {
 
     private formRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
-        role: "Local" | "Pattern" | "Argument" | null): boolean {
+        role: AnnotationRole | null): boolean {
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             if (bindings.originTerm(node)) continue;
@@ -494,11 +524,11 @@ export class SignatureFormation {
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
         }
-        if (role === "Local" || role === "Pattern") {
+        if (role !== null && (role.local() || role.pattern())) {
             const site = new NodeId(start);
             const type = this.annotations.get(site);
-            if (type !== null && (role === "Local" || types.kind(type) === "Variable")) {
-                this.substitutions.requirements().value(types, type, role === "Local" ? "SIG05" : "SIG01", reports, syntax.span(site));
+            if (type !== null && (role.local() || types.kind(type) === "Variable")) {
+                this.substitutions.requirements().value(types, type, role.local() ? "SIG05" : "SIG01", reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }
         }
@@ -540,12 +570,12 @@ export class SignatureFormation {
                 for (let slot: uint32 = 0; slot < syntax.parameterCount(target); slot += 1) {
                     const parameter = syntax.parameter(target, slot);
                     if (syntax.localType(parameter) !== null && !this.resolveRange(syntax, bindings, types,
-                        parameter.index(), syntax.subtreeEnd(parameter), self, reports, null, "Argument")) return false;
+                        parameter.index(), syntax.subtreeEnd(parameter), self, reports, null, argumentRole)) return false;
                 }
                 const result = syntax.arrowResult(target);
                 if (result !== null) this.annotations.loans.authorize(syntax, bindings, result, true);
                 if (result !== null && !this.resolveRange(syntax, bindings, types,
-                    result.index(), syntax.subtreeEnd(result), self, reports, null, "Argument")) return false;
+                    result.index(), syntax.subtreeEnd(result), self, reports, null, argumentRole)) return false;
                 position = syntax.arrowBody(target).index() - 1;
                 continue;
             }
@@ -553,7 +583,7 @@ export class SignatureFormation {
                 const annotation = syntax.localType(target);
                 if (annotation === null) continue;
                 const after = syntax.subtreeEnd(annotation);
-                if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports, null, "Local")) return false;
+                if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports, null, localRole)) return false;
                 position = after - 1;
                 continue;
             }
@@ -572,7 +602,7 @@ export class SignatureFormation {
                 if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
                     form === "TypeArguments" && (pattern === null || pattern.index() !== target.index())
                         && (argument.index() === direct.index() || !syntax.staticLiteral(direct)) ? direct : null,
-                    pattern !== null && pattern.index() === target.index() ? "Pattern" : "Argument")) return false;
+                    pattern !== null && pattern.index() === target.index() ? patternRole : argumentRole)) return false;
                 position = after - 1;
             }
         }

@@ -338,7 +338,11 @@ For a declared type application or constructor, identify the argument's
 slot on the actual bound declaration. Do not follow an alias edge through
 a value argument. An immutable local supplying a type argument becomes
 available only after its initializer is checked. Keep the containing
-annotation range pending at its exact use. Resolve its named inputs with
+annotation range pending at its exact use. Append its named input sites
+in source order to one packed sequence. Finish the immutable range,
+including its role and complete input interval, before indexing it.
+Track opened ranges by position and rewind only their assigned sites.
+Resolve the named inputs with
 the same scalar and lexical rules as direct calls. Form the complete
 annotation with the ordinary type machinery before checking that use.
 This includes nested applications in patterns and explicit call arguments.

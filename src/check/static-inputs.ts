@@ -86,8 +86,8 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
     if (!reports.admitWork("headers", range.end - root.index(), syntax.span(root))) return false;
     formation.open(range);
     const types = headers.types();
-    for (let slot: uint32 = 0; slot < range.inputs.count(); slot += 1) {
-        const input = range.inputs.at(slot);
+    for (let slot: uint32 = 0; slot < range.count; slot += 1) {
+        const input = formation.input(range, slot);
         const binder = bindings.staticInput(input);
         if (binder === null) throw new Error("Missing declared input");
         const domain = headers.inputDomain(binder);
