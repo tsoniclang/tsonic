@@ -229,7 +229,14 @@ uses and coverage in the same publication pass as callable declarations.
 Check each initializer against the headers it uses before evaluating
 it. A header waiting for a value does not prevent checking an unrelated
 initializer. Follow prerequisites with the same declaration stack as
-body and value requests. Preserve actual request sites across suspended
+body and value requests. Give each waiting domain or declaration one
+task in the header table. Each prerequisite records a source site and
+either a task key or a constant declaration. Keep the key on the demand
+stack and the cursor, active depth and completion in the owning row.
+Advance past an input only after the needed answer is available.
+Release this table after the header work settles.
+
+Preserve actual request sites across suspended
 headers and include executing calls between the last such suspension
 and the closing read in a cycle diagnostic. A concrete required invocation evaluates actuals in source order
 and uses the selected declaration, never an overload search from actual

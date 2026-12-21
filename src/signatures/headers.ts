@@ -15,7 +15,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
-import { HeaderInputs, type HeaderTask } from "./inputs.js";
+import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, Conformance } from "./interfaces.js";
 import { checkApplications } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
@@ -41,7 +41,7 @@ export class Headers {
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
     readonly conformance: Conformance;
-    readonly inputs: HeaderInputs;
+    inputs: HeaderInputs;
     threadUses: List<ThreadUse>;
     readonly external: ExternalBindings;
     private claims: List<Claim> | null;
@@ -131,7 +131,8 @@ export class Headers {
         return this.conformance.contracts.collect(this.syntax, bindings, this.table, this.formation(), id.index(), reports);
     }
 
-    resume(this: mut<Headers>, bindings: Bindings, task: HeaderTask, reports: mut<Reports>): boolean {
+    resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
+        const task = this.inputs.task(key);
         const id = task.declaration;
         if (task.domain) return this.formation().declareKinds(this.syntax, bindings, id, this.table, reports);
         return this.form(bindings, id, reports) && this.contracts(bindings, id, reports);
@@ -271,8 +272,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     if (order === null) return null;
     const types = new Types();
     const formation = new SignatureFormation(syntax.count());
-    const headers = new Headers(types, syntax, formation);
-    const inputs = headers.inputs;
+    let headers = new Headers(types, syntax, formation);
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
@@ -288,20 +288,20 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     if (!headers.external.advance(syntax, syntax.fileCount(), reports)) return null;
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
-        if (!inputs.domains(syntax, bindings, id, reports)) return null;
-        if (!inputs.waitsForDomain(id) && !formation.declareKinds(syntax, bindings, id, types, reports)) return null;
+        if (!headers.inputs.domains(syntax, bindings, id, reports)) return null;
+        if (!headers.inputs.waitsForDomain(id) && !formation.declareKinds(syntax, bindings, id, types, reports)) return null;
         if (syntax.kind(bindings.definition(id)) !== "TypeAlias") continue;
-        if (!inputs.declaration(syntax, bindings, id, reports)) return null;
-        if (inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
+        if (!headers.inputs.declaration(syntax, bindings, id, reports)) return null;
+        if (headers.inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
     }
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         if (syntax.kind(bindings.definition(id)) === "TypeAlias") continue;
-        if (!inputs.declaration(syntax, bindings, id, reports)) return null;
-        if (inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
+        if (!headers.inputs.declaration(syntax, bindings, id, reports)) return null;
+        if (headers.inputs.pending(id) === null && !headers.form(bindings, id, reports)) return null;
     }
     if (!headers.collect(bindings, reports)) return null;
-    if (inputs.count() === 0 && !headers.complete(bindings, reports)) return null;
+    if (headers.inputs.count() === 0 && !headers.complete(bindings, reports)) return null;
     return headers;
 }
 

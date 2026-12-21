@@ -1,11 +1,10 @@
-import { rowAt, rowCount } from "../platform/list.js";
 import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import type { HeaderTask } from "../signatures/inputs.js";
+import type { HeaderId } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
@@ -25,20 +24,22 @@ function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
 }
 
 export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    task: mut<HeaderTask>, reports: mut<Reports>): boolean {
-    while (task.next < rowCount(task.inputs)) {
-        const input = rowAt(task.inputs, task.next);
+    key: HeaderId, reports: mut<Reports>): boolean {
+    while (true) {
+        const input = headers.inputs.current(key);
+        if (input === null) return headers.resume(bindings, key, reports);
         const site = input.site;
-        const target = input.target;
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return false;
-        if (target.kind === "Header") {
+        if (input.header !== null) {
+            const target = headers.inputs.task(input.header);
             if (target.failed || !builder.preparation.requireHeader(syntax, target, site, reports)) return false;
         } else {
             const binder = bindings.staticInput(site);
             if (binder === null) throw new Error("Missing static input");
             const domain = headers.inputDomain(binder);
             if (domain === null) return false;
-            const term = moduleInput(syntax, headers, builder, target.owner, site, domain, reports);
+            if (input.constant === null) throw new Error("Missing constant prerequisite");
+            const term = moduleInput(syntax, headers, builder, input.constant, site, domain, reports);
             if (term === "Unavailable") return false;
             if (term === null) {
                 reports.report(Finding.staticArgument(syntax.span(site), binder === "Extent" ? null : syntax.span(binder)));
@@ -46,9 +47,8 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
             }
             headers.formation().annotations.assign(site, term);
         }
-        task.next += 1;
+        headers.inputs.edit(key).next += 1;
     }
-    return headers.resume(bindings, task, reports);
 }
 
 export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,

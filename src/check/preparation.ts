@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } fro
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Contract } from "../signatures/contracts.js";
-import type { HeaderTask } from "../signatures/inputs.js";
+import type { HeaderId, HeaderInputs, HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class Demand {
@@ -40,10 +40,10 @@ export class Witness {
 
 class Header {
     readonly kind: "Header";
-    readonly task: HeaderTask;
+    readonly task: HeaderId;
     readonly source: NodeId;
 
-    constructor(task: HeaderTask, source: NodeId) {
+    constructor(task: HeaderId, source: NodeId) {
         this.kind = "Header";
         this.task = task;
         this.source = source;
@@ -270,12 +270,12 @@ export class Preparation {
         if (task === null || task.done) return true;
         if (this.pending()) return false;
         if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports, null);
-        else this.waiting = new Header(task, site);
+        else this.waiting = new Header(task.id, site);
         return false;
     }
 
-    begin(this: mut<Preparation>, request: Request): void {
-        if (request.kind === "Header") request.task.depth = rowCount(this.stack);
+    begin(this: mut<Preparation>, inputs: mut<HeaderInputs>, request: owned<Request>): void {
+        if (request.kind === "Header") inputs.edit(request.task).depth = rowCount(this.stack);
         else if (request.kind !== "Witness" && this.states.insert(request.declaration.index(),
             request.kind === "Demand" ? entered : typing, rowCount(this.stack)) !== null) {
             throw new Error("Duplicate declaration request");
@@ -339,19 +339,21 @@ export class Preparation {
         reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail, null));
     }
 
-    advance(this: mut<Preparation>, instances: mut<Instances>): void {
+    advance(this: mut<Preparation>, inputs: mut<HeaderInputs>, instances: mut<Instances>): void {
         if (this.application !== null) return;
         if (this.waiting === null) {
             const finished = popRow(this.stack);
             if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), settled, 0);
             else if (finished.kind === "Initializer") this.states.insert(finished.declaration.index(), typed, 0);
             else if (finished.kind === "Header") {
-                finished.task.done = true;
-                finished.task.depth = null;
+                let task = inputs.edit(finished.task);
+                task.done = true;
+                task.depth = null;
             } else if (finished.kind === "Expansion") instances.edit(finished.specialization).finish(finished.valid);
         } else {
-            this.begin(this.waiting);
+            const request = this.waiting;
             this.waiting = null;
+            this.begin(inputs, request);
         }
     }
 }

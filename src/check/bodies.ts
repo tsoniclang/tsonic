@@ -91,7 +91,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 if (!ready && !preparation.pending()) {
                     if (reports.stopped()) return null;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
-                    if (current.kind === "Header") current.task.failed = true;
+                    if (current.kind === "Header") headers.inputs.edit(current.task).failed = true;
                     else return builder.finish(reports);
                 }
             } else if (!preparation.requireHeader(syntax, headers.inputs.pending(current.declaration), current.source, reports)) {
@@ -109,13 +109,13 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
             } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
             if (reports.stopped()) return null;
-            preparation.advance(builder.instances);
+            preparation.advance(headers.inputs, builder.instances);
         } else if (header < headers.inputs.count()) {
             const task = headers.inputs.at(header);
             header += 1;
             if (!task.done) {
                 preparation.requireHeader(syntax, task, bindings.nameNode(task.declaration), reports);
-                preparation.advance(builder.instances);
+                preparation.advance(headers.inputs, builder.instances);
             }
         } else if (!closed) {
             if (!headers.complete(bindings, reports)) return null;
@@ -123,20 +123,20 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (initializer < constants.count()) {
             const id = constants.at(initializer);
             initializer += 1;
-            if (!preparation.typed(id)) preparation.begin(new Initializer(syntax, id, bindings.nameNode(id)));
+            if (!preparation.typed(id)) preparation.begin(headers.inputs, new Initializer(syntax, id, bindings.nameNode(id)));
         } else if (constant < constants.count()) {
             const id = constants.at(constant);
             constant += 1;
-            if (!preparation.settled(id)) preparation.begin(new Demand(id, bindings.nameNode(id)));
+            if (!preparation.settled(id)) preparation.begin(headers.inputs, new Demand(id, bindings.nameNode(id)));
         } else if (request < values.requests.count()) {
             values.request(syntax, headers, builder, values.requests.at(request), reports);
-            if (preparation.pending()) preparation.advance(builder.instances);
+            if (preparation.pending()) preparation.advance(headers.inputs, builder.instances);
             else request += 1;
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
             declaration += 1;
             if (!preparation.settled(id) && builder.needsBody(id) && headers.resolved(id) && syntax.kind(bindings.definition(id)) !== "ModuleConstant") {
-                preparation.begin(new Demand(id, bindings.nameNode(id)));
+                preparation.begin(headers.inputs, new Demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
             if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(reports)) return null;
