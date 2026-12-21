@@ -268,6 +268,13 @@ Unrelated and shorter backing must fail at the write, before a later
 throw or return. Apply this rule through aliases and projections. Keep
 initial installation of a constructor's loan field under its declared map.
 
+Classify a destination along its checked place path before recording
+replacement. Persistent storage requires an independent value even when
+the check must wait for specialization. Constructor installation and
+uncaptured local reassignment can install new support. A captured local
+or a write through a grant must preserve the backing contract. A resource
+cut during classification supplies no permission at all.
+
 For a copy through a direct local alias, follow the checked place and
 project the selected part onto it before obtaining its current contents.
 Stop at the protected input when comparing replacement origins. Thus

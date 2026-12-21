@@ -2,7 +2,7 @@ import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -156,29 +156,50 @@ function writeTarget(builder: BodyBuilder, site: owned<NodeId>): borrow<WriteTar
     throw new Error("Missing write location");
 }
 
+class WriteLifetime implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Unknown write lifetime");
+        this.code = code;
+    }
+
+    persistent(): boolean { return this.code === 0; }
+    installation(): boolean { return this.code === 1; }
+
+    canInstall(writes: Initialization, root: NodeId): boolean {
+        return this.installation() || (this.code === 2 && !writes.captured(root));
+    }
+}
+
+const persistentStorage = new WriteLifetime(0);
+const constructorStorage = new WriteLifetime(1);
+const localStorage = new WriteLifetime(2);
+const invariantStorage = new WriteLifetime(3);
+
 function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder, owner: DeclarationId, node: NodeId,
-    reports: mut<Reports>): "Persistent" | "Invariant" | "Constructor" | "Local" {
+    reports: mut<Reports>): WriteLifetime | null {
     let site = builder.delivered(syntax, syntax.child(node, 0));
     while (true) {
-        if (!reports.admitWork("access", 1, syntax.span(site))) return "Local";
+        if (!reports.admitWork("access", 1, syntax.span(site))) return null;
         const current = builder.action(site);
         if (current === null) throw new Error("Missing storage owner");
-        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return "Persistent";
+        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return persistentStorage;
         if (current.kind === "FieldPlace" || current.kind === "FieldRead") {
             const parent = bindings.parent(current.field);
-            if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return "Persistent";
+            if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return persistentStorage;
             if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
-                return current.kind === "FieldPlace" && current.installation === "Mut" ? "Constructor" : "Invariant";
+                return current.kind === "FieldPlace" && current.installation === "Mut" ? constructorStorage : invariantStorage;
             }
         } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
             return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
-                ? "Invariant" : "Local";
+                ? invariantStorage : localStorage;
         } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
-            return current.access === "Mut" ? "Invariant" : "Local";
+            return current.access === "Mut" ? invariantStorage : localStorage;
         } else if (current.kind === "Receiver") {
-            return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Constructor" : "Invariant";
+            return syntax.kind(bindings.definition(owner)) === "Constructor" ? constructorStorage : invariantStorage;
         } else if (current.kind !== "IndexPlace" && current.kind !== "IndexRead") {
-            return "Invariant";
+            return invariantStorage;
         }
         site = builder.delivered(syntax, syntax.child(site, 0));
     }
@@ -220,8 +241,8 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     const tracked = writes.loans !== null && writes.loans.carries(place.root);
     if (!carries && !tracked) return true;
     const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
-    if (reports.stopped()) return false;
-    const owned = lifetime === "Constructor" || (lifetime === "Local" && !writes.captured(place.root));
+    if (lifetime === null) return false;
+    const owned = lifetime.canInstall(writes, place.root);
     if (tracked && writes.loans !== null && action.kind !== "OperatorUpdate") {
         const initializing = action.kind === "InitializeLocal" || action.kind === "InitializeParameter" || action.kind === "InitializeField";
         if (!initializing) {
@@ -231,14 +252,14 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         }
     }
     if (!carries) return true;
-    if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
+    if (lifetime.persistent()) return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
     if (owned) {
         const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports,
             Requirements.storage(access));
         if (incoming === null) return false;
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
         let loans = writes.ensureLoans();
-        if (lifetime === "Constructor") {
+        if (lifetime.installation()) {
             const contract = headers.types().resultBinding(headers.callableType(owner));
             let result = ResultDestination.installation(place);
             if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
@@ -278,8 +299,10 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
         const site = writeSite(syntax, node, action);
         if (site === null) return !reports.stopped();
         const target = writeTarget(builder, site);
-        if (!types.open(target.storage)
-            || writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports) !== "Persistent") return !reports.stopped();
+        if (!types.open(target.storage)) return !reports.stopped();
+        const lifetime = writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports);
+        if (lifetime === null) return false;
+        if (!lifetime.persistent()) return !reports.stopped();
         const storage = target.storage;
         if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;
         return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);
