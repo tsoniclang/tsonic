@@ -1,3 +1,5 @@
+import { persistentField } from "./retention.js";
+import { releaseFailure } from "./release.js";
 import { continuation } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
@@ -13,11 +15,11 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { accepts } from "../types/relations.js";
-import { checkAccess, forgetReplacements, needsAccessCheck } from "./access.js";
+import { checkAccess, needsAccessCheck } from "./access.js";
 import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
-import { applyAlternatives } from "./effects.js";
+import { applyAlternatives, forgetReplacements } from "./effects.js";
 import { decide, Visit } from "./expressions.js";
 import { PendingLiteral, prepareLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
@@ -31,6 +33,7 @@ import { prepareInputs } from "./static-inputs.js";
 export class Statement {
     readonly pending = new List<Visit>();
     checkPlaces = false;
+    awaits = false;
     contract: ResultBinding | null = null;
     inactive: PairIndex | null = null;
     suspended: NodeId | null = null;
@@ -85,6 +88,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     }
     if (cursor.suspended === null) {
         cursor.checkPlaces = false;
+        cursor.awaits = false;
         cursor.inactive = null;
         if (builder.preparation.trial()) locals.beginTest();
         if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
@@ -174,7 +178,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 || kind === "Throw" || (kind === "Return" && cursor.contract?.access === "Value")
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
                 || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
-                && (kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
+                && (visit.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             let expected = visit.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             visit.next += 1;
@@ -267,7 +271,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             return null;
         }
         if (action?.kind === "Comptime" && cursor.checkPlaces
-            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), cursor.inactive, reports)) action = null;
+            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), cursor.inactive, reports, false)) action = null;
         if (!trial && !initializer && action?.kind === "ExternalCall" && action.contract.unsafe()
             && !checkConditions(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
@@ -277,7 +281,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         if (action !== null) {
             if (!trial && !resumed && (visit.resultPosition || action.kind === "OperatorUpdate") && !checkResultUse(syntax, headers, node, action,
                 action.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
-                && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === node.index(), reports)) return null;
+                && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index(), reports)) return null;
             if (!resumed) builder.decide(node, action);
             if (!trial && !resumed && action.kind === "Closure" && bindings.captureCount(node) !== 0) {
                 if (builder.arrows.pop().index() !== node.index()) throw new Error("Crossed closure schedule");
@@ -286,37 +290,63 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 pending.append(visit);
                 return null;
             }
+            if (suspending && action.kind === "Await" && visit.runtime && visit.inactiveRoot === null && !visit.blocked
+                && locals.writes.live()) cursor.awaits = true;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
+            if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
+                && (action.kind === "Yield" || action.kind === "Await") && locals.resources !== null) {
+                for (let current = locals.handler; current !== null; current = current.parent) {
+                    if (current.onClose()) {
+                        reports.report(Finding.release("CLOSE01", syntax.span(node), syntax.span(current.site)));
+                        return null;
+                    }
+                }
+                if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
+                const target = intercept(locals.handler, null);
+                if (!locals.resources.check(syntax, locals.writes, target?.site ?? definition, node, reports)) return null;
+                if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node), reports)) return null;
+            }
             if (!trial && visit.inactiveRoot !== null && (action.kind === "Closure" || action.kind === "Await"
                 || action.kind === "Yield" || selectedSignature(action) !== null
                 || locals.writes.locate(syntax, definition, action) !== null)) {
                 if (cursor.inactive === null) cursor.inactive = new PairIndex();
                 cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
             }
+            if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+                && failureEdge(syntax, action)
+                && !releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
             if (!trial && !builder.failures.observe(syntax, node, action,
-                visit.runtime && !visit.blocked && locals.writes.live(), locals.writes.holes.first(), reports)) return null;
+                visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live(), locals.writes.holes.outstanding(syntax.span(node), reports), reports)) return null;
             if (!trial && action.kind === "Comptime") {
                 if (requests !== null) requests.append(node);
-                else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers.types(), node, reports)) return null;
+                else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
             }
             locals.writes.observe(syntax, definition, node, action, reports);
             if (reports.stopped()) return null;
+            const handler = locals.handler !== null && action.kind !== "Throw" && visit.runtime && !visit.blocked
+                && locals.writes.live() && failureEdge(syntax, action) ? intercept(locals.handler, null) : null;
+            if (handler !== null && action.kind === "ExternalCall") {
+                const writes = locals.writes;
+                const mark = writes.mark();
+                if (!forgetReplacements(syntax, headers, builder, definition, writes, node, action, reports, true)
+                    || !handler.route(syntax, headers, writes, new Completion("Throw", node), reports)
+                    || !writes.rewind(mark, syntax.span(node), reports)) return null;
+            }
             const alternatives = visit.alternatives?.viable ?? null;
-            const method = visit.callee?.kind === "Methods" ? visit.callee : null;
+            const family = visit.callee;
             const effect = alternatives === null ? "Known" : applyAlternatives(syntax, builder, definition, locals.writes,
-                node, action, method, alternatives, headers.types(), reports);
+                node, action, family?.kind === "Methods" || family?.kind === "Family" ? family : null, alternatives, headers, reports);
             if (effect === null) return null;
             if (effect === "PendingExit") visit.conditionalExit = true;
             if (needsAccessCheck(headers, action)) {
                 cursor.checkPlaces = !trial;
                 if (effect === "Known" && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports)) return null;
             }
-            if (locals.handler !== null && action.kind !== "Throw" && visit.runtime && !visit.blocked
-                && locals.writes.live() && failureEdge(syntax, action)) {
-                const handler = intercept(locals.handler, null);
-                if (handler !== null && !handler.route(syntax, headers, locals.writes, new Completion("Throw", node), reports)) return null;
-            }
+            if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+                && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, node, action, root, reports)) return null;
+            if (handler !== null && action.kind !== "ExternalCall"
+                && !handler.route(syntax, headers, locals.writes, new Completion("Throw", node), reports)) return null;
         }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const producedType = action === null ? null : action.kind === "OperatorUpdate"
@@ -325,7 +355,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         if (pending.count() === 0) {
             if (action === null) return null;
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)
-                && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive, reports)) return null;
+                && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive, reports, cursor.awaits)) return null;
+            if (!trial && locals.writes.live()
+                && !persistentField(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (!trial && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, root, action,
                 cursor.contract, locals.arrow?.site ?? definition, reports)) return null;
             if (!trial && form === "Using" && !blocked

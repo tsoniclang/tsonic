@@ -245,7 +245,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
             || body.declaration().index() !== declaration.index()
             || body.functionNode().index() !== definition.index()
-            || body.scopes.first.index() !== scope.index() || body.body().index() !== block.index()
+            || body.scopes.first().index() !== scope.index() || body.body().index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
             || body.resultType().index() !== headers.bodyResult(declaration).index()
             || bodies.useAt(definition, context) !== expectedRole

@@ -17,14 +17,14 @@ class Round {
     readonly decisions: BodyMark;
     readonly obligations: HeaderMark;
     readonly diagnostics: uint32;
-    readonly scopes: uint32;
+    readonly releases: uint32;
 
-    constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>, scopes: uint32) {
+    constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>, scopes: CheckedScopes | null) {
         this.iteration = iteration;
         this.decisions = builder.mark();
         this.obligations = headers.mark();
         this.diagnostics = reports.beginFlow();
-        this.scopes = scopes;
+        this.releases = scopes?.releaseCount() ?? 0;
     }
 }
 
@@ -66,7 +66,7 @@ export class Repetition {
             if (this.initialStop !== null && control.live()) this.exits.append(new Completion("NoReturn", this.initialStop));
             const iteration = writes.beginIteration(syntax.loopBody(node), site, reports);
             if (iteration === null) return false;
-            this.round = new Round(iteration, builder, headers, reports, ranges?.count() ?? 0);
+            this.round = new Round(iteration, builder, headers, reports, ranges);
             writes.enter(reached);
         }
         const iteration = this.round.iteration;
@@ -138,7 +138,7 @@ export class Repetition {
             builder.rewind(round.decisions, this.node.index(), end);
             headers.rewind(round.obligations);
             locals.forgetConstants();
-            ranges?.rewind(round.scopes);
+            ranges?.rewind(syntax, bindings, this.node, round.releases);
             this.exits = new List<Completion>();
             control.close(true);
             return "Repeat";
@@ -153,7 +153,7 @@ export class Repetition {
         }
         if (scope !== null) {
             if (ranges === null) throw new Error("Missing loop scope");
-            ranges.store(bindings.scopeOf(this.node), new ScopeExits(this.node, 0, scope, control.skips()));
+            ranges.store(bindings.scopeOf(this.node), new ScopeExits(this.node, 0, scope, control.skips(), locals.resources?.leave(this.node) ?? null));
         }
         control.close(false);
         if (scope !== null && control.live() && !writes.leaveScope(syntax, this.node, reports)) {

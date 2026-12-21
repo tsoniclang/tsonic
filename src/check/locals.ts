@@ -1,3 +1,4 @@
+import type { Resources } from "./release.js";
 import type { Handler } from "./handlers.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
@@ -34,7 +35,7 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Header
             syntax.span(annotation ?? name), types.kind(type), types.kind(value.type)));
         return null;
     }
-    const base = source === null ? null : builder.action(syntax.ungroup(source));
+    const base = source === null ? null : builder.action(builder.delivered(syntax, source));
     const signature = base === null ? null : selectedSignature(base);
     const access = annotation !== null ? headers.loanAccess(bindings, annotation)
         : signature === null ? "Value" : types.resultBinding(signature).access;
@@ -58,6 +59,7 @@ export class ArrowBody {
 
 export class LocalFlow {
     handler: Handler | null = null;
+    resources: Resources | null = null;
     readonly arrow: ArrowBody | null;
     readonly writes: Initialization;
     private facts: ScalarFacts | null = null;

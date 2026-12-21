@@ -3,7 +3,7 @@ import type { TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import type { Completions, ExpressionForm, InfixForm } from "./events.js";
-import { binding, failure, keyword, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
@@ -273,10 +273,9 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             const receiver = events.at(events.count() - 1);
             const first = events.count() - receiver.width;
             if (!reports.admitNodes("expression", 2, scanner.span()) || !scanner.scan(reports)) return false;
-            if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression", false);
-            events.text("MemberName", scanner.span(), scanner.decodedName());
-            events.close("Member", scanner.range(receiver.span.start(), scanner.end()), first);
-            if (!scanner.scan(reports)) return false;
+            const finish = scanner.end();
+            if (!memberName(scanner, events, reports, "MemberName")) return false;
+            events.close("Member", scanner.range(receiver.span.start(), finish), first);
             continue;
         }
         const end = events.count();

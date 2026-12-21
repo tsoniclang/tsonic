@@ -1,3 +1,5 @@
+import { Retention } from "./retention.js";
+import { Releases, type ReleaseSlot } from "./release.js";
 import type { CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
@@ -122,13 +124,22 @@ export class ScopeExits {
     readonly after: uint32;
     readonly normal: boolean;
     private readonly terminals: List<Completion>;
+    private readonly cleanups: List<ReleaseSlot> | null;
 
-    constructor(block: NodeId, first: uint32, terminals: List<Completion>, normal: boolean) {
+    constructor(block: NodeId, first: uint32, terminals: List<Completion>, normal: boolean, cleanups: List<ReleaseSlot> | null) {
+        this.cleanups = cleanups;
         this.block = block;
         this.first = first;
         this.after = terminals.count();
         this.normal = normal;
         this.terminals = terminals;
+    }
+
+    cleanupCount(): uint32 { return this.cleanups?.count() ?? 0; }
+
+    cleanup(index: uint32): ReleaseSlot {
+        if (this.cleanups === null || !isUint32(index) || index >= this.cleanups.count()) throw new RangeError("Invalid cleanup");
+        return this.cleanups.at(index);
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
@@ -143,30 +154,74 @@ export class ScopeExits {
 export class CheckedScopes {
     readonly kind: "Scopes" = "Scopes";
     readonly declaration: DeclarationId;
-    readonly first: ScopeId;
+    private readonly firstScope: ScopeId | null;
     private ranges = new List<ScopeExits | null>();
+    private releases: List<ReleaseSlot> | null = null;
+    private bySite: PairIndex | null = null;
 
-    constructor(declaration: DeclarationId, first: ScopeId) {
+    constructor(declaration: DeclarationId, first: ScopeId | null) {
         this.declaration = declaration;
-        this.first = first;
+        this.firstScope = first;
+    }
+
+    first(): ScopeId {
+        if (this.firstScope === null) throw new Error("No lexical scope");
+        return this.firstScope;
+    }
+
+    recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
+        this.releases ??= new List<ReleaseSlot>();
+        this.releases.append(slot);
+    }
+
+    sealReleases(this: mut<CheckedScopes>): void {
+        if (this.releases === null) return;
+        const positions = new PairIndex();
+        for (let index: uint32 = 0; index < this.releases.count(); index += 1) {
+            const slot = this.releases.at(index);
+            if (positions.insert(slot.source.index(), 0, index) !== null) throw new Error("Duplicate release site");
+        }
+        this.bySite = positions;
+    }
+
+    releaseAtSource(site: NodeId): ReleaseSlot | null {
+        const index = this.bySite?.lookup(site.index(), 0);
+        return index === null || index === undefined ? null : this.releaseAt(index);
+    }
+
+    releaseCount(): uint32 { return this.releases?.count() ?? 0; }
+
+    releaseAt(index: uint32): ReleaseSlot {
+        if (this.releases === null || !isUint32(index) || index >= this.releases.count()) throw new RangeError("Invalid release");
+        return this.releases.at(index);
     }
 
     count(): uint32 { return this.ranges.count(); }
 
     store(this: mut<CheckedScopes>, scope: ScopeId, exits: ScopeExits): void {
-        if (scope.index() < this.first.index()) throw new Error("Scope before declaration");
-        const slot = scope.index() - this.first.index();
+        if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
+        const slot = scope.index() - this.first().index();
         while (this.ranges.count() <= slot) this.ranges.append(null);
+        if (this.ranges.at(slot) !== null) throw new Error("Repeated scope completion");
         this.ranges.replace(slot, exits);
     }
 
-    rewind(this: mut<CheckedScopes>, count: uint32): void {
-        while (this.ranges.count() > count) this.ranges.pop();
+    rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
+        if (this.releases !== null) while (this.releases.count() > releases) this.releases.pop();
+        const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
+        const end = syntax.subtreeEnd(loop);
+        for (let position = start.index(); position < end; position += 1) {
+            const node = new NodeId(position);
+            const kind = syntax.kind(node);
+            if (kind !== "Block" && kind !== "For") continue;
+            const slot = bindings.scopeOf(node).index() - this.first().index();
+            if (slot < this.ranges.count()) this.ranges.replace(slot, null);
+        }
     }
 
     exits(scope: ScopeId): ScopeExits | null {
-        if (scope.index() < this.first.index()) return null;
-        const slot = scope.index() - this.first.index();
+        if (this.firstScope === null || scope.index() < this.firstScope.index()) return null;
+        const slot = scope.index() - this.firstScope.index();
         return slot < this.ranges.count() ? this.ranges.at(slot) : null;
     }
 }
@@ -196,7 +251,7 @@ export class CheckedBody {
     }
 
     root(): ScopeExits {
-        const root = this.scopes.exits(this.scopes.first);
+        const root = this.scopes.exits(this.scopes.first());
         if (root === null) throw new Error("Missing body exits");
         return root;
     }
@@ -239,9 +294,11 @@ export class Bodies {
     private readonly sites: Sites;
     private readonly offsets: Uint32Vector;
     private readonly instances: Instances;
+    private readonly independent: PairIndex;
 
     constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        sites: Sites, offsets: Uint32Vector, instances: Instances) {
+        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: PairIndex) {
+        this.independent = independent;
         this.offsets = offsets;
         this.instances = instances;
         this.entries = entries;
@@ -271,8 +328,14 @@ export class Bodies {
         return new ContextId(this.entries.at(entry.index()));
     }
 
+    requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.index(), 0) !== null; }
+
     entryFor(declaration: DeclarationId): EntryId | null {
         return this.contexts.at(this.offsets.at(declaration.index()))?.entry ?? null;
+    }
+
+    instanceEntry(declaration: DeclarationId, key: uint32): EntryId | null {
+        return this.instances.find(declaration, key)?.entry() ?? null;
     }
 
     selectedEntry(node: NodeId, owner: CheckedContext, declaration: DeclarationId): EntryId | null {
@@ -325,8 +388,10 @@ export class BodyMark {
 
     readonly skips: uint32;
     readonly checks: uint32;
+    readonly retention: uint32;
 
-    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32) {
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32, retention: uint32) {
+        this.retention = retention;
         this.arrows = arrows;
         this.skips = failures.skips();
         this.checks = failures.count();
@@ -339,6 +404,8 @@ export class BodyMark {
 export class BodyBuilder {
     readonly preparation = new Preparation();
     readonly failures = new FailureChecks();
+    readonly retention = new Retention();
+    readonly releases = new Releases();
     private payloads = new List<NodeId>();
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
@@ -548,11 +615,15 @@ export class BodyBuilder {
         }
     }
 
-    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures, this.arrows.count()); }
+    mark(): BodyMark {
+        return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures,
+            this.arrows.count(), this.retention.mark());
+    }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
         this.sites.rewind(mark.sites, first, end);
         this.failures.rewind(mark.skips, mark.checks);
+        this.retention.rewind(mark.retention);
         while (this.roots.count() > mark.roots) this.roots.pop();
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
         while (this.arrows.count() > mark.arrows) this.arrows.pop();
@@ -583,6 +654,13 @@ export class BodyBuilder {
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
 
+    delivered(syntax: Syntax, source: NodeId): NodeId {
+        const site = syntax.ungroup(source);
+        if (this.action(site)?.kind !== "Unsafe") return site;
+        const literal = syntax.ungroup(syntax.argument(site, 0));
+        return syntax.ungroup(syntax.arrowBody(literal));
+    }
+
     copyInput(this: mut<BodyBuilder>, node: NodeId, read: Action): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.copyInput(node, read);
@@ -604,6 +682,11 @@ export class BodyBuilder {
         return this.definitions.at(declaration.index())?.body ?? null;
     }
 
+    checkedScopes(declaration: DeclarationId): CheckedScopes | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        return this.definitions.at(declaration.index())?.scopes ?? null;
+    }
+
     needsBody(declaration: DeclarationId): boolean {
         if (this.definitions === null) throw new Error("Closed bodies");
         return this.definitions.at(declaration.index()) === null;
@@ -612,6 +695,7 @@ export class BodyBuilder {
     complete(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (this.definitions.at(declaration.index()) !== null) throw new Error("Already completed body");
+        if (checked !== null) (checked.kind === "Body" ? checked.scopes : checked).sealReleases();
         this.definitions.replace(declaration.index(), new Definition(syntax, declaration, checked));
     }
 
@@ -651,6 +735,6 @@ export class BodyBuilder {
             }
         }
         if (next !== instances.count()) throw new Error("Unpublished instances");
-        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances);
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, this.retention.required);
     }
 }

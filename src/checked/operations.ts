@@ -105,7 +105,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
         if (syntax.kind(site) === "Block" || syntax.kind(site) === "For") {
-            if (scopes === null || bindings.scopeOf(site).index() !== scopes.first.index() + ordinal) throw new Error("Wrong lexical scope");
+            if (scopes === null || bindings.scopeOf(site).index() !== scopes.first().index() + ordinal) throw new Error("Wrong lexical scope");
             ordinal += 1;
         }
         if (syntax.kind(site) === "Block") {

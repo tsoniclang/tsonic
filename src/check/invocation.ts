@@ -10,6 +10,7 @@ import { applyCaptures, capturesRestored, summarizeCaptures } from "./captures.j
 import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./contexts.js";
 import { Control } from "./control.js";
 import { Handler, intercept } from "./handlers.js";
+import { Resources } from "./release.js";
 import { checkResult } from "./expressions.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
@@ -65,12 +66,21 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     }
     while (true) {
         const arrow = frame.locals.arrow;
+        if (scopes !== null && !builder.preparation.trial() && frame.locals.resources === null) {
+            const resources = new Resources(scopes, arrow?.site ?? definition);
+            if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
+            frame.locals.resources = resources;
+            if (arrow === null && bindings.decorator(owner)?.kind === "DropDecorator"
+                && !builder.failures.protect(syntax, root, definition, "Drop", reports)) return false;
+        }
         const valid = frame.scan === null
             ? checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
                 reports, arrow === null ? requests : null) !== null
                 && (arrow === null || checkResult(syntax, builder, headers.types(),
                     syntax.arrowResult(arrow.site) ?? arrow.site, frame.root, arrow.result, reports))
                 && capturesRestored(syntax, bindings, frame.locals, frame.root, reports)
+                && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
+                    arrow?.site ?? definition, frame.root, reports))
             : checkBlock(syntax, bindings, headers, builder, owner, frame, frame.scan, scopes, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
         const next = frame.cursor.suspended;
@@ -94,6 +104,9 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, locals: 
     const jump = exit.kind === "Break" || exit.kind === "Continue";
     const target = jump ? scan.control.loop() : null;
     const recipient = intercept(locals.handler, target);
+    const boundary = recipient?.site ?? (target === null ? definition
+        : exit.kind === "Break" ? target : syntax.loopBody(target));
+    if (locals.resources !== null && !locals.resources.check(syntax, writes, boundary, exit.source, reports)) scan.valid = false;
     if (recipient !== null) return recipient.route(syntax, headers, writes, exit, reports);
     const site = syntax.span(exit.source);
     if (exit.kind === "Break" || exit.kind === "Continue") {
@@ -116,9 +129,16 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
     scan: mut<BlockScan>, definition: NodeId, reports: mut<Reports>): boolean {
     const handler = locals.handler;
     if (handler === null) throw new Error("Missing handler");
+    const previous = scan.control.handler().body;
     const step = handler.beginSection(syntax, headers, builder, locals.writes, scan.control, reports);
     if (step === null) return false;
-    if (step === "Continue") return true;
+    if (step === "Continue") {
+        const caught = syntax.catchParameter(handler.site);
+        if (caught !== null && previous.index() === syntax.tryBody(handler.site).index() && scan.control.live()
+            && locals.resources !== null && !locals.resources.register(syntax, bindings, headers, builder,
+                caught, headers.types().errorType(), "Binding", scan.control.handler().body, reports)) return false;
+        return true;
+    }
     locals.handler = handler.parent;
     scan.exits = handler.outer;
     if (handler.resumes()) {
@@ -196,6 +216,10 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (point === "Leave") {
             const closed = control.leave();
             if (builder.preparation.trial()) continue;
+            const boundary = closed.node.index() === block.index() ? definition : locals.handler?.boundary(syntax, closed.node) ?? closed.node;
+            if (control.live() && locals.resources !== null
+                && !locals.resources.check(syntax, writes, boundary, closed.node, reports)) scan.valid = false;
+            const cleanup = locals.resources?.leave(boundary) ?? null;
             let guard = writes.lastGuard();
             while (guard !== null && guard.index() > closed.node.index()) {
                 writes.releaseGuard(guard);
@@ -207,7 +231,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 else loops.at(loops.count() - 1).valid = false;
             }
             if (ranges === null) throw new Error("Missing lexical ranges");
-            ranges.store(bindings.scopeOf(closed.node), new ScopeExits(closed.node, closed.first, scan.exits, control.live()));
+            ranges.store(bindings.scopeOf(closed.node), new ScopeExits(closed.node, closed.first, scan.exits, control.live(), cleanup));
             continue;
         }
         if (point === "Alternate") {

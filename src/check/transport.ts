@@ -1,7 +1,11 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import { ThreadUse } from "../signatures/threads.js";
+import { callableSource, selectedInvocation } from "./failures.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -10,19 +14,20 @@ import type { Action } from "./operations.js";
 
 function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
-    if (syntax.kind(source) !== "Const") return false;
-    let initializer = syntax.ungroup(syntax.child(source, syntax.childCount(source) - 1));
-    let action = builder.action(initializer);
-    if (action?.kind === "MoveClosure") {
-        initializer = syntax.ungroup(syntax.argument(initializer, 0));
-        action = builder.action(initializer);
+    const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
+    const initializer = callableSource(syntax, builder, value, reports);
+    if (initializer === null || initializer === "Dynamic") return false;
+    const site = syntax.span(source);
+    if (syntax.kind(initializer) === "ExternalFunction") return headers.external.at(syntax, initializer)?.affinity() === "Independent";
+    if (syntax.kind(initializer) !== "Arrow") {
+        headers.threadUses.append(new ThreadUse(site, syntax.body(initializer)));
+        return true;
     }
-    if (action?.kind === "FunctionValue") return true;
-    if (action?.kind === "ExternalValue") return headers.external.contract(syntax, action.declaration)?.affinity() === "Independent";
-    if (action?.kind !== "Closure") return false;
+    const action = builder.action(initializer);
+    if (action?.kind !== "Closure") throw new Error("Missing closure action");
+    headers.threadUses.append(new ThreadUse(site, syntax.arrowBody(initializer)));
     const captures = action.captures;
     if (captures === null) return true;
-    const site = syntax.span(source);
     if (!reports.admitWork("access", captures.count(), site)) return false;
     for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
         const entry = captures.at(slot);
@@ -105,4 +110,46 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
         }
         default: return true;
     }
+}
+
+export function checkAffinity(syntax: Syntax, headers: Headers, builder: BodyBuilder,
+    reports: mut<Reports>): boolean {
+    const roots = headers.threadUses;
+    if (roots.count() === 0 || reports.hasErrors()) return true;
+    const skipped = builder.failures.inactive(roots.at(0).site, reports);
+    if (skipped === null) return false;
+    const seen = new PairIndex();
+    const pending = new List<NodeId>();
+    for (let index: uint32 = 0; index < roots.count(); index += 1) {
+        const root = roots.at(index);
+        pending.append(root.body);
+        while (pending.count() !== 0) {
+            const body = pending.pop();
+            if (seen.insert(body.index(), 0, 0) !== null) continue;
+            const end = syntax.subtreeEnd(body);
+            if (!reports.admitWork("flow", end - body.index(), root.site)) return false;
+            for (let position = body.index(); position < end; position += 1) {
+                const node = new NodeId(position);
+                const action = builder.action(node);
+                if (action === null) continue;
+                if (action.kind === "Closure") {
+                    position = syntax.subtreeEnd(node) - 1;
+                    continue;
+                }
+                if (skipped.lookup(position, 0) !== null) continue;
+                const target = selectedInvocation(syntax, builder, node, action, reports);
+                if (reports.stopped()) return false;
+                if (target === null) continue;
+                if (target !== "Dynamic" && syntax.kind(target) !== "ExternalFunction") {
+                    pending.append(target);
+                    continue;
+                }
+                if (target !== "Dynamic" && headers.external.at(syntax, target)?.affinity() === "Independent") continue;
+                reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
+                return false;
+            }
+        }
+    }
+    while (roots.count() > 0) roots.pop();
+    return true;
 }

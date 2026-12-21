@@ -72,7 +72,10 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, 
     const formal = types.parameterType(signature, slot);
     const position = syntax.firstArgument(call) + slot;
     const arrow = literals?.arrow(position) ?? null;
-    if (arrow !== null) return arrow.accepts(syntax, types, formal, reports) ? 0 : null;
+    if (arrow !== null) {
+        const context = arrow.context(syntax, formal, reports);
+        return context === null ? null : context.index() === formal.index() ? 0 : 1;
+    }
     const literal = literals?.at(position) ?? null;
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
     const type = argumentType(builder, node);
@@ -132,20 +135,20 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         const site = syntax.span(arrow.site);
         if (!reports.admitWork("candidate", candidates.count(), site)) return false;
         const first = candidates.at(0);
-        const expectation = types.parameterType(first.signature, slot);
+        const expectations = new List<TypeId>();
         let same = true;
-        for (let index: uint32 = 1; index < candidates.count(); index += 1) {
-            if (types.parameterType(candidates.at(index).signature, slot).index() !== expectation.index()) {
-                same = false;
-                break;
-            }
+        for (let index: uint32 = 0; index < candidates.count(); index += 1) {
+            const context = arrow.selected(syntax, types.parameterType(candidates.at(index).signature, slot), reports);
+            if (context === null) return false;
+            if (index !== 0 && context.index() !== expectations.at(0).index()) same = false;
+            expectations.append(context);
         }
         if (same) continue;
         if (!reports.admitWork("candidate", candidates.count(), site)) return false;
         let retained: uint32 = 0;
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
             const candidate = candidates.at(index);
-            const matches = builder.preparation.checkArrow(arrow.site, types.parameterType(candidate.signature, slot), arrow.movement !== null);
+            const matches = builder.preparation.checkArrow(arrow.site, expectations.at(index), arrow.movement !== null);
             if (matches === null) return false;
             if (!matches) continue;
             candidates.replace(retained, candidate);
@@ -175,6 +178,11 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             reports.report(wrongArgument(syntax, call, builder, types, selected.signature, wrong, syntax.definition(owner.index()), literals));
             return null;
         }
+    }
+    if (winner.threadUses !== null) {
+        const uses = winner.threadUses;
+        if (!reports.admitWork("candidate", uses.count(), syntax.span(call))) return null;
+        for (let index: uint32 = 0; index < uses.count(); index += 1) headers.threadUses.append(uses.at(index));
     }
     if (winner.actuals !== null) {
         const supplied = syntax.typeArguments(call);
@@ -276,7 +284,9 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
     for (let slot = first; slot < syntax.childCount(call); slot += 1) {
         const arrow = literals.arrow(slot);
         if (arrow !== null) {
-            arrow.commit(syntax, builder, types, syntax.child(call, slot), types.parameterType(signature, slot - first));
+            const context = arrow.selected(syntax, types.parameterType(signature, slot - first), reports);
+            if (context === null) return false;
+            arrow.commit(syntax, builder, types, syntax.child(call, slot), context);
             continue;
         }
         const literal = literals.at(slot);

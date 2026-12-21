@@ -94,12 +94,12 @@ export class Scanner {
         return this.kind();
     }
 
-    followingWord(this: mut<Scanner>): TokenKind | null {
+    followingWord(this: mut<Scanner>, boundary: "Same" | "Any"): TokenKind | null {
         if (this.kind() !== "Word" || this.decoded !== null) throw new Error("Expected plain word");
         const start = this.tokenStart;
         const line = this.breakBefore;
         this.cursor.mark();
-        const following = this.readToken(null) && !this.lineBefore() ? this.kind() : null;
+        const following = this.readToken(null) && (boundary === "Any" || !this.lineBefore()) ? this.kind() : null;
         this.cursor.settle(false);
         this.current = "Word";
         this.decoded = null;
@@ -201,13 +201,20 @@ export class Scanner {
         if (this.kind() !== "Less" || this.start() < this.angleFloor) return false;
         this.markAngle();
         const opens = new List<uint32>();
+        let maps: uint32 = 0;
+        let typeStart = false;
         while (true) {
             const kind = this.kind();
             if (kind === "Less") opens.append(this.start());
-            if (kind === "End" || kind === "Semicolon" || kind === "LBrace" || kind === "RBrace") {
+            if (kind === "End" || (kind === "LBrace" && !typeStart)
+                || (maps === 0 && (kind === "Semicolon" || kind === "RBrace"))) {
                 this.angleFloor = this.start();
                 break;
             }
+            if (kind === "LBrace") maps += 1;
+            if (kind === "RBrace") maps -= 1;
+            typeStart = kind === "Less" || kind === "Comma" || kind === "Colon"
+                || kind === "LParen" || kind === "Arrow" || kind === "Pipe";
             if (!this.readToken(null)) {
                 this.angleFloor = this.end();
                 break;

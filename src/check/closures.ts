@@ -11,8 +11,49 @@ import { ArrowInput, Closure, MoveClosure, MoveTarget } from "./operations.js";
 
 export function formClosure(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Closure | null {
-    const signature = arrowSignature(syntax, bindings, headers, site, expected, reports);
+    const union = expected !== null && headers.types().kind(expected) === "Union" && needsContext(syntax, site);
+    const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
+        : arrowSignature(syntax, bindings, headers, site, expected, reports);
+    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple("ARROW01", syntax.span(site)));
     return signature === null ? null : closureAction(syntax, builder, headers.types(), site, signature, moving);
+}
+
+function needsContext(syntax: Syntax, site: NodeId): boolean {
+    if (syntax.arrowResult(site) === null) return true;
+    for (let slot: uint32 = 0; slot < syntax.parameterCount(site); slot += 1) {
+        if (syntax.localType(syntax.parameter(site, slot)) === null) return true;
+    }
+    return false;
+}
+
+function trialSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, arm: TypeId,
+    reports: mut<Reports>): TypeId | null {
+    if (!reports.admitWork("candidate", syntax.parameterCount(site) + 1, syntax.span(site))) return null;
+    const findings = reports.beginTrial();
+    const formed = arrowSignature(syntax, bindings, headers, site, arm, reports);
+    const clean = reports.discardTrial(findings);
+    return !reports.stopped() && clean ? formed : null;
+}
+
+function selectContext(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId,
+    reports: mut<Reports>): TypeId | null {
+    const types = headers.types();
+    const union = types.kind(expected) === "Union";
+    const count = union ? types.alternativeCount(expected) : 1;
+    const parameters = syntax.parameterCount(site);
+    const span = syntax.span(site);
+    if (union && !reports.admitWork("candidate", count, span)) return null;
+    let context: TypeId | null = null;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const arm = union ? types.alternative(expected, index) : expected;
+        if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== parameters) continue;
+        const formed = trialSignature(syntax, bindings, headers, site, arm, reports);
+        if (reports.stopped()) return null;
+        if (formed?.index() !== arm.index()) continue;
+        if (context !== null) return null;
+        context = arm;
+    }
+    return context;
 }
 
 function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId | null,
@@ -73,14 +114,16 @@ export class PendingArrow {
         this.headers = headers;
     }
 
-    accepts(syntax: Syntax, types: Types, expected: TypeId, reports: mut<Reports>): boolean {
-        const count = syntax.parameterCount(this.site);
-        if (types.kind(expected) !== "Callable" || types.parameterCount(expected) !== count) return false;
-        if (!reports.admitWork("candidate", count + 1, syntax.span(this.site))) return false;
-        const findings = reports.beginTrial();
-        const formed = arrowSignature(syntax, this.bindings, this.headers, this.site, expected, reports);
-        const clean = reports.discardTrial(findings);
-        return !reports.stopped() && clean && formed?.index() === expected.index();
+    context(syntax: Syntax, expected: TypeId, reports: mut<Reports>): TypeId | null {
+        return selectContext(syntax, this.bindings, this.headers, this.site, expected, reports);
+    }
+
+    shape(syntax: Syntax, arm: TypeId, reports: mut<Reports>): TypeId | null {
+        return trialSignature(syntax, this.bindings, this.headers, this.site, arm, reports);
+    }
+
+    selected(syntax: Syntax, formal: TypeId, reports: mut<Reports>): TypeId | null {
+        return this.headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, formal, reports);
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, node: NodeId, type: TypeId): void {
@@ -106,10 +149,6 @@ export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: Decla
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }
-    if (syntax.kind(site) !== "Arrow") return null;
-    if (syntax.arrowResult(site) === null) return new PendingArrow(site, bindings, headers, movement);
-    for (let slot: uint32 = 0; slot < syntax.parameterCount(site); slot += 1) {
-        if (syntax.localType(syntax.parameter(site, slot)) === null) return new PendingArrow(site, bindings, headers, movement);
-    }
-    return null;
+    return syntax.kind(site) === "Arrow" && needsContext(syntax, site)
+        ? new PendingArrow(site, bindings, headers, movement) : null;
 }

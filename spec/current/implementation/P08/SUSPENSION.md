@@ -97,6 +97,29 @@ demand with the original storage as related evidence. The frontend must
 not create a scheduler, thread service, lock implementation or state
 machine to provide a missing target guarantee.
 
+## Operations and prepared operands
+
+A successful structural derivation contributes method bodies, not a
+cached yes/no promise. Sendable includes instance operations and cleanup;
+Shareable follows read receivers. A callable whose provider is known
+contributes its actual body as well as its captures. Keep these demands
+local to a candidate until selection and restore their count on a header
+retry. When all bodies are available, visit each demanded body once. Follow
+the same selected invocations used for failure analysis, including a known
+function value through an immutable binding. A nested arrow literal is not
+an invocation; skip its body in its creator. An unknown provider or a
+reached calling-thread-only operation cannot establish independence. A
+catch can absorb a failure, not a thread restriction.
+
+At a cut, parameters and locals are not the only roots. For example in
+`combine(build(), await move(task))` the completed first argument belongs
+to the pending call even though no source variable names it. For statements
+with a live await, retain the earlier completed operands up to the enclosing
+call's release mark, not beyond it. Apply the same rule to an evaluated
+receiver, callable or explicit array element waiting for a later operand.
+A live grant is checked independently of the stored value. No additional
+runtime lifetime or continuation representation is introduced.
+
 ## Required controls
 
 Exercise a scalar copied before await versus a later use of the original

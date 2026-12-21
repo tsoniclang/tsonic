@@ -1,3 +1,4 @@
+import { checkAffinity } from "./transport.js";
 import { checkConditions } from "./external.js";
 import { checkIndex } from "./indexing.js";
 import { ScalarFacts } from "../evaluate/constants.js";
@@ -152,6 +153,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (reports.stopped()) return null;
     if (!headers.finishStorage(bindings, reports)) return null;
     if (!builder.failures.close(syntax, builder, headers.types(), reports)) return null;
+    if (!builder.retention.close(syntax, reports) || !checkAffinity(syntax, headers, builder, reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish(reports);
 }
@@ -182,7 +184,7 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: BodyBuilde
     const facts = expansion.facts;
     while (expansion.next < expansion.requests.count()) {
         const site = expansion.requests.at(expansion.next);
-        if (!facts.request(syntax, builder, headers.types(), site, reports)) {
+        if (!facts.request(syntax, builder, headers, site, reports)) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;
             expansion.valid = false;
@@ -224,6 +226,7 @@ class TrialFrame {
 }
 
 function independentArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, site: NodeId, reports: mut<Reports>): boolean {
+    if (bindings.captureCount(site) !== 0) return false;
     const end = syntax.subtreeEnd(site);
     if (!reports.admitWork("dependency", end - site.index(), syntax.span(site))) return false;
     for (let index = site.index(); index < end; index += 1) {
@@ -235,8 +238,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         const binding = bindings.expressionValue(syntax, owner, node);
         if (binding === null) return false;
         if (binding === "Absence") continue;
-        if (binding.kind === "Local" && binding.declaration.index() < site.index()) return false;
-        if (binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Constant") return false;
+        if (binding.kind === "StaticParameter" || binding.kind === "Constant") return false;
         if (binding.kind === "Family") {
             if (!reports.admitWork("dependency", binding.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < binding.count(); slot += 1) {
@@ -302,7 +304,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const preparation = builder.preparation;
     while (true) {
         const findings = reports.bodyCheckpoint();
-        const scopes = first === null ? null : new CheckedScopes(id, bindings.scopeOf(first));
+        const scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
         const valid = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
         const complete = checkArrows(syntax, bindings, headers, builder, id, mark.arrows, scopes, reports) && valid;
@@ -313,7 +315,6 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, id, scopes);
                 else values.unavailable(root);
             } else if (complete) {
-                if (scopes === null) throw new Error("Missing function scope");
                 builder.complete(syntax, id, new CheckedBody(scopes, definition, headers.callableType(id), headers.bodyResult(id)));
             }
             return !reports.stopped();

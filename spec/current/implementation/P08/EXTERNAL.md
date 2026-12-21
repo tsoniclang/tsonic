@@ -73,3 +73,52 @@ acknowledgement or escape as a safe callable. UNSAFE02 rejects a wrong
 shape, target or unnecessary acknowledgement. UNSAFE03 points at the
 contradictory argument and relates it to the formal. None of these rules
 allows selection of a less applicable overload.
+
+## Actual storage on each exit
+
+Keep a single interpretation of write rules for candidate comparisons and
+the selected operation. None preserves the existing refinement. Contents
+invalidates projections but not the current discriminator; Replace also
+invalidates the selected place if its whole storage was handed over.
+A writable narrowed payload is not the enclosing union. For a fallible
+external call record the failure path from the pre-return state, apply
+only its failure writes, feed the enclosing handler, then rewind the path
+before applying normal writes. Transfers already made at handoff are not
+reversed. Never feed a catch from the success state.
+
+An acknowledgement is transparent to result delivery. To obtain the
+provider of a loan or an implicit copy, follow grouping and the checked
+Unsafe occurrence down to the single selected call. Keep the original
+occurrence for attribution. Neither the inline arrow nor the outer call is
+a second grant. In particular, moving the result of a contracted operation
+does not make an aliased input independently owned.
+
+## Escaping storage and forwarding
+
+Use the same lifetime inputs at every unscoped handoff: a retained foreign
+argument, a persistent reference field, a Shared or Mutex payload, and a
+deferred generator input. Inspect the selected actual after capture
+acquisition, not the spelling of its type. A transferred callback owns its
+environment but may still borrow its contents. Distinguish a dependence on
+the storage of a formal from forwarding loans already carried by its value.
+The former cannot escape; the latter imposes an independence requirement
+on that formal, checked at each actual.
+
+Retain sparse edges from a receiving formal to its actual lifetime roots
+only for values that carry obligations. Seed demands at unscoped uses,
+propagate to callers once per formal identity, and stop at a real local
+borrow with ORIGIN02. Recursion needs no execution or body cloning. A
+known literal or immutable function alias uses the same selected source
+as affinity and failure checking. Unknown dispatch has no non-retention
+promise for an owned input. A known foreign slot that does not retain
+has no such demand. Abandoned candidates and failed loop iterations
+rewind edges. Publish the resulting input requirement on the checked
+formal occurrence, not the temporary edge list.
+
+For example, if `install(cb)` forwards its owned argument to a retaining
+external, wrapping that call in another function cannot make a closure
+borrowing a caller local safe. An independently captured snapshot has no
+such loan. Recheck storage with the actual closed types in a specialized
+body: a callback type alone is neither proof of a loan nor evidence of its
+absence. Use the ownership profile for stored view fields, including
+nested aggregates and nonempty arrays; do not build a second type walker.

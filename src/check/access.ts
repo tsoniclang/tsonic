@@ -1,5 +1,7 @@
+import { checkTransfer } from "./transport.js";
+import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { checkResultUse, dependencies, Loans } from "./loans.js";
+import { canCarry, checkResultUse, dependencies, Loans, Support } from "./loans.js";
 import type { Place } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -63,7 +65,12 @@ class Release {
     readonly kind: "Release" = "Release";
     readonly mark: uint32;
 
-    constructor(mark: uint32) { this.mark = mark; }
+    readonly prepared: uint32;
+
+    constructor(mark: uint32, prepared: uint32) {
+        this.mark = mark;
+        this.prepared = prepared;
+    }
 }
 
 class Selection {
@@ -103,15 +110,29 @@ class Grants {
     private firstExclusive: uint32 | null = null;
     private readonly writes: mut<Initialization>;
 
-    constructor(writes: mut<Initialization>) { this.writes = writes; }
+    readonly prepared: List<NodeId> | null;
 
-    suspend(syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
+    constructor(writes: mut<Initialization>, suspension: boolean) {
+        this.writes = writes;
+        this.prepared = suspension ? new List<NodeId>() : null;
+    }
+
+    suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        owner: DeclarationId, node: NodeId, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, syntax.span(node))) return false;
             const grant = this.active.at(index);
             if (grant.region !== null) continue;
             reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(grant.site)));
             return false;
+        }
+        if (this.prepared === null) return true;
+        if (!reports.admitWork("access", this.prepared.count(), syntax.span(node))) return false;
+        for (let index: uint32 = 0; index < this.prepared.count(); index += 1) {
+            const source = this.prepared.at(index);
+            const actual = builder.action(builder.delivered(syntax, source));
+            if (actual === null || !checkTransfer(syntax, bindings, headers, builder, owner, node, source,
+                actual.type, reports)) return false;
         }
         return true;
     }
@@ -124,9 +145,11 @@ class Grants {
         }
     }
 
-    untilReturn(): Release { return new Release(this.active.count()); }
+    untilReturn(): Release { return new Release(this.active.count(), this.prepared?.count() ?? 0); }
 
-    release(this: mut<Grants>, syntax: Syntax, mark: uint32, reports: mut<Reports>): boolean {
+    release(this: mut<Grants>, syntax: Syntax, task: Release, reports: mut<Reports>): boolean {
+        const mark = task.mark;
+        if (this.prepared !== null) while (this.prepared.count() > task.prepared) this.prepared.pop();
         while (this.active.count() > mark) {
             const grant = this.active.pop();
             if (this.writes.loans !== null && this.writes.live() && grant.region === null
@@ -180,10 +203,30 @@ class Result {
     }
 }
 
-type Task = Operand | Release | Delivery | Selection | Result;
+class Handoff {
+    readonly kind: "Handoff" = "Handoff";
+    readonly node: NodeId;
+    readonly action: Action;
+    readonly signature: TypeId;
+
+    constructor(node: NodeId, action: Action, signature: TypeId) {
+        this.node = node;
+        this.action = action;
+        this.signature = signature;
+    }
+}
+
+class Prepared {
+    readonly kind: "Prepared" = "Prepared";
+    readonly node: NodeId;
+
+    constructor(node: NodeId) { this.node = node; }
+}
+
+type Task = Operand | Release | Delivery | Selection | Result | Handoff | Prepared;
 
 function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pending: mut<List<Task>>,
-    node: NodeId, action: Action, signature: TypeId): void {
+    node: NodeId, action: Action, signature: TypeId, suspension: boolean): void {
     const types = headers.types();
     const target = action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall" ? action.target.declaration
         : action.kind === "Construct" ? action.initializer?.declaration ?? null : null;
@@ -192,47 +235,25 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
         const slot = count - 1;
         const mode = types.parameterAccess(signature, slot);
         const exclusive = mode === "MutArgument";
+        if (suspension && !exclusive && count < types.parameterCount(signature)) pending.append(new Prepared(syntax.argument(node, slot)));
         pending.append(new Operand(syntax.argument(node, slot), exclusive ? "Mut" : mode === "OwnedArgument" ? "Owned" : "Read",
             exclusive ? types.parameterType(signature, slot) : null,
             exclusive && definition !== null ? syntax.parameter(definition, slot) : null));
     }
     if (action.kind === "MethodCall" && action.target.access !== "Static") {
+        if (suspension && types.parameterCount(signature) !== 0) pending.append(new Prepared(action.target.base));
         pending.append(new Operand(action.target.base, action.target.access, null,
             syntax.receiver(bindings.definition(action.target.declaration))));
     } else if (action.kind === "ResourceCall") {
+        if (suspension && types.parameterCount(signature) !== 0) pending.append(new Prepared(action.target.base));
         pending.append(new Operand(action.target.base, "Read", null, null));
     } else if (action.kind === "ValueCall") {
+        if (suspension && types.parameterCount(signature) !== 0) pending.append(new Prepared(syntax.child(node, 0)));
         pending.append(new Operand(syntax.child(node, 0), "Invoke", null, null));
     }
 }
 
-export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
-    writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    const types = headers.types();
-    const signature = selectedSignature(action);
-    if (action.kind === "OperatorUpdate") {
-        const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports);
-    }
-    if (action.kind === "MethodCall" && action.target.access === "Mut") {
-        const base = builder.action(syntax.ungroup(action.target.base));
-        const receiver = writes.locate(syntax, owner, base);
-        if (!writes.invalidate(receiver, false, syntax.span(node), reports)) return false;
-    }
-    if (signature === null || !types.hasMutableInput(signature)) return true;
-    if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
-    for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
-        if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
-        const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
-        const place = writes.locate(syntax, owner, argument);
-        if (place === null) continue;
-        const whole = place.storage.index() === types.parameterType(signature, slot).index();
-        if (!writes.invalidate(place, whole, syntax.span(node), reports)) return false;
-    }
-    return true;
-}
-
-function acquireEnvironment(syntax: Syntax, builder: BodyBuilder, writes: mut<Initialization>, held: mut<Grants>,
+function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>, held: mut<Grants>,
     task: Operand, arrow: NodeId, closure: Closure, region: uint32 | null, reports: mut<Reports>): boolean {
     const plan = closure.captures;
     if (plan === null) return true;
@@ -242,8 +263,7 @@ function acquireEnvironment(syntax: Syntax, builder: BodyBuilder, writes: mut<In
         return false;
     }
     if (!reports.admitWork("access", plan.count(), site)) return false;
-    const sources = new List<Place>();
-    const modes = new List<boolean>();
+    const sources = new List<Support>();
     for (let index: uint32 = 0; index < plan.count(); index += 1) {
         const capture = plan.at(index);
         const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
@@ -252,14 +272,24 @@ function acquireEnvironment(syntax: Syntax, builder: BodyBuilder, writes: mut<In
         const access = move ? "Move" : capture.writes ? "Mut" : "Read";
         const demand = new Operand(arrow, access, null, null, task.delivery);
         if (!held.acquire(syntax, demand, place, region, reports)) return false;
-        if (!move || writes.loans?.carries(place.root)) {
-            sources.append(place);
-            modes.append(capture.writes);
+        if (!move) sources.append(new Support(place, capture.site, false, capture.writes));
+        else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports)) {
+            const retained = writes.loans?.carried(place.root) ?? null;
+            if (retained !== null) {
+                if (!reports.admitWork("access", retained.count(), site)) return false;
+                for (let position: uint32 = 0; position < retained.count(); position += 1) sources.append(retained.at(position));
+            } else {
+                const kind = syntax.kind(place.root);
+                if (kind === "Parameter" || kind === "ArrowParameter" || kind === "Method") {
+                    sources.append(new Support(place, capture.site, true, capture.writes));
+                }
+            }
         }
+        if (reports.stopped()) return false;
     }
     if (region === null && writes.live() && (sources.count() !== 0 || plan.writes)) {
         const loans = writes.loans ??= new Loans();
-        loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources, modes);
+        loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources);
     }
     return true;
 }
@@ -275,15 +305,24 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>): boolean {
-    const held = new Grants(writes);
+    reports: mut<Reports>, suspension: boolean): boolean {
+    const held = new Grants(writes, suspension);
     const definition = bindings.definition(owner);
     const pending = new List<Task>();
     pending.append(new Operand(root, "Evaluate", null, null));
     while (pending.count() !== 0) {
         let task = pending.pop();
+        if (task.kind === "Prepared") {
+            if (inactive === null || inactive.lookup(task.node.index(), 0) === null) held.prepared?.append(task.node);
+            continue;
+        }
+        if (task.kind === "Handoff") {
+            if (!recordHandoff(syntax, bindings, headers, builder, owner, writes, task.node, task.action,
+                task.signature, reports)) return false;
+            continue;
+        }
         if (task.kind === "Release") {
-            if (!held.release(syntax, task.mark, reports)) return false;
+            if (!held.release(syntax, task, reports)) return false;
             continue;
         }
         if (task.kind === "Result") {
@@ -293,7 +332,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             if (sources === null) return false;
             for (let index: uint32 = 0; index < sources.count(); index += 1) {
                 const source = sources.at(index);
-                if (!held.acquire(syntax, task.operand, source, inactive?.lookup(task.node.index(), 0) ?? null, reports)) return false;
+                if (!held.acquire(syntax, task.operand, source.place, inactive?.lookup(task.node.index(), 0) ?? null, reports)) return false;
             }
             continue;
         }
@@ -308,7 +347,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             continue;
         }
         if (!reports.admitWork("access", 1, site)) return false;
-        let node = syntax.ungroup(task.site);
+        let node = builder.delivered(syntax, task.site);
         let action = builder.action(node);
         if (action === null) return false;
         if (task.presentOnly && headers.types().kind(action.type) === "Absence") {
@@ -316,14 +355,14 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         if ((action.kind === "Await" || action.kind === "Yield") && writes.live()
             && (inactive === null || inactive.lookup(node.index(), 0) === null)
-            && !held.suspend(syntax, node, reports)) return false;
+            && !held.suspend(syntax, bindings, headers, builder, owner, node, reports)) return false;
         if (action.kind === "MoveClosure") {
             node = syntax.ungroup(syntax.argument(node, 0));
             action = builder.action(node);
             if (action?.kind !== "Closure") throw new Error("Expected moved literal");
         }
         if (action.kind === "Closure") {
-            if (!acquireEnvironment(syntax, builder, writes, held, task, node, action,
+            if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node, action,
                 inactive?.lookup(node.index(), 0) ?? null, reports)) return false;
             continue;
         }
@@ -422,7 +461,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
                 pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
             }
             if (place === null) suffix = new Projection(action, suffix, protect);
-            node = syntax.ungroup(syntax.child(node, 0));
+            node = builder.delivered(syntax, syntax.child(node, 0));
             action = builder.action(node);
             if (action === null) return false;
         }
@@ -456,7 +495,11 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
                 pending.append(new Result(node, action, task));
             }
             pending.append(held.untilReturn());
-            scheduleCall(syntax, bindings, headers, pending, node, action, signature);
+            if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
+                && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.access === "Owned"))) {
+                pending.append(new Handoff(node, action, signature));
+            }
+            scheduleCall(syntax, bindings, headers, pending, node, action, signature, suspension);
         } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplacePayload" || action.kind === "ReplaceIndex" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
             pending.append(held.untilReturn());
             if (writes.loans !== null && action.kind !== "Compound" && action.kind !== "OperatorUpdate") {
@@ -472,7 +515,10 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             if (writes.loans !== null && start === 1 && syntax.kind(node) === "Assign") {
                 pending.append(new Operand(syntax.child(node, 0), "Store", null, null));
             }
+            const array = action.kind === "FixedArrayElements";
+            if (array && suspension) pending.append(held.untilReturn());
             for (let index = count; index > start; index -= 1) {
+                if (suspension && array && index < count) pending.append(new Prepared(syntax.child(node, index - 1)));
                 pending.append(new Operand(syntax.child(node, index - 1), "Evaluate", null, null));
             }
         }

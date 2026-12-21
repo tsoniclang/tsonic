@@ -13,22 +13,22 @@ import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./operations.js";
 
-type Effect = DeclarationId | "Failure" | "Scalar" | null;
+type Effect = "Invocation" | "Failure" | "Scalar" | null;
 
 function effect(syntax: Syntax, action: Action): Effect {
     switch (action.kind) {
         case "Throw": return "Failure";
-        case "Construct": return action.initializer?.declaration ?? null;
+        case "Construct": return action.initializer === null ? null : "Invocation";
         case "OperatorCall":
-        case "OperatorUpdate": return action.declaration;
+        case "OperatorUpdate": return "Invocation";
         case "ResourceCall": return action.target.operation === "Lock" ? "Failure" : null;
         case "ExternalCall": return action.contract.failure() === "Never" ? null : "Failure";
         case "Await": return "Failure";
         case "SourceCall": return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
-            ? action.target.declaration : null;
-        case "MethodCall": return action.target.bound === null ? action.target.declaration : "Failure";
+            ? "Invocation" : null;
+        case "MethodCall": return "Invocation";
         case "IndexRead": case "IndexCopy": case "IndexPlace": return action.index === "Dynamic" ? "Failure" : null;
-        case "ValueCall": return "Failure";
+        case "ValueCall": return "Invocation";
         case "Convert": return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;
         case "Arithmetic":
         case "Compound":
@@ -45,20 +45,43 @@ function executable(builder: BodyBuilder, declaration: DeclarationId): NodeId {
     return body.body();
 }
 
-function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, reports: mut<Reports>): NodeId | "Failure" | null {
-    let node = syntax.ungroup(syntax.child(call, 0));
+export function selectedInvocation(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
+    reports: mut<Reports>): NodeId | "Dynamic" | null {
+    switch (action.kind) {
+        case "Construct": return action.initializer === null ? null : executable(builder, action.initializer.declaration);
+        case "OperatorCall":
+        case "OperatorUpdate": return executable(builder, action.declaration);
+        case "MethodCall": return action.target.bound === null ? executable(builder, action.target.declaration) : "Dynamic";
+        case "ExternalCall": return syntax.definition(action.target.declaration.index());
+        case "SourceCall": return executable(builder, action.target.declaration);
+        case "ValueCall": return provider(syntax, builder, call, false, reports);
+        default: return null;
+    }
+}
+
+function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, synchronous: boolean,
+    reports: mut<Reports>): NodeId | "Dynamic" | null {
+    const source = callableSource(syntax, builder, syntax.child(call, 0), reports);
+    if (source === null || source === "Dynamic") return source;
+    const kind = syntax.kind(source);
+    if (kind === "ExternalFunction") return source;
+    if (kind === "Arrow") return syntax.arrowBody(source);
+    return !synchronous || syntax.functionKind(source) === "Ordinary" ? syntax.body(source) : null;
+}
+
+export function callableSource(syntax: Syntax, builder: BodyBuilder, expression: NodeId,
+    reports: mut<Reports>): NodeId | "Dynamic" | null {
+    let node = syntax.ungroup(expression);
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action?.kind === "ExternalValue") return "Failure";
-        if (action?.kind === "FunctionValue") return syntax.functionKind(syntax.definition(action.declaration.index())) === "Ordinary"
-            ? executable(builder, action.declaration) : null;
-        if (action?.kind === "Closure") return syntax.arrowBody(node);
+        if (action?.kind === "ExternalValue" || action?.kind === "FunctionValue") return syntax.definition(action.declaration.index());
+        if (action?.kind === "Closure") return node;
         if (action?.kind === "ExplicitMove" || action?.kind === "MoveClosure" || action?.kind === "ExplicitCopy") {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
-        if ((action?.kind !== "LocalRead" && action?.kind !== "LocalCopy") || syntax.kind(action.local) !== "Const") return "Failure";
+        if ((action?.kind !== "LocalRead" && action?.kind !== "LocalCopy") || syntax.kind(action.local) !== "Const") return "Dynamic";
         const source = syntax.child(action.local, syntax.childCount(action.local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
@@ -77,7 +100,10 @@ class Boundary {
     readonly node: NodeId;
     readonly origin: Span;
 
-    constructor(node: NodeId, origin: Span) {
+    readonly reason: "Hole" | "Disposal" | "Drop";
+
+    constructor(node: NodeId, origin: Span, reason: "Hole" | "Disposal" | "Drop") {
+        this.reason = reason;
         this.node = node;
         this.origin = origin;
     }
@@ -115,13 +141,15 @@ class FailureGraph {
 
     private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
         action: Action, reports: mut<Reports>): Summary | "Failure" | null {
-        if (action.kind === "ValueCall") {
-            const body = provider(syntax, builder, node, reports);
-            return body === null || body === "Failure" ? body : this.summary(body);
-        }
         const target = effect(syntax, action);
         if (target === null || target === "Failure") return target;
-        if (target !== "Scalar") return this.summary(executable(builder, target));
+        if (target === "Invocation") {
+            const body = action.kind === "ValueCall" ? provider(syntax, builder, node, true, reports)
+                : selectedInvocation(syntax, builder, node, action, reports);
+            if (body === null) return null;
+            if (body === "Dynamic" || syntax.kind(body) === "ExternalFunction") return "Failure";
+            return this.summary(body);
+        }
         if (action.kind === "Convert" && action.policy === "Checked") {
             const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
@@ -154,13 +182,13 @@ class FailureGraph {
     }
 
     solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, types: Types, obligations: List<Boundary>,
-        excluded: List<NodeId>, reports: mut<Reports>): boolean {
-        const first = syntax.span(obligations.at(0).node);
-        if (!reports.admitWork("flow", excluded.count(), first)) return false;
-        const skipped = new PairIndex();
-        for (let index: uint32 = 0; index < excluded.count(); index += 1) skipped.insert(excluded.at(index).index(), 0, 0);
+        skipped: PairIndex, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < obligations.count(); index += 1) {
             const boundary = obligations.at(index);
+            if (boundary.reason === "Drop") {
+                this.pending.append(new Pending(boundary, this.summary(boundary.node)));
+                continue;
+            }
             const action = builder.action(boundary.node);
             if (action === null) throw new Error("Missing selected boundary");
             const target = this.resolve(syntax, builder, types, boundary.node, action, reports);
@@ -204,7 +232,10 @@ class FailureGraph {
         for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
             const item = this.pending.at(index);
             if (item.target !== null && !item.target.failing) continue;
-            if (!reports.report(Finding.access("MOVE02", syntax.span(item.boundary.node), item.boundary.origin))) return false;
+            const site = syntax.span(item.boundary.node);
+            const issue = item.boundary.reason === "Hole" ? Finding.access("MOVE02", site, item.boundary.origin)
+                : Finding.release(item.boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, item.boundary.origin);
+            if (!reports.report(issue)) return false;
         }
         return true;
     }
@@ -214,6 +245,18 @@ export function failureEdge(syntax: Syntax, action: Action): boolean { return ef
 
 export class FailureChecks {
     private excluded = new List<NodeId>();
+    private exclusions: PairIndex | null = null;
+
+    inactive(this: mut<FailureChecks>, site: Span, reports: mut<Reports>): PairIndex | null {
+        if (this.exclusions !== null) return this.exclusions;
+        if (!reports.admitWork("flow", this.excluded.count(), site)) return null;
+        const result = new PairIndex();
+        for (let index: uint32 = 0; index < this.excluded.count(); index += 1) {
+            result.insert(this.excluded.at(index).index(), 0, 0);
+        }
+        this.exclusions = result;
+        return result;
+    }
     private obligations = new List<Boundary>();
 
     skips(): uint32 { return this.excluded.count(); }
@@ -224,19 +267,28 @@ export class FailureChecks {
         while (this.obligations.count() > count) this.obligations.pop();
     }
 
+    protect(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, source: NodeId,
+        reason: "Drop" | "Disposal", reports: mut<Reports>): boolean {
+        if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
+        this.obligations.append(new Boundary(node, syntax.span(source), reason));
+        return true;
+    }
+
     observe(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, action: Action,
         live: boolean, hole: Span | null, reports: mut<Reports>): boolean {
-        if ((live && hole === null) || effect(syntax, action) === null) return true;
+        if (live && hole === null) return true;
+        if (effect(syntax, action) === null && (live || (action.kind !== "SourceCall" && action.kind !== "ExternalCall"))) return true;
         if (!live) this.excluded.append(node);
         else if (hole !== null) {
             if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-            this.obligations.append(new Boundary(node, hole));
+            this.obligations.append(new Boundary(node, hole, "Hole"));
         }
         return true;
     }
 
-    close(syntax: Syntax, builder: BodyBuilder, types: Types, reports: mut<Reports>): boolean {
+    close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, types: Types, reports: mut<Reports>): boolean {
         if (this.count() === 0 || reports.hasErrors()) return true;
-        return new FailureGraph().solve(syntax, builder, types, this.obligations, this.excluded, reports);
+        const skipped = this.inactive(syntax.span(this.obligations.at(0).node), reports);
+        return skipped !== null && new FailureGraph().solve(syntax, builder, types, this.obligations, skipped, reports);
     }
 }

@@ -63,6 +63,43 @@ test("closure terminals and scopes stay separate from the named body", () => {
     }
 });
 
+test("a deferred callback's repeating loop replaces earlier lexical slots without erasing its initializer or later sibling", () => {
+    const result = check(`function take(test:()=>boolean):void{}
+        function run():void{
+            const task:(input:int32|null,flag:boolean)=>int32=(input,flag)=>{
+                let x=input;
+                if(x===null)return 0;
+                for(take(()=>{return flag;});flag;take(()=>{return flag;})){
+                    if(x===null)break;
+                    x=null;
+                }
+                return 1;
+            };
+            {return;}
+        }` + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { item, child, use } = observe(program);
+    const entry = program.entry(use(item(1)).entry()).value();
+    const arrow = child(child(entry.body(), 0), 2);
+    const loop = child(child(arrow, 2), 2);
+    const block = use(loop).loopBody();
+    assert.equal(use(child(block, 0)).branchOutcome(), "Either");
+    const exits = program.exits(use(block).scope(), entry.context()).value();
+    assert.equal(exits.count(), 2);
+    assert.equal(exits.at(0).kind(), "Break");
+    assert.equal(exits.at(1).kind(), "Normal");
+    const sibling = child(entry.body(), 1);
+    const initial = child(use(child(child(loop, 0), 0)).argumentAt(0), 0);
+    const step = child(use(child(child(loop, 2), 0)).argumentAt(0), 0);
+    for (const scope of [initial, step, sibling]) {
+        const terminals = program.exits(use(scope).scope(), entry.context()).value();
+        assert.equal(terminals.count(), 1);
+        assert.equal(terminals.at(0).kind(), "Return");
+        assert.equal(terminals.at(0).source().same(child(scope, 0)), true);
+    }
+});
+
 test("closure diagnostics stay local to inner returns, jumps and dead bodies", () => {
     const missing = "function outer():int32{const inner:() => int32=() => {return 1;};}";
     const fallthrough = "function outer():void{const action:() => int32 = () => {false;};}";

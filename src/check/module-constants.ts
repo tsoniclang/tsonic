@@ -76,13 +76,13 @@ export class ModuleValues {
     evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
-        const value = this.facts.require(syntax, builder, headers.types(), definition, reports);
+        const value = this.facts.require(syntax, builder, headers, definition, reports);
         if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
     }
 
     request(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, site: NodeId,
         reports: mut<Reports>): void {
-        this.facts.request(syntax, builder, headers.types(), site, reports);
+        this.facts.request(syntax, builder, headers, site, reports);
     }
 
     checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {

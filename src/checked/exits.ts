@@ -256,6 +256,16 @@ export class ExitRange {
         this.#context = context;
     }
 
+    cleanupCount(): uint32 { return this.#body.cleanupCount(); }
+
+    cleanupSource(index: uint32): NodeRef {
+        return this.#data.refs.issue("node", this.#body.cleanup(index).source.index());
+    }
+
+    cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
+        return this.#body.cleanup(index).kind;
+    }
+
     count(): uint32 { return this.#body.exitCount(); }
 
     at(position: uint32): CheckedExit {

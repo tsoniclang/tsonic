@@ -47,9 +47,11 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
 export class Fragment {
     readonly place: Place;
     readonly origin: Span;
+    readonly terminal: boolean;
     position: uint32 | null = null;
 
-    constructor(place: Place, origin: Span) {
+    constructor(place: Place, origin: Span, terminal: boolean) {
+        this.terminal = terminal;
         this.place = place;
         this.origin = origin;
     }
@@ -81,11 +83,20 @@ export class Holes {
 
     first(): Span | null { return this.active.count() === 0 ? null : this.active.at(0).origin; }
 
+    outstanding(site: Span, reports: mut<Reports>): Span | null {
+        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+            const fragment = this.active.at(index);
+            if (!fragment.terminal) return fragment.origin;
+            if (!reports.admitWork("flow", 1, site)) return null;
+        }
+        return null;
+    }
+
     complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return false;
             const hole = this.active.at(index);
-            if (hole.place.root.index() >= boundary.index()) {
+            if (!hole.terminal && hole.place.root.index() >= boundary.index()) {
                 reports.report(Finding.access("MOVE02", site, hole.origin));
                 return false;
             }
@@ -98,7 +109,7 @@ export class Holes {
             if (!reports.admitWork("flow", 1, site)) return false;
             const hole = this.active.at(index);
             const path = hole.place;
-            if (place.root.index() !== path.root.index() || (installing && path.ordinal === place.ordinal)) continue;
+            if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.ordinal === place.ordinal)) continue;
             const shorter = place.depth < path.depth ? place : path;
             const longer = place.depth < path.depth ? path : place;
             if (!reports.admitWork("flow", longer.depth - shorter.depth, site)) return false;

@@ -22,7 +22,7 @@ export class ExternalBindings {
         return true;
     }
 
-    bind(this: mut<ExternalBindings>, syntax: Syntax, id: DeclarationId, node: NodeId, reports: mut<Reports>): boolean {
+    bind(this: mut<ExternalBindings>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
         const file = syntax.fileOf(node);
         if (!this.advance(syntax, file.position, reports)) return false;
         const source = file.parsed.unit();
@@ -33,14 +33,18 @@ export class ExternalBindings {
             return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
         }
         this.slots ??= new PairIndex();
-        this.slots.insert(id.index(), 0, slot);
+        this.slots.insert(node.index(), 0, slot);
         return true;
     }
 
     contract(syntax: Syntax, id: DeclarationId): ExternalContract | null {
-        const slot = this.slots?.lookup(id.index(), 0) ?? null;
+        return this.at(syntax, syntax.definition(id.index()));
+    }
+
+    at(syntax: Syntax, node: NodeId): ExternalContract | null {
+        const slot = this.slots?.lookup(node.index(), 0) ?? null;
         if (slot === null) return null;
-        return syntax.fileOf(syntax.definition(id.index())).parsed.unit().external(slot);
+        return syntax.fileOf(node).parsed.unit().external(slot);
     }
 }
 

@@ -1,3 +1,4 @@
+import { checkDetachedStorage } from "./retention.js";
 import { type Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -136,7 +137,8 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         if (type !== null && !instance.prepare(types, substitutions, type, reports, site)) return false;
         if (action === null) continue;
         const signature = selectedSignature(action);
-        if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
+        if (signature !== null && (!instance.prepare(types, substitutions, signature, reports, site)
+            || !checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports))) return false;
         switch (action.kind) {
             case "ExternalCall":
                 if (action.contract.unsafe()) expansion.counts.append(node);

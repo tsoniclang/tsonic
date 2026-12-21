@@ -20,7 +20,32 @@ any call. Do not infer a constructor, manufacture a callable head for an
 unknown variable, or infer from the enclosing result or arrow body.
 For each substituted formal require a callable of the right arity and exact
 agreement with all written components including access modes. Supply the
-rest from that one signature. Such a match is exact, not a coercion.
+rest from that one signature. Such a match is exact, not a coercion,
+when the formal itself is that callable.
+
+For a union destination, collect callable alternatives by arity. Match
+each against all written positions, including grants and normalized result
+origins, under a private diagnostic mark. Only one match can contextualize
+the literal. Store that callable at the literal; the outer argument or
+assignment supplies the union injection. This is an inclusion match,
+including when the other arm is absence. Distinct overloads may supply
+the same selected callable through different enclosing types: compare
+only the selected signatures for body trials, the actual formal types
+for ranking. A body never selects among arms of a single union.
+
+During inference, before substitution, only a unique structural callable
+head can supply equations. Check arity, written grants and already closed
+positions; unknown heads and multiple compatible open shapes contribute
+no equations. Apply this equally to an established callable and a partly
+written literal. Recheck the substituted destination itself: fixing a
+variable elsewhere may reveal, eliminate or merge arms. No free variable
+can be guessed from a missing annotation or unexecuted body.
+
+For `type Opt = ((x:int32)=>int32) | undefined`, `const f: Opt = x=>x`
+has a single expectation. Adding `((x:boolean)=>boolean)` to Opt makes
+`x=>x+1` ambiguous despite the addition. `(x:int32)=>x+1` removes the
+ambiguity. At overloads taking Opt and its callable arm, `x=>x` prefers
+the latter.
 
 Form the signature through the same rules as an ordinary literal.
 In particular, the result of `(x): borrow<int32, x> => x` is not a value
@@ -82,6 +107,10 @@ binding, receiver, member, static input, module constant, type argument
 application or generic function dependency. This avoids a repeated
 Cartesian search through independent `choose(x=>choose(x=>…))` calls
 without losing the outer x's actual type in `choose(x=>choose(y=>y+x))`.
+Reject reuse first on the lexical free-root inventory, including through
+inner literals. A position comparison is not a scope check: a later
+local also shadows an outer declaration for the whole block. Then inspect
+the remaining nonlocal dependencies under the normal work account.
 
 Check the winner once on the ordinary path, retaining the original
 group and parameter identities and all its actual obligations.

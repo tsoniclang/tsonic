@@ -321,12 +321,17 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             }
             if (!trial) {
                 const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
+                if (operand?.kind === "Receiver" && bindings.decorator(owner)?.kind === "FinishDecorator") {
+                    reports.report(Finding.release("FINISH03", syntax.span(input), syntax.span(bindings.definition(owner))));
+                    return null;
+                }
                 if (operand !== null && root !== null) {
                     const storage = operand.kind === "ParameterRead" || operand.kind === "LocalRead" ? operand.storage : operand.type;
                     if (!locals.writes.consumeRoot(root, storage, syntax.span(input), reports)) return null;
                 } else if (operand?.kind === "FieldRead" && operand.place !== null
                     && extractable(syntax, bindings, headers, owner, builder, input, reports)) {
-                    if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports)) return null;
+                    const terminal = locals.resources?.terminal(operand.place) === true;
+                    if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports, terminal)) return null;
                 } else {
                     if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
                     return null;

@@ -81,3 +81,15 @@ faults, first and second guard acquisition and release before catch. Fail
 on implicit mandatory abandonment including suspended close and failed
 construction. Include unreachable variants and exact work cut opposites;
 no checked image after a failing edge.
+
+## Closed cleanup observations
+
+At a nominal type, `dropHook()` identifies the hook declaration,
+`requiresFinish()` identifies a mandatory terminal protocol, and
+`dropEntry()` selects an executable body if one is present. These
+questions are distinct. An uninstantiated template or borrowed-only
+concrete receiver may have a hook declaration but no linked execution.
+For a generic hook, read the existing specialization key (empty method
+arguments plus the closed receiver); never instantiate from a query.
+A release path that actually demands a hook must link it before publication.
+No fallback from an absent closed entry to the open template is allowed.

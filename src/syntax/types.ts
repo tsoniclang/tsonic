@@ -2,7 +2,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { BuiltinForm, Completions } from "./events.js";
-import { binding, failure, keyword, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): BuiltinForm | null {
@@ -60,7 +60,7 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
 }
 
 function field(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!reports.admitNodes("type", 3, scanner.span()) || !binding(scanner, events, reports)) return false;
+    if (!reports.admitNodes("type", 3, scanner.span()) || !memberName(scanner, events, reports, "BindingName")) return false;
     if (scanner.kind() !== "Colon") return failure(scanner, reports, "Colon", "BindingName", false);
     if (!scanner.scan(reports)) return false;
     frame.begin("Field", events, scanner);

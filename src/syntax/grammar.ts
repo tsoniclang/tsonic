@@ -66,6 +66,13 @@ export function word(kind: TokenKind): boolean {
     return kind === "Word" || kind === "Function" || kind === "Export" || kind === "Void" || kind === "BooleanType";
 }
 
+export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
+    role: "BindingName" | "MemberName"): boolean {
+    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", role === "MemberName" ? "Expression" : "BindingName", false);
+    events.text(role, scanner.span(), scanner.decodedName());
+    return scanner.scan(reports);
+}
+
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production,
     unsupported: boolean): false {
     const kind = scanner.kind();

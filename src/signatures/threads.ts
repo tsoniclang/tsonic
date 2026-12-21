@@ -1,5 +1,5 @@
 import type { ThreadCapability } from "../model/core.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -9,6 +9,16 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./annotations.js";
 import { conventionRoot } from "./origins.js";
+
+export class ThreadUse {
+    readonly site: Span;
+    readonly body: NodeId;
+
+    constructor(site: Span, body: NodeId) {
+        this.site = site;
+        this.body = body;
+    }
+}
 
 class Input {
     readonly position: uint32;
@@ -47,6 +57,10 @@ function key(capability: ThreadCapability): uint32 {
 }
 
 class Derivation {
+    private readonly uses: mut<List<ThreadUse>>;
+
+    constructor(uses: mut<List<ThreadUse>>) { this.uses = uses; }
+
     private readonly known = new PairIndex();
     private readonly classes = new List<Requirements>();
     private readonly pending = new List<Demand>();
@@ -73,6 +87,10 @@ class Derivation {
                 && syntax.containingDeclaration(member) === target.index(); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
+                if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
+                    || annotations.receiverAccess(syntax, field) === "Read")) {
+                    this.uses.append(new ThreadUse(site, syntax.body(field)));
+                }
                 if (syntax.kind(field) !== "Field") continue;
                 const type = annotations.get(field);
                 if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
@@ -149,6 +167,6 @@ class Derivation {
 }
 
 export function supportsThread(syntax: Syntax, types: Types, annotations: Annotations, type: TypeId,
-    requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
-    return new Derivation().derive(syntax, types, annotations, type, requirement, reports, site);
+    requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+    return new Derivation(uses).derive(syntax, types, annotations, type, requirement, reports, site);
 }

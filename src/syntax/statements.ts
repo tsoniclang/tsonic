@@ -102,7 +102,7 @@ type Frame = Statement | Enclosing | Expression | Protected;
 
 function usingDeclaration(scanner: mut<Scanner>): boolean {
     if (!keyword(scanner, "using")) return false;
-    const next = scanner.followingWord();
+    const next = scanner.followingWord("Same");
     return next !== null && word(next);
 }
 

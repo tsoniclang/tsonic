@@ -107,6 +107,46 @@ operation is ineligible even inside an inline permission region. Neither
 permission nor a closure grants the evaluator the ability to execute
 foreign code. A constant's lexical scope does not create a callable.
 
+## Private cleanup and specialization
+
+Use the actual [release and continuation rules](../../RESOURCES.md) and
+the [checked exits](../P07/UNWIND.md). Owning private data can require a
+user hook. The hook's mere existence is not an observable effect. Its
+selected source body runs under the same permissions and budgets as any
+other reached call. An internal loop in that body can exhaust the budget;
+a reached prohibited effect cannot be hidden by dropping the enclosing
+object. A method that finishes an owner executes on the checked explicit
+call, never by automatic release. No public result may contain an owner
+with a hook or unresolved completion, including through nested fields
+or an active array element.
+
+Use the declaration's checked scope inventory for both named bodies and
+module initializers. For each release slot, specialize its storage in the
+enclosing instance first. Follow the same storage walk as release checking:
+apply the actual field substitutions, cover supported alternatives and
+skip empty arrays. Demand a generic hook by its declaration and closed
+receiver, with no own method arguments. Use ordinary instance deduplication,
+including across a source call, temporary, replacement and scope exit with
+the same receiver type. Do not replace the source occurrence's ordinary
+call link. In a template with no demand, check the hook definition but
+invent no receiver. A required call before ordinary linking requests the
+same specialization and resumes only when prepared.
+
+At execution, act on the actual active payload and storage, never on all
+possible types. Keep a pending exit until the relevant reverse-ordered
+cleanup finishes. Consume installed elements and fields in reverse order;
+preserve the original initialized flag before extraction. Empty and untouched
+scalar-filled arrays have no per-element release walk. An overwritten value
+is released after evaluating the replacement and before installation.
+Failed calls still release pending owners whose arguments completed;
+successful handoff removes that debt. Only a completely initialized owner
+runs its own hook, before releasing remaining fields. A failed partial
+constructor releases just the installed fields, not a fabricated whole.
+Never repeat consumed slots or release a borrowed referent as an owner.
+For example, two actual owners of `Lease<4>` and one of `Lease<8>` require
+two closed hook entries but three releases. An explicit early return
+does not skip them. A zero-width array of those owners invokes none.
+
 ## Source callables
 
 An ordinary source function or an arrow may be passed and called inside

@@ -3,12 +3,18 @@ import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
-import { binding, failure, keyword, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
 import { FunctionModifier, type ParsedFile, SyntaxBuilder } from "./tree.js";
+
+function modifier(scanner: mut<Scanner>, name: "private" | "public" | "readonly" | "static"): boolean {
+    if (!keyword(scanner, name)) return false;
+    const next = scanner.followingWord(name === "static" ? "Any" : "Same");
+    return next !== null && (word(next) || next === "LBracket");
+}
 
 class Parser {
     private scanner: Scanner;
@@ -157,14 +163,14 @@ class Parser {
                 return false;
             }
         }
-        const restricted = keyword(this.scanner, "private");
-        if (restricted || keyword(this.scanner, "public")) {
+        const restricted = modifier(this.scanner, "private");
+        if (restricted || modifier(this.scanner, "public")) {
             if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
             events.leaf(restricted ? "Private" : "Public", this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
-        const shared = keyword(this.scanner, "static");
-        const frozen = keyword(this.scanner, "readonly");
+        const shared = modifier(this.scanner, "static");
+        const frozen = modifier(this.scanner, "readonly");
         if (decorated && (shared || frozen)) {
             return failure(this.scanner, reports, "BindingName", "Decorator", true);
         }
@@ -185,7 +191,7 @@ class Parser {
             if (this.scanner.kind() !== "Dot") return failure(this.scanner, reports, "Dot", "Class", false);
             if (!this.scanner.scan(reports)) return false;
             const selector = this.scanner.span();
-            if (!binding(this.scanner, events, reports)) return false;
+            if (!memberName(this.scanner, events, reports, "BindingName")) return false;
             if (this.scanner.kind() !== "RBracket") return failure(this.scanner, reports, "RBracket", "Class", false);
             events.close("OperatorKey", this.scanner.range(open, this.scanner.end()), key);
             if (!this.scanner.scan(reports) || !this.callable("StaticMethod", start, first, selector, events, reports)) return false;
@@ -195,7 +201,7 @@ class Parser {
         if (initializing && frozen) return failure(this.scanner, reports, "BindingName", "Class", true);
         const name = this.scanner.span();
         if (!reports.admitNodes("class", 3, this.scanner.span())) return false;
-        if (!binding(this.scanner, events, reports)) return false;
+        if (!memberName(this.scanner, events, reports, "BindingName")) return false;
         if (decorated && (initializing || (this.scanner.kind() !== "LParen" && this.scanner.kind() !== "Less"))) {
             return failure(this.scanner, reports, "LParen", "Decorator", true);
         }
@@ -242,7 +248,7 @@ class Parser {
     private requirement(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const name = this.scanner.span();
-        if (!reports.admitNodes("interface", 3, name) || !binding(this.scanner, events, reports)) return false;
+        if (!reports.admitNodes("interface", 3, name) || !memberName(this.scanner, events, reports, "BindingName")) return false;
         return this.callable("Requirement", name.start(), first, name, events, reports);
     }
 

@@ -170,8 +170,12 @@ export class Initialization {
 
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
 
+    ownerState(local: NodeId, initialized: boolean): State {
+        return this.at(local.index(), false, initialized ? "Ready" : "Empty");
+    }
+
     readableLocal(local: NodeId, initialized: boolean): boolean {
-        return !this.reachable || this.at(local.index(), false, initialized ? "Ready" : "Empty") === "Ready";
+        return !this.reachable || this.ownerState(local, initialized) === "Ready";
     }
 
     establish(this: mut<Initialization>, source: NodeId): void {
@@ -402,12 +406,17 @@ export class Initialization {
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
 
-    extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>): boolean {
+    spent(place: Place): boolean {
+        const slot = this.indices.lookup(place.ordinal, 4);
+        return slot !== null && this.cells.at(slot).state === "Empty";
+    }
+
+    extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>, terminal: boolean): boolean {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports)) return false;
         const next = this.cells.count();
         const prior = this.indices.insert(place.ordinal, 4, next);
-        if (prior === null) this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin)));
+        if (prior === null) this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal)));
         this.transition(prior ?? next, "Empty");
         return true;
     }

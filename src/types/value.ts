@@ -38,9 +38,13 @@ export class ConstantFin {
 export class Fields {
     private positions = new PairIndex();
     private width: uint32 = 0;
-    readonly identity: boolean;
+    readonly hook: DeclarationId | null;
+    readonly materializable: boolean;
 
-    constructor(identity: boolean) { this.identity = identity; }
+    constructor(identity: boolean, hook: DeclarationId | null, mustFinish: boolean) {
+        this.hook = hook;
+        this.materializable = !identity && hook === null && !mustFinish;
+    }
 
     add(this: mut<Fields>, field: uint32): void {
         if (this.positions.insert(field, 0, this.width) !== null) throw new Error("Repeated field");

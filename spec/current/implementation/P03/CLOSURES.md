@@ -18,6 +18,9 @@ omitted result takes the callable result, not the type of an arbitrarily
 chosen return. Do not infer an omitted signature by running the body.
 Missing context is ARROW01. Retain exact callable arity, even for unused
 parameters. Check the resulting value against the enclosing use normally.
+Use the same [single callable arm](CONTEXTUAL-ARROWS.md) rule for
+union destinations at every position. A fully annotated literal does
+not need a context; its ordinary value type must still fit.
 
 For example, `const twice: (x: int32) => int32 = x => x + x;` fixes both
 positions. `const twice = x => x + x;` lacks both. The input of

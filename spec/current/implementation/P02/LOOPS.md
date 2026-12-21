@@ -59,6 +59,17 @@ generic instance becomes visible. Keep at most the remaining diagnostic
 capacity and the first excess finding; debit actual stable findings
 once. Exhaustion of any resource is terminal, never an overload result.
 
+An ordinal limit on the scope table does not mark a round. A deferred
+closure may populate earlier lexical slots after a later sibling has
+already completed. On feedback discard every Block and nested For in
+the round's paid source interval, from the first written test, step or
+body through the end of the loop. Never clear the initializer (its
+captures and subscopes precede the round), enclosing blocks or siblings.
+Rewind any completion-order release log independently to the mark at
+round entry. Only a stable round may close the For scope itself. A
+declaration retry discards its entire private table; a candidate trial
+has no table.
+
 ## Selection dependencies
 
 Retain the actual applicable candidate set during a loop choice. Compare

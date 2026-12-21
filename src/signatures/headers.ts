@@ -1,6 +1,6 @@
 import type { ThreadCapability } from "../model/core.js";
 import type { Span } from "../model/span.js";
-import { supportsThread } from "./threads.js";
+import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
 import { resultBinding } from "./origins.js";
 import type { ResultBinding } from "../types/origins.js";
@@ -9,7 +9,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
+import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -26,7 +26,10 @@ export class HeaderMark {
     readonly obligations: uint32;
     readonly annotations: uint32;
 
-    constructor(formation: SignatureFormation) {
+    readonly threadUses: uint32;
+
+    constructor(formation: SignatureFormation, uses: uint32) {
+        this.threadUses = uses;
         this.obligations = formation.requirements.mark();
         this.annotations = formation.mark();
     }
@@ -39,6 +42,7 @@ export class Headers {
     private readonly annotations: Annotations;
     readonly conformance = new Conformance();
     readonly inputs = new HeaderInputs();
+    readonly threadUses = new List<ThreadUse>();
     readonly external = new ExternalBindings();
     private claims: List<Claim> | null = null;
     private readonly domains: Uint32Vector;
@@ -92,9 +96,10 @@ export class Headers {
 
     requirements(): ValueRequirements { return this.formation().requirements; }
 
-    mark(): HeaderMark { return new HeaderMark(this.formation()); }
+    mark(): HeaderMark { return new HeaderMark(this.formation(), this.threadUses.count()); }
 
     rewind(this: mut<Headers>, mark: HeaderMark): void {
+        while (this.threadUses.count() > mark.threadUses) this.threadUses.pop();
         this.requirements().rewind(mark.obligations);
         this.formation().rewind(mark.annotations);
     }
@@ -149,7 +154,7 @@ export class Headers {
         const values = formation.requirements;
         this.pending = null;
         this.inputs.finish();
-        if (!checkApplications(this.syntax, this.table, formation, this.conformance.contracts, reports)) return false;
+        if (!checkApplications(this.syntax, this.table, formation, this.conformance.contracts, this.threadUses, reports)) return false;
         return values.finishRequirements(this.table, reports)
             && this.conformance.checkDomains(this.syntax, this.table, values, reports);
     }
@@ -196,7 +201,7 @@ export class Headers {
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
 
     permitsThread(type: TypeId, requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
-        return supportsThread(this.syntax, this.table, this.annotations, type, requirement, reports, site);
+        return supportsThread(this.syntax, this.table, this.annotations, type, requirement, this.threadUses, reports, site);
     }
 
     bodyResult(id: DeclarationId, signature: TypeId = this.callableType(id)): TypeId {
@@ -259,7 +264,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        if (syntax.kind(definition) === "ExternalFunction" && !headers.external.bind(syntax, id, definition, reports)) return null;
+        if (syntax.kind(definition) === "ExternalFunction" && !headers.external.bind(syntax, definition, reports)) return null;
         formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
             formation.declareAggregate(syntax, definition, id, types);

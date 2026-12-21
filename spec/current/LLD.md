@@ -195,9 +195,17 @@ comparing printed text.
   [Suspension](implementation/P08/SUSPENSION.md) shares the ordinary
   initialization joins, call grants, storage and exit machinery. The
   provider owns the machine, scheduling and close synchronization.
-- Thread transfer and concurrent access are independent structural
-  requirements. Neither is a level in the copyability hierarchy.
-  A read-result operator used for compound assignment must deliver an
+- Thread transfer and concurrent access require separate stored-component
+  and operation checks. Neither is a level in the copyability hierarchy.
+  Retain actual invocation and cleanup dependencies until selected bodies
+  are complete. Follow the selected supplier, not a name or signature.
+- Unscoped retention is a demand on actual carried origins, including
+  through forwarding formals. Roll back call edges alongside abandoned
+  decisions. Do not manufacture a loan for a transferred fresh value.
+  Scope and temporary cleanup come from one inventory, with lexical
+  release order and executable closed hooks as distinct observations.
+  See [unwind](implementation/P07/UNWIND.md).
+- A read-result operator used for compound assignment must deliver an
   independent value to the saved place. Use the selected signature's
   result, not the statement's void type, for that decision.
 - Syntax retains the written head and argument positions. Only binding of

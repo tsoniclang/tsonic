@@ -10,6 +10,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { FloatCodec } from "../platform/ieee.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { type ConstantValue, FailureOrigin, isConstant, LanguageError } from "../types/value.js";
@@ -86,6 +87,16 @@ const requester: uint32 = 2;
 const attempted: uint32 = 3;
 const deferred: uint32 = 4;
 
+class Demand {
+    readonly source: NodeId;
+    readonly headers: Headers;
+
+    constructor(source: NodeId, headers: Headers) {
+        this.source = source;
+        this.headers = headers;
+    }
+}
+
 export class ScalarFacts {
     private functions: Functions | null = null;
     private pendingTest = false;
@@ -140,14 +151,15 @@ export class ScalarFacts {
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
-        reports: mut<Reports>, request: NodeId | null, site: ChargeSite, truth = false): Fact | null {
+        reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth = false): Fact | null {
         if (this.resuming(root)) {
             const saved = this.suspended.pop();
             reports.resumeEvaluation(saved.at(saved.count() - 1).active);
-            return this.execute(syntax, builder, types, saved, reports, request, truth);
+            return this.execute(syntax, builder, types, saved, reports, demand, truth);
         }
         const stack = new List<Frame>();
         const initial = decision(builder, root);
+        const request = demand?.source ?? null;
         if (request !== null) {
             this.index.insert(root.index(), requester, request.index());
             if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
@@ -156,7 +168,7 @@ export class ScalarFacts {
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
         stack.append(new Frame(root, initial, true, site, false, 1, null, this.owner));
-        return this.execute(syntax, builder, types, stack, reports, request, truth);
+        return this.execute(syntax, builder, types, stack, reports, demand, truth);
     }
 
     private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: List<Frame>, active: uint32,
@@ -169,7 +181,8 @@ export class ScalarFacts {
     }
 
     private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: mut<List<Frame>>,
-        reports: mut<Reports>, request: NodeId | null, truth: boolean): Fact | null {
+        reports: mut<Reports>, demand: Demand | null, truth: boolean): Fact | null {
+        const request = demand?.source ?? null;
         while (stack.count() !== 0) {
             const frame = stack.at(stack.count() - 1);
             let child = frame.input(syntax, builder, request !== null, this.initializers);
@@ -190,9 +203,10 @@ export class ScalarFacts {
                 if (frame.first === null) return failure(syntax, request, frame.node, stack, "CONST03", reports);
             }
             if (action.kind === "Construct" && frame.first === null) {
+                if (demand === null) throw new Error("Construction outside required evaluation");
                 const type = frame.instance === null ? action.type : frame.instance.type(types, action.type);
                 this.layouts ??= new Layouts();
-                frame.first = this.layouts.create(syntax, types, type, frame.site, reports);
+                frame.first = this.layouts.create(syntax, demand.headers, type, frame.site, reports);
                 if (frame.first === null) return null;
                 if (frame.invocation !== null) frame.invocation.installReceiver(frame.first);
             }
@@ -418,7 +432,7 @@ export class ScalarFacts {
         this.index.insert(node.index(), requester, node.index());
     }
 
-    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
         reports: mut<Reports>): boolean {
         const site = at(syntax, node, at(syntax, syntax.child(node, 0), null));
         if (!reports.admitOperation(site)) return false;
@@ -426,10 +440,10 @@ export class ScalarFacts {
         if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
         if (action.ready(this.owner?.ordinal ?? 0) !== null) return true;
         if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
-        return this.read(syntax, builder, types, node, reports, node, site) !== null;
+        return this.read(syntax, builder, headers.types(), node, reports, new Demand(node, headers), site) !== null;
     }
 
-    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, definition: NodeId,
+    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, definition: NodeId,
         reports: mut<Reports>): ConstantValue | null {
         const node = syntax.constantValue(definition);
         const request = syntax.definitionName(definition);
@@ -437,7 +451,7 @@ export class ScalarFacts {
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
-        const value = prior === null ? this.read(syntax, builder, types, node, reports, request, site)
+        const value = prior === null ? this.read(syntax, builder, headers.types(), node, reports, new Demand(request, headers), site)
             : this.values.at(prior);
         if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
         if (value === null || !isConstant(value) || !reports.admitEvaluationBytes(site, scalarBytes)) return null;

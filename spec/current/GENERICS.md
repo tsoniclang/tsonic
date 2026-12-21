@@ -101,6 +101,13 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    remaining candidate, including typed arrow expectations. An established
    value must match exactly or by union inclusion. No numeric conversions,
    coercions or optional parameters invented during applicability.
+   An arrow missing annotations needs one callable expectation. In a
+   union consider only callable arms of that arity consistent with every
+   written component, including grants and result origins. Exactly one
+   such arm supplies the missing information. Do not use the body to
+   choose an arm; add annotations to disambiguate. A callable that fits
+   via a union ranks by inclusion, not exact match. Distinct overloads
+   still test their respective callable expectations independently.
 4. Per argument prefer exact to union inclusion. For a literal, prefer its
    fitting default over other fitting nondefault types; those tie. Compare
    elementwise, not by summing costs: a better candidate must be no worse

@@ -1,3 +1,4 @@
+import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
@@ -15,14 +16,18 @@ import { libraryKind, TypeList, type Types } from "../types/formation.js";
 import type { Environment } from "../types/substitution.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import type { MethodSelection } from "./operations.js";
+import type { Action, MethodSelection } from "./operations.js";
+import type { PendingArrow } from "./closures.js";
 
 export class Candidate {
     readonly position: uint32;
     readonly signature: TypeId;
     readonly actuals: TypeList | null;
 
-    constructor(position: uint32, signature: TypeId, actuals: TypeList | null) {
+    readonly threadUses: List<ThreadUse> | null;
+
+    constructor(position: uint32, signature: TypeId, actuals: TypeList | null, uses: List<ThreadUse> | null = null) {
+        this.threadUses = uses;
         this.position = position;
         this.signature = signature;
         this.actuals = actuals;
@@ -49,6 +54,42 @@ class Solution {
         this.site = site;
         this.defaulted = defaulted;
     }
+}
+
+function matchingComponents(types: Types, arm: TypeId, signature: TypeId): boolean {
+    if (types.resultBinding(arm).index !== types.resultBinding(signature).index) return false;
+    const result = types.resultType(arm);
+    if (!types.open(result) && result.index() !== types.resultType(signature).index()) return false;
+    for (let slot: uint32 = 0; slot < types.parameterCount(arm); slot += 1) {
+        if (types.parameterAccess(arm, slot) !== types.parameterAccess(signature, slot)) return false;
+        const parameter = types.parameterType(arm, slot);
+        if (!types.open(parameter) && parameter.index() !== types.parameterType(signature, slot).index()) return false;
+    }
+    return true;
+}
+
+function equationHead(syntax: Syntax, types: Types, formal: TypeId, argument: Action | PendingArrow, site: Span,
+    reports: mut<Reports>): TypeId {
+    if (types.kind(formal) !== "Union" || !types.open(formal)) return formal;
+    if (argument.kind !== "Arrow" && types.kind(argument.type) !== "Callable") return formal;
+    const arity = argument.kind === "Arrow" ? syntax.parameterCount(argument.site) : types.parameterCount(argument.type);
+    const count = types.alternativeCount(formal);
+    if (!reports.admitWork("candidate", count, site)) return formal;
+    let found: TypeId | null = null;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const arm = types.alternative(formal, index);
+        const kind = types.kind(arm);
+        if (kind === "Variable" || kind === "Application") return formal;
+        if (kind !== "Callable" || types.parameterCount(arm) !== arity) continue;
+        const signature = argument.kind === "Arrow" ? argument.shape(syntax, arm, reports) : argument.type;
+        if (reports.stopped()) return formal;
+        if (signature === null) continue;
+        if (!reports.admitWork("candidate", arity + 1, site)) return formal;
+        if (!matchingComponents(types, arm, signature)) continue;
+        if (found !== null) return formal;
+        found = arm;
+    }
+    return found ?? formal;
 }
 
 class Solutions {
@@ -230,15 +271,14 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
             if (literals !== null && literals.at(first + slot) !== null) continue;
             const node = syntax.child(call, first + slot);
-            const arrow = literals?.arrow(first + slot) ?? null;
-            if (arrow !== null) {
-                if (solution.matchArrow(syntax, headers, types.parameterType(domain, slot), arrow.site, reports)) continue;
-                if (reports.stopped()) return null;
-                return Choice.right(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
-            }
-            const argument = builder.action(node);
+            const argument = literals?.arrow(first + slot) ?? builder.action(node);
             if (argument === null) throw new Error("Missing input equation");
-            if (!solution.match(types, types.parameterType(domain, slot), argument.type, syntax.span(node), reports)) {
+            const formal = equationHead(syntax, types, types.parameterType(domain, slot), argument, syntax.span(node), reports);
+            if (reports.stopped()) return null;
+            const matches = argument.kind === "Arrow"
+                ? solution.matchArrow(syntax, headers, formal, argument.site, reports)
+                : solution.match(types, formal, argument.type, syntax.span(node), reports);
+            if (!matches) {
                 if (reports.stopped()) return null;
                 return Choice.right(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }
@@ -268,12 +308,14 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     if (context === null) return null;
     const claims = headers.conformance.contracts;
     let enclosing: Environment | null = null;
+    let uses: List<ThreadUse> | null = null;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = argumentsList.at(slot);
         const formal = types.parameter(declaration, slot);
         const origin = solution.site(slot);
         const requirements = claims.forType(formal);
-        if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, reports, origin)
+        if (types.threadConstrained(declaration, slot)) uses ??= new List<ThreadUse>();
+        if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, uses, reports, origin)
             || (requirements !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;
             return Choice.right(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
@@ -296,5 +338,5 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         }
     }
     const result = substitutions.project(types, context, signature, reports, site);
-    return result === null ? null : Choice.left(new Candidate(position, result, argumentsList));
+    return result === null ? null : Choice.left(new Candidate(position, result, argumentsList, uses));
 }

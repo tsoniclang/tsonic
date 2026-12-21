@@ -18,6 +18,24 @@ Check its value at that exact start or continuation position, including
 rejection of surrogate code units. An escaped keyword does not serve as
 a keyword. Apply reserved binding restrictions to the **decoded** name.
 
+Distinguish lexical bindings from property names. At a class member,
+interface requirement, field-origin key, operator selector or dotted
+selection read the same TypeScript IdentifierName, including keyword
+spellings. Keep each occurrence's existing source role. Thus
+`readonly(): int32` declares a method, `readonly class: int32` declares
+a frozen field called `class`, and `value.class` selects the same name
+as an escaped spelling of that field. Neither admits `const class = 0`.
+Use the lexical binding rule for declaration heads, parameters and
+locals; the base of an operator key names a value, not a property.
+Keep the separate reserved constructor position on instance members.
+
+In the supported modifier positions only, a plain modifier spelling
+introduces another name or the existing bracketed operator slot.
+A colon, parameter opener or type-parameter opener instead follows
+the member name itself. A line break, including in a comment, stops a
+visibility or readonly modifier, not static. Never interpret an escaped
+spelling as a modifier.
+
 Never intern the raw prefix. A raw name keeps its range until storage
 admission. Decode escaped segments once. Intern one spelling per distinct
 name and carry the original range independently. A raw and escaped

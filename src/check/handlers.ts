@@ -70,6 +70,13 @@ export class Handler {
         return this.phase !== "Finally" && (loop === null || loop.index() < this.site.index());
     }
 
+    boundary(syntax: Syntax, block: NodeId): NodeId {
+        if (this.phase === "Catch" && syntax.catchBody(this.site)?.index() === block.index()) {
+            return syntax.catchParameter(this.site) ?? block;
+        }
+        return block;
+    }
+
     onClose(): boolean { return this.closing && this.phase === "Finally"; }
 
     beginSection(this: mut<Handler>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,

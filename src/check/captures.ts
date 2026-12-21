@@ -214,7 +214,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     const root = capture.root;
     const kind = syntax.kind(root);
     if (kind === "Method") {
-        if (headers.receiverAccess(owner) !== "Owned") return false;
+        if (headers.receiverAccess(owner) !== "Owned" || bindings.decorator(owner)?.kind === "FinishDecorator") return false;
     } else if (kind === "Parameter") {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
         if (slot === null || headers.types().parameterAccess(headers.callableType(owner), slot) !== "OwnedArgument") return false;
@@ -279,10 +279,14 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
         }
         if (writes.live() && !writes.holes.available(place, false, site, reports)) return false;
         if (capture.grant === "Owned") {
-            if (!movable(syntax, bindings, headers, builder, owner, capture, place)) return invalid(syntax, capture.site, capture.root, reports);
+            const duty = builder.releases.duty(syntax, bindings, headers, builder, place.storage, arrow, reports);
+            if (duty === null) return false;
+            if (duty === "MustFinish" || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
+                return invalid(syntax, capture.site, capture.root, reports);
+            }
             if (place.depth === 0) {
                 if (!writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
-            } else if (!writes.extract(place, site, syntax.span(capture.site), reports)) return false;
+            } else if (!writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
         } else if (capture.grant === "Mut" && !writes.invalidate(place, true, site, reports)) return false;
     }
     return true;

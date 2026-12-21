@@ -41,6 +41,40 @@ test("typed parameter and result sites are distinct from the callable's expressi
     assert.equal(syntax.subtreeEnd(root), syntax.count());
 });
 
+test("explicit callable arguments can contain nested and separated field origin maps", () => {
+    const { syntax, root } = expression("accept<(a:A,b:A)=>origins<Pair,{left:a;right:{inner:b;}}>>(pair)");
+    const list = syntax.typeArguments(root);
+    assert.ok(list);
+    const callable = syntax.child(list, 0);
+    assert.equal(syntax.kind(callable), "FunctionType");
+    const result = syntax.child(callable, 2);
+    assert.equal(syntax.kind(result), "TypeApplication");
+    const map = syntax.child(result, 2);
+    assert.equal(syntax.kind(map), "OriginMap");
+    assert.equal(syntax.childCount(map), 2);
+    const right = syntax.child(map, 1);
+    assert.equal(syntax.kind(right), "OriginField");
+    assert.equal(syntax.spelling(syntax.child(right, 0)), "right");
+    const nested = syntax.child(right, 1);
+    assert.equal(syntax.kind(nested), "OriginMap");
+    assert.equal(syntax.spelling(syntax.child(syntax.child(nested, 0), 1)), "b");
+    assert.equal(syntax.spelling(syntax.argument(root, 0)), "pair");
+});
+
+test("origin fields, declarations and uses share decoded key identity even for keywords", () => {
+    const { syntax } = parsed("class View{readonly default:int32;}" +
+        "function locate(source:View):origins<View,{def\\u0061ult:source;default:source}>{return source.default;}", 0);
+    const field = syntax.definitionName(syntax.definition(1));
+    const definition = syntax.definition(2);
+    const map = syntax.child(syntax.result(definition), 2);
+    const selection = syntax.child(syntax.child(syntax.body(definition), 0), 0);
+    assert.equal(syntax.childCount(map), 2);
+    for (const key of [syntax.child(syntax.child(map, 0), 0), syntax.child(syntax.child(map, 1), 0), syntax.child(selection, 1)]) {
+        assert.equal(syntax.nameId(key).index(), syntax.nameId(field).index());
+        assert.equal(syntax.spelling(key), "default");
+    }
+});
+
 test("single inputs associate right; groups, contextual heads and conditional colons remain distinct", () => {
     const { syntax, root } = expression("choose(flag ? (value) : alternate, left=>right=>left<right ? left : right, (item):T=>item)");
     const condition = syntax.argument(root, 0);

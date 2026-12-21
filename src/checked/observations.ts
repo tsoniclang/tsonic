@@ -155,6 +155,30 @@ export class CheckedType {
 
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
 
+    requiresFinish(): boolean {
+        const headers = this.#data.headers;
+        return headers.requiresFinish(headers.types().nominalOwner(this.#id));
+    }
+
+    dropHook(): DeclarationRef | null {
+        const headers = this.#data.headers;
+        const hook = headers.dropHook(headers.types().nominalOwner(this.#id));
+        return hook === null ? null : this.#data.refs.issue("declaration", hook.index());
+    }
+
+    dropEntry(): EntryRef | null {
+        const types = this.#data.headers.types();
+        const hook = this.#data.headers.dropHook(types.nominalOwner(this.#id));
+        if (hook === null || types.open(this.#id)) return null;
+        const bodies = this.#data.bodies;
+        let entry = bodies.entryFor(hook);
+        if (this.#data.syntax.isTemplate(hook.index())) {
+            const key = types.sequence(null, this.#id);
+            entry = key === null ? null : bodies.instanceEntry(hook, key);
+        }
+        return entry === null ? null : this.#data.refs.issue("entry", entry.index());
+    }
+
     nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
 
     requiresThreadCapability(requirement: ThreadCapability): boolean {
@@ -289,7 +313,7 @@ export class CheckedEntry {
     declaration(): DeclarationRef { return this.#data.refs.issue("declaration", this.#record.declaration().index()); }
     functionNode(): NodeRef { return this.#data.refs.issue("node", this.#record.functionNode().index()); }
     body(): NodeRef { return this.#data.refs.issue("node", this.#record.body().index()); }
-    scope(): ScopeRef { return this.#data.refs.issue("scope", this.#record.scopes.first.index()); }
+    scope(): ScopeRef { return this.#data.refs.issue("scope", this.#record.scopes.first().index()); }
     context(): ContextRef { return this.#data.refs.issue("context", this.#data.bodies.contextOf(this.#id).index()); }
     callableType(): TypeRef { return this.#data.refs.issue("type", this.#record.callableType().index()); }
     resultType(): TypeRef { return this.#data.refs.issue("type", this.#record.resultType().index()); }
@@ -779,6 +803,10 @@ export class CheckedUse {
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
         const actual = this.#data.syntax.argument(this.#node, slot);
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
+    }
+
+    requiresIndependentStorage(): boolean {
+        return this.#data.bodies.requiresIndependent(this.#node);
     }
 
     argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {

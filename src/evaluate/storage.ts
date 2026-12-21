@@ -4,22 +4,24 @@ import type { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
 import { Aggregate, aggregate, type ConstantValue, Fields, isConstant, type RuntimeValue } from "../types/value.js";
 
 export class Layouts {
     private owners = new PairIndex();
     private layouts = new List<Fields>();
 
-    create(this: mut<Layouts>, syntax: Syntax, types: Types, type: TypeId, site: ChargeSite,
+    create(this: mut<Layouts>, syntax: Syntax, headers: Headers, type: TypeId, site: ChargeSite,
         reports: mut<Reports>): Aggregate | null {
-        const owner = types.nominalOwner(type).index();
+        const declaration = headers.types().nominalOwner(type);
+        const owner = declaration.index();
         const known = this.owners.lookup(owner, 0);
         let layout: Fields;
         if (known === null) {
             if (!reports.admitEvaluationBytes(site, 32)) return null;
-            layout = new Fields(syntax.decorator(syntax.definition(owner)) !== null);
+            layout = new Fields(syntax.decorator(syntax.definition(owner)) !== null,
+                headers.dropHook(declaration), headers.requiresFinish(declaration));
             for (let index = owner + 1; index < syntax.definitionCount(); index += 1) {
                 if (!reports.admitOperation(site)) return null;
                 if (syntax.containingDeclaration(index) !== owner) break;
@@ -39,8 +41,6 @@ export class Layouts {
         return value;
     }
 }
-
-
 
 class Traversal {
     readonly source: Aggregate;
@@ -69,7 +69,7 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSi
     while (stack.count() !== 0) {
         const current = stack.at(stack.count() - 1);
         const source = current.source;
-        if (source.fields?.identity || (source.fill === null && source.stored() !== source.count)) return null;
+        if (source.fields?.materializable === false || (source.fill === null && source.stored() !== source.count)) return null;
         if (current.next === source.stored()) {
             stack.pop();
             const finished = current.target ?? source;
