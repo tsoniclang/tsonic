@@ -21,8 +21,9 @@ booleans, absence, exact numeric operations and conditional evaluation.
 An explicit `comptime(1 + 2)` also publishes a typed value inside a
 function. Immutable scalar locals can supply its inputs; runtime parameters
 and mutable storage cannot. Required evaluation can call selected
-non-generic functions with scalar read arguments. This includes loops,
-local updates and recursion. For example, `const width = comptime(square(8));`
+non-generic functions and static methods with scalar arguments. This
+includes type tests, loops, recursion and writable arguments referring
+to the evaluator's own locals. For example, `const width = comptime(square(8));`
 can use a later `function square(n:int32):int32{return n*n;}`. Ordinary
 calls outside that request stay ordinary. Aggregate materialization and
 additional call forms remain open; a prohibited operation on the executed

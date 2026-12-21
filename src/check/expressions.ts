@@ -496,6 +496,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         }
         const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
         let action = decision?.kind === "Methods" ? null : decision;
+        if (action?.kind === "Comptime" && checkPlaces
+            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, syntax.argument(node, 0), reports)) action = null;
         if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }

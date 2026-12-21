@@ -503,7 +503,18 @@ function: two iterations, two recursive calls or two invocations of
 the same selected body need not see the same storage. Initializer
 dependencies are outside this storage. Preserve signed and floating
 bits, use the selected arithmetic policy, and install a compound update
-only after its calculation succeeds.
+only after its calculation succeeds. A scalar type test looks up the
+actual scalar domain in the selected partition. An int8 payload does
+not become a uint8 payload when the bits happen to agree.
+
+The static method qualifier selects an owner; it is not an argument.
+An exclusive scalar parameter takes an existing slot belonging to an
+active evaluation. Pass the same owner and slot through reborrows;
+do not copy in and write back on return. Keep the original argument's
+whole versus payload decision. An explicit request cannot borrow runtime
+storage. Check its operand's grants independently before evaluating it,
+including calls on unchosen branches. Do not propagate those grants
+to the surrounding runtime call.
 
 Use iterative expression and control cursors. A call consumes arguments
 left to right, runs the checked block, then resumes its caller with the

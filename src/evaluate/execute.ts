@@ -8,6 +8,17 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ScalarValue } from "./value.js";
 
+class Location {
+    readonly kind: "Location" = "Location";
+    readonly slots: List<ScalarValue | null>;
+    readonly slot: uint32;
+
+    constructor(slots: List<ScalarValue | null>, slot: uint32) {
+        this.slots = slots;
+        this.slot = slot;
+    }
+}
+
 class Cursor {
     readonly site: NodeId;
     position: uint32 = 0;
@@ -20,7 +31,7 @@ type Awaiting = "Statement" | "Test" | "Return";
 
 export class Activation {
     private readonly control = new List<Cursor>();
-    private readonly argumentsList = new List<ScalarValue>();
+    private readonly argumentsList = new List<ScalarValue | Location>();
     private slots: PairIndex | null = null;
     private values: List<ScalarValue | null> | null = null;
     private awaiting: Awaiting = "Statement";
@@ -33,7 +44,37 @@ export class Activation {
         this.argumentsList.append(value);
     }
 
-    parameter(slot: uint32): ScalarValue { return this.argumentsList.at(slot); }
+    private location(slot: uint32): Location {
+        const value = this.argumentsList.at(slot);
+        if (value === true || value === false || value === "Absence" || value.kind !== "Location") {
+            throw new Error("Expected writable argument");
+        }
+        return value;
+    }
+
+    borrow(this: mut<Activation>, caller: Activation, builder: BodyBuilder, node: NodeId): boolean {
+        const original = builder.action(node);
+        if (original?.kind === "ParameterRead") this.argumentsList.append(caller.location(original.parameter));
+        else if (original?.kind === "LocalRead" && caller.slots !== null && caller.values !== null) {
+            const slot = caller.slots.lookup(original.local.index(), 0);
+            if (slot === null) throw new Error("Missing borrowed storage");
+            this.argumentsList.append(new Location(caller.values, slot));
+        } else return false;
+        return true;
+    }
+
+    parameter(slot: uint32): ScalarValue {
+        const value = this.argumentsList.at(slot);
+        if (value === true || value === false || value === "Absence" || value.kind !== "Location") return value;
+        const stored = value.slots.at(value.slot);
+        if (stored === null) throw new Error("Uninitialized argument");
+        return stored;
+    }
+
+    replace(this: mut<Activation>, slot: uint32, value: ScalarValue): void {
+        const target = this.location(slot);
+        target.slots.replace(target.slot, value);
+    }
 
     bind(this: mut<Activation>, node: NodeId, value: ScalarValue | null): void {
         if (this.slots === null) this.slots = new PairIndex();

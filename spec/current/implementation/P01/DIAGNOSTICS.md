@@ -163,7 +163,10 @@ in total (three simultaneous) and one result, hence four steps and
 400 bytes. Its target names the operation; it is not another operand.
 
 A source call uses an expression frame and reserves one scalar slot per
-argument before opening it. Bindings reserve a slot on execution.
+argument before opening it. A writable argument uses its 16-byte slot
+for the evaluation-local address. Charge its selection at the argument
+as one step with one active frame; do not allocate a second operand or
+read a payload to obtain an address. Bindings reserve a slot on execution.
 Each reached statement or block control cursor costs one step, one
 active frame and 16 bytes; revisiting a loop body pays again even if it
 is empty. Expression uses within a statement pay their own charges.
