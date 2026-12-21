@@ -90,13 +90,16 @@ export class ModuleValues {
         this.facts.request(syntax, builder, headers, site, reports);
     }
 
-    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {
+    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
             const site = this.counts.at(position);
             const action = builder.action(site);
-            if ((action !== null && (action.kind === "IndexRead" || action.kind === "IndexCopy")) && action.index === "Dynamic"
-                && !checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
-            if (action !== null && action.kind === "Arithmetic" && shift(action.operator)
+            if (action === null) continue;
+            if ((action.kind === "IndexRead" || action.kind === "IndexCopy") && action.dynamic()) {
+                if (!checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
+                continue;
+            }
+            if (action.kind === "Arithmetic" && shift(action.operator)
                 && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
         }
         return true;

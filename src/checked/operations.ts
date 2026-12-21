@@ -434,7 +434,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (base === null || index === null || types.kind(base.type) !== "FixedArray"
                 || (operation.kind !== "IndexPlace" && operation.kind !== "IndexCopy" && operation.kind !== "IndexRead")
                 || operation.storage.index() !== types.argument(base.type, 0).index()) throw new Error("Crossed element storage");
-            if (operation.index === "Bounded") {
+            if (operation.bounded) {
                 if (types.kind(index.type) !== "Fin" || types.extent(index.type).index() !== types.extent(base.type).index()) {
                     throw new Error("Crossed bounded index");
                 }

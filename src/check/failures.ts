@@ -30,7 +30,7 @@ function effect(syntax: Syntax, action: Action): Effect {
     }
     if (action.kind === "MethodCall") return "Invocation";
     if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
-        return action.index === "Dynamic" ? "Failure" : null;
+        return action.dynamic() ? "Failure" : null;
     }
     if (action.kind === "ValueCall") return "Invocation";
     if (action.kind === "Convert") return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;

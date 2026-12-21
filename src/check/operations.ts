@@ -12,7 +12,7 @@ import type { ArgumentAccess, Partition, ReceiverAccess, TypeList } from "../typ
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
-import { invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
@@ -301,16 +301,21 @@ export class IndexSelection {
     readonly type: TypeId;
     readonly storage: TypeId;
     readonly place: Place | null;
-    index: uint32 | "Dynamic" | "Bounded";
+    readonly bounded: boolean;
+    index: uint32 | null;
 
     constructor(kind: "IndexRead" | "IndexCopy" | "IndexPlace", type: TypeId, storage: TypeId, place: Place | null,
-        index: uint32 | "Dynamic" | "Bounded") {
+        index: uint32 | null, bounded: boolean) {
+        if (bounded && index !== null) throw new Error("Fin cannot supply an exact ordinal");
+        this.bounded = bounded;
         this.kind = kind;
         this.type = type;
         this.storage = storage;
         this.place = place;
         this.index = index;
     }
+
+    dynamic(): boolean { return !this.bounded && this.index === null; }
 }
 
 export class FieldSelection {

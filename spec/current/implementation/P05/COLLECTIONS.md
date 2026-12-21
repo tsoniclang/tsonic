@@ -115,6 +115,12 @@ constant outside the width with INDEX01 (exclusive limit, actual index,
 related base and, if present, specialization); reject incompatible inputs
 with INDEX02. A readonly base cannot authorize a write.
 
+Keep the exact ordinal as an optional unsigned word. Record a matching
+Fin separately and only when there is no exact ordinal. Neither a Fin
+proof nor an unknown integer identifies a particular element for
+overlap or capture. A missing evaluation answer interrupts checking.
+A completed dynamic answer keeps the ordinal absent.
+
 Settle each deferred bound in the context that owns the proof, before
 publication. For instance with `two(): uint32` returning 2, the module
 initializer `new FixedArray<int32, 4>()[comptime(two())]` is initially

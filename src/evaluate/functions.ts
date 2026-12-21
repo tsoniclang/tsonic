@@ -35,7 +35,7 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
             if (value.fields === null) throw new Error("Missing captured field");
             place = value.address(value.fields.position(step.field));
         } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
-            && typeof step.index === "number") {
+            && step.index !== null) {
             if (step.index >= value.count) throw new Error("Unvalidated fixed index");
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
             place = value.address(step.index);

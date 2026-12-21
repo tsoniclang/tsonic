@@ -16,7 +16,7 @@ import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
@@ -62,6 +62,16 @@ class Sites {
         return slot === 0 ? null : rowAt(this.actions, slot - 1);
     }
 
+    settleIndex(this: mut<Sites>, node: NodeId, index: uint32): void {
+        const slot = this.details.at(node.index());
+        if (slot === 0 || rowAt(this.headers, node.index()) !== null) throw new Error("Missing module index");
+        let action = editRow(this.actions, slot - 1);
+        if ((action.kind !== "IndexRead" && action.kind !== "IndexCopy") || action.place !== null || !action.dynamic()) {
+            throw new Error("Invalid module index settlement");
+        }
+        action.index = index;
+    }
+
     actionType(node: NodeId): TypeId | null {
         const action = this.action(node);
         return action === null ? null : action.type;
@@ -96,7 +106,7 @@ class Sites {
             return;
         }
         if (read.kind === "IndexRead") {
-            replaceRow(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
+            replaceRow(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded));
             return;
         }
         if (read.kind === "FieldRead") {
@@ -814,6 +824,11 @@ export class BodyBuilder {
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
+
+    settleIndex(this: mut<BodyBuilder>, node: NodeId, index: uint32): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        this.sites.settleIndex(node, index);
+    }
 
     delivered(syntax: Syntax, source: NodeId): NodeId {
         const site = syntax.ungroup(source);

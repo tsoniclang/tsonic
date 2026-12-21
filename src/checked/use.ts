@@ -5,7 +5,7 @@ import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
-import { type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import { type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -234,24 +234,29 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, action.local.index());
     }
 
-    #index(): uint32 | "Bounded" | "Dynamic" {
+    #index(): IndexSelection {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")) {
             throw new Error("Not an element selection");
         }
+        return action;
+    }
+
+    #ordinal(action: IndexSelection): uint32 | null {
         const instance = this.#owner.instance;
-        if (action.index !== "Dynamic" || instance === null) return action.index;
-        return instance.constantIndex(this.#node) ?? "Dynamic";
+        if (!action.dynamic() || instance === null) return action.index;
+        return instance.constantIndex(this.#node);
     }
 
     indexMode(): "Constant" | "Bounded" | "Dynamic" {
-        const index = this.#index();
-        return typeof index === "number" ? "Constant" : index;
+        const action = this.#index();
+        if (action.bounded) return "Bounded";
+        return this.#ordinal(action) === null ? "Dynamic" : "Constant";
     }
 
     constantIndex(): uint32 {
-        const index = this.#index();
-        if (typeof index !== "number") throw new Error("Not a constant index");
+        const index = this.#ordinal(this.#index());
+        if (index === null) throw new Error("Not a constant index");
         return index;
     }
 

@@ -291,7 +291,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         } else if (action.kind === "Arithmetic" || action.kind === "Compound") {
             if (shift(action.operator)) expansion.counts.append(node);
         } else if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
-            if (action.index !== "Bounded") expansion.counts.append(node);
+            if (!action.bounded) expansion.counts.append(node);
             if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
         } else if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
             || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"

@@ -182,7 +182,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     return answers.lookup(claim.head.index(), member.index()) !== null;
 }
 
-function completeExpansion(syntax: Syntax, headers: Headers, builder: BodyBuilder, expansion: mut<Expansion>,
+function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, expansion: mut<Expansion>,
     reports: mut<Reports>): boolean {
     if (expansion.requests.count() === 0 && expansion.counts.count() === 0) return true;
     if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.instance);

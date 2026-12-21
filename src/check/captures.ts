@@ -151,7 +151,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
             const projection = builder.action(parent);
             if (projection !== null && (projection.kind === "IndexRead" || projection.kind === "IndexPlace"
                     || projection.kind === "IndexCopy")) {
-                if (typeof projection.index !== "number") fixed = false;
+                if (projection.index === null) fixed = false;
             } else if (projection === null || (projection.kind !== "FieldRead" && projection.kind !== "FieldPlace"
                            && projection.kind !== "FieldCopy" && projection.kind !== "PayloadRead"
                            && projection.kind !== "PayloadCopy"

@@ -1,4 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
+import type { Fact } from "../evaluate/frame.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -13,39 +14,39 @@ import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";
 import { IndexSelection } from "./operations.js";
 
-function within(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, node: NodeId,
-    extent: TypeId, known: uint32 | "Dynamic", reports: mut<Reports>): uint32 | "Dynamic" | null {
-    const input = syntax.child(node, 1);
-    let value = known;
-    if (value === "Dynamic") {
-        const fact = facts.query(syntax, builder, types, input, reports, "Operand");
-        if (fact === null) return null;
-        if (fact === "Dynamic" || fact === "Fault") return "Dynamic";
-        if (fact === true || fact === false || fact === "Absence" || fact.kind !== "Number" || fact.domain !== "UInt32") {
-            throw new Error("Expected a uint32 index");
-        }
-        value = fact.bits.low;
+function ordinal(fact: Fact): uint32 | null {
+    if (fact === "Dynamic" || fact === "Fault") return null;
+    if (fact === true || fact === false || fact === "Absence" || fact.kind !== "Number" || fact.domain !== "UInt32") {
+        throw new Error("Expected a uint32 index");
     }
-    const size = types.size(extent);
-    if (size === null || value < size) return value;
-    reports.report(Finding.bound("INDEX01", syntax.span(input), syntax.span(syntax.child(node, 0)), size, value));
-    return null;
+    return fact.bits.low;
 }
 
-export function checkIndex(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, node: NodeId,
+function within(syntax: Syntax, types: Types, node: NodeId, extent: TypeId, value: uint32, reports: mut<Reports>): boolean {
+    const size = types.size(extent);
+    if (size === null || value < size) return true;
+    reports.report(Finding.bound("INDEX01", syntax.span(syntax.child(node, 1)), syntax.span(syntax.child(node, 0)), size, value));
+    return false;
+}
+
+export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, facts: mut<ScalarFacts>, node: NodeId,
     instance: mut<Instance> | null, reports: mut<Reports>): boolean {
-    const source = builder.action(syntax.child(node, 0));
+    const source = builder.actionType(syntax.child(node, 0));
     const action = builder.action(node);
-    if (source === null || (action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace"))
-        || action.index === "Bounded") throw new Error("Invalid deferred index");
-    if (instance === null && (action.kind === "IndexPlace" || action.place !== null || action.index !== "Dynamic")) {
+    if (source === null || action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")
+        || action.bounded) throw new Error("Invalid deferred index");
+    if (instance === null && (action.kind === "IndexPlace" || action.place !== null || !action.dynamic())) {
         throw new Error("Invalid deferred module read");
     }
-    const base = instance === null ? source.type : instance.type(types, source.type);
-    const value = within(syntax, builder, types, facts, node, types.extent(base), action.index, reports);
-    if (value === null) return false;
-    if (value === "Dynamic" || action.index !== "Dynamic") return true;
-    if (instance === null) action.index = value;
+    const base = instance === null ? source : instance.type(types, source);
+    const extent = types.extent(base);
+    if (action.index !== null) return within(syntax, types, node, extent, action.index, reports);
+    const fact = facts.query(syntax, builder, types, syntax.child(node, 1), reports, "Operand");
+    if (fact === null) return false;
+    const value = ordinal(fact);
+    if (value === null) return true;
+    if (!within(syntax, types, node, extent, value, reports)) return false;
+    if (instance === null) builder.settleIndex(node, value);
     else instance.recordIndex(node, value);
     return true;
 }
@@ -67,12 +68,14 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     }
     const extent = types.extent(array.type);
     const domain = types.kind(input.type);
-    let index: uint32 | "Dynamic" | "Bounded" | null;
-    if (domain === "Fin" && types.extent(input.type).index() === extent.index()) index = "Bounded";
-    else if (domain === "UInt32" || domain === "Never") {
-        index = within(syntax, builder, types, locals.constants(), node, extent, "Dynamic", reports);
-        if (index === null) return null;
-    } else {
+    const bounded = domain === "Fin" && types.extent(input.type).index() === extent.index();
+    let index: uint32 | null = null;
+    if (domain === "UInt32" || domain === "Never") {
+        const fact = locals.constants().query(syntax, builder, types, subscript, reports, "Operand");
+        if (fact === null) return null;
+        index = ordinal(fact);
+        if (index !== null && !within(syntax, types, node, extent, index, reports)) return null;
+    } else if (!bounded) {
         reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", domain));
         return null;
     }
@@ -81,7 +84,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const root = writes.projectionBase(syntax, bindings.definition(owner), types, receiver, array);
     const place = root === null ? null : writes.places().element(root, index, element);
     const view = place === null || destination === "Write" ? element : writes.view(place);
-    if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index);
+    if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index, bounded);
     if (destination !== null) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
             reports.report(Finding.member("FIELD06", syntax.span(node), syntax.span(base)));
@@ -94,5 +97,5 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         return null;
     }
     return new IndexSelection(destination !== null ? "IndexPlace" : owned ? "IndexCopy" : "IndexRead",
-        view, element, place, index);
+        view, element, place, index, bounded);
 }
