@@ -1,4 +1,3 @@
-import { readDomain } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { List } from "../platform/list.js";
@@ -64,12 +63,7 @@ export class Kinds {
                     const head = syntax.constraintHead(bound);
                     const role = bindings.typeBinding(head);
                     if (role === null) continue;
-                    if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) {
-                        const domain = readDomain(syntax, bindings, types, bound);
-                        if (domain !== null) types.declareStatic(owner, position, domain);
-                        else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
-                        continue;
-                    }
+                    if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) continue;
                     if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;

@@ -1,4 +1,4 @@
-import { aliasOrder } from "../binding/aliases.js";
+import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -116,7 +116,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
 export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Headers | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("headers", reports)) return null;
-    const order = aliasOrder(syntax, bindings, reports);
+    const order = typeOrder(syntax, bindings, reports);
     if (order === null) return null;
     const types = new Types();
     const formation = new SignatureFormation(syntax.count());
@@ -127,7 +127,6 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        if (!formation.kinds.declare(syntax, bindings, types, id, reports)) return null;
         formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
             formation.declareAggregate(syntax, definition, id, types);
@@ -135,8 +134,11 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     }
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
-        formation.header(syntax, bindings, id, types, reports);
-        if (reports.stopped()) return null;
+        if (!formation.declareKinds(syntax, bindings, id, types, reports)) return null;
+        if (syntax.kind(bindings.definition(id)) === "TypeAlias") {
+            formation.header(syntax, bindings, id, types, reports);
+            if (reports.stopped()) return null;
+        }
     }
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);

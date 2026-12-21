@@ -9,11 +9,11 @@ function moduleInput(name: string, text: string) {
     return new SourceInput(new ModuleKey("app", name), name + ".ts", "src/" + name + ".ts", new TextEncoder().encode(text));
 }
 
-function inputs(annotation: string) {
+function inputs(annotation: string, extent = 4) {
     return [
         source(entryText),
         moduleInput("relay", 'export { extent as width } from "./values.js";'),
-        moduleInput("values", "export const extent:" + annotation + " = 4;"),
+        moduleInput("values", "export const extent:" + annotation + " = " + extent + ";"),
     ];
 }
 
@@ -75,4 +75,31 @@ test("an exported int32 constant is rejected at the static argument with the bin
     assert.equal(error.span().start(), entryText.indexOf("pick<alias>") + 5);
     assert.equal(error.related().count(), 1);
     assert.equal(error.related().at(0).span().start(), entryText.indexOf("N extends comptime<uint32>"));
+});
+
+test("a foreign instance of the same named static call cannot cross into another project", () => {
+    function read(extent: number) {
+        const program = checkInputs(inputs("uint32", extent)).program();
+        const { use, child, item } = observe(program);
+        const call = use(child(item(1), 1));
+        const instance = program.entry(call.entry()).value();
+        assert.equal(use(item(1)).constantLow(), extent);
+        assert.equal(program.type(instance.typeArgument(0)).value().staticLow(), extent);
+        return { program, call, instance };
+    }
+    const first = read(4);
+    const second = read(8);
+    for (const [own, other] of [[first, second], [second, first]] as const) {
+        const { program, instance } = own;
+        for (const result of [
+            program.declaration(other.instance.declaration()),
+            program.type(other.instance.typeArgument(0)),
+            program.entry(other.call.entry()),
+            program.use(instance.body(), other.instance.context()),
+        ]) {
+            assert.equal(result.ok(), false);
+            assert.equal(result.issue().code(), "REF02");
+            assert.throws(() => result.value(), /Expected left arm/);
+        }
+    }
 });

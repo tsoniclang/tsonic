@@ -33,7 +33,8 @@ additional call forms remain open; a prohibited operation on the executed
 path rejects rather than running at import time.
 
 A static generic parameter fixes a typed integer or boolean, not a runtime
-operand. For example, `function scale<N extends comptime<uint32>>(x:int32):int32
+operand. Its scalar domain can be a transparent alias such as
+`type Width=uint32`. For example, `function scale<N extends comptime<uint32>>(x:int32):int32
 {return x << N;}` shares one checked instance for `scale<3>(x)` and
 `scale<0x3>(y)`. The arguments `x` and `y` are still evaluated at their
 respective calls. A direct call can use a literal, an outer static

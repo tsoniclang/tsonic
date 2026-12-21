@@ -166,7 +166,8 @@ function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
     const action = builder.action(syntax.ungroup(root));
     if (action?.kind === "StaticRead") return action.variable;
     const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
-    if (fact === null || fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
+    if (fact === null) return "Unavailable";
+    if (fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
     return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
 }
 

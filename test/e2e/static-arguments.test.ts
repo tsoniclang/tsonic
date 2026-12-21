@@ -50,7 +50,11 @@ test("the bound names a compiler declaration; an open read has a domain and a bi
     assert.throws(() => variable.staticLow());
     assert.equal(program.entries().count(), 1);
     refuse("type comptime<T>=T;" + width, "KIND01");
-    refuse("type uint32=boolean;" + width, "KIND01");
+    const alias = "type uint32=boolean;" + width;
+    const alternate = observe(accept(alias + "const flag=width<true>();"));
+    assert.equal(alternate.use(alternate.item(2)).constantBoolean(), true);
+    refuse(alias + "const number=width<1>();", "KIND03");
+    refuse("type uint32=string;" + width, "KIND01");
 });
 
 test("equal normalized statics share an entry, while different values retain different read contexts", () => {

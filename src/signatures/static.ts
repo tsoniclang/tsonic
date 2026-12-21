@@ -1,4 +1,3 @@
-import type { Bindings } from "../binding/scopes.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
@@ -7,16 +6,6 @@ import { numeric, type Types } from "../types/formation.js";
 import { readLiteral } from "../types/literals.js";
 import { encodeLiteral } from "../types/numbers.js";
 import { ConstantNumber } from "../types/value.js";
-
-export function readDomain(syntax: Syntax, bindings: Bindings, types: mut<Types>, bound: NodeId): TypeId | null {
-    if (syntax.childCount(bound) !== 2) return null;
-    const argument = syntax.child(bound, 1);
-    if (syntax.kind(argument) === "BooleanType") return types.primitive("Boolean");
-    if (syntax.kind(argument) !== "TypeName") return null;
-    const target = bindings.typeBinding(argument);
-    if (target?.kind !== "Scalar" || target.domain === "Float32" || target.domain === "Float64") return null;
-    return types.primitive(target.domain);
-}
 
 export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, domain: TypeId,
     reports: mut<Reports>): TypeId | null {

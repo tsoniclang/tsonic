@@ -255,6 +255,15 @@ the ordered kind signature for overload and implementation matching.
 An instance member sees enclosing class slots; a static member does not.
 Reject redeclaring the slot as a positional parameter or root local.
 
+Reserve aggregate and variable identities first. Order transparent alias
+targets and static domain annotations together by their type dependencies.
+Charge one dependency unit per inspected name, sharing each completed
+declaration. Resolve domains by ordinary annotation formation, including
+substitution; require the resulting concrete scalar, never a spelling.
+For example, `type uint32=boolean` denotes the boolean domain, not the
+core integer. A static parameter does not become a type even inside its
+own domain. Do not add dependency edges through ordinary class fields.
+
 The generic term store interns a closed StaticValue by scalar domain and
 exact bits, never a text key, untyped integer or runtime singleton type.
 An open Variable keeps its declaration and position. Its staticDomain

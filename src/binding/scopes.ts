@@ -198,10 +198,14 @@ export class Bindings {
         const code = this.variable(owner.index(), name);
         if (code === null) return null;
         const variable = this.rows.heads.sourceType(code);
+        return this.staticBound(variable.site) === null ? null : new StaticParameter(variable.owner, variable.site);
+    }
+
+    staticBound(binder: NodeId): NodeId | null {
         const syntax = this.rows.syntax;
-        if (syntax.childCount(variable.site) !== 2) return null;
-        const head = syntax.constraintHead(syntax.child(variable.site, 1));
-        return this.typeBinding(head)?.kind === "ComptimeOperation" ? new StaticParameter(variable.owner, variable.site) : null;
+        if (syntax.childCount(binder) !== 2) return null;
+        const bound = syntax.child(binder, 1);
+        return this.typeBinding(syntax.constraintHead(bound))?.kind === "ComptimeOperation" ? bound : null;
     }
 
     valueParameter(owner: DeclarationId, name: NameId): NodeId | null {

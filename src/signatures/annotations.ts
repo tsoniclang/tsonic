@@ -6,7 +6,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ArgumentAccess, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { type ArgumentAccess, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
 import { Substitutions, ValueRequirements } from "../types/substitution.js";
 
@@ -130,12 +130,34 @@ export class SignatureFormation {
         if (list === null) return;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
-            const domain = types.binderDomain(id, slot);
-            if (domain !== null) this.annotations.assign(syntax.child(syntax.child(binder, 1), 1), domain);
             const parameter = types.parameter(id, slot);
             this.annotations.assign(binder, parameter);
             this.annotations.assign(syntax.child(binder, 0), parameter);
         }
+    }
+
+    declareKinds(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
+        types: mut<Types>, reports: mut<Reports>): boolean {
+        const list = syntax.typeParameters(bindings.definition(id));
+        if (list === null) return true;
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const bound = bindings.staticBound(syntax.child(list, slot));
+            if (bound === null) continue;
+            const argument = syntax.childCount(bound) === 2 ? syntax.child(bound, 1) : null;
+            if (argument !== null && !syntax.staticLiteral(argument)) {
+                if (!this.resolveRange(syntax, bindings, types, argument.index(), syntax.subtreeEnd(bound), null, reports, null)) return false;
+                const domain = this.annotations.get(argument);
+                if (domain !== null) {
+                    const kind = types.kind(domain);
+                    if (kind === "Boolean" || (numeric(kind) !== null && kind !== "Float32" && kind !== "Float64")) {
+                        types.declareStatic(id, slot, domain);
+                        continue;
+                    }
+                }
+            }
+            if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+        }
+        return this.kinds.declare(syntax, bindings, types, id, reports);
     }
 
     declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
@@ -203,7 +225,7 @@ export class SignatureFormation {
             return null;
         }
         const declared = syntax.span(syntax.definitionName(target.site));
-        if (target.position !== null && types.binderDomain(target.owner, target.position) !== null
+        if (target.position !== null && bindings.staticBound(target.site) !== null
             && !directInput && this.kinds.staticBinder(node) === null) {
             reports.report(Finding.staticArgument(syntax.span(node), declared));
             return null;
