@@ -12,7 +12,7 @@ import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
-import { carriedOrigins, dependencies, readCallable, type Support } from "./loans.js";
+import { carriedOrigins, dependencies, readCallable, Requirements, type Support } from "./loans.js";
 import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge {
@@ -232,8 +232,8 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (!carries) return true;
     if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
     if (owned) {
-        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut",
-            target.storage, reports, access === "Value" ? "Environment" : "Referent");
+        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports,
+            Requirements.storage(access));
         if (incoming === null) return false;
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
         let loans = writes.ensureLoans();
@@ -249,7 +249,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         return loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
             && loans.install(writes, place, incoming, syntax.span(node), reports);
     }
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, false, target.storage, reports, place.root);
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports, Requirements.replace(place.root));
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
         || !reports.admitWork("access", rowCount(sources), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {

@@ -482,14 +482,29 @@ class Requirement implements ImplicitlyCopyable {
     }
 }
 
-class Requirements {
+export class Requirements {
     private pending: List<Requirement>;
     private transfers: List<Transfer> | null;
+    readonly exclusive: boolean;
+    readonly environment: boolean;
+    readonly immediate: boolean;
+    readonly guard: boolean;
+    readonly replacement: NodeId | null;
 
-    constructor() {
+    private constructor(access: ResultAccess, immediate: boolean, guard: boolean, replacement: NodeId | null) {
         this.pending = createList<Requirement>();
         this.transfers = null;
+        this.exclusive = access === "Mut";
+        this.environment = access === "Value";
+        this.immediate = immediate;
+        this.guard = guard;
+        this.replacement = replacement;
     }
+
+    static storage(access: ResultAccess): Requirements { return new Requirements(access, false, false, null); }
+    static operand(access: ResultAccess): Requirements { return new Requirements(access, true, false, null); }
+    static lock(): Requirements { return new Requirements("Read", false, true, null); }
+    static replace(root: NodeId): Requirements { return new Requirements("Value", false, false, root); }
 
     private push(this: mut<Requirements>, step: Transfer): TransferId {
         if (this.transfers === null) this.transfers = createList<Transfer>();
@@ -613,18 +628,15 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
 }
 
 export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, source: NodeId, exclusive: boolean, type: TypeId, reports: mut<Reports>,
-    purpose: "Referent" | "Environment" | "Guard" | "Immediate" | "Prepared" | NodeId): List<Support> | null {
+    writes: mut<Initialization>, source: NodeId, type: TypeId, reports: mut<Reports>,
+    pending: owned<Requirements>): List<Support> | null {
     const definition = bindings.definition(owner);
     const types = headers.types();
-    const immediate = purpose === "Immediate" || purpose === "Prepared";
-    const replacement = immediate || purpose === "Guard" || purpose === "Referent" || purpose === "Environment" ? null : purpose;
-    const environment = purpose === "Environment" || replacement !== null || purpose === "Prepared";
+    const replacement = pending.replacement;
     let sources = createList<Support>();
-    let pending = new Requirements();
-    const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
+    const common = pending.environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
     const initial = common ? pending.group(null) : null;
-    pending.add(new Requirement(source, exclusive, type, initial));
+    pending.add(new Requirement(source, pending.exclusive, type, initial));
     while (true) {
         const demand = pending.next();
         if (demand === null) break;
@@ -645,7 +657,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
             continue;
         }
-        const carrying = (environment || demand.transfer !== null) && demand.required !== null;
+        const carrying = (pending.environment || demand.transfer !== null) && demand.required !== null;
         if (carrying) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, delivered, node, reports);
             if (profile === null || reports.stopped()) return null;
@@ -745,14 +757,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         const signature = selectedSignature(action);
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
-        if (immediate && !carrying && !demand.exclusive && (signature === null || types.resultBinding(signature).access === "Value")) {
+        if (pending.immediate && !carrying && !demand.exclusive && (signature === null || types.resultBinding(signature).access === "Value")) {
             const temporary = new Support(writes.places().root(node, delivered, null), node, false, false, null, false);
             if (!pending.forward(types, writes.places(), sources, temporary, demand.transfer, site, reports)) return null;
             const transfer = demand.transfer ?? pending.group(null);
             pending.add(new Requirement(node, false, delivered, transfer));
             continue;
         }
-        if (purpose === "Guard" && !demand.exclusive && (action.kind === "ExplicitMove"
+        if (pending.guard && !demand.exclusive && (action.kind === "ExplicitMove"
             || (signature !== null && types.resultBinding(signature).access === "Value"))) continue;
         if (signature === null) return refuse(syntax, node, reports);
         const contract = types.resultBinding(signature);
@@ -766,7 +778,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): NodeList | null {
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, false, action.type, reports, "Prepared");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, action.type, reports, Requirements.operand("Value"));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
     if (rowCount(sources) === 0) return roots;
@@ -819,9 +831,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     }
     const storage = action.kind === "BindLocal" ? action.storage : destination;
     if (storage === null) throw new Error("Missing loan destination");
-    const exclusive = access === "Mut";
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, exclusive,
-        storage, reports, environment ? "Environment" : "Referent");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, storage, reports, Requirements.storage(access));
     if (sources === null) return false;
     if (environment && rowCount(sources) === 0) return true;
     let loans = writes.ensureLoans();
@@ -832,7 +842,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
-    if (action.kind === "BindLocal") loans.bind(writes, node, exclusive, sources, node);
-    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, exclusive, returning ?? sources, scope);
+    if (action.kind === "BindLocal") loans.bind(writes, node, access === "Mut", sources, node);
+    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access === "Mut", returning ?? sources, scope);
     return true;
 }

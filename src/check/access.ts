@@ -4,7 +4,7 @@ import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { checkResultUse, dependencies, exclusiveInvocation, Support } from "./loans.js";
+import { checkResultUse, dependencies, exclusiveInvocation, Requirements, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -410,8 +410,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (point.same(acquireResult)) {
             const task = pending.takeResult();
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
-                task.node, task.access === "Mut", task.type, reports,
-                task.access === "Value" ? "Prepared" : "Immediate");
+                task.node, task.type, reports, Requirements.operand(task.access));
             if (sources === null) return false;
             const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);
             // The formal origins are alternatives. Validate them against preceding

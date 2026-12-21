@@ -97,6 +97,13 @@ and keep it under substitution. Select overlapping incoming leaves,
 strip the selected prefix and attach the result path once. Only an
 intact subtree retains further detail beneath it.
 
+Begin the walk with the actual result or storage convention. A value
+requires its carried contents, an exclusive grant requires its mutable
+referent and a read grant requires its shared referent. A temporary
+operand may supply immediate access. A guard checks the receiver at
+lock acquisition. A replacement follows the carried value up to the
+protected destination root.
+
 Visit demands outside in and apply their origin maps inside out. Keep a
 result binding key and origin slot for a declared step, or group all
 payloads at one common bound. A step refers only to an earlier outer
