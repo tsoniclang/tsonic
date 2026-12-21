@@ -38,6 +38,16 @@ ranges cover their keywords through their closing braces; the optional
 CatchParameter covers the name. No chained statements are absorbed by
 a final handler. Recovery keeps actual brace depth, not handler count.
 
+The statement parser keeps one control point and typed stacks for
+enclosing blocks and control statements, ordinary statement tails,
+expression operators and protected statements. Each suspended production
+stores the point to resume. A completed for initializer resumes the test,
+an update resumes the closing parenthesis and a module initializer ends
+the read. Other statement tails return to their enclosing block, optional
+else or control completion. Finish the current row's edits before a
+nested push. An arrow block resumes the same expression stack. Pop the
+outermost block without scanning past its closing brace.
+
 ## Binding and checking
 
 The optional parameter is visible only in its own handler block. That
