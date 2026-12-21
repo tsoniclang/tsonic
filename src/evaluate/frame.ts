@@ -1,7 +1,7 @@
 import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
-import type { CallStorage } from "./slots.js";
+import type { CallId, Calls } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
@@ -133,7 +133,7 @@ export class Frame {
     readonly staticInput: boolean;
     readonly active: uint32;
     readonly specialization: InstanceId | null;
-    readonly environment: CallStorage | null;
+    readonly environment: CallId | null;
     invocation: Activation | null;
     private referent: Location | null;
     cell: Location | null;
@@ -146,8 +146,8 @@ export class Frame {
     first: Fact | null;
     last: Fact | null;
 
-    constructor(node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
-        active: uint32, environment: CallStorage | null, specialization: InstanceId | null, demand: InputMode,
+    constructor(calls: mut<Calls>, node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
+        active: uint32, environment: CallId | null, specialization: InstanceId | null, demand: InputMode,
         cleanupStart: uint32 | null) {
         this.kind = "Expression";
         this.cleanupStart = cleanupStart;
@@ -167,7 +167,7 @@ export class Frame {
         this.active = active;
         this.environment = environment;
         this.invocation = action.kind === "SourceCall" || action.kind === "ValueCall" || action.kind === "MethodCall" || action.kind === "OperatorCall"
-            || action.kind === "OperatorUpdate" || (action.kind === "Construct" && action.initializer !== null) ? new Activation() : null;
+            || action.kind === "OperatorUpdate" || (action.kind === "Construct" && action.initializer !== null) ? new Activation(calls) : null;
         this.site = site;
         this.node = node;
         this.action = action;
@@ -183,10 +183,10 @@ export class Frame {
             || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
-    inputStorage(): CallStorage | null {
+    inputCall(): CallId | null {
         if (!this.running) return this.action.kind === "ConstantRead" ? null : this.environment;
         if (this.invocation === null) throw new Error("Missing active call storage");
-        return this.invocation.storage;
+        return this.invocation.id;
     }
 
     inputSite(syntax: Syntax, node: NodeId, reports: mut<Reports>): EvaluationSite {
@@ -286,7 +286,7 @@ export class Frame {
         return valueInput;
     }
 
-    take(this: mut<Frame>, value: Fact | null, cell: Location | null, mode: InputMode): void {
+    take(this: mut<Frame>, calls: mut<Calls>, value: Fact | null, cell: Location | null, mode: InputMode): void {
         if (mode.installation()) {
             if (cell === null || this.action.kind !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;
@@ -314,15 +314,15 @@ export class Frame {
             else if (this.action.kind === "MethodCall" && this.next === 1) {
                 if (value !== null && value !== true && value !== false && value !== "Absence" && value.kind === "Interface") {
                     this.witness = value.witness;
-                    this.invocation.storage.installReceiver(value.payload);
+                    calls.edit(this.invocation.id).installReceiver(value.payload);
                 } else {
                     const receiver = aggregate(value);
                     if (receiver === null) throw new Error("Missing instance receiver");
-                    this.invocation.storage.installReceiver(mode.argument() && cell !== null ? cell : receiver);
+                    calls.edit(this.invocation.id).installReceiver(mode.argument() && cell !== null ? cell : receiver);
                 }
             } else {
                 if (value === null || (mode.exclusive() && cell === null)) throw new Error("Missing selected argument");
-                this.invocation.storage.argument(mode.argument() && cell !== null ? cell : value);
+                calls.edit(this.invocation.id).argument(mode.argument() && cell !== null ? cell : value);
             }
             return;
         }
@@ -340,7 +340,7 @@ export class Frame {
         return true;
     }
 
-    update(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
+    update(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
         if (this.environment === null) throw new Error("Missing update activation");
         const action = this.action;
         if (this.cell !== null) {
@@ -351,26 +351,26 @@ export class Frame {
             return null;
         }
         if (action.kind === "ReplaceLocal" || action.kind === "InitializeLocal" || action.kind === "ConditionalLocalWrite") {
-            this.environment.assign(action.local, value);
+            calls.edit(this.environment).assign(action.local, value);
             return null;
         }
         if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter" || action.kind === "ConditionalParameterWrite") {
-            this.environment.replace(action.parameter, value);
+            calls.edit(this.environment).replace(action.parameter, value);
             return null;
         }
         const place = decision(builder, syntax.ungroup(syntax.child(this.node, 0)));
-        if (place.kind === "ParameterPlace") this.environment.replace(place.parameter, value);
-        else if (place.kind === "LocalPlace") this.environment.assign(place.local, value);
+        if (place.kind === "ParameterPlace") calls.edit(this.environment).replace(place.parameter, value);
+        else if (place.kind === "LocalPlace") calls.edit(this.environment).assign(place.local, value);
         else throw new Error("Missing update destination");
         return null;
     }
 
-    prior(syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
+    prior(calls: Calls, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
         if (this.cell !== null) return this.cell.read();
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.action.kind === "OperatorUpdate"
             ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : this.action;
-        return this.environment.prior(action);
+        return calls.at(this.environment).prior(action);
     }
 
     replacement(): boolean {
@@ -394,7 +394,7 @@ export class Frame {
             || (action.kind === "ConstantRead" && action.owned) || (action.kind === "Comptime" && this.demand.owning());
     }
 
-    complete(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
+    complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
         reports: mut<Reports>): Fact | NumericFault | "Bounds" | null {
         const action = this.action;
         if (!this.enabled) return null;
@@ -409,7 +409,7 @@ export class Frame {
         if (this.demand.location() && this.environment !== null && (action.kind === "ParameterRead"
             || action.kind === "LocalRead" || action.kind === "Receiver")) {
             if (!reports.admitEvaluationBytes(this.site, scalarBytes)) return null;
-            this.cell = this.environment.address(action);
+            this.cell = calls.at(this.environment).address(action);
         }
         if (action.kind === "Closure" || action.kind === "FunctionValue") return this.callable;
         if (action.kind === "MoveClosure") return right;
@@ -420,10 +420,10 @@ export class Frame {
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
             return new LanguageError(action.type, "Throw", right.value);
         }
-        if (action.kind === "Construct") return this.invocation === null ? left : this.invocation.storage.receiver();
+        if (action.kind === "Construct") return this.invocation === null ? left : calls.at(this.invocation.id).receiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
-            return this.environment.receiver();
+            return calls.at(this.environment).receiver();
         }
         if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
             || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
@@ -471,7 +471,7 @@ export class Frame {
         if (action.kind === "ExplicitMove") {
             if (this.environment === null) throw new Error("Missing move activation");
             const owner = this.cell === null
-                ? this.environment.consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))))
+                ? calls.edit(this.environment).consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))))
                 : this.cell.take();
             if (owner === null) throw new Error("Missing moved owner");
             this.cell = null;
@@ -480,12 +480,12 @@ export class Frame {
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (this.environment === null) throw new Error("Missing binding activation");
             if (action.access !== "Value" && this.cell === null) throw new Error("Missing local origin");
-            this.environment.bind(action.local, action.access === "Value" ? right : this.cell);
+            calls.edit(this.environment).bind(action.local, action.access === "Value" ? right : this.cell);
             return null;
         }
         if (action.kind === "ParameterPlace" || action.kind === "ParameterCopy" || action.kind === "ParameterRead") {
             if (this.environment === null) throw new Error("Missing parameter activation");
-            return this.environment.parameter(action.parameter);
+            return calls.at(this.environment).parameter(action.parameter);
         }
         if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right ?? "Dynamic";
         if (action.kind === "Numeric") return result(types, action, action.bits);
@@ -503,7 +503,7 @@ export class Frame {
         if (action.kind === "String") return new ConstantText(syntax.stringValue(this.node));
         if (action.kind === "Absence") return "Absence";
         if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") {
-            return this.environment === null ? right : this.environment.local(action.local);
+            return this.environment === null ? right : calls.at(this.environment).local(action.local);
         }
         if (action.kind === "Group" || action.kind === "LiteralSign" || action.kind === "ExplicitCopy"
             || action.kind === "CheckOverflow" || action.kind === "Conditional" || action.kind === "Coalesce"
@@ -529,7 +529,7 @@ export class Frame {
             const value = result(types, action, calculate(action.operator, action.domain, action.policy, number(left), second, codec));
             if (action.kind !== "Compound" || value === "Overflow" || value === "ZeroDivisor"
                 || value === "ShiftRange" || value === "ConversionRange") return value;
-            return this.update(syntax, builder, value);
+            return this.update(calls, syntax, builder, value);
         }
         throw new Error("Nonconstant operation");
     }

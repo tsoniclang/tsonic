@@ -11,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { aggregate, Callable, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
     storedLocation, takeStored } from "../types/value.js";
-import type { CallStorage } from "./slots.js";
+import type { Calls, CallStorage } from "./slots.js";
 import { decision, type Frame } from "./frame.js";
 
 class Creation {
@@ -152,7 +152,7 @@ export class Functions {
     }
 
     private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
-        frame: Frame, reports: mut<Reports>): Callable | null {
+        calls: Calls, frame: Frame, reports: mut<Reports>): Callable | null {
         const action = frame.action;
         const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
         if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
@@ -163,7 +163,7 @@ export class Functions {
         if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
         if (this.captures === null) this.captures = new CaptureStore();
         const key = this.captures.create(frame.node, action.captures.count());
-        const owner = frame.environment;
+        const owner = frame.environment === null ? null : calls.at(frame.environment);
         for (let slot: uint32 = 0; owner !== null && slot < action.captures.count(); slot += 1) {
             if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return null;
             const capture = action.captures.at(slot);
@@ -175,9 +175,9 @@ export class Functions {
     }
 
     prepare(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
-        frame: mut<Frame>, reports: mut<Reports>): boolean {
+        calls: Calls, frame: mut<Frame>, reports: mut<Reports>): boolean {
         if (frame.callable === null) {
-            frame.callable = this.create(syntax, builder, types, frame, reports);
+            frame.callable = this.create(syntax, builder, types, calls, frame, reports);
             if (frame.callable === null) return false;
         }
         const key = frame.callable.environment;

@@ -9,11 +9,18 @@ import { popRow, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
+import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
 import { type Frame, frameBytes, type Temporary } from "./frame.js";
 import type { Functions } from "./functions.js";
 
 export type Step = Frame | Release;
+
+export function popStep(stack: mut<List<Step>>, calls: mut<Calls>): Step {
+    const step = popRow(stack);
+    if (step.invocation !== null) calls.leave(step.invocation.id);
+    return step;
+}
 
 export function liveDepth(frame: Step): uint32 {
     const call = frame.invocation;
@@ -69,7 +76,7 @@ export class Release {
         this.order = order;
     }
 
-    next(this: mut<Release>, syntax: Syntax, builder: BodyBuilder, headers: Headers,
+    next(this: mut<Release>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, headers: Headers,
         reports: mut<Reports>): NodeId | "Cycle" | "Failed" | null {
         const value = this.owner;
         if (this.called || value.kind !== "Nominal" || !value.complete()) return null;
@@ -100,13 +107,14 @@ export class Release {
                 }
             }
             if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return null;
-            this.invocation = new Activation();
-            this.invocation.storage.specialization = instance;
-            this.invocation.storage.installReceiver(value);
+            this.invocation = new Activation(calls);
+            calls.edit(this.invocation.id).specialization = instance;
+            calls.edit(this.invocation.id).installReceiver(value);
         }
-        const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
+        const child = this.invocation.next(calls, syntax, builder, body.body(), this.site, this.active + 1, reports);
         if (child === null && this.invocation.release === null && !this.invocation.failed()) {
             this.called = true;
+            calls.leave(this.invocation.id);
             this.invocation = null;
         }
         return child;

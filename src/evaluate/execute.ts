@@ -9,7 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { type LanguageError, type Location, readStored, releaseStored, type RuntimeValue, type Stored,
     storedLocation } from "../types/value.js";
 import type { Jump } from "../check/operations.js";
-import { CallStorage } from "./slots.js";
+import type { CallId, Calls, CallStorage } from "./slots.js";
 
 type Exit = "Return" | LanguageError | Jump | null;
 
@@ -93,7 +93,7 @@ const testInput = new Awaiting(1);
 const returnInput = new Awaiting(2);
 
 export class Activation {
-    storage: CallStorage;
+    readonly id: CallId;
     private control: List<Cursor>;
     private awaiting: Awaiting;
     private taken: boolean;
@@ -110,8 +110,8 @@ export class Activation {
     private result: Stored;
     loan: boolean;
 
-    constructor() {
-        this.storage = new CallStorage();
+    constructor(calls: mut<Calls>) {
+        this.id = calls.enter();
         this.control = createList<Cursor>();
         this.awaiting = statementInput;
         this.taken = false;
@@ -129,13 +129,13 @@ export class Activation {
         this.loan = false;
     }
 
-    enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: CaptureId | null,
+    enterArrow(this: mut<Activation>, calls: mut<Calls>, syntax: Syntax, arrow: NodeId, captures: CaptureId | null,
         site: EvaluationSite, reports: mut<Reports>): boolean {
-        this.storage.captures = captures;
+        calls.edit(this.id).captures = captures;
         this.arrow = arrow;
         const count = syntax.parameterCount(arrow);
         this.releasedInput = count;
-        return this.storage.bindArrow(syntax, arrow, count, site, reports);
+        return calls.edit(this.id).bindArrow(syntax, arrow, count, site, reports);
     }
 
     depth(): uint32 { return rowCount(this.control); }
@@ -185,7 +185,7 @@ export class Activation {
         return true;
     }
 
-    private region(this: mut<Activation>, syntax: Syntax, origin: EvaluationSite, depth: uint32, reports: mut<Reports>): boolean {
+    private region(this: mut<Activation>, storage: mut<CallStorage>, syntax: Syntax, origin: EvaluationSite, depth: uint32, reports: mut<Reports>): boolean {
         let cursor = editLast(this.control);
         const site = cursor.site;
         if (cursor.start()) {
@@ -201,7 +201,7 @@ export class Activation {
                     const error = this.exit;
                     this.exit = null;
                     cursor.handle();
-                    if (parameter !== null) this.storage.bind(parameter, error);
+                    if (parameter !== null) storage.bind(parameter, error);
                     return this.enter(syntax, handler, origin, depth, reports);
                 }
             }
@@ -230,22 +230,22 @@ export class Activation {
         return true;
     }
 
-    private withdraw(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, source: NodeId): void {
-        this.release = this.storage.withdraw(syntax, builder, source);
+    private withdraw(this: mut<Activation>, storage: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, source: NodeId): void {
+        this.release = storage.withdraw(syntax, builder, source);
         this.source = source;
     }
 
-    private leave(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, reports: mut<Reports>): boolean {
+    private leave(this: mut<Activation>, storage: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, reports: mut<Reports>): boolean {
         const site = rowAt(this.control, rowCount(this.control) - 1).site;
         const kind = syntax.kind(site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
             while (true) {
                 let cursor = editLast(this.control);
-                const source = builder.cleanupSource(site, this.storage.specialization, cursor.released);
+                const source = builder.cleanupSource(site, storage.specialization, cursor.released);
                 if (source === null) break;
                 if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
                 cursor.released += 1;
-                this.withdraw(syntax, builder, source);
+                this.withdraw(storage, syntax, builder, source);
                 if (this.release !== null) return false;
             }
         }
@@ -253,11 +253,12 @@ export class Activation {
         return true;
     }
 
-    next(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: EvaluationSite, depth: uint32,
+    next(this: mut<Activation>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: EvaluationSite, depth: uint32,
         reports: mut<Reports>): NodeId | null {
+        let storage = calls.edit(this.id);
         if (!this.started) {
             this.started = true;
-            this.obligations = builder.hasReleases(body, this.storage.specialization);
+            this.obligations = builder.hasReleases(body, storage.specialization);
             if (syntax.kind(body) !== "Block") {
                 this.awaiting = returnInput;
                 return body;
@@ -271,9 +272,9 @@ export class Activation {
                 if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
-                const release = builder.releaseAt(parameter, this.storage.specialization);
+                const release = builder.releaseAt(parameter, storage.specialization);
                 if (release === null || release.role !== "Binding") continue;
-                this.withdraw(syntax, builder, parameter);
+                this.withdraw(storage, syntax, builder, parameter);
                 if (this.release !== null) return null;
             }
         }
@@ -281,7 +282,7 @@ export class Activation {
             const site = rowAt(this.control, rowCount(this.control) - 1).site;
             const kind = syntax.kind(site);
             if (kind === "Try") {
-                if (!this.region(syntax, origin, depth, reports) || this.release !== null) return null;
+                if (!this.region(storage, syntax, origin, depth, reports) || this.release !== null) return null;
                 continue;
             }
             if (this.exit !== null) {
@@ -289,7 +290,7 @@ export class Activation {
                     if (!this.protected()) return null;
                 } else {
                     if (site.index() === this.exit.target.index()) {
-                        if (this.exit.kind === "Break" && !this.leave(syntax, builder, reports)) return null;
+                        if (this.exit.kind === "Break" && !this.leave(storage, syntax, builder, reports)) return null;
                         this.exit = null;
                         this.jump = null;
                         continue;
@@ -297,14 +298,14 @@ export class Activation {
                     if (this.jump === null) throw new Error("Missing checked jump");
                 }
                 if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
-                if (!this.leave(syntax, builder, reports)) return null;
+                if (!this.leave(storage, syntax, builder, reports)) return null;
                 continue;
             }
             let cursor = editLast(this.control);
             if (kind === "Block") {
                 const child = cursor.child(syntax);
                 if (child === null) {
-                    if (!this.leave(syntax, builder, reports)) return null;
+                    if (!this.leave(storage, syntax, builder, reports)) return null;
                 } else if (!this.enter(syntax, child, origin, depth, reports)) return null;
                 continue;
             }
@@ -333,7 +334,7 @@ export class Activation {
                 }
                 if (cursor.body(this.taken)) {
                     if (!this.taken) {
-                        if (!this.leave(syntax, builder, reports)) return null;
+                        if (!this.leave(storage, syntax, builder, reports)) return null;
                     } else if (!this.enter(syntax, syntax.loopBody(site), origin, depth, reports)) return null;
                     continue;
                 }

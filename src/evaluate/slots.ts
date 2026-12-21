@@ -3,12 +3,47 @@ import type { Action } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { aggregate, type Aggregate, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
     storedLocation, takeStored } from "../types/value.js";
+
+export class CallId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+    index(): uint32 { return this.position; }
+}
+
+export class Calls {
+    private rows: List<CallStorage> | null;
+
+    constructor() { this.rows = null; }
+
+    enter(this: mut<Calls>): CallId {
+        if (this.rows === null) this.rows = createList<CallStorage>();
+        const id = new CallId(rowCount(this.rows));
+        appendRow(this.rows, new CallStorage());
+        return id;
+    }
+
+    at(id: owned<CallId>): borrow<CallStorage> {
+        if (this.rows === null) throw new Error("Missing activation");
+        return rowAt(this.rows, id.index());
+    }
+
+    edit(this: mut<Calls>, id: owned<CallId>): mut<CallStorage> {
+        if (this.rows === null) throw new Error("Missing activation");
+        return editRow(this.rows, id.index());
+    }
+
+    leave(this: mut<Calls>, id: CallId): void {
+        if (this.rows === null || rowCount(this.rows) !== id.index() + 1) throw new Error("Out of order call exit");
+        popRow(this.rows);
+    }
+}
 
 export class CallStorage implements SlotOwner {
     specialization: InstanceId | null;
