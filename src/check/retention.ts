@@ -11,7 +11,7 @@ import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
-import { canCarry, carriedOrigins, dependencies, Loans, type Support } from "./loans.js";
+import { canCarry, carriedOrigins, dependencies, Loans, readCallable, type Support } from "./loans.js";
 import type { Action } from "./operations.js";
 
 class Edge {
@@ -212,20 +212,17 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));
             if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place)) return false;
-            if (!reports.admitWork("access", incoming.count(), syntax.span(value))) return false;
-            for (let index: uint32 = 0; index < incoming.count(); index += 1) {
-                const root = incoming.at(index).place.root;
-                if (syntax.kind(root) === "Arrow" && loans.exclusive(root)) {
-                    reports.report(Finding.access("ARROW02", syntax.span(value), syntax.span(root)));
-                    return false;
-                }
-            }
         }
+        const kind = syntax.kind(place.root);
+        const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")
+            && headers.types().kind(target.storage) === "Callable";
+        if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
         return loans.acquire(syntax, writes, incoming, syntax.span(value), reports)
             && loans.install(syntax, writes, place, incoming, syntax.span(node), reports);
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Replacement");
-    if (sources === null || !reports.admitWork("access", sources.count(), syntax.span(value))) return false;
+    if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
+        || !reports.admitWork("access", sources.count(), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < sources.count(); index += 1) {
         const source = sources.at(index);
         if (sameBacking(syntax, bindings, headers, place, source, reports)) continue;

@@ -707,6 +707,7 @@ export class SourceCall {
 }
 
 export class ValueCall {
+    invocation: "Read" | "Mut" = "Read";
     resultCopy = false;
     readonly kind: "ValueCall" = "ValueCall";
     readonly type: TypeId;

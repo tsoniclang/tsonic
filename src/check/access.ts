@@ -1,7 +1,7 @@
 import { checkTransfer } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { canCarry, checkResultUse, dependencies, Loans, Support } from "./loans.js";
+import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Loans, Support } from "./loans.js";
 import type { Place } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -256,7 +256,7 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
         pending.append(new Operand(action.target.base, "Read", null, null));
     } else if (action.kind === "ValueCall") {
         if (suspension && types.parameterCount(signature) !== 0) pending.append(new Prepared(syntax.child(node, 0)));
-        pending.append(new Operand(syntax.child(node, 0), "Invoke", null, null));
+        pending.append(new Operand(syntax.child(node, 0), "Invoke", null, node));
     }
 }
 
@@ -303,8 +303,9 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
 }
 
 export function needsAccessCheck(headers: Headers, action: Action): boolean {
-    if (action.kind === "Await" || action.kind === "Yield") return true;
+    if (action.kind === "Await" || action.kind === "Yield" || action.kind === "ValueCall") return true;
     if (action.kind === "ExplicitMove") return action.live;
+    if (action.kind === "ParameterRead" || action.kind === "LocalRead") return headers.types().kind(action.type) === "Callable";
     if (action.kind === "OperatorUpdate" || action.kind === "Compound"
         || (action.kind === "MethodCall" && (action.target.access === "Mut" || action.target.access === "Owned"))) return true;
     const signature = selectedSignature(action);
@@ -380,20 +381,25 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             action = builder.action(node);
             if (action?.kind !== "Closure") throw new Error("Expected moved literal");
         }
+        if (task.access === "Invoke" || (task.access === "Read" && headers.types().kind(action.type) === "Callable")) {
+            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, action, site, reports);
+            if (reports.stopped()) return false;
+            if (task.access === "Invoke") {
+                const call = task.origin === null ? null : builder.action(task.origin);
+                if (call?.kind !== "ValueCall") throw new Error("Missing callable value invocation");
+                call.invocation = exclusive ? "Mut" : "Read";
+                task = new Operand(task.site, call.invocation, null, null);
+            } else if (exclusive) {
+                reports.report(Finding.access("ARROW02", site, syntax.span(action.kind === "LocalRead" ? action.local : node)));
+                return false;
+            }
+        }
         if (action.kind === "Closure") {
             if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node, action,
                 inactive?.lookup(node.index(), 0) ?? null, reports)) return false;
             continue;
         }
         let place = writes.locate(syntax, definition, action);
-        if (task.access === "Invoke") {
-            const exclusive = place !== null && writes.loans?.exclusive(place.root);
-            task = new Operand(task.site, exclusive ? "Mut" : "Read", null, null);
-        } else if (task.access === "Read" && place !== null && writes.loans?.exclusive(place.root)
-            && headers.types().kind(action.type) === "Callable") {
-            reports.report(Finding.access("ARROW02", site, syntax.span(place.root)));
-            return false;
-        }
         let suffix = task.suffix;
         if (task.access === "Owned" && !checkResultUse(syntax, headers, node, action, false, reports)) return false;
         if (task.access === "Owned" && (action.kind === "ParameterRead" || action.kind === "LocalRead" || action.kind === "ConstantRead"

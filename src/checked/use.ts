@@ -352,6 +352,12 @@ export class CheckedUse {
         return method.bound === null ? null : this.#data.refs.issue("node", method.bound.index());
     }
 
+    callableAccess(): "Read" | "Mut" {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "ValueCall") throw new Error("Not a callable value invocation");
+        return action.invocation;
+    }
+
     receiverAccess(): ReceiverAccess | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {

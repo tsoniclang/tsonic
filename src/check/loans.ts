@@ -125,6 +125,28 @@ class Child {
     }
 }
 
+export function exclusiveInvocation(syntax: Syntax, headers: Headers, writes: Initialization, owner: NodeId,
+    action: Action, site: Span, reports: mut<Reports>): boolean {
+    if (action.kind === "Closure") return action.captures?.writes === true;
+    if (action.kind === "ParameterRead") return headers.parameterAccess(syntax.parameter(owner, action.parameter)) === "MutArgument";
+    return action.kind === "LocalRead" && (action.access === "Mut" || writes.writingCallback(syntax, action.local, site, reports));
+}
+
+function writer(syntax: Syntax, source: Support): boolean {
+    return source.exclusive && syntax.kind(source.place.root) === "Arrow";
+}
+
+export function readCallable(syntax: Syntax, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
+    if (!reports.admitWork("access", sources.count(), site)) return false;
+    for (let index: uint32 = 0; index < sources.count(); index += 1) {
+        const source = sources.at(index);
+        if (!writer(syntax, source)) continue;
+        reports.report(Finding.access("ARROW02", site, syntax.span(source.place.root)));
+        return false;
+    }
+    return true;
+}
+
 class Demand {
     readonly loan: Loan;
     readonly part: Place | null;
@@ -158,6 +180,17 @@ export class Loans {
     }
 
     exclusive(local: NodeId): boolean { return this.lookup(local)?.binding?.mode === "Mut"; }
+
+    writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const loan = this.lookup(root)?.binding;
+        if (loan == null) return false;
+        if (loan.mode === "Mut") return true;
+        if (!reports.admitWork("access", loan.sources.count(), site)) return false;
+        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
+            if (writes.holds(root, index) && writer(syntax, loan.sources.at(index))) return true;
+        }
+        return false;
+    }
 
     carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
 
@@ -494,6 +527,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
         }
         const place = writes.locate(syntax, definition, action);
+        if (!carrying && demand.mode === "Read" && place !== null && types.kind(action.type) === "Callable") {
+            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, action, site, reports);
+            if (reports.stopped()) return null;
+            if (exclusive) {
+                reports.report(Finding.access("ARROW02", site, syntax.span(place.root)));
+                return null;
+            }
+        }
         if (demand.mode === "Mut") {
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
             if (demand.required !== null && demand.required.index() !== (place?.storage ?? action.type).index()) {
@@ -551,7 +592,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, "Read", action.type, reports, "Environment");
-    if (sources === null) return null;
+    if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     const roots = new List<NodeId>();
     if (sources.count() === 0) return roots;
     const seen = new PairIndex();
@@ -610,18 +651,9 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (environment && sources.count() === 0) return true;
     const loans = writes.loans ??= new Loans();
     if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports)) return false;
-    let mode: Permission = access === "Mut" ? "Mut" : "Read";
-    if (environment) {
-        for (let index: uint32 = 0; index < sources.count(); index += 1) {
-            const source = sources.at(index);
-            if (!loans.exclusive(source.place.root) || syntax.kind(source.place.root) !== "Arrow") continue;
-            if (contract !== null || syntax.kind(node) === "Const") {
-                reports.report(Finding.access("ARROW02", syntax.span(operand), syntax.span(source.place.root)));
-                return false;
-            }
-            mode = "Mut";
-        }
-    }
+    const mode: Permission = access === "Mut" ? "Mut" : "Read";
+    const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
+    if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);

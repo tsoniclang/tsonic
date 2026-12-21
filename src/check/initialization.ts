@@ -177,7 +177,10 @@ export class Initialization {
     private fields: uint32 = 0;
     private end: uint32 = 0;
 
-    constructor(owner: DeclarationId | null, syntax: Syntax) {
+    private readonly creator: Initialization | null;
+
+    constructor(owner: DeclarationId | null, syntax: Syntax, creator: Initialization | null = null) {
+        this.creator = creator;
         this.owner = owner;
         if (owner === null) return;
         this.end = owner.index() + 1;
@@ -291,6 +294,16 @@ export class Initialization {
     readableInput(site: NodeId): boolean {
         const slot = this.indices.lookup(site.index(), 3);
         return slot === null || this.cells.at(slot).state === "Ready";
+    }
+
+    writingCallback(syntax: Syntax, root: NodeId, site: Span, reports: mut<Reports>): boolean {
+        // A nested literal sees the environments in force at formation.
+        // Its own local replacements have a separate journal.
+        for (let scope: Initialization | null = this; scope !== null; scope = scope.creator) {
+            if (!reports.admitWork("access", 1, site)) return false;
+            if (scope.loans?.carries(root)) return scope.loans.writing(syntax, scope, root, site, reports);
+        }
+        return false;
     }
 
     readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field) === "Ready"; }

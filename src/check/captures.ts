@@ -52,6 +52,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             continue;
         }
         if (action.kind === "MethodCall" && action.target.access === "Mut") mark(uses, syntax, action.target.base, false);
+        if (action.kind === "ValueCall" && action.invocation === "Mut") mark(uses, syntax, syntax.child(site, 0), false);
         if (action.kind === "BindLocal" && action.access === "Mut") {
             mark(uses, syntax, syntax.child(site, syntax.childCount(site) - 1), false);
         }

@@ -45,11 +45,11 @@ class Invocation {
     readonly scan: BlockScan | null;
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
-        owner: DeclarationId, root: NodeId, site: NodeId | null) {
+        owner: DeclarationId, root: NodeId, site: NodeId | null, creator: Initialization | null) {
         this.root = root;
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
-        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax);
+        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, creator);
         if (site === null) this.locals = new LocalFlow(flow);
         else {
             const closure = builder.action(site);
@@ -63,7 +63,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     owner: DeclarationId, root: NodeId, site: NodeId | null, scopes: mut<CheckedScopes> | null,
     requests: mut<List<NodeId>> | null, reports: mut<Reports>): boolean {
     const creators = new List<Invocation>();
-    let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site);
+    let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site, null);
     const definition = bindings.definition(owner);
     if (site === null && syntax.functionModifier(definition) !== null) {
         const count = syntax.parameterCount(definition);
@@ -92,7 +92,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         const next = frame.cursor.suspended;
         if (next !== null) {
             creators.append(frame);
-            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next);
+            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next, frame.locals.writes);
             continue;
         }
         if (creators.count() === 0) return valid;
