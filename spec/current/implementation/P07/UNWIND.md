@@ -305,6 +305,12 @@ borrowing fact. Keep actual argument and capture origins in their own
 checks. A request for hook dependencies still examines every potential
 owner, including an element at an unresolved extent.
 
+Keep discovered hook dependencies in one ordered sequence at the
+release owner. Cache a completed range and the opaque-payload decision
+per checked storage type. Discard the unfinished suffix on failure.
+Both specialization and transfer analysis consume the same range.
+Read a hook and receiver by value before requesting a specialization.
+
 ## Closed cleanup observations
 
 At a nominal type, `dropHook()` identifies the hook declaration,

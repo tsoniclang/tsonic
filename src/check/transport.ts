@@ -275,10 +275,10 @@ class Affinity {
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
-        if (effects === null || !reports.admitWork("flow", rowCount(effects.hooks), syntax.span(source))) return false;
+        if (effects === null || !reports.admitWork("flow", effects.count, syntax.span(source))) return false;
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
-        for (let index: uint32 = 0; index < rowCount(effects.hooks); index += 1) {
-            const hook = rowAt(effects.hooks, index);
+        for (let index: uint32 = 0; index < effects.count; index += 1) {
+            const hook = builder.releases.hook(effects, index);
             const key = types.sequence(null, hook.receiver);
             const target = key === null ? null : builder.instances.find(hook.hook, key);
             this.call(bindings.definition(hook.hook), target === null ? null : target.id);

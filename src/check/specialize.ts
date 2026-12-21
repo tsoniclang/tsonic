@@ -1,4 +1,4 @@
-import { appendRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, rowCount } from "../platform/list.js";
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
@@ -141,9 +141,9 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder
     actual: TypeId, node: NodeId, caller: InstanceId | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
     const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, node, reports);
-    if (effects === null || !reports.admitWork("specialization", rowCount(effects.hooks), site)) return false;
-    for (let hook: uint32 = 0; hook < rowCount(effects.hooks); hook += 1) {
-        const drop = rowAt(effects.hooks, hook);
+    if (effects === null || !reports.admitWork("specialization", effects.count, site)) return false;
+    for (let hook: uint32 = 0; hook < effects.count; hook += 1) {
+        const drop = builder.releases.hook(effects, hook);
         if (!syntax.isTemplate(drop.hook.index())) continue;
         const signature = headers.callableType(drop.hook);
         if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;

@@ -38,7 +38,7 @@ export class ReleaseSlot implements ImplicitlyCopyable {
     }
 }
 
-export class DropSite {
+export class DropSite implements ImplicitlyCopyable {
     readonly receiver: TypeId;
     readonly hook: DeclarationId;
 
@@ -48,13 +48,47 @@ export class DropSite {
     }
 }
 
-class ReleaseEffects {
-    hooks: List<DropSite>;
+class ReleaseEffects implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly opaquePayload: boolean;
+
+    constructor(first: uint32, count: uint32, opaquePayload: boolean) {
+        this.first = first;
+        this.count = count;
+        this.opaquePayload = opaquePayload;
+    }
+}
+
+class HookTable {
+    private hooks: List<DropSite>;
+    private first: uint32;
     opaquePayload: boolean;
 
     constructor() {
         this.hooks = createList<DropSite>();
+        this.first = 0;
         this.opaquePayload = false;
+    }
+
+    add(this: mut<HookTable>, site: DropSite): void { appendRow(this.hooks, site); }
+
+    discard(this: mut<HookTable>): void {
+        while (rowCount(this.hooks) > this.first) popRow(this.hooks);
+        this.opaquePayload = false;
+    }
+
+    finish(this: mut<HookTable>): ReleaseEffects {
+        const end = rowCount(this.hooks);
+        const effects = new ReleaseEffects(this.first, end - this.first, this.opaquePayload);
+        this.first = end;
+        this.opaquePayload = false;
+        return effects;
+    }
+
+    at(effects: ReleaseEffects, position: uint32): DropSite {
+        if (position >= effects.count) throw new Error("Invalid hook position");
+        return rowAt(this.hooks, effects.first + position);
     }
 }
 
@@ -89,7 +123,7 @@ class StorageWork {
 }
 
 function classify(syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>, root: TypeId,
-    origin: NodeId, effects: mut<ReleaseEffects> | null, reports: mut<Reports>): StorageProfile | null {
+    origin: NodeId, effects: mut<HookTable> | null, reports: mut<Reports>): StorageProfile | null {
     const types = headers.types();
     const site = syntax.span(origin);
     const seen = new PairIndex();
@@ -133,7 +167,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, substitu
             if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
             if (hook !== null) {
                 if (!detached) usesLoans = true;
-                if (effects !== null) appendRow(effects.hooks, new DropSite(type, hook));
+                if (effects !== null) effects.add(new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) {
                 if (!contingent) mandatory = true;
@@ -186,12 +220,14 @@ export class Releases {
     private readonly positions: PairIndex;
     private profiles: List<StorageProfile>;
     private readonly scalar: StorageProfile;
+    private hooks: HookTable | null;
     private effectsByType: List<ReleaseEffects>;
 
     constructor() {
         this.positions = new PairIndex();
         this.profiles = createList<StorageProfile>();
         this.scalar = new StorageProfile("Trivial", false, false, false, false);
+        this.hooks = null;
         this.effectsByType = createList<ReleaseEffects>();
     }
 
@@ -199,11 +235,20 @@ export class Releases {
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
         if (existing !== null) return rowAt(this.effectsByType, existing);
-        const effects = new ReleaseEffects();
-        if (classify(syntax, bindings, headers, substitutions, type, site, effects, reports) === null) return null;
+        if (this.hooks === null) this.hooks = new HookTable();
+        if (classify(syntax, bindings, headers, substitutions, type, site, this.hooks, reports) === null) {
+            this.hooks.discard();
+            return null;
+        }
+        const effects = this.hooks.finish();
         this.positions.insert(type.index(), 1, rowCount(this.effectsByType));
         appendRow(this.effectsByType, effects);
         return effects;
+    }
+
+    hook(effects: ReleaseEffects, position: uint32): DropSite {
+        if (this.hooks === null) throw new Error("Missing release hooks");
+        return this.hooks.at(effects, position);
     }
 
     initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
