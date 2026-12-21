@@ -263,6 +263,14 @@ callee leaves earlier writes through caller locations visible. A later
 argument failure must not enter the callee. A throw from a handler does not
 route back to itself.
 
+Pass an arithmetic or bounds fault to unwind as a category. Materialize
+an Error only if a continuation must receive it. Transfer a thrown Error
+with its original trail intact. Once an invocation has finished its own
+cleanup and surrendered the error, its handler search is over. Its
+caller's outstanding operands and construction cleanup still participate.
+Take the pending result from the completed finalizer cursor before
+reusing the stack.
+
 Keep the exact pending exit while running finally: normal continuation,
 return with its already-evaluated owner or location, jump to a selected loop,
 or error. A normal finally restores that exit and an abrupt finally replaces

@@ -98,7 +98,7 @@ export class Release {
             this.invocation.installReceiver(value);
         }
         const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
-        if (child === null && this.invocation.release === null && this.invocation.failure() === null) this.called = true;
+        if (child === null && this.invocation.release === null && !this.invocation.failed()) this.called = true;
         return child;
     }
 

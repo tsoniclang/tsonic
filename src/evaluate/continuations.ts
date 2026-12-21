@@ -2,7 +2,8 @@ import type { Action } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { Span } from "../model/span.js";
 import { type EvaluationFault, Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { NumericFault } from "../model/operators.js";
+import type { mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -48,9 +49,20 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Li
 }
 
 export function propagate(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
-    problem: LanguageError | EvaluationFault, reports: mut<Reports>): boolean {
+    problem: owned<LanguageError>, reports: mut<Reports>): boolean {
+    const reason = problem.reason;
+    return unwind(syntax, types, request, site, stack, reason, problem, reports);
+}
+
+export function propagateFault(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
+    reason: NumericFault | "Bounds", reports: mut<Reports>): boolean {
+    return unwind(syntax, types, request, site, stack, reason, null, reports);
+}
+
+function unwind(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
+    reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
     const primary = syntax.span(request);
-    const previous = typeof problem === "string" ? null : problem.origin;
+    const previous = problem === null ? null : problem.origin;
     const trace = previous ?? origin(syntax, primary, site, stack, reports);
     if (trace === null) return false;
     while (rowCount(stack) !== 0) {
@@ -58,20 +70,19 @@ export function propagate(syntax: Syntax, types: Types, request: NodeId, site: N
         const call = frame.invocation;
         if (frame.kind === "Expression" && (frame.action.kind === "Comptime" || frame.action.kind === "ConstantRead")) break;
         const running = call !== null && (frame.kind === "Release" || frame.running);
-        const handle = running && call.failure() === null && call.protected();
+        const handle = running && !call.failed() && call.protected();
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.temporaries !== null
             || (frame.action.kind === "Construct" && frame.running && frame.first !== null)))) {
             if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
-            const error = typeof problem === "string" ? new LanguageError(types.errorType(), problem, null) : problem;
-            error.origin = trace;
+            let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
+            if (previous === null) error.origin = trace;
             if (handle) call.raise(error);
             else if (frame.kind === "Expression") frame.pending = error;
             return true;
         }
         popRow(stack);
     }
-    const reason = typeof problem === "string" ? problem : problem.reason;
     reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
     return false;
 }

@@ -16,7 +16,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { aggregate, type ConstantValue, InterfaceValue, isConstant, Location } from "../types/value.js";
 import { createArray } from "./collections.js";
-import { captured, executionTrail, failure, propagate } from "./continuations.js";
+import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { Functions } from "./functions.js";
 import { at, decision, Delivery, eligible, type Fact, Frame, frameBytes, scalarBytes, scratchBytes } from "./frame.js";
 import { drain, leave, release, type Step } from "./release.js";
@@ -157,7 +157,7 @@ export class ScalarFacts {
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
                     appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.instance));
                 } else {
-                    const error = call === null ? null : call.failure();
+                    const error = call === null ? null : call.takeFailure();
                     if (error !== null) {
                         if (!propagate(syntax, types, demand.source, frame.node, stack, error, reports)) return null;
                     } else if (!frame.descend(syntax, stack, this.functions, reports)) return null;
@@ -183,9 +183,11 @@ export class ScalarFacts {
                         if (reports.stopped()) return null;
                         continue;
                     }
-                    const cause = frame.node;
-                    popRow(stack);
-                    if (!propagate(syntax, types, request, cause, stack, pending, reports)) return null;
+                    const completed = popRow(stack);
+                    if (completed.kind !== "Expression" || completed.pending === null || completed.pending.kind !== "Error") {
+                        throw new Error("Missing pending failure");
+                    }
+                    if (!propagate(syntax, types, request, completed.node, stack, completed.pending, reports)) return null;
                     continue;
                 }
                 frame.pending = null;
@@ -320,7 +322,7 @@ export class ScalarFacts {
                         if (!leave(syntax, this.functions, stack, frame, reports)) return null;
                         continue;
                     }
-                    const escaped = frame.invocation.failure();
+                    const escaped = frame.invocation.takeFailure();
                     if (escaped !== null) {
                         if (!propagate(syntax, types, request, frame.node, stack, escaped, reports)) return null;
                         continue;
@@ -415,7 +417,7 @@ export class ScalarFacts {
                         reports.resumeEvaluation(frame.active);
                         if (fact === null || (fact !== "Dynamic" && fact !== "Fault")) return null;
                     }
-                    if (!propagate(syntax, types, request, frame.node, stack, value, reports)) return null;
+                    if (!propagateFault(syntax, types, request, frame.node, stack, value, reports)) return null;
                     continue;
                 }
                 value = "Fault";
