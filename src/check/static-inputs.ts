@@ -1,3 +1,4 @@
+import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -56,15 +57,24 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     if (input.kind === "Parameter") return null;
     const types = headers.types();
     if (input.kind === "Constant") return moduleInput(syntax, headers, builder, input.owner, site, domain, reports);
-    const local = input.declaration;
-    if (syntax.kind(local) !== "Const" || builder.action(local)?.type.index() !== domain.index()) return null;
-    const root = syntax.child(local, syntax.childCount(local) - 1);
-    const action = builder.action(syntax.ungroup(root));
-    if (action?.kind === "StaticRead") return action.variable;
-    const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
-    if (fact === null) return "Unavailable";
-    if (fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
-    return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
+    let local = input.declaration;
+    while (true) {
+        if (!reports.admitWork("dependency", 1, syntax.span(site))) return "Unavailable";
+        const binding = builder.action(local);
+        if (binding?.kind !== "BindLocal" || binding.type.index() !== domain.index()
+            || !scalarOwner(syntax, types, binding, null)) return null;
+        const root = syntax.child(local, syntax.childCount(local) - 1);
+        const action = builder.action(syntax.ungroup(root));
+        if (action?.kind === "StaticRead") return action.variable;
+        if (action?.kind === "LocalRead" || action?.kind === "LocalCopy") {
+            local = action.local;
+            continue;
+        }
+        const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
+        if (fact === null) return "Unavailable";
+        if (fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
+        return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
+    }
 }
 
 function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,

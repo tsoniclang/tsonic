@@ -2,7 +2,7 @@ import type { Instance } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Action } from "../check/operations.js";
+import type { Action, LocalAction } from "../check/operations.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
@@ -496,6 +496,12 @@ export class Frame {
     }
 }
 
+export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instance: Instance | null): boolean {
+    if (syntax.kind(action.local) !== "Const" || action.access !== "Value") return false;
+    const kind = types.kind(instance === null ? action.storage : instance.type(types, action.storage));
+    return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
+}
+
 export function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instance: Instance | null): boolean {
     if (action.kind === "ResourceBuild") return required && action.resource.name === "Error";
     if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero" || action.kind === "FinFrom") return required;
@@ -542,11 +548,7 @@ export function eligible(syntax: Syntax, types: Types, action: Action, required:
     }
     switch (action.kind) {
         case "LocalRead":
-        case "LocalCopy": {
-            if (syntax.kind(action.local) !== "Const" || action.access !== "Value") return false;
-            const kind = types.kind(instance === null ? action.storage : instance.type(types, action.storage));
-            return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
-        }
+        case "LocalCopy": return scalarOwner(syntax, types, action, instance);
         case "Comptime":
         case "StaticRead":
         case "ConstantRead":

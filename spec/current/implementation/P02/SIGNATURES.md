@@ -302,8 +302,14 @@ selection. Keep the actual local, parameter or module constant at the
 site. A type slot uses the type binding; a static slot uses the value
 binding. A runtime parameter or mutable local hides an outer constant
 but cannot supply the value. A static parameter forwards its own variable.
-For immutable locals query the initializer with the ordinary static
-knowledge rules, not the mandatory evaluator for arbitrary calls.
+For immutable locals use the scalar evaluator's ownership and domain
+rule at each binding. Follow a direct chain of checked constant reads
+and copies to a symbolic input without evaluating it or replacing its
+binder. Each alias is an independent value once initialized. Only the
+actual supplying local must still be live at the application. A borrowed
+local cannot supply a static value even with a constant initializer.
+For other expressions use ordinary static knowledge, never a mandatory
+request to execute an arbitrary call.
 For module constants demand the defining declaration's typed value.
 Do not issue a type-bound diagnostic for a discarded type alternative.
 
