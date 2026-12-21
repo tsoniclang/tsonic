@@ -128,7 +128,7 @@ export class ScalarFacts {
         return count !== 0 && rowAt(rowAt(this.suspended, count - 1).stack, 0).node.index() === root.index();
     }
 
-    private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, root: NodeId,
+    private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, root: NodeId,
         reports: mut<Reports>, request: NodeId | null, site: EvaluationSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
@@ -157,7 +157,7 @@ export class ScalarFacts {
         return null;
     }
 
-    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, stack: owned<List<Step>>,
+    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, stack: owned<List<Step>>,
         temporaries: owned<List<Temporary> | null>, reports: mut<Reports>, request: NodeId | null, truth: boolean): Fact | null {
         while (rowCount(stack) !== 0) {
             let frame = editLast(stack);
@@ -187,7 +187,7 @@ export class ScalarFacts {
                 } else {
                     const error = call === null ? null : call.takeFailure();
                     if (error !== null) {
-                        if (!propagate(syntax, headers.types(), request, frame.node, stack,
+                        if (!propagate(syntax, headers.editTypes(), request, frame.node, stack,
                             temporaryCount(temporaries), error, reports)) return null;
                     } else {
                         const task = frame.descend(syntax, this.functions, reports);
@@ -223,7 +223,7 @@ export class ScalarFacts {
                     if (completed.kind !== "Expression" || completed.pending === null || completed.pending.kind !== "Error") {
                         throw new Error("Missing pending failure");
                     }
-                    if (!propagate(syntax, headers.types(), request, completed.node, stack,
+                    if (!propagate(syntax, headers.editTypes(), request, completed.node, stack,
                         temporaryCount(temporaries), completed.pending, reports)) return null;
                     continue;
                 }
@@ -368,7 +368,7 @@ export class ScalarFacts {
                     }
                     const escaped = frame.invocation.takeFailure();
                     if (escaped !== null) {
-                        if (!propagate(syntax, headers.types(), request, frame.node, stack, temporaryCount(temporaries), escaped, reports)) return null;
+                        if (!propagate(syntax, headers.editTypes(), request, frame.node, stack, temporaryCount(temporaries), escaped, reports)) return null;
                         continue;
                     }
                 }
@@ -462,7 +462,7 @@ export class ScalarFacts {
                         reports.resumeEvaluation(active, trail);
                         if (fact === null || fact.value !== null) return null;
                     }
-                    if (!propagateFault(syntax, headers.types(), request, frame.node, stack, temporaryCount(temporaries), value, reports)) return null;
+                    if (!propagateFault(syntax, headers.editTypes(), request, frame.node, stack, temporaryCount(temporaries), value, reports)) return null;
                     continue;
                 }
                 value = "Fault";
@@ -526,7 +526,7 @@ export class ScalarFacts {
         throw new Error("Empty scalar request");
     }
 
-    private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>,
+    private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder, reports: mut<Reports>,
         stack: mut<List<Step>>, temporaries: mut<List<Temporary> | null>, value: Fact | null,
         request: NodeId | null): Fact | "Continue" | null {
         const depth = rowCount(stack);
@@ -555,7 +555,7 @@ export class ScalarFacts {
         if (throwing !== null) {
             if (request === null || value === null || value === "Dynamic" || value === "Fault" || value === true || value === false
                 || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
-            return propagate(syntax, headers.types(), request, throwing, stack, temporaryCount(temporaries), value, reports) ? "Continue" : null;
+            return propagate(syntax, headers.editTypes(), request, throwing, stack, temporaryCount(temporaries), value, reports) ? "Continue" : null;
         }
         if (parent.kind === "Release") {
             if (parent.invocation === null || value === "Fault" || value === "Dynamic") throw new Error("Invalid hook delivery");
@@ -578,7 +578,7 @@ export class ScalarFacts {
         this.index.insert(node.index(), requester, node.index());
     }
 
-    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): boolean {
         const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(syntax.child(node, 0)), 0));
         if (!reports.admitOperation(site)) return false;
@@ -589,7 +589,7 @@ export class ScalarFacts {
         return this.read(syntax, builder, headers, node, reports, node, site, false) !== null;
     }
 
-    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, definition: NodeId,
+    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, definition: NodeId,
         reports: mut<Reports>): ConstantValue | null {
         const node = syntax.constantValue(definition);
         const request = syntax.definitionName(definition);
@@ -606,19 +606,19 @@ export class ScalarFacts {
         return result;
     }
 
-    truth(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+    truth(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): BranchOutcome | null {
         const answer = this.query(syntax, builder, headers, node, reports, true);
         if (answer === null) return null;
         return answer.value === true ? "Then" : answer.value === false ? "Else" : "Either";
     }
 
-    operand(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+    operand(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): Operand | null {
         return this.query(syntax, builder, headers, node, reports, false);
     }
 
-    private query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+    private query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>, truth: boolean): Operand | null {
         const site = new EvaluationSite(syntax.span(node), 0);
         if (!reports.admitOperation(site)) return null;

@@ -1,4 +1,4 @@
-import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
+import { type Origin, type ResultAccess, type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
@@ -83,23 +83,25 @@ function decodeMode(code: uint32): ArgumentAccess {
 }
 
 export class ParameterList {
-    readonly types: TypeList;
+    private inputs: TypeList;
     private modes: Uint32Vector;
 
     constructor() {
-        this.types = new TypeList();
+        this.inputs = new TypeList();
         this.modes = new Uint32Vector(0xffff_ffff);
     }
 
     clear(this: mut<ParameterList>): void {
-        this.types.clear();
+        this.inputs.clear();
         this.modes.clear();
     }
 
     append(this: mut<ParameterList>, type: TypeId, access: ArgumentAccess): void {
-        this.types.append(type);
+        this.inputs.append(type);
         this.modes.append(encodeMode(access));
     }
+
+    types(): borrow<TypeList> { return this.inputs; }
 
     access(position: uint32): ArgumentAccess {
         return decodeMode(this.modes.at(position));
@@ -334,7 +336,7 @@ export class Types {
     private prefixes: PairIndex;
     private signatures: PairIndex;
     private results: PairIndex;
-    readonly bindings: ResultBindings;
+    private bindings: ResultBindings;
     private modePrefixes: PairIndex;
     private callInputs: PairIndex;
     private modes: Uint32Vector;
@@ -400,7 +402,14 @@ export class Types {
     }
 
     resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
-    resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.bindings.at(this.resultBindingId(id)); }
+    resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.binding(this.resultBindingId(id)); }
+
+    binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
+    ownedBinding(): ResultBindingId { return this.bindings.owned; }
+
+    internBinding(this: mut<Types>, access: ResultAccess, origins: owned<List<Origin>>): ResultBindingId {
+        return this.bindings.intern(access, origins);
+    }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
@@ -641,10 +650,11 @@ export class Types {
 
     callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
         this.kind(result);
-        const domain = this.internSequence(parameters.types);
+        const referents = parameters.types();
+        const domain = this.internSequence(referents);
         let prefix: uint32 = 0;
         let mask: uint32 = 0;
-        for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
+        for (let slot: uint32 = 0; slot < referents.count(); slot += 1) {
             const mode = encodeMode(parameters.access(slot));
             if (mode === 0) continue;
             mask |= mode;
@@ -661,10 +671,10 @@ export class Types {
         const known = this.signatures.insert(inputs, output, index);
         if (known !== null) return new TypeId(known);
         const start = this.modes.count();
-        for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
+        for (let slot: uint32 = 0; slot < referents.count(); slot += 1) {
             this.modes.append(encodeMode(parameters.access(slot)));
         }
-        appendRow<TypeRow>(this.rows, new Signature(this.retain(domain, parameters.types), start, mask, result, binding, this.open(result), this.patterned(result)));
+        appendRow<TypeRow>(this.rows, new Signature(this.retain(domain, referents), start, mask, result, binding, this.open(result), this.patterned(result)));
         return new TypeId(index);
     }
 

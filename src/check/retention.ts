@@ -104,7 +104,7 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot:
     return syntax.functionKind(target) === "Generator";
 }
 
-function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+function store(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, argument: NodeId, formal: NodeId | null,
     type: TypeId, reports: mut<Reports>): boolean {
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, argument, reports);
@@ -114,26 +114,25 @@ function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mu
     return sources !== null && builder.retention.connect(formal, sources, argument, syntax, reports);
 }
 
-export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, signature: TypeId,
     reports: mut<Reports>): boolean {
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    const types = headers.types();
     if (action.kind === "MethodCall" && action.target.access === "Owned") {
         const base = action.target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
         if (receiver === null || !store(syntax, bindings, headers, builder, owner, writes, base,
             target, receiver.type, reports)) return false;
     }
-    for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
-        if (types.parameterAccess(signature, slot) !== "OwnedArgument") continue;
+    for (let slot: uint32 = 0; slot < headers.types().parameterCount(signature); slot += 1) {
+        if (headers.types().parameterAccess(signature, slot) !== "OwnedArgument") continue;
         const escape = detached(syntax, headers, target, slot);
         if (!escape && target !== null && syntax.kind(target) === "ExternalFunction") continue;
         const formal = target === null || escape ? null : syntax.parameter(target, slot);
-        if (!store(syntax, bindings, headers, builder, owner, writes, syntax.argument(node, slot), formal,
-            types.parameterType(signature, slot), reports)) return false;
+        const parameter = headers.types().parameterType(signature, slot);
+        if (!store(syntax, bindings, headers, builder, owner, writes, syntax.argument(node, slot), formal, parameter, reports)) return false;
     }
     return true;
 }
@@ -224,7 +223,7 @@ function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings,
     return place.id.index() === target.id.index();
 }
 
-export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
     const site = writeSite(syntax, node, action);
     if (site === null) return true;
@@ -283,7 +282,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     return true;
 }
 
-function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, source: NodeId,
+function closedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, source: NodeId,
     storage: TypeId, instance: Instance, reports: mut<Reports>): boolean {
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
@@ -292,31 +291,31 @@ function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, bui
     return false;
 }
 
-export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     instance: mut<Instance>, node: NodeId, action: Action, signature: TypeId | null, reports: mut<Reports>): boolean {
-    const types = headers.types();
     if (signature === null || action.kind === "OperatorUpdate") {
         const site = writeSite(syntax, node, action);
         if (site === null) return !reports.stopped();
         const target = writeTarget(builder, site);
-        if (!types.open(target.storage)) return !reports.stopped();
+        if (!headers.types().open(target.storage)) return !reports.stopped();
         const lifetime = writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports);
         if (lifetime === null) return false;
         if (!lifetime.persistent()) return !reports.stopped();
         const storage = target.storage;
-        if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;
-        return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);
+        if (!instance.prepare(headers.editTypes(), builder.substitutions, storage, reports, syntax.span(node))) return false;
+        const installed = instance.type(headers.types(), storage);
+        return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), installed, instance, reports);
     }
-    if (!types.open(signature) || !types.hasNonReadInput(signature)) return true;
+    if (!headers.types().open(signature) || !headers.types().hasNonReadInput(signature)) return true;
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    const closed = instance.type(types, signature);
-    for (let slot: uint32 = 0; slot < types.parameterCount(closed); slot += 1) {
-        if (types.parameterAccess(closed, slot) !== "OwnedArgument"
-            || !types.open(types.parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
-        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot),
-            types.parameterType(closed, slot), instance, reports)) return false;
+    const closed = instance.type(headers.types(), signature);
+    for (let slot: uint32 = 0; slot < headers.types().parameterCount(closed); slot += 1) {
+        if (headers.types().parameterAccess(closed, slot) !== "OwnedArgument"
+            || !headers.types().open(headers.types().parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
+        const parameter = headers.types().parameterType(closed, slot);
+        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, instance, reports)) return false;
     }
     return true;
 }

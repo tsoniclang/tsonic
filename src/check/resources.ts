@@ -11,7 +11,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation, ResourceTarget } from "./operations.js";
 
-export function constructResource(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
+export function constructResource(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     resource: Resource, reports: mut<Reports>): ResourceBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
@@ -24,27 +24,26 @@ export function constructResource(syntax: Syntax, headers: Headers, builder: mut
         reports.report(Finding.callArity(syntax.span(node), syntax.span(target), 1, syntax.argumentCount(node)));
         return null;
     }
-    const types = headers.types();
     let inputs = new TypeList();
     let parameters = new ParameterList();
     if (resource.name === "Error") {
-        parameters.append(types.primitive("String"), "OwnedArgument");
+        parameters.append(headers.editTypes().primitive("String"), "OwnedArgument");
     } else {
         const argument = syntax.child(target, 1);
         const payload = headers.typeAt(argument);
         if (payload === null || !headers.requireInput(payload, reports, syntax.span(argument))) return null;
-        if (resource.name === "Atomic" && !atomicDomain(types.kind(payload))) {
+        if (resource.name === "Atomic" && !atomicDomain(headers.types().kind(payload))) {
             reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(name)));
             return null;
         }
         inputs.append(payload);
         parameters.append(payload, "OwnedArgument");
     }
-    const type = types.library(resource.name, inputs);
+    const type = headers.editTypes().library(resource.name, inputs);
     builder.decide(name, new EvaluationAction("ResourceName", type));
     builder.decide(target, new EvaluationAction("ResourceConstructor", type));
-    const binding = types.bindings.owned;
-    return new ResourceBuild(type, resource, types.callable(parameters, type, binding));
+    const binding = headers.types().ownedBinding();
+    return new ResourceBuild(type, resource, headers.editTypes().callable(parameters, type, binding));
 }
 
 function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, builder: mut<BodyBuilder>,
@@ -112,7 +111,7 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
             result = optional;
         }
     }
-    const binding = types.bindings.owned;
+    const binding = types.ownedBinding();
     const signature = types.callable(parameters, result, binding);
     builder.decide(name, new EvaluationAction("OperationName", signature));
     return new ResourceTarget(signature, receiver, operation);

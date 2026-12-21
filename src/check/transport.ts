@@ -26,7 +26,7 @@ function captureSource(capture: Capture): NodeId {
     return capture.depth === 0 ? capture.root : capture.site;
 }
 
-function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuilder,
+function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
     let pending = new NodeList();
@@ -62,7 +62,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
     return true;
 }
 
-export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
@@ -92,7 +92,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     return false;
 }
 
-export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: Initialization, cut: NodeId, source: NodeId, reports: mut<Reports>): boolean {
     const actual = builder.action(builder.delivered(syntax, source));
     if (actual === null) throw new Error("Missing prepared operand");
@@ -102,7 +102,7 @@ export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: Head
     return true;
 }
 
-export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: Initialization, cut: NodeId, handlers: Handlers, reports: mut<Reports>): boolean {
     const site = syntax.span(cut);
     for (let depth = handlers.count(); depth > 0; depth -= 1) {
@@ -130,7 +130,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: H
     return true;
 }
 
-function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
+function carried(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     writes: mut<Initialization>, node: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     let crossed = writes.crossings(source);
     if (crossed === null) return true;
@@ -144,7 +144,7 @@ function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     return true;
 }
 
-export function continuation(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
     if (action.kind === "Await" || action.kind === "Yield") {
         const guard = writes.lastGuard();
@@ -228,28 +228,26 @@ class Affinity {
         }
     }
 
-    cleanup(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    cleanup(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
         const slot = builder.releaseAt(source, instance);
         if (slot === null || slot.kind === "GuardRelease") return true;
-        const types = headers.types();
         if (!this.storage(syntax, bindings, headers, builder, source, slot.storage, instance, reports)) return false;
         while (rowCount(this.owned) !== 0) {
             const capture = popRow(this.owned);
             const selected = builder.action(capture.site);
             if (selected === null) throw new Error("Missing captured place");
             const storage = captureStorage(selected);
-            const actual = instance === null ? storage : builder.instances.request(instance).type(types, storage);
+            const actual = instance === null ? storage : builder.instances.request(instance).type(headers.types(), storage);
             const origin = captureSource(capture);
             if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
         }
         return true;
     }
 
-    private storage(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    private storage(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
-        const types = headers.types();
-        if (types.kind(storage) === "Callable") {
+        if (headers.types().kind(storage) === "Callable") {
             const selected = provider(syntax, builder, source, reports);
             if (selected === null) return false;
             const target = selected.definition;
@@ -270,7 +268,7 @@ class Affinity {
             return true;
         }
         let actual = storage;
-        if (syntax.kind(source) === "Const" && types.kind(storage) === "Interface") {
+        if (syntax.kind(source) === "Const" && headers.types().kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = witness.source;
@@ -281,7 +279,7 @@ class Affinity {
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
         for (let index: uint32 = 0; index < effects.count; index += 1) {
             const hook = builder.releases.hook(effects, index);
-            const key = types.sequence(null, hook.receiver);
+            const key = headers.types().sequence(null, hook.receiver);
             const target = key === null ? null : builder.instances.find(hook.hook, key);
             this.call(bindings.definition(hook.hook), target);
         }

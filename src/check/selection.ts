@@ -103,11 +103,10 @@ export function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
     return action.type;
 }
 
-function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, literals: PendingOperands | null,
+function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<Headers>, literals: PendingOperands | null,
     signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
-    const types = headers.types();
     const node = syntax.argument(call, slot);
-    const formal = types.parameterType(signature, slot);
+    const formal = headers.types().parameterType(signature, slot);
     const position = syntax.firstArgument(call) + slot;
     const arrow = literals === null ? null : literals.arrow(position);
     if (arrow !== null) {
@@ -117,18 +116,17 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Heade
     // Applicability has already checked both arms against this candidate.
     if (literals !== null && literals.choice(position) !== null) return 1;
     const literal = literals === null ? null : literals.at(position);
-    if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
+    if (literal !== null) return literal.rank(headers.types(), formal, reports, syntax.span(node));
     return formal.index() === argumentType(builder, node).index() ? 0 : 1;
 }
 
-export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, signature: TypeId,
+export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, signature: TypeId,
     definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: Finding | null): Finding | null {
-    const types = headers.types();
-    const count = types.parameterCount(signature);
+    const count = headers.types().parameterCount(signature);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
     const first = syntax.firstArgument(call);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const formal = types.parameterType(signature, slot);
+        const formal = headers.types().parameterType(signature, slot);
         const node = syntax.argument(call, slot);
         const pending = literals === null ? null : literals.choice(first + slot);
         let choice = pending === null ? null : pending.arms(builder);
@@ -136,19 +134,19 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
             const actual = argumentType(builder, node);
             if (builder.fit(syntax, headers, node, formal, actual, null, reports)) continue;
             if (reports.stopped() || builder.preparation.pending()) return null;
-            choice = ChoiceArms.joined(syntax, builder, types, node, actual, formal);
-            if (choice === null) return prior ?? wrongArgument(syntax, call, builder, types, signature, slot, definition, literals);
+            choice = ChoiceArms.joined(syntax, builder, headers.types(), node, actual, formal);
+            if (choice === null) return prior ?? wrongArgument(syntax, call, builder, headers.types(), signature, slot, definition, literals);
         }
         if (choice !== null) {
             const failed = choice.mismatch(syntax, builder, headers, formal, syntax.span(node), reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (failed === null) continue;
             const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
-            return prior ?? Finding.mismatch("CALL03", syntax.span(failed.site), related, types.kind(formal), types.kind(failed.type));
+            return prior ?? Finding.mismatch("CALL03", syntax.span(failed.site), related, headers.types().kind(formal), headers.types().kind(failed.type));
         }
         if (rank(syntax, call, builder, headers, literals, signature, slot, reports) === null) {
             if (reports.stopped() || builder.preparation.pending()) return null;
-            return prior ?? wrongArgument(syntax, call, builder, types, signature, slot, definition, literals);
+            return prior ?? wrongArgument(syntax, call, builder, headers.types(), signature, slot, definition, literals);
         }
     }
     return null;
@@ -167,7 +165,7 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     return Finding.mismatch("CALL03", site, related, expected, actual);
 }
 
-function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, left: TypeId, right: TypeId,
+function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, left: TypeId, right: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const types = headers.types();
     const count = types.parameterCount(left);
@@ -197,9 +195,8 @@ export function candidateType(headers: Headers, family: Candidates, slot: uint32
     return family.kind === "Methods" ? family.method(slot).type : headers.callableType(declaration);
 }
 
-function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, operands: PendingOperands,
+function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, operands: PendingOperands,
     candidates: mut<List<Candidate>>, family: Candidates, reports: mut<Reports>): boolean {
-    const types = headers.types();
     const count = syntax.argumentCount(call);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
     for (let slot: uint32 = 0; slot < count && rowCount(candidates) > 1; slot += 1) {
@@ -212,7 +209,8 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         let expectations = new TypeList();
         let same = true;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
-            const context = arrow.selected(syntax, builder.bindings, headers, types.parameterType(rowAt(candidates, index).signature, slot), reports);
+            const formal = headers.types().parameterType(rowAt(candidates, index).signature, slot);
+            const context = arrow.selected(syntax, builder.bindings, headers, formal, reports);
             if (context === null) return false;
             if (index !== 0 && context.index() !== expectations.at(0).index()) same = false;
             expectations.append(context);
@@ -229,7 +227,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         }
         if (retained === 0) {
             const definition = syntax.definition(candidateAt(builder.bindings, family, firstPosition).index());
-            reports.report(wrongArgument(syntax, call, builder, types, firstSignature, slot, definition, operands));
+            reports.report(wrongArgument(syntax, call, builder, headers.types(), firstSignature, slot, definition, operands));
             return false;
         }
         while (rowCount(candidates) > retained) popRow(candidates);
@@ -237,7 +235,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     return true;
 }
 
-export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
+export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
     let previewed = false;
     let winner: Candidate | null;
@@ -246,7 +244,6 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         winner = alternatives.takeSelected();
     } else winner = rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
     if (winner === null) return null;
-    const types = headers.types();
     const owner = candidateAt(builder.bindings, family, winner.position);
     if (previewed) {
         const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.index()), literals, reports,
@@ -266,13 +263,14 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         const supplied = syntax.typeArguments(call);
         for (let slot: uint32 = 0; slot < winner.actuals.count; slot += 1) {
             const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : syntax.span(call);
-            headers.forwardRequirement(owner, slot, types.substitutionArgument(winner.actuals, slot), where);
+            const actual = headers.types().substitutionArgument(winner.actuals, slot);
+            headers.forwardRequirement(owner, slot, actual, where);
         }
     }
     return winner;
 }
 
-export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
+export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);
@@ -359,32 +357,32 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     return popRow(applicable);
 }
 
-export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, signature: TypeId,
+export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, signature: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    const types = headers.types();
     const first = syntax.firstArgument(call);
     for (let slot = first; slot < syntax.childCount(call); slot += 1) {
         const arrow = literals === null ? null : literals.arrow(slot);
         if (arrow !== null) {
-            const context = arrow.selected(syntax, builder.bindings, headers, types.parameterType(signature, slot - first), reports);
+            const formal = headers.types().parameterType(signature, slot - first);
+            const context = arrow.selected(syntax, builder.bindings, headers, formal, reports);
             if (context === null) return false;
-            arrow.commit(syntax, builder, types, syntax.child(call, slot), context);
+            arrow.commit(syntax, builder, headers.types(), syntax.child(call, slot), context);
             continue;
         }
         const literal = literals === null ? null : literals.at(slot);
-        const destination = types.parameterType(signature, slot - first);
+        const destination = headers.types().parameterType(signature, slot - first);
         const argument = syntax.child(call, slot);
         if (literal !== null) {
-            if (!literal.commit(syntax, builder, types, argument, destination, reports)) return false;
+            if (!literal.commit(syntax, builder, headers.editTypes(), argument, destination, reports)) return false;
             continue;
         }
         const actual = argumentType(builder, argument);
-        const access = types.parameterAccess(signature, slot - first);
+        const access = headers.types().parameterAccess(signature, slot - first);
         if (!builder.fit(syntax, headers, argument, destination, actual,
             access === "ReadArgument" ? "Read" : access === "OwnedArgument" ? "Owned" : "Mut", reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
                 reports.report(access === "MutArgument" ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
-                    : Finding.mismatch("CALL03", syntax.span(argument), null, types.kind(destination), types.kind(actual)));
+                    : Finding.mismatch("CALL03", syntax.span(argument), null, headers.types().kind(destination), headers.types().kind(actual)));
             }
             return false;
         }

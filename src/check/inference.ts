@@ -9,7 +9,7 @@ import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { findClaim, permitsThread, permitsTransfer } from "../signatures/contracts.js";
+import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment, libraryKind, TypeList, type Types } from "../types/formation.js";
@@ -99,24 +99,23 @@ class Arm {
         appendRow(this.unions, pair);
     }
 
-    compatible(headers: Headers, builder: mut<BodyBuilder>, solution: Solutions, reports: mut<Reports>, site: Span): boolean {
+    compatible(headers: mut<Headers>, builder: mut<BodyBuilder>, solution: Solutions, reports: mut<Reports>, site: Span): boolean {
         if (this.unions === null) return true;
-        const types = headers.types();
         const count = solution.count();
         if (!reports.admitWork("candidate", count + rowCount(this.unions), site)) return false;
         let actuals = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
             const fixed = row === null ? solution.at(slot) : rowAt(this.inferred, row).type;
-            if (fixed !== null && types.kind(fixed) === "Void" && headers.requirement(solution.owner, slot) !== null) return false;
-            actuals.append(fixed ?? types.parameter(solution.owner, slot));
+            if (fixed !== null && headers.types().kind(fixed) === "Void" && headers.requirement(solution.owner, slot) !== null) return false;
+            actuals.append(fixed ?? headers.editTypes().parameter(solution.owner, slot));
         }
-        const context = builder.substitutions.bind(types, solution.owner, actuals, reports, site);
+        const context = builder.substitutions.bind(headers.editTypes(), solution.owner, actuals, reports, site);
         if (context === null) return false;
         for (let index: uint32 = 0; index < rowCount(this.unions); index += 1) {
             const pair = rowAt(this.unions, index);
-            const image = builder.substitutions.project(types, context, pair.formal, reports, site);
-            if (image === null || (!types.open(image) && image.index() !== pair.actual.index())) return false;
+            const image = builder.substitutions.project(headers.editTypes(), context, pair.formal, reports, site);
+            if (image === null || (!headers.types().open(image) && image.index() !== pair.actual.index())) return false;
         }
         return true;
     }
@@ -171,32 +170,31 @@ class Solutions {
 
     progress(): uint32 { return this.solved; }
 
-    matchInput(this: mut<Solutions>, syntax: Syntax, builder: BodyBuilder, headers: Headers, formal: TypeId, argument: Action | PendingArrow,
+    matchInput(this: mut<Solutions>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, formal: TypeId, argument: Action | PendingArrow,
         site: Span, reports: mut<Reports>, scan: mut<Match>): boolean {
-        const types = headers.types();
-        if (argument.kind !== "Arrow") return this.match(types, formal, argument.type, site, reports, scan);
+        if (argument.kind !== "Arrow") return this.match(headers.types(), formal, argument.type, site, reports, scan);
         const arrow = argument.site;
-        if (types.kind(formal) !== "Callable" || (scan.proposal === null && !types.open(formal))) return true;
+        if (headers.types().kind(formal) !== "Callable" || (scan.proposal === null && !headers.types().open(formal))) return true;
         const count = syntax.parameterCount(arrow);
-        if (count !== types.parameterCount(formal)) return true;
+        if (count !== headers.types().parameterCount(formal)) return true;
         if (!reports.admitWork("candidate", count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
             const shape = argument.shape(syntax, builder.bindings, headers, formal, reports);
-            if (shape === null || types.resultBindingId(formal).index() !== types.resultBindingId(shape).index()) return false;
+            if (shape === null || headers.types().resultBindingId(formal).index() !== headers.types().resultBindingId(shape).index()) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                if (types.parameterAccess(formal, slot) !== types.parameterAccess(shape, slot)) return false;
+                if (headers.types().parameterAccess(formal, slot) !== headers.types().parameterAccess(shape, slot)) return false;
             }
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const parameter = syntax.parameter(arrow, slot);
             if (syntax.localType(parameter) === null) continue;
             const actual = headers.typeAt(parameter);
-            if (actual === null || !this.match(types, types.parameterType(formal, slot), actual, syntax.span(parameter), reports, scan)) return false;
+            if (actual === null || !this.match(headers.types(), headers.types().parameterType(formal, slot), actual, syntax.span(parameter), reports, scan)) return false;
         }
         const result = syntax.arrowResult(arrow);
         if (result === null) return true;
         const actual = headers.typeAt(result);
-        return actual !== null && this.match(types, types.resultType(formal), actual, syntax.span(result), reports, scan);
+        return actual !== null && this.match(headers.types(), headers.types().resultType(formal), actual, syntax.span(result), reports, scan);
     }
 
     private match(this: mut<Solutions>, types: Types, formal: TypeId, actual: TypeId, site: Span,
@@ -283,7 +281,7 @@ class Solutions {
     }
 }
 
-function fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: Headers, fixed: TypeId, argument: Action | PendingArrow,
+function fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, fixed: TypeId, argument: Action | PendingArrow,
     arity: uint32, site: Span, reports: mut<Reports>): boolean {
     const types = headers.types();
     const union = types.kind(fixed) === "Union";
@@ -310,25 +308,24 @@ class CallableEquation {
         this.site = site;
     }
 
-    private uniqueArm(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, solution: mut<Solutions>,
+    private uniqueArm(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>,
         reports: mut<Reports>): Arm | null {
-        const types = headers.types();
         const argument = this.argument;
-        const arity = argument.kind === "Arrow" ? syntax.parameterCount(argument.site) : types.parameterCount(argument.type);
-        const count = types.alternativeCount(this.formal);
+        const arity = argument.kind === "Arrow" ? syntax.parameterCount(argument.site) : headers.types().parameterCount(argument.type);
+        const count = headers.types().alternativeCount(this.formal);
         if (!reports.admitWork("candidate", count, this.site)) return null;
         let found: Arm | null = null;
         for (let index: uint32 = 0; index < count; index += 1) {
-            const arm = types.alternative(this.formal, index);
-            const kind = types.kind(arm);
+            const arm = headers.types().alternative(this.formal, index);
+            const kind = headers.types().kind(arm);
             if (kind === "Variable") {
-                const fixed = solution.fixed(types, arm);
+                const fixed = solution.fixed(headers.types(), arm);
                 if (fixed === null || fixedArmMatches(syntax, builder, headers, fixed, argument, arity, this.site, reports)
                     || reports.stopped()) return null;
                 continue;
             }
             if (kind === "Application") return null;
-            if (kind !== "Callable" || types.parameterCount(arm) !== arity) continue;
+            if (kind !== "Callable" || headers.types().parameterCount(arm) !== arity) continue;
             let scan = new Match(true);
             if (!solution.matchInput(syntax, builder, headers, arm, argument, this.site, reports, scan)) {
                 if (reports.stopped()) return null;
@@ -345,13 +342,13 @@ class CallableEquation {
         return found;
     }
 
-    settle(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, solution: mut<Solutions>, reports: mut<Reports>): boolean {
+    settle(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>, reports: mut<Reports>): boolean {
         const arm = this.uniqueArm(syntax, headers, builder, solution, reports);
         return arm !== null && arm.commit(solution, reports, this.site);
     }
 }
 
-function settleCallables(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, solution: mut<Solutions>,
+function settleCallables(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>,
     pending: mut<List<CallableEquation>>, reports: mut<Reports>, site: Span): boolean {
     while (rowCount(pending) !== 0 && !solution.complete()) {
         const count = rowCount(pending);
@@ -374,19 +371,18 @@ function settleCallables(syntax: Syntax, headers: Headers, builder: mut<BodyBuil
     return true;
 }
 
-function outerContext(headers: Headers, builder: mut<BodyBuilder>, method: MethodSelection, reports: mut<Reports>, site: Span): Environment | null {
+function outerContext(headers: mut<Headers>, builder: mut<BodyBuilder>, method: MethodSelection, reports: mut<Reports>, site: Span): Environment | null {
     if (method.bound !== null) return headers.contracts.atHead(method.bound).environment;
     const receiver = builder.action(method.base);
     if (receiver === null) throw new Error("Missing member receiver");
-    return builder.substitutions.receiver(headers.types(), receiver.type, reports, site);
+    return builder.substitutions.receiver(headers.editTypes(), receiver.type, reports, site);
 }
 
 type Trial = Choice<Candidate, Finding>;
 
-export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
+export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
     literals: PendingOperands | null, locals: mut<LocalFlow>, reports: mut<Reports>): Trial | null {
-    const types = headers.types();
     const definition = syntax.definition(declaration.index());
     const list = syntax.typeParameters(definition);
     const supplied = syntax.typeArguments(call);
@@ -404,12 +400,12 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
             const node = syntax.child(supplied, slot);
-            const domain = types.binderDomain(declaration, slot);
+            const domain = headers.types().binderDomain(declaration, slot);
             const literal = syntax.staticLiteral(node);
             const source = builder.inputSource(node);
             const named = source !== null;
             let actual: TypeId | null;
-            if (literal) actual = domain === null ? null : staticLiteral(syntax, types, node, domain, reports);
+            if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
             else if (named && domain !== null) {
                 if (!builder.preparation.trial() && source.kind === "Local" && !locals.writes.readableInput(node)) {
                     return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
@@ -420,31 +416,31 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             } else actual = headers.typeAt(node);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (actual === null && !literal && !named) return null;
-            if (actual === null || !sameTypeId(types.staticDomain(actual), domain)) {
+            if (actual === null || !sameTypeId(headers.types().staticDomain(actual), domain)) {
                 return chooseRight<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }
-            const expected = types.binderArity(declaration, slot);
-            const arity = types.constructorArity(actual);
+            const expected = headers.types().binderArity(declaration, slot);
+            const arity = headers.types().constructorArity(actual);
             if (arity !== expected) {
                 return chooseRight<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
             }
             const reason = headers.requirement(declaration, slot);
-            if (reason !== null && types.kind(actual) === "Void") return chooseRight<Candidate, Finding>(reason.missing(syntax.span(node)));
+            if (reason !== null && headers.types().kind(actual) === "Void") return chooseRight<Candidate, Finding>(reason.missing(syntax.span(node)));
             if (arity > 0) hasConstructor = true;
             solution.assign(new Solution(slot, actual, syntax.span(node), false));
-            parameters.append(arity > 0 ? actual : types.parameter(declaration, slot));
+            parameters.append(arity > 0 ? actual : headers.editTypes().parameter(declaration, slot));
         } else {
-            if (types.binderArity(declaration, slot) !== 0) {
+            if (headers.types().binderArity(declaration, slot) !== 0) {
                 return chooseRight<Candidate, Finding>(Finding.member("CALL06", site, syntax.span(syntax.child(list, slot))));
             }
-            parameters.append(types.parameter(declaration, slot));
+            parameters.append(headers.editTypes().parameter(declaration, slot));
         }
     }
     const substitutions = builder.substitutions;
     if (count > explicit) {
-        const domain = hasConstructor ? substitutions.apply(types, declaration, signature, parameters, reports, site) : signature;
+        const domain = hasConstructor ? substitutions.apply(headers.editTypes(), declaration, signature, parameters, reports, site) : signature;
         if (domain === null) return null;
-        const inputs = types.parameterCount(domain);
+        const inputs = headers.types().parameterCount(domain);
         if (!reports.admitWork("candidate", inputs, site)) return null;
         const first = syntax.firstArgument(call);
         let direct = new Match(false);
@@ -454,9 +450,9 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             const node = syntax.child(call, first + slot);
             const argument = (literals === null ? null : literals.arrow(first + slot)) ?? builder.action(node);
             if (argument === null) throw new Error("Missing input equation");
-            const formal = types.parameterType(domain, slot);
-            if (types.kind(formal) === "Union" && types.open(formal)
-                && (argument.kind === "Arrow" || types.kind(argument.type) === "Callable")) {
+            const formal = headers.types().parameterType(domain, slot);
+            if (headers.types().kind(formal) === "Union" && headers.types().open(formal)
+                && (argument.kind === "Arrow" || headers.types().kind(argument.type) === "Callable")) {
                 if (deferred === null) deferred = createList<CallableEquation>();
                 appendRow(deferred, new CallableEquation(formal, argument, syntax.span(node)));
                 continue;
@@ -471,7 +467,8 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             const before = solution.progress();
             for (let slot: uint32 = 0; slot < inputs; slot += 1) {
                 const origin = syntax.span(syntax.child(call, first + slot));
-                if (!solution.defaultLiteral(types, types.parameterType(domain, slot), literals, first + slot, origin)) {
+                const formal = headers.types().parameterType(domain, slot);
+                if (!solution.defaultLiteral(headers.editTypes(), formal, literals, first + slot, origin)) {
                     return chooseRight<Candidate, Finding>(Finding.member("CALL06", origin, syntax.span(syntax.parameter(definition, slot))));
                 }
             }
@@ -484,30 +481,29 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
         if (actual === null) return chooseRight<Candidate, Finding>(Finding.member("CALL06", site, binder));
-        if (!sameTypeId(types.staticDomain(actual), types.binderDomain(declaration, slot))) {
+        if (!sameTypeId(headers.types().staticDomain(actual), headers.types().binderDomain(declaration, slot))) {
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
         const reason = headers.requirement(declaration, slot);
-        if (types.kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
+        if (headers.types().kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
         argumentsList.append(actual);
     }
-    const context = substitutions.bind(types, declaration, argumentsList, reports, site);
+    const context = substitutions.bind(headers.editTypes(), declaration, argumentsList, reports, site);
     if (context === null) return null;
-    const claims = headers.contracts;
     let enclosing: Environment | null = null;
     let uses: List<ThreadUse> | null = null;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = argumentsList.at(slot);
-        const formal = types.parameter(declaration, slot);
+        const formal = headers.editTypes().parameter(declaration, slot);
         const origin = solution.site(slot);
-        const group = claims.groupIndex(formal);
+        const group = headers.contracts.groupIndex(formal);
         let thread = true;
-        if (types.threadConstrained(declaration, slot)) {
+        if (headers.types().threadConstrained(declaration, slot)) {
             if (uses === null) uses = createList<ThreadUse>();
-            thread = permitsThread(syntax, types, headers.formation().annotations, declaration, slot, actual, uses, reports, origin);
+            thread = permitsThread(syntax, headers.types(), headers.formation().annotations, declaration, slot, actual, uses, reports, origin);
         }
-        if (!thread || !permitsTransfer(types, types.transferBound(declaration, slot), actual, reports, origin)
-            || (group !== null && types.kind(actual) === "Void")) {
+        if (!thread || !permitsTransfer(headers.types(), headers.types().transferBound(declaration, slot), actual, reports, origin)
+            || (group !== null && headers.types().kind(actual) === "Void")) {
             if (reports.stopped()) return null;
             return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
         }
@@ -516,19 +512,19 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             enclosing = outerContext(headers, builder, method, reports, site);
             if (enclosing === null) return null;
         }
-        const nominal = types.kind(actual) === "Nominal" ? types.nominalOwner(actual) : null;
+        const nominal = headers.types().kind(actual) === "Nominal" ? headers.types().nominalOwner(actual) : null;
         if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs, nominal, call, reports)) return null;
         const receiver = nominal === null ? actual : headers.declaredType(nominal);
-        const requirements = claims.group(group);
-        for (let index: uint32 = 0; index < requirements.count(); index += 1) {
-            const required = claims.inGroup(requirements, index);
+        const width = headers.contracts.group(group).count();
+        for (let index: uint32 = 0; index < width; index += 1) {
+            const required = headers.contracts.inGroup(headers.contracts.group(group), index);
             if (!reports.admitWork("conformance", 1, origin)) return null;
-            if (findClaim(types, substitutions, claims, receiver, actual, required, enclosing, context, reports, origin) === null) {
+            if (headers.resolveClaim(substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(required.head)));
             }
         }
     }
-    const result = substitutions.project(types, context, signature, reports, site);
+    const result = substitutions.project(headers.editTypes(), context, signature, reports, site);
     return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, context, uses));
 }

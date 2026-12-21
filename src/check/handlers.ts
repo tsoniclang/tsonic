@@ -60,7 +60,7 @@ class Handler {
         this.finalizer = syntax.finallyBody(site);
     }
 
-    route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
+    route(this: mut<Handler>, syntax: Syntax, headers: mut<Headers>, writes: mut<Initialization>, exit: Completion,
         reports: mut<Reports>, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         if (this.finalizing()) throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
@@ -71,7 +71,7 @@ class Handler {
             exits.edit(operand, exit.source, exit.kind === "Close").route(this.position, slot);
         }
         return writes.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
-            headers.types(), syntax.span(exit.source), reports);
+            headers.editTypes(), syntax.span(exit.source), reports);
     }
 
     rewind(this: mut<Handler>, mark: uint32): void {
@@ -94,12 +94,11 @@ class Handler {
 
     onClose(): boolean { return this.closing && this.finalizing(); }
 
-    beginSection(this: mut<Handler>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,
+    beginSection(this: mut<Handler>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>,
         control: mut<Control>, reports: mut<Reports>): boolean | null {
-        const types = headers.types();
         const span = syntax.span(this.site);
         if (this.finalizing()) {
-            if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, types, span, reports)) return null;
+            if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, headers.editTypes(), span, reports)) return null;
             if (writes.loans !== null) {
                 if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
                 for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
@@ -110,8 +109,8 @@ class Handler {
             return false;
         }
         if (control.live()) {
-            if (!writes.collect(this.split.mark, this.site.index(), this.normal, types, span, reports)) return null;
-            if (this.finalizer !== null && !writes.collect(this.split.mark, this.site.index(), this.combined, types, span, reports)) return null;
+            if (!writes.collect(this.split.mark, this.site.index(), this.normal, headers.editTypes(), span, reports)) return null;
+            if (this.finalizer !== null && !writes.collect(this.split.mark, this.site.index(), this.combined, headers.editTypes(), span, reports)) return null;
         }
         if (!writes.rewind(this.split.mark, span, reports)) return null;
         const clause = syntax.catchClause(this.site);
@@ -125,7 +124,7 @@ class Handler {
             for (let index: uint32 = 0; index < count; index += 1) {
                 const transfer = rowAt(this.transfers, index);
                 if (transfer.exit.kind === "Throw") {
-                    if (!writes.include(failures, transfer.state, types, span, reports)) return null;
+                    if (!writes.include(failures, transfer.state, headers.editTypes(), span, reports)) return null;
                 } else {
                     if (kept !== index) swapRows(this.transfers, kept, index);
                     kept += 1;
@@ -133,11 +132,11 @@ class Handler {
             }
             this.rewind(kept);
             this.catches = failures.paths !== 0;
-            if (!writes.resume(failures, types, span, reports)) return null;
-            builder.decide(clause, new EvaluationAction("Catch", types.primitive("Void")));
+            if (!writes.resume(failures, headers.editTypes(), span, reports)) return null;
+            builder.decide(clause, new EvaluationAction("Catch", headers.editTypes().primitive("Void")));
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
-                const error = types.errorType();
+                const error = headers.editTypes().errorType();
                 builder.decide(parameter, new LocalAction("CatchParameter", error, parameter, error, "Value"));
                 builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, "Value"));
             }
@@ -153,31 +152,31 @@ class Handler {
             if (transfer.exit.kind === "Close") this.closing = true;
             if (transfer.exit.kind === "Return") if (writes.loans !== null) writes.loans.pendingReturn(transfer.exit.source, true);
             if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;
-            if (!writes.include(this.combined, transfer.state, types, span, reports)) return null;
+            if (!writes.include(this.combined, transfer.state, headers.editTypes(), span, reports)) return null;
         }
         this.finalizes = this.combined.paths !== 0;
-        if (!writes.resume(this.combined, types, span, reports)) return null;
+        if (!writes.resume(this.combined, headers.editTypes(), span, reports)) return null;
         this.finalMark = writes.mark();
-        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), new EvaluationAction("Finally", types.primitive("Void")));
+        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), new EvaluationAction("Finally", headers.editTypes().primitive("Void")));
         control.section(syntax, finalizer, this.finalizes);
         return true;
     }
 
     resumes(): boolean { return this.finalizer === null || this.changed.paths !== 0; }
 
-    resume(syntax: Syntax, headers: Headers, writes: mut<Initialization>, state: Incoming, reports: mut<Reports>): boolean {
+    resume(syntax: Syntax, headers: mut<Headers>, writes: mut<Initialization>, state: Incoming, reports: mut<Reports>): boolean {
         const span = syntax.span(this.site);
-        return writes.rewind(this.split.mark, span, reports) && writes.resume(state, headers.types(), span, reports)
-            && (this.finalizer === null || writes.resume(this.changed, headers.types(), span, reports));
+        return writes.rewind(this.split.mark, span, reports) && writes.resume(state, headers.editTypes(), span, reports)
+            && (this.finalizer === null || writes.resume(this.changed, headers.editTypes(), span, reports));
     }
 
-    finish(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>, control: mut<Control>,
+    finish(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>, control: mut<Control>,
         reports: mut<Reports>): boolean {
         const live = this.resumes() && this.normal.paths !== 0;
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
-        builder.decide(this.site, new Protection(headers.types().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
+        builder.decide(this.site, new Protection(headers.editTypes().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
         control.section(syntax, null, live);
         return true;
     }

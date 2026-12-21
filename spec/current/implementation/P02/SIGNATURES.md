@@ -199,6 +199,13 @@ also supplies disjoint tables to the member check. A query of a formal
 value requirement returns its reason. Only a selected handoff adds a
 forwarding edge, subject to rollback at the enclosing attempt.
 
+The session owns the type table. Inspect it with `types()` and obtain
+an exclusive grant with `editTypes()` at an operation that interns or
+changes data. Keep access local to that use when the same computation
+also consults the headers. An inspecting consumer cannot install a type
+or an origin binding. Only the parameter list updates its parallel type
+and access sequences. Only the type table interns a result binding.
+
 Assign environment identities in the session type table. Header formation
 and body checking can keep distinct image caches, but must address a
 given environment by the same key. In particular a bound method may

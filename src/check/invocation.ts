@@ -117,7 +117,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     }
 }
 
-function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, scan: mut<BlockScan>,
+function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, scan: mut<BlockScan>,
     definition: NodeId, exit: Completion, reports: mut<Reports>): boolean {
     const jump = exit.kind === "Break" || exit.kind === "Continue";
     const target = jump ? scan.control.loop() : null;
@@ -148,7 +148,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     return !reports.stopped();
 }
 
-function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     scan: mut<BlockScan>, definition: NodeId, reports: mut<Reports>): boolean {
     const depth = locals.handlers.count();
     if (depth === 0) throw new Error("Missing handler");
@@ -159,8 +159,11 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
         const site = locals.handlers.at(depth - 1).site;
         const caught = syntax.catchParameter(site);
         if (caught !== null && previous.index() === syntax.tryBody(site).index() && scan.control.live()
-            && locals.resources !== null && !locals.resources.register(syntax, bindings, headers, builder,
-                caught, headers.types().errorType(), "Binding", scan.control.handler().body, reports)) return false;
+            && locals.resources !== null) {
+            const error = headers.editTypes().errorType();
+            if (!locals.resources.register(syntax, bindings, headers, builder,
+                caught, error, "Binding", scan.control.handler().body, reports)) return false;
+        }
         return true;
     }
     const handler = locals.handlers.close();
@@ -192,7 +195,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     block: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, scan: mut<BlockScan>,
     reports: mut<Reports>): boolean {
     const definition = locals.arrow === null ? bindings.definition(id) : locals.arrow.site;
-    const resultKind = headers.types().kind(locals.arrow === null ? headers.bodyResult(id, headers.callableType(id)) : locals.arrow.result);
+    const result = locals.arrow === null ? headers.declaredBodyResult(id) : locals.arrow.result;
+    const resultKind = headers.types().kind(result);
     while (true) {
         const point = scan.control.point(syntax);
         if (point.same(endBody)) break;
@@ -261,7 +265,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         }
         if (point.same(joinBranch)) {
             let branch = popRow(scan.branches);
-            if (!locals.writes.join(branch, scan.control.thenContinues(), scan.control.live(), headers.types(), syntax.span(scan.control.selection()), reports)) return false;
+            if (!locals.writes.join(branch, scan.control.thenContinues(), scan.control.live(), headers.editTypes(), syntax.span(scan.control.selection()), reports)) return false;
             scan.control.join();
             continue;
         }
@@ -274,7 +278,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
                 scan.reject();
             } else {
-                builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
+                builder.decide(statement, new Jump(form, headers.editTypes().primitive("Void"), current.node));
                 if (scan.control.live()) {
                     const jump = new Completion(form, statement, null);
                     builder.editScopes().record(scan.exits, jump);

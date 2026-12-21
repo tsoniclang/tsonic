@@ -159,7 +159,7 @@ class Grants {
         return popRow(this.buffers);
     }
 
-    suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    suspend(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, writes: Initialization, node: NodeId, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("access", 1, syntax.span(node))) return false;
@@ -285,7 +285,7 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
     }
 }
 
-function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>, held: mut<Grants>,
+function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>, held: mut<Grants>,
     task: Operand, arrow: NodeId, closure: Closure, region: uint32 | null, reports: mut<Reports>): boolean {
     const plan = closure.captures;
     if (plan === null) return true;
@@ -352,7 +352,7 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
     return signature !== null && headers.types().hasNonReadInput(signature);
 }
 
-export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+export function checkAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
     reports: mut<Reports>, exits: owned<OperandExits | null>): boolean {
     let held = new Grants(exits !== null && exits.suspends());
@@ -362,7 +362,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
     return valid;
 }
 
-function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
     reports: mut<Reports>, held: mut<Grants>, exits: mut<OperandExits | null>): boolean {
     const mark = writes.mark();
@@ -385,7 +385,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             else if (point.same(changeArm)) {
                 if (!writes.alternate(held.branch(), branch.left, syntax.span(branch.node), reports)) return false;
             } else {
-                if (!writes.join(held.branch(), branch.left, branch.right, headers.types(), syntax.span(branch.node), reports)) return false;
+                if (!writes.join(held.branch(), branch.left, branch.right, headers.editTypes(), syntax.span(branch.node), reports)) return false;
                 held.joined();
             }
             continue;

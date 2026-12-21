@@ -54,7 +54,7 @@ export class Guards {
     }
 }
 
-export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);

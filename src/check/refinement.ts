@@ -1,5 +1,5 @@
 import type { Headers } from "../signatures/headers.js";
-import { partition } from "../types/patterns.js";
+import { partitionAbsence } from "../types/patterns.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -72,17 +72,16 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     const subject = testLeft ? second : first;
     const read = testLeft ? right : left;
     if (read === null) throw new Error("Missing tested operand");
-    const cases = partition(types, read.type, types.primitive("Absence"), reports, syntax.span(node));
+    const cases = partitionAbsence(types, read.type, reports, syntax.span(node));
     if (cases === null) return null;
     return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
 }
 
-export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: Headers, test: NodeId,
+export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: mut<Headers>, test: NodeId,
     composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
-    const types = headers.types();
     const action = builder.action(test);
-    if (action === null || types.kind(action.type) !== "Boolean") return null;
-    const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
+    if (action === null || headers.types().kind(action.type) !== "Boolean") return null;
+    const result = partitionEdges(syntax, builder, owner, headers.editTypes(), test, composed, locals.writes, reports);
     if (result !== null || reports.stopped() || !locals.writes.live()) return result;
     const truth = locals.constants().truth(syntax, builder, headers, test, reports);
     if (truth === null) return null;
@@ -240,21 +239,20 @@ export class ExpressionChoice {
     }
 
     finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
-        headers: Headers, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
-        const types = headers.types();
+        headers: mut<Headers>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
         const writes = locals.writes;
         if (this.order.logical()) {
             const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
             const facts = right === null ? null : right.refinement;
             const additions = evaluatedLeft(this.test, facts, writes, this.site, reports);
-            if (reports.stopped() || !this.alternate(writes, types, reports)) return false;
-            this.result = logicalResult(types, writes, this.order.firstWhenTrue(), additions, facts,
+            if (reports.stopped() || !this.alternate(writes, headers.types(), reports)) return false;
+            this.result = logicalResult(headers.editTypes(), writes, this.order.firstWhenTrue(), additions, facts,
                 right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
             if (this.result === null) return false;
-        } else if (this.order.coalescing() && !this.alternate(writes, types, reports)) return false;
+        } else if (this.order.coalescing() && !this.alternate(writes, headers.types(), reports)) return false;
         writes.enter(this.live);
-        return writes.join(this.split, this.first, this.second, types, this.site, reports);
+        return writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
     }
 }
 

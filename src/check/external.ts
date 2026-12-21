@@ -18,11 +18,10 @@ export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     return syntax.kind(syntax.ungroup(body)) === "Call" ? body : null;
 }
 
-export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: Headers, facts: mut<ScalarFacts>,
+export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, facts: mut<ScalarFacts>,
     site: NodeId, action: ExternalCall, reports: mut<Reports>): boolean {
     const contract = headers.external.selected(syntax, action.target.declaration);
     if (!contract.unsafe()) return true;
-    const types = headers.types();
     const count = contract.parameterCount();
     if (!reports.admitWork("candidate", count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
@@ -32,7 +31,7 @@ export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: H
         if (fact === null) return false;
         const operand = fact.number();
         if (operand === null) continue;
-        const domain = numeric(types.kind(types.parameterType(action.target.type, index)));
+        const domain = numeric(headers.types().kind(headers.types().parameterType(action.target.type, index)));
         if (domain === null) {
             throw new Error("Expected signed input");
         }

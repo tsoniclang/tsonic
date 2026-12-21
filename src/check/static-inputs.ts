@@ -9,7 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
 
-function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
+function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
     if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return null;
     const action = builder.action(syntax.definition(owner.index()));
@@ -20,7 +20,7 @@ function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
     if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
     const value = action.value;
     return value === true || value === false || (value !== "Absence" && value.kind === "Number")
-        ? headers.types().constant(value) : null;
+        ? headers.editTypes().constant(value) : null;
 }
 
 export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -51,19 +51,18 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
     }
 }
 
-export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
     const input = builder.inputSource(site);
     if (input === null) return headers.typeAt(site);
     if (input.kind === "Parameter") return null;
-    const types = headers.types();
     if (input.kind === "Constant") return moduleInput(syntax, headers, builder, input.owner, site, domain, reports);
     let local = input.declaration;
     while (true) {
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return "Unavailable";
         const binding = builder.action(local);
         if (binding === null || binding.kind !== "BindLocal" || binding.type.index() !== domain.index()
-            || !scalarOwner(syntax, types, binding, builder.instances, null)) return null;
+            || !scalarOwner(syntax, headers.types(), binding, builder.instances, null)) return null;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
         if (action !== null && action.kind === "StaticRead") return action.variable;
@@ -73,11 +72,11 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         }
         const fact = locals.constants().operand(syntax, builder, headers, root, reports);
         if (fact === null) return "Unavailable";
-        return fact.value === null ? null : types.constant(fact.value);
+        return fact.value === null ? null : headers.editTypes().constant(fact.value);
     }
 }
 
-function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     root: NodeId, reports: mut<Reports>): boolean {
     const range = headers.formation().deferred(root);
     if (range === null) return true;
@@ -106,7 +105,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
     return headers.resumeAnnotation(bindings, range, reports);
 }
 
-export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     node: NodeId, reports: mut<Reports>): boolean {
     if (!headers.formation().hasDeferred()) return true;
     const kind = syntax.kind(node);

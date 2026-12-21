@@ -249,7 +249,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     return true;
 }
 
-export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
     if (closure === null || closure.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {

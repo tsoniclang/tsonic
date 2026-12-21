@@ -9,7 +9,7 @@ import { ParameterList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ArrowInput, Closure, MoveClosure, MoveTarget } from "./operations.js";
 
-export function formClosure(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Closure | null {
     const union = expected !== null && headers.types().kind(expected) === "Union" && needsContext(syntax, site);
     const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
@@ -26,7 +26,7 @@ function needsContext(syntax: Syntax, site: NodeId): boolean {
     return false;
 }
 
-function trialSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, arm: TypeId,
+function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, arm: TypeId,
     reports: mut<Reports>): TypeId | null {
     if (!reports.admitWork("candidate", syntax.parameterCount(site) + 1, syntax.span(site))) return null;
     const findings = reports.beginTrial();
@@ -35,7 +35,7 @@ function trialSignature(syntax: Syntax, bindings: Bindings, headers: Headers, si
     return !reports.stopped() && clean ? formed : null;
 }
 
-function selectContext(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId,
+function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId,
     reports: mut<Reports>): TypeId | null {
     const types = headers.types();
     const union = types.kind(expected) === "Union";
@@ -56,12 +56,11 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: Headers, sit
     return context;
 }
 
-function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId | null,
+function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId | null,
     reports: mut<Reports>): TypeId | null {
-    const types = headers.types();
     const count = syntax.parameterCount(site);
-    const context = expected !== null && types.kind(expected) === "Callable"
-        && types.parameterCount(expected) === count ? expected : null;
+    const context = expected !== null && headers.types().kind(expected) === "Callable"
+        && headers.types().parameterCount(expected) === count ? expected : null;
     let inputs = new ParameterList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = syntax.parameter(site, slot);
@@ -70,7 +69,7 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, si
             if (type === null) return null;
             inputs.append(type, headers.parameterAccess(parameter));
         } else if (context !== null) {
-            inputs.append(types.parameterType(context, slot), types.parameterAccess(context, slot));
+            inputs.append(headers.types().parameterType(context, slot), headers.types().parameterAccess(context, slot));
         } else {
             reports.report(Finding.simple("ARROW01", syntax.span(parameter)));
             return null;
@@ -81,11 +80,11 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, si
         reports.report(Finding.simple("ARROW01", syntax.span(site)));
         return null;
     }
-    const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : types.resultType(context);
+    const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : headers.types().resultType(context);
     if (result === null) return null;
-    const contract = context !== null && annotation === null ? types.resultBindingId(context)
+    const contract = context !== null && annotation === null ? headers.types().resultBindingId(context)
         : headers.arrowOrigins(bindings, site, inputs, result, reports);
-    return contract === null ? null : types.callable(inputs, result, contract);
+    return contract === null ? null : headers.editTypes().callable(inputs, result, contract);
 }
 
 export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Closure {
@@ -111,15 +110,15 @@ export class PendingArrow {
         this.site = site;
     }
 
-    context(syntax: Syntax, bindings: Bindings, headers: Headers, expected: TypeId, reports: mut<Reports>): TypeId | null {
+    context(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, expected: TypeId, reports: mut<Reports>): TypeId | null {
         return selectContext(syntax, bindings, headers, this.site, expected, reports);
     }
 
-    shape(syntax: Syntax, bindings: Bindings, headers: Headers, arm: TypeId, reports: mut<Reports>): TypeId | null {
+    shape(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, arm: TypeId, reports: mut<Reports>): TypeId | null {
         return trialSignature(syntax, bindings, headers, this.site, arm, reports);
     }
 
-    selected(syntax: Syntax, bindings: Bindings, headers: Headers, formal: TypeId, reports: mut<Reports>): TypeId | null {
+    selected(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, formal: TypeId, reports: mut<Reports>): TypeId | null {
         return headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, bindings, headers, formal, reports);
     }
 

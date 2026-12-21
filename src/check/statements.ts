@@ -58,7 +58,7 @@ export class Statement {
     }
 
     returnsValue(headers: Headers): boolean {
-        return this.contract !== null && headers.types().bindings.at(this.contract).access === "Value";
+        return this.contract !== null && headers.types().binding(this.contract).access === "Value";
     }
 }
 
@@ -124,13 +124,13 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBindingId(
             callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(owner));
-        const destination = form === "Throw" ? headers.types().errorType()
-            : form === "Return" || expressionBody ? locals.arrow === null ? headers.bodyResult(owner,
-                headers.callableType(owner)) : locals.arrow.result
+        const destination = form === "Throw" ? headers.editTypes().errorType()
+            : form === "Return" || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(owner) : locals.arrow.result
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
-        let statement = new Visit(syntax, bindings, owner, root, cursor.initializer || (expressionBody && cursor.returnsValue(headers)),
+        const value = cursor.initializer || (expressionBody && cursor.returnsValue(headers));
+        let statement = new Visit(syntax, bindings, owner, root, value,
             destination, false, valuePosition, headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
@@ -179,7 +179,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     return false;
 }
 
-function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
+function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitKind | null {
     const definition = bindings.definition(owner);
     const initializer = cursor.initializer;
@@ -299,14 +299,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 outer = wrapper;
                 popRow(cursor.pending);
             }
-            if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
+            if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.editTypes(), outer, destination, reports) ? "Normal" : null;
             editLast(cursor.pending).defer(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
             if (visit.operator === null) {
                 const expected = kind === "Assign" ? builder.actionType(syntax.child(node, 0)) : visit.expected ?? visit.present;
-                resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
+                resolveOperands(syntax, builder, headers.editTypes(), node, visit.literals, expected, visit.operator, reports);
                 if (reports.stopped()) return null;
             }
         }
@@ -478,7 +478,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 const arrow = locals.arrow;
                 const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
                     : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
-                const access = headers.types().bindings.at(cursor.contract).access;
+                const access = headers.types().binding(cursor.contract).access;
                 if (!checkResult(syntax, builder, headers, result, root, destination, reports, access)) return null;
             }
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)) {
@@ -500,7 +500,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (operation === null) return null;
                 if (!blocked && locals.writes.live()
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
-                const contract = cursor.contract === null ? null : headers.types().bindings.at(cursor.contract);
+                const contract = cursor.contract === null ? null : headers.types().binding(cursor.contract);
                 if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
                     contract, destination, locals.arrow === null ? definition : locals.arrow.site, locals.handlers.count() !== 0, reports)) return null;
             }

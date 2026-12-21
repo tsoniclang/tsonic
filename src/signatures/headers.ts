@@ -13,11 +13,11 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } from "../types/formation.js";
-import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/substitution.js";
+import { type ArgumentAccess, type Environment, type ParameterList, type ReceiverAccess, type TypeList, Types } from "../types/formation.js";
+import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
-import { checkApplications, type Contract, Contracts } from "./contracts.js";
+import { checkApplications, type Contract, Contracts, findClaim, matchingClaim } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, type BodyAnnotation, SignatureFormation } from "./annotations.js";
@@ -124,6 +124,16 @@ export class Headers {
     checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
         if (this.pending === null) throw new Error("Signature formation already closed");
         return checkMember(this.syntax, bindings, this.table, this.pending, this.contracts, claim, member, this.conformance, reports);
+    }
+
+    resolveClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, required: Contract,
+        enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): NodeId | null {
+        return findClaim(this.table, substitutions, this.contracts, receiver, actual, required, enclosing, context, reports, site);
+    }
+
+    directClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
+        argumentsList: TypeList, reports: mut<Reports>, site: Span): NodeId | null {
+        return matchingClaim(this.table, substitutions, this.contracts, receiver, actual, owner, argumentsList, false, reports, site);
     }
 
     requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
@@ -259,7 +269,8 @@ export class Headers {
     }
 
     count(): uint32 { return this.syntax.definitionCount(); }
-    types(): Types { return this.table; }
+    types(): borrow<Types> { return this.table; }
+    editTypes(this: mut<Headers>): mut<Types> { return this.table; }
     resolved(id: DeclarationId): boolean { return this.decisions().get(this.syntax.definition(id.index())) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): uint32 | null {
@@ -293,7 +304,7 @@ export class Headers {
 
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
 
-    permitsThread(type: TypeId, requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
+    permitsThread(this: mut<Headers>, type: TypeId, requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
         return supportsThread(this.syntax, this.table, this.decisions(), type, requirement, this.threadUses, reports, site);
     }
 
@@ -304,6 +315,11 @@ export class Headers {
         if (kind === "Generator") return null;
         if (kind === "Ordinary") return result;
         return unreachable(kind);
+    }
+
+    declaredBodyResult(this: mut<Headers>, id: DeclarationId): TypeId {
+        const signature = this.callableType(id);
+        return this.bodyResult(id, signature);
     }
 
     bodyResult(this: mut<Headers>, id: DeclarationId, signature: TypeId): TypeId {
@@ -329,7 +345,7 @@ export class Headers {
         return this.decisions().matchesInputDomain(this.table, input, domain);
     }
 
-    arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
+    arrowOrigins(this: mut<Headers>, bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
         return resultBinding(this.syntax, bindings, this.table, this.decisions().loans, arrow, null, parameters, result, null, reports);
     }
 

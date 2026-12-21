@@ -492,7 +492,7 @@ class Transfer implements ImplicitlyCopyable {
 
     origin(types: Types): borrow<Origin> {
         if (this.binding === null) throw new Error("Grouped payload has no declared origin");
-        return types.bindings.at(this.binding).at(this.slot);
+        return types.binding(this.binding).at(this.slot);
     }
 }
 
@@ -567,7 +567,7 @@ export class Requirements {
     derive(this: mut<Requirements>, syntax: Syntax, types: Types, action: Action, node: NodeId, signature: TypeId, outer: TransferId | null,
         reports: mut<Reports>): boolean {
         const binding = types.resultBindingId(signature);
-        const contract = types.bindings.at(binding);
+        const contract = types.binding(binding);
         const filter = outer === null ? null : this.at(outer);
         if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
         for (let next = contract.count(); next > 0; next -= 1) {
@@ -656,14 +656,13 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     return place;
 }
 
-export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
+export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, source: NodeId, type: TypeId, reports: mut<Reports>,
     pending: owned<Requirements>): List<Support> | null {
     const definition = bindings.definition(owner);
-    const types = headers.types();
     const replacement = pending.replacement;
     let sources = createList<Support>();
-    const common = pending.environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
+    const common = pending.environment && (headers.types().kind(type) === "Union" || headers.types().kind(type) === "Interface");
     const initial = common ? pending.group(null) : null;
     pending.add(new Requirement(source, pending.exclusive, type, initial));
     while (true) {
@@ -674,8 +673,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (!reports.admitWork("access", 1, site)) return null;
         const action = builder.action(node);
         if (action === null) return null;
-        const delivered = action.kind === "OperatorUpdate" ? types.resultType(action.signature) : action.type;
-        if (types.kind(delivered) === "Never") continue;
+        const delivered = action.kind === "OperatorUpdate" ? headers.types().resultType(action.signature) : action.type;
+        if (headers.types().kind(delivered) === "Never") continue;
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
             if (action.outcome === "Either" || action.outcome === "Else") {
@@ -705,7 +704,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!reports.admitWork("access", rowCount(captures), site)) return null;
                     const environment = pending.group(demand.transfer);
                     for (let index: uint32 = 0; index < rowCount(captures); index += 1) {
-                        if (!pending.forward(types, writes.places(), sources, rowAt(captures, index), environment, site, reports)) return null;
+                        if (!pending.forward(headers.types(), writes.places(), sources, rowAt(captures, index), environment, site, reports)) return null;
                     }
                 }
                 // A writer needs exclusive invocation even when it owns
@@ -713,7 +712,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (action.captures !== null && action.captures.writes) {
                     const root = writes.places().root(node, action.type);
                     const writer = new Support(root, node, true, true, null, false);
-                    if (!pending.forward(types, writes.places(), sources, writer, demand.transfer, site, reports)) return null;
+                    if (!pending.forward(headers.types(), writes.places(), sources, writer, demand.transfer, site, reports)) return null;
                 }
                 continue;
             }
@@ -730,7 +729,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
         }
         let place = writes.locate(syntax, definition, action);
-        if (!carrying && !demand.exclusive && types.kind(action.type) === "Callable") {
+        if (!carrying && !demand.exclusive && headers.types().kind(action.type) === "Callable") {
             const exclusiveCall = exclusiveInvocation(syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
@@ -741,7 +740,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (demand.exclusive) {
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
             if (demand.required !== null && demand.required.index() !== (place === null ? action.type : place.storage).index()) {
-                const kind = types.kind(action.type);
+                const kind = headers.types().kind(action.type);
                 if (place === null || action.type.index() !== demand.required.index() || kind === "Absence" || kind === "Union"
                     || kind === "Variable" || kind === "Application") return refuse(syntax, node, reports);
                 builder.takePayload(demand.node);
@@ -751,14 +750,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                pending.add(new Requirement(place.root, types.bindings.at(place.grant).access === "Mut", null, demand.transfer));
+                pending.add(new Requirement(place.root, headers.types().binding(place.grant).access === "Mut", null, demand.transfer));
                 continue;
             }
             if (carrying) {
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
                 if (replacement !== null && place.root.index() === replacement.index()) {
-                    if (!pending.forward(types, writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
+                    if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
                 const binding = writes.loans === null ? null : writes.loans.position(place.root);
@@ -769,7 +768,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     const retained: borrow<List<Support>> = selected ?? loan.sources;
                     if (!reports.admitWork("access", rowCount(retained), site)) return null;
                     for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
-                        if (!pending.forward(types, writes.places(), sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
+                        if (!pending.forward(headers.types(), writes.places(), sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
                     }
                     continue;
                 }
@@ -778,7 +777,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
-            if (!pending.forward(types, writes.places(), sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
+            if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
@@ -788,24 +787,24 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         const signature = selectedSignature(action);
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
-        if (pending.immediate && !carrying && !demand.exclusive && (signature === null || types.resultBinding(signature).access === "Value")) {
+        if (pending.immediate && !carrying && !demand.exclusive && (signature === null || headers.types().resultBinding(signature).access === "Value")) {
             const temporary = new Support(writes.places().root(node, delivered), node, false, false, null, false);
-            if (!pending.forward(types, writes.places(), sources, temporary, demand.transfer, site, reports)) return null;
+            if (!pending.forward(headers.types(), writes.places(), sources, temporary, demand.transfer, site, reports)) return null;
             const transfer = demand.transfer ?? pending.group(null);
             pending.add(new Requirement(node, false, delivered, transfer));
             continue;
         }
         if (pending.guard && !demand.exclusive && (action.kind === "ExplicitMove"
-            || (signature !== null && types.resultBinding(signature).access === "Value"))) continue;
+            || (signature !== null && headers.types().resultBinding(signature).access === "Value"))) continue;
         if (signature === null) return refuse(syntax, node, reports);
-        const contract = types.resultBinding(signature);
+        const contract = headers.types().resultBinding(signature);
         if ((contract.access === "Value" && !carrying) || (demand.exclusive && contract.access !== "Mut")) return refuse(syntax, node, reports);
-        if (!pending.derive(syntax, types, action, node, signature, demand.transfer, reports)) return null;
+        if (!pending.derive(syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
     }
     return sources;
 }
 
-export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers,
+export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): NodeList | null {
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
@@ -838,7 +837,7 @@ export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, 
     return null;
 }
 
-export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
+export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null,
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;

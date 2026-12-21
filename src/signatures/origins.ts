@@ -145,7 +145,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
     signature: NodeId, annotation: NodeId, path: LoanPath,
     term: NodeId | null, receiver: ReceiverAccess | null, parameters: ParameterList, transferable: PairIndex,
     origins: mut<List<Origin>>, reports: mut<Reports>): boolean {
-    const count = parameters.types.count();
+    const count = parameters.types().count();
     if (!reports.admitWork("headers", count + 1, syntax.span(annotation))) return false;
     let chosen = new PairIndex();
     if (term !== null) {
@@ -169,7 +169,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
             const carried = transferable.lookup(slot, 0) !== null;
             if (carried && !reports.admitWork("headers", path.fields.count(), syntax.span(annotation))) return false;
-            const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types.at(slot - 1)) : null;
+            const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types().at(slot - 1)) : null;
             appendRow(origins, new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth));
         }
     }
@@ -198,13 +198,13 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     const form = types.kind(result);
     if (access === "Value" && !constructing && form !== "Callable" && form !== "Union" && form !== "Variable"
         && form !== "Application" && form !== "Interface" && form !== "Nominal" && form !== "FixedArray") {
-        return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
+        return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     }
     const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, reports);
     if (paths === null) return null;
-    if (rowCount(paths) === 0) return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
+    if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     let transferable = new PairIndex();
-    const count = parameters.types.count();
+    const count = parameters.types().count();
     if (!reports.admitWork("headers", count, syntax.span(annotation))) return null;
     if (receiver === "Owned" && owner !== null) {
         const fields = loanPaths(syntax, bindings, signature, owner, reports);
@@ -213,7 +213,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (parameters.access(slot) === "OwnedArgument"
-            && possible(syntax, bindings, types, parameters.types.at(slot), syntax.parameter(signature, slot), reports)) {
+            && possible(syntax, bindings, types, parameters.types().at(slot), syntax.parameter(signature, slot), reports)) {
             transferable.insert(slot + 1, 0, 0);
         }
         if (reports.stopped()) return null;
@@ -233,5 +233,5 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (!choose(syntax, bindings, types, owner, signature, source, path, selected, receiver, parameters, transferable, origins, reports)) return null;
     }
     if (!maps.complete(syntax, reports)) return null;
-    return types.bindings.intern(access, origins);
+    return types.internBinding(access, origins);
 }

@@ -93,12 +93,12 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (reports.stopped()) return null;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
                     if (current.header !== null) headers.inputs.edit(current.header).failed = true;
-                    else return builder.finish(headers.types(), reports);
+                    else return builder.finish(headers.editTypes(), reports);
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
             } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
-                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.types(), reports);
+                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.editTypes(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
                 if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
@@ -176,7 +176,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
     }
     builder.outsideDeclarations(syntax.count());
-    return builder.finish(headers.types(), reports);
+    return builder.finish(headers.editTypes(), reports);
 }
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -197,7 +197,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     return answers.lookup(claim.head.index(), member.index()) !== null;
 }
 
-function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, expansion: mut<Expansion>,
+function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, expansion: mut<Expansion>,
     reports: mut<Reports>): boolean {
     if (expansion.requests.count() === 0 && expansion.counts.count() === 0) return true;
     if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.specialization);

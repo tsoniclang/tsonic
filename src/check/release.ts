@@ -149,9 +149,8 @@ export class Releases {
         return this.hooks;
     }
 
-    private classify(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>, root: TypeId,
+    private classify(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>, root: TypeId,
         origin: NodeId, discover: boolean, reports: mut<Reports>): StorageProfile | null {
-        const types = headers.types();
         const site = syntax.span(origin);
         let seen = new PairIndex();
         let work = new StorageWork();
@@ -174,11 +173,11 @@ export class Releases {
             const detached = work.inline.count() === 0;
             const type = detached ? work.persistent.pop() : work.inline.pop();
             if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
-            const kind = types.kind(type);
+            const kind = headers.types().kind(type);
             if (kind === "FixedArray") {
-                const extent = types.size(types.extent(type));
+                const extent = headers.types().size(headers.types().extent(type));
                 if (extent === 0) continue;
-                const element = types.argument(type, 0);
+                const element = headers.types().argument(type, 0);
                 // The element may owe cleanup but a symbolic array can still
                 // close to empty. Hook discovery visits every potential owner.
                 if (extent === null && !contingent && !discover) {
@@ -186,11 +185,11 @@ export class Releases {
                     conditional.append(element, detached);
                 } else work.append(element, detached);
             } else if (kind === "Union") {
-                const width = types.alternativeCount(type);
+                const width = headers.types().alternativeCount(type);
                 if (!reports.admitWork("storage", width, site)) return null;
-                for (let index: uint32 = 0; index < width; index += 1) work.append(types.alternative(type, index), detached);
+                for (let index: uint32 = 0; index < width; index += 1) work.append(headers.types().alternative(type, index), detached);
             } else if (kind === "Nominal") {
-                const owner = types.nominalOwner(type);
+                const owner = headers.types().nominalOwner(type);
                 const hook = headers.dropHook(owner);
                 const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
                 if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
@@ -216,7 +215,7 @@ export class Releases {
                     }
                     const storage = headers.typeAt(field);
                     if (storage === null) return null;
-                    const actual = substitutions.member(types, type, storage, reports, site);
+                    const actual = substitutions.member(headers.editTypes(), type, storage, reports, site);
                     if (actual === null) return null;
                     work.append(actual, reference || detached);
                 }
@@ -237,14 +236,14 @@ export class Releases {
                 if (duty === "Trivial") duty = "Release";
                 if (discover) {
                     if (kind === "Interface" || kind === "Callable") this.hookTable().opaquePayload = true;
-                    if (kind === "Shared" || kind === "Mutex") work.persistent.append(types.argument(type, 0));
+                    if (kind === "Shared" || kind === "Mutex") work.persistent.append(headers.types().argument(type, 0));
                 }
             }
         }
         return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
     }
 
-    effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
+    effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
         if (existing !== null) return rowAt(this.effectsByType, existing);
@@ -263,7 +262,7 @@ export class Releases {
         return this.hooks.at(effects, position);
     }
 
-    initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
+    initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         storage: TypeId, source: NodeId, site: Span, reports: mut<Reports>): boolean {
         const profile = this.profile(syntax, bindings, headers, substitutions, storage, source, reports);
         if (profile === null) return false;
@@ -279,13 +278,13 @@ export class Releases {
         return true;
     }
 
-    duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
+    duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): Duty | null {
         const profile = this.profile(syntax, bindings, headers, substitutions, storage, site, reports);
         return profile === null ? null : profile.duty;
     }
 
-    profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
+    profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): StorageProfile | null {
         const kind = headers.types().kind(storage);
         if (kind !== "Nominal" && kind !== "Union" && kind !== "FixedArray" && kind !== "Variable"
@@ -355,17 +354,16 @@ export class PreparedInputs {
     }
 }
 
-export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     storage: TypeId, site: NodeId, reports: mut<Reports>): boolean {
-    const types = headers.types();
-    const kind = types.kind(storage);
+    const kind = headers.types().kind(storage);
     const retained = kind === "Shared" || kind === "Mutex";
-    const checked = retained ? types.argument(storage, 0) : storage;
+    const checked = retained ? headers.types().argument(storage, 0) : storage;
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, checked, site, reports);
     if (profile === null) return false;
-    if (!profile.mandatory && (types.open(checked) || profile.duty !== "MustFinish")) return true;
-    if (!retained && kind === "Nominal" && headers.requiresFinish(types.nominalOwner(storage))) return true;
-    const origin = types.kind(checked) === "Nominal" ? bindings.nameNode(types.nominalOwner(checked)) : site;
+    if (!profile.mandatory && (headers.types().open(checked) || profile.duty !== "MustFinish")) return true;
+    if (!retained && kind === "Nominal" && headers.requiresFinish(headers.types().nominalOwner(storage))) return true;
+    const origin = headers.types().kind(checked) === "Nominal" ? bindings.nameNode(headers.types().nominalOwner(checked)) : site;
     return abandon(syntax.span(site), syntax.span(origin), reports);
 }
 
@@ -410,23 +408,22 @@ export class Resources {
         this.root = root;
     }
 
-    private track(this: mut<Resources>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,
+    private track(this: mut<Resources>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>,
         place: Place, actual: TypeId, reports: mut<Reports>): boolean {
         const storage = place.storage;
-        const types = headers.types();
-        if (types.kind(storage) !== "Union") return true;
+        if (headers.types().kind(storage) !== "Union") return true;
         if (this.cases === null) this.cases = new PairIndex();
         if (this.cases.insert(storage.index(), 0, 0) === null) {
-            const count = types.alternativeCount(storage);
+            const count = headers.types().alternativeCount(storage);
             if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
-                const arm = types.alternative(storage, index);
+                const arm = headers.types().alternative(storage, index);
                 const duty = builder.releases.duty(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
                 if (duty === null) return false;
                 this.cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
             }
         }
-        writes.trackCases(place, types, actual);
+        writes.trackCases(place, headers.editTypes(), actual);
         return true;
     }
 
@@ -448,7 +445,7 @@ export class Resources {
         return this.mandatory.lookup(place.id.index(), 0) !== null;
     }
 
-    register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, role: ReleaseRole, region: NodeId, reports: mut<Reports>): boolean {
         const guard = syntax.kind(source) === "Using";
         const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
@@ -467,7 +464,7 @@ export class Resources {
         return true;
     }
 
-    start(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    start(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, writes: mut<Initialization>, reports: mut<Reports>): boolean {
         const kind = syntax.kind(this.root);
         if (kind === "ModuleConstant") return true;
@@ -505,16 +502,15 @@ export class Resources {
             } else if (!this.register(syntax, bindings, headers, builder, this.root, receiver,
                 "Binding", this.root, reports)) return false;
         }
-        const types = headers.types();
-        const count = types.parameterCount(signature);
+        const count = headers.types().parameterCount(signature);
         const modifier = syntax.functionModifier(this.root);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.parameterAccess(signature, slot) !== "OwnedArgument") continue;
+            if (headers.types().parameterAccess(signature, slot) !== "OwnedArgument") continue;
             const source = syntax.parameter(this.root, slot);
-            const storage = types.parameterType(signature, slot);
+            const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
-            if (types.kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
+            if (headers.types().kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
                 const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
             }
@@ -524,14 +520,13 @@ export class Resources {
         return true;
     }
 
-    operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
-        const types = headers.types();
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (action.access !== "Value") return true;
             if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
-            if (types.kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
-            const actual = action.kind === "DeclareLocal" ? types.primitive("Never") : installedType(syntax, builder, node);
+            if (headers.types().kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
+            const actual = action.kind === "DeclareLocal" ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
             const place = writes.places().root(node, action.storage);
             return this.track(syntax, headers, builder, writes, place, actual, reports);
         }
@@ -540,7 +535,7 @@ export class Resources {
             || action.kind === "InitializeParameter") {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (target === null) return false;
-            const place = this.cases === null || types.kind(target.type) !== "Union"
+            const place = this.cases === null || headers.types().kind(target.type) !== "Union"
                 ? null : writes.locate(syntax, definition, target);
             const previous = place === null ? target.type : writes.installedCases(place);
             if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
@@ -559,12 +554,12 @@ export class Resources {
                 && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1;
             if (!installation && action.kind === "InitializeField") return true;
             const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
-                && this.cases !== null && types.kind(left.type) === "Union" ? left.place : null;
+                && this.cases !== null && headers.types().kind(left.type) === "Union" ? left.place : null;
             const previous = field === null ? left.type : writes.installedCases(field);
             if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
                 installation ? "Installation" : "Overwrite", region, reports)) return false;
             if (installation && mustFinish(builder.activeScopes(), node)) {
-                if (action.kind === "ConditionalFieldWrite" && this.owes(types, left.type, previous, syntax.span(node), reports)) {
+                if (action.kind === "ConditionalFieldWrite" && this.owes(headers.types(), left.type, previous, syntax.span(node), reports)) {
                     return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
                 }
                 if (reports.stopped()) return false;
@@ -662,7 +657,7 @@ export class Resources {
         return true;
     }
 
-    suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
+    suspend(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
         writes: Initialization, site: NodeId, reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", rowCount(this.slots), syntax.span(site))) return false;
         for (let index: uint32 = 0; index < rowCount(this.slots); index += 1) {

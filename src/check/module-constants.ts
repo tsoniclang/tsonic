@@ -20,9 +20,8 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     const root = syntax.constantValue(definition);
     const action = builder.action(root);
     if (action === null) throw new Error("Missing constant initializer");
-    const types = headers.types();
     if (annotation === null) {
-        if (types.kind(action.type) === "Void") {
+        if (headers.types().kind(action.type) === "Void") {
             reports.report(Finding.local("LOCAL03", syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
@@ -32,7 +31,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     const destination = headers.declaredType(owner);
     if (builder.fit(syntax, headers, root, destination, action.type, "Owned", reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
-        syntax.span(annotation), types.kind(destination), types.kind(action.type)));
+        syntax.span(annotation), headers.types().kind(destination), headers.types().kind(action.type)));
     return false;
 }
 
@@ -75,19 +74,19 @@ export class ModuleValues {
         this.facts.unavailable(root);
     }
 
-    evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
         if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
     }
 
-    request(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, site: NodeId,
+    request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder, site: NodeId,
         reports: mut<Reports>): void {
         this.facts.request(syntax, builder, headers, site, reports);
     }
 
-    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>): boolean {
+    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
             const site = this.counts.at(position);
             const action = builder.action(site);

@@ -15,7 +15,7 @@ import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import { LocalAction, selectedSignature } from "./operations.js";
 
-export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
+export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     reports: mut<Reports>): LocalAction | null {
     const name = syntax.child(node, 0);
     const annotation = syntax.localType(node);
@@ -27,21 +27,19 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Header
     if (source !== null && value === null) return null;
     const type = declared ?? (value === null ? null : value.type) ?? null;
     if (type === null) throw new Error("Missing local type");
-    const types = headers.types();
-    if (types.kind(type) === "Void") {
+    if (headers.types().kind(type) === "Void") {
         if (source !== null && annotation === null) reports.report(Finding.local("LOCAL03", syntax.span(source), syntax.span(name)));
         return null;
     }
-    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value.type,
-        annotation === null ? "Value" : headers.loanAccess(bindings, annotation), reports)) {
+    const annotated = annotation === null ? null : headers.loanAccess(bindings, annotation);
+    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value.type, annotated ?? "Value", reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
-            syntax.span(annotation ?? name), types.kind(type), types.kind(value.type)));
+            syntax.span(annotation ?? name), headers.types().kind(type), headers.types().kind(value.type)));
         return null;
     }
     const base = source === null ? null : builder.action(builder.delivered(syntax, source));
     const signature = base === null ? null : selectedSignature(base);
-    const access = annotation !== null ? headers.loanAccess(bindings, annotation)
-        : signature === null ? "Value" : types.resultBinding(signature).access;
+    const access = annotated ?? (signature === null ? "Value" : headers.types().resultBinding(signature).access);
     if (empty && access !== "Value") {
         reports.report(Finding.access("LOAN01", syntax.span(node), null));
         return null;
@@ -135,16 +133,15 @@ export class LocalFlow {
         return new LocalAction(position.destination() ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local, binding.type, access);
     }
 
-    assign(this: mut<LocalFlow>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
+    assign(this: mut<LocalFlow>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
         place: LocalAction, reports: mut<Reports>): LocalAction | null {
-        const types = headers.types();
         const right = syntax.child(node, 1);
         const value = builder.action(right);
         if (value === null) return null;
         const local = place.local;
         if (!builder.fit(syntax, headers, right, place.type, value.type, "Owned", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
-                syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
+                syntax.span(syntax.child(local, 0)), headers.types().kind(place.type), headers.types().kind(value.type)));
             return null;
         }
         if (!this.writes.availableRoot(local, place.storage, syntax.span(node), reports)) return null;
@@ -154,6 +151,6 @@ export class LocalFlow {
             || this.writes.captured(local));
         const action = state.empty() ? "InitializeLocal" : state.partial() ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
-        return new LocalAction(action, types.primitive("Void"), local, place.storage, place.access);
+        return new LocalAction(action, headers.editTypes().primitive("Void"), local, place.storage, place.access);
     }
 }

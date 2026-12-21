@@ -50,18 +50,18 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Li
     return null;
 }
 
-export function propagate(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
+export function propagate(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<List<Step>>,
     temporaries: uint32, problem: owned<LanguageError>, reports: mut<Reports>): boolean {
     const reason = problem.reason;
     return unwind(syntax, types, request, site, stack, temporaries, reason, problem, reports);
 }
 
-export function propagateFault(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
+export function propagateFault(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<List<Step>>,
     temporaries: uint32, reason: NumericFault | "Bounds", reports: mut<Reports>): boolean {
     return unwind(syntax, types, request, site, stack, temporaries, reason, null, reports);
 }
 
-function unwind(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
+function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<List<Step>>,
     temporaries: uint32, reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
     const primary = syntax.span(request);
     const previous = problem === null ? null : problem.origin;

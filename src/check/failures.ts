@@ -215,7 +215,7 @@ class FailureGraph {
         this.failures.append(position);
     }
 
-    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
+    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
         action: Action, reports: mut<Reports>): FailureTarget | null {
         const target = effect(syntax, headers, action);
         if (target === null) return null;
@@ -263,7 +263,7 @@ class FailureGraph {
         return result !== null && result.value === null ? directFailure : null;
     }
 
-    solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, obligations: List<Boundary>,
+    solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, obligations: List<Boundary>,
         skipped: PairIndex, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(obligations); index += 1) {
             const boundary = rowAt(obligations, index);
@@ -370,7 +370,7 @@ export class FailureChecks {
         if (action.kind === "SourceCall" || action.kind === "ExternalCall" || effect(syntax, headers, action) !== null) this.excluded.append(node);
     }
 
-    close(syntax: Syntax, builder: BodyBuilder, headers: Headers, skipped: PairIndex, reports: mut<Reports>): boolean {
+    close(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, skipped: PairIndex, reports: mut<Reports>): boolean {
         let graph = new FailureGraph(syntax.count());
         return graph.solve(syntax, builder, headers, this.obligations, skipped, reports);
     }

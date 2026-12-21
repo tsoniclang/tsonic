@@ -626,7 +626,7 @@ export class Initialization {
 
     // For cleanup a moved arm contributes no payload. Readability still
     // joins separately and can remain Partial after every duty is gone.
-    trackCases(this: mut<Initialization>, place: Place, types: Types, actual: TypeId): void {
+    trackCases(this: mut<Initialization>, place: Place, types: mut<Types>, actual: TypeId): void {
         if (this.occupied === null) this.occupied = new PairIndex();
         if (this.vacant === null) this.vacant = types.primitive("Never");
         const next = rowCount(this.cells);

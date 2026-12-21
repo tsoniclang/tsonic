@@ -115,6 +115,11 @@ function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<
     return new Partition(possible ? types.primitive("Absence") : empty, kept.count() === count ? source : types.sortedUnion(kept));
 }
 
+export function partitionAbsence(types: mut<Types>, source: TypeId, reports: mut<Reports>, site: Span): Partition | null {
+    const absence = types.primitive("Absence");
+    return partition(types, source, absence, reports, site);
+}
+
 export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Partition | null {
     const empty = types.primitive("Never");
     if (types.patterned(source)) throw new Error("A pattern cannot be a value");

@@ -1,7 +1,6 @@
 import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { type ReceiverAccess, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
-import { matchingClaim } from "../signatures/contracts.js";
 import { InterfaceSupply, type Interfaces } from "./interfaces.js";
 import { Continuations } from "./continuations.js";
 import { Retention } from "./retention.js";
@@ -816,12 +815,11 @@ export class BodyBuilder {
         this.payloads.truncate(mark.payloads);
     }
 
-    fit(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, node: NodeId, destination: TypeId, source: TypeId,
+    fit(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
         access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
-        const types = headers.types();
         if (!this.fitSource(syntax, headers, node, destination, source, access, reports)) return false;
         if (access === null || this.preparation.trial()) return true;
-        const kind = types.kind(source);
+        const kind = headers.types().kind(source);
         if (kind !== "Interface" && kind !== "Union") return true;
         const root = this.delivered(syntax, node);
         const form = syntax.kind(root);
@@ -848,32 +846,30 @@ export class BodyBuilder {
         return true;
     }
 
-    private fitSource(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, node: NodeId, destination: TypeId, source: TypeId,
+    private fitSource(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
         access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
-        const types = headers.types();
         const site = syntax.span(node);
-        if (accepts(types, destination, source, reports, site)) return true;
-        const kind = types.kind(source);
+        if (accepts(headers.types(), destination, source, reports, site)) return true;
+        const kind = headers.types().kind(source);
         if (reports.stopped() || access === "Mut" || (kind !== "Nominal" && kind !== "Variable")) return false;
-        const union = types.kind(destination) === "Union";
-        if (!union && types.kind(destination) !== "Interface") return false;
-        const owner = kind === "Nominal" ? types.nominalOwner(source) : null;
+        const union = headers.types().kind(destination) === "Union";
+        if (!union && headers.types().kind(destination) !== "Interface") return false;
+        const owner = kind === "Nominal" ? headers.types().nominalOwner(source) : null;
         if (owner !== null && !this.preparation.requireHeader(syntax, headers.inputs, owner, node, reports)) return false;
         const receiver = owner === null ? source : headers.declaredType(owner);
-        const claims = headers.contracts;
-        const count = union ? types.alternativeCount(destination) : 1;
+        const count = union ? headers.types().alternativeCount(destination) : 1;
         if (!reports.admitWork("conformance", count, site)) return false;
         let head: NodeId | null = null;
         let selected: TypeId | null = null;
         for (let index: uint32 = 0; index < count; index += 1) {
-            const arm = union ? types.alternative(destination, index) : destination;
-            if (types.kind(arm) !== "Interface") continue;
-            const width = types.argumentCount(arm);
+            const arm = union ? headers.types().alternative(destination, index) : destination;
+            if (headers.types().kind(arm) !== "Interface") continue;
+            const width = headers.types().argumentCount(arm);
             if (!reports.admitWork("conformance", width, site)) return false;
             let argumentsList = new TypeList();
-            for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(types.argument(arm, slot));
-            const claim = matchingClaim(types, this.substitutions, claims, receiver, source, types.nominalOwner(arm),
-                argumentsList, false, reports, site);
+            for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(headers.types().argument(arm, slot));
+            const contract = headers.types().nominalOwner(arm);
+            const claim = headers.directClaim(this.substitutions, receiver, source, contract, argumentsList, reports, site);
             if (reports.stopped()) return false;
             if (claim === null) continue;
             if (head !== null) return false;
