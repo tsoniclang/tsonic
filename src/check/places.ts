@@ -1,3 +1,5 @@
+import { DeclarationList } from "../model/id-lists.js";
+import type { Origin } from "../types/origins.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -39,7 +41,81 @@ export class Place implements ImplicitlyCopyable {
     }
 }
 
+export class SupportPath implements ImplicitlyCopyable {
+    readonly first: uint32;
+    private readonly count: uint32;
+    readonly common: boolean;
+
+    constructor(first: uint32, count: uint32, common: boolean) {
+        this.first = first;
+        this.count = count;
+        this.common = common;
+    }
+
+    fieldCount(): uint32 { return this.count; }
+
+    suffix(skip: uint32): SupportPath | null {
+        return skip >= this.count ? null : new SupportPath(this.first + skip, this.count - skip, this.common);
+    }
+}
+
+class SupportPaths {
+    private fields: DeclarationList;
+    private prefixes: PairIndex;
+
+    constructor() {
+        this.fields = new DeclarationList();
+        this.prefixes = new PairIndex();
+    }
+
+    field(path: SupportPath, index: uint32): DeclarationId {
+        if (index >= path.fieldCount()) throw new Error("Invalid support field");
+        return this.fields.at(path.first + index);
+    }
+
+    private finish(this: mut<SupportPaths>, first: uint32, common: boolean): SupportPath {
+        // Positive prefixes name edges. Left key zero names their completed ranges.
+        let prefix: uint32 = 1;
+        const end = this.fields.count();
+        for (let index = first; index < end; index += 1) {
+            const next = this.prefixes.count() + 2;
+            prefix = this.prefixes.insert(prefix, this.fields.at(index).index(), next) ?? next;
+        }
+        const previous = this.prefixes.insert(0, prefix, first);
+        if (previous !== null) this.fields.truncate(first);
+        return new SupportPath(previous ?? first, end - first, common);
+    }
+
+    private append(this: mut<SupportPaths>, path: SupportPath, skip: uint32): void {
+        for (let index = skip; index < path.fieldCount(); index += 1) {
+            const field = this.field(path, index);
+            this.fields.append(field);
+        }
+    }
+
+    install(this: mut<SupportPaths>, records: List<Place>, into: Place, path: SupportPath | null): SupportPath {
+        const first = this.fields.count();
+        for (let current = into; current.parent !== null; current = rowAt(records, current.parent.index())) {
+            if (current.field === null) this.fields.truncate(first);
+            else this.fields.append(current.field);
+        }
+        this.fields.reverseFrom(first);
+        if (path !== null && !into.indexed) this.append(path, 0);
+        return this.finish(first, path === null || path.common);
+    }
+
+    map(this: mut<SupportPaths>, origin: Origin, path: SupportPath | null): SupportPath {
+        const first = this.fields.count();
+        for (let index: uint32 = 0; index < origin.fieldCount(); index += 1) this.fields.append(origin.field(index));
+        if (path === null) return this.finish(first, origin.shape === "Common");
+        if (origin.inputDepth === null) throw new Error("Missing selected input path");
+        this.append(path, origin.inputDepth);
+        return this.finish(first, path.common);
+    }
+}
+
 export class Places {
+    private supports: SupportPaths | null;
     private roots: PairIndex;
     private steps: uint32;
     private fields: PairIndex;
@@ -51,6 +127,7 @@ export class Places {
     private children: List<List<PlaceId>>;
 
     constructor() {
+        this.supports = null;
         this.roots = new PairIndex();
         this.steps = 0;
         this.fields = new PairIndex();
@@ -60,6 +137,21 @@ export class Places {
         this.records = createList<Place>();
         this.active = new PairIndex();
         this.children = createList<List<PlaceId>>();
+    }
+
+    supportField(path: SupportPath, index: uint32): DeclarationId {
+        if (this.supports === null) throw new Error("Missing support paths");
+        return this.supports.field(path, index);
+    }
+
+    installedPath(this: mut<Places>, into: Place, path: SupportPath | null): SupportPath {
+        if (this.supports === null) this.supports = new SupportPaths();
+        return this.supports.install(this.records, into, path);
+    }
+
+    mappedPath(this: mut<Places>, origin: Origin, path: SupportPath | null): SupportPath {
+        if (this.supports === null) this.supports = new SupportPaths();
+        return this.supports.map(origin, path);
     }
 
     at(id: PlaceId): Place { return rowAt(this.records, id.index()); }

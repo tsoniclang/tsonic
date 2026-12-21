@@ -186,7 +186,7 @@ class Grants {
         }
     }
 
-    selects(result: Result, source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
+    selects(places: Places, result: Result, source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
         const path = source.path;
         if (result.access !== "Value" || path === null || result.suffix === null) return true;
         if (!reports.admitWork("access", path.fieldCount(), syntax.span(result.node))) return false;
@@ -195,7 +195,7 @@ class Grants {
         while (suffix !== null && index < path.fieldCount()) {
             const step = this.projection(suffix);
             if (step.field === null) break;
-            if (step.field.index() !== path.field(index).index()) return false;
+            if (step.field.index() !== places.supportField(path, index).index()) return false;
             suffix = step.outer;
             index += 1;
         }
@@ -419,7 +419,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (!reports.admitWork("access", rowCount(sources), syntax.span(task.node))) return false;
             for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
                 const source = rowAt(sources, index);
-                if (source.carried || !held.selects(task, source, syntax, reports)) {
+                if (source.carried || !held.selects(writes.placeTable(), task, source, syntax, reports)) {
                     if (reports.stopped()) return false;
                     continue;
                 }

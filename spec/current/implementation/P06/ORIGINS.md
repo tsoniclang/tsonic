@@ -104,6 +104,15 @@ step. Enqueue siblings in stack order, sharing their enclosing prefix.
 On resumption trim only the steps above that demand's prefix. Resolve
 the origin in the checked binding when applying the map.
 
+A support retains a field range in its invocation's place table and
+whether the bound is common. Share equal sequences, including repeated
+installations. Reading a subobject can advance the start of the range.
+Installing it elsewhere attaches the new prefix once. Keep common and
+precise bounds distinct in the support key even when their fields and
+source place coincide. A later replacement through the common bound
+must still account for the whole value. Only the replacement summary
+that outlives this invocation needs to copy those fields.
+
 At body entry, distinguish the carried leaves of an owned input from
 borrows of the storage holding it. Track the original input path as
 well as its present path through moves and installations. Replacing

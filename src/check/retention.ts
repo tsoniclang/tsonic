@@ -192,7 +192,7 @@ function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings,
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
     for (let end = path.fieldCount(); end > 0; end -= 1) {
-        if (place.parent === null || (place.field === null || place.field.index() !== path.field(end - 1).index())) return false;
+        if (place.parent === null || (place.field === null || place.field.index() !== writes.placeTable().supportField(path, end - 1).index())) return false;
         if (end === path.fieldCount() && !source.carried
             && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
         place = writes.placeTable().at(place.parent);

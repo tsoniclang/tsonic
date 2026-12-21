@@ -42,7 +42,7 @@ class Backing {
         this.depth = source.place.depth;
         this.carried = source.carried;
         this.exclusive = source.exclusive;
-        this.common = source.path === null || source.path.shape === "Common";
+        this.common = source.path === null || source.path.common;
         this.start = start;
         this.input = input;
         this.end = end;
@@ -82,7 +82,7 @@ class Backings {
             if (this.fields === null) this.fields = new DeclarationList();
             const start = this.fields.count();
             if (path !== null) {
-                for (let step: uint32 = 0; step < length; step += 1) this.fields.append(path.field(step));
+                for (let step: uint32 = 0; step < length; step += 1) this.fields.append(scope.placeTable().supportField(path, step));
             }
             const input = this.fields.count();
             if (original) {

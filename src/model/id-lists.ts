@@ -24,8 +24,12 @@ export class DeclarationList {
     append(this: mut<DeclarationList>, declaration: DeclarationId): void { this.slots.append(declaration.index()); }
     clear(this: mut<DeclarationList>): void { this.slots.clear(); }
 
-    reverse(this: mut<DeclarationList>): void {
-        let first: uint32 = 0;
+    truncate(this: mut<DeclarationList>, count: uint32): void { this.slots.truncate(count); }
+
+    reverse(this: mut<DeclarationList>): void { this.reverseFrom(0); }
+
+    reverseFrom(this: mut<DeclarationList>, start: uint32): void {
+        let first = start;
         let end = this.slots.count();
         while (end - first > 1) {
             end -= 1;
