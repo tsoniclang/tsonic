@@ -361,6 +361,7 @@ export class Reports {
     private instances: Counter;
     private readonly depth: uint32;
     private readonly frames: uint32;
+    private suspended: uint32 = 0;
     private steps: Counter;
     private allocated: Counter;
     private nestingFailure: LimitIssue | null = null;
@@ -370,6 +371,18 @@ export class Reports {
     beginFlow(this: mut<Reports>): uint32 {
         this.flowDepth += 1;
         return this.findings.count();
+    }
+
+    bodyCheckpoint(): Counter {
+        if (this.flowDepth !== 0) throw new Error("Unclosed flow boundary");
+        return this.diagnostics.fork();
+    }
+
+    abandonBody(this: mut<Reports>, checkpoint: Counter): void {
+        if (this.stopped() || checkpoint.used() > this.diagnostics.used()) throw new Error("Invalid body boundary");
+        this.flowDepth = 0;
+        this.diagnostics = checkpoint;
+        while (this.findings.count() > checkpoint.used()) this.findings.pop();
     }
 
     settleFlow(this: mut<Reports>, mark: uint32, stable: boolean): boolean {
@@ -432,11 +445,21 @@ export class Reports {
         return !this.stopped() && this.allocated.admit(bytes, site);
     }
 
+    suspendEvaluation(this: mut<Reports>, active: uint32): void {
+        if (active > this.frames - this.suspended) throw new Error("Unadmitted evaluator stack");
+        this.suspended += active;
+    }
+
+    resumeEvaluation(this: mut<Reports>, active: uint32): void {
+        if (active > this.suspended) throw new Error("Missing evaluator stack");
+        this.suspended -= active;
+    }
+
     admitEvaluation(this: mut<Reports>, site: ChargeSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
         if (this.stopped()) return false;
         if (enabled && !this.steps.admit(1, site)) return false;
-        if (active >= this.frames) {
-            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", active, 1, this.frames, site);
+        if (active >= this.frames - this.suspended) {
+            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", this.suspended + active, 1, this.frames, site);
             return false;
         }
         return this.allocated.admit(bytes, site);

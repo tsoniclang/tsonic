@@ -121,7 +121,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
 export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
     action: Arithmetic, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);
-    const value = facts.query(syntax, builder, types, count, reports);
+    const value = facts.query(syntax, builder, types, count, reports, "Operand");
     if (value === null) return false;
     if (value === "Dynamic" || value === "Fault") return true;
     if (value === true || value === false || value === "Absence" || value.kind !== "Number") {

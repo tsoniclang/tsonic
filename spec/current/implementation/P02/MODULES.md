@@ -208,3 +208,34 @@ alternative in `constantKind()` even for a wider declared union. Numeric
 payloads are high and low words, not a host float. A constant declaration
 consumes no instance budget. Check its binding, annotations, initializer
 uses and coverage in the same publication pass as callable declarations.
+
+## Dependencies between calls and initializers
+
+Check the initializer expressions against headers before demanding any
+values. A concrete required invocation evaluates actuals in source order
+and uses the selected declaration, never an overload search from actual
+values. Only execute an available checked body. The checker, not the
+evaluator, opens a missing declaration. The session keeps one ordered
+stack of demands. Nested initializer reads identify their enclosing active
+request until answered. A shared dependency with an answer is not a cycle.
+
+If a module evaluation waits for a function, retain its execution stack
+including evaluated arguments and local state. Resume that operation when
+the producer settles. If checking a function itself needs another producer,
+discard just that unpublished check's decisions, grants, demands, pending
+requirements and provisional findings, including unfinished loop rounds.
+Charge for reopening its range before clearing it. Check it afresh after
+the producer. Never reset consumed work, steps, storage, or a refused
+limit. A diagnostic ceiling already hit before a demand still wins.
+Failed producers do not acquire a body, turn into constants or cause
+consumers to open an unchecked initializer.
+
+A flow truth query cannot assume the result it helps compute. For
+`const result = test(false)`, a read of result behind a runtime
+parameter may be unexecuted. Keep both possibilities while checking
+such a test with no independent answer. An actual execution that reads
+that pending result instead reports CONST02. An explicit static input or
+a mandatory operand check cannot substitute an unknown value. Ordinary
+recursive calls need only a header for selection; recursion during
+evaluation executes distinct activations and spends the ordinary
+evaluation budget. Keep every inducing call in the diagnostic trail.

@@ -56,7 +56,7 @@ export class Repetition {
             if (initial !== null) {
                 writes.enter(control.live());
                 const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, reports);
-                if (reports.stopped()) return false;
+                if (reports.stopped() || builder.preparation.pending()) return false;
                 this.initialValid = completion !== null;
                 if (completion === "NoReturn") this.initialStop = initial;
             }
@@ -69,7 +69,7 @@ export class Repetition {
         const reached = control.live() && this.initialStop === null;
         writes.enter(reached);
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, reports);
-        if (reports.stopped()) return false;
+        if (reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
         if (result === "NoReturn" && reached) this.exits.append(new Completion("NoReturn", node));
         const action = builder.action(node);
@@ -109,7 +109,7 @@ export class Repetition {
         if (step !== null) {
             writes.enter(backLive);
             const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, reports);
-            if (reports.stopped()) return null;
+            if (reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
             if (backLive && completion === "NoReturn") {
                 this.exits.append(new Completion("NoReturn", step));

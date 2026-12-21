@@ -449,7 +449,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (visit.next < end) {
             if (visit.next === 1 || visit.next === 2) {
                 visit.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
-                if (reports.stopped()) return null;
+                if (reports.stopped() || builder.preparation.pending()) return null;
             }
             const child = syntax.child(node, visit.slot(visit.next));
             const position = kind === "Member" ? "Receiver"
@@ -468,7 +468,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             continue;
         }
         pending.pop();
-        if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports)) return null;
+        if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const literal = prepareLiteral(syntax, node, kind, reports);
             if (reports.stopped()) return null;
@@ -499,7 +499,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
-        if (reports.stopped()) return null;
+        if (reports.stopped() || builder.preparation.pending()) return null;
         if (action !== null) {
             builder.decide(node, action);
             if (action.kind === "Comptime") {

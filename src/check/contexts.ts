@@ -1,3 +1,4 @@
+import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -270,6 +271,7 @@ export class BodyMark {
 }
 
 export class BodyBuilder {
+    readonly preparation = new Preparation();
     private payloads = new List<NodeId>();
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
@@ -479,6 +481,11 @@ export class BodyBuilder {
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.payloads.append(argument);
+    }
+
+    checkedBody(declaration: DeclarationId): CheckedBody | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        return this.definitions.at(declaration.index())?.body ?? null;
     }
 
     needsBody(declaration: DeclarationId): boolean {

@@ -488,6 +488,34 @@ to meet the static expression rule, including the constituents that need
 not execute. A cached failure or dynamic result cannot supply that input.
 Keep ordinary calls outside the required evaluation boundary at runtime.
 
+## Evaluating checked source calls
+
+The scalar evaluator enters a selected direct function only for a required
+request, not while checking the eligibility of a previously computed local.
+For example `const n = f(); return comptime(n);` inside a function
+cannot retroactively execute f. An explicit request around f itself can.
+Use the [declaration demand order](MODULES.md#dependencies-between-calls-and-initializers).
+
+Each invocation owns its arguments and local slots, indexed by formal
+position and declaration identity, not the name. A new binding resets its
+slot on every entry. Do not memoize per-expression results inside a
+function: two iterations, two recursive calls or two invocations of
+the same selected body need not see the same storage. Initializer
+dependencies are outside this storage. Preserve signed and floating
+bits, use the selected arithmetic policy, and install a compound update
+only after its calculation succeeds.
+
+Use iterative expression and control cursors. A call consumes arguments
+left to right, runs the checked block, then resumes its caller with the
+returned value. An if executes exactly one arm. A loop initializes once,
+tests before the body and runs its step after normal body completion or
+continue, never after break. Follow the selected loop target. No cursor
+after a reached return can induce another operation. Reject a reached
+unsupported action; do not evaluate unselected operands or let a void
+completion become a materialized scalar. A dynamic shift fault reached
+in a called function is CONST04, distinct from a statically invalid
+operand that already makes the body ill-typed.
+
 ## Copy requests
 
 An ordinary owned destination checks the capability of its actual source,

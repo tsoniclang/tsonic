@@ -1,4 +1,5 @@
-import { checkConstants } from "./module-constants.js";
+import { Demand } from "./preparation.js";
+import { ModuleValues } from "./module-constants.js";
 import type { DeclarationId } from "../model/ids.js";
 import { specialize } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -45,132 +46,37 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         const block = bindings.blockNode(scope);
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
     }
-    if (constants.count() !== 0 && !checkConstants(syntax, bindings, headers, builder, constants, reports)) return null;
-    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
-        const id = bindings.declarationAt(position);
-        if (!builder.needsBody(id) || !headers.resolved(id)) continue;
-        const definition = bindings.definition(id);
-        const constructor = syntax.kind(definition) === "Constructor";
-        const annotation = constructor ? null : headers.annotation(id);
-        const scope = bindings.blockScope(id);
-        const block = bindings.blockNode(scope);
-        const parent = bindings.parent(id);
-        const writes = new Initialization(constructor ? parent : null, syntax);
-        const result = headers.resultType(id);
-        const resultKind = headers.types().kind(result);
-        const control = new Control(syntax, block);
-        const locals = new LocalFlow(writes);
-        let exits = new List<Completion>();
-        const loops = new List<Repetition>();
-        let retry: Repetition | null = null;
-        const ranges = new List<ScopeExits | null>();
-        const branches = new List<Split>();
-        let valid = true;
-        while (true) {
-            const point = control.point();
-            if (point === "End") break;
-            if (point === "Open") {
-                const loop: Repetition = retry ?? new Repetition(control.statement(), exits);
-                retry = null;
-                if (!loop.start(syntax, bindings, headers, id, control, builder, locals, ranges, reports)) return null;
-                loops.append(loop);
-                exits = loop.exits;
-                continue;
-            }
-            if (point === "Back") {
-                const loop = loops.pop();
-                const outcome = loop.finish(syntax, bindings, headers, id, control, builder, locals, ranges, reports);
-                if (outcome === null) return null;
-                exits = loop.previous;
-                if (outcome === "Repeat") retry = loop;
-                else if (!loop.valid) {
-                    if (loops.count() === 0) valid = false;
-                    else loops.at(loops.count() - 1).valid = false;
-                }
-                continue;
-            }
-            if (point === "Enter") {
-                ranges.append(null);
-                control.enter(exits.count());
-                continue;
-            }
-            if (point === "Leave") {
-                const closed = control.leave();
-                const slot = bindings.scopeOf(closed.node).index() - scope.index();
-                ranges.replace(slot, new ScopeExits(closed.node, closed.first, exits, control.live()));
-                continue;
-            }
-            if (point === "Alternate") {
-                const split = branches.at(branches.count() - 1);
-                if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
-                const action = builder.action(control.selection());
-                if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
-                    syntax.span(control.selection()), reports)) return null;
-                control.alternate();
-                continue;
-            }
-            if (point === "Join") {
-                if (!writes.join(branches.pop(), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return null;
-                control.join();
-                continue;
-            }
-            const statement = control.statement();
-            const form = syntax.kind(statement);
-            const current = loops.count() === 0 ? null : loops.at(loops.count() - 1);
-            if (form === "Break" || form === "Continue") {
-                if (current === null) {
-                    if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return null;
-                    valid = false;
-                } else {
-                    builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
-                    if (control.live()) {
-                        const jump = new Completion(form, statement);
-                        exits.append(jump);
-                        if (!current.transfer(syntax, headers, locals, jump, reports)) return null;
-                    }
-                    control.jump(form);
-                }
-                control.advance(true, null);
-                continue;
-            }
-            writes.enter(control.live());
-            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, reports);
+    const values = new ModuleValues();
+    if (!values.prepare(syntax, bindings, headers, builder, constants, reports)) return null;
+    const preparation = builder.preparation;
+    let constant: uint32 = 0;
+    let request: uint32 = 0;
+    let declaration: uint32 = 0;
+    while (!reports.stopped()) {
+        const current = preparation.current();
+        if (current !== null) {
+            if (syntax.kind(bindings.definition(current)) === "ModuleConstant") {
+                values.evaluate(syntax, bindings, headers, builder, current, reports);
+            } else if (!prepareBody(syntax, bindings, headers, builder, current, reports)) return null;
             if (reports.stopped()) return null;
-            let accepted = completion !== null;
-            const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
-            if (control.live() && terminator !== "Normal") {
-                if (terminator === "Return" && !writes.complete(syntax, bindings, statement, reports)) accepted = false;
-                if (reports.stopped()) return null;
-                exits.append(new Completion(terminator, statement));
+            preparation.advance();
+        } else if (constant < constants.count()) {
+            const id = constants.at(constant);
+            constant += 1;
+            if (!preparation.settled(id)) preparation.begin(new Demand(id, bindings.nameNode(id)));
+        } else if (request < values.requests.count()) {
+            values.request(syntax, headers, builder, values.requests.at(request), reports);
+            if (preparation.pending()) preparation.advance();
+            else request += 1;
+        } else if (declaration < bindings.count()) {
+            const id = bindings.declarationAt(declaration);
+            declaration += 1;
+            if (!preparation.settled(id) && builder.needsBody(id) && headers.resolved(id)) {
+                preparation.begin(new Demand(id, bindings.nameNode(id)));
             }
-            if (!accepted) {
-                if (current === null) valid = false;
-                else current.valid = false;
-            }
-            if (form === "If") {
-                const action = builder.action(statement);
-                const outcome = action?.kind === "Branch" ? action.outcome : "Either";
-                branches.append(writes.split(statement));
-                if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
-                    syntax.span(statement), reports)) return null;
-                control.advance(terminator !== "Normal", outcome);
-            } else control.advance(terminator !== "Normal", null);
-        }
-        if (control.live()) {
-            if (!writes.complete(syntax, bindings, block, reports)) valid = false;
-            if (reports.stopped()) return null;
-        }
-        if (control.live() && resultKind !== "Void") {
-            const bodySpan = syntax.span(block);
-            const end = bodySpan.end();
-            if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), resultKind))) return null;
-            valid = false;
-        }
-        if (!valid) continue;
-        const executable = !syntax.isTemplate(id.index());
-        if (executable && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return null;
-        builder.complete(id, new CheckedBody(id, definition, scope, headers.callableType(id), result, ranges), executable);
+        } else break;
     }
+    if (reports.stopped() || !values.checkShifts(syntax, headers, builder, reports)) return null;
     if (!headers.finishDomains(reports)) return null;
     if (!reports.hasErrors() && !specialize(syntax, bindings, headers, builder, reports)) {
         if (reports.stopped()) return null;
@@ -179,4 +85,149 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (!headers.finishStorage(bindings, reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish();
+}
+
+function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+    id: DeclarationId, reports: mut<Reports>): boolean {
+    const mark = builder.mark();
+    const requirements = headers.requirements().mark();
+    const findings = reports.bodyCheckpoint();
+    const body = checkBody(syntax, bindings, headers, builder, id, reports);
+    if (reports.stopped()) return false;
+    if (builder.preparation.pending()) {
+        const block = bindings.blockNode(bindings.blockScope(id));
+        const end = syntax.subtreeEnd(block);
+        if (!reports.admitWork("bodies", end - block.index(), syntax.span(block))) return false;
+        builder.rewind(mark, block.index(), end);
+        headers.requirements().rewind(requirements);
+        reports.abandonBody(findings);
+        return true;
+    }
+    if (body === null) return true;
+    const executable = !syntax.isTemplate(id.index());
+    if (executable && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return false;
+    builder.complete(id, body, executable);
+    return true;
+}
+
+function checkBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+    id: DeclarationId, reports: mut<Reports>): CheckedBody | null {
+    const definition = bindings.definition(id);
+    const constructor = syntax.kind(definition) === "Constructor";
+    const annotation = constructor ? null : headers.annotation(id);
+    const scope = bindings.blockScope(id);
+    const block = bindings.blockNode(scope);
+    const parent = bindings.parent(id);
+    const writes = new Initialization(constructor ? parent : null, syntax);
+    const result = headers.resultType(id);
+    const resultKind = headers.types().kind(result);
+    const control = new Control(syntax, block);
+    const locals = new LocalFlow(writes);
+    let exits = new List<Completion>();
+    const loops = new List<Repetition>();
+    let retry: Repetition | null = null;
+    const ranges = new List<ScopeExits | null>();
+    const branches = new List<Split>();
+    let valid = true;
+    while (true) {
+        const point = control.point();
+        if (point === "End") break;
+        if (point === "Open") {
+            const loop: Repetition = retry ?? new Repetition(control.statement(), exits);
+            retry = null;
+            if (!loop.start(syntax, bindings, headers, id, control, builder, locals, ranges, reports)) return null;
+            loops.append(loop);
+            exits = loop.exits;
+            continue;
+        }
+        if (point === "Back") {
+            const loop = loops.pop();
+            const outcome = loop.finish(syntax, bindings, headers, id, control, builder, locals, ranges, reports);
+            if (outcome === null) return null;
+            exits = loop.previous;
+            if (outcome === "Repeat") retry = loop;
+            else if (!loop.valid) {
+                if (loops.count() === 0) valid = false;
+                else loops.at(loops.count() - 1).valid = false;
+            }
+            continue;
+        }
+        if (point === "Enter") {
+            ranges.append(null);
+            control.enter(exits.count());
+            continue;
+        }
+        if (point === "Leave") {
+            const closed = control.leave();
+            const slot = bindings.scopeOf(closed.node).index() - scope.index();
+            ranges.replace(slot, new ScopeExits(closed.node, closed.first, exits, control.live()));
+            continue;
+        }
+        if (point === "Alternate") {
+            const split = branches.at(branches.count() - 1);
+            if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
+            const action = builder.action(control.selection());
+            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
+                syntax.span(control.selection()), reports)) return null;
+            control.alternate();
+            continue;
+        }
+        if (point === "Join") {
+            if (!writes.join(branches.pop(), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return null;
+            control.join();
+            continue;
+        }
+        const statement = control.statement();
+        const form = syntax.kind(statement);
+        const current = loops.count() === 0 ? null : loops.at(loops.count() - 1);
+        if (form === "Break" || form === "Continue") {
+            if (current === null) {
+                if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return null;
+                valid = false;
+            } else {
+                builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
+                if (control.live()) {
+                    const jump = new Completion(form, statement);
+                    exits.append(jump);
+                    if (!current.transfer(syntax, headers, locals, jump, reports)) return null;
+                }
+                control.jump(form);
+            }
+            control.advance(true, null);
+            continue;
+        }
+        writes.enter(control.live());
+        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, reports);
+        if (reports.stopped() || builder.preparation.pending()) return null;
+        let accepted = completion !== null;
+        const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
+        if (control.live() && terminator !== "Normal") {
+            if (terminator === "Return" && !writes.complete(syntax, bindings, statement, reports)) accepted = false;
+            if (reports.stopped()) return null;
+            exits.append(new Completion(terminator, statement));
+        }
+        if (!accepted) {
+            if (current === null) valid = false;
+            else current.valid = false;
+        }
+        if (form === "If") {
+            const action = builder.action(statement);
+            const outcome = action?.kind === "Branch" ? action.outcome : "Either";
+            branches.append(writes.split(statement));
+            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
+                syntax.span(statement), reports)) return null;
+            control.advance(terminator !== "Normal", outcome);
+        } else control.advance(terminator !== "Normal", null);
+    }
+    if (control.live()) {
+        if (!writes.complete(syntax, bindings, block, reports)) valid = false;
+        if (reports.stopped()) return null;
+    }
+    if (control.live() && resultKind !== "Void") {
+        const bodySpan = syntax.span(block);
+        const end = bodySpan.end();
+        if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), resultKind))) return null;
+        valid = false;
+    }
+    return valid ? new CheckedBody(id, definition, scope, headers.callableType(id), result, ranges) : null;
 }

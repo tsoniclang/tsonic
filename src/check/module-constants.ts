@@ -106,28 +106,35 @@ function checkTypes(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     return true;
 }
 
-export function checkConstants(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    constants: List<DeclarationId>, reports: mut<Reports>): boolean {
-    const counts = new List<NodeId>();
-    const requests = new List<NodeId>();
-    const facts = new ScalarFacts("Initializers");
-    if (!checkTypes(syntax, bindings, headers, builder, constants, facts, counts, requests, reports)) return false;
-    for (let position: uint32 = 0; position < constants.count(); position += 1) {
-        const owner = constants.at(position);
+export class ModuleValues {
+    readonly requests = new List<NodeId>();
+    private counts = new List<NodeId>();
+    private facts = new ScalarFacts("Initializers");
+
+    prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+        constants: List<DeclarationId>, reports: mut<Reports>): boolean {
+        return checkTypes(syntax, bindings, headers, builder, constants, this.facts, this.counts, this.requests, reports);
+    }
+
+    evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
-        const value = facts.require(syntax, builder, headers.types(), definition, reports);
-        if (reports.stopped()) return false;
+        const value = this.facts.require(syntax, builder, headers.types(), definition, reports);
         if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
     }
-    for (let position: uint32 = 0; position < requests.count(); position += 1) {
-        const site = requests.at(position);
-        if (!facts.request(syntax, builder, headers.types(), site, reports) && reports.stopped()) return false;
+
+    request(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, site: NodeId,
+        reports: mut<Reports>): void {
+        this.facts.request(syntax, builder, headers.types(), site, reports);
     }
-    for (let position: uint32 = 0; position < counts.count(); position += 1) {
-        const site = counts.at(position);
-        const action = builder.action(site);
-        if (action?.kind === "Arithmetic" && shift(action.operator)
-            && !checkCount(syntax, builder, headers.types(), facts, site, action, reports) && reports.stopped()) return false;
+
+    checkShifts(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
+            const site = this.counts.at(position);
+            const action = builder.action(site);
+            if (action?.kind === "Arithmetic" && shift(action.operator)
+                && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
+        }
+        return true;
     }
-    return true;
 }

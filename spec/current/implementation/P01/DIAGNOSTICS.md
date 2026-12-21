@@ -162,6 +162,18 @@ An explicit `comptime(1+2)` in a return statement uses four frames
 in total (three simultaneous) and one result, hence four steps and
 400 bytes. Its target names the operation; it is not another operand.
 
+A source call uses an expression frame and reserves one scalar slot per
+argument before opening it. Bindings reserve a slot on execution.
+Each reached statement or block control cursor costs one step, one
+active frame and 16 bytes; revisiting a loop body pays again even if it
+is empty. Expression uses within a statement pay their own charges.
+A parked initializer's live frames count while checking its callee and
+all nested dependencies. Restore that depth on resumption, not the
+consumed units. Thus `const n = comptime(square(8));` for a direct
+`return x * x;` has six expression frames, two cursors, one argument,
+one scratch reservation and two materialized results: eight steps,
+five simultaneous frames and 592 bytes.
+
 ## Control flow
 
 1. The first input refusal ends admission. `Invalid` is not capped by the
