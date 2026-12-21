@@ -601,6 +601,22 @@ export class Requirements {
         return true;
     }
 
+    forwardBinding(this: mut<Requirements>, types: Types, writes: mut<Initialization>, sources: mut<List<Support>>,
+        binding: uint32, part: Place | null, outer: TransferId | null, site: Span, reports: mut<Reports>): boolean {
+        const loan = writes.loanTable().binding(binding);
+        const selected = loan.filtered(writes, part, site, reports);
+        if (reports.stopped()) return false;
+        const count = selected === null ? rowCount(loan.sources) : rowCount(selected);
+        if (!reports.admitWork("access", count, site)) return false;
+        // The closure environment is one group. A place retains its projection.
+        const transfer = part === null ? this.group(outer) : outer;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const source: Support = selected === null ? rowAt(writes.loanTable().binding(binding).sources, index) : rowAt(selected, index);
+            if (!this.forward(types, writes.places(), sources, source, transfer, site, reports)) return false;
+        }
+        return true;
+    }
+
     forward(types: Types, places: mut<Places>, sources: mut<List<Support>>, source: Support,
         transfer: TransferId | null, site: Span, reports: mut<Reports>): boolean {
         if (transfer === null) {
@@ -708,17 +724,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
             if (action.kind === "Closure") {
                 const binding = writes.loans === null ? null : writes.loans.position(node);
-                if (writes.loans !== null && binding !== null) {
-                    const loan = writes.loans.binding(binding);
-                    const selected = loan.filtered(writes, null, site, reports);
-                    if (reports.stopped()) return null;
-                    const captures: borrow<List<Support>> = selected ?? loan.sources;
-                    if (!reports.admitWork("access", rowCount(captures), site)) return null;
-                    const environment = pending.group(demand.transfer);
-                    for (let index: uint32 = 0; index < rowCount(captures); index += 1) {
-                        if (!pending.forward(headers.types(), writes.places(), sources, rowAt(captures, index), environment, site, reports)) return null;
-                    }
-                }
+                if (binding !== null && !pending.forwardBinding(headers.types(), writes, sources, binding, null,
+                    demand.transfer, site, reports)) return null;
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
                 if (action.captures !== null && action.captures.writes) {
@@ -773,15 +780,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     continue;
                 }
                 const binding = writes.loans === null ? null : writes.loans.position(place.root);
-                if (writes.loans !== null && binding !== null) {
-                    const loan = writes.loans.binding(binding);
-                    const selected = loan.filtered(writes, place, site, reports);
-                    if (reports.stopped()) return null;
-                    const retained: borrow<List<Support>> = selected ?? loan.sources;
-                    if (!reports.admitWork("access", rowCount(retained), site)) return null;
-                    for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
-                        if (!pending.forward(headers.types(), writes.places(), sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
-                    }
+                if (binding !== null) {
+                    if (!pending.forwardBinding(headers.types(), writes, sources, binding, place, demand.transfer, site, reports)) return null;
                     continue;
                 }
                 const kind = syntax.kind(place.root);
