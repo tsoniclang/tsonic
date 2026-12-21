@@ -127,7 +127,7 @@ class Loan {
     }
 }
 
-class Child {
+class Child implements ImplicitlyCopyable {
     readonly binding: uint32;
     readonly revision: uint32;
     readonly slot: uint32;

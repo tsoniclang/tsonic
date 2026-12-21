@@ -108,7 +108,7 @@ export class ParameterList {
     }
 }
 
-export class Partition {
+export class Partition implements ImplicitlyCopyable {
     readonly matched: TypeId;
     readonly remaining: TypeId;
 
@@ -159,7 +159,7 @@ class Signature {
     }
 }
 
-export class Variable {
+export class Variable implements ImplicitlyCopyable {
     readonly kind: "Variable";
     readonly declaration: DeclarationId;
     readonly position: uint32;
@@ -210,7 +210,7 @@ class Nominal {
     }
 }
 
-class ConstructorType {
+class ConstructorType implements ImplicitlyCopyable {
     readonly kind: "TypeConstructor";
     readonly declaration: DeclarationId;
     readonly arity: uint32;
@@ -749,7 +749,7 @@ export class Types {
         return pending;
     }
 
-    private instance(id: TypeId): Nominal {
+    private instance(id: owned<TypeId>): borrow<Nominal> {
         const row = rowAt(this.rows, id.index());
         if (row.kind !== "Nominal" && row.kind !== "Interface") throw new Error("Expected nominal type");
         return row;

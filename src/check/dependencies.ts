@@ -96,7 +96,7 @@ export class Dependencies {
         while (rowCount(this.inputs) > size) popRow(this.inputs);
     }
 
-    private append(this: mut<Dependencies>, inputs: Inputs): InputId {
+    private append(this: mut<Dependencies>, inputs: owned<Inputs>): InputId {
         const key = new InputId(rowCount(this.inputs));
         appendRow(this.inputs, inputs);
         return key;

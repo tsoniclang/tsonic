@@ -373,7 +373,7 @@ export class FieldAction {
     }
 }
 
-export class Initializer {
+export class Initializer implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly signature: TypeId;
 
@@ -383,7 +383,7 @@ export class Initializer {
     }
 }
 
-export class ResourceBuild {
+export class ResourceBuild implements ImplicitlyCopyable {
     readonly kind: "ResourceBuild";
     readonly type: TypeId;
     readonly resource: Resource;
@@ -442,7 +442,7 @@ export class PayloadSelection {
     }
 }
 
-export class ArrayBuild {
+export class ArrayBuild implements ImplicitlyCopyable {
     readonly kind: "FixedArrayZero" | "FixedArrayElements";
     readonly type: TypeId;
     readonly collection: Collection;
@@ -482,7 +482,7 @@ export class FinFrom {
     }
 }
 
-export class Construction {
+export class Construction implements ImplicitlyCopyable {
     readonly kind: "Construct";
     readonly type: TypeId;
     readonly initializer: Initializer | null;
