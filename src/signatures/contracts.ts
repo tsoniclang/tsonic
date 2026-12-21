@@ -187,7 +187,7 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
             if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
                 const match = matchPattern(types, provided, wanted, reports, site);
                 if (match === null) return null;
-                if (match !== "No") continue;
+                if (match.possible()) continue;
             }
             compatible = false;
             break;

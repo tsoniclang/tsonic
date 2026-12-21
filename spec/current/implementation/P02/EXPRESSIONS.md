@@ -344,6 +344,10 @@ pair within a match; charge before the comparison and each child range.
 Collect each input alternative once even if more than one pattern matches.
 Never construct the projection from a term containing a wildcard. An
 unknown match in an open template preserves the input on both edges.
+An unresolved match is possible but not certain. Use possibility for
+pattern compatibility on a claim. Only a certain match removes an input
+from the other edge. An interrupted comparison supplies no answer to
+either consumer.
 
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its

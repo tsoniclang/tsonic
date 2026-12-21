@@ -1,7 +1,7 @@
 import type { TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, Partition, TypeList, type Types } from "./formation.js";
@@ -20,7 +20,7 @@ function concreteHead(types: Types, type: TypeId): boolean {
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
-    const seen = new PairIndex();
+    let seen = new PairIndex();
     let stack = new TypeList();
     for (let slot: uint32 = 0; slot < partials.count(); slot += 1) stack.append(partials.at(slot));
     while (stack.count() > 0) {
@@ -40,7 +40,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
     return true;
 }
 
-class Pair {
+class Pair implements ImplicitlyCopyable {
     readonly subject: TypeId;
     readonly pattern: TypeId;
 
@@ -50,34 +50,47 @@ class Pair {
     }
 }
 
-type Match = "Yes" | "No" | "Unknown";
+class Match implements ImplicitlyCopyable {
+    private readonly answer: boolean | null;
+
+    constructor(answer: boolean | null) {
+        this.answer = answer;
+    }
+
+    possible(): boolean { return this.answer !== false; }
+    certain(): boolean { return this.answer === true; }
+}
+
+const matches = new Match(true);
+const differs = new Match(false);
+const unresolved = new Match(null);
 
 export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Match | null {
     if (!reports.admitWork("relation", 1, site)) return null;
     let stack = createList<Pair>();
-    const seen = new PairIndex();
+    let seen = new PairIndex();
     appendRow(stack, new Pair(subject, pattern));
-    let result: Match = "Yes";
+    let result = matches;
     while (rowCount(stack) !== 0) {
         const pair = popRow(stack);
         const source = pair.subject;
         const target = pair.pattern;
         if (source.index() === target.index() || types.kind(target) === "Wildcard" || types.kind(source) === "Wildcard") continue;
         if (!types.patterned(target) && !types.patterned(source)) {
-            if (!types.open(source) && !types.open(target)) return "No";
-            result = "Unknown";
+            if (!types.open(source) && !types.open(target)) return differs;
+            result = unresolved;
             continue;
         }
         if (!concreteHead(types, source) || !concreteHead(types, target)) {
             if (concreteHead(types, source) || concreteHead(types, target)) {
                 const other = concreteHead(types, source) ? target : source;
-                if (!types.open(other)) return "No";
+                if (!types.open(other)) return differs;
             }
-            result = "Unknown";
+            result = unresolved;
             continue;
         }
-        if (types.kind(source) !== types.kind(target)) return "No";
-        if ((types.kind(source) === "Nominal" || types.kind(source) === "Interface") && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return "No";
+        if (types.kind(source) !== types.kind(target)) return differs;
+        if ((types.kind(source) === "Nominal" || types.kind(source) === "Interface") && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return differs;
         if (seen.insert(source.index(), target.index(), 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork("relation", count, site)) return null;
@@ -111,7 +124,7 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     const inputs = width(types, source);
     const count = width(types, pattern);
     if (!reports.admitWork("relation", inputs, site) || !reports.admitWork("relation", count, site)) return null;
-    const partials = types.patterned(pattern) ? new TypeList() : null;
+    let partials = types.patterned(pattern) ? new TypeList() : null;
     let openPattern = types.open(pattern);
     if (partials !== null) {
         openPattern = false;
@@ -136,17 +149,17 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
             exact += 1;
             continue;
         }
-        let outcome: Match = types.open(input) || openPattern ? "Unknown" : "No";
+        let outcome = types.open(input) || openPattern ? unresolved : differs;
         if (partials !== null) {
             for (let index: uint32 = 0; index < partials.count(); index += 1) {
                 const result = matchPattern(types, input, partials.at(index), reports, site);
                 if (result === null) return null;
-                if (result !== "No") outcome = result;
-                if (result === "Yes") break;
+                if (result.possible()) outcome = result;
+                if (result.certain()) break;
             }
         }
-        if (outcome !== "Yes") remaining.append(input);
-        if (outcome !== "No") matched.append(input);
+        if (!outcome.certain()) remaining.append(input);
+        if (outcome.possible()) matched.append(input);
         if (types.open(input)) openInput = true;
     }
     const covered = partials === null && (exact === count || (openInput && !openPattern));
