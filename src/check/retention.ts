@@ -178,7 +178,7 @@ function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, targe
     reports: mut<Reports>): boolean {
     let place = source.place;
     if (place.root.index() !== target.root.index() || place.uncertain !== null) return false;
-    if (source.carried && place === target) return true;
+    if (source.carried && place.ordinal === target.ordinal) return true;
     const path = source.path;
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
@@ -188,7 +188,7 @@ function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, targe
             && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
         place = place.parent;
     }
-    return place === target;
+    return place.ordinal === target.ordinal;
 }
 
 export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -197,13 +197,24 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (target === null) return true;
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
     const access = target.kind === "FieldPlace" ? target.installation : "Value";
-    if (access === "Value" && !canCarry(syntax, bindings, headers, builder, target.storage, value, reports)) return !reports.stopped();
-    const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
+    const carries = access !== "Value" || canCarry(syntax, bindings, headers, builder, target.storage, value, reports);
     if (reports.stopped()) return false;
-    if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
+    if (!carries && writes.loans === null) return true;
     const place = writes.locate(syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
-    if (lifetime === "Constructor" || (lifetime === "Local" && !writes.captured(place.root))) {
+    const tracked = writes.loans?.carries(place.root) === true;
+    if (!carries && !tracked) return true;
+    const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
+    if (reports.stopped()) return false;
+    const owned = lifetime === "Constructor" || (lifetime === "Local" && !writes.captured(place.root));
+    if (tracked && writes.loans !== null && action.kind !== "OperatorUpdate") {
+        const initializing = action.kind === "InitializeLocal" || action.kind === "InitializeParameter" || action.kind === "InitializeField";
+        const demand = !owned || (!initializing && builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports)?.usesLoans);
+        if (reports.stopped() || (demand && !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place))) return false;
+    }
+    if (!carries) return true;
+    if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
+    if (owned) {
         const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut" ? "Mut" : "Read",
             target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;

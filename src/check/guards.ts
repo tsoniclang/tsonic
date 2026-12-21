@@ -65,7 +65,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Header
     if (sources === null) return false;
     const loans = writes.loans ??= new Loans();
     for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        if (!loans.touch(syntax, writes, sources.at(index).place, false, syntax.span(receiver), reports)) return false;
+        if (!loans.touch(syntax, writes, sources.at(index).place, "Read", syntax.span(receiver), reports)) return false;
     }
     const place = writes.locate(syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;

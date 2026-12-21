@@ -229,7 +229,7 @@ export class Loans {
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
             const source = sources.at(index);
             if (source.carried) continue;
-            if (!this.touch(syntax, writes, source.place, source.exclusive, site, reports)) return false;
+            if (!this.touch(syntax, writes, source.place, source.exclusive ? "Mut" : "Read", site, reports)) return false;
             if (source.exclusive && !writes.invalidate(source.place, true, site, reports)) return false;
         }
         return true;
@@ -309,14 +309,16 @@ export class Loans {
         return null;
     }
 
-    touch(syntax: Syntax, writes: mut<Initialization>, place: Place, exclusive: boolean, site: Span, reports: mut<Reports>): boolean {
+    touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Permission | "Store", site: Span, reports: mut<Reports>): boolean {
         const family = this.lookup(place.root);
         if (family === null) return true;
-        if (!this.require(syntax, writes, place.root, site, reports, place)) return false;
+        // A store displaces children here. The write checks whether the
+        // location or its cleanup actually needs the previous backing.
+        if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place)) return false;
         if (!reports.admitWork("access", family.children.count(), site)) return false;
         for (let index: uint32 = 0; index < family.children.count(); index += 1) {
             const child = family.children.at(index);
-            if (!exclusive && !child.exclusive) continue;
+            if (access === "Read" && !child.exclusive) continue;
             if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;

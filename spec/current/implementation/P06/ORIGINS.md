@@ -184,7 +184,12 @@ for ownership, run a required evaluation and expose the checked use.
 For an owned local that can receive a different view, install the new
 sources after successful evaluation. Retire the replaced supports,
 preserve siblings, and join alternatives through the existing flow
-journal. An absent alternative on one branch does not invalidate the
+journal. Protect the destination address during evaluation. At the store,
+invalidate overlapping derived grants even when overwriting the whole
+slot. Require the previous supports for a write through a loan, an update
+that reads the value, or teardown that can observe the old backing.
+Discarding the previous trivial loan needs no such access.
+An absent alternative on one branch does not invalidate the
 other branch. A conflict on a path that actually carries that support
 does invalidate it. A later transfer sees the reaching sources rather
 than just the declaration initializer. No runtime test selects a lifetime.

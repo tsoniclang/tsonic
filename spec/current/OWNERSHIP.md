@@ -109,6 +109,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   of every returning expression including each conditional arm.
 - Assigning to a place requiring cleanup first establishes the replacement,
   then relinquishes any still-owned old value and installs the new one.
+  Replacing an owned view can discard its expired loans after last use.
+  A write through a loan and cleanup that observes the old view both
+  count as uses and require the corresponding backing to remain valid.
   A live loan forbids invalidation. A failed RHS does not undo earlier moves
   or effects. See [Resources](RESOURCES.md).
 

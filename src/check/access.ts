@@ -154,7 +154,7 @@ class Grants {
         if (this.prepared !== null) while (this.prepared.count() > task.prepared) this.prepared.pop();
         while (this.active.count() > mark) {
             const grant = this.active.pop();
-            if (this.writes.loans !== null && this.writes.live() && grant.region === null
+            if (grant.access !== "Address" && this.writes.loans !== null && this.writes.live() && grant.region === null
                 && !this.writes.loans.require(syntax, this.writes, grant.place.root, syntax.span(grant.site), reports, grant.place)) return false;
         }
         if (this.firstExclusive !== null && mark <= this.firstExclusive) this.firstExclusive = null;
@@ -166,7 +166,8 @@ class Grants {
         const moved = operand.access === "MoveCallable";
         const exclusive = moved || operand.access === "Mut" || operand.access === "Move" || operand.access === "Store";
         if (this.writes.loans !== null && this.writes.live() && region === null && operand.access !== "Address"
-            && !this.writes.loans.touch(syntax, this.writes, place, exclusive, site, reports)) return false;
+            && !this.writes.loans.touch(syntax, this.writes, place,
+                operand.access === "Store" ? "Store" : exclusive ? "Mut" : "Read", site, reports)) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? this.active.count();
         for (let index = start; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
