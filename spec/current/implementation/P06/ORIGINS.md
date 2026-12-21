@@ -97,6 +97,13 @@ and keep it under substitution. Select overlapping incoming leaves,
 strip the selected prefix and attach the result path once. Only an
 intact subtree retains further detail beneath it.
 
+Visit demands outside in and apply their origin maps inside out. Keep a
+result binding key and origin slot for a declared step, or group all
+payloads at one common bound. A step refers only to an earlier outer
+step. Enqueue siblings in stack order, sharing their enclosing prefix.
+On resumption trim only the steps above that demand's prefix. Resolve
+the origin in the checked binding when applying the map.
+
 At body entry, distinguish the carried leaves of an owned input from
 borrows of the storage holding it. Track the original input path as
 well as its present path through moves and installations. Replacing

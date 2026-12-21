@@ -3,13 +3,14 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
-import { Origin, type ResultAccess, type ResultBinding } from "../types/origins.js";
+import type { Types } from "../types/formation.js";
+import { Origin, type ResultAccess, type ResultBinding, type ResultBindingId } from "../types/origins.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
@@ -443,18 +444,6 @@ export class Loans {
     }
 }
 
-// Call operands are visited outside in. Apply their result paths inside
-// out, once the actual support is known. A null origin groups all payloads.
-class Transfer {
-    readonly origin: Origin | null;
-    readonly outer: Transfer | null;
-
-    constructor(origin: Origin | null, outer: Transfer | null) {
-        this.origin = origin;
-        this.outer = outer;
-    }
-}
-
 function selects(target: Origin, path: Origin | null): boolean {
     const depth = target.inputDepth;
     if (depth === null || path === null) return true;
@@ -465,36 +454,34 @@ function selects(target: Origin, path: Origin | null): boolean {
     return true;
 }
 
-function forward(sources: mut<List<Support>>, source: Support,
-    transfer: Transfer | null, site: Span, reports: mut<Reports>): boolean {
-    let path = source.path;
-    for (let step = transfer; step !== null; step = step.outer) {
-        const target = step.origin;
-        const length = path === null ? 0 : path.fieldCount();
-        if (!reports.admitWork("access", 1 + length + (target === null ? 0 : target.fieldCount()), site)) return false;
-        if (target !== null && !selects(target, path)) return true;
-        const depth = target === null ? null : target.inputDepth;
-        if (target === null || target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
-            path = target;
-            continue;
-        }
-        if (target.fieldCount() === 0) continue;
-        let fields = new DeclarationList();
-        for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
-        for (let index = depth; index < length; index += 1) fields.append(path.field(index));
-        path = new Origin(fields, target.parameter, path.access, source.carried, path.shape, null);
-    }
-    appendRow(sources, path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path, source.cleanup));
-    return true;
+class TransferId implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
 }
 
-class Requirement {
+class Transfer implements ImplicitlyCopyable {
+    private readonly binding: ResultBindingId | null;
+    private readonly slot: uint32;
+    readonly outer: TransferId | null;
+
+    constructor(binding: ResultBindingId | null, slot: uint32, outer: TransferId | null) {
+        this.binding = binding;
+        this.slot = slot;
+        this.outer = outer;
+    }
+
+    origin(types: Types): borrow<Origin> | null {
+        return this.binding === null ? null : types.bindings.at(this.binding).at(this.slot);
+    }
+}
+
+class Requirement implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly exclusive: boolean;
     readonly required: TypeId | null;
-    readonly transfer: Transfer | null;
+    readonly transfer: TransferId | null;
 
-    constructor(node: NodeId, exclusive: boolean, required: TypeId | null, transfer: Transfer | null) {
+    constructor(node: NodeId, exclusive: boolean, required: TypeId | null, transfer: TransferId | null) {
         this.transfer = transfer;
         this.node = node;
         this.exclusive = exclusive;
@@ -502,28 +489,97 @@ class Requirement {
     }
 }
 
-function derive(syntax: Syntax, headers: Headers, action: Action, node: NodeId, signature: TypeId, outer: Transfer | null,
-    contract: ResultBinding, pending: mut<List<Requirement>>, reports: mut<Reports>): boolean {
-    if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
-    for (let next = contract.count(); next > 0; next -= 1) {
-        const origin = contract.at(next - 1);
-        const parameter = origin.parameter;
-        // Narrow a known map before walking its inputs. Chains forwarding
-        // the same pair must not multiply the two choices at every call.
-        if (outer !== null && outer.origin !== null) {
-            if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-            if (!selects(outer.origin, origin)) continue;
-        }
-        const transfer = new Transfer(origin, outer);
-        const exclusive = origin.access === "Mut" && !origin.carried;
-        if (parameter !== null) {
-            const carrier = origin.carried ? headers.types().parameterType(signature, parameter) : null;
-            appendRow(pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
-        } else if (action.kind === "MethodCall") {
-            appendRow(pending, new Requirement(action.target.base, exclusive, origin.carried ? action.type : null, transfer));
-        } else throw new Error("Missing origin receiver");
+class Requirements {
+    private pending: List<Requirement>;
+    private transfers: List<Transfer> | null;
+
+    constructor() {
+        this.pending = createList<Requirement>();
+        this.transfers = null;
     }
-    return true;
+
+    private push(this: mut<Requirements>, step: Transfer): TransferId {
+        if (this.transfers === null) this.transfers = createList<Transfer>();
+        const id = new TransferId(rowCount(this.transfers));
+        appendRow(this.transfers, step);
+        return id;
+    }
+
+    group(this: mut<Requirements>, outer: TransferId | null): TransferId {
+        return this.push(new Transfer(null, 0, outer));
+    }
+
+    private at(id: TransferId): Transfer {
+        if (this.transfers === null) throw new Error("Missing result path");
+        return rowAt(this.transfers, id.position);
+    }
+
+    add(this: mut<Requirements>, demand: Requirement): void { appendRow(this.pending, demand); }
+
+    next(this: mut<Requirements>): Requirement | null {
+        if (rowCount(this.pending) === 0) return null;
+        const demand = popRow(this.pending);
+        // Siblings share a prefix or refer to earlier positions. An inner map
+        // cannot be reachable from a demand below its enclosing expression.
+        const count = demand.transfer === null ? 0 : demand.transfer.position + 1;
+        if (this.transfers !== null) {
+            while (rowCount(this.transfers) > count) popRow(this.transfers);
+        }
+        return demand;
+    }
+
+    derive(this: mut<Requirements>, syntax: Syntax, types: Types, action: Action, node: NodeId, signature: TypeId, outer: TransferId | null,
+        reports: mut<Reports>): boolean {
+        const binding = types.resultBindingId(signature);
+        const contract = types.bindings.at(binding);
+        const filter = outer === null ? null : this.at(outer).origin(types);
+        if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
+        for (let next = contract.count(); next > 0; next -= 1) {
+            const origin = contract.at(next - 1);
+            const parameter = origin.parameter;
+            // Narrow a known map before walking its inputs. Chains forwarding
+            // the same pair must not multiply the two choices at every call.
+            if (filter !== null) {
+                if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
+                if (!selects(filter, origin)) continue;
+            }
+            const transfer = this.push(new Transfer(binding, next - 1, outer));
+            const exclusive = origin.access === "Mut" && !origin.carried;
+            if (parameter !== null) {
+                const carrier = origin.carried ? types.parameterType(signature, parameter) : null;
+                appendRow(this.pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
+            } else if (action.kind === "MethodCall") {
+                appendRow(this.pending, new Requirement(action.target.base, exclusive, origin.carried ? action.type : null, transfer));
+            } else throw new Error("Missing origin receiver");
+        }
+        return true;
+    }
+
+    forward(types: Types, sources: mut<List<Support>>, source: Support,
+        transfer: TransferId | null, site: Span, reports: mut<Reports>): boolean {
+        let path = source.path;
+        let cursor = transfer;
+        while (cursor !== null) {
+            const step = this.at(cursor);
+            const target = step.origin(types);
+            cursor = step.outer;
+            const length = path === null ? 0 : path.fieldCount();
+            if (!reports.admitWork("access", 1 + length + (target === null ? 0 : target.fieldCount()), site)) return false;
+            if (target !== null && !selects(target, path)) return true;
+            const depth = target === null ? null : target.inputDepth;
+            if (target === null || target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
+                path = target;
+                continue;
+            }
+            if (target.fieldCount() === 0) continue;
+            let fields = new DeclarationList();
+            for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
+            for (let index = depth; index < length; index += 1) fields.append(path.field(index));
+            path = new Origin(fields, target.parameter, path.access, source.carried, path.shape, null);
+        }
+        appendRow(sources, path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path, source.cleanup));
+        return true;
+    }
 }
 
 function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
@@ -568,11 +624,13 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
     const replacement = immediate || purpose === "Guard" || purpose === "Referent" || purpose === "Environment" ? null : purpose;
     const environment = purpose === "Environment" || replacement !== null || purpose === "Prepared";
     let sources = createList<Support>();
-    let pending = createList<Requirement>();
+    let pending = new Requirements();
     const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
-    appendRow(pending, new Requirement(source, exclusive, type, common ? new Transfer(null, null) : null));
-    while (rowCount(pending) !== 0) {
-        const demand = popRow(pending);
+    const initial = common ? pending.group(null) : null;
+    pending.add(new Requirement(source, exclusive, type, initial));
+    while (true) {
+        const demand = pending.next();
+        if (demand === null) break;
         const node = builder.delivered(syntax, demand.node);
         const site = syntax.span(node);
         if (!reports.admitWork("access", 1, site)) return null;
@@ -583,10 +641,10 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
             if (action.outcome === "Either" || action.outcome === "Else") {
-                appendRow(pending, new Requirement(syntax.child(node, count - 1), demand.exclusive, demand.required, demand.transfer));
+                pending.add(new Requirement(syntax.child(node, count - 1), demand.exclusive, demand.required, demand.transfer));
             }
             if (action.outcome === "Either" || action.outcome === "Then") {
-                appendRow(pending, new Requirement(syntax.child(node, count - 2), demand.exclusive, demand.required, demand.transfer));
+                pending.add(new Requirement(syntax.child(node, count - 2), demand.exclusive, demand.required, demand.transfer));
             }
             continue;
         }
@@ -595,7 +653,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports, "Potential")) continue;
             if (reports.stopped()) return null;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
-                appendRow(pending, new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
+                pending.add(new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind === "Closure") {
@@ -603,14 +661,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (reports.stopped()) return null;
                 if (captures !== null) {
                     if (!reports.admitWork("access", rowCount(captures), site)) return null;
-                    const environment = new Transfer(null, demand.transfer);
+                    const environment = pending.group(demand.transfer);
                     for (let index: uint32 = 0; index < rowCount(captures); index += 1) {
-                        if (!forward(sources, rowAt(captures, index), environment, site, reports)) return null;
+                        if (!pending.forward(types, sources, rowAt(captures, index), environment, site, reports)) return null;
                     }
                 }
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
-                if (action.captures !== null && action.captures.writes && !forward(sources,
+                if (action.captures !== null && action.captures.writes && !pending.forward(types, sources,
                     new Support(writes.places().root(node, action.type, null), node, true, true, null, false),
                     demand.transfer, site, reports)) return null;
                 continue;
@@ -620,9 +678,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (action.kind === "FixedArrayElements") {
                 const count = syntax.argumentCount(node);
                 if (!reports.admitWork("access", count, site)) return null;
-                const elements = new Transfer(null, demand.transfer);
+                const elements = pending.group(demand.transfer);
                 for (let slot = count; slot > 0; slot -= 1) {
-                    appendRow(pending, new Requirement(syntax.argument(node, slot - 1), demand.exclusive, demand.required, elements));
+                    pending.add(new Requirement(syntax.argument(node, slot - 1), demand.exclusive, demand.required, elements));
                 }
                 continue;
             }
@@ -649,14 +707,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                appendRow(pending, new Requirement(place.root, place.grant === "Mut", null, demand.transfer));
+                pending.add(new Requirement(place.root, place.grant === "Mut", null, demand.transfer));
                 continue;
             }
             if (carrying) {
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
                 if (replacement !== null && place.root.index() === replacement.index()) {
-                    if (!forward(sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
+                    if (!pending.forward(types, sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
                 const retained = writes.loans === null ? null : writes.loans.carried(writes, place.root, site, reports, place);
@@ -664,7 +722,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (retained !== null) {
                     if (!reports.admitWork("access", rowCount(retained), site)) return null;
                     for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
-                        if (!forward(sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
+                        if (!pending.forward(types, sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
                     }
                     continue;
                 }
@@ -673,11 +731,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
-            if (!forward(sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
+            if (!pending.forward(types, sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
-            appendRow(pending, new Requirement(syntax.child(node, 0), demand.exclusive, null, demand.transfer));
+            pending.add(new Requirement(syntax.child(node, 0), demand.exclusive, null, demand.transfer));
             continue;
         }
         const signature = selectedSignature(action);
@@ -685,8 +743,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         // Even a temporary with no inner loans cannot support an escape.
         if (immediate && !carrying && !demand.exclusive && (signature === null || types.resultBinding(signature).access === "Value")) {
             const temporary = new Support(writes.places().root(node, delivered, null), node, false, false, null, false);
-            if (!forward(sources, temporary, demand.transfer, site, reports)) return null;
-            appendRow(pending, new Requirement(node, false, delivered, demand.transfer ?? new Transfer(null, null)));
+            if (!pending.forward(types, sources, temporary, demand.transfer, site, reports)) return null;
+            const transfer = demand.transfer ?? pending.group(null);
+            pending.add(new Requirement(node, false, delivered, transfer));
             continue;
         }
         if (purpose === "Guard" && !demand.exclusive && (action.kind === "ExplicitMove"
@@ -694,7 +753,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (signature === null) return refuse(syntax, node, reports);
         const contract = types.resultBinding(signature);
         if ((contract.access === "Value" && !carrying) || (demand.exclusive && contract.access !== "Mut")) return refuse(syntax, node, reports);
-        if (!derive(syntax, headers, action, node, signature, demand.transfer, contract, pending, reports)) return null;
+        if (!pending.derive(syntax, types, action, node, signature, demand.transfer, reports)) return null;
     }
     return sources;
 }
