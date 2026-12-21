@@ -33,6 +33,16 @@ only. No diagnostics, decisions, instances or ownership choices of a losing
 trial can become facts of the enclosing body. Check access and loan
 obligations after selection, not as a tie breaker.
 
+Each suspended candidate keeps only its enclosing arrow context and
+the decision, header and diagnostic marks. The active trial owns its
+local answers. On a nested answer, roll back the enclosing attempt
+and retry it with that answer. Keep a single independent answer table
+for the current body attempt, keyed by arrow site and exact signature.
+Share an answer between enclosing candidates only after checking
+independence from captures, receiver, static inputs, member lookup and
+generic context. Discard both answer domains when the body finishes or
+yields to a different preparation request.
+
 ## Creation, checking and invocation
 
 Record one Closure action at the Arrow, with its actual callable type.

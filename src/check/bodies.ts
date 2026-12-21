@@ -15,7 +15,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -217,15 +217,13 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBu
 }
 
 class TrialFrame {
-    readonly parent: ArrowTrials;
-    readonly trial: ArrowTrials;
+    parent: ArrowTrials;
     readonly decisions: BodyMark;
     readonly requirements: HeaderMark;
     readonly findings: TrialFindings;
 
-    constructor(parent: ArrowTrials, trial: ArrowTrials, builder: BodyBuilder, headers: Headers, reports: mut<Reports>) {
+    constructor(parent: owned<ArrowTrials>, builder: BodyBuilder, headers: Headers, reports: mut<Reports>) {
         this.parent = parent;
-        this.trial = trial;
         this.decisions = builder.mark();
         this.requirements = headers.mark();
         this.findings = reports.beginTrial();
@@ -258,43 +256,38 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
 
 function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     id: DeclarationId, reports: mut<Reports>): boolean {
-    const preparation = builder.preparation;
     let frames = createList<TrialFrame>();
     let trial: ArrowTrials | null = null;
     while (true) {
-        const parent = preparation.arrows;
-        if (parent === null || parent.waiting === null) throw new Error("Missing arrow context");
+        const parent = builder.preparation.takeArrows();
+        if (parent.waiting === null) throw new Error("Missing arrow context");
         const context = parent.waiting;
         const site = context.site;
         const end = syntax.subtreeEnd(site);
         if (!reports.admitWork("candidate", end - site.index(), syntax.span(site))) return false;
-        if (trial === null) trial = new ArrowTrials(context, parent.independent);
-        appendRow(frames, new TrialFrame(parent, trial, builder, headers, reports));
-        preparation.arrows = trial;
+        appendRow(frames, new TrialFrame(parent, builder, headers, reports));
+        builder.preparation.resumeArrows(trial ?? new ArrowTrials(true));
+        trial = null;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
         let trialScopes = new CheckedScopes(id, null);
         const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, trialScopes, null, reports);
         if (reports.stopped()) return false;
-        if (trial.waiting !== null) {
-            trial = null;
-            continue;
-        }
-        if (preparation.pending()) return true;
-        const frame = popRow(frames);
+        if (builder.preparation.waitingArrow()) continue;
+        if (builder.preparation.pending()) return true;
+        let frame = popRow(frames);
         builder.rewind(frame.decisions);
         headers.rewind(frame.requirements);
         const clean = reports.discardTrial(frame.findings);
-        const independent = parent.subject !== null && independentArrow(syntax, bindings, id, site, reports);
+        const independent = frame.parent.nested && independentArrow(syntax, bindings, id, site, reports);
         if (reports.stopped()) return false;
-        parent.answer(clean && valid, independent);
-        preparation.arrows = parent;
+        builder.preparation.answerArrow(frame.parent, clean && valid, independent);
         if (rowCount(frames) === 0) return true;
-        const enclosing = popRow(frames);
+        let enclosing = popRow(frames);
         builder.rewind(enclosing.decisions);
         headers.rewind(enclosing.requirements);
         reports.discardTrial(enclosing.findings);
-        trial = enclosing.trial;
-        preparation.arrows = enclosing.parent;
+        trial = builder.preparation.takeArrows();
+        builder.preparation.resumeArrows(enclosing.parent);
     }
 }
 
@@ -306,7 +299,6 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const mark = builder.beginAttempt();
     const requests = values.requests.count();
     const requirements = headers.mark();
-    const preparation = builder.preparation;
     while (true) {
         const findings = reports.bodyCheckpoint();
         let scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
@@ -315,8 +307,8 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
         builder.checking = null;
         if (reports.stopped()) return false;
-        if (!preparation.pending()) {
-            preparation.arrows = null;
+        if (!builder.preparation.pending()) {
+            builder.preparation.clearArrows();
             if (initializer !== null) {
                 if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, scopes, null);
                 else values.unavailable(root);
@@ -326,15 +318,15 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
             return !reports.stopped();
         }
-        if (preparation.arrows !== null && preparation.arrows.waiting !== null && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
+        if (builder.preparation.waitingArrow() && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
         if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);
         values.requests.truncate(requests);
-        if (preparation.pending()) {
-            preparation.arrows = null;
+        if (builder.preparation.pending()) {
+            builder.preparation.clearArrows();
             return true;
         }
     }

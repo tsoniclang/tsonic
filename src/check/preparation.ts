@@ -5,7 +5,7 @@ import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js"
 import type { TypeList } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Contract } from "../signatures/contracts.js";
@@ -124,7 +124,7 @@ const typed: uint32 = 5;
 
 type Request = Demand | Initializer | Header | Witness;
 
-export class ArrowExpectation {
+class ArrowExpectation implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly signature: TypeId;
 
@@ -138,30 +138,28 @@ export class ArrowExpectation {
 }
 
 export class ArrowTrials {
-    readonly subject: ArrowExpectation | null;
-    readonly independent: PairIndex;
+    readonly nested: boolean;
     private answers: PairIndex | null;
     waiting: ArrowExpectation | null;
 
-    constructor(subject: ArrowExpectation | null, independent: PairIndex) {
+    constructor(nested: boolean) {
         this.answers = null;
         this.waiting = null;
-        this.subject = subject;
-        this.independent = independent;
+        this.nested = nested;
     }
 
-    check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
+    check(this: mut<ArrowTrials>, independent: PairIndex | null, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
         const answer = (this.answers === null ? null : this.answers.lookup(site.index(), signature.index()))
-            ?? this.independent.lookup(site.index(), signature.index());
+            ?? (independent === null ? null : independent.lookup(site.index(), signature.index()));
         if (answer !== null) return answer !== 0;
         this.waiting = new ArrowExpectation(site, signature, moving);
         return null;
     }
 
-    answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): void {
+    answer(this: mut<ArrowTrials>, valid: boolean, independent: mut<PairIndex> | null): void {
         const expectation = this.waiting;
         if (expectation === null) throw new Error("Missing arrow trial");
-        if (independent) this.independent.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        if (independent !== null) independent.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
         else {
             if (this.answers === null) this.answers = new PairIndex();
             this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
@@ -171,7 +169,8 @@ export class ArrowTrials {
 }
 
 export class Preparation {
-    arrows: ArrowTrials | null;
+    private arrows: ArrowTrials | null;
+    private independent: PairIndex | null;
     inspectingArguments: boolean;
     private stack: List<Request | Expansion>;
     private readonly states: PairIndex;
@@ -180,6 +179,7 @@ export class Preparation {
 
     constructor() {
         this.arrows = null;
+        this.independent = null;
         this.inspectingArguments = false;
         this.stack = createList<Request | Expansion>();
         this.states = new PairIndex();
@@ -208,15 +208,39 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.subject !== null); }
+    trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.nested); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        if (this.arrows === null) this.arrows = new ArrowTrials(null, new PairIndex());
-        return this.arrows.check(site, signature, moving);
+        if (this.arrows === null) this.arrows = new ArrowTrials(false);
+        return this.arrows.check(this.independent, site, signature, moving);
+    }
+
+    waitingArrow(): boolean { return this.arrows !== null && this.arrows.waiting !== null; }
+
+    takeArrows(this: mut<Preparation>): ArrowTrials {
+        if (this.arrows === null) throw new Error("Missing arrow context");
+        const context = this.arrows;
+        this.arrows = null;
+        return context;
+    }
+
+    resumeArrows(this: mut<Preparation>, context: owned<ArrowTrials>): void {
+        this.arrows = context;
+    }
+
+    answerArrow(this: mut<Preparation>, parent: owned<ArrowTrials>, valid: boolean, independent: boolean): void {
+        this.arrows = parent;
+        if (independent && this.independent === null) this.independent = new PairIndex();
+        this.arrows.answer(valid, independent ? this.independent : null);
+    }
+
+    clearArrows(this: mut<Preparation>): void {
+        this.arrows = null;
+        this.independent = null;
     }
 
     pending(): boolean {
-        return this.waiting !== null || this.application !== null || (this.arrows !== null && this.arrows.waiting !== null);
+        return this.waiting !== null || this.application !== null || this.waitingArrow();
     }
 
     requireApplication(this: mut<Preparation>, application: Application): void {

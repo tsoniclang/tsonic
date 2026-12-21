@@ -513,7 +513,7 @@ export class BodyMark {
 }
 
 export class BodyBuilder {
-    readonly preparation: Preparation;
+    preparation: Preparation;
     readonly failures: FailureChecks;
     readonly retention: Retention;
     replacements: Replacements;
