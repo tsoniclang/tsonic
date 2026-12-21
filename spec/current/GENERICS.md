@@ -78,7 +78,10 @@ cannot supply either parameter. Neither class inherits from Shape.
   as a bound only. Never silently remove such methods. Core capabilities
   remain bounds only.
 - A matching explicit claim permits delivery to the requested interface,
-  including from a parameter with that exact bound. An existing interface
+  including from a parameter with that exact bound. Distinct claims that
+  become the same application after substitution prove one destination.
+  For example, `Pair<A, B>` implementing `Tag<A>` and `Tag<B>` supplies
+  `Tag<int32>` when both arguments are `int32`. An existing interface
   value already supplies its own contract: `measure<Shape>(s)` forwards
   the same choice, not a second wrapper or a guessed class method.
   There is no conversion between different interfaces, variance through

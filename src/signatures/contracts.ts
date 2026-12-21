@@ -136,7 +136,6 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
     const nominal = types.kind(actual) === "Nominal";
     const offered = claims.forType(receiver);
     if (offered === null) return null;
-    let found: Contract | null = null;
     for (let index: uint32 = 0; index < offered.count(); index += 1) {
         if (!reports.admitWork("conformance", 1, site)) return null;
         const candidate = offered.at(index).environment;
@@ -157,12 +156,9 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
             compatible = false;
             break;
         }
-        if (!compatible) continue;
-        if (patterns) return offered.at(index);
-        if (found !== null) return null;
-        found = offered.at(index);
+        if (compatible) return offered.at(index);
     }
-    return found;
+    return null;
 }
 
 export function permitsTransfer(syntax: Syntax, types: Types, annotations: Annotations, formal: TypeId, actual: TypeId,

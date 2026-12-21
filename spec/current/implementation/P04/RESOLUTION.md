@@ -100,6 +100,10 @@ the implementation is proved** from **where a method is called**.
    Identity needs no adaptation. A class needs the exact applied claim;
    a variable needs that bound. This is a directed fit, not type equality,
    a new inference equation, or permission to widen a writable location.
+   When two separately checked claims close to one exact application,
+   keep the first matching head as proof. Both use the same class
+   member for each requirement. Count matching destination arms once
+   each, independent of the number of proofs for an arm.
    At a union destination use the exact arm first; fail ambiguous
    interface delivery rather than breaking a tie by declaration order.
    A losing trial commits no acquisition, witness, effect edge or entry.
