@@ -101,8 +101,10 @@ export class CheckedProgram {
         if (!owner.ok()) return Read.failure<ExitRange>(owner.issue());
         const key = new ContextId(owner.value());
         const selected = this.#data.bodies.context(key);
-        const record = selected.scopes === null ? null : selected.scopes.exits(new ScopeId(position.value()));
+        const scopes = this.#data.bodies.scopes(selected);
+        if (scopes === null) return Read.crossed<ExitRange>();
+        const record = scopes.exits(new ScopeId(position.value()));
         if (record === null) return Read.crossed<ExitRange>();
-        return Read.success(new ExitRange(this.#data, record, scope, context, selected));
+        return Read.success(new ExitRange(this.#data, scopes, record, scope, context, selected));
     }
 }

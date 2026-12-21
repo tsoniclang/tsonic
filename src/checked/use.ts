@@ -664,14 +664,15 @@ export class CheckedUse {
     liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
 
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        const scopes = this.#owner.scopes;
+        const scopes = this.#data.bodies.scopes(this.#owner);
         if (scopes === null) return null;
         const slot = scopes.releaseAtSource(this.#node, this.#owner.instance);
         return slot === null ? null : slot.kind;
     }
 
     #release(): borrow<ReleaseSlot> {
-        const slot = this.#owner.scopes === null ? null : this.#owner.scopes.releaseAtSource(this.#node, this.#owner.instance);
+        const scopes = this.#data.bodies.scopes(this.#owner);
+        const slot = scopes === null ? null : scopes.releaseAtSource(this.#node, this.#owner.instance);
         if (slot === null) throw new Error("Not a release site");
         return slot;
     }
@@ -740,7 +741,7 @@ export class CheckedUse {
     }
 
     scope(): ScopeRef {
-        if ((this.#role !== "Block" && this.#data.syntax.kind(this.#node) !== "For") || this.#owner.scopes === null) {
+        if ((this.#role !== "Block" && this.#data.syntax.kind(this.#node) !== "For") || this.#owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
         return issueCredential(this.#data.refs.scope, this.#data.bindings.scopeOf(this.#node).index());

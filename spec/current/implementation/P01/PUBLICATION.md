@@ -108,6 +108,15 @@ rest of the inventory. Never publish writable table operations. The
 reader's only dependencies are completed data and typed access operations.
 The original caller can release the input and start a second check.
 
+For a declaration with a checked body or a module initializer, commit
+its lexical scope inventory once, after the complete attempt succeeds.
+The definition and all its contexts name that inventory with the same
+typed position. Each body records the source declaration, function and
+block identities and the selected signature and result. Verify the root
+scope against the binding and its range against the block. A concrete
+instance selects its own release image within that inventory. Never
+copy lexical terminal streams or cleanup lists into specialized bodies.
+
 ## 3. References and ranges
 
 `checked/references` defines distinct nominal `CoreRef`, `ModuleRef`, `NodeRef`,

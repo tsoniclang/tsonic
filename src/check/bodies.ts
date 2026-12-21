@@ -307,7 +307,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const preparation = builder.preparation;
     while (true) {
         const findings = reports.bodyCheckpoint();
-        const scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
+        let scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
         builder.checking = scopes;
         const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
@@ -316,11 +316,11 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (!preparation.pending()) {
             preparation.arrows = null;
             if (initializer !== null) {
-                if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, id, scopes);
+                if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, scopes, null);
                 else values.unavailable(root);
             } else if (complete) {
                 const signature = headers.callableType(id);
-                builder.complete(syntax, id, new CheckedBody(scopes, definition, signature, headers.bodyResult(id, signature)));
+                builder.complete(syntax, scopes, new CheckedBody(id, definition, root, signature, headers.bodyResult(id, signature)));
             }
             return !reports.stopped();
         }

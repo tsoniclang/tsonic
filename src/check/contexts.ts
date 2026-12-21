@@ -14,7 +14,7 @@ import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { type ImplicitlyCopyable, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -190,7 +190,6 @@ export class ScopeExits {
 }
 
 export class CheckedScopes {
-    readonly kind: "Scopes";
     readonly declaration: DeclarationId;
     private readonly firstScope: ScopeId | null;
     private ranges: List<ScopeExits | null>;
@@ -199,7 +198,6 @@ export class CheckedScopes {
     private bySite: PairIndex | null;
 
     constructor(declaration: DeclarationId, first: ScopeId | null) {
-        this.kind = "Scopes";
         this.ranges = createList<ScopeExits | null>();
         this.streams = createList<List<Completion>>();
         this.releases = null;
@@ -314,49 +312,53 @@ export class CheckedScopes {
     }
 }
 
-export class CheckedBody {
-    readonly kind: "Body";
-    readonly scopes: CheckedScopes;
+export class CheckedBody implements ImplicitlyCopyable {
+    private readonly owner: DeclarationId;
     private readonly site: NodeId;
+    private readonly block: NodeId;
     private readonly signature: TypeId;
     private readonly result: TypeId;
 
-    constructor(scopes: CheckedScopes, site: NodeId, callable: TypeId, result: TypeId) {
-        this.kind = "Body";
-        this.scopes = scopes;
+    constructor(owner: DeclarationId, site: NodeId, block: NodeId, callable: TypeId, result: TypeId) {
+        this.owner = owner;
         this.site = site;
+        this.block = block;
         this.signature = callable;
         this.result = result;
     }
 
-    declaration(): DeclarationId { return this.scopes.declaration; }
+    declaration(): DeclarationId { return this.owner; }
     functionNode(): NodeId { return this.site; }
-    body(): NodeId { return this.root().block; }
+    body(): NodeId { return this.block; }
     callableType(): TypeId { return this.signature; }
     resultType(): TypeId { return this.result; }
 
     specialize(instance: Instance): CheckedBody {
-        return new CheckedBody(this.scopes, this.site, instance.signature, instance.bodyResult);
+        return new CheckedBody(this.owner, this.site, this.block, instance.signature, instance.bodyResult);
+    }
+}
+
+class ScopeTableId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) {
+        this.position = position;
     }
 
-    root(): ScopeExits {
-        const root = this.scopes.exits(this.scopes.first());
-        if (root === null) throw new Error("Missing body exits");
-        return root;
-    }
+    index(): uint32 { return this.position; }
 }
 
 class Definition {
     readonly declaration: DeclarationId;
     readonly body: CheckedBody | null;
     readonly executable: boolean;
-    readonly scopes: CheckedScopes | null;
+    readonly inventory: ScopeTableId | null;
 
-    constructor(syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null) {
+    constructor(syntax: Syntax, declaration: DeclarationId, body: CheckedBody | null, inventory: ScopeTableId | null) {
         this.declaration = declaration;
-        this.body = checked !== null && checked.kind === "Body" ? checked : null;
-        this.scopes = checked !== null && checked.kind === "Body" ? checked.scopes : checked;
-        this.executable = this.body !== null && !syntax.isTemplate(declaration.index());
+        this.body = body;
+        this.inventory = inventory;
+        this.executable = body !== null && !syntax.isTemplate(declaration.index());
     }
 }
 
@@ -365,31 +367,21 @@ export class CheckedContext {
     readonly entry: EntryId | null;
     readonly instance: Instance | null;
     readonly body: CheckedBody | null;
-    readonly scopes: CheckedScopes | null;
+    readonly inventory: ScopeTableId | null;
 
     constructor(definition: Definition, body: CheckedBody | null, entry: EntryId | null, instance: Instance | null) {
-        this.scopes = definition.scopes;
+        this.inventory = definition.inventory;
         this.instance = instance;
         this.declaration = definition.declaration;
         this.body = body;
         this.entry = entry;
-    }
-
-    hasRoot(scope: ScopeId, block: NodeId): boolean {
-        if (this.scopes === null || this.body === null || this.scopes.declaration.index() !== this.declaration.index()
-            || this.body.declaration().index() !== this.declaration.index() || this.scopes.first().index() !== scope.index()
-            || this.body.scopes.first().index() !== scope.index()) return false;
-        const range = this.scopes.exits(scope);
-        const root = this.body.root();
-        return range !== null && range.block.index() === block.index() && root.block.index() === block.index()
-            && range.stream.index() === root.stream.index() && range.first === root.first && range.after === root.after
-            && range.normal === root.normal;
     }
 }
 
 export class Bodies {
     private readonly entries: Uint32Vector;
     private readonly contexts: List<CheckedContext | null>;
+    private readonly inventories: List<CheckedScopes>;
     private readonly declarations: Uint32Vector;
     private readonly sites: Sites;
     private readonly offsets: Uint32Vector;
@@ -397,7 +389,8 @@ export class Bodies {
     private readonly independent: PairIndex;
 
     constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: PairIndex) {
+        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: PairIndex, inventories: owned<List<CheckedScopes>>) {
+        this.inventories = inventories;
         this.independent = independent;
         this.offsets = offsets;
         this.instances = instances;
@@ -422,6 +415,10 @@ export class Bodies {
         const row = rowAt(this.contexts, id.index());
         if (row === null) throw new Error("Unresolved context");
         return row;
+    }
+
+    scopes(context: CheckedContext): CheckedScopes | null {
+        return context.inventory === null ? null : rowAt(this.inventories, context.inventory.index());
     }
 
     contextOf(entry: EntryId): ContextId {
@@ -526,6 +523,7 @@ export class BodyBuilder {
     roots: NodeList;
     private readonly decided: Uint32Vector;
     private definitions: List<Definition | null> | null;
+    private inventories: List<CheckedScopes>;
     private declarations: Uint32Vector;
     private sites: Sites;
     readonly bindings: Bindings;
@@ -544,6 +542,7 @@ export class BodyBuilder {
         this.substitutions = new Substitutions(null);
         this.instances = new Instances();
         this.definitions = createList<Definition | null>();
+        this.inventories = createList<CheckedScopes>();
         this.headers = headers;
         this.bindings = bindings;
         this.payloads = new NodeList();
@@ -651,7 +650,7 @@ export class BodyBuilder {
         valid: boolean): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
-        appendRow(this.definitions, valid ? new Definition(syntax, declaration, null) : null);
+        appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
         const kind = syntax.kind(definition);
         if (kind !== "Interface" && kind !== "ExternalFunction" && kind !== "Requirement" && kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, kind);
@@ -908,15 +907,14 @@ export class BodyBuilder {
     checkedScopes(declaration: DeclarationId): CheckedScopes | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const definition = rowAt(this.definitions, declaration.index());
-        return definition === null ? null : definition.scopes;
+        return definition === null || definition.inventory === null ? null : rowAt(this.inventories, definition.inventory.index());
     }
 
     private scopesAt(site: NodeId): CheckedScopes | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
         if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
-        const definition = owner === 0 ? null : rowAt(this.definitions, owner - 1);
-        return definition === null ? null : definition.scopes;
+        return owner === 0 ? null : this.checkedScopes(new DeclarationId(owner - 1));
     }
 
     releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
@@ -946,15 +944,18 @@ export class BodyBuilder {
         return rowAt(this.definitions, declaration.index()) === null;
     }
 
-    complete(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null): void {
+    complete(this: mut<BodyBuilder>, syntax: Syntax, scopes: owned<CheckedScopes>, body: CheckedBody | null): void {
         if (this.definitions === null) throw new Error("Closed bodies");
+        const declaration = scopes.declaration;
         if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
-        const scopes = checked !== null && checked.kind === "Body" ? checked.scopes : checked;
-        if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
+        if (body !== null && body.declaration().index() !== declaration.index()) throw new Error("Crossed body inventory");
+        if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
             if (this.releaseRoots === null) this.releaseRoots = new DeclarationList();
             this.releaseRoots.append(declaration);
         }
-        replaceRow(this.definitions, declaration.index(), new Definition(syntax, declaration, checked));
+        const inventory = new ScopeTableId(rowCount(this.inventories));
+        appendRow(this.inventories, scopes);
+        replaceRow(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
     finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
@@ -994,6 +995,6 @@ export class BodyBuilder {
             }
         }
         if (next !== instances.count()) throw new Error("Unpublished instances");
-        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, this.retention.required);
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, this.retention.required, this.inventories);
     }
 }

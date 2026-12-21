@@ -130,7 +130,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
     const template = syntax.isTemplate(declaration.index());
     const unit = bodies.context(context);
     const body = unit.body;
-    const scopes = unit.scopes;
+    const scopes = bodies.scopes(unit);
     let arrows: NodeList | null = null;
     let moving: NodeId | null = null;
     let nested: uint32 = 0;

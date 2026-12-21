@@ -332,7 +332,7 @@ export class CheckedEntry {
     declaration(): DeclarationRef { return issueCredential(this.#data.refs.declaration, this.#record.declaration().index()); }
     functionNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#record.functionNode().index()); }
     body(): NodeRef { return issueCredential(this.#data.refs.node, this.#record.body().index()); }
-    scope(): ScopeRef { return issueCredential(this.#data.refs.scope, this.#record.scopes.first().index()); }
+    scope(): ScopeRef { return issueCredential(this.#data.refs.scope, this.#data.bindings.blockScope(this.#record.declaration()).index()); }
     context(): ContextRef { return issueCredential(this.#data.refs.context, this.#data.bodies.contextOf(this.#id).index()); }
     callableType(): TypeRef { return issueCredential(this.#data.refs.type, this.#record.callableType().index()); }
     resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#record.resultType().index()); }

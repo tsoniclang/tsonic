@@ -73,7 +73,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || bodies.useAt(name, context) !== "DefiningName") {
             throw new Error("Inconsistent checked declaration");
         }
-        const body = bodies.context(context).body;
+        const unit = bodies.context(context);
+        const body = unit.body;
         const list = syntax.typeParameters(definition);
         if (list !== null) {
             if (bodies.useAt(list, context) !== "TypeParameters") throw new Error("Missing type parameter list");
@@ -178,8 +179,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
             const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, root.index(), bindings.extent(declaration));
-            const ranges = bodies.context(context).scopes;
-            if (nested !== (ranges === null ? 0 : ranges.count()) || (ranges !== null && ranges.declaration.index() !== position)) {
+            const ranges = bodies.scopes(unit);
+            if (ranges === null || nested !== ranges.count() || ranges.declaration.index() !== position) {
                 throw new Error("Unconsumed initializer scope");
             }
             scopes += nested;
@@ -249,8 +250,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        if (body === null) throw new Error("Missing checked body");
-        scopes += body.scopes.count();
+        const ranges = bodies.scopes(unit);
+        if (body === null || ranges === null || unit.inventory === null) throw new Error("Missing checked body");
+        const exits = ranges.exits(scope);
+        scopes += ranges.count();
         const template = syntax.isTemplate(position);
         const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
             : form === "Method" ? template ? "MethodTemplate" : "Method"
@@ -271,7 +274,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
                     || concrete.body === null || concrete.instance.signature.index() !== concrete.body.callableType().index()
                     || concrete.body.resultType().index() !== headers.bodyResult(declaration, concrete.instance.signature).index()
-                    || headers.types().open(concrete.instance.signature) || !concrete.hasRoot(scope, block)) {
+                    || headers.types().open(concrete.instance.signature) || concrete.inventory === null
+                    || concrete.inventory.index() !== unit.inventory.index() || concrete.body.declaration().index() !== position
+                    || concrete.body.functionNode().index() !== definition.index() || concrete.body.body().index() !== block.index()) {
                     throw new Error("Unclosed template instance");
                 }
                 entries += 1;
@@ -279,18 +284,19 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         if (bindings.blockNode(scope).index() !== block.index()
             || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
-            || body.functionNode().index() !== definition.index()
+            || body.declaration().index() !== position || body.functionNode().index() !== definition.index()
+            || body.body().index() !== block.index() || ranges.declaration.index() !== position || ranges.first().index() !== scope.index()
+            || exits === null || exits.block.index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
             || body.resultType().index() !== headers.bodyResult(declaration, headers.callableType(declaration)).index()
             || bodies.useAt(definition, context) !== expectedRole
-            || bodies.useAt(block, context) !== "Block"
-            || !bodies.context(context).hasRoot(scope, block)) {
+            || bodies.useAt(block, context) !== "Block") {
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
-        const outer = checkExits(syntax, bindings, bodies, body.scopes, scope);
+        const outer = checkExits(syntax, bindings, bodies, ranges, scope);
         const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, block.index() + 1, end);
-        if (outer + nested !== body.scopes.count()) throw new Error("Unconsumed body scope");
+        if (outer + nested !== ranges.count()) throw new Error("Unconsumed body scope");
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");

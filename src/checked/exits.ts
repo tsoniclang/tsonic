@@ -266,10 +266,9 @@ export class ExitRange {
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
-    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
+    constructor(data: ProgramData, scopes: CheckedScopes, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
         this.#data = data;
-        if (owner.scopes === null) throw new Error("Missing exit owner");
-        this.#scopes = owner.scopes;
+        this.#scopes = scopes;
         this.#body = body;
         this.#cleanups = body.cleanup(owner.instance);
         this.#scope = scope;
