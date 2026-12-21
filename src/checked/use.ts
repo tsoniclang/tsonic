@@ -291,7 +291,8 @@ export class CheckedUse {
 
     branchOutcome(): BranchOutcome {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Branch" && action?.kind !== "Conditional" && action?.kind !== "Coalesce") {
+        if (action?.kind !== "Branch" && action?.kind !== "Conditional" && action?.kind !== "Coalesce"
+            && action?.kind !== "AndThen" && action?.kind !== "OrElse") {
             throw new Error("Not a branch");
         }
         return action.outcome;

@@ -308,14 +308,15 @@ function condition(syntax: Syntax, builder: BodyBuilder, types: Types, node: Nod
     return false;
 }
 
-function logical(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
+function logical(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit, reports: mut<Reports>): Action | null {
+    const node = visit.node;
     const kind = syntax.kind(node);
     const left = condition(syntax, builder, types, syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
     if (kind === "LogicalNot") return left ? new EvaluationAction("Not", types.primitive("Boolean")) : null;
     const right = condition(syntax, builder, types, syntax.child(node, 1), reports);
     if (!left || !right) return null;
-    return new EvaluationAction(kind === "LogicalAnd" ? "AndThen" : "OrElse", types.primitive("Boolean"));
+    return new Conditional(kind === "LogicalAnd" ? "AndThen" : "OrElse", types.primitive("Boolean"), visit.delivery());
 }
 
 function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
@@ -404,7 +405,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
         }
         return null;
     }
-    return valid ? new Conditional(type, visit.delivery()) : null;
+    return valid ? new Conditional("Conditional", type, visit.delivery()) : null;
 }
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, annotation: NodeId, node: NodeId,
@@ -499,7 +500,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         case "LogicalNot":
         case "LogicalAnd":
-        case "LogicalOr": return logical(syntax, builder, types, node, reports);
+        case "LogicalOr": return logical(syntax, builder, types, visit, reports);
         case "StrictEqual":
         case "StrictNotEqual": return equality(syntax, bindings, builder, types, node, reports);
         case "Coalesce": return coalesce(syntax, builder, types, visit, reports);

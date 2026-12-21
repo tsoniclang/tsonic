@@ -143,6 +143,12 @@ lexical scope before considering the outer absence spelling.
   their actual operand order and typed result. AndThen evaluates its
   right operand only on true; OrElse only on false. Conditional evaluates
   only its chosen arm. A consumer never infers these decisions from text.
+  For AndThen, OrElse and Coalesce retain the possible sources of normal
+  delivery in operand order. Then means the left supplies the result,
+  Else the right. Either permits both and Neither has no normal result.
+  This differs from the truth of the Boolean result. For `flag && stop()`
+  with `stop(): never`, only the left can deliver, yet a true flag must
+  still call stop.
 - Return retains the required result type. A present operand retains
   its own type before interface delivery or union injection. Apply the
   [destination rule](../../GENERICS.md#interface-values) once. Use exact

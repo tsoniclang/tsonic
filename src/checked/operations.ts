@@ -215,6 +215,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.kind !== "Branch" || (condition === null ? operation.outcome !== "Then" : type !== "Boolean" && type !== "Never")
                 || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
         }
+        if ((form === "Conditional" && operation.kind !== "Conditional") || (form === "Coalesce" && operation.kind !== "Coalesce")
+            || (form === "LogicalAnd" && operation.kind !== "AndThen") || (form === "LogicalOr" && operation.kind !== "OrElse")) {
+            throw new Error("Crossed expression choice");
+        }
         if (form === "Try" || form === "Catch" || form === "Finally") {
             if (operation.kind !== form || headers.types().kind(operation.type) !== "Void") throw new Error("Crossed exception region");
             continue;

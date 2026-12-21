@@ -224,6 +224,10 @@ For an expression conditional, check the test once, fork grant validity
 on entry to its arms and join only the arms that deliver. A failure in
 an arm sees the grant state reached within that arm. Collected argument
 grants still become active together after the choice.
+For `&&`, `||` and `??`, evaluate the left operand before splitting.
+One path already has a result and the other evaluates the right operand.
+Keep the latter's conflicts at its reached failure sites. If it cannot
+deliver, none of those conflicts reaches the continuation of the former.
 Back edges include the step and continue destination; break reaches only
 its selected exit. Iterate changed loop inputs to stability. Preserve distinct handler, pending
 return and finally continuations. Owing cleanup that reads a loan is a use;

@@ -256,13 +256,13 @@ class Arms {
     readonly kind: "Arms" = "Arms";
     readonly node: NodeId;
     readonly outcome: BranchOutcome;
-    readonly left: Operand;
+    readonly left: Operand | null;
     readonly right: Operand;
     split: Split | null = null;
     outer: Arms | null = null;
     second = false;
 
-    constructor(node: NodeId, outcome: BranchOutcome, left: Operand, right: Operand) {
+    constructor(node: NodeId, outcome: BranchOutcome, left: Operand | null, right: Operand) {
         this.node = node;
         this.outcome = outcome;
         this.left = left;
@@ -402,7 +402,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 task.outer = held.branch;
                 held.branch = task;
                 pending.append(task);
-                pending.append(task.left);
+                if (task.left !== null) pending.append(task.left);
             } else if (!task.second) {
                 if (!writes.alternate(task.split, left, syntax.span(task.node), reports)) return false;
                 task.second = true;
@@ -628,8 +628,9 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const close = exits.at(node, true);
             if (close !== null) pending.append(close);
         }
-        if (action.kind === "Conditional" || action.kind === "Coalesce") {
-            const access = task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
+        if (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "AndThen" || action.kind === "OrElse") {
+            const logical = action.kind === "AndThen" || action.kind === "OrElse";
+            const access = logical ? "Evaluate" : task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
             // Owners can carry grants from either arm. Publish the alternatives together.
             if (delivery === null && (headers.types().kind(action.type) === "Callable"
                 || (access === "Owned" && canCarry(syntax, bindings, headers, builder, action.type, node, reports)))) {
@@ -639,12 +640,15 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const left = new Operand(syntax.child(node, count - 2), access, null, null, delivery, suffix,
                 task.presentOnly || action.kind === "Coalesce");
             const right = new Operand(syntax.child(node, count - 1), access, null, null, delivery, suffix, task.presentOnly);
-            if (action.kind === "Conditional" && writes.loans !== null) pending.append(new Arms(node, action.outcome, left, right));
-            else {
+            const ternary = action.kind === "Conditional";
+            if (writes.loans !== null) {
+                pending.append(new Arms(node, action.outcome, ternary ? left : null, right));
+                if (!ternary) pending.append(left);
+            } else {
                 pending.append(right);
                 pending.append(left);
             }
-            if (action.kind === "Conditional") pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
+            if (ternary) pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
         } else if (action.kind === "ExplicitMove") {
             if (action.live) pending.append(new Operand(syntax.argument(node, 0),
                 task.access === "Evaluate" ? "Move" : "Transfer", null, null, delivery, suffix));

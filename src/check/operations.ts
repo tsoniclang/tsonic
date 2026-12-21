@@ -22,7 +22,7 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
 type JumpKind = "Break" | "Continue";
-type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
     | "Equal" | "NotEqual" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
@@ -54,11 +54,12 @@ export class Jump {
 }
 
 export class Conditional {
-    readonly kind: "Conditional" = "Conditional";
+    readonly kind: "Conditional" | "AndThen" | "OrElse";
     readonly type: TypeId;
     readonly outcome: BranchOutcome;
 
-    constructor(type: TypeId, outcome: BranchOutcome) {
+    constructor(kind: "Conditional" | "AndThen" | "OrElse", type: TypeId, outcome: BranchOutcome) {
+        this.kind = kind;
         this.type = type;
         this.outcome = outcome;
     }
