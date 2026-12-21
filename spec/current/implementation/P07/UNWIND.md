@@ -229,9 +229,20 @@ ordinary grant journal for these facts and discard use records on retry.
 
 For the replacement analysis, refer to an observed use by its position
 in the committed operation sequence. Keep that sequence stable until
-the effect graph settles. Represent the whole location and a demand on
-carried loans as distinct terminal paths. Intern each pair of a field
-declaration and a tail exactly once. A demand stores just the path key.
+the effect graph settles. A use must survive the end of its source
+invocation. Record just the source and root, access and carrying facts,
+and ranges of field declarations for the result prefix and original
+input. Store the prefix in result order and the original input from
+leaf to root. Charge flow work for the supports and fields before
+saving them. An unchanged binding shares the first such record for
+its binding site and revision. Its saved position disappears when
+that observation is rewound. Once a binding has a replacement map,
+record the currently reaching subset at each use. The use site for a
+diagnostic or limit is always the current read.
+
+Represent the whole location and a demand on carried loans as distinct
+terminal paths. Intern each pair of a field declaration and a tail
+exactly once. A demand stores just the path key.
 Match the field prefix against those same rows, including after table
 growth. A mismatch contributes no demand. An exact match with an empty
 suffix still demands the whole selected location.

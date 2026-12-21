@@ -1,3 +1,5 @@
+import { DeclarationList } from "../model/id-lists.js";
+import type { Span } from "../model/span.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -23,17 +25,89 @@ class Source implements ImplicitlyCopyable {
     }
 }
 
+class Backing {
+    readonly site: NodeId;
+    readonly root: NodeId;
+    readonly depth: uint32;
+    readonly carried: boolean;
+    readonly exclusive: boolean;
+    readonly common: boolean;
+    readonly start: uint32;
+    readonly input: uint32;
+    readonly end: uint32;
+
+    constructor(source: Support, start: uint32, input: uint32, end: uint32) {
+        this.site = source.site;
+        this.root = source.place.root;
+        this.depth = source.place.depth;
+        this.carried = source.carried;
+        this.exclusive = source.exclusive;
+        this.common = source.path === null || source.path.shape === "Common";
+        this.start = start;
+        this.input = input;
+        this.end = end;
+    }
+}
+
+class Backings {
+    readonly stable: boolean;
+    rows: List<Backing>;
+    private fields: DeclarationList | null;
+
+    constructor(stable: boolean) {
+        this.stable = stable;
+        this.rows = createList<Backing>();
+        this.fields = null;
+    }
+
+    field(index: uint32): DeclarationId {
+        if (this.fields === null) throw new Error("Missing backing path");
+        return this.fields.at(index);
+    }
+
+    record(this: mut<Backings>, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
+        const count = rowCount(sources);
+        if (!reports.admitWork("flow", count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const source = rowAt(sources, slot);
+            const path = source.path;
+            const original = source.carried && source.site.index() === source.place.root.index();
+            const length: uint32 = path === null ? 0 : path.fieldCount();
+            const depth: uint32 = original ? source.place.depth : 0;
+            if (length === 0 && depth === 0) {
+                appendRow(this.rows, new Backing(source, 0, 0, 0));
+                continue;
+            }
+            if (!reports.admitWork("flow", length, site) || !reports.admitWork("flow", depth, site)) return false;
+            if (this.fields === null) this.fields = new DeclarationList();
+            const start = this.fields.count();
+            if (path !== null) {
+                for (let step: uint32 = 0; step < length; step += 1) this.fields.append(path.field(step));
+            }
+            const input = this.fields.count();
+            if (original) {
+                for (let part = source.place; part.parent !== null; part = part.parent) {
+                    if (part.field === null) throw new Error("Missing incoming projection");
+                    this.fields.append(part.field);
+                }
+            }
+            appendRow(this.rows, new Backing(source, start, input, this.fields.count()));
+        }
+        return true;
+    }
+}
+
 class Observation {
     readonly owner: DeclarationId;
     readonly site: NodeId;
-    readonly sources: List<Support> | null;
-    readonly count: uint32;
+    readonly saved: Backings | null;
+    readonly prior: uint32 | null;
 
-    constructor(owner: DeclarationId, site: NodeId, sources: List<Support> | null) {
+    constructor(owner: DeclarationId, site: NodeId, saved: Backings | null, prior: uint32 | null) {
         this.owner = owner;
         this.site = site;
-        this.sources = sources;
-        this.count = sources === null ? 0 : rowCount(sources);
+        this.saved = saved;
+        this.prior = prior;
     }
 }
 
@@ -48,6 +122,10 @@ class Path implements ImplicitlyCopyable {
 
 const whole = new Path(0);
 const carried = new Path(1);
+
+function suffix(key: uint32): Path {
+    return key === whole.key ? whole : key === carried.key ? carried : new Path(key);
+}
 
 class Demand {
     readonly source: Source;
@@ -83,15 +161,21 @@ class ReplacementGraph {
         return new Path(this.paths.insert(field.index(), path.key, next) ?? next);
     }
 
-    private remaining(path: Path, origin: Origin | null): Path | null {
-        if (origin === null || origin.fieldCount() === 0) return path;
+    private step(key: uint32, field: DeclarationId): uint32 | null {
+        if (key === whole.key || this.paths.leftAt(key - 2) !== field.index()) return null;
+        return this.paths.rightAt(key - 2);
+    }
+
+    private remaining(path: Path, origin: Origin): Path | null {
+        if (origin.fieldCount() === 0) return path;
         let key = path.key;
         for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
             if (key === carried.key) return carried;
-            if (key === whole.key || this.paths.leftAt(key - 2) !== origin.field(step).index()) return null;
-            key = this.paths.rightAt(key - 2);
+            const next = this.step(key, origin.field(step));
+            if (next === null) return null;
+            key = next;
         }
-        return key === whole.key ? whole : key === carried.key ? carried : new Path(key);
+        return suffix(key);
     }
 
     private connect(this: mut<ReplacementGraph>, formal: NodeId, source: Source): void {
@@ -119,7 +203,7 @@ class ReplacementGraph {
 
     record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Observation,
         position: uint32, reports: mut<Reports>): boolean {
-        if (source.sources !== null) {
+        if (source.saved !== null || source.prior !== null) {
             this.uses.insert(source.site.index(), 0, position);
             return true;
         }
@@ -160,30 +244,32 @@ class ReplacementGraph {
         return true;
     }
 
-    private trace(this: mut<ReplacementGraph>, syntax: Syntax, owner: DeclarationId, use: Observation, path: Path,
-        reports: mut<Reports>): boolean {
-        if (use.sources === null) throw new Error("Missing replacement supports");
-        const site = syntax.span(use.site);
-        if (!reports.admitWork("flow", use.count, site)) return false;
-        for (let slot: uint32 = 0; slot < use.count; slot += 1) {
-            const source = rowAt(use.sources, slot);
-            if (!reports.admitWork("flow", (source.path === null ? 0 : source.path.fieldCount()) + source.place.depth, site)) return false;
-            const rest = this.remaining(path, source.path);
-            if (rest === null) continue;
-            if (source.carried && source.site.index() === source.place.root.index()) {
-                // This input may have moved. Follow its original projection
-                // to the caller independently of later writes to this slot.
+    private trace(this: mut<ReplacementGraph>, syntax: Syntax, owner: DeclarationId, node: NodeId, use: Backings,
+        path: Path, reports: mut<Reports>): boolean {
+        const site = syntax.span(node);
+        const count = rowCount(use.rows);
+        if (!reports.admitWork("flow", count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const source = rowAt(use.rows, slot);
+            if (!reports.admitWork("flow", source.input - source.start + source.depth, site)) return false;
+            let key: uint32 | null = path.key;
+            for (let index = source.start; index < source.input; index += 1) {
+                if (key === null || key === carried.key) break;
+                key = this.step(key, use.field(index));
+            }
+            if (key === null) continue;
+            const rest = key === path.key ? path : suffix(key);
+            if (source.carried && source.site.index() === source.root.index()) {
+                // The input may already have moved. Follow its original fields.
                 let input = rest;
-                for (let part = source.place; part.parent !== null; part = part.parent) {
-                    if (part.field === null) throw new Error("Missing incoming projection");
-                    input = this.field(part.field, input);
+                for (let index = source.input; index < source.end; index += 1) {
+                    input = this.field(use.field(index), input);
                 }
-                if (!this.through(syntax, source.place.root, input, reports)) return false;
+                if (!this.through(syntax, source.root, input, reports)) return false;
             } else if (source.carried) {
                 this.demand(owner, source.site, rest);
             } else if (source.exclusive) {
-                const common = source.path === null || source.path.shape === "Common";
-                this.demand(owner, source.site, common || rest.carried() ? whole : rest);
+                this.demand(owner, source.site, source.common || rest.carried() ? whole : rest);
             }
         }
         return true;
@@ -201,7 +287,10 @@ class ReplacementGraph {
             if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
             const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
             if (holding !== null) {
-                if (!this.trace(syntax, owner, rowAt(operations, holding), path, reports)) return false;
+                const use = rowAt(operations, holding);
+                const saved = use.prior === null ? use.saved : rowAt(operations, use.prior).saved;
+                if (saved === null) throw new Error("Missing receiver backing");
+                if (!this.trace(syntax, owner, site, saved, path, reports)) return false;
                 continue;
             }
             const action = builder.action(site);
@@ -291,15 +380,22 @@ class ReplacementGraph {
 
 export class Replacements {
     private operations: List<Observation>;
+    private stable: PairIndex | null;
 
     constructor() {
         this.operations = createList<Observation>();
+        this.stable = null;
     }
 
     mark(): uint32 { return rowCount(this.operations); }
 
     rewind(this: mut<Replacements>, mark: uint32): void {
-        while (rowCount(this.operations) > mark) popRow(this.operations);
+        while (rowCount(this.operations) > mark) {
+            const use = popRow(this.operations);
+            if (use.saved === null || !use.saved.stable) continue;
+            if (this.stable === null) throw new Error("Lost binding positions");
+            this.stable.pop();
+        }
     }
 
     private hold(this: mut<Replacements>, syntax: Syntax, owner: DeclarationId, writes: Initialization, node: NodeId, root: NodeId,
@@ -308,9 +404,24 @@ export class Replacements {
         if (writes.loans === null && !writes.captured(root)) return true;
         const scope = writes.loanScope(root, site, reports);
         if (scope === null || scope.loans === null) return !reports.stopped();
+        const revision = scope.loans.stableRevision(root);
+        if (revision !== null && this.stable !== null) {
+            const prior = this.stable.lookup(root.index(), revision);
+            if (prior !== null) {
+                if (!reports.admitWork("flow", 1, site)) return false;
+                appendRow(this.operations, new Observation(owner, node, null, prior));
+                return true;
+            }
+        }
         const sources = scope.loans.carried(scope, root, site, reports, null);
         if (sources === null || !reports.admitWork("flow", 1, site)) return false;
-        appendRow(this.operations, new Observation(owner, node, sources));
+        let saved = new Backings(revision !== null);
+        if (!saved.record(sources, site, reports)) return false;
+        if (revision !== null) {
+            if (this.stable === null) this.stable = new PairIndex();
+            this.stable.insert(root.index(), revision, rowCount(this.operations));
+        }
+        appendRow(this.operations, new Observation(owner, node, saved, null));
         return true;
     }
 
@@ -330,7 +441,7 @@ export class Replacements {
         } else if (action.kind !== "ReplaceLocal" && action.kind !== "ConditionalLocalWrite" && action.kind !== "ReplaceParameter"
             && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceField" && action.kind !== "OperatorUpdate") return true;
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        appendRow(this.operations, new Observation(owner, node, null));
+        appendRow(this.operations, new Observation(owner, node, null, null));
         return true;
     }
 

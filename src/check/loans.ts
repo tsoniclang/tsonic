@@ -225,6 +225,11 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.binding(local) !== null; }
 
+    stableRevision(local: NodeId): uint32 | null {
+        const loan = this.binding(local);
+        return loan === null || loan.positions !== null ? null : loan.revision;
+    }
+
     required(local: NodeId, need: "Cleanup" | "Value"): boolean {
         const loan = this.binding(local);
         return loan !== null && (need === "Value" || loan.cleanup);
