@@ -52,9 +52,14 @@ operation. No target code or target heap identifiers participate.
 
 ## Execution storage
 
-An activation owns its parameters, receiver and locals. A forwarded
-exclusive actual denotes the original storage, not the value observed at
-call entry. Resolve a field by its selected declaration in the closed
+An activation owns one storage area for its parameters, receiver and
+locals. Resolve expressions and captures against that area with the
+selected specialization and capture identity. An address into it holds
+only the storage identity and slot. Statement cursors, suspended exits,
+the result and cleanup sequencing stay on the activation. Returning a
+location never makes the result part of its own addressable storage.
+A forwarded exclusive argument keeps the original storage through the
+call. Resolve a field by its selected declaration in the closed
 receiver's class. Resolve the base and subscript before evaluating the
 right side; keep that cell for a write, compound operation or loan.
 Evaluate both operands once in source order even for a right-owned slot.

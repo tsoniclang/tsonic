@@ -1,6 +1,7 @@
 import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
+import type { CallStorage } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
@@ -131,7 +132,7 @@ export class Frame {
     readonly staticInput: boolean;
     readonly active: uint32;
     readonly specialization: InstanceId | null;
-    readonly environment: Activation | null;
+    readonly environment: CallStorage | null;
     readonly invocation: Activation | null;
     private referent: Location | null;
     cell: Location | null;
@@ -145,7 +146,7 @@ export class Frame {
     last: Fact | null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
-        active: uint32, environment: Activation | null, specialization: InstanceId | null, demand: InputMode,
+        active: uint32, environment: CallStorage | null, specialization: InstanceId | null, demand: InputMode,
         cleanupStart: uint32 | null) {
         this.kind = "Expression";
         this.cleanupStart = cleanupStart;
@@ -179,6 +180,12 @@ export class Frame {
             || action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceParameter"
             || action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "ExplicitMove"
             || action.kind === "CheckOverflow" ? 1 : 0;
+    }
+
+    inputStorage(): CallStorage | null {
+        if (!this.running) return this.action.kind === "ConstantRead" ? null : this.environment;
+        if (this.invocation === null) throw new Error("Missing active call storage");
+        return this.invocation.storage;
     }
 
     inputSite(syntax: Syntax, node: NodeId, reports: mut<Reports>): EvaluationSite {
@@ -306,15 +313,15 @@ export class Frame {
             else if (this.action.kind === "MethodCall" && this.next === 1) {
                 if (value !== null && value !== true && value !== false && value !== "Absence" && value.kind === "Interface") {
                     this.witness = value.witness;
-                    this.invocation.installReceiver(value.payload);
+                    this.invocation.storage.installReceiver(value.payload);
                 } else {
                     const receiver = aggregate(value);
                     if (receiver === null) throw new Error("Missing instance receiver");
-                    this.invocation.installReceiver(mode.argument() && cell !== null ? cell : receiver);
+                    this.invocation.storage.installReceiver(mode.argument() && cell !== null ? cell : receiver);
                 }
             } else {
                 if (value === null || (mode.exclusive() && cell === null)) throw new Error("Missing selected argument");
-                this.invocation.argument(mode.argument() && cell !== null ? cell : value);
+                this.invocation.storage.argument(mode.argument() && cell !== null ? cell : value);
             }
             return;
         }
@@ -412,7 +419,7 @@ export class Frame {
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
             return new LanguageError(action.type, "Throw", right.value);
         }
-        if (action.kind === "Construct") return this.invocation === null ? left : this.invocation.receiver();
+        if (action.kind === "Construct") return this.invocation === null ? left : this.invocation.storage.receiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
             return this.environment.receiver();

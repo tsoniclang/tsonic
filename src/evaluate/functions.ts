@@ -11,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { aggregate, Callable, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
     storedLocation, takeStored } from "../types/value.js";
-import type { Activation } from "./execute.js";
+import type { CallStorage } from "./slots.js";
 import { decision, type Frame } from "./frame.js";
 
 class Creation {
@@ -114,7 +114,7 @@ export class Functions {
         this.path = null;
     }
 
-    private root(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Activation,
+    private root(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: CallStorage,
         site: EvaluationSite, reports: mut<Reports>): Location | null {
         let node = capture.site;
         if (this.path !== null) this.path.truncate(0);

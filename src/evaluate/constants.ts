@@ -190,12 +190,12 @@ export class ScalarFacts {
                     const site = reports.induced(syntax.span(child), frame.site);
                     if (!reports.admitOperation(site)) return null;
                     const action = decision(builder, child);
-                    if (!eligible(syntax, types, action, true, true, builder.instances, call.specialization)) {
+                    if (!eligible(syntax, types, action, true, true, builder.instances, call.storage.specialization)) {
                         return failure(syntax, demand.source, child, stack, "CONST03", reports);
                     }
                     const active = liveDepth(frame);
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
-                    appendRow<Step>(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput,
+                    appendRow<Step>(stack, new Frame(child, action, true, site, false, active + 1, call.storage, call.storage.specialization, valueInput,
                         temporaryCount(temporaries)));
                 } else {
                     const error = call === null ? null : call.takeFailure();
@@ -285,7 +285,7 @@ export class ScalarFacts {
                 if (this.layouts === null) this.layouts = new Layouts();
                 frame.first = this.layouts.create(syntax, demand.headers, type, frame.site, reports);
                 if (frame.first === null) return null;
-                if (frame.invocation !== null) frame.invocation.installReceiver(frame.first);
+                if (frame.invocation !== null) frame.invocation.storage.installReceiver(frame.first);
             }
             if (frame.invocation !== null) {
                 const signature = selectedSignature(action);
@@ -306,7 +306,7 @@ export class ScalarFacts {
                             || place.kind === "Receiver")) {
                             const input = reports.induced(syntax.span(child), frame.site);
                             if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
-                            frame.invocation.argument(frame.environment.address(place));
+                            frame.invocation.storage.argument(frame.environment.address(place));
                             frame.next += 1;
                             continue;
                         }
@@ -319,7 +319,7 @@ export class ScalarFacts {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
                         if (this.functions === null) throw new Error("Missing arrow environment");
-                        frame.invocation.specialization = frame.callable.creator;
+                        frame.invocation.storage.specialization = frame.callable.creator;
                         if (!frame.invocation.enterArrow(syntax, arrow, frame.callable.environment, frame.site, reports)) return null;
                         if (!frame.commit(temporaries, reports)) return null;
                         frame.running = true;
@@ -365,7 +365,7 @@ export class ScalarFacts {
                             builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
                             return this.suspend(builder, stack, temporaries, reports);
                         }
-                        frame.invocation.specialization = instance;
+                        frame.invocation.storage.specialization = instance;
                     }
                     if (!frame.running && !frame.commit(temporaries, reports)) return null;
                     frame.running = true;
@@ -398,7 +398,7 @@ export class ScalarFacts {
                 if (!reports.admitOperation(input)) return null;
                 const enabled = frame.executeNext();
                 if (!frame.running) frame.next += 1;
-                const environment = frame.running ? frame.invocation : frame.action.kind === "ConstantRead" ? null : frame.environment;
+                const environment = frame.inputStorage();
                 const staticInput = frame.staticInput || (environment === null
                     && (frame.action.kind === "LocalRead" || frame.action.kind === "LocalCopy"));
                 if (request !== null && !enabled && !staticInput) continue;

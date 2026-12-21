@@ -100,8 +100,8 @@ export class Release {
             }
             if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return null;
             this.invocation = new Activation();
-            this.invocation.specialization = instance;
-            this.invocation.installReceiver(value);
+            this.invocation.storage.specialization = instance;
+            this.invocation.storage.installReceiver(value);
         }
         const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
         if (child === null && this.invocation.release === null && !this.invocation.failed()) {
