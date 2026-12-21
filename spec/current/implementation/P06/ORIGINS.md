@@ -192,6 +192,13 @@ and to the loans carried by elements of an explicit fixed array. Preserve
 independent fields, unrelated constructor inputs and the freedom to
 reuse a moved slot.
 
+Translate a formal or receiver convention to an operand demand when
+scheduling it. Keep address evaluation, store, explicit movement, transfer
+to a consumer and invocation distinct from read, exclusive, owned and
+ordinary evaluation. The result retains its declared convention. Derive
+the demand on each selected source only after reading that convention
+and the source's actual grant.
+
 The ordered operand walk owns its open flow splits, pending delivery
 buffers and projection steps. Keep a split until the join succeeds.
 On refusal restore the active splits from inner to outer. Only lend
