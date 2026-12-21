@@ -10,7 +10,8 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, type CheckedScopes, Completion, type ExitStreamId } from "./contexts.js";
-import { Control } from "./control.js";
+import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
+    joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
 import { Handler, abandoned, intercept } from "./handlers.js";
 import { releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
@@ -21,7 +22,7 @@ import { applyEdge } from "./refinement.js";
 import { checkStatement, Statement } from "./statements.js";
 
 class BlockScan {
-    readonly control: Control;
+    control: Control;
     loops: List<Repetition>;
     branches: List<Split>;
     exits: ExitStreamId;
@@ -195,50 +196,47 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     const writes = locals.writes;
     const definition = locals.arrow === null ? bindings.definition(id) : locals.arrow.site;
     const resultKind = headers.types().kind(locals.arrow === null ? headers.bodyResult(id, headers.callableType(id)) : locals.arrow.result);
-    const control = scan.control;
-    const loops = scan.loops;
-    const branches = scan.branches;
     while (true) {
-        const point = control.point();
-        if (point === "End") break;
-        if (point === "Protect") {
-            const handler = new Handler(syntax, control.statement(), locals, scan.exits);
+        const point = scan.control.point(syntax);
+        if (point.same(endBody)) break;
+        if (point.same(startTry)) {
+            const handler = new Handler(syntax, scan.control.statement(), locals, scan.exits);
             locals.handler = handler;
             scan.exits = ranges.openStream();
-            control.protect();
+            scan.control.protect(syntax);
             continue;
         }
-        if (point === "Handler") {
+        if (point.same(handleSection)) {
             if (!handle(syntax, bindings, headers, builder, locals, scan, ranges, definition, reports)) return false;
             continue;
         }
-        if (point === "Open") {
-            const loop: Repetition = scan.retry ?? new Repetition(control.statement(), scan.exits, ranges.openStream());
+        if (point.same(openLoop)) {
+            const loop: Repetition = scan.retry ?? new Repetition(scan.control.statement(), scan.exits, ranges.openStream());
             scan.retry = loop;
-            if (!loop.start(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports)) return false;
+            if (!loop.start(syntax, bindings, headers, id, scan.control, builder, locals, cursor, ranges, reports)) return false;
             scan.retry = null;
             scan.exits = loop.exits;
-            appendRow(loops, loop);
+            appendRow(scan.loops, loop);
             continue;
         }
-        if (point === "Back") {
-            const outcome = editLast(loops).finish(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports);
+        if (point.same(backEdge)) {
+            const outcome = editLast(scan.loops).finish(syntax, bindings, headers, id, scan.control, builder, locals, cursor, ranges, reports);
             if (outcome === null) return false;
-            const loop = popRow(loops);
+            const loop = popRow(scan.loops);
             scan.exits = loop.previous;
             if (outcome === "Repeat") scan.retry = loop;
             else if (!loop.valid) scan.reject();
             continue;
         }
-        if (point === "Enter") {
-            control.enter(ranges.terminalCount(scan.exits));
+        if (point.same(enterBlock)) {
+            scan.control.enter(syntax, ranges.terminalCount(scan.exits));
             continue;
         }
-        if (point === "Leave") {
-            const closed = control.leave();
+        if (point.same(leaveBlock)) {
+            const closed = scan.control.leave();
             if (builder.preparation.trial()) continue;
             const boundary = closed.node.index() === block.index() ? definition : locals.handler === null ? closed.node : locals.handler.boundary(syntax, closed.node);
-            if (control.live() && locals.resources !== null
+            if (scan.control.live() && locals.resources !== null
                 && !locals.resources.check(syntax, writes, boundary, closed.node, reports, null, null)) scan.reject();
             const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);
             let guard = writes.lastGuard();
@@ -246,51 +244,52 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 writes.releaseGuard(guard);
                 guard = writes.lastGuard();
             }
-            if (control.live() && !writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
+            if (scan.control.live() && !writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
                 if (reports.stopped()) return false;
                 scan.reject();
             }
-            ranges.store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, control.live(), cleanup);
+            ranges.store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, scan.control.live(), cleanup);
             continue;
         }
-        if (point === "Alternate") {
-            let split = editLast(branches);
-            if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return false;
-            const action = builder.action(control.selection());
+        if (point.same(alternateBranch)) {
+            let split = editLast(scan.branches);
+            if (!writes.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
+            const action = builder.action(scan.control.selection());
             if (action !== null && action.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
-                syntax.span(control.selection()), reports)) return false;
-            control.alternate();
+                syntax.span(scan.control.selection()), reports)) return false;
+            scan.control.alternate(syntax);
             continue;
         }
-        if (point === "Join") {
-            if (!writes.join(popRow(branches), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return false;
-            control.join();
+        if (point.same(joinBranch)) {
+            if (!writes.join(popRow(scan.branches), scan.control.thenContinues(), scan.control.live(), headers.types(), syntax.span(scan.control.selection()), reports)) return false;
+            scan.control.join();
             continue;
         }
-        const statement = control.statement();
+        if (!point.same(nextSource)) throw new Error("Unexpected control point");
+        const statement = scan.control.statement();
         const form = syntax.kind(statement);
-        const current = rowCount(loops) === 0 ? null : rowAt(loops, rowCount(loops) - 1);
+        const current = rowCount(scan.loops) === 0 ? null : rowAt(scan.loops, rowCount(scan.loops) - 1);
         if (form === "Break" || form === "Continue") {
             if (current === null) {
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
                 scan.reject();
             } else {
                 builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
-                if (control.live()) {
+                if (scan.control.live()) {
                     const jump = new Completion(form, statement, null);
                     ranges.record(scan.exits, jump);
                     if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, jump, reports)) return false;
                 }
             }
-            control.advance(true, null, false);
+            scan.control.advance(syntax, true, null, false);
             continue;
         }
-        if (cursor.suspended === null) writes.enter(control.live());
+        if (cursor.suspended === null) writes.enter(scan.control.live());
         const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports, null);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
-        if (control.live() && terminator !== "Normal") {
+        if (scan.control.live() && terminator !== "Normal") {
             const exit = new Completion(terminator, statement, cursor.returned);
             if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
             ranges.record(scan.exits, exit);
@@ -299,17 +298,17 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (form === "If") {
             const action = builder.action(statement);
             const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
-            appendRow(branches, writes.split(statement));
+            appendRow(scan.branches, writes.split(statement));
             if (action !== null && action.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
                 syntax.span(statement), reports)) return false;
-            control.advance(terminator !== "Normal", outcome, locals.pendingTruth());
-        } else control.advance(terminator !== "Normal", null, false);
+            scan.control.advance(syntax, terminator !== "Normal", outcome, locals.pendingTruth());
+        } else scan.control.advance(syntax, terminator !== "Normal", null, false);
     }
-    if (control.live()) {
+    if (scan.control.live()) {
         if (!writes.complete(syntax, bindings, block, reports)) scan.reject();
         if (reports.stopped()) return false;
     }
-    if (control.provesFallthrough() && resultKind !== "Void") {
+    if (scan.control.provesFallthrough() && resultKind !== "Void") {
         const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
             : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(id);
         const bodySpan = syntax.span(block);

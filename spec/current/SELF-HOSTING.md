@@ -94,6 +94,11 @@ if its actual execution would differ. In particular:
   exclusive. A total decision may pass only the remaining `never` case
   to an unreachable arm. Partial decisions specify their own outcome
   for the other cases.
+- For the internal control cursor, use a closed set of module constants
+  of one nominal, implicitly copyable type. Compare their values inside
+  that type. Each represents a single small ordinal, with no allocation
+  on traversal or dependence on object identity. Keep payloads in
+  their own typed stacks. Reject an unhandled operation at a consumer.
 - Represent a missing observation with `null`. Check the receiver before
   accessing a field or evaluating arguments. Keep a computed lookup in
   its original execution path and inspect its result once. A present zero

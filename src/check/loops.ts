@@ -91,7 +91,7 @@ export class Repetition {
         if (result === "NoReturn" && reached) ranges.record(this.exits, new Completion("NoReturn", node, null));
         const action = builder.action(node);
         const branch = action !== null && action.kind === "Branch" ? action : null;
-        control.open(this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
+        control.open(syntax, this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
         const types = headers.types();
         if (control.skips()) {
             const mark = writes.mark();

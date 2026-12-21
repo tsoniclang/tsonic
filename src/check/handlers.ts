@@ -141,7 +141,7 @@ export class Handler {
                 builder.decide(parameter, new LocalAction("CatchParameter", error, parameter, error, "Value"));
                 builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, "Value"));
             }
-            control.section(body, this.catches);
+            control.section(syntax, body, this.catches);
             return "Continue";
         }
         const finalizer = syntax.finallyBody(this.site);
@@ -159,7 +159,7 @@ export class Handler {
         if (!writes.resume(this.combined, types, span, reports)) return null;
         this.finalMark = writes.mark();
         builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), new EvaluationAction("Finally", types.primitive("Void")));
-        control.section(finalizer, this.finalizes);
+        control.section(syntax, finalizer, this.finalizes);
         return "Continue";
     }
 
@@ -179,7 +179,7 @@ export class Handler {
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
         builder.decide(this.site, new Protection(headers.types().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
-        control.section(null, live);
+        control.section(syntax, null, live);
         return true;
     }
 }

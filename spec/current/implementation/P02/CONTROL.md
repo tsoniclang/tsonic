@@ -61,6 +61,14 @@ owners and records the actual transfers. The suspension owner checks
 the enclosing callable, operation and required result types; a target
 retains their meaning without assigning language policy.
 
+The shared cursor keeps the next boundary and its operation. Each
+entered block, branch, loop or protected statement owns one frame on
+the corresponding typed stack. Save the enclosing boundary on entry
+and restore it on exit. A sibling branch or handler section changes
+the boundary in place. Process a reached boundary before reading the
+next statement even when several ends share an offset. A jump from
+inside another region updates the innermost loop's one live frame.
+
 ## Required controls
 
 - Both single clauses and the paired form; nested try in each arm.

@@ -3,7 +3,8 @@ import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
 import type { ReleaseSlot } from "../check/release.js";
-import { Control } from "../check/control.js";
+import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
+    joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -51,27 +52,27 @@ function scopeRange(ranges: CheckedScopes, scope: owned<ScopeId>): borrow<ScopeE
 export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, initial: ScopeId): uint32 {
     const entry = scopeRange(ranges, initial);
     let active = initial;
-    const control = new Control(syntax, entry.block);
+    let control = new Control(syntax, entry.block);
     let count: uint32 = 0;
     let next: uint32 = 0;
     let stream: uint32 = 0;
     let loops = createList<LoopRange>();
     let protectedRanges = createList<ProtectedRange>();
     while (true) {
-        const point = control.point();
-        if (point === "End") break;
+        const point = control.point(syntax);
+        if (point.same(endBody)) break;
         const root = scopeRange(ranges, active);
         let region = rowCount(protectedRanges) === 0 ? null : editLast(protectedRanges);
-        if (point === "Protect") {
+        if (point.same(startTry)) {
             const statement = control.statement();
             appendRow(protectedRanges, new ProtectedRange(active, next, stream, rowCount(loops)));
             active = bindings.scopeOf(syntax.tryBody(statement));
             next = 0;
             stream = 0;
-            control.protect();
+            control.protect(syntax);
             continue;
         }
-        if (point === "Handler") {
+        if (point.same(handleSection)) {
             const frame = control.handler();
             const action = bodies.actionAt(frame.node);
             if (region === null || action === null || action.kind !== "Try" || frame.body.index() !== root.block.index()
@@ -89,7 +90,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const following = first && caught !== null ? caught : last ? null : finalizer;
             if (following !== null) {
                 active = bindings.scopeOf(following);
-                control.section(following, first && caught !== null ? action.catches : action.finalizes);
+                control.section(syntax, following, first && caught !== null ? action.catches : action.finalizes);
                 next = 0;
                 continue;
             }
@@ -114,10 +115,10 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 if (exit.source.index() !== observed.source.index() || exit.kind !== observed.kind) throw new Error("Crossed handler exit");
                 next += 1;
             }
-            control.section(null, action.continues);
+            control.section(syntax, null, action.continues);
             continue;
         }
-        if (point === "Open") {
+        if (point.same(openLoop)) {
             const node = control.statement();
             if (syntax.kind(node) === "For") {
                 const scope = bindings.scopeOf(node);
@@ -142,10 +143,10 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 stream += 1;
                 next += 1;
             }
-            control.open(stop, action.outcome, false);
+            control.open(syntax, stop, action.outcome, false);
             continue;
         }
-        if (point === "Back") {
+        if (point.same(backEdge)) {
             const node = control.loop();
             if (node === null) throw new Error("Missing loop");
             const range = popRow(loops);
@@ -164,16 +165,16 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             control.close(false);
             continue;
         }
-        if (point === "Enter") {
+        if (point.same(enterBlock)) {
             const node = control.statement();
             const scope = bindings.scopeOf(node);
             if (bindings.blockNode(scope).index() !== node.index()
                 || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong block binding");
             count += 1;
-            control.enter(stream);
+            control.enter(syntax, stream);
             continue;
         }
-        if (point === "Leave") {
+        if (point.same(leaveBlock)) {
             const closed = control.leave();
             const exits = ranges.exits(bindings.scopeOf(closed.node));
             if (exits === null || exits.block.index() !== closed.node.index()
@@ -182,14 +183,15 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             }
             continue;
         }
-        if (point === "Alternate") {
-            control.alternate();
+        if (point.same(alternateBranch)) {
+            control.alternate(syntax);
             continue;
         }
-        if (point === "Join") {
+        if (point.same(joinBranch)) {
             control.join();
             continue;
         }
+        if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = control.statement();
         const kind = syntax.kind(statement);
         if (kind === "Break" || kind === "Continue") {
@@ -208,7 +210,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                     control.jump(kind);
                 }
             }
-            control.advance(true, null, false);
+            control.advance(syntax, true, null, false);
             continue;
         }
         const exit = next < root.exitCount() ? ranges.exit(root, next) : null;
@@ -224,7 +226,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const action = bodies.actionAt(statement);
         if (kind === "If" && (action === null || action.kind !== "Branch"
             || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
-        control.advance(terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
+        control.advance(syntax, terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
     }
     if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");
     if (control.live()) {
