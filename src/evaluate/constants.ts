@@ -461,8 +461,10 @@ export class ScalarFacts {
                     if (request !== null && (fact.dynamic() || (enabled && fact.failed))) {
                         return failure(syntax, request, child, run.stack, "CONST03", reports);
                     }
-                    if (fact.dynamic()) return this.dynamic(run.stack, run.calls, builder.preparation.trial(),
-                        this.index.lookup(child.index(), deferred) !== null);
+                    if (fact.dynamic()) {
+                        const delayed = this.index.lookup(child.index(), deferred) !== null;
+                        return this.dynamic(run.stack, run.calls, builder.preparation.trial(), delayed);
+                    }
                     if (enabled && fact.failed) frame.failInput();
                     else frame.take(run.calls, enabled ? fact.value : null, null, mode);
                     continue;

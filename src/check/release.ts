@@ -492,26 +492,27 @@ export class Resources {
 
     start(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, writes: mut<Initialization>, reports: mut<Reports>): boolean {
-        const kind = syntax.kind(this.root);
+        const scope = this.root;
+        const kind = syntax.kind(scope);
         if (kind === "ModuleConstant") return true;
-        const arrow = kind === "Arrow" ? builder.action(this.root) : null;
+        const arrow = kind === "Arrow" ? builder.action(scope) : null;
         const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(syntax, owner);
         if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(syntax, owner).owned())) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
             const receiver = headers.declaredType(syntax, parent);
-            if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, this.root, receiver, reports)) return false;
+            if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, scope, receiver, reports)) return false;
             if (kind === "Constructor") {
                 this.constructorOwner = headers.requiresFinish(parent);
             } else if (bindings.hasDecorator(owner, "FinishDecorator")) {
-                if (!reports.admitWork("flow", 1, syntax.span(this.root))) return false;
-                const slot = new ReleaseSlot(this.root, receiver, bindingRelease, automaticRelease, this.root);
+                if (!reports.admitWork("flow", 1, syntax.span(scope))) return false;
+                const slot = new ReleaseSlot(scope, receiver, bindingRelease, automaticRelease, scope);
                 builder.editScopes().recordRelease(slot);
                 appendRow(this.slots, slot);
-                const root = writes.places().root(this.root, receiver);
+                const root = writes.places().root(scope, receiver);
                 const end = bindings.count();
                 for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
-                    if (!reports.admitWork("storage", 1, syntax.span(this.root))) return false;
+                    if (!reports.admitWork("storage", 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
                     if (syntax.kind(field) !== "Field" || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
                     const storage = headers.typeAt(field);
@@ -525,17 +526,17 @@ export class Resources {
                         if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
                     }
                 }
-            } else if (!this.register(syntax, bindings, headers, builder, this.root, receiver,
-                bindingRelease, this.root, reports)) return false;
+            } else if (!this.register(syntax, bindings, headers, builder, scope, receiver,
+                bindingRelease, scope, reports)) return false;
         }
         const count = headers.types().parameterCount(signature);
-        const modifier = syntax.functionModifier(this.root);
+        const modifier = syntax.functionModifier(scope);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (!headers.types().parameterAccess(signature, slot).owned()) continue;
-            const source = syntax.parameter(this.root, slot);
+            const source = syntax.parameter(scope, slot);
             const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
-                || !this.register(syntax, bindings, headers, builder, source, storage, bindingRelease, this.root, reports)) return false;
+                || !this.register(syntax, bindings, headers, builder, source, storage, bindingRelease, scope, reports)) return false;
             if (headers.types().kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
                 const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
