@@ -2,7 +2,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import { Application } from "../check/preparation.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { ChargeSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { popRow, rowCount, type List } from "../platform/list.js";
@@ -10,7 +10,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
 import { Activation } from "./execute.js";
-import { at, type Frame, frameBytes, type Temporary } from "./frame.js";
+import { type Frame, frameBytes, type Temporary } from "./frame.js";
 import type { Functions } from "./functions.js";
 
 export type Step = Frame | Release;
@@ -40,7 +40,7 @@ export function drain(syntax: Syntax, functions: Functions | null, rows: mut<Lis
 export class Release {
     readonly kind: "Release";
     readonly node: NodeId;
-    readonly site: ChargeSite;
+    readonly site: EvaluationSite;
     readonly active: uint32;
     owner: Aggregate | Callable;
     private remaining: uint32;
@@ -48,7 +48,7 @@ export class Release {
     private called: boolean;
     invocation: Activation | null;
 
-    constructor(owner: Aggregate | Callable, node: NodeId, site: ChargeSite, active: uint32,
+    constructor(owner: Aggregate | Callable, node: NodeId, site: EvaluationSite, active: uint32,
         order: OrderedPositions | null, count: uint32) {
         this.kind = "Release";
         this.called = false;
@@ -122,7 +122,7 @@ export class Release {
 }
 
 export function release(syntax: Syntax, functions: Functions | null, input: RuntimeValue, node: NodeId,
-    origin: ChargeSite, active: uint32, reports: mut<Reports>): Release | null {
+    origin: EvaluationSite, active: uint32, reports: mut<Reports>): Release | null {
     const value = input !== true && input !== false && input !== "Absence" && input.kind === "Interface" ? input.payload : input;
     let owner: Aggregate | Callable;
     let remaining: uint32;
@@ -138,7 +138,7 @@ export function release(syntax: Syntax, functions: Functions | null, input: Runt
         remaining = functions.captures.count(value.environment);
         owner = value;
     }
-    const site = at(syntax, node, origin);
+    const site = reports.induced(syntax.span(node), origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
     let order: OrderedPositions | null = null;
     if (owner.kind === "FixedArray" && owner.fill !== null && owner.stored() > 1) {

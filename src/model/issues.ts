@@ -2,8 +2,8 @@ import type { NumericFault } from "./operators.js";
 import { unreachable, type NonVoidKind } from "./core.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
-    type SyntaxCharge } from "./limits.js";
+import { Charge, Counter, type EvaluationSite, EvaluationTrail, type LexicalCode, LimitIssue, type LinkCode,
+    type SemanticCharge, type SourceCode, type SyntaxCharge } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
@@ -455,6 +455,7 @@ export class Reports {
     private readonly depth: uint32;
     private readonly frames: uint32;
     private suspended: uint32;
+    private trail: EvaluationTrail;
     private steps: Counter;
     private allocated: Counter;
     private nestingFailure: LimitIssue | null;
@@ -511,6 +512,7 @@ export class Reports {
     constructor(limits: ProjectLimits, work: owned<Counter>) {
         this.priorNodes = null;
         this.suspended = 0;
+        this.trail = new EvaluationTrail();
         this.nestingFailure = null;
         this.findings = createList<Finding>();
         this.requests = null;
@@ -572,28 +574,37 @@ export class Reports {
         return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
     }
 
-    admitEvaluationBytes(this: mut<Reports>, site: ChargeSite, bytes: uint32): boolean {
-        return !this.stopped() && this.allocated.admit(bytes, site);
+    induced(this: mut<Reports>, span: Span, parent: EvaluationSite): EvaluationSite {
+        return this.trail.induced(span, parent);
     }
 
-    suspendEvaluation(this: mut<Reports>, active: uint32): void {
+    admitEvaluationBytes(this: mut<Reports>, site: EvaluationSite, bytes: uint32): boolean {
+        return !this.stopped() && this.allocated.admitEvaluation(bytes, site, this.trail);
+    }
+
+    suspendEvaluation(this: mut<Reports>, active: uint32): EvaluationTrail {
         if (active > this.frames - this.suspended) throw new Error("Unadmitted evaluator stack");
         this.suspended += active;
+        const trail = this.trail;
+        this.trail = new EvaluationTrail();
+        return trail;
     }
 
-    resumeEvaluation(this: mut<Reports>, active: uint32): void {
+    resumeEvaluation(this: mut<Reports>, active: uint32, trail: owned<EvaluationTrail>): void {
         if (active > this.suspended) throw new Error("Missing evaluator stack");
         this.suspended -= active;
+        this.trail = trail;
     }
 
-    admitEvaluation(this: mut<Reports>, site: ChargeSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
+    admitEvaluation(this: mut<Reports>, site: EvaluationSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
         if (this.stopped()) return false;
-        if (enabled && !this.steps.admit(1, site)) return false;
+        if (enabled && !this.steps.admitEvaluation(1, site, this.trail)) return false;
         if (active >= this.frames - this.suspended) {
-            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", this.suspended + active, 1, this.frames, site);
+            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", this.suspended + active, 1, this.frames,
+                this.trail.refuse(site));
             return false;
         }
-        return this.allocated.admit(bytes, site);
+        return this.allocated.admitEvaluation(bytes, site, this.trail);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
@@ -601,8 +612,8 @@ export class Reports {
         return this.instances.admitAt(1, "specialization", span);
     }
 
-    admitOperation(this: mut<Reports>, site: ChargeSite): boolean {
-        return !this.stopped() && this.work.admit(1, site);
+    admitOperation(this: mut<Reports>, site: EvaluationSite): boolean {
+        return !this.stopped() && this.work.admitEvaluation(1, site, this.trail);
     }
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
@@ -613,7 +624,7 @@ export class Reports {
     enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         if (active >= this.depth) {
-            const site = new ChargeSite(span.key(), span, operation, null);
+            const site = new Charge(span.key(), span, operation, null, 0);
             this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
             return false;
         }
@@ -627,7 +638,7 @@ export class Reports {
 
     capacity(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.capacity(1, new ChargeSite(span.key(), span, "function", null));
+        return this.nodes.capacity(1, new Charge(span.key(), span, "function", null, 0));
     }
 
     lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {

@@ -1,12 +1,12 @@
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { ChargeSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { numeric, type Types } from "../types/formation.js";
 import { NumericBits } from "../platform/bits.js";
 import { Aggregate, ConstantFin, ConstantNumber, type DefaultValue } from "../types/value.js";
 
-export function createArray(types: Types, type: TypeId, implicit: boolean, site: ChargeSite,
+export function createArray(types: Types, type: TypeId, implicit: boolean, site: EvaluationSite,
     reports: mut<Reports>): Aggregate | null {
     const count = types.size(types.extent(type));
     if (count === null) throw new Error("Open array at execution");
@@ -22,7 +22,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
     return new Aggregate(type, count, fill, null);
 }
 
-export function fromIndex(types: Types, result: TypeId, index: uint32, site: ChargeSite,
+export function fromIndex(types: Types, result: TypeId, index: uint32, site: EvaluationSite,
     reports: mut<Reports>): ConstantFin | "Absence" | null {
     const first = types.alternative(result, 0);
     const bounded = types.kind(first) === "Fin" ? first : types.alternative(result, 1);

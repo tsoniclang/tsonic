@@ -3,7 +3,7 @@ import type { Capture, CapturePlan } from "../check/environment.js";
 import { CaptureId, type NodeId } from "../model/ids.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Reports } from "../model/issues.js";
-import type { ChargeSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import { type borrow, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -115,7 +115,7 @@ export class Functions {
     }
 
     private root(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Activation,
-        site: ChargeSite, reports: mut<Reports>): Location | null {
+        site: EvaluationSite, reports: mut<Reports>): Location | null {
         let node = capture.site;
         if (this.path !== null) this.path.truncate(0);
         for (let index: uint32 = 0; index < capture.depth; index += 1) {

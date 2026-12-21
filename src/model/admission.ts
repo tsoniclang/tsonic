@@ -1,7 +1,7 @@
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
-import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
+import { Charge, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
 type InvalidField = "external" | "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
@@ -85,7 +85,7 @@ export class Problems {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
         let modules = new Counter("modules", limits.modules());
-        if (!modules.admit(count, new ChargeSite(null, null, "inventory", null))) {
+        if (!modules.admit(count, new Charge(null, null, "inventory", null, 0))) {
             this.failure = chooseRight<InputIssue, LimitIssue>(modules.issue());
             return false;
         }
@@ -97,7 +97,7 @@ export class Problems {
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
-        if (this.work.admit(count, new ChargeSite(null, null, "inventory", null))) return true;
+        if (this.work.admit(count, new Charge(null, null, "inventory", null, 0))) return true;
         this.failure = chooseRight<InputIssue, LimitIssue>(this.work.issue());
         return false;
     }
@@ -117,7 +117,7 @@ export class Problems {
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
         if (this.stopped()) return null;
         if (this.bytes === null) throw new Error("No inventory");
-        const site = new ChargeSite(key, null, "decode", null);
+        const site = new Charge(key, null, "decode", null, 0);
         const size = narrowWidth(count);
         if (size === null) {
             this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
@@ -132,7 +132,7 @@ export class Problems {
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
-            this.bytes.capacity(count, new ChargeSite(key, null, "decode", null));
+            this.bytes.capacity(count, new Charge(key, null, "decode", null, 0));
             this.failure = chooseRight<InputIssue, LimitIssue>(this.bytes.issue());
         }
         return null;

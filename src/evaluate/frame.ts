@@ -6,7 +6,7 @@ import type { Action, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
-import { ChargeSite } from "../model/limits.js";
+import { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { editRow, rowCount, type List } from "../platform/list.js";
 import type { FloatCodec } from "../platform/ieee.js";
@@ -70,7 +70,7 @@ function equal(types: Types, first: Action, left: RuntimeValue, right: RuntimeVa
     return equalNumbers(left.bits, right.bits, domain, codec);
 }
 
-function matches(types: Types, matched: TypeId, value: RuntimeValue, site: ChargeSite, reports: mut<Reports>): boolean | null {
+function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
     const actual = types.valueType(value);
     if (types.kind(matched) !== "Union") return matched.index() === actual.index();
     for (let index: uint32 = 0; index < types.alternativeCount(matched); index += 1) {
@@ -89,11 +89,6 @@ export function decision(builder: BodyBuilder, node: NodeId): Action {
 export const scalarBytes: uint32 = 16;
 export const frameBytes: uint32 = 16 + 3 * scalarBytes;
 export const scratchBytes: uint32 = 8 * scalarBytes;
-
-export function at(syntax: Syntax, node: NodeId, request: ChargeSite | null): ChargeSite {
-    const span = syntax.span(node);
-    return new ChargeSite(span.key(), span, "constant", request);
-}
 
 export class Temporary {
     readonly source: NodeId;
@@ -129,7 +124,7 @@ export class Frame {
     private prepared: uint32 | null;
     forwarded: uint32 | null;
     pending: Delivery | LanguageError | null;
-    readonly site: ChargeSite;
+    readonly site: EvaluationSite;
     readonly node: NodeId;
     readonly action: Action;
     readonly enabled: boolean;
@@ -149,7 +144,7 @@ export class Frame {
     first: Fact | null;
     last: Fact | null;
 
-    constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
+    constructor(node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
         active: uint32, environment: Activation | null, specialization: InstanceId | null, demand: InputMode,
         cleanupStart: uint32 | null) {
         this.kind = "Expression";
@@ -186,9 +181,10 @@ export class Frame {
             || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
-    request(): ChargeSite | null {
+    inputSite(syntax: Syntax, node: NodeId, reports: mut<Reports>): EvaluationSite {
+        const span = syntax.span(node);
         return this.invocation !== null || this.action.kind === "ConstantRead" || this.action.kind === "LocalRead" || this.action.kind === "LocalCopy"
-            ? this.site : this.site.request();
+            ? reports.induced(span, this.site) : new EvaluationSite(span, this.site.depth);
     }
 
     hasTemporaries(count: uint32): boolean {

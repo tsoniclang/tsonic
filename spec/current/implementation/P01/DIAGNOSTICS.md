@@ -129,8 +129,18 @@ ceiling and cause site. The cause is the actual input activity (inventory
 or module key) or current module, operation and span. During evaluation
 `site.request()` points to the inducing constant read or original request,
 then to the preceding read, ending at null. Do not invent calls for syntax
-nesting. Check supplied
-widths first. A view wider than UInt32 cannot be truncated to create a
+nesting.
+
+Each live evaluation has one request history. A site records its span and
+the length of its active prefix. An inducing edge writes the parent span
+at the next position. Syntax nesting reuses the same prefix. Siblings may
+reuse positions beyond that prefix. Preserve the history with a suspended
+evaluation, including when a separate scalar query runs during a fault.
+On refusal transfer the history to the limit and expose only the refusing
+site's prefix, nearest request first. Each reader step takes constant work.
+No failure needs to traverse the stack or allocate a copy of the chain.
+
+Check supplied widths first. A view wider than UInt32 cannot be truncated to create a
 request: report byte capacity with the original external width, before
 converting it to a row length. Preserve it at the input binding.
 The full requested width uses uint64. Only a successful checked

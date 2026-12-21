@@ -3,7 +3,7 @@ import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type BranchOutcome, selectedSignature } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
-import { ChargeSite } from "../model/limits.js";
+import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
@@ -18,7 +18,7 @@ import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { Functions } from "./functions.js";
 import {
-    at, bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
+    bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { drain, leave, release, type Step } from "./release.js";
@@ -68,8 +68,10 @@ function operandOf(fact: Fact): Operand {
 class Suspended {
     stack: List<Step>;
     temporaries: List<Temporary> | null;
+    trail: EvaluationTrail;
 
-    constructor(stack: owned<List<Step>>, temporaries: owned<List<Temporary> | null>) {
+    constructor(stack: owned<List<Step>>, temporaries: owned<List<Temporary> | null>, trail: owned<EvaluationTrail>) {
+        this.trail = trail;
         this.stack = stack;
         this.temporaries = temporaries;
     }
@@ -138,10 +140,10 @@ export class ScalarFacts {
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
-        reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth: boolean): Fact | null {
+        reports: mut<Reports>, demand: Demand | null, site: EvaluationSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
-            reports.resumeEvaluation(rowAt(saved.stack, rowCount(saved.stack) - 1).active);
+            reports.resumeEvaluation(rowAt(saved.stack, rowCount(saved.stack) - 1).active, saved.trail);
             return this.execute(syntax, builder, types, saved.stack, saved.temporaries, reports, demand, truth);
         }
         let stack = createList<Step>();
@@ -161,8 +163,8 @@ export class ScalarFacts {
     private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: owned<List<Step>>,
         temporaries: owned<List<Temporary> | null>, reports: mut<Reports>): null {
         if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
-            reports.suspendEvaluation(rowAt(stack, rowCount(stack) - 1).active);
-            appendRow(this.suspended, new Suspended(stack, temporaries));
+            const trail = reports.suspendEvaluation(rowAt(stack, rowCount(stack) - 1).active);
+            appendRow(this.suspended, new Suspended(stack, temporaries, trail));
         }
         return null;
     }
@@ -185,7 +187,7 @@ export class ScalarFacts {
                     if (task !== null) appendRow<Step>(stack, task);
                 } else if (child !== null) {
                     if (call === null) throw new Error("Missing release invocation");
-                    const site = at(syntax, child, frame.site);
+                    const site = reports.induced(syntax.span(child), frame.site);
                     if (!reports.admitOperation(site)) return null;
                     const action = decision(builder, child);
                     if (!eligible(syntax, types, action, true, true, builder.instances, call.specialization)) {
@@ -302,7 +304,7 @@ export class ScalarFacts {
                         if (frame.environment !== null && frame.environment.captures === null
                             && (place.kind === "LocalRead" || place.kind === "ParameterRead"
                             || place.kind === "Receiver")) {
-                            const input = at(syntax, child, frame.site);
+                            const input = reports.induced(syntax.span(child), frame.site);
                             if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
                             frame.invocation.argument(frame.environment.address(place));
                             frame.next += 1;
@@ -392,7 +394,7 @@ export class ScalarFacts {
                     builder.preparation.needType(syntax, target, frame.node, reports, trail);
                     return this.suspend(builder, stack, temporaries, reports);
                 }
-                const input = at(syntax, child, frame.request());
+                const input = frame.inputSite(syntax, child, reports);
                 if (!reports.admitOperation(input)) return null;
                 const enabled = frame.executeNext();
                 if (!frame.running) frame.next += 1;
@@ -467,9 +469,9 @@ export class ScalarFacts {
                     if ((value === "ShiftRange" || value === "Bounds") && frame.environment === null
                         && (this.initializers || this.owner !== null)) {
                         const input = syntax.child(frame.node, 1);
-                        reports.suspendEvaluation(frame.active);
+                        const trail = reports.suspendEvaluation(frame.active);
                         const fact = this.operand(syntax, builder, types, input, reports);
-                        reports.resumeEvaluation(frame.active);
+                        reports.resumeEvaluation(frame.active, trail);
                         if (fact === null || fact.value !== null) return null;
                     }
                     if (!propagateFault(syntax, types, request, frame.node, stack, temporaryCount(temporaries), value, reports)) return null;
@@ -590,7 +592,7 @@ export class ScalarFacts {
 
     request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
         reports: mut<Reports>): boolean {
-        const site = at(syntax, node, at(syntax, syntax.child(node, 0), null));
+        const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(syntax.child(node, 0)), 0));
         if (!reports.admitOperation(site)) return false;
         const action = builder.action(node);
         if (action === null || action.kind !== "Comptime") throw new Error("Expected explicit request");
@@ -603,7 +605,7 @@ export class ScalarFacts {
         reports: mut<Reports>): ConstantValue | null {
         const node = syntax.constantValue(definition);
         const request = syntax.definitionName(definition);
-        const site = at(syntax, node, at(syntax, request, null));
+        const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(request), 0));
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
@@ -630,7 +632,7 @@ export class ScalarFacts {
 
     private query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
         reports: mut<Reports>, truth: boolean): Operand | null {
-        const site = at(syntax, node, null);
+        const site = new EvaluationSite(syntax.span(node), 0);
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior !== null) {

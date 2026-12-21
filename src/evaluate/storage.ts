@@ -1,6 +1,6 @@
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { ChargeSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -18,7 +18,7 @@ export class Layouts {
         this.layouts = createList<Fields>();
     }
 
-    create(this: mut<Layouts>, syntax: Syntax, headers: Headers, type: TypeId, site: ChargeSite,
+    create(this: mut<Layouts>, syntax: Syntax, headers: Headers, type: TypeId, site: EvaluationSite,
         reports: mut<Reports>): Aggregate | null {
         const declaration = headers.types().nominalOwner(type);
         const owner = declaration.index();
@@ -67,7 +67,7 @@ class Traversal {
     }
 }
 
-export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSite, active: uint32,
+export function transfer(value: RuntimeValue, duplicate: boolean, site: EvaluationSite, active: uint32,
     reports: mut<Reports>): ConstantValue | null {
     const root = aggregate(value);
     if (root === null) return constantValue(value);

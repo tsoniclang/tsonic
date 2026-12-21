@@ -1,7 +1,7 @@
 import type { BodyBuilder } from "../check/contexts.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { ChargeSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -154,7 +154,7 @@ export class Activation implements SlotOwner {
     }
 
     enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: CaptureId | null,
-        site: ChargeSite, reports: mut<Reports>): boolean {
+        site: EvaluationSite, reports: mut<Reports>): boolean {
         this.captures = captures;
         this.arrow = arrow;
         const count = syntax.parameterCount(arrow);
@@ -287,16 +287,15 @@ export class Activation implements SlotOwner {
         this.awaiting = statementInput;
     }
 
-    private enter(this: mut<Activation>, syntax: Syntax, site: NodeId, origin: ChargeSite, depth: uint32,
+    private enter(this: mut<Activation>, syntax: Syntax, site: NodeId, origin: EvaluationSite, depth: uint32,
         reports: mut<Reports>): boolean {
-        const span = syntax.span(site);
-        const edge = new ChargeSite(span.key(), span, "constant", origin);
+        const edge = reports.induced(syntax.span(site), origin);
         if (!reports.admitOperation(edge) || !reports.admitEvaluation(edge, depth + this.depth(), true, 16)) return false;
         appendRow(this.control, new Cursor(site));
         return true;
     }
 
-    private region(this: mut<Activation>, syntax: Syntax, origin: ChargeSite, depth: uint32, reports: mut<Reports>): boolean {
+    private region(this: mut<Activation>, syntax: Syntax, origin: EvaluationSite, depth: uint32, reports: mut<Reports>): boolean {
         let cursor = editLast(this.control);
         const site = cursor.site;
         if (cursor.start()) {
@@ -377,7 +376,7 @@ export class Activation implements SlotOwner {
         return true;
     }
 
-    next(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: ChargeSite, depth: uint32,
+    next(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: EvaluationSite, depth: uint32,
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;

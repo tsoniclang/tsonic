@@ -1,5 +1,6 @@
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, requestWidth } from "../platform/input.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import type { Span } from "./span.js";
@@ -119,18 +120,45 @@ export type SemanticCharge = "specialization" | "conformance" | "flow" | "access
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 
-export class ChargeSite {
-    readonly #key: ModuleKey | null;
-    readonly #span: Span | null;
-    readonly #operation: Operation;
-    readonly #request: ChargeSite | null;
+export class EvaluationSite implements ImplicitlyCopyable {
+    readonly span: Span;
+    readonly depth: uint32;
 
-    constructor(
-        key: ModuleKey | null,
-        span: Span | null,
-        operation: Operation,
-        request: ChargeSite | null,
-    ) {
+    constructor(span: Span, depth: uint32) {
+        this.span = span;
+        this.depth = depth;
+    }
+}
+
+export class EvaluationTrail {
+    private rows: List<Span> | null;
+
+    constructor() { this.rows = null; }
+
+    // The parent keeps its prefix. Only the active child owns the next position.
+    induced(this: mut<EvaluationTrail>, span: Span, parent: EvaluationSite): EvaluationSite {
+        if (this.rows === null) this.rows = createList<Span>();
+        if (parent.depth === rowCount(this.rows)) appendRow(this.rows, parent.span);
+        else replaceRow(this.rows, parent.depth, parent.span);
+        return new EvaluationSite(span, parent.depth + 1);
+    }
+
+    refuse(this: mut<EvaluationTrail>, site: EvaluationSite): Charge {
+        const rows = this.rows;
+        this.rows = null;
+        return new Charge(site.span.key(), site.span, "constant", site.depth === 0 ? null : rows, site.depth);
+    }
+}
+
+export class Charge {
+    readonly key: ModuleKey | null;
+    readonly span: Span | null;
+    readonly operation: Operation;
+    readonly requests: List<Span> | null;
+    readonly depth: uint32;
+
+    constructor(key: ModuleKey | null, span: Span | null, operation: Operation,
+        requests: owned<List<Span> | null>, depth: uint32) {
         if (operation === "inventory") {
             if (key !== null || span !== null) invalidRange("Inventory charge site requires no key or span");
         } else if (operation === "decode") {
@@ -138,25 +166,45 @@ export class ChargeSite {
         } else if (key === null || span === null || key.compare(span.key()) !== 0) {
             invalidRange("Charge site requires a key and span");
         }
-        this.#key = key;
-        this.#span = span;
-        this.#operation = operation;
-        this.#request = request;
+        if (depth !== 0 && (operation !== "constant" || requests === null || depth > rowCount(requests))) {
+            invalidRange("Invalid evaluation request depth");
+        }
+        this.key = key;
+        this.span = span;
+        this.operation = operation;
+        this.requests = requests;
+        this.depth = depth;
+    }
+}
+
+export class ChargeSite {
+    readonly #charge: borrow<Charge>;
+    readonly #position: uint32;
+
+    constructor(charge: Charge, position: uint32) {
+        this.#charge = charge;
+        this.#position = position;
     }
 
     key(): ModuleKey | null {
-        return this.#key;
+        if (this.#position === this.#charge.depth) return this.#charge.key;
+        const span = this.span();
+        if (span === null) invalidRange("Missing evaluation span");
+        return span.key();
     }
 
     span(): Span | null {
-        return this.#span;
+        if (this.#position === this.#charge.depth) return this.#charge.span;
+        const rows = this.#charge.requests;
+        if (rows === null) invalidRange("Missing evaluation request");
+        return rowAt(rows, this.#position);
     }
 
-    request(): ChargeSite | null { return this.#request; }
-
-    operation(): Operation {
-        return this.#operation;
+    request(): ChargeSite | null {
+        return this.#position === 0 ? null : new ChargeSite(this.#charge, this.#position - 1);
     }
+
+    operation(): Operation { return this.#charge.operation; }
 }
 
 export class LimitIssue {
@@ -165,7 +213,7 @@ export class LimitIssue {
     readonly #used: uint32;
     readonly #requested: ByteWidth;
     readonly #ceiling: uint32;
-    readonly #site: ChargeSite;
+    readonly #site: Charge;
 
     constructor(
         kind: "budget" | "capacity",
@@ -173,7 +221,7 @@ export class LimitIssue {
         used: uint32,
         requested: ByteWidth,
         ceiling: uint32,
-        site: ChargeSite,
+        site: owned<Charge>,
     ) {
         this.#kind = kind;
         this.#dimension = dimension;
@@ -204,7 +252,7 @@ export class LimitIssue {
     }
 
     site(): ChargeSite {
-        return this.#site;
+        return new ChargeSite(this.#site, this.#site.depth);
     }
 }
 
@@ -253,22 +301,27 @@ export class Counter {
         return true;
     }
 
-    private refuse(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+    private refuse(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
         this.#issue = new LimitIssue("budget", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
         return false;
     }
 
-    admit(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+    admit(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
         if (this.#issue !== null) return false;
         return this.debit(request) || this.refuse(request, site);
     }
 
-    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge | SourceCode, span: Span): boolean {
+    admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): boolean {
         if (this.#issue !== null) return false;
-        return this.debit(request) || this.refuse(request, new ChargeSite(span.key(), span, operation, null));
+        return this.debit(request) || this.refuse(request, trail.refuse(site));
     }
 
-    capacity(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge | SourceCode, span: Span): boolean {
+        if (this.#issue !== null) return false;
+        return this.debit(request) || this.refuse(request, new Charge(span.key(), span, operation, null, 0));
+    }
+
+    capacity(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
         if (this.#issue !== null) return false;
         if (!isUint32(request)) invalidRange("Invalid counter request");
         this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
