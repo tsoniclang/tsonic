@@ -52,6 +52,11 @@ missing explicit element or live evaluation object violates publication.
   selection and instance closure, including when execution suspends for
   a pending dependency. A cached result is never indexed by argument
   spelling or inferred once for different invocations.
+* Keep one owner of the current evaluation while stepping. At a resumable
+  dependency save its active trail on that evaluation. Park it once after
+  stepping returns. Resume only the matching root and restore the saved
+  trail before the next step. A refusal or a failed query alone cannot
+  park an evaluation.
 
 ## Cost and isolation
 

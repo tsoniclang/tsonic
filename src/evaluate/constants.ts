@@ -60,28 +60,20 @@ function operandOf(fact: Fact): Operand {
 
 class Evaluation {
     stack: List<Step>;
+    trail: EvaluationTrail | null;
     calls: Calls;
     temporaries: List<Temporary> | null;
     result: Fact | null;
 
     constructor() {
         this.stack = createList<Step>();
+        this.trail = null;
         this.calls = new Calls();
         this.temporaries = null;
         this.result = null;
     }
 
     depth(): uint32 { return liveDepth(rowAt(this.stack, rowCount(this.stack) - 1)); }
-}
-
-class Suspended {
-    evaluation: Evaluation;
-    trail: EvaluationTrail;
-
-    constructor(evaluation: owned<Evaluation>, trail: owned<EvaluationTrail>) {
-        this.evaluation = evaluation;
-        this.trail = trail;
-    }
 }
 
 export class ScalarFacts {
@@ -91,7 +83,7 @@ export class ScalarFacts {
     private values: List<CachedFact>;
     private codec: FloatCodec;
     private readonly initializers: boolean;
-    private suspended: List<Suspended>;
+    private suspended: List<Evaluation>;
 
     private readonly owner: InstanceId | null;
 
@@ -100,7 +92,7 @@ export class ScalarFacts {
         this.layouts = null;
         this.index = new PairIndex();
         this.values = createList<CachedFact>();
-        this.suspended = createList<Suspended>();
+        this.suspended = createList<Evaluation>();
         this.owner = owner;
         this.codec = createFloatCodec();
         this.initializers = initializers;
@@ -148,39 +140,47 @@ export class ScalarFacts {
 
     private resuming(root: NodeId): boolean {
         const count = rowCount(this.suspended);
-        return count !== 0 && rowAt(rowAt(this.suspended, count - 1).evaluation.stack, 0).node.index() === root.index();
+        return count !== 0 && rowAt(rowAt(this.suspended, count - 1).stack, 0).node.index() === root.index();
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, root: NodeId,
         reports: mut<Reports>, request: NodeId | null, site: EvaluationSite, truth: boolean): Fact | null {
+        let run: Evaluation;
         if (this.resuming(root)) {
-            let saved = popRow(this.suspended);
-            reports.resumeEvaluation(saved.evaluation.depth(), saved.trail);
-            return this.execute(syntax, builder, headers, saved.evaluation, reports, request, truth);
+            run = popRow(this.suspended);
+            if (run.trail === null) throw new Error("Missing suspended evaluation trail");
+            const depth = run.depth();
+            reports.resumeEvaluation(depth, run.trail);
+            run.trail = null;
+        } else {
+            run = new Evaluation();
+            const initial = decision(builder, root);
+            if (request !== null) {
+                this.index.insert(root.index(), requester, request.index());
+                if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
+            }
+            if (!eligible(syntax, headers.types(), initial, request !== null, false, builder.instances, this.owner)) {
+                return request === null ? "Dynamic" : failure(syntax, request, root, run.stack, "CONST03", reports);
+            }
+            if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
+            appendRow<Step>(run.stack, new Frame(run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
         }
-        let run = new Evaluation();
-        const initial = decision(builder, root);
-        if (request !== null) {
-            this.index.insert(root.index(), requester, request.index());
-            if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
+        const result = this.execute(syntax, builder, headers, run, reports, request, truth);
+        if (run.trail !== null) {
+            if (result !== null) throw new Error("Result from a suspended evaluation");
+            appendRow(this.suspended, run);
         }
-        if (!eligible(syntax, headers.types(), initial, request !== null, false, builder.instances, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, run.stack, "CONST03", reports);
-
-        if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        appendRow<Step>(run.stack, new Frame(run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
-        return this.execute(syntax, builder, headers, run, reports, request, truth);
+        return result;
     }
 
-    private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, run: owned<Evaluation>,
-        reports: mut<Reports>): null {
+    private suspend(builder: BodyBuilder, run: mut<Evaluation>, reports: mut<Reports>): null {
         if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
-            const trail = reports.suspendEvaluation(run.depth());
-            appendRow(this.suspended, new Suspended(run, trail));
+            run.trail = reports.suspendEvaluation(run.depth());
         }
         return null;
     }
 
-    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, run: owned<Evaluation>,
+    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, run: mut<Evaluation>,
         reports: mut<Reports>, request: NodeId | null, truth: boolean): Fact | null {
         while (rowCount(run.stack) !== 0) {
             let frame = editLast(run.stack);
