@@ -19,7 +19,7 @@ export class ApplicationEntry {
 }
 
 export class ProgramData {
-    readonly refs = new References();
+    readonly refs: References;
     readonly syntax: Syntax;
     readonly bindings: Bindings;
     readonly headers: Headers;
@@ -28,6 +28,7 @@ export class ProgramData {
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
         selected: Choice<ApplicationEntry, Uint32Vector>) {
+        this.refs = new References();
         this.syntax = syntax;
         this.bindings = bindings;
         this.headers = headers;

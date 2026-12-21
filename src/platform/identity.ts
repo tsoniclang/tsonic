@@ -1,41 +1,55 @@
 import { Choice } from "./choice.js";
-import { isUint32, type uint32 } from "./core.js";
+import { invalidRange, isUint32, type uint32 } from "./core.js";
 
 export type CredentialFailure = "domain" | "owner";
 
-export class Authority {
-    issue<Domain extends string>(domain: Domain, position: uint32): Credential<Domain> {
-        return new Credential(this, domain, position);
+export class Authority<in out Key> {
+    readonly #domain: string;
+
+    constructor(domain: string) {
+        this.#domain = domain;
     }
 
-    read<Domain extends string>(domain: Domain, value: Credential<NoInfer<Domain>>): Choice<uint32, CredentialFailure> {
-        return Credential.inspect(this, domain, value);
+    issue(position: uint32): Credential<Key> {
+        return new Credential(this, position);
+    }
+
+    read(value: Credential<Key>): Choice<uint32, CredentialFailure> {
+        return inspectCredential(this, value);
+    }
+
+    static sameDomain<Key>(left: Authority<Key>, right: Authority<Key>): boolean {
+        return typeof left === "object" && left !== null && #domain in left
+            && typeof right === "object" && right !== null && #domain in right && left.#domain === right.#domain;
     }
 }
 
-export class Credential<in out Domain extends string> {
-    readonly #owner: Authority;
-    readonly #domain: Domain;
+const sameDomain = Authority.sameDomain;
+
+export class Credential<in out Key> {
+    readonly #owner: Authority<Key>;
     readonly #position: uint32;
 
-    constructor(owner: Authority, domain: Domain, position: uint32) {
-        if (!isUint32(position)) throw new RangeError("Invalid credential position");
+    constructor(owner: Authority<Key>, position: uint32) {
+        if (!isUint32(position)) invalidRange("Invalid credential position");
         this.#owner = owner;
-        this.#domain = domain;
         this.#position = position;
     }
 
-    same(other: Credential<Domain>): boolean {
+    same(other: Credential<Key>): boolean {
         return typeof other === "object" && other !== null && #owner in other
-            && this.#owner === other.#owner && this.#domain === other.#domain
-            && this.#position === other.#position;
+            && this.#owner === other.#owner && this.#position === other.#position;
     }
 
-    static inspect(owner: Authority, domain: string, value: unknown): Choice<uint32, CredentialFailure> {
-        if (typeof value !== "object" || value === null || !(#owner in value) || value.#domain !== domain) {
+    static inspect<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, CredentialFailure> {
+        if (typeof value !== "object" || value === null || !(#owner in value) || !sameDomain(owner, value.#owner)) {
             return Choice.right("domain");
         }
         if (value.#owner !== owner) return Choice.right("owner");
         return Choice.left(value.#position);
     }
 }
+
+// A reader can reach the credential constructor. Keep the inspection
+// function bound here so replacing a public property cannot intercept an issuer.
+const inspectCredential = Credential.inspect;

@@ -4,9 +4,9 @@ import type { Span } from "../model/span.js";
 import type { uint32 } from "../platform/core.js";
 import type { NodeKind, SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
-import { type NodeRef, Read, ReferenceRange } from "./references.js";
+import { type NodeRef, Read, ReferenceRange, validate } from "./references.js";
 
-export type NodeRange = ReferenceRange<"node">;
+export type NodeRange = ReferenceRange<NodeId>;
 
 export class ChildRange {
     readonly #data: ProgramData;
@@ -21,7 +21,7 @@ export class ChildRange {
 
     at(position: uint32): NodeRef {
         const child = this.#data.syntax.child(this.#node, position);
-        return this.#data.refs.issue("node", child.index());
+        return this.#data.refs.node.issue(child.index());
     }
 }
 
@@ -58,14 +58,14 @@ export class SourceUnit {
     text(): string { return this.#file.parsed.unit().text().content(); }
     lineAt(offset: uint32): uint32 | null { return this.#file.parsed.lineAt(offset); }
     columnAt(offset: uint32): uint32 | null { return this.#file.parsed.columnAt(offset); }
-    root(): NodeRef { return this.#data.refs.issue("node", this.#file.root().index()); }
+    root(): NodeRef { return this.#data.refs.node.issue(this.#file.root().index()); }
 
     nodes(): NodeRange {
-        return new ReferenceRange(this.#data.refs, "node", this.#file.start, this.#file.parsed.count());
+        return new ReferenceRange(this.#data.refs.node, this.#file.start, this.#file.parsed.count());
     }
 
     node(reference: NodeRef): Read<CheckedNode> {
-        const position = this.#data.refs.validate("node", reference, this.#data.syntax.count());
+        const position = validate(this.#data.refs.node, reference, this.#data.syntax.count());
         if (!position.ok()) return Read.failure(position.issue());
         const node = new NodeId(position.value());
         if (this.#data.syntax.fileOf(node) !== this.#file) return Read.crossed();

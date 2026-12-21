@@ -266,7 +266,7 @@ export class ExitRange {
     }
 
     cleanupSource(index: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#cleanup(index).source.index());
+        return this.#data.refs.node.issue(this.#cleanup(index).source.index());
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
@@ -277,8 +277,8 @@ export class ExitRange {
 
     at(position: uint32): CheckedExit {
         const exit = this.#body.exit(position);
-        const source = this.#data.refs.issue("node", exit.source.index());
-        const block = this.#data.refs.issue("node", this.#body.block.index());
+        const source = this.#data.refs.node.issue(exit.source.index());
+        const block = this.#data.refs.node.issue(this.#body.block.index());
         return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }

@@ -24,7 +24,7 @@ export class CheckedConstant {
 
     type(): TypeRef {
         const type = this.#data.headers.types().valueType(this.#value);
-        return this.#data.refs.issue("type", type.index());
+        return this.#data.refs.type.issue(type.index());
     }
 
     text(): string {

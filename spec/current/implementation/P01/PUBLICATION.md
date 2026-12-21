@@ -104,7 +104,7 @@ The original caller can release the input and start a second check.
 
 ## 3. References and ranges
 
-`checked/references` defines distinct nominal `ModuleRef`, `NodeRef`,
+`checked/references` defines distinct nominal `CoreRef`, `ModuleRef`, `NodeRef`,
 `DeclarationRef`, `TypeRef`, `EntryRef`, `ScopeRef` and `ContextRef`.
 A private, unique owner identity per **completed program**, domain and
 bounded owner-local position distinguish them. No process-wide integer
@@ -113,12 +113,15 @@ by a display name. Never use public reference objects as internal row
 storage. Issue a small reference only when a client requests one.
 
 At the seed boundary the identity primitive in `platform/identity`
-creates an opaque authority per program. It issues credentials and reads
-them back only for the same authority and domain. Use actual private
-storage for the owner, domain and ordinal; a JS argument with copied
-public properties has no credential. Keep issuance unreachable through
-the public reader. A credential supplies **identity only**. All bounds
-and relationship checks belong to `checked/references` and the relevant
+creates one opaque authority for each domain of a completed program.
+Bind its invariant key to the corresponding model ID or core catalog
+declaration at construction. Issuance and validation both select this
+same authority. No call site can supply a free domain name or widen the
+key to fit an unrelated reference. The authority carries the domain.
+The credential has only a private authority and ordinal. A copied set
+of public properties cannot authenticate a JS argument. Keep issuance
+unreachable through the public reader. A credential supplies **identity
+only**. All bounds and relationship checks belong to `checked/references` and the relevant
 table. Native hosts may use an owner-bound identity and compact ordinal.
 Do not use JS object addresses of table elements or a weak mapping per
 syntax row. No global registry retaining prior programs.
