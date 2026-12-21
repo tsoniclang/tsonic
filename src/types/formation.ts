@@ -1,4 +1,4 @@
-import { type ResultBinding, ResultBindings } from "./origins.js";
+import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
@@ -6,7 +6,7 @@ import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -151,12 +151,12 @@ class Signature {
     readonly accessStart: uint32;
     readonly accessMask: uint32;
     readonly result: TypeId;
-    readonly binding: ResultBinding;
+    readonly binding: ResultBindingId;
 
     readonly open: boolean;
     readonly patterned: boolean;
 
-    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBinding, openResult: boolean,
+    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBindingId, openResult: boolean,
         patternedResult: boolean) {
         this.kind = "Callable";
         this.patterned = inputs.patterned || patternedResult;
@@ -371,13 +371,14 @@ export class Types {
         return self.contract;
     }
 
-    private signature(id: TypeId): Signature {
+    private signature(id: owned<TypeId>): borrow<Signature> {
         const row = rowAt(this.rows, id.index());
         if (row.kind !== "Callable") throw new Error("Expected callable type");
         return row;
     }
 
-    resultBinding(id: TypeId): ResultBinding { return this.signature(id).binding; }
+    resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
+    resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.bindings.at(this.resultBindingId(id)); }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
@@ -587,7 +588,7 @@ export class Types {
         return new TypeRange(domain, start, items.count(), open, patterned);
     }
 
-    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBinding): TypeId {
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
         this.kind(result);
         const domain = this.internSequence(parameters.types);
         let prefix: uint32 = 0;
@@ -605,7 +606,7 @@ export class Types {
         const inputs = this.callInputs.insert(domain, prefix, next) ?? next;
         const index = this.count();
         const position = this.results.count();
-        const output = this.results.insert(result.index(), binding.index, position) ?? position;
+        const output = this.results.insert(result.index(), binding.index(), position) ?? position;
         const known = this.signatures.insert(inputs, output, index);
         if (known !== null) return new TypeId(known);
         const start = this.modes.count();

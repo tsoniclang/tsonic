@@ -38,6 +38,13 @@ enclosing class's type. Class loan fields see the class's constructor
 signature. Preserve the exact syntax occurrence for diagnostics and checked
 observations. No fallback to an import, type binder or surrounding value.
 
+The result interner owns each access mode and ordered origin list together.
+Reserve result binding zero for a value with no carried origins. Signatures
+and suspended statements retain a copyable result binding ID in that table.
+Inspect the record by borrowing it during lookup. No row loan survives
+further interning. Substitution preserves the ID when it changes types
+without changing the signature's origin terms.
+
 An origin leaf identifies a formal position or the receiver. Represent
 every bound at a result path as a unique ordered set, receiver first then
 numbered parameters. The empty path means the entire result. A field

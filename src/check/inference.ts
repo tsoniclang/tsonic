@@ -175,7 +175,7 @@ class Solutions {
         if (!reports.admitWork("candidate", count + 1, syntax.span(arrow))) return false;
         if (probe !== null) {
             const shape = argument.shape(syntax, formal, reports);
-            if (shape === null || types.resultBinding(formal).index !== types.resultBinding(shape).index) return false;
+            if (shape === null || types.resultBindingId(formal).index() !== types.resultBindingId(shape).index()) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (types.parameterAccess(formal, slot) !== types.parameterAccess(shape, slot)) return false;
             }
@@ -249,7 +249,7 @@ class Solutions {
                     if (probe !== null) return false;
                     continue;
                 }
-                if (probe !== null && types.resultBinding(input).index !== types.resultBinding(value).index) return false;
+                if (probe !== null && types.resultBindingId(input).index() !== types.resultBindingId(value).index()) return false;
                 if (!reports.admitWork("candidate", count + 1, site)) return false;
                 appendRow(scan.pending, new Equation(types.resultType(input), types.resultType(value)));
                 for (let next = count; next > 0; next -= 1) {

@@ -3,7 +3,7 @@ import type { Span } from "../model/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
 import { resultBinding } from "./origins.js";
-import type { ResultBinding } from "../types/origins.js";
+import type { ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
@@ -234,7 +234,7 @@ export class Headers {
     }
 
     inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
-    arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBinding | null {
+    arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
         return resultBinding(this.syntax, bindings, this.table, this.annotations.loans, arrow, null, parameters, result, null, reports);
     }
 

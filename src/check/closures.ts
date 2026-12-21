@@ -83,7 +83,7 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, si
     }
     const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : types.resultType(context);
     if (result === null) return null;
-    const contract = context !== null && annotation === null ? types.resultBinding(context)
+    const contract = context !== null && annotation === null ? types.resultBindingId(context)
         : headers.arrowOrigins(bindings, site, inputs, result, reports);
     return contract === null ? null : types.callable(inputs, result, contract);
 }

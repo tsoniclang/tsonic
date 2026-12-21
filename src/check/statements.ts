@@ -6,7 +6,7 @@ import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
 import { bindLoan, checkResultUse } from "./loans.js";
-import type { ResultBinding } from "../types/origins.js";
+import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -38,7 +38,7 @@ export class Statement {
     prepared: PreparedInputs | null;
     exits: OperandExits | null;
     returned: NodeId | null;
-    contract: ResultBinding | null;
+    contract: ResultBindingId | null;
     inactive: PairIndex | null;
     suspended: NodeId | null;
     failed: boolean;
@@ -55,6 +55,10 @@ export class Statement {
         this.suspended = null;
         this.failed = false;
         this.inspect = false;
+    }
+
+    returnsValue(headers: Headers): boolean {
+        return this.contract !== null && headers.types().bindings.at(this.contract).access === "Value";
     }
 }
 
@@ -114,7 +118,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             : form === "Let" || form === "Const" ? syntax.localType(root) : null;
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
-        cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBinding(
+        cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBindingId(
             callable?.kind === "Closure" ? callable.type : headers.callableType(owner));
         const destination = form === "Throw" ? headers.types().errorType()
             : form === "Return" || expressionBody ? locals.arrow?.result ?? headers.bodyResult(owner,
@@ -122,7 +126,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
-        const statement = new Visit(syntax, bindings, owner, root, requests !== null || (expressionBody && cursor.contract?.access === "Value"),
+        const statement = new Visit(syntax, bindings, owner, root, requests !== null || (expressionBody && cursor.returnsValue(headers)),
             destination, false, "Value", headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
@@ -142,20 +146,21 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     }
 }
 
-function deliver(syntax: Syntax, cursor: mut<Statement>, pending: mut<List<Visit>>, source: NodeId, reports: mut<Reports>): boolean {
-    if (rowCount(pending) === 0) {
-        if (cursor.contract?.access === "Value") return true;
+function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, source: NodeId, reports: mut<Reports>): boolean {
+    const returnsValue = cursor.returnsValue(headers);
+    if (rowCount(cursor.pending) === 0) {
+        if (returnsValue) return true;
         reports.report(Finding.release("FINISH02", syntax.span(source), syntax.span(source)));
         return false;
     }
-    let parent = editLast(pending);
+    let parent = editLast(cursor.pending);
     const kind = syntax.kind(parent.node);
     if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
         || parent.callee?.kind === "UnsafeOperation") {
         parent.obligation = source;
         return true;
     }
-    if (kind === "Return" && cursor.contract?.access === "Value") {
+    if (kind === "Return" && returnsValue) {
         cursor.returned = source;
         return true;
     }
@@ -173,7 +178,6 @@ function deliver(syntax: Syntax, cursor: mut<Statement>, pending: mut<List<Visit
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
     reports: mut<Reports>): ExitKind | null {
-    let pending = cursor.pending;
     const definition = bindings.definition(owner);
     const initializer = requests !== null;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
@@ -181,10 +185,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
     const inspecting = builder.preparation.inspectingArguments;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
-    const destination = rowAt(pending, 0).expected;
-    while (rowCount(pending) !== 0) {
-        const depth = rowCount(pending);
-        let current = editLast(pending);
+    const destination = rowAt(cursor.pending, 0).expected;
+    while (rowCount(cursor.pending) !== 0) {
+        const depth = rowCount(cursor.pending);
+        let current = editLast(cursor.pending);
         const node = current.node;
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
@@ -226,7 +230,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             const loanField = left?.kind === "FieldPlace" && left.installation !== "Value";
             const result = current.construction?.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
-                || kind === "Throw" || (kind === "Return" && cursor.contract?.access === "Value")
+                || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
                 || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
                 && (current.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
@@ -264,24 +268,24 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
             operand.runtime = current.runtime && !current.blocked && current.callee?.kind !== "ComptimeOperation";
-            appendRow(pending, operand);
+            appendRow(cursor.pending, operand);
             if (reports.stopped()) return null;
             continue;
         }
-        let visit = popRow(pending);
+        let visit = popRow(cursor.pending);
         if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
             let literal = new PendingLiteral(kind === "FloatLiteral");
             if (!literal.read(syntax, node, reports)) {
-                if (reports.stopped() || rowCount(pending) === 0) return null;
+                if (reports.stopped() || rowCount(cursor.pending) === 0) return null;
                 continue;
             }
             let outer = node;
             let signed = false;
-            while (rowCount(pending) !== 0) {
-                const wrapper = rowAt(pending, rowCount(pending) - 1).node;
+            while (rowCount(cursor.pending) !== 0) {
+                const wrapper = rowAt(cursor.pending, rowCount(cursor.pending) - 1).node;
                 const operation = syntax.kind(wrapper);
                 if (operation !== "GroupedExpression") {
                     if (signed || (operation !== "UnaryMinus" && operation !== "UnaryPlus")) break;
@@ -290,10 +294,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 }
                 if (inspecting && !reports.admitWork("candidate", 1, syntax.span(wrapper))) return null;
                 outer = wrapper;
-                popRow(pending);
+                popRow(cursor.pending);
             }
-            if (rowCount(pending) === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
-            editLast(pending).defer(literal);
+            if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
+            editLast(cursor.pending).defer(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
@@ -313,7 +317,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
-        if (inspecting && rowCount(pending) === 0) {
+        if (inspecting && rowCount(cursor.pending) === 0) {
             if ((visit.callee?.kind !== "Family" && visit.callee?.kind !== "Methods") || visit.alternatives === null) {
                 throw new Error("Missing previewed call");
             }
@@ -329,8 +333,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         cursor.suspended = null;
         if (decision?.kind === "PendingChoice") {
-            if (!inspecting || rowCount(pending) === 0) throw new Error("Choice outside argument preview");
-            let parent = editLast(pending);
+            if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
+            let parent = editLast(cursor.pending);
             parent.defer(decision);
             parent.completeChild(syntax, visit.edges, visit.blocked);
             continue;
@@ -357,7 +361,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (!resumed) builder.decide(node, action);
             if (!inspecting && !resumed && action.kind === "Closure") {
                 cursor.suspended = node;
-                appendRow(pending, visit);
+                appendRow(cursor.pending, visit);
                 return null;
             }
             if (cursor.prepared !== null && !visit.blocked
@@ -445,16 +449,17 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
-            if (obligation !== null && !deliver(syntax, cursor, pending, obligation, reports)) return null;
+            if (obligation !== null && !deliver(syntax, headers, cursor, obligation, reports)) return null;
         }
-        if (rowCount(pending) === 0) {
+        if (rowCount(cursor.pending) === 0) {
             if (action === null) return null;
             if (cursor.contract !== null) {
                 if (destination === null) throw new Error("Missing result destination");
                 const arrow = locals.arrow;
                 const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
                     : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
-                if (!checkResult(syntax, builder, headers.types(), result, root, destination, reports, cursor.contract.access)) return null;
+                const access = headers.types().bindings.at(cursor.contract).access;
+                if (!checkResult(syntax, builder, headers.types(), result, root, destination, reports, access)) return null;
             }
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)) {
                 // A never-returning operand may have disabled subsequent
@@ -474,8 +479,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (operation === null) return null;
                 if (!blocked && locals.writes.live()
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
+                const contract = cursor.contract === null ? null : headers.types().bindings.at(cursor.contract);
                 if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
-                    cursor.contract, destination, locals.arrow?.site ?? definition, locals.handler !== null, reports)) return null;
+                    contract, destination, locals.arrow?.site ?? definition, locals.handler !== null, reports)) return null;
             }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
@@ -483,7 +489,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (blocked) return "NoReturn";
             return kind === "Return" ? "Return" : "Normal";
         }
-        let parent = editLast(pending);
+        let parent = editLast(cursor.pending);
         if (decision?.kind === "Methods") parent.callee = decision;
         if (visit.callee?.kind !== "OverflowScope" && (visit.protectedOperation
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {

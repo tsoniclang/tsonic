@@ -204,7 +204,8 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
         }
-        return new CopyTarget(types.callable(parameters, argument, types.bindings.owned), operation);
+        const binding = types.bindings.owned;
+        return new CopyTarget(types.callable(parameters, argument, binding), operation);
     }
     const kind = types.kind(argument);
     const source = numeric(kind);
@@ -213,7 +214,8 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         return null;
     }
     const target = types.primitive(operation.domain);
-    const signature = types.callable(parameters, target, types.bindings.owned);
+    const binding = types.bindings.owned;
+    const signature = types.callable(parameters, target, binding);
     return new ConversionTarget(signature, operation, conversionRule(source, operation.domain));
 }
 
@@ -253,7 +255,8 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     const result = types.primitive("Boolean");
     const cases = partition(types, subject, pattern, reports, syntax.span(annotation));
     if (cases === null) return null;
-    const target = new PatternTarget(types.callable(parameters, result, types.bindings.owned), operation, pattern);
+    const binding = types.bindings.owned;
+    const target = new PatternTarget(types.callable(parameters, result, binding), operation, pattern);
     commitCallee(syntax, call, builder, target);
     return new TypeTest(result, target, cases);
 }

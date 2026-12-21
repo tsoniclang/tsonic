@@ -179,7 +179,9 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
             const original = types.parameterType(type, slot);
             parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
         }
-        return types.callable(parameters, mapped(cache, scope, types.resultType(type)), types.resultBinding(type));
+        const result = mapped(cache, scope, types.resultType(type));
+        const binding = types.resultBindingId(type);
+        return types.callable(parameters, result, binding);
     }
     for (let index: uint32 = 0; index < width; index += 1) {
         const child = childAt(types, type, index);

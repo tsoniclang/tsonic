@@ -1,6 +1,6 @@
 import { type DeclarationList } from "../model/id-lists.js";
 import type { DeclarationId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -30,32 +30,46 @@ export class Origin {
     field(position: uint32): DeclarationId { return this.path.at(position); }
 }
 
+export class ResultBindingId implements ImplicitlyCopyable {
+    private readonly ordinal: uint32;
+
+    constructor(ordinal: uint32) {
+        if (!isUint32(ordinal)) invalidRange("Invalid result binding ordinal");
+        this.ordinal = ordinal;
+    }
+
+    index(): uint32 { return this.ordinal; }
+}
+
 export class ResultBinding {
     readonly access: ResultAccess;
-    readonly index: uint32;
     private readonly origins: List<Origin>;
 
-    constructor(access: ResultAccess, index: uint32, origins: List<Origin>) {
+    constructor(access: ResultAccess, origins: owned<List<Origin>>) {
         this.access = access;
-        this.index = index;
         this.origins = origins;
     }
 
     count(): uint32 { return rowCount(this.origins); }
-    at(position: uint32): Origin { return rowAt(this.origins, position); }
+    at(position: owned<uint32>): borrow<Origin> { return rowAt(this.origins, position); }
 }
 
 export class ResultBindings {
     private readonly prefixes: PairIndex;
     private readonly terminals: PairIndex;
     private records: List<ResultBinding>;
-    readonly owned: ResultBinding;
+    readonly owned: ResultBindingId;
 
     constructor() {
         this.prefixes = new PairIndex();
         this.terminals = new PairIndex();
         this.records = createList<ResultBinding>();
-        this.owned = new ResultBinding("Value", 0, createList<Origin>());
+        this.owned = new ResultBindingId(0);
+        appendRow(this.records, new ResultBinding("Value", createList<Origin>()));
+    }
+
+    at(id: owned<ResultBindingId>): borrow<ResultBinding> {
+        return rowAt(this.records, id.index());
     }
 
     private extend(this: mut<ResultBindings>, prefix: uint32, token: uint32): uint32 {
@@ -63,7 +77,7 @@ export class ResultBindings {
         return this.prefixes.insert(prefix, token, next) ?? next;
     }
 
-    intern(this: mut<ResultBindings>, access: ResultAccess, origins: List<Origin>): ResultBinding {
+    intern(this: mut<ResultBindings>, access: ResultAccess, origins: owned<List<Origin>>): ResultBindingId {
         if (rowCount(origins) === 0) {
             if (access !== "Value") throw new Error("Loan without origin");
             return this.owned;
@@ -84,9 +98,8 @@ export class ResultBindings {
         const mode = access === "Value" ? 0 : access === "Read" ? 1 : 2;
         const position = rowCount(this.records);
         const previous = this.terminals.insert(prefix, mode, position);
-        if (previous !== null) return rowAt(this.records, previous);
-        const binding = new ResultBinding(access, position + 1, origins);
-        appendRow(this.records, binding);
-        return binding;
+        if (previous !== null) return new ResultBindingId(previous);
+        appendRow(this.records, new ResultBinding(access, origins));
+        return new ResultBindingId(position);
     }
 }

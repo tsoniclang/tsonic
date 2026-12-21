@@ -8,7 +8,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ParameterList, ReceiverAccess, Types } from "../types/formation.js";
-import { Origin, type ResultAccess, type ResultBinding } from "../types/origins.js";
+import { Origin, type ResultAccess, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
@@ -186,7 +186,7 @@ function written(syntax: Syntax, positions: LoanPositions, annotation: NodeId): 
 
 export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Types>, positions: LoanPositions,
     signature: NodeId, receiver: ReceiverAccess | null, parameters: ParameterList, result: TypeId,
-    owner: DeclarationId | null, reports: mut<Reports>): ResultBinding | null {
+    owner: DeclarationId | null, reports: mut<Reports>): ResultBindingId | null {
     const kind = syntax.kind(signature);
     const constructing = kind === "Constructor";
     const annotation = constructing ? signature : kind === "Arrow" ? syntax.arrowResult(signature) : syntax.result(signature);

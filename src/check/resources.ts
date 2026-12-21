@@ -42,7 +42,8 @@ export function constructResource(syntax: Syntax, headers: Headers, builder: mut
     const type = types.library(resource.name, inputs);
     builder.decide(name, new EvaluationAction("ResourceName", type));
     builder.decide(target, new EvaluationAction("ResourceConstructor", type));
-    return new ResourceBuild(type, resource, types.callable(parameters, type, types.bindings.owned));
+    const binding = types.bindings.owned;
+    return new ResourceBuild(type, resource, types.callable(parameters, type, binding));
 }
 
 function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, builder: mut<BodyBuilder>,
@@ -110,7 +111,8 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
             result = optional;
         }
     }
-    const signature = types.callable(parameters, result, types.bindings.owned);
+    const binding = types.bindings.owned;
+    const signature = types.callable(parameters, result, binding);
     builder.decide(name, new EvaluationAction("OperationName", signature));
     return new ResourceTarget(signature, receiver, operation);
 }

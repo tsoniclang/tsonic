@@ -114,7 +114,7 @@ function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<T
     const modifier = syntax.functionModifier(node);
     if (modifier !== null) {
         const expected = modifier.kind === "Async" ? "Task" : "Sequence";
-        if (types.kind(result) !== expected || binding.access !== "Value" || binding.count() !== 0) {
+        if (types.kind(result) !== expected || binding.index() !== types.bindings.owned.index()) {
             reports.report(Finding.suspension("SUSPEND01", syntax.span(syntax.result(node)), modifier.span));
             return null;
         }
