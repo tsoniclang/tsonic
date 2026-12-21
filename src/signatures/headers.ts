@@ -248,15 +248,15 @@ export class Headers {
 
     complete(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const claims = this.claims;
-        if (claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
-        this.claims = null;
+        if (this.claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
         let formation = this.signatures.edit();
-        return checkOverloads(syntax, bindings, this.table, formation, this.domains, reports)
+        const valid = checkOverloads(syntax, bindings, this.table, formation, this.domains, reports)
             && checkInterfaces(syntax, bindings, this.table, formation, this.contracts, this.conformance, reports)
             && this.pendingStorage.declare(syntax, bindings, this.table, formation.annotations, reports)
-            && checkCapabilities(syntax, bindings, this.table, formation.annotations, claims, reports)
+            && checkCapabilities(syntax, bindings, this.table, formation.annotations, this.claims, reports)
             && formation.substitutions.requirements().finishRequirements(this.table, reports);
+        this.claims = null;
+        return valid;
     }
 
     finishDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
@@ -272,9 +272,9 @@ export class Headers {
 
     finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.pendingStorage === null) throw new Error("Storage already closed");
-        let storage = this.pendingStorage;
+        const valid = this.pendingStorage.close(bindings.syntax(), bindings, this.table, this.signatures.decisions(), reports);
         this.pendingStorage = null;
-        return storage.close(bindings.syntax(), bindings, this.table, this.signatures.decisions(), reports);
+        return valid;
     }
 
     count(): uint32 { return this.domains.count(); }

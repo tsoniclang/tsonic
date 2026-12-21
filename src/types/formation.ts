@@ -354,7 +354,8 @@ export class Types {
     private nominals: PairIndex;
     private libraries: PairIndex;
     private error: TypeId | null;
-    private storageInstances: TypeList;
+    private storageInstances: TypeList | null;
+    private storageHead: uint32;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
     private copyRights: PairIndex;
@@ -382,7 +383,8 @@ export class Types {
         this.nominals = new PairIndex();
         this.libraries = new PairIndex();
         this.error = null;
-        this.storageInstances = new TypeList();
+        this.storageInstances = null;
+        this.storageHead = 0;
         this.sends = null;
         this.shares = null;
         this.copyRights = new PairIndex();
@@ -748,6 +750,7 @@ export class Types {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
                 if (this.projectsStorage(actuals.at(slot))) {
                     fixed = true;
+                    if (this.storageInstances === null) this.storageInstances = new TypeList();
                     this.storageInstances.append(type);
                     break;
                 }
@@ -759,10 +762,20 @@ export class Types {
 
     specializedStorage(type: TypeId): boolean { return this.instance(type).fixed; }
 
-    takeStorageInstances(this: mut<Types>): TypeList {
-        const pending = this.storageInstances;
-        this.storageInstances = new TypeList();
-        return pending;
+    // Closing an instance can enqueue others. Return only the ID, in discovery order.
+    nextStorageInstance(this: mut<Types>): TypeId | null {
+        if (this.storageInstances === null) return null;
+        if (this.storageInstances.count() === 0) {
+            this.storageInstances = null;
+            return null;
+        }
+        const instance = this.storageInstances.at(this.storageHead);
+        this.storageHead += 1;
+        if (this.storageHead === this.storageInstances.count()) {
+            this.storageHead = 0;
+            this.storageInstances.clear();
+        }
+        return instance;
     }
 
     private instance(id: owned<TypeId>): borrow<Nominal> {

@@ -130,11 +130,9 @@ export class Storage {
     close(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
         while (true) {
-            const instances = types.takeStorageInstances();
-            if (instances.count() === 0) return true;
-            for (let index: uint32 = 0; index < instances.count(); index += 1) {
-                if (!this.check(syntax, bindings, types, annotations, instances.at(index), reports)) return false;
-            }
+            const instance = types.nextStorageInstance();
+            if (instance === null) return true;
+            if (!this.check(syntax, bindings, types, annotations, instance, reports)) return false;
         }
     }
 
