@@ -34,15 +34,15 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
             const target = headers.inputs.task(input.header);
             if (target.failed || !builder.preparation.requireHeader(syntax, target, site, reports)) return false;
         } else {
-            const binder = bindings.staticInput(site);
-            if (binder === null) throw new Error("Missing static input");
-            const domain = headers.inputDomain(binder);
+            const targetInput = bindings.staticInput(site);
+            if (targetInput === null) throw new Error("Missing static input");
+            const domain = headers.inputDomain(targetInput);
             if (domain === null) return false;
             if (input.constant === null) throw new Error("Missing constant prerequisite");
             const term = moduleInput(syntax, headers, builder, input.constant, site, domain, reports);
             if (term === "Unavailable") return false;
             if (term === null) {
-                reports.report(Finding.staticArgument(syntax.span(site), binder === "Extent" ? null : syntax.span(binder)));
+                reports.report(Finding.staticArgument(syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
                 return false;
             }
             headers.formation().annotations.assign(site, term);
@@ -88,9 +88,9 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
     const types = headers.types();
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
         const input = formation.input(range, slot);
-        const binder = bindings.staticInput(input);
-        if (binder === null) throw new Error("Missing declared input");
-        const domain = headers.inputDomain(binder);
+        const targetInput = bindings.staticInput(input);
+        if (targetInput === null) throw new Error("Missing declared input");
+        const domain = headers.inputDomain(targetInput);
         if (domain === null) return false;
         const source = builder.inputSource(input);
         if (!builder.preparation.trial() && source !== null && source.kind === "Local" && syntax.kind(source.declaration) === "Const"
@@ -101,7 +101,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
         if (term === "Unavailable") return false;
         if (term === null) {
-            reports.report(Finding.staticArgument(syntax.span(input), binder === "Extent" ? null : syntax.span(binder)));
+            reports.report(Finding.staticArgument(syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
             return false;
         }
         formation.annotations.assign(input, term);

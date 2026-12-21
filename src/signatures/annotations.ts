@@ -2,7 +2,7 @@ import { unreachable } from "../model/core.js";
 import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
-import type { Bindings } from "../binding/scopes.js";
+import { type Bindings, extentInput, type StaticInput } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -43,9 +43,9 @@ export class Annotations {
         this.rows.replace(node.index(), type.index() + 1);
     }
 
-    inputDomain(types: mut<Types>, binder: NodeId | "Extent"): TypeId | null {
-        if (binder === "Extent") return types.primitive("UInt32");
-        const formal = this.get(binder);
+    inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
+        if (input.binder === null) return types.primitive("UInt32");
+        const formal = this.get(input.binder);
         return formal === null ? null : types.staticDomain(formal);
     }
 
@@ -65,8 +65,8 @@ export class Annotations {
         }
     }
 
-    permits(application: NodeId, kind: "MutableAccess" | "OwnedAccess"): boolean {
-        return this.conventions.lookup(application.index(), kind === "MutableAccess" ? 0 : 1) !== null;
+    permits(application: NodeId, exclusive: boolean): boolean {
+        return this.conventions.lookup(application.index(), exclusive ? 0 : 1) !== null;
     }
 
     access(syntax: Syntax, parameter: NodeId): ArgumentAccess {
@@ -371,7 +371,7 @@ export class SignatureFormation {
             return type;
         }
         if (target.kind === "OriginContract" || target.kind === "BorrowAccess" || target.kind === "MutableAccess" || target.kind === "OwnedAccess") {
-            if (!application || syntax.childCount(node) !== 2 || target.kind === "BorrowAccess" || target.kind === "OriginContract" || !this.annotations.permits(node, target.kind)) {
+            if (!application || syntax.childCount(node) !== 2 || target.kind === "BorrowAccess" || target.kind === "OriginContract" || !this.annotations.permits(node, target.kind === "MutableAccess")) {
                 reports.report(Finding.simple("SIG08", syntax.span(node)));
                 return null;
             }
@@ -492,21 +492,21 @@ export class SignatureFormation {
             if (bindings.originTerm(node)) continue;
             const kind = syntax.kind(node);
             if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead" || kind === "Magnitude") continue;
-            const binder = bindings.extentArgument(node) ? "Extent" : this.kinds.staticBinder(node);
-            if (binder !== null) {
+            const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node);
+            if (input !== null) {
                 if (this.annotations.get(node) !== null) continue;
                 if (bindings.wildcardOwner(node) !== null) {
                     this.annotations.assign(node, types.wildcard());
                     continue;
                 }
-                const domain = this.annotations.inputDomain(types, binder);
+                const domain = this.annotations.inputDomain(types, input);
                 if (domain === null) throw new Error("Missing static domain");
                 const target = kind === "TypeName" ? bindings.typeBinding(node) : null;
                 const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && target.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
-                else if (!reports.report(Finding.staticArgument(syntax.span(node), binder === "Extent" ? null : syntax.span(binder)))) return false;
+                else if (!reports.report(Finding.staticArgument(syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
                 continue;
             }
             if (syntax.staticLiteral(node)) {

@@ -5,7 +5,7 @@ import { checkExternal, ExternalBindings } from "./external.js";
 import { resultBinding } from "./origins.js";
 import type { ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings, StaticInput } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
@@ -236,7 +236,7 @@ export class Headers {
         return this.domains.at(left.index()) === this.domains.at(right.index());
     }
 
-    inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
+    inputDomain(input: StaticInput): TypeId | null { return this.annotations.inputDomain(this.table, input); }
     arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
         return resultBinding(this.syntax, bindings, this.table, this.annotations.loans, arrow, null, parameters, result, null, reports);
     }

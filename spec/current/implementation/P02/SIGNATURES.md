@@ -334,6 +334,13 @@ source declaration or local separately from the normalized typed value:
 `width<size>()` can identify the declaration of size and still share
 the same entry as `width<4>()`. The argument is not a runtime operand.
 
+Distinguish three cases at a named static input. A declared target
+carries the actual source binder for its domain and related location.
+A library extent has the fixed UInt32 domain and no authored binder.
+An absent target contributes neither. Bind the extent only at the
+verified extent position of the selected library declaration. Preserve
+a wildcard there as a pattern.
+
 For a declared type application or constructor, identify the argument's
 slot on the actual bound declaration. Do not follow an alias edge through
 a value argument. An immutable local supplying a type argument becomes

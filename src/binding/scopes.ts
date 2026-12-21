@@ -3,7 +3,7 @@ import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, typ
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -11,6 +11,13 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 import { type Constant, Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
 import { Captures, type CaptureUse, LexicalNames } from "./locals.js";
+
+export class StaticInput implements ImplicitlyCopyable {
+    readonly binder: NodeId | null;
+    constructor(binder: NodeId | null) { this.binder = binder; }
+}
+
+export const extentInput = new StaticInput(null);
 
 class Local {
     readonly kind: "Local";
@@ -259,12 +266,12 @@ export class Bindings {
 
     extentArgument(site: NodeId): boolean { return this.rows.inputBinders.lookup(site.index(), 1) !== null; }
 
-    staticInput(site: NodeId): NodeId | "Extent" | null {
-        if (this.extentArgument(site)) return this.rows.inputs.lookup(site.index(), 0) === null ? null : "Extent";
+    staticInput(site: NodeId): StaticInput | null {
+        if (this.extentArgument(site)) return this.rows.inputs.lookup(site.index(), 0) === null ? null : extentInput;
         const target = this.rows.inputBinders.lookup(site.index(), 0);
         if (target === null) return null;
         const binder = new NodeId(target);
-        return this.staticBound(binder) === null ? null : binder;
+        return this.staticBound(binder) === null ? null : new StaticInput(binder);
     }
 
     inputSource(site: NodeId): InputSource | null {
@@ -473,36 +480,46 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
     return true;
 }
 
-function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
-    owner: DeclarationId, list: NodeId, parameters: NodeId | "Extent" | null): void {
-    const offset = parameters === "Extent" ? syntax.childCount(list) - 1 : parameters === null ? 0 : 1;
-    if (parameters !== null && parameters !== "Extent" && syntax.childCount(list) !== syntax.childCount(parameters) + offset) return;
-    for (let index: uint32 = offset; index < syntax.childCount(list); index += 1) {
-        const site = syntax.child(list, index);
-        if (parameters === "Extent") rows.inputBinders.insert(site.index(), 1, 0);
-        if (syntax.kind(site) !== "TypeName" || bindings.wildcardOwner(site) !== null) continue;
-        const binder = parameters === null || parameters === "Extent" ? null : syntax.child(parameters, index - offset);
-        if (binder !== null && syntax.childCount(binder) !== 2) continue;
-        const name = syntax.nameId(site);
-        const local = locals.resolve(name.index());
-        const slot = bindings.signaturePosition(owner, name);
-        let source: InputSource;
-        if (local !== 0) source = new Local(new NodeId(local - 1));
-        else if (slot !== null) source = new Parameter(slot);
-        else {
-            const variable = bindings.variable(owner.index(), name);
-            if (variable !== null) {
-                const binding = rows.heads.sourceType(variable);
-                if (syntax.childCount(binding.site) === 2 && syntax.constraintHead(syntax.child(binding.site, 1)).index() >= rows.resolutions.count()) continue;
-                if (bindings.staticParameter(owner, name) !== null) continue;
-            }
-            const value = bindings.moduleValue(site);
-            if (value === "Absence" || value === null || value.kind !== "Constant") continue;
-            source = value;
+function bindInput(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
+    owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
+    if (syntax.kind(site) !== "TypeName" || bindings.wildcardOwner(site) !== null) return;
+    if (binder !== null && syntax.childCount(binder) !== 2) return;
+    const name = syntax.nameId(site);
+    const local = locals.resolve(name.index());
+    const slot = bindings.signaturePosition(owner, name);
+    let source: InputSource;
+    if (local !== 0) source = new Local(new NodeId(local - 1));
+    else if (slot !== null) source = new Parameter(slot);
+    else {
+        const variable = bindings.variable(owner.index(), name);
+        if (variable !== null) {
+            const binding = rows.heads.sourceType(variable);
+            if (syntax.childCount(binding.site) === 2 && syntax.constraintHead(syntax.child(binding.site, 1)).index() >= rows.resolutions.count()) return;
+            if (bindings.staticParameter(owner, name) !== null) return;
         }
-        if (binder !== null) rows.inputBinders.insert(site.index(), 0, binder.index());
-        rows.inputs.insert(site.index(), 0, rowCount(rows.sources));
-        appendRow(rows.sources, source);
+        const value = bindings.moduleValue(site);
+        if (value === "Absence" || value === null || value.kind !== "Constant") return;
+        source = value;
+    }
+    if (binder !== null) rows.inputBinders.insert(site.index(), 0, binder.index());
+    rows.inputs.insert(site.index(), 0, rowCount(rows.sources));
+    appendRow(rows.sources, source);
+}
+
+function bindExtent(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
+    owner: DeclarationId, list: NodeId): void {
+    const site = syntax.child(list, syntax.childCount(list) - 1);
+    rows.inputBinders.insert(site.index(), 1, 0);
+    bindInput(syntax, bindings, rows, locals, owner, site, null);
+}
+
+function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
+    owner: DeclarationId, list: NodeId, parameters: NodeId | null): void {
+    const offset: uint32 = parameters === null ? 0 : 1;
+    if (parameters !== null && syntax.childCount(list) !== syntax.childCount(parameters) + offset) return;
+    for (let index: uint32 = offset; index < syntax.childCount(list); index += 1) {
+        const binder = parameters === null ? null : syntax.child(parameters, index - offset);
+        bindInput(syntax, bindings, rows, locals, owner, syntax.child(list, index), binder);
     }
 }
 
@@ -616,7 +633,9 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             pendingCall = null;
         }
         if (kind === "TypeArguments" && position >= patternEnd) {
-            bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(next - 1), node, factory ? "Extent" : null);
+            const owner = bindings.declarationAt(next - 1);
+            if (factory) bindExtent(syntax, bindings, rows, locals, owner, node);
+            else bindInputs(syntax, bindings, rows, locals, owner, node, null);
         }
         if (position < patternEnd && patternCall !== null) {
             if (kind === "TypeApplication") {
@@ -661,7 +680,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                     if (parameters !== null) bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, parameters);
                 } else if (role !== null && role.kind === "Collection"
                     && syntax.childCount(application) === role.arity() + 1) {
-                    bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, "Extent");
+                    bindExtent(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application);
                 }
             }
         } else if (kind === "ValueName" || kind === "ConstructorName") {
@@ -684,7 +703,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 } else if (binding !== "Absence" && binding !== null && binding.kind === "Collection") {
                     const application = new NodeId(position - 1);
                     if (syntax.childCount(application) === binding.arity() + 1) {
-                        bindInputs(syntax, bindings, rows, locals, owner, application, "Extent");
+                        bindExtent(syntax, bindings, rows, locals, owner, application);
                     }
                 }
             }

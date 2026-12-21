@@ -1,4 +1,4 @@
-import type { Bindings } from "../binding/scopes.js";
+import { type Bindings, StaticInput } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
@@ -142,9 +142,9 @@ export class Kinds {
         return true;
     }
 
-    staticBinder(node: NodeId): NodeId | null {
+    staticBinder(node: NodeId): StaticInput | null {
         const index = this.statics.lookup(node.index(), 0);
-        return index === null ? null : new NodeId(index);
+        return index === null ? null : new StaticInput(new NodeId(index));
     }
 
     binder(node: NodeId): NodeId | null {
