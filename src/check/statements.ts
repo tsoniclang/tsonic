@@ -21,7 +21,7 @@ import { checkAccess, needsAccessCheck } from "./access.js";
 import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
-import { applyAlternatives, forgetReplacements } from "./effects.js";
+import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
@@ -429,13 +429,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             const alternatives = visit.alternatives === null ? null : visit.alternatives.viable;
             const family = visit.callee;
-            const effect = alternatives === null ? "Known" : applyAlternatives(syntax, builder, definition, locals.writes,
+            const effect = alternatives === null ? knownEffects : applyAlternatives(syntax, builder, definition, locals.writes,
                 node, action, family !== null && (family.kind === "Methods" || family.kind === "Family") ? family : null, alternatives, headers, reports);
             if (effect === null) return null;
-            if (effect === "PendingExit") visit.conditionalExit = true;
+            if (effect.conditionalExit()) visit.conditionalExit = true;
             if (needsAccessCheck(headers, action)) {
                 cursor.checkPlaces = !trial;
-                if (effect === "Known" && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports,
+                if (!effect.deferred() && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports,
                     false)) return null;
             }
             if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()

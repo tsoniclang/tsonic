@@ -155,6 +155,11 @@ from updating requirement signatures and implementation answers.
    transfers its inferred arguments and thread obligations. When loop
    analysis needs the other viable choices, retain their family positions
    and substituted signatures in order, including the winner's.
+   For each tracked place keep the least and greatest mutation among
+   continuing choices in the order read, payload, whole. Apply common
+   writes directly. Link the extra possible write to its varying inputs.
+   Keep an alternative that stops execution for the continuation decision
+   alone. Revisit the choice if the contributing read changes.
    Read the committed delivery at its original occurrence, including
    any surrounding group, when recording the installed alternative.
 3. **Linking.** A bound supplier in a template retains the proof
