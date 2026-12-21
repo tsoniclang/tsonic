@@ -1,6 +1,6 @@
 import { InputIssue, type Problems } from "../model/admission.js";
 import { ExternalRules, ExternalParameter, type ExternalAffinity, type ExternalFailure, type ExternalWrite } from "../model/external.js";
-import { ModuleKey } from "../model/project.js";
+import { ModuleKey, validFlag } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
@@ -71,7 +71,7 @@ function readParameter(input: ExternalParameter): ExternalParameter | null {
     const callback = input.callback();
     const condition = input.condition();
     const obligation = input.obligation();
-    if (!write(normal) || !write(failure) || typeof retained !== "boolean"
+    if (!write(normal) || !write(failure) || !validFlag(retained)
         || (callback !== "Never" && callback !== "DuringCall" && callback !== "Retained")
         || (condition !== "None" && condition !== "Residual" && condition !== "ExcludeSignedMinimum")
         || (condition === "Residual" ? obligation === null || !validLabel(obligation) : obligation !== null)) return null;
@@ -100,7 +100,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         const obligation = item.obligation();
         if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start() >= start)
             || !validInputs(parameters) || (failure !== "Never" && failure !== "MayFail")
-            || (affinity !== "Independent" && affinity !== "CallingThread") || typeof reentrant !== "boolean"
+            || (affinity !== "Independent" && affinity !== "CallingThread") || !validFlag(reentrant)
             || (obligation !== null && !validLabel(obligation))) return problems.invalid(InputIssue.external(key));
         const arity = inputCount(parameters);
         if (!problems.admitRows(arity)) return null;

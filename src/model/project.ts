@@ -4,6 +4,11 @@ import { invalidRange, type borrow, type ImplicitlyCopyable, type int32, type ui
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
 
+// The seed can receive malformed inputs even at a typed project boundary.
+export function validFlag(value: boolean): boolean {
+    return value === true || value === false;
+}
+
 export class ModuleKey implements ImplicitlyCopyable {
     readonly #package: string;
     readonly #module: string;

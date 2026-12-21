@@ -70,6 +70,12 @@ external representations are invalid data, not an opportunity for
 duck typing. Safety against arbitrary hostile JS execution is not a
 language feature.
 
+Store the root selection as the application flag supplied by the two
+root factories. Accept exactly `true` and `false` for that flag, the
+prelude choice and the retention and reentrancy flags on external
+contracts. Test these values without coercion. A malformed flag fails
+at its own envelope or contract field.
+
 ## Admission order
 
 1. A malformed project envelope, inaccessible nominal fields, missing root

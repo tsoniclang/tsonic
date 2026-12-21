@@ -3,7 +3,7 @@ import { InputIssue, type Problems } from "../model/admission.js";
 import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
-import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
+import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
@@ -83,6 +83,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     const root = project.root();
     if (!ProjectRoot.present(root)) return problems.invalid(InputIssue.envelope("root"));
     const application = root.isApplication();
+    if (!validFlag(application)) return problems.invalid(InputIssue.envelope("root"));
     const keys = root.keys();
     if (!validInputs(keys)) return problems.invalid(InputIssue.envelope("root"));
     const size = inputCount(keys);
@@ -98,7 +99,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     const mappings = project.mappings();
     if (!validInputs(mappings)) return problems.invalid(InputIssue.mapping(null));
     const prelude = project.prelude();
-    if (typeof prelude !== "boolean") return problems.invalid(InputIssue.envelope("prelude"));
+    if (!validFlag(prelude)) return problems.invalid(InputIssue.envelope("prelude"));
     const limits = project.limits();
     if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
     if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit("modules"));

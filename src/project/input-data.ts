@@ -30,28 +30,27 @@ export class SourceInput {
 }
 
 export class ProjectRoot {
-    readonly #kind: "Application" | "Library";
+    readonly #application: boolean;
     readonly #keys: InputList<ModuleKey>;
 
-    private constructor(kind: "Application" | "Library", keys: InputList<ModuleKey>) {
-        this.#kind = kind;
+    private constructor(application: boolean, keys: InputList<ModuleKey>) {
+        this.#application = application;
         this.#keys = keys;
     }
 
     static application(entry: ModuleKey): ProjectRoot {
-        return new ProjectRoot("Application", singleInput(entry));
+        return new ProjectRoot(true, singleInput(entry));
     }
 
     static library(exports: InputList<ModuleKey>): ProjectRoot {
-        return new ProjectRoot("Library", exports);
+        return new ProjectRoot(false, exports);
     }
 
     static present(value: ProjectRoot): boolean {
-        return typeof value === "object" && value !== null && #kind in value
-            && (value.#kind === "Application" || value.#kind === "Library");
+        return typeof value === "object" && value !== null && #application in value;
     }
 
-    isApplication(): boolean { return this.#kind === "Application"; }
+    isApplication(): boolean { return this.#application; }
     keys(): InputList<ModuleKey> { return this.#keys; }
 }
 
