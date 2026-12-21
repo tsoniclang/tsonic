@@ -203,10 +203,6 @@ export class Instances {
         return id === null || slot === null ? slot : this.request(id).release(slot);
     }
 
-    resolve(id: InstanceId | null): Instance | null {
-        return id === null ? null : this.request(id);
-    }
-
     annotate(id: InstanceId, first: uint32, reports: mut<Reports>): boolean {
         if (first === reports.findingCount()) return true;
         let sites = createList<Span>();

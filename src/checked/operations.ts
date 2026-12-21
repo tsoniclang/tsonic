@@ -150,26 +150,28 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
     for (let slot: uint32 = 0; slot < width; slot += 1) {
         const caller = bodies.context(new ContextId(context.index() + slot));
         const selected = bodies.selectedEntry(site, caller, declaration);
-        const source = bodies.instance(caller.specialization);
+        const source = caller.specialization;
         if (generic && source === null && syntax.isTemplate(caller.declaration.index())) {
             if (selected !== null) throw new Error("Executable entry in symbolic call");
             continue;
         }
         if (selected === null) throw new Error("Missing executable entry");
         const entry = bodies.entry(selected);
-        const expected = source === null ? signature : source.type(types, signature);
+        const expected = bodies.projectType(types, source, signature);
         if (entry.declaration().index() !== declaration.index() || entry.callableType().index() !== expected.index()) {
             throw new Error("Crossed executable");
         }
         if (!generic) continue;
-        const instance = bodies.instance(bodies.context(bodies.contextOf(selected)).specialization);
-        const actual = receiver === null ? null : source === null ? receiver : source.type(types, receiver);
-        if (instance === null || !sameTypeId(instance.receiver, actual)) throw new Error("Crossed executable receiver");
+        const target = bodies.context(bodies.contextOf(selected)).specialization;
+        if (target === null) throw new Error("Missing executable specialization");
+        const instance = bodies.instance(target);
+        const actual = receiver === null ? null : bodies.projectType(types, source, receiver);
+        if (!sameTypeId(instance.receiver, actual)) throw new Error("Crossed executable receiver");
         if (instance.argumentCount() !== (inputs === null ? 0 : inputs.count)) throw new Error("Wrong executable arity");
         if (inputs === null) continue;
         for (let index: uint32 = 0; index < inputs.count; index += 1) {
             const term = types.substitutionArgument(inputs, index);
-            const argument = source === null ? term : source.type(types, term);
+            const argument = bodies.projectType(types, source, term);
             if (argument.index() !== instance.argument(types, index).index()) throw new Error("Crossed executable argument");
         }
     }
@@ -249,9 +251,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
                 const specialization = bodies.context(new ContextId(context.index() + slot)).specialization;
                 const witness = bodies.interfaces().witness(specialization, site);
-                const instance = bodies.instance(specialization);
-                const source = instance === null ? supply.source : instance.type(types, supply.source);
-                const destination = instance === null ? supply.destination : instance.type(types, supply.destination);
+                const source = bodies.projectType(types, specialization, supply.source);
+                const destination = bodies.projectType(types, specialization, supply.destination);
                 if (source.index() === destination.index() ? witness !== null
                     : witness === null || witness.source.index() !== source.index() || witness.destination.index() !== destination.index()) {
                     throw new Error("Unclosed delivery");
@@ -439,9 +440,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const width = bodies.width(context);
             for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
                 const owner = bodies.context(new ContextId(context.index() + slot));
-                const instance = bodies.instance(owner.specialization);
-                const receiver = instance === null ? base.type : instance.type(types, base.type);
-                const signature = instance === null ? method.type : instance.type(types, method.type);
+                const receiver = bodies.projectType(types, owner.specialization, base.type);
+                const signature = bodies.projectType(types, owner.specialization, method.type);
                 const entry = bodies.selectedEntry(site, owner, method.declaration);
                 if (types.kind(receiver) === "Interface") {
                     if (entry !== null || types.open(receiver) || types.open(signature)

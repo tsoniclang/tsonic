@@ -1,5 +1,5 @@
 import { DeclarationList, NodeList } from "../model/id-lists.js";
-import { type ReceiverAccess, TypeList } from "../types/formation.js";
+import { type ReceiverAccess, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { matchingClaim } from "../signatures/contracts.js";
 import { InterfaceSupply, type Interfaces } from "./interfaces.js";
@@ -436,7 +436,11 @@ export class Bodies {
 
     instanceCount(): uint32 { return this.instances.count(); }
 
-    instance(id: InstanceId | null): Instance | null { return this.instances.resolve(id); }
+    instance(id: owned<InstanceId>): borrow<Instance> { return this.instances.request(id); }
+
+    projectType(types: Types, id: InstanceId | null, template: TypeId): TypeId {
+        return id === null ? template : this.instance(id).type(types, template);
+    }
 
     contextCount(): uint32 { return rowCount(this.contexts); }
 
@@ -469,9 +473,12 @@ export class Bodies {
     interfaces(): Interfaces { return this.instances.interfaces; }
 
     targetEntry(target: Destination): EntryId {
-        const instance = this.instance(target.specialization);
-        if (instance !== null && instance.declaration.index() !== target.declaration.index()) throw new Error("Crossed destination");
-        const entry = instance === null ? this.entryFor(target.declaration) : instance.entry();
+        if (target.specialization !== null) {
+            const instance = this.instance(target.specialization);
+            if (instance.declaration.index() !== target.declaration.index()) throw new Error("Crossed destination");
+            return instance.entry();
+        }
+        const entry = this.entryFor(target.declaration);
         if (entry === null) throw new Error("Unpublished destination");
         return entry;
     }

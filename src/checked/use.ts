@@ -70,8 +70,8 @@ export class CheckedUse {
     }
 
     #type(template: TypeId): TypeRef {
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        const actual = instance === null ? template : instance.type(this.#data.headers.types(), template);
+        const key = this.#owner.specialization;
+        const actual = this.#data.bodies.projectType(this.#data.headers.types(), key, template);
         return issueCredential(this.#data.refs.type, actual.index());
     }
 
@@ -128,16 +128,16 @@ export class CheckedUse {
     matchedType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "TypeTest") throw new Error("Not a type test");
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        const partition = instance === null ? action.partition : instance.partition(this.#node);
+        const key = this.#owner.specialization;
+        const partition = key === null ? action.partition : this.#data.bodies.instance(key).partition(this.#node);
         return issueCredential(this.#data.refs.type, partition.matched.index());
     }
 
     remainingType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "TypeTest") throw new Error("Not a type test");
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        const partition = instance === null ? action.partition : instance.partition(this.#node);
+        const key = this.#owner.specialization;
+        const partition = key === null ? action.partition : this.#data.bodies.instance(key).partition(this.#node);
         return issueCredential(this.#data.refs.type, partition.remaining.index());
     }
 
@@ -180,10 +180,10 @@ export class CheckedUse {
 
     constant(): CheckedConstant {
         const action = this.#data.bodies.actionAt(this.#node);
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        if (action !== null && action.kind === "StaticRead" && instance !== null) {
+        const key = this.#owner.specialization;
+        if (action !== null && action.kind === "StaticRead" && key !== null) {
             const types = this.#data.headers.types();
-            return new CheckedConstant(this.#data, types.staticValue(instance.type(types, action.variable)));
+            return new CheckedConstant(this.#data, types.staticValue(this.#data.bodies.instance(key).type(types, action.variable)));
         }
         const value = action !== null && action.kind === "Comptime" ? action.ready(this.#owner.specialization === null ? 0 : this.#owner.specialization.key())
             : action !== null && action.kind === "ModuleConstant" ? action.value : null;
@@ -249,9 +249,9 @@ export class CheckedUse {
     }
 
     #ordinal(action: IndexSelection): uint32 | null {
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        if (!action.dynamic() || instance === null) return action.index;
-        return instance.constantIndex(this.#node);
+        const key = this.#owner.specialization;
+        if (!action.dynamic() || key === null) return action.index;
+        return this.#data.bodies.instance(key).constantIndex(this.#node);
     }
 
     indexMode(): "Constant" | "Bounded" | "Dynamic" {
@@ -345,8 +345,8 @@ export class CheckedUse {
         const receiver = this.#data.bodies.actionAt(base);
         if (receiver === null) throw new Error("Missing receiver");
         const types = this.#data.headers.types();
-        const instance = this.#data.bodies.instance(this.#owner.specialization);
-        const type = instance === null ? receiver.type : instance.type(types, receiver.type);
+        const key = this.#owner.specialization;
+        const type = this.#data.bodies.projectType(types, key, receiver.type);
         return types.kind(type) === "Interface" ? type : null;
     }
 

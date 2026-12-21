@@ -241,3 +241,10 @@ from a root to every checked fact. The source view is **not** the mutable
 input descriptor. Issue public types by re-export, not a hand-maintained
 second set of declarations. No emission, runtime target or P02 shape is
 needed to pass [the client tests](VERIFICATION.md).
+
+A checked context retains an optional specialization key. Resolve a
+present key by borrowing the registered instance. A query in a context
+without a key observes the original type. Validation and publication
+apply the same projection to signatures, arguments and receivers. A
+required concrete specialization missing from a generic executable is
+an internal error.

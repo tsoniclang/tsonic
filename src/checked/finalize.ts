@@ -47,14 +47,13 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const slot = rowAt(witness.slots, index - owner - 1);
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
-            const instance = bodies.instance(target.specialization);
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
                 || headers.implementation(claim.head, slot.requirement) !== target.declaration.index()
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
                 || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
-                || (instance !== null && (instance.receiver === null || instance.receiver.index() !== witness.source.index()))) {
+                || (target.specialization !== null && !sameTypeId(bodies.instance(target.specialization).receiver, witness.source))) {
                 throw new Error("Crossed interface implementation");
             }
         }
@@ -275,8 +274,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const width = bodies.width(context);
             for (let slot: uint32 = 1; slot < width; slot += 1) {
                 const concrete = bodies.context(new ContextId(context.index() + slot));
+                if (concrete.specialization === null) throw new Error("Missing template specialization");
                 const instance = bodies.instance(concrete.specialization);
-                if (instance === null || instance.declaration.index() !== position || concrete.declaration.index() !== position
+                if (instance.declaration.index() !== position || concrete.declaration.index() !== position
                     || concrete.entry === null || concrete.entry.index() !== entries || instance.entry().index() !== entries
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
                     || concrete.body === null || instance.signature.index() !== concrete.body.callableType().index()
