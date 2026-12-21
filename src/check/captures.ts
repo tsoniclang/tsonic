@@ -255,21 +255,20 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
     if (closure === null || closure.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {
         throw new Error("Missing committed capture plan");
     }
-    const writes = locals.writes;
     const captures = closure.captures;
     const site = syntax.span(arrow);
     if (!reports.admitWork("access", captures.count(), site)) return false;
     for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
         const capture = captures.at(slot);
-        const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
+        const place = capturePlace(syntax, builder, locals.writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
         const origin = syntax.span(capture.root);
-        const inherited = writes.captured(capture.root);
-        if (!writes.readableLocal(capture.root, inherited || syntax.kind(capture.root) !== "UninitializedLet")) {
+        const inherited = locals.writes.captured(capture.root);
+        if (!locals.writes.readableLocal(capture.root, inherited || syntax.kind(capture.root) !== "UninitializedLet")) {
             reports.report(Finding.local("LOCAL01", site, origin));
             return false;
         }
-        if (writes.live() && !writes.available(place, false, site, reports)) return false;
+        if (locals.writes.live() && !locals.writes.available(place, false, site, reports)) return false;
         if (closure.moving) {
             const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
             if (duty === null) return false;
@@ -277,9 +276,9 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
                 return invalid(syntax, capture.site, capture.root, reports);
             }
             if (place.depth === 0) {
-                if (!writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
-            } else if (!writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
-        } else if (capture.writes && !writes.invalidate(place, true, site, reports, null)) return false;
+                if (!locals.writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
+            } else if (!locals.writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
+        } else if (capture.writes && !locals.writes.invalidate(place, true, site, reports, null)) return false;
     }
     return true;
 }

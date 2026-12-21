@@ -202,10 +202,9 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     reports: mut<Reports>): boolean {
     if (expansion.requests.count() === 0 && expansion.counts.count() === 0) return true;
     if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.specialization);
-    const facts = expansion.facts;
     while (expansion.next < expansion.requests.count()) {
         const site = expansion.requests.at(expansion.next);
-        if (!facts.request(syntax, builder, headers, site, reports)) {
+        if (!expansion.facts.request(syntax, builder, headers, site, reports)) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;
             expansion.valid = false;
@@ -216,10 +215,10 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         const site = expansion.counts.at(expansion.countIndex);
         const action = builder.action(site);
         if (action === null) throw new Error("Missing bound operation");
-        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers, facts, site, action, reports)
+        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers, expansion.facts, site, action, reports)
             : action.kind === "Compound" || action.kind === "Arithmetic"
-            ? checkCount(syntax, builder, headers, facts, site, action, reports)
-            : checkIndex(syntax, builder, headers, facts, site, expansion.specialization, reports);
+            ? checkCount(syntax, builder, headers, expansion.facts, site, action, reports)
+            : checkIndex(syntax, builder, headers, expansion.facts, site, expansion.specialization, reports);
         if (!valid) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;

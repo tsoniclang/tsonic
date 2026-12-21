@@ -240,19 +240,18 @@ export class ExpressionChoice {
 
     finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
         headers: mut<Headers>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
-        const writes = locals.writes;
         if (this.order.logical()) {
             const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
             const facts = right === null ? null : right.refinement;
-            const additions = evaluatedLeft(this.test, facts, writes, this.site, reports);
-            if (reports.stopped() || !this.alternate(writes, headers.types(), reports)) return false;
-            this.result = logicalResult(headers.editTypes(), writes, this.order.firstWhenTrue(), additions, facts,
+            const additions = evaluatedLeft(this.test, facts, locals.writes, this.site, reports);
+            if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return false;
+            this.result = logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions, facts,
                 right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
             if (this.result === null) return false;
-        } else if (this.order.coalescing() && !this.alternate(writes, headers.types(), reports)) return false;
-        writes.enter(this.live);
-        return writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
+        } else if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
+        locals.writes.enter(this.live);
+        return locals.writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
     }
 }
 

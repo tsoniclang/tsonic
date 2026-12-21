@@ -208,7 +208,7 @@ export class Visit {
 }
 
 function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>,
-    builder: BodyBuilder, visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
+    builder: mut<BodyBuilder>, visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
     const node = visit.node;
     const target = bindings.expressionValue(owner, node);
     if (target === null) return bindings.missingValue(node, reports);

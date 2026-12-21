@@ -79,10 +79,9 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         return null;
     }
     const element = headers.types().argument(array.type, 0);
-    const writes = locals.writes;
-    const root = writes.projectionBase(syntax, bindings.definition(owner), headers.types(), receiver, array);
-    const place = root === null ? null : writes.places().element(root, index, element);
-    const view = place === null || position.write() ? element : writes.view(place);
+    const root = locals.writes.projectionBase(syntax, bindings.definition(owner), headers.types(), receiver, array);
+    const place = root === null ? null : locals.writes.places().element(root, index, element);
+    const view = place === null || position.write() ? element : locals.writes.view(place);
     if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index, bounded);
     if (position.destination()) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
