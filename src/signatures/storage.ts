@@ -75,7 +75,7 @@ export class Storage {
         const template = annotations.get(definition);
         if (template === null) throw new Error("Missing storage template");
         let instance = template;
-        const fixed = types.fixesConstructor(type);
+        const fixed = types.specializedStorage(type);
         if (fixed) {
             const previous = this.known.lookup(owner.index(), type.index());
             if (previous !== null) return this.schemas.at(previous);
@@ -84,7 +84,7 @@ export class Storage {
             const argumentsList = new TypeList();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
-                argumentsList.append(types.kind(argument) === "TypeConstructor" ? argument : types.argument(template, index));
+                argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
             }
             instance = types.nominal(owner, argumentsList);
         }
@@ -113,7 +113,7 @@ export class Storage {
     close(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
         while (true) {
-            const instances = types.takeFixedConstructors();
+            const instances = types.takeStorageInstances();
             if (instances.count() === 0) return true;
             for (let index: uint32 = 0; index < instances.count(); index += 1) {
                 if (!this.check(syntax, bindings, types, annotations, instances.at(index), reports)) return false;
@@ -172,6 +172,9 @@ export class Storage {
                 for (let end = count; end > 0; end -= 1) {
                     frame.pending.append(new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
+            } else if (kind === "FixedArray") {
+                if (types.size(types.extent(type)) === 0 || this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
+                frame.pending.append(new Projection(item.field, types.argument(type, 0), false));
             } else if (kind === "Union") {
                 if (this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
                 const count = types.alternativeCount(type);

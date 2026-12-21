@@ -1,4 +1,4 @@
-import type { CoreCatalog } from "../model/core.js";
+import type { CoreCatalog, StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -9,7 +9,7 @@ import { parseModule } from "../syntax/declarations.js";
 import { type ParsedFile, Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
-export type ModuleTarget = uint32 | "Core" | null;
+export type ModuleTarget = uint32 | StandardModule | null;
 
 export class Closure {
     readonly core: CoreCatalog;
@@ -69,7 +69,7 @@ class Discovery {
                     edges.append(null);
                     continue;
                 }
-                if (destination === "Core") {
+                if (destination === "Core" || destination === "Collections") {
                     edges.append(destination);
                     continue;
                 }
@@ -101,7 +101,7 @@ class Discovery {
             const row = edges.at(position);
             for (let slot: uint32 = 0; slot < row.count(); slot += 1) {
                 const target = row.at(slot);
-                if (target !== null && target !== "Core") row.replace(slot, this.order.at(target) - 1);
+                if (target !== null && target !== "Core" && target !== "Collections") row.replace(slot, this.order.at(target) - 1);
             }
         }
         return new Closure(new Syntax(files), positions, edges, this.input.core);

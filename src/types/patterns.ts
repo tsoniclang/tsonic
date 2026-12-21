@@ -14,6 +14,11 @@ function width(types: Types, root: TypeId): uint32 {
     return types.kind(root) === "Union" ? types.alternativeCount(root) : 1;
 }
 
+function concreteHead(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    return kind === "Nominal" || kind === "FixedArray" || kind === "Fin";
+}
+
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
     const seen = new PairIndex();
     const stack = new List<TypeId>();
@@ -21,7 +26,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
     while (stack.count() > 0) {
         const pattern = stack.pop();
         if (seen.insert(pattern.index(), 0, 0) !== null) continue;
-        if (types.kind(pattern) !== "Nominal") {
+        if (!concreteHead(types, pattern)) {
             reports.report(Finding.simple("SIG10", site));
             return false;
         }
@@ -63,15 +68,16 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
             result = "Unknown";
             continue;
         }
-        if (types.kind(source) !== "Nominal" || types.kind(target) !== "Nominal") {
-            if (types.kind(source) === "Nominal" || types.kind(target) === "Nominal") {
-                const other = types.kind(source) === "Nominal" ? target : source;
+        if (!concreteHead(types, source) || !concreteHead(types, target)) {
+            if (concreteHead(types, source) || concreteHead(types, target)) {
+                const other = concreteHead(types, source) ? target : source;
                 if (!types.open(other)) return "No";
             }
             result = "Unknown";
             continue;
         }
-        if (types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return "No";
+        if (types.kind(source) !== types.kind(target)) return "No";
+        if (types.kind(source) === "Nominal" && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return "No";
         if (seen.insert(source.index(), target.index(), 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork("relation", count, site)) return null;

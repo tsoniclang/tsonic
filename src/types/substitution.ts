@@ -142,6 +142,8 @@ function children(types: Types, type: TypeId): uint32 {
         case "Callable": return types.parameterCount(type);
         case "Union": return types.alternativeCount(type);
         case "Application":
+        case "FixedArray":
+        case "Fin":
         case "Nominal": return types.argumentCount(type);
         default: throw new Error("Expected composite type");
     }
@@ -152,6 +154,8 @@ function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
         case "Callable": return types.parameterType(type, slot);
         case "Union": return types.alternative(type, slot);
         case "Application":
+        case "FixedArray":
+        case "Fin":
         case "Nominal": return types.argument(type, slot);
         default: throw new Error("Expected composite type");
     }
@@ -173,7 +177,9 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
         const child = childAt(types, type, index);
         items.append(mapped(cache, scope, child));
     }
-    if (types.kind(type) === "Nominal") return types.nominal(types.nominalOwner(type), items);
+    const kind = types.kind(type);
+    if (kind === "FixedArray" || kind === "Fin") return types.collection(kind, items);
+    if (kind === "Nominal") return types.nominal(types.nominalOwner(type), items);
     return types.union(items, reports, site);
 }
 
@@ -339,7 +345,7 @@ export class Substitutions {
                 const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application") {
+            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application" || kind === "FixedArray" || kind === "Fin") {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
                 pending.append(new Step(context, type, "Build"));

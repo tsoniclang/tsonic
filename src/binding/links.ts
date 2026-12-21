@@ -1,4 +1,4 @@
-import { type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
+import { type StandardModule, type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -122,8 +122,8 @@ export class Heads {
         return binding;
     }
 
-    intrinsic(name: string): Targets | null {
-        const binding = this.core.lookup(name);
+    intrinsic(module: StandardModule, name: string): Targets | null {
+        const binding = this.core.lookup(module, name);
         if (binding === null) return null;
         return new Targets(typeRole(binding) === null ? 0 : binding.position + 1, valueRole(binding));
     }
@@ -181,11 +181,11 @@ class Targets {
 }
 
 export class NamedLink {
-    readonly module: uint32 | "Core";
+    readonly module: uint32 | StandardModule;
     readonly type: TypeBinding | CoreType | null;
     readonly value: ModuleValue | null;
 
-    constructor(module: uint32 | "Core", type: TypeBinding | CoreType | null, value: ModuleValue | null) {
+    constructor(module: uint32 | StandardModule, type: TypeBinding | CoreType | null, value: ModuleValue | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;
@@ -209,7 +209,7 @@ class Edge {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly;
-        this.key = source === null || source === "Core" ? null : syntax.file(source).findName(syntax.spelling(this.requested));
+        this.key = source === null || source === "Core" || source === "Collections" ? null : syntax.file(source).findName(syntax.spelling(this.requested));
     }
 }
 
@@ -330,7 +330,8 @@ export class Links {
                 group.failed = true;
                 continue;
             }
-            const answer = edge.source === "Core" ? this.heads.intrinsic(syntax.spelling(edge.requested))
+            const answer = edge.source === "Core" || edge.source === "Collections"
+                ? this.heads.intrinsic(edge.source, syntax.spelling(edge.requested))
                 : target !== null ? target.answer
                 : edge.key === null ? null : this.heads.direct(edge.key, edge.external);
             if (!this.join(group, edge, edge.source, answer, reports)) return false;
@@ -338,12 +339,12 @@ export class Links {
         return true;
     }
 
-    private join(this: mut<Links>, group: mut<Group>, edge: Edge, source: uint32 | "Core", available: Targets | null,
+    private join(this: mut<Links>, group: mut<Group>, edge: Edge, source: uint32 | StandardModule, available: Targets | null,
         reports: mut<Reports>): boolean {
         const syntax = this.heads.syntax;
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
-            if (source !== "Core" && !syntax.file(source).parsed.complete()) return true;
+            if (source !== "Core" && source !== "Collections" && !syntax.file(source).parsed.complete()) return true;
             const hidden = edge.key === null ? null : this.heads.definition(this.heads.direct(edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
             return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));

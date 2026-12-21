@@ -26,6 +26,12 @@ export class Annotations {
         this.rows.replace(node.index(), type.index() + 1);
     }
 
+    inputDomain(types: mut<Types>, binder: NodeId | "Extent"): TypeId | null {
+        if (binder === "Extent") return types.primitive("UInt32");
+        const formal = this.get(binder);
+        return formal === null ? null : types.staticDomain(formal);
+    }
+
     forget(this: mut<Annotations>, start: uint32, end: uint32): void {
         for (let position = start; position < end; position += 1) this.rows.replace(position, 0);
     }
@@ -270,6 +276,22 @@ export class SignatureFormation {
             reports.report(Finding.notConstructor(syntax.span(head), null));
             return null;
         }
+        if (target.kind === "Collection") {
+            const count = application ? syntax.childCount(node) - 1 : 0;
+            if (count !== target.arity()) {
+                reports.report(Finding.arity(syntax.span(node), null, target.arity(), count));
+                return null;
+            }
+            this.items.clear();
+            for (let index: uint32 = 1; index <= count; index += 1) {
+                const argument = syntax.child(node, index);
+                const actual = this.annotations.get(argument);
+                if (actual === null) return null;
+                if (index !== count && !this.requirements.value(types, actual, "SIG01", reports, syntax.span(argument))) return null;
+                this.items.append(actual);
+            }
+            return types.collection(target.name, this.items);
+        }
         const declared = syntax.span(syntax.definitionName(target.site));
         if (target.position !== null && bindings.staticBound(target.site) !== null
             && !directInput && this.kinds.staticBinder(node) === null) {
@@ -353,23 +375,21 @@ export class SignatureFormation {
             const node = new NodeId(after - 1);
             const kind = syntax.kind(node);
             if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead" || kind === "Magnitude") continue;
-            const binder = this.kinds.staticBinder(node);
+            const binder = bindings.extentArgument(node) ? "Extent" : this.kinds.staticBinder(node);
             if (binder !== null) {
                 if (this.annotations.get(node) !== null) continue;
                 if (bindings.wildcardOwner(node) !== null) {
                     this.annotations.assign(node, types.wildcard());
                     continue;
                 }
-                const formal = this.annotations.get(binder);
-                if (formal === null) throw new Error("Missing static binder");
-                const domain = types.staticDomain(formal);
+                const domain = this.annotations.inputDomain(types, binder);
                 if (domain === null) throw new Error("Missing static domain");
                 const target = kind === "TypeName" ? bindings.typeBinding(node) : null;
                 const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target?.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && types.staticDomain(term)?.index() === domain.index()) this.annotations.assign(node, term);
-                else if (!reports.report(Finding.staticArgument(syntax.span(node), syntax.span(binder)))) return false;
+                else if (!reports.report(Finding.staticArgument(syntax.span(node), binder === "Extent" ? null : syntax.span(binder)))) return false;
                 continue;
             }
             if (syntax.staticLiteral(node)) {

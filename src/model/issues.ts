@@ -89,7 +89,7 @@ export class Finding {
         return new Finding("BIND03", span, definition, null, null, null, null);
     }
 
-    static arity(span: Span, definition: Span, expected: uint32, actual: uint32): Finding {
+    static arity(span: Span, definition: Span | null, expected: uint32, actual: uint32): Finding {
         return new Finding("SIG03", span, definition, expected, actual, null, null);
     }
 

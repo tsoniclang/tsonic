@@ -161,6 +161,7 @@ export class Headers {
         return this.domains.at(left.index()) === this.domains.at(right.index());
     }
 
+    inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
 }
 

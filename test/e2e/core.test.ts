@@ -40,7 +40,7 @@ test("every scalar type and conversion share their canonical role through aliase
         assert.equal(program.modules().count(), 1);
         assert.equal(program.entries().count(), 2);
         const edge = program.link(children(children(unit.root()).at(0)).at(0)).value();
-        assert.equal(edge.fromCore(), true);
+        assert.equal(edge.standardModule(), "Core");
         assert.throws(() => edge.source());
         assert.equal(edge.typeCore()?.same(role), true);
         assert.equal(edge.valueCore()?.same(role), true);
@@ -121,8 +121,8 @@ test("prelude off, escaped re-export and explicit local alias reach one intrinsi
     const core = program.link(other.node(other.node(other.root()).value().children().at(0)).value().children().at(0)).value();
     const declaration = core.typeCore();
     assert.ok(declaration);
-    assert.equal(link.fromCore(), false);
-    assert.equal(core.fromCore(), true);
+    assert.equal(link.standardModule(), null);
+    assert.equal(core.standardModule(), "Core");
     assert.equal(input.core()?.same(declaration), true);
     assert.equal(expression.core()?.same(declaration), true);
     assert.equal(link.valueCore()?.same(declaration), true);

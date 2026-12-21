@@ -3,7 +3,7 @@ import type { NumericBits } from "../types/numbers.js";
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext } from "../check/contexts.js";
 import { selectedSignature, type BranchOutcome, type UseKind } from "../check/operations.js";
-import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability } from "../model/core.js";
+import { definingModule, type ConversionRule, type CoreDeclaration, type NumericKind, type StandardModule, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { isUint32, type uint32 } from "../platform/core.js";
@@ -38,6 +38,7 @@ export class CheckedCore {
     constructor(definition: CoreDeclaration) { this.#definition = definition; }
 
     name(): string { return this.#definition.name; }
+    module(): StandardModule { return definingModule(this.#definition); }
     kind(): CoreDeclaration["kind"] { return this.#definition.kind; }
     domain(): NumericKind {
         if (this.#definition.kind !== "Scalar") throw new Error("Not a scalar");
@@ -54,10 +55,13 @@ export class CheckedLink {
         this.#binding = binding;
     }
 
-    fromCore(): boolean { return this.#binding.module === "Core"; }
+    standardModule(): StandardModule | null {
+        const module = this.#binding.module;
+        return module === "Core" || module === "Collections" ? module : null;
+    }
 
     source(): ModuleRef {
-        if (this.#binding.module === "Core") throw new Error("Not a source module");
+        if (this.#binding.module === "Core" || this.#binding.module === "Collections") throw new Error("Not a source module");
         return this.#data.refs.issue("module", this.#binding.module);
     }
 

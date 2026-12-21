@@ -104,7 +104,7 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     reports: mut<Reports>): NamedCallee | null {
     const binding = bindings.callTarget(owner, call);
     if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
-        || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
+        || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "Collection" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
 }

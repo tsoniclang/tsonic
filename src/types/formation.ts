@@ -1,5 +1,5 @@
 import type { ConstantNumber } from "./value.js";
-import type { AtomKind, NonVoidKind, NumericKind, TransferCapability } from "../model/core.js";
+import type { AtomKind, CollectionKind, NonVoidKind, NumericKind, TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -19,6 +19,8 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "String":
         case "Never":
         case "Absence":
+        case "FixedArray":
+        case "Fin":
         case "Nominal":
         case "Application":
         case "Wildcard":
@@ -132,6 +134,16 @@ class Union {
     constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
 }
 
+class CollectionType {
+    readonly kind: CollectionKind;
+    readonly actuals: TypeRange;
+
+    constructor(kind: CollectionKind, actuals: TypeRange) {
+        this.kind = kind;
+        this.actuals = actuals;
+    }
+}
+
 class Nominal {
     readonly kind: "Nominal" = "Nominal";
     readonly declaration: DeclarationId;
@@ -192,7 +204,7 @@ class StaticValue {
     }
 }
 
-type TypeRow = StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
+type TypeRow = CollectionType | StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
@@ -211,7 +223,8 @@ export class Types {
     private callInputs = new PairIndex();
     private modes = new Uint32Vector(0xffff_ffff);
     private classes = new PairIndex();
-    private fixedConstructors = new TypeList();
+    private collections = new PairIndex();
+    private storageInstances = new TypeList();
     private copyRights = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
@@ -321,6 +334,8 @@ export class Types {
         switch (row.kind) {
             case "Wildcard": return true;
             case "Application":
+            case "FixedArray":
+            case "Fin":
             case "Nominal": return row.actuals.patterned;
             case "Callable": return row.patterned;
             case "Union": return row.alternatives.patterned;
@@ -334,6 +349,8 @@ export class Types {
             case "Variable":
             case "Application":
             case "Self": return true;
+            case "FixedArray":
+            case "Fin":
             case "Nominal": return row.actuals.open;
             case "Callable": return row.open;
             case "Union": return row.alternatives.open;
@@ -451,6 +468,41 @@ export class Types {
         return new TypeId(index);
     }
 
+    collection(this: mut<Types>, kind: CollectionKind, actuals: TypeList): TypeId {
+        const width = kind === "FixedArray" ? 2 : 1;
+        if (actuals.count() !== width) throw new Error("Wrong collection arity");
+        const extent = actuals.at(width - 1);
+        if (this.kind(extent) !== "Wildcard" && this.staticDomain(extent)?.index() !== this.primitive("UInt32").index()) {
+            throw new Error("Wrong collection extent");
+        }
+        const domain = this.internSequence(actuals);
+        const index = this.count();
+        const prior = this.collections.insert(width, domain, index);
+        if (prior !== null) return new TypeId(prior);
+        this.rows.append(new CollectionType(kind, this.retain(domain, actuals)));
+        return new TypeId(index);
+    }
+
+    extent(type: TypeId): TypeId {
+        const kind = this.kind(type);
+        if (kind !== "FixedArray" && kind !== "Fin") throw new Error("Not a collection");
+        return this.argument(type, kind === "FixedArray" ? 1 : 0);
+    }
+
+    size(term: TypeId): uint32 | null {
+        if (this.kind(term) !== "StaticValue") return null;
+        const value = this.staticValue(term);
+        if (value === true || value === false || value.domain !== "UInt32") throw new Error("Not an extent");
+        return value.bits.low;
+    }
+
+    projectsStorage(type: TypeId): boolean {
+        const row = this.rows.at(type.index());
+        if (row.kind === "TypeConstructor") return true;
+        return row.kind === "StaticValue" && row.value !== true && row.value !== false
+            && row.value.domain === "UInt32" && row.value.bits.low === 0;
+    }
+
     nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList): TypeId {
         const domain = this.internSequence(actuals);
         const index = this.count();
@@ -459,11 +511,11 @@ export class Types {
         const type = new TypeId(index);
         const range = this.retain(domain, actuals);
         let fixed = false;
-        if (!range.patterned && this.constructors.count() !== 0) {
+        if (!range.patterned && (this.constructors.count() !== 0 || this.staticDomains.count() !== 0)) {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-                if (this.kind(actuals.at(slot)) === "TypeConstructor") {
+                if (this.projectsStorage(actuals.at(slot))) {
                     fixed = true;
-                    this.fixedConstructors.append(type);
+                    this.storageInstances.append(type);
                     break;
                 }
             }
@@ -472,11 +524,11 @@ export class Types {
         return type;
     }
 
-    fixesConstructor(type: TypeId): boolean { return this.instance(type).fixed; }
+    specializedStorage(type: TypeId): boolean { return this.instance(type).fixed; }
 
-    takeFixedConstructors(this: mut<Types>): TypeList {
-        const pending = this.fixedConstructors;
-        this.fixedConstructors = new TypeList();
+    takeStorageInstances(this: mut<Types>): TypeList {
+        const pending = this.storageInstances;
+        this.storageInstances = new TypeList();
         return pending;
     }
 
@@ -509,7 +561,7 @@ export class Types {
 
     private actuals(id: TypeId): TypeRange {
         const row = this.rows.at(id.index());
-        if (row.kind !== "Nominal" && row.kind !== "Application") throw new Error("Expected an application");
+        if (row.kind !== "Nominal" && row.kind !== "Application" && row.kind !== "FixedArray" && row.kind !== "Fin") throw new Error("Expected an application");
         return row.actuals;
     }
 

@@ -34,13 +34,12 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
         } else {
             const binder = bindings.staticInput(site);
             if (binder === null) throw new Error("Missing static input");
-            const formal = headers.typeAt(binder);
-            const domain = formal === null ? null : headers.types().staticDomain(formal);
+            const domain = headers.inputDomain(binder);
             if (domain === null) return false;
             const term = moduleInput(syntax, headers, builder, target.owner, site, domain, reports);
             if (term === "Unavailable") return false;
             if (term === null) {
-                reports.report(Finding.staticArgument(syntax.span(site), syntax.span(binder)));
+                reports.report(Finding.staticArgument(syntax.span(site), binder === "Extent" ? null : syntax.span(binder)));
                 return false;
             }
             headers.formation().annotations.assign(site, term);
@@ -80,8 +79,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const input = range.inputs.at(slot);
         const binder = bindings.staticInput(input);
         if (binder === null) throw new Error("Missing declared input");
-        const formal = headers.typeAt(binder);
-        const domain = formal === null ? null : types.staticDomain(formal);
+        const domain = headers.inputDomain(binder);
         if (domain === null) return false;
         const source = builder.inputSource(input);
         if (source?.kind === "Local" && syntax.kind(source.declaration) === "Const"
@@ -92,7 +90,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
         if (term === "Unavailable") return false;
         if (term === null) {
-            reports.report(Finding.staticArgument(syntax.span(input), syntax.span(binder)));
+            reports.report(Finding.staticArgument(syntax.span(input), binder === "Extent" ? null : syntax.span(binder)));
             return false;
         }
         formation.annotations.assign(input, term);

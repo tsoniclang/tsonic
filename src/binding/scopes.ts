@@ -216,9 +216,12 @@ export class Bindings {
         return input?.owner.index() === owner.index() ? input.binder : null;
     }
 
-    hasInputCandidates(): boolean { return this.rows.inputBinders.count() !== 0; }
+    hasInputCandidates(): boolean { return this.rows.inputs.count() !== 0 && this.rows.inputBinders.count() !== 0; }
 
-    staticInput(site: NodeId): NodeId | null {
+    extentArgument(site: NodeId): boolean { return this.rows.inputBinders.lookup(site.index(), 1) !== null; }
+
+    staticInput(site: NodeId): NodeId | "Extent" | null {
+        if (this.extentArgument(site)) return this.rows.inputs.lookup(site.index(), 0) === null ? null : "Extent";
         const target = this.rows.inputBinders.lookup(site.index(), 0);
         if (target === null) return null;
         const binder = new NodeId(target);
@@ -300,7 +303,7 @@ export class Bindings {
         if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
         const text = syntax.spelling(node);
         if (text === "undefined") return "Absence";
-        const core = this.core().prelude ? this.core().lookup(text) : null;
+        const core = this.core().prelude ? this.core().lookup("Core", text) : null;
         return valueRole(core);
     }
 
@@ -399,13 +402,14 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
 }
 
 function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
-    owner: DeclarationId, list: NodeId, parameters: NodeId | null): void {
-    const offset = parameters === null ? 0 : 1;
-    if (parameters !== null && syntax.childCount(list) !== syntax.childCount(parameters) + offset) return;
+    owner: DeclarationId, list: NodeId, parameters: NodeId | "Extent" | null): void {
+    const offset = parameters === "Extent" ? syntax.childCount(list) - 1 : parameters === null ? 0 : 1;
+    if (parameters !== null && parameters !== "Extent" && syntax.childCount(list) !== syntax.childCount(parameters) + offset) return;
     for (let index: uint32 = offset; index < syntax.childCount(list); index += 1) {
         const site = syntax.child(list, index);
+        if (parameters === "Extent") rows.inputBinders.insert(site.index(), 1, 0);
         if (syntax.kind(site) !== "TypeName" || bindings.wildcardOwner(site) !== null) continue;
-        const binder = parameters === null ? null : syntax.child(parameters, index - offset);
+        const binder = parameters === null || parameters === "Extent" ? null : syntax.child(parameters, index - offset);
         if (binder !== null && syntax.childCount(binder) !== 2) continue;
         const name = syntax.nameId(site);
         const local = locals.resolve(name.index());
@@ -518,7 +522,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             const declaration = next - 1;
             let target = bindings.variable(declaration, name) ?? symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
-                const core = typeRole(closure.core.lookup(syntax.spelling(node)));
+                const core = typeRole(closure.core.lookup("Core", syntax.spelling(node)));
                 if (core !== null) target = core.position + 1;
             }
             rows.resolutions.append(target);
@@ -532,6 +536,9 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 if (syntax.kind(application) === "TypeApplication" && role?.kind === "Source" && role.position === null) {
                     const parameters = syntax.typeParameters(role.site);
                     if (parameters !== null) bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, parameters);
+                } else if (syntax.kind(application) === "TypeApplication" && role?.kind === "Collection"
+                    && syntax.childCount(application) === role.arity() + 1) {
+                    bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, "Extent");
                 }
             }
         } else if (kind === "ValueName" || kind === "ConstructorName") {
@@ -542,6 +549,11 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 if (binding !== "Absence" && binding?.kind === "Constructor") {
                     const parameters = syntax.typeParameters(bindings.definition(binding.owner));
                     if (parameters !== null) bindInputs(syntax, bindings, rows, locals, owner, new NodeId(position - 1), parameters);
+                } else if (binding !== "Absence" && binding?.kind === "Collection") {
+                    const application = new NodeId(position - 1);
+                    if (syntax.childCount(application) === binding.arity() + 1) {
+                        bindInputs(syntax, bindings, rows, locals, owner, application, "Extent");
+                    }
                 }
             }
         } else {

@@ -78,12 +78,13 @@ class Solutions {
 
     match(this: mut<Solutions>, types: Types, formal: TypeId, actual: TypeId, site: Span,
         reports: mut<Reports>): boolean {
+        if (types.kind(actual) === "Never") return true;
         this.pending.append(new Equation(formal, actual));
         while (this.pending.count() > 0) {
             const pair = this.pending.pop();
             const input = pair.formal;
             const value = pair.actual;
-            if (!types.open(input) || types.kind(value) === "Never") continue;
+            if (!types.open(input)) continue;
             const kind = types.kind(input);
             if (kind === "Variable") {
                 const variable = types.variable(input);
@@ -95,10 +96,10 @@ class Solutions {
                 continue;
             }
             if (types.kind(value) !== kind || this.seen.insert(input.index(), value.index(), 0) !== null) continue;
-            if (kind === "Nominal" || kind === "Application") {
+            if (kind === "Nominal" || kind === "Application" || kind === "FixedArray" || kind === "Fin") {
                 const equal = kind === "Nominal"
                     ? types.nominalOwner(input).index() === types.nominalOwner(value).index()
-                    : types.applicationHead(input).index() === types.applicationHead(value).index();
+                    : kind !== "Application" || types.applicationHead(input).index() === types.applicationHead(value).index();
                 if (!equal) continue;
                 const count = types.argumentCount(input);
                 if (!reports.admitWork("candidate", count, site)) return false;

@@ -22,9 +22,8 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                     : source.kind === "Local" ? source.declaration : null;
                 const domain = headers.types().staticDomain(term);
                 const binder = bindings.staticInput(site);
-                const formal = binder === null ? null : headers.typeAt(binder);
-                if (origin === null || domain === null || formal === null
-                    || headers.types().staticDomain(formal)?.index() !== domain.index()
+                if (origin === null || domain === null || binder === null
+                    || headers.inputDomain(binder)?.index() !== domain.index()
                     || bodies.actionAt(origin)?.type.index() !== domain.index()) throw new Error("Wrong static annotation input");
             }
             continue;

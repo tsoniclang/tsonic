@@ -100,7 +100,7 @@ Never use the display path as identity, even when every file has the same path.
   merged across modules. Discard pending edges at settlement.
 - `program.link(node)` is applicable only to `Link` and `TypeLink`. Its
   `source()` denotes the immediate supplying source module (the same module
-  for a local export) unless `fromCore()`; `typeDeclaration()` and `valueAt(i)` refer to the original
+  for a local export) unless `standardModule()` identifies a standard module; `typeDeclaration()` and `valueAt(i)` refer to the original
   definitions, with `valueCount()` bounding the family. No synthetic
   forwarding declaration or execution context. Reject other roles with
   REF04 and foreign programs with REF02.
@@ -126,12 +126,12 @@ The application selects a standard compiler catalog and a Boolean
 `prelude` choice, enabled by default. Project admission constructs its
 closed set of declarations, not a public list of assignable roles.
 Source and package data cannot supply, replace or remove a compiler row.
-Reject attempts to remap the reserved core module at the input boundary
+Reject attempts to remap a reserved standard module at the input boundary
 (IN08). No global checker state. Resolve an explicit import from
-`"tsonic/core"` through that catalog, with the usual occurrence, work and
+`"tsonic/core"` or `"tsonic/collections"` through that catalog, with the usual occurrence, work and
 alias handling but no fabricated source file, dependency component, body
 or startup entry. Unknown members are LINK03. Only an unbound name in an
-enabled namespace can consult the same declarations implicitly. A failed
+enabled namespace can consult the core declarations implicitly. Collections are explicit imports only. A failed
 explicit binding or a type-only edge is not permission to try again.
 
 Scalar names have one canonical definition with a type and a conversion

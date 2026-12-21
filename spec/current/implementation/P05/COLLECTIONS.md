@@ -1,0 +1,87 @@
+# P05 — fixed storage and bounded indices
+
+[Shapes](../../GENERICS.md#static-values-and-shapes) and
+[trusted boundaries](../../BOUNDARIES.md) define the operations. This is a
+source contract, not memory layout, an expansion into fields, or a target
+library search.
+
+## Declaration authority
+
+Use explicit imports from the selected standard module
+`"tsonic/collections"`. It supplies exactly these two typed families, with
+both type and value roles. Neither is in the prelude. Use the same closed
+catalog, named links, original references and project qualification as
+`"tsonic/core"`, but disjoint exports. A route cannot replace either.
+A type-only edge supplies no constructor or static member. Renaming and
+re-export preserve the original identity. No synthetic source module,
+dummy constructor body, or compiler rule for an arbitrary same-named class.
+
+| Family | Type inputs | Construction | Storage |
+| --- | --- | --- | --- |
+| FixedArray | value type T, static uint32 N | `new FixedArray<T,N>(...)` | N inline owned T, in source order |
+| Fin | static uint32 N | `Fin.from<N>(i)` only | a uint32 strictly below N |
+
+Resolve a static input where the selected declaration places it. Use
+the same exact integer, lexical static parameter, evaluated immutable
+binding, and pending-header machinery as a declared uint32 static
+parameter. No fictitious source binder. A wrong arity is SIG03. A
+non-uint32 static term, including a literal outside that domain, is KIND03. Ordinary value arguments must be well formed
+even when storage is empty. Do not treat these mixed-kind families
+as unrestricted higher-kinded constructors.
+
+## Identity and structure
+
+Intern each applied family by its exact ordered arguments. Expose those
+arguments in the ordinary checked type reader, including the original
+symbolic static variable in an open definition. Substitution visits the
+same ordered children; inference matches only equal heads. Matching
+`FixedArray<_,4>` does not erase the extent. A distinct head, a changed
+extent and a changed nested element are distinct tests. An alternative
+with a wildcard remains a pattern, never a value.
+
+A Fin is implicitly copyable. Transferring an array transfers the
+elements; no aggregate implicit copy. A zero extent stores no T. In
+storage-cycle checking, descend to T once for any positive or unconstrained
+extent; never allocate proportional to N. Retain the difference between
+zero and nonzero through generic storage projection. A size-dependent
+obligation cannot be discarded when the declaring type is open.
+
+## Value use
+
+An empty argument vector is legal at zero length, or with a numeric,
+boolean or absence-admitting element. Record zero fill separately from
+explicit elements. Otherwise accept exactly N owning arguments, each
+checked in T's context in source order. No user variadic callable and no
+signature expanded to N parameters. Never create a Fin by defaulting,
+casting a uint32, or calling a public constructor. Its sole factory takes
+one uint32 and returns a bounded value or absence. It is not a bounds
+fault when the factory fails, including for every input to Fin<0>.
+
+An index selects base then subscript once. A uint32 index uses the
+[constant boundary](../../GENERICS.md#constant-expressions) shared
+with shifts. A proven invalid constant is a source error, even in
+an untaken arm. Revisit a pending constant comparison with the selected
+static arguments in every closed context. Dynamic uint32 indices require
+a failing bounds check before any projection. A matching Fin authorizes
+access without an additional check, not non-aliasing. Publish the actual
+checked mode, input nodes, element type, and fixed extent, not a guessed
+runtime representation.
+
+Direct places use the owner's permission. Separate two constant indices
+only on exact unequal values. A dynamic subscript may alias any element;
+the same holds for two Fin values. No per-element analysis at declaration.
+Whole-array use overlaps every element. Assignments must not duplicate
+the base, subscript or right operand. Neither a successful bounds test nor
+a local spelling grants write authority.
+
+## Checks
+
+Exercise [C03–C08 and D04](../../TESTING.md) with aliases, module and
+local inputs, shadowing, zero/one/maximum extents, invalid storage cycles,
+open and closed generic contexts, real publication and refusal at the
+earlier work limits. Test index 4 into length 4 as an ordinary constant,
+a dynamic integer and a failed factory. Pair a read-only selection with
+a mutable one. Use 2 and 65000 of length 65536, the same cell twice,
+dynamic pairs, whole/part and mismatched Fin. Runtime events, failures,
+cleanup and cost need actual emitted execution at P11; no source-only
+test closes that target gate.

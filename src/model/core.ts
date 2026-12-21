@@ -2,7 +2,28 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 
-export const coreModule = "tsonic/core";
+export type StandardModule = "Core" | "Collections";
+
+export function standardModule(specifier: string): StandardModule | null {
+    if (specifier === "tsonic/core") return "Core";
+    if (specifier === "tsonic/collections") return "Collections";
+    return null;
+}
+
+export type CollectionKind = "FixedArray" | "Fin";
+
+export class Collection {
+    readonly kind: "Collection" = "Collection";
+    readonly name: CollectionKind;
+    readonly position: uint32;
+
+    constructor(position: uint32, name: CollectionKind) {
+        this.name = name;
+        this.position = position;
+    }
+
+    arity(): uint32 { return this.name === "FixedArray" ? 2 : 1; }
+}
 
 export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64"
     | "Float32" | "Float64";
@@ -10,7 +31,7 @@ export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt
 export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
 
 export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
-export type NonVoidKind = AtomKind | "Callable" | "Union" | "Variable" | "Nominal"
+export type NonVoidKind = AtomKind | CollectionKind | "Callable" | "Union" | "Variable" | "Nominal"
     | "StaticValue" | "Self" | "TypeConstructor" | "Application" | "Wildcard";
 
 export function floating(kind: NumericKind): boolean {
@@ -125,13 +146,17 @@ export class CopyOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = ComptimeOperation | ConstructorBound | Scalar | MutableAccess | Capability;
+export type CoreType = Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | ReferenceDecorator;
+
+export function definingModule(binding: CoreDeclaration): StandardModule {
+    return binding.kind === "Collection" ? "Collections" : "Core";
+}
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
-    return binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
+    return binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
@@ -167,6 +192,8 @@ export class CoreCatalog {
         this.declare(new OperatorTable(this.declarations.count()));
         this.declare(new ComptimeOperation(this.declarations.count()));
         this.declare(new MoveOperation(this.declarations.count()));
+        this.declare(new Collection(this.declarations.count(), "FixedArray"));
+        this.declare(new Collection(this.declarations.count(), "Fin"));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
@@ -182,8 +209,10 @@ export class CoreCatalog {
     count(): uint32 { return this.declarations.count(); }
     at(position: uint32): CoreDeclaration { return this.declarations.at(position); }
 
-    lookup(name: string): CoreDeclaration | null {
+    lookup(module: StandardModule, name: string): CoreDeclaration | null {
         const slot = this.names.lookup(name);
-        return slot === null ? null : this.at(slot);
+        if (slot === null) return null;
+        const definition = this.at(slot);
+        return definingModule(definition) === module ? definition : null;
     }
 }

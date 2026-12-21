@@ -57,7 +57,7 @@ export function components(closure: Closure): Components {
             if (visit.edge < closure.syntax.file(visit.file).parsed.pathCount()) {
                 const target = closure.target(visit.file, visit.edge);
                 visit.edge += 1;
-                if (target === null || target === "Core" || finished.at(target) !== 0) continue;
+                if (target === null || target === "Core" || target === "Collections" || finished.at(target) !== 0) continue;
                 const order = discovered.at(target);
                 if (order === 0) {
                     serial += 1;

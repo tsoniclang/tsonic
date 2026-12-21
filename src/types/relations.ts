@@ -48,7 +48,7 @@ function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): bool
         const offered = variable === null ? types.nominalCapability(type) : types.transferBound(variable.declaration, variable.position);
         return grantsTransfer(offered, requirement);
     }
-    return numeric(kind) !== null || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
+    return numeric(kind) !== null || kind === "Fin" || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
