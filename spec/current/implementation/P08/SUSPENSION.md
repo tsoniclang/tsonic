@@ -95,6 +95,11 @@ reject claims via implements. The same bound check is used for inferred
 and explicit calls and constrained type applications. Interface witnesses
 may not add a stronger requirement.
 
+Inspect thread bounds at the declared binder and position. Record
+their cleanup demands with the application or the individual candidate.
+Only the winning candidate publishes its demands. Check value transfer
+separately, without allocating a thread demand list for copy alone.
+
 For a structural query, process a work list of (owner, type, requirement).
 A nominal declaration and requirement pair has one set of necessary formal
 slots. Encountering a stored variable adds its slot and requirement and

@@ -1,3 +1,4 @@
+import type { TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -196,15 +197,16 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
     return null;
 }
 
-export function permitsTransfer(syntax: Syntax, types: Types, annotations: Annotations, formal: TypeId, actual: TypeId,
-    uses: mut<List<ThreadUse>> | null, reports: mut<Reports>, site: Span): boolean {
-    const variable = types.variable(formal);
-    const transfer = types.transferBound(variable.declaration, variable.position);
-    if (uses === null && types.threadConstrained(variable.declaration, variable.position)) throw new Error("Missing thread demands");
-    if (uses !== null && types.threadBound(variable.declaration, variable.position, "Sendable")
+export function permitsThread(syntax: Syntax, types: Types, annotations: Annotations, owner: DeclarationId, slot: uint32,
+    actual: TypeId, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+    if (types.threadBound(owner, slot, "Sendable")
         && !supportsThread(syntax, types, annotations, actual, "Sendable", uses, reports, site)) return false;
-    if (uses !== null && types.threadBound(variable.declaration, variable.position, "Shareable")
-        && !supportsThread(syntax, types, annotations, actual, "Shareable", uses, reports, site)) return false;
+    return !types.threadBound(owner, slot, "Shareable")
+        || supportsThread(syntax, types, annotations, actual, "Shareable", uses, reports, site);
+}
+
+export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
+    reports: mut<Reports>, site: Span): boolean {
     if (transfer === null) return true;
     if (types.kind(actual) === "Void") return false;
     return transfer === "Movable" || supportsCopy(types, actual, transfer, reports, site);
@@ -238,7 +240,9 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
             if (types.kind(actual) === "Variable") formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
-            if (types.kind(actual) === "Void" || !permitsTransfer(syntax, types, formation.annotations, types.parameter(owner, slot), actual, uses, reports, site)) {
+            if (types.kind(actual) === "Void"
+                || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
+                || !permitsTransfer(types, transfer, actual, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
                 continue;
             }

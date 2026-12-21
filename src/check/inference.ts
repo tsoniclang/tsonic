@@ -9,7 +9,7 @@ import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { findClaim, permitsTransfer } from "../signatures/contracts.js";
+import { findClaim, permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment, libraryKind, TypeList, type Types } from "../types/formation.js";
@@ -500,8 +500,12 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const formal = types.parameter(declaration, slot);
         const origin = solution.site(slot);
         const group = claims.groupIndex(formal);
-        if (types.threadConstrained(declaration, slot) && uses === null) uses = createList<ThreadUse>();
-        if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, uses, reports, origin)
+        let thread = true;
+        if (types.threadConstrained(declaration, slot)) {
+            if (uses === null) uses = createList<ThreadUse>();
+            thread = permitsThread(syntax, types, headers.formation().annotations, declaration, slot, actual, uses, reports, origin);
+        }
+        if (!thread || !permitsTransfer(types, types.transferBound(declaration, slot), actual, reports, origin)
             || (group !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;
             return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
