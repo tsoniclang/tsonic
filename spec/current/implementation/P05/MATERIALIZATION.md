@@ -65,6 +65,12 @@ Opening a field in a borrowed, owned or explicitly moved view reaches the
 same checked referent. The input contract is permission to keep that
 location, not a recipe to choose one origin at runtime.
 
+An explicit move uses a projected location once to empty the source.
+Deliver the moved owner without that location, including when a read
+input can lend the received value during this expression. In
+`read(move(packet.body))`, forwarding the emptied field would lose the
+actual value. The owner's internal locations travel with it unchanged.
+
 Bind a loan field only on its selected initialization. Later reads, writes
 through an exclusive field and closure projections use the bound location;
 no write replaces the location itself. Release never owns the referent.

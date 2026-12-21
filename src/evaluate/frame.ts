@@ -430,10 +430,13 @@ export class Frame {
                 return this.invocation?.output() ?? null;
             case "Discard": return null;
             case "ExplicitMove": {
-                const operand = decision(builder, syntax.ungroup(syntax.argument(this.node, 0)));
                 if (this.environment === null) throw new Error("Missing move activation");
-                if (this.cell !== null) this.cell.write(null, false);
-                else this.environment.consume(operand);
+                if (this.cell === null) {
+                    this.environment.consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))));
+                } else {
+                    this.cell.write(null, false);
+                    this.cell = null;
+                }
                 return right;
             }
             case "BindLocal":
