@@ -351,8 +351,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         if (action !== null && action.kind === "Comptime" && cursor.checkPlaces
             && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers, syntax.argument(node, 0), cursor.inactive, reports,
                 null)) action = null;
-        if (!trial && !initializer && action !== null && action.kind === "ExternalCall" && action.contract.unsafe()
-            && !checkConditions(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
+        if (!trial && !initializer && action !== null && action.kind === "ExternalCall"
+            && !checkConditions(syntax, builder, headers, locals.constants(), node, action, reports)) action = null;
         if (!initializer && (action !== null && (action.kind === "Arithmetic" || action.kind === "Compound")) && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
@@ -397,7 +397,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
             }
             const failing = !trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && action.kind !== "Throw" && failureEdge(syntax, action);
+                && action.kind !== "Throw" && failureEdge(syntax, headers, action);
             const handler = failing ? locals.handlers.intercept(null) : null;
             let failure: OperandExit | null = null;
             if (failing) {
@@ -413,7 +413,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && headers.protectsReceivers() && !builder.replacements.observe(syntax, bindings, headers, owner, locals.writes, node, action, reports)) return null;
             if (!trial && (!visit.runtime || visit.blocked || visit.inactiveRoot !== null || !locals.writes.live())) {
-                builder.failures.exclude(syntax, node, action);
+                builder.failures.exclude(syntax, headers, node, action);
             }
             if (!trial && action.kind === "Comptime") {
                 if (requests !== null) requests.append(node);

@@ -392,7 +392,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             }
             const target = new NamedFunction("ExternalTarget", signature, declaration, winner.position, winner.actuals);
             commitCallee(syntax, call, builder, target);
-            return new ExternalCall(headers.types().resultType(signature), target, contract, acknowledgement);
+            return new ExternalCall(headers.types().resultType(signature), target, acknowledgement);
         }
         if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
         if (named.kind === "Methods") {

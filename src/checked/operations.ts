@@ -629,8 +629,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.kind === "ExternalCall") {
                 const target = bodies.actionAt(syntax.ungroup(callee));
                 if (target !== operation.target || target.kind !== "ExternalTarget"
-                    || headers.external.contract(syntax, target.declaration) !== operation.contract
-                    || (operation.acknowledgement !== null) !== operation.contract.unsafe()) throw new Error("Crossed external call");
+                    || (operation.acknowledgement !== null) !== headers.external.selected(syntax, target.declaration).unsafe()) throw new Error("Crossed external call");
             }
             if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall") {
                 const list = syntax.typeArguments(site);

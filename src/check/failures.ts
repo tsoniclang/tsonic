@@ -17,12 +17,12 @@ import type { Action } from "./operations.js";
 
 type Effect = "Invocation" | "Failure" | "Scalar" | null;
 
-function effect(syntax: Syntax, action: Action): Effect {
+function effect(syntax: Syntax, headers: Headers, action: Action): Effect {
     if (action.kind === "Throw") return "Failure";
     if (action.kind === "Construct") return action.initializer === null ? null : "Invocation";
     if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return "Invocation";
     if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? "Failure" : null;
-    if (action.kind === "ExternalCall") return action.contract.failure() === "Never" ? null : "Failure";
+    if (action.kind === "ExternalCall") return headers.external.selected(syntax, action.target.declaration).failure() === "Never" ? null : "Failure";
     if (action.kind === "Await") return "Failure";
     if (action.kind === "SourceCall") {
         return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
@@ -150,7 +150,7 @@ class FailureGraph {
 
     private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
         action: Action, reports: mut<Reports>): Summary | "Failure" | null {
-        const target = effect(syntax, action);
+        const target = effect(syntax, headers, action);
         if (target === null || target === "Failure") return target;
         if (target === "Invocation") {
             const source = invokedDefinition(syntax, builder, node, action, reports);
@@ -259,7 +259,7 @@ class FailureGraph {
     }
 }
 
-export function failureEdge(syntax: Syntax, action: Action): boolean { return effect(syntax, action) !== null; }
+export function failureEdge(syntax: Syntax, headers: Headers, action: Action): boolean { return effect(syntax, headers, action) !== null; }
 
 export class FailureChecks {
     private excluded: NodeList;
@@ -298,8 +298,8 @@ export class FailureChecks {
         return true;
     }
 
-    exclude(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, action: Action): void {
-        if (effect(syntax, action) !== null || action.kind === "SourceCall" || action.kind === "ExternalCall") this.excluded.append(node);
+    exclude(this: mut<FailureChecks>, syntax: Syntax, headers: Headers, node: NodeId, action: Action): void {
+        if (action.kind === "SourceCall" || action.kind === "ExternalCall" || effect(syntax, headers, action) !== null) this.excluded.append(node);
     }
 
     close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {

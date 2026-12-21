@@ -61,12 +61,13 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
     if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
+    const contract = action.kind === "ExternalCall" ? headers.external.selected(syntax, action.target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
         const place = writes.locate(syntax, owner, argument);
         if (place === null) continue;
-        const mode = mutation(types, signature, slot, place, action.kind === "ExternalCall" ? action.contract : null, failure);
+        const mode = mutation(types, signature, slot, place, contract, failure);
         if (mode !== "Read" && !writes.invalidate(place, mode === "Whole", syntax.span(node), reports, null)) return false;
     }
     return true;

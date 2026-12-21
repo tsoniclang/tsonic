@@ -59,8 +59,11 @@ nested unsafe calls and missing providers at their respective owners.
 
 Use the same overload family for source and external functions. An
 ExternalTarget selects one declaration and its actuals. ExternalCall
-carries that target, its contract and the exact acknowledging call site,
-if any. UnsafeTarget identifies the imported core value; Unsafe and
+carries that target and the exact acknowledging call site, if any.
+The target declaration identifies the admitted contract through its
+defining file and bound slot. Read that contract for both exits, condition
+checking, specialization and closure. A selected external declaration
+without its contract is an internal error. UnsafeTarget identifies the imported core value; Unsafe and
 Acknowledgement retain the user-written call and arrow around the selected
 external operation. Grouping does not change their roles. No body demand
 is enqueued for an external template; prepare the selected signature and

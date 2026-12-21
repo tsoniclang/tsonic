@@ -4,7 +4,8 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, type Types } from "../types/formation.js";
+import type { Headers } from "../signatures/headers.js";
+import { numeric } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { ExternalCall } from "./operations.js";
@@ -17,9 +18,11 @@ export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     return syntax.kind(syntax.ungroup(body)) === "Call" ? body : null;
 }
 
-export function checkConditions(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>,
+export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: Headers, facts: mut<ScalarFacts>,
     site: NodeId, action: ExternalCall, reports: mut<Reports>): boolean {
-    const contract = action.contract;
+    const contract = headers.external.selected(syntax, action.target.declaration);
+    if (!contract.unsafe()) return true;
+    const types = headers.types();
     const count = contract.parameterCount();
     if (!reports.admitWork("candidate", count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {

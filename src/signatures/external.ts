@@ -1,7 +1,7 @@
 import type { ExternalContract } from "../model/external.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -43,11 +43,17 @@ export class ExternalBindings {
         return true;
     }
 
-    contract(syntax: Syntax, id: DeclarationId): ExternalContract | null {
+    contract(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalContract> | null {
         return this.at(syntax, syntax.definition(id.index()));
     }
 
-    at(syntax: Syntax, node: NodeId): ExternalContract | null {
+    selected(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalContract> {
+        const contract = this.contract(syntax, id);
+        if (contract === null) throw new Error("Missing selected external contract");
+        return contract;
+    }
+
+    at(syntax: Syntax, node: owned<NodeId>): borrow<ExternalContract> | null {
         const slot = this.slots === null ? null : this.slots.lookup(node.index(), 0);
         if (slot === null) return null;
         return syntax.fileOf(node).parsed.unit().external(slot);

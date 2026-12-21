@@ -205,7 +205,7 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         const site = expansion.counts.at(expansion.countIndex);
         const action = builder.action(site);
         if (action === null) throw new Error("Missing bound operation");
-        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers.types(), facts, site, action, reports)
+        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers, facts, site, action, reports)
             : action.kind === "Compound" || action.kind === "Arithmetic"
             ? checkCount(syntax, builder, headers.types(), facts, site, action, reports)
             : checkIndex(syntax, builder, headers.types(), facts, site, builder.instances.edit(expansion.specialization), reports);

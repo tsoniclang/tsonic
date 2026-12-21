@@ -1,6 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
 import type { Suspension } from "./continuations.js";
-import type { ExternalContract } from "../model/external.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -720,15 +719,14 @@ export class ExternalCall {
     readonly kind: "ExternalCall";
     readonly type: TypeId;
     readonly target: NamedFunction;
-    readonly contract: ExternalContract;
     readonly acknowledgement: NodeId | null;
 
-    constructor(type: TypeId, target: NamedFunction, contract: ExternalContract, acknowledgement: NodeId | null) {
+    constructor(type: TypeId, target: NamedFunction, acknowledgement: NodeId | null) {
         this.resultCopy = false;
         this.kind = "ExternalCall";
         this.type = type;
         this.target = target;
-        this.contract = contract;
+        if (target.kind !== "ExternalTarget") throw new Error("Missing external target");
         this.acknowledgement = acknowledgement;
     }
 }

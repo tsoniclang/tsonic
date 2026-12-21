@@ -289,7 +289,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports)) return false;
         if (action.kind === "ExternalCall") {
-            if (action.contract.unsafe()) expansion.counts.append(node);
+            if (headers.external.selected(syntax, action.target.declaration).unsafe()) expansion.counts.append(node);
         } else if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
             if (types.open(types.extent(action.type)) && !checkArrayShape(types, types.extent(instance.type(types, action.type)),
                 action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
