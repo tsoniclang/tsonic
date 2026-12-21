@@ -49,7 +49,7 @@ class Invocation {
         this.root = root;
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
-        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, creator);
+        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, site, creator);
         if (site === null) this.locals = new LocalFlow(flow);
         else {
             const closure = builder.action(site);

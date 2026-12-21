@@ -165,6 +165,13 @@ Unrelated and shorter backing must fail at the write, before a later
 throw or return. Apply this rule through aliases and projections. Keep
 initial installation of a constructor's loan field under its declared map.
 
+For a repeatable arrow the captured slots survive each invocation,
+including slots owned by a moving arrow. Treat these as inputs whenever
+their contents can carry loans. Replacing a captured view with one
+backed by an invocation local fails even if the body never reads it
+again. Forwarding its own backing or storing an independent value is
+valid. Locals declared inside this invocation still use its flow journal.
+
 For a constructor, check each installation into owned receiver storage
 against the declared result path, including a second assignment or an
 update below a nested field. Keep the reaching supports on the receiver

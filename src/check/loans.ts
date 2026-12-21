@@ -566,7 +566,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     continue;
                 }
                 const kind = syntax.kind(place.root);
-                if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method" && kind !== "Using") continue;
+                if (!writes.captured(place.root) && kind !== "Parameter" && kind !== "ArrowParameter"
+                    && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
             if (!forward(bindings, sources, new Support(place, node, carrying, demand.mode === "Mut"), demand.transfer, site, reports)) return null;

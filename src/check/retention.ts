@@ -203,7 +203,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
     const place = writes.locate(syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
-    if (lifetime === "Local" || lifetime === "Constructor") {
+    if (lifetime === "Constructor" || (lifetime === "Local" && !writes.captured(place.root))) {
         const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut" ? "Mut" : "Read",
             target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;

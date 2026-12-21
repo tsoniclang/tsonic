@@ -288,7 +288,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
                 for (let position: uint32 = 0; position < retained.count(); position += 1) sources.append(retained.at(position));
             } else {
                 const kind = syntax.kind(place.root);
-                if (kind === "Parameter" || kind === "ArrowParameter" || kind === "Method") {
+                if (writes.captured(place.root) || kind === "Parameter" || kind === "ArrowParameter" || kind === "Method") {
                     sources.append(new Support(place, capture.site, true, capture.writes));
                 }
             }

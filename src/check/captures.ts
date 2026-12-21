@@ -274,7 +274,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
         const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
         const origin = syntax.span(capture.root);
-        const inherited = locals.arrow !== null && capture.root.index() < locals.arrow.site.index();
+        const inherited = writes.captured(capture.root);
         if (!writes.readableLocal(capture.root, inherited || syntax.kind(capture.root) !== "UninitializedLet")) {
             reports.report(Finding.local("LOCAL01", site, origin));
             return false;

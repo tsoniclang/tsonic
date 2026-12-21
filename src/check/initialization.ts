@@ -178,8 +178,10 @@ export class Initialization {
     private end: uint32 = 0;
 
     private readonly creator: Initialization | null;
+    private readonly arrow: NodeId | null;
 
-    constructor(owner: DeclarationId | null, syntax: Syntax, creator: Initialization | null = null) {
+    constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null = null, creator: Initialization | null = null) {
+        this.arrow = arrow;
         this.creator = creator;
         this.owner = owner;
         if (owner === null) return;
@@ -188,6 +190,10 @@ export class Initialization {
             if (syntax.kind(syntax.definition(this.end)) === "Field") this.fields += 1;
             this.end += 1;
         }
+    }
+
+    captured(root: NodeId): boolean {
+        return this.arrow !== null && root.index() < this.arrow.index();
     }
 
     field(id: DeclarationId): State { return this.at(id.index(), true); }
@@ -354,7 +360,7 @@ export class Initialization {
 
     preview(syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
         if (!reports.admitWork("candidate", this.refined.count(), site)) return null;
-        const flow = new Initialization(null, syntax);
+        const flow = new Initialization(null, syntax, this.arrow);
         flow.reachable = this.reachable;
         flow.paths = this.paths;
         for (let index: uint32 = 0; index < this.refined.count(); index += 1) {

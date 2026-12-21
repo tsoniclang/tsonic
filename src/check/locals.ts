@@ -85,7 +85,7 @@ export class LocalFlow {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
         const trial = builder.preparation.trial();
-        const captured = this.arrow !== null && local.index() < this.arrow.site.index();
+        const captured = this.writes.captured(local);
         if (!trial && syntax.kind(local) === "Using" && (captured || destination !== null || !selected)) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), syntax.span(origin)));
             return null;
@@ -132,7 +132,7 @@ export class LocalFlow {
             && !this.writes.holes.available(this.writes.places().root(local, place.storage), false, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
         const state = this.writes.installLocal(local, binding?.kind === "CatchParameter" || binding?.kind === "BindLocal" || binding?.kind === "ArrowParameter"
-            || (this.arrow !== null && local.index() < this.arrow.site.index()));
+            || this.writes.captured(local));
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage, place.access);
