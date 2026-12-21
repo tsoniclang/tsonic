@@ -303,25 +303,23 @@ export function failureEdge(syntax: Syntax, headers: Headers, action: Action): b
 
 export class FailureChecks {
     private excluded: NodeList;
+    private obligations: List<Boundary>;
 
     constructor() {
-        this.exclusions = null;
         this.obligations = createList<Boundary>();
         this.excluded = new NodeList();
     }
-    private exclusions: PairIndex | null;
 
-    inactive(this: mut<FailureChecks>, site: Span, reports: mut<Reports>): PairIndex | null {
-        if (this.exclusions !== null) return this.exclusions;
+    first(): NodeId | null { return this.count() === 0 ? null : rowAt(this.obligations, 0).node; }
+
+    inactive(site: Span, reports: mut<Reports>): PairIndex | null {
         if (!reports.admitWork("flow", this.excluded.count(), site)) return null;
-        const result = new PairIndex();
+        let result = new PairIndex();
         for (let index: uint32 = 0; index < this.excluded.count(); index += 1) {
             result.insert(this.excluded.at(index).index(), 0, 0);
         }
-        this.exclusions = result;
         return result;
     }
-    private obligations: List<Boundary>;
 
     skips(): uint32 { return this.excluded.count(); }
     count(): uint32 { return rowCount(this.obligations); }
@@ -342,10 +340,7 @@ export class FailureChecks {
         if (action.kind === "SourceCall" || action.kind === "ExternalCall" || effect(syntax, headers, action) !== null) this.excluded.append(node);
     }
 
-    close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {
-        if (this.count() === 0 || reports.hasErrors()) return true;
-        const skipped = this.inactive(syntax.span(rowAt(this.obligations, 0).node), reports);
-        if (skipped === null) return false;
+    close(syntax: Syntax, builder: BodyBuilder, headers: Headers, skipped: PairIndex, reports: mut<Reports>): boolean {
         let graph = new FailureGraph(syntax.count());
         return graph.solve(syntax, builder, headers, this.obligations, skipped, reports);
     }

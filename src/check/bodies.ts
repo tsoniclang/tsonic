@@ -16,7 +16,8 @@ import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
+import type { PairIndex } from "../platform/pair-index.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts.js";
@@ -163,8 +164,17 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (!headers.finishStorage(bindings, reports)) return null;
     if (!builder.replacements.close(syntax, bindings, headers, builder, reports)) return null;
     builder.replacements.rewind(0);
-    if (!builder.failures.close(syntax, builder, headers, reports)) return null;
-    if (!builder.retention.close(syntax, reports) || !checkAffinity(syntax, bindings, headers, builder, reports)) return null;
+    let skipped: PairIndex | null = null;
+    const firstFailure = builder.failures.first();
+    if (firstFailure !== null && !reports.hasErrors()) {
+        skipped = builder.failures.inactive(syntax.span(firstFailure), reports);
+        if (skipped === null || !builder.failures.close(syntax, builder, headers, skipped, reports)) return null;
+    }
+    if (!builder.retention.close(syntax, reports)) return null;
+    if (rowCount(headers.threadUses) !== 0 && !reports.hasErrors()) {
+        if (skipped === null) skipped = builder.failures.inactive(rowAt(headers.threadUses, 0).site, reports);
+        if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
+    }
     builder.outsideDeclarations(syntax.count());
     return builder.finish(reports);
 }

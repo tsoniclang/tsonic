@@ -290,15 +290,11 @@ class Affinity {
     }
 }
 
-export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    reports: mut<Reports>): boolean {
-    const roots = headers.threadUses;
-    if (rowCount(roots) === 0 || reports.hasErrors()) return true;
-    const skipped = builder.failures.inactive(rowAt(roots, 0).site, reports);
-    if (skipped === null) return false;
-    const graph = new Affinity();
-    for (let index: uint32 = 0; index < rowCount(roots); index += 1) {
-        const root = rowAt(roots, index);
+export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+    skipped: PairIndex, reports: mut<Reports>): boolean {
+    let graph = new Affinity();
+    for (let index: uint32 = 0; index < rowCount(headers.threadUses); index += 1) {
+        const root = rowAt(headers.threadUses, index);
         graph.call(root.definition, null);
         while (rowCount(graph.pending) !== 0) {
             const invocation = popRow(graph.pending);
@@ -351,6 +347,6 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
             if (graph.unproven !== null) return reports.report(Finding.suspension("SEND01", root.site, syntax.span(graph.unproven)));
         }
     }
-    while (rowCount(roots) > 0) popRow(roots);
+    while (rowCount(headers.threadUses) > 0) popRow(headers.threadUses);
     return true;
 }

@@ -98,6 +98,10 @@ infer either from a target exception table.
   keep an unproved dispatch opaque. Do not inspect a requirement as a
   method body. An operation with no invocation supplies no target.
   A work cut stops the requesting analysis.
+  After body retries settle, build one index of excluded operations when
+  first needed for failure or thread analysis. Charge it at that request.
+  Both analyses read this index independently of further builder work.
+  An affinity-only request waits for retention checks to finish.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed
