@@ -40,6 +40,11 @@ selection phase.
   nor a future caller solves an open equation. Use default literal types
   only for still-free direct slots. Validate every promised bound after
   applying the actual enclosing and method environments.
+- For a deferred callable equation retain the formal, the input span
+  and either the checked argument type or the pending arrow. Release
+  the checked operation before trying arms. Read types again after
+  forming an arrow signature. A retry uses the same input and the
+  current solution, including newly fixed alternatives.
 - Test scalar fit, inclusion and nominal interface delivery, then take the unique candidate
   dominating every other viable one position by position. A tied generic
   is not worse because it is generic. No trial mutates ownership, publishes

@@ -15,7 +15,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Environment, libraryKind, TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import type { Action, MethodSelection } from "./operations.js";
+import type { MethodSelection } from "./operations.js";
 import type { PendingArrow } from "./closures.js";
 
 export class Candidate {
@@ -170,9 +170,8 @@ class Solutions {
 
     progress(): uint32 { return this.solved; }
 
-    matchInput(this: mut<Solutions>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, formal: TypeId, argument: Action | PendingArrow,
-        site: Span, reports: mut<Reports>, scan: mut<Match>): boolean {
-        if (argument.kind !== "Arrow") return this.match(headers.types(), formal, argument.type, site, reports, scan);
+    matchArrow(this: mut<Solutions>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, formal: TypeId,
+        argument: PendingArrow, reports: mut<Reports>, scan: mut<Match>): boolean {
         const arrow = argument.site;
         if (headers.types().kind(formal) !== "Callable" || (scan.proposal === null && !headers.types().open(formal))) return true;
         const count = syntax.parameterCount(arrow);
@@ -197,7 +196,7 @@ class Solutions {
         return actual !== null && this.match(headers.types(), headers.types().resultType(formal), actual, syntax.span(result), reports, scan);
     }
 
-    private match(this: mut<Solutions>, types: Types, formal: TypeId, actual: TypeId, site: Span,
+    match(this: mut<Solutions>, types: Types, formal: TypeId, actual: TypeId, site: Span,
         reports: mut<Reports>, scan: mut<Match>): boolean {
         if (scan.proposal === null && types.kind(actual) === "Never") return true;
         appendRow(scan.pending, new Equation(formal, actual));
@@ -281,37 +280,50 @@ class Solutions {
     }
 }
 
-function fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, fixed: TypeId, argument: Action | PendingArrow,
-    arity: uint32, site: Span, reports: mut<Reports>): boolean {
-    const types = headers.types();
-    const union = types.kind(fixed) === "Union";
-    const count = union ? types.alternativeCount(fixed) : 1;
-    if (!reports.admitWork("candidate", count, site)) return false;
-    for (let index: uint32 = 0; index < count; index += 1) {
-        const arm = union ? types.alternative(fixed, index) : fixed;
-        if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== arity) continue;
-        const shape = argument.kind === "Arrow" ? argument.shape(syntax, builder.bindings, headers, arm, reports) : argument.type;
-        if (reports.stopped()) return false;
-        if (shape !== null && shape.index() === arm.index()) return true;
-    }
-    return false;
-}
-
 class CallableEquation {
     private readonly formal: TypeId;
-    private readonly argument: Action | PendingArrow;
+    private readonly actual: TypeId | null;
+    private readonly arrow: PendingArrow | null;
     private readonly site: Span;
 
-    constructor(formal: TypeId, argument: Action | PendingArrow, site: Span) {
+    private constructor(formal: TypeId, actual: TypeId | null, arrow: PendingArrow | null, site: Span) {
         this.formal = formal;
-        this.argument = argument;
+        this.actual = actual;
+        this.arrow = arrow;
         this.site = site;
+    }
+
+    static typed(formal: TypeId, actual: TypeId, site: Span): CallableEquation {
+        return new CallableEquation(formal, actual, null, site);
+    }
+
+    static contextual(formal: TypeId, arrow: PendingArrow, site: Span): CallableEquation {
+        return new CallableEquation(formal, null, arrow, site);
+    }
+
+    private checkedType(): TypeId {
+        if (this.actual === null) throw new Error("Expected typed callable");
+        return this.actual;
+    }
+
+    private fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, fixed: TypeId,
+        arity: uint32, reports: mut<Reports>): boolean {
+        const union = headers.types().kind(fixed) === "Union";
+        const count = union ? headers.types().alternativeCount(fixed) : 1;
+        if (!reports.admitWork("candidate", count, this.site)) return false;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const arm = union ? headers.types().alternative(fixed, index) : fixed;
+            if (headers.types().kind(arm) !== "Callable" || headers.types().parameterCount(arm) !== arity) continue;
+            const shape = this.arrow === null ? this.checkedType() : this.arrow.shape(syntax, builder.bindings, headers, arm, reports);
+            if (reports.stopped()) return false;
+            if (shape !== null && shape.index() === arm.index()) return true;
+        }
+        return false;
     }
 
     private uniqueArm(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>,
         reports: mut<Reports>): Arm | null {
-        const argument = this.argument;
-        const arity = argument.kind === "Arrow" ? syntax.parameterCount(argument.site) : headers.types().parameterCount(argument.type);
+        const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : syntax.parameterCount(this.arrow.site);
         const count = headers.types().alternativeCount(this.formal);
         if (!reports.admitWork("candidate", count, this.site)) return null;
         let found: Arm | null = null;
@@ -320,14 +332,17 @@ class CallableEquation {
             const kind = headers.types().kind(arm);
             if (kind === "Variable") {
                 const fixed = solution.fixed(headers.types(), arm);
-                if (fixed === null || fixedArmMatches(syntax, builder, headers, fixed, argument, arity, this.site, reports)
+                if (fixed === null || this.fixedArmMatches(syntax, builder, headers, fixed, arity, reports)
                     || reports.stopped()) return null;
                 continue;
             }
             if (kind === "Application") return null;
             if (kind !== "Callable" || headers.types().parameterCount(arm) !== arity) continue;
             let scan = new Match(true);
-            if (!solution.matchInput(syntax, builder, headers, arm, argument, this.site, reports, scan)) {
+            const matches = this.arrow === null
+                ? solution.match(headers.types(), arm, this.checkedType(), this.site, reports, scan)
+                : solution.matchArrow(syntax, builder, headers, arm, this.arrow, reports, scan);
+            if (!matches) {
                 if (reports.stopped()) return null;
                 continue;
             }
@@ -447,16 +462,29 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
             if (literals !== null && (literals.at(first + slot) !== null || literals.choice(first + slot) !== null)) continue;
             const node = syntax.child(call, first + slot);
-            const argument = (literals === null ? null : literals.arrow(first + slot)) ?? builder.action(node);
-            if (argument === null) throw new Error("Missing input equation");
+            const arrow = literals === null ? null : literals.arrow(first + slot);
             const formal = headers.types().parameterType(domain, slot);
-            if (headers.types().kind(formal) === "Union" && headers.types().open(formal)
-                && (argument.kind === "Arrow" || headers.types().kind(argument.type) === "Callable")) {
-                if (deferred === null) deferred = createList<CallableEquation>();
-                appendRow(deferred, new CallableEquation(formal, argument, syntax.span(node)));
-                continue;
+            const open = headers.types().kind(formal) === "Union" && headers.types().open(formal);
+            let matches: boolean;
+            if (arrow !== null) {
+                if (open) {
+                    if (deferred === null) deferred = createList<CallableEquation>();
+                    appendRow(deferred, CallableEquation.contextual(formal, arrow, syntax.span(node)));
+                    continue;
+                }
+                matches = solution.matchArrow(syntax, builder, headers, formal, arrow, reports, direct);
+            } else {
+                const argument = builder.action(node);
+                if (argument === null) throw new Error("Missing input equation");
+                const actual = argument.type;
+                if (open && headers.types().kind(actual) === "Callable") {
+                    if (deferred === null) deferred = createList<CallableEquation>();
+                    appendRow(deferred, CallableEquation.typed(formal, actual, syntax.span(node)));
+                    continue;
+                }
+                matches = solution.match(headers.types(), formal, actual, syntax.span(node), reports, direct);
             }
-            if (!solution.matchInput(syntax, builder, headers, formal, argument, syntax.span(node), reports, direct)) {
+            if (!matches) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }
