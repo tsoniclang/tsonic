@@ -352,10 +352,10 @@ export class ScalarFacts {
                 if (child !== null) {
                     const first = syntax.firstArgument(frame.node);
                     const passing = frame.next < first ? null : headers.types().parameterAccess(signature, frame.next - first);
-                    if (passing === "OwnedArgument"
+                    if ((passing !== null && passing.owned())
                         || (passing === null && action.kind === "MethodCall" && action.target.access === "Owned")) {
                         selected = ownerInput;
-                    } else if (passing === "MutArgument") {
+                    } else if (passing !== null && passing.mutable()) {
                         const actual = syntax.ungroup(child);
                         const place = decision(builder, actual);
                         if (frame.environment !== null && run.calls.at(frame.environment).captures === null
@@ -369,7 +369,7 @@ export class ScalarFacts {
                             continue;
                         }
                         selected = mutableInput;
-                    } else if (passing === "ReadArgument" && binding.count() !== 0) selected = readInput;
+                    } else if (passing !== null && passing.read() && binding.count() !== 0) selected = readInput;
                     else if (passing === null && action.kind === "MethodCall" && action.target.access !== "Owned"
                         && (action.target.access === "Mut" || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;

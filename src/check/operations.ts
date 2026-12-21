@@ -7,7 +7,7 @@ import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
-import type { ArgumentAccess, Partition, ReceiverAccess, Environment } from "../types/formation.js";
+import type { PassingMode, Partition, ReceiverAccess, Environment } from "../types/formation.js";
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
@@ -289,10 +289,10 @@ export class ArrowInput {
     readonly type: TypeId;
     readonly local: NodeId;
     readonly parameter: uint32;
-    readonly access: ArgumentAccess;
+    readonly access: PassingMode;
 
     constructor(kind: "ArrowParameter" | "ArrowParameterName", type: TypeId, local: NodeId,
-        parameter: uint32, access: ArgumentAccess) {
+        parameter: uint32, access: PassingMode) {
         this.kind = kind;
         this.type = type;
         this.local = local;

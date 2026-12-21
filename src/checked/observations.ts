@@ -9,9 +9,18 @@ import type { Headers } from "../signatures/headers.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, TypeKind, Types } from "../types/formation.js";
+import type { PassingMode, TypeKind, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
+
+export function argumentAccess(mode: PassingMode): ArgumentAccess {
+    if (mode.read()) return "ReadArgument";
+    if (mode.mutable()) return "MutArgument";
+    if (mode.owned()) return "OwnedArgument";
+    throw new Error("Unknown argument access");
+}
 
 export type OriginShape = "Leaf" | "Subtree" | "Common";
 export type ResultAccess = "Read" | "Mut" | "Value";
@@ -272,7 +281,7 @@ export class CheckedType {
     parameterCount(): uint32 { return this.#data.headers.types().parameterCount(this.#id); }
 
     parameterAccess(position: uint32): ArgumentAccess {
-        return this.#data.headers.types().parameterAccess(this.#id, position);
+        return argumentAccess(this.#data.headers.types().parameterAccess(this.#id, position));
     }
 
     parameterType(position: uint32): TypeRef {

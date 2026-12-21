@@ -1,7 +1,7 @@
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
-import { resultAccess, type ResultAccess } from "./observations.js";
+import { argumentAccess, type ArgumentAccess, resultAccess, type ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
@@ -13,7 +13,7 @@ import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../mod
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ArgumentAccess, ReceiverAccess, Environment } from "../types/formation.js";
+import type { ReceiverAccess, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -727,7 +727,7 @@ export class CheckedUse {
         const signature = action === null ? null : selectedSignature(action);
         if (action !== null && (action.kind === "ExplicitMove" || action.kind === "MoveClosure")) return "MoveArgument";
         if (signature === null) throw new Error("Missing invocation signature");
-        return this.#data.headers.types().parameterAccess(signature, slot);
+        return argumentAccess(this.#data.headers.types().parameterAccess(signature, slot));
     }
 
     entry(): EntryRef {

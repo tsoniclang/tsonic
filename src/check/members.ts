@@ -49,11 +49,11 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
             return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(syntax, caller) !== "Read";
         }
         if (base !== null && (base.kind === "ParameterRead" || base.kind === "ParameterPlace")) {
-            return headers.types().parameterAccess(headers.callableType(syntax, caller), base.parameter) !== "ReadArgument";
+            return !headers.types().parameterAccess(headers.callableType(syntax, caller), base.parameter).read();
         }
         if (base !== null && (base.kind === "LocalRead" || base.kind === "LocalPlace")) {
             const binding = builder.action(base.local);
-            return binding !== null && binding.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const" && !base.access.read();
+            return binding !== null && binding.kind === "ArrowParameter" ? !binding.access.read() : syntax.kind(base.local) !== "Const" && !base.access.read();
         }
         const signature = base === null ? null : selectedSignature(base);
         if (signature !== null) return headers.types().resultBinding(signature).access.mutable();

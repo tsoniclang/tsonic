@@ -5,7 +5,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { atomicDomain, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { ownedPassing, readPassing, atomicDomain, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
@@ -27,7 +27,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
     let inputs = new TypeList();
     let parameters = new ParameterList();
     if (resource.name === "Error") {
-        parameters.append(headers.editTypes().primitive("String"), "OwnedArgument");
+        parameters.append(headers.editTypes().primitive("String"), ownedPassing);
     } else {
         const argument = syntax.child(target, 1);
         const payload = headers.typeAt(argument);
@@ -37,7 +37,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
             return null;
         }
         inputs.append(payload);
-        parameters.append(payload, "OwnedArgument");
+        parameters.append(payload, ownedPassing);
     }
     const type = headers.editTypes().library(resource.name, inputs);
     builder.decide(name, new EvaluationAction("ResourceName", type));
@@ -96,7 +96,7 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
     let result: TypeId;
     if (operation === "Load") result = input;
     else if (operation === "Store") {
-        parameters.append(input, "ReadArgument");
+        parameters.append(input, readPassing);
         result = types.primitive("Void");
     } else {
         let inputs = new TypeList();

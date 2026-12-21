@@ -43,6 +43,14 @@ bucket link. Hashes select buckets only. Native compilations can use an
 exact dictionary over two fixed-width fields. Iteration order, hash width
 and growth never choose the first declaration.
 
+Represent input access once. Read, mutable and owned inputs have codes
+zero, one and two. Use those codes for parameter sequences, equality
+and the signature mask. Decoding a stored position selects one of the
+three immutable modes. A parameter supplies a read loan, a mutable loan
+or an owned local respectively. This conversion is distinct from the
+origin contract for a result. Keep the public argument names at the
+checked observation boundary.
+
 The core declarations `mut` and [`owned`](../P06/OWNED.md) have no value
 binding. Resolve each by identity through the usual prelude and links.
 In an input each modifies the outer

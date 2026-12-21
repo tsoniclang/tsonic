@@ -127,7 +127,7 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
         if (!store(syntax, bindings, headers, builder, owner, writes, base, target, storage, reports)) return false;
     }
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(signature); slot += 1) {
-        if (headers.types().parameterAccess(signature, slot) !== "OwnedArgument") continue;
+        if (!headers.types().parameterAccess(signature, slot).owned()) continue;
         const escape = detached(syntax, headers, target, slot);
         if (!escape && target !== null && syntax.kind(target) === "ExternalFunction") continue;
         const formal = target === null || escape ? null : syntax.parameter(target, slot);
@@ -191,7 +191,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
                 return current.kind === "FieldPlace" && current.installation.mutable() ? constructorStorage : invariantStorage;
             }
         } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
-            return headers.types().parameterAccess(headers.callableType(syntax, owner), current.parameter) === "MutArgument"
+            return headers.types().parameterAccess(headers.callableType(syntax, owner), current.parameter).mutable()
                 ? invariantStorage : localStorage;
         } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
             return current.access.mutable() ? invariantStorage : localStorage;
@@ -314,7 +314,7 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     const target = selected.definition;
     const closed = builder.instances.request(id).type(headers.types(), signature);
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(closed); slot += 1) {
-        if (headers.types().parameterAccess(closed, slot) !== "OwnedArgument"
+        if (!headers.types().parameterAccess(closed, slot).owned()
             || !headers.types().open(headers.types().parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
         const parameter = headers.types().parameterType(closed, slot);
         if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, id, reports)) return false;

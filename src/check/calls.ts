@@ -11,7 +11,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, candidateAt, candidateType, type Methods, commitArguments, mismatch, select } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
@@ -202,7 +202,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     }
     const argument = argumentType(builder, node);
     let parameters = new ParameterList();
-    parameters.append(argument, "ReadArgument");
+    parameters.append(argument, readPassing);
     if (operation.kind === "CopyOperation") {
         if (!builder.preparation.trial() && !supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
@@ -254,7 +254,7 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
         return null;
     }
     let parameters = new ParameterList();
-    parameters.append(subject, "ReadArgument");
+    parameters.append(subject, readPassing);
     const result = headers.editTypes().primitive("Boolean");
     const cases = partition(headers.editTypes(), subject, pattern, reports, syntax.span(annotation));
     if (cases === null) return null;

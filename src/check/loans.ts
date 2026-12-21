@@ -144,7 +144,7 @@ class Child implements ImplicitlyCopyable {
 export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers: Headers, writes: Initialization, owner: NodeId,
     action: Action, site: Span, reports: mut<Reports>): boolean {
     if (action.kind === "Closure") return action.captures !== null && action.captures.writes;
-    if (action.kind === "ParameterRead") return headers.parameterAccess(syntax, syntax.parameter(owner, action.parameter)) === "MutArgument";
+    if (action.kind === "ParameterRead") return headers.parameterAccess(syntax, syntax.parameter(owner, action.parameter)).mutable();
     if (action.kind === "LocalRead") return action.access.mutable() || writes.writingCallback(syntax, action.local, site, reports);
     if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))).mutable();
     const signature = selectedSignature(action);

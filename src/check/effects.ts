@@ -93,7 +93,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     const position = target === null ? null : headers.external.position(target);
     if (target !== null && position === null) throw new Error("Missing external write contract");
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
-        if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
+        if (!types.parameterAccess(signature, slot).mutable()) continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
         const place = writes.locate(syntax, owner, argument);
         if (place === null) continue;
@@ -152,7 +152,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
             if (types.kind(types.resultType(signature)) === "Never") continue;
-            if (types.parameterAccess(signature, slot) !== "MutArgument") {
+            if (!types.parameterAccess(signature, slot).mutable()) {
                 effect.include(read);
                 continue;
             }

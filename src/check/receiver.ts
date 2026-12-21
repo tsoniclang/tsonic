@@ -229,13 +229,13 @@ class ReplacementGraph {
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
-            if (mode === "ReadArgument") continue;
+            if (mode.read()) continue;
             const argument = syntax.argument(node, slot);
             if (target !== null && syntax.kind(target) !== "ExternalFunction") {
                 this.connect(syntax.parameter(target, slot), new Source(owner, argument));
                 continue;
             }
-            if (mode !== "MutArgument") continue;
+            if (!mode.mutable()) continue;
             if (target !== null) {
                 const position = headers.external.position(target);
                 if (position !== null) {

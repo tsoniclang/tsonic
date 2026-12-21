@@ -121,7 +121,7 @@ function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, sl
     if (transferable.lookup(slot, 0) !== null) return true;
     if (slot === 0) return receiver === "Mut" || (receiver === "Read" && !access.mutable());
     const mode = parameters.access(slot - 1);
-    return mode === "MutArgument" || (mode === "ReadArgument" && !access.mutable());
+    return mode.mutable() || (mode.read() && !access.mutable());
 }
 
 function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
@@ -217,7 +217,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (rowCount(fields) !== 0) transferable.insert(0, 0, 0);
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (parameters.access(slot) === "OwnedArgument"
+        if (parameters.access(slot).owned()
             && possible(syntax, bindings, types, parameters.types().at(slot), syntax.parameter(signature, slot), reports)) {
             transferable.insert(slot + 1, 0, 0);
         }

@@ -81,7 +81,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
         }
     }
     if (syntax.kind(source) === "Parameter" && syntax.isAsync(bindings.definition(owner))
-        && headers.parameterAccess(syntax, source) !== "OwnedArgument") {
+        && !headers.parameterAccess(syntax, source).owned()) {
         reports.report(Finding.suspension("SUSPEND03", at, origin));
         return false;
     }
@@ -163,12 +163,12 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter"
         || action.kind === "ConditionalParameterWrite") {
         const source = syntax.parameter(bindings.definition(owner), action.parameter);
-        if (headers.parameterAccess(syntax, source) === "OwnedArgument") writes.establish(source);
+        if (headers.parameterAccess(syntax, source).owned()) writes.establish(source);
         return true;
     }
     if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
         const source = syntax.parameter(bindings.definition(owner), action.parameter);
-        if (action.kind === "ParameterPlace" && headers.parameterAccess(syntax, source) === "OwnedArgument") return true;
+        if (action.kind === "ParameterPlace" && headers.parameterAccess(syntax, source).owned()) return true;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
     }
     if (action.kind === "LocalPlace") {

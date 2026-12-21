@@ -10,7 +10,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { argumentMode, type Types } from "../types/formation.js";
+import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -113,7 +113,7 @@ export class LocalFlow {
             return null;
         }
         let access: ResultMode;
-        if (binding.kind === "ArrowParameter") access = argumentMode(binding.access);
+        if (binding.kind === "ArrowParameter") access = binding.access.local();
         else if (binding.kind === "BindLocal" || binding.kind === "DeclareLocal" || binding.kind === "CatchParameter") access = binding.access;
         else throw new Error("Missing local binding");
         if (!trial && position.destination() && access.read()) {

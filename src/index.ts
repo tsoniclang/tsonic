@@ -10,7 +10,7 @@ export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./projec
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
 export type { CheckedConstant } from "./checked/constant.js";
-export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, OriginShape } from "./checked/observations.js";
+export type { ArgumentAccess, CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, OriginShape } from "./checked/observations.js";
 export type { CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from "./checked/use.js";
 export type { CheckedExit, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
@@ -25,4 +25,4 @@ export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { NodeKind } from "./syntax/tree.js";
 export type { ArithmeticPolicy, NumericOperator } from "./model/operators.js";
 export type { ConversionRule, NumericKind, ThreadCapability, TransferCapability } from "./model/core.js";
-export type { ArgumentAccess, TypeKind } from "./types/formation.js";
+export type { TypeKind } from "./types/formation.js";

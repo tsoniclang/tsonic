@@ -70,9 +70,9 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
         const access = types.parameterAccess(signature, slot);
         const kind = types.kind(types.parameterType(signature, slot));
         const writes = parameter.normalWrite() !== "None" || parameter.failureWrite() !== "None";
-        if ((writes && access !== "MutArgument")
+        if ((writes && !access.mutable())
             || (contract.failure() === "Never" && parameter.failureWrite() !== "None")
-            || (parameter.retained() && access !== "OwnedArgument")
+            || (parameter.retained() && !access.owned())
             || (parameter.callback() !== "Never" && kind !== "Callable")
             || (parameter.callback() === "Retained" && !parameter.retained())
             || (parameter.condition() === "ExcludeSignedMinimum" && kind !== "Int8" && kind !== "Int16"

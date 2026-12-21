@@ -65,27 +65,33 @@ export class TypeList {
     at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
 }
 
-export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
 export type ReceiverAccess = "Read" | "Mut" | "Owned";
 
-export function argumentMode(access: ArgumentAccess): ResultMode {
-    if (access === "ReadArgument") return readMode;
-    if (access === "MutArgument") return mutableMode;
-    if (access === "OwnedArgument") return valueMode;
-    return unreachable(access);
+class PassingMode implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Invalid input convention");
+        this.code = code;
+    }
+
+    index(): uint32 { return this.code; }
+    read(): boolean { return this.code === 0; }
+    mutable(): boolean { return this.code === 1; }
+    owned(): boolean { return this.code === 2; }
+    same(other: PassingMode): boolean { return this.code === other.code; }
+    local(): ResultMode { return this.read() ? readMode : this.mutable() ? mutableMode : valueMode; }
 }
 
-function encodeMode(access: ArgumentAccess): uint32 {
-    if (access === "ReadArgument") return 0;
-    if (access === "MutArgument") return 1;
-    if (access === "OwnedArgument") return 2;
-    return unreachable(access);
-}
+export const readPassing = new PassingMode(0);
+export const mutablePassing = new PassingMode(1);
+export const ownedPassing = new PassingMode(2);
+export type { PassingMode };
 
-function decodeMode(code: uint32): ArgumentAccess {
-    if (code === 0) return "ReadArgument";
-    if (code === 1) return "MutArgument";
-    if (code === 2) return "OwnedArgument";
+function decodeMode(code: uint32): PassingMode {
+    if (code === readPassing.index()) return readPassing;
+    if (code === mutablePassing.index()) return mutablePassing;
+    if (code === ownedPassing.index()) return ownedPassing;
     throw new Error("Invalid input convention");
 }
 
@@ -103,14 +109,14 @@ export class ParameterList {
         this.modes.clear();
     }
 
-    append(this: mut<ParameterList>, type: TypeId, access: ArgumentAccess): void {
+    append(this: mut<ParameterList>, type: TypeId, access: PassingMode): void {
         this.inputs.append(type);
-        this.modes.append(encodeMode(access));
+        this.modes.append(access.index());
     }
 
     types(): borrow<TypeList> { return this.inputs; }
 
-    access(position: uint32): ArgumentAccess {
+    access(position: uint32): PassingMode {
         return decodeMode(this.modes.at(position));
     }
 }
@@ -421,10 +427,10 @@ export class Types {
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
 
-    hasMutableInput(id: TypeId): boolean { return (this.signature(id).accessMask & encodeMode("MutArgument")) !== 0; }
+    hasMutableInput(id: TypeId): boolean { return (this.signature(id).accessMask & mutablePassing.index()) !== 0; }
     hasNonReadInput(id: TypeId): boolean { return this.signature(id).accessMask !== 0; }
 
-    parameterAccess(id: TypeId, position: uint32): ArgumentAccess {
+    parameterAccess(id: TypeId, position: uint32): PassingMode {
         const signature = this.signature(id);
         if (!isUint32(position) || position >= signature.inputs.count) invalidRange("Invalid parameter position");
         return decodeMode(this.modes.at(signature.accessStart + position));
@@ -662,7 +668,7 @@ export class Types {
         let prefix: uint32 = 0;
         let mask: uint32 = 0;
         for (let slot: uint32 = 0; slot < referents.count(); slot += 1) {
-            const mode = encodeMode(parameters.access(slot));
+            const mode = parameters.access(slot).index();
             if (mode === 0) continue;
             mask |= mode;
             const next = this.modePrefixes.count() + 1;
@@ -679,7 +685,7 @@ export class Types {
         if (known !== null) return new TypeId(known);
         const start = this.modes.count();
         for (let slot: uint32 = 0; slot < referents.count(); slot += 1) {
-            this.modes.append(encodeMode(parameters.access(slot)));
+            this.modes.append(parameters.access(slot).index());
         }
         appendRow<TypeRow>(this.rows, new Signature(this.retain(domain, referents), start, mask, result, binding, this.open(result), this.patterned(result)));
         return new TypeId(index);

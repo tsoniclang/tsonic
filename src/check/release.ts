@@ -374,7 +374,7 @@ export class PreparedInputs {
             const signature = selectedSignature(action);
             if (input.slot < first) {
                 if (action.kind === "MethodCall" && action.target.access === "Owned") continue;
-            } else if (signature !== null && headers.types().parameterAccess(signature, input.slot - first) === "OwnedArgument") continue;
+            } else if (signature !== null && headers.types().parameterAccess(signature, input.slot - first).owned()) continue;
             return abandon(syntax.span(site), syntax.span(input.source), reports);
         }
         return true;
@@ -532,7 +532,7 @@ export class Resources {
         const count = headers.types().parameterCount(signature);
         const modifier = syntax.functionModifier(this.root);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (headers.types().parameterAccess(signature, slot) !== "OwnedArgument") continue;
+            if (!headers.types().parameterAccess(signature, slot).owned()) continue;
             const source = syntax.parameter(this.root, slot);
             const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)

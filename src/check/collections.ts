@@ -6,7 +6,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -111,7 +111,7 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     const result = headers.editTypes().union(cases, reports, syntax.span(call));
     if (result === null) return null;
     let parameters = new ParameterList();
-    parameters.append(input, "ReadArgument");
+    parameters.append(input, readPassing);
     const binding = headers.types().ownedBinding();
     const signature = headers.editTypes().callable(parameters, result, binding);
     const target = new CollectionHead("FinFactory", signature, collection);

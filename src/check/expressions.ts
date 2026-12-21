@@ -303,7 +303,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const storage = headers.types().parameterType(signature, position);
     const binding = syntax.parameter(bindings.definition(owner), position);
     const mode = headers.types().parameterAccess(signature, position);
-    if (!builder.preparation.trial() && mode === "OwnedArgument" && !visit.position.write()) {
+    if (!builder.preparation.trial() && mode.owned() && !visit.position.write()) {
         if (!locals.writes.readableLocal(binding, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(binding)));
             return null;
@@ -313,7 +313,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     }
     const type = visit.position.write() ? storage : locals.writes.rootView(binding, storage);
     if (visit.position.destination()) {
-        if (!builder.preparation.trial() && mode === "ReadArgument") {
+        if (!builder.preparation.trial() && mode.read()) {
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(binding)));
             return null;
         }
@@ -514,7 +514,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                     syntax.span(binding), headers.types().kind(destination), headers.types().kind(source)));
                 return null;
             }
-            if (headers.types().parameterAccess(headers.callableType(syntax, owner), parameter) === "OwnedArgument"
+            if (headers.types().parameterAccess(headers.callableType(syntax, owner), parameter).owned()
                 && !locals.writes.availableRoot(binding, storage, syntax.span(node), reports)) return null;
             const state = locals.writes.installLocal(binding, true);
             const action = state.empty() ? "InitializeParameter" : state.partial() ? "ConditionalParameterWrite" : "ReplaceParameter";

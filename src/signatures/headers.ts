@@ -13,7 +13,7 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ArgumentAccess, type Environment, type ParameterList, type ReceiverAccess, type TypeList, Types } from "../types/formation.js";
+import { type PassingMode, type Environment, type ParameterList, type ReceiverAccess, type TypeList, Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
@@ -367,7 +367,7 @@ export class Headers {
 
     typeAt(node: NodeId): TypeId | null { return this.signatures.decisions().get(node); }
 
-    parameterAccess(syntax: Syntax, parameter: NodeId): ArgumentAccess { return this.signatures.decisions().access(syntax, parameter); }
+    parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.signatures.decisions().access(syntax, parameter); }
 }
 
 function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: DeclarationId,

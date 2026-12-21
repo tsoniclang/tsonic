@@ -80,13 +80,13 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
         if (binding === null || binding.kind !== "ArrowParameter" || named === null || named.kind !== "ArrowParameterName"
             || bodies.useAt(parameter, context) !== binding.kind || bodies.useAt(name, context) !== named.kind
             || binding.local.index() !== parameter.index() || named.local.index() !== parameter.index()
-            || binding.parameter !== slot || named.parameter !== slot || binding.access !== access || named.access !== access
+            || binding.parameter !== slot || named.parameter !== slot || !binding.access.same(access) || !named.access.same(access)
             || binding.type.index() !== type.index() || named.type.index() !== type.index()) {
             throw new Error("Crossed arrow input");
         }
         const annotation = syntax.localType(parameter);
         if (annotation !== null) {
-            if (headers.parameterAccess(syntax, parameter) !== access) throw new Error("Wrong arrow access");
+            if (!headers.parameterAccess(syntax, parameter).same(access)) throw new Error("Wrong arrow access");
             checkAnnotation(bindings, headers, bodies, annotation, syntax.subtreeEnd(annotation), context, slot, type);
         }
     }
@@ -199,12 +199,12 @@ function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Headers, b
         }
         if (selection.kind !== "LocalRead" && selection.kind !== "ParameterRead") throw new Error("Missing move owner");
         if (selection.kind === "ParameterRead" && (body === null
-            || headers.types().parameterAccess(body.callableType(), selection.parameter) !== "OwnedArgument")) {
+            || !headers.types().parameterAccess(body.callableType(), selection.parameter).owned())) {
             throw new Error("Borrowed parameter move");
         }
         if (selection.kind === "LocalRead") {
             const binding = bodies.actionAt(selection.local);
-            if (binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument") throw new Error("Borrowed arrow input move");
+            if (binding !== null && binding.kind === "ArrowParameter" && !binding.access.owned()) throw new Error("Borrowed arrow input move");
         }
         if (projected && (selection.type.index() !== selection.storage.index()
             || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
@@ -417,7 +417,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || (local === null || local.type.index() !== operation.storage.index())
                 || (arrow !== null && operation.local.index() < arrow.index() && !captures(bodies, arrow, site, operation.local))
                 || (operation.kind === "LocalPlace" && operation.access.read())
-                || (operation.kind === "LocalPlace" && local.kind === "ArrowParameter" && local.access === "ReadArgument")
+                || (operation.kind === "LocalPlace" && local.kind === "ArrowParameter" && local.access.read())
                 || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
                 throw new Error("Crossed local use");
             }
@@ -543,7 +543,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if ((operation.kind !== "ReplaceParameter" && operation.kind !== "InitializeParameter" && operation.kind !== "ConditionalParameterWrite")
                     || operation.parameter !== place.parameter || place.storage.index() !== operation.storage.index()
                     || headers.types().kind(operation.type) !== "Void" || body === null
-                    || (operation.kind !== "ReplaceParameter" && headers.types().parameterAccess(body.callableType(), operation.parameter) !== "OwnedArgument")) {
+                    || (operation.kind !== "ReplaceParameter" && !headers.types().parameterAccess(body.callableType(), operation.parameter).owned())) {
                     throw new Error("Invalid parameter write");
                 }
             } else if (place !== null && place.kind === "LocalPlace") {
@@ -589,7 +589,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.kind === "ResourceBuild") {
                 if (!sameCore(binding, operation.resource) || selected.kind !== "ResourceConstructor" || identifier.kind !== "ResourceName"
                     || operation.resource.name !== types.kind(operation.type) || types.resultType(operation.signature).index() !== operation.type.index()
-                    || syntax.argumentCount(site) !== 1 || types.parameterAccess(operation.signature, 0) !== "OwnedArgument") {
+                    || syntax.argumentCount(site) !== 1 || !types.parameterAccess(operation.signature, 0).owned()) {
                     throw new Error("Crossed resource constructor");
                 }
             } else if (operation.kind === "FixedArrayZero" || operation.kind === "FixedArrayElements") {
@@ -771,7 +771,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (list === null || syntax.childCount(list) !== 1
                 || !sameTypeId(headers.typeAt(syntax.child(list, 0)), operation.target.pattern)
                 || headers.types().kind(operation.type) !== "Boolean"
-                || syntax.argumentCount(site) !== 1 || headers.types().parameterAccess(signature, 0) !== "ReadArgument"
+                || syntax.argumentCount(site) !== 1 || !headers.types().parameterAccess(signature, 0).read()
                 || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), headers.types().parameterType(signature, 0))) {
                 throw new Error("Crossed type test");
             }
@@ -782,7 +782,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind === "CopyTarget") {
             const types = headers.types();
             if (!sameCore(bindings.expressionValue(declaration, site), operation.operation) || types.parameterCount(operation.type) !== 1
-                || types.parameterAccess(operation.type, 0) !== "ReadArgument"
+                || !types.parameterAccess(operation.type, 0).read()
                 || types.parameterType(operation.type, 0).index() !== types.resultType(operation.type).index()) {
                 throw new Error("Crossed copy operation");
             }
@@ -817,7 +817,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Unexpected declaration parameter");
             }
             if (operation.kind === "ParameterPlace"
-                && headers.types().parameterAccess(body.callableType(), operation.parameter) === "ReadArgument") {
+                && headers.types().parameterAccess(body.callableType(), operation.parameter).read()) {
                 throw new Error("Read parameter used as writable storage");
             }
             const expected = headers.types().parameterType(body.callableType(), operation.parameter);

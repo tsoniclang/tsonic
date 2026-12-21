@@ -65,7 +65,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
         const count = types.parameterCount(signature);
         if (!reports.admitWork("access", count, syntax.span(site))) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.parameterAccess(signature, slot) === "MutArgument") mark(uses, syntax, syntax.argument(site, slot), false);
+            if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, syntax.argument(site, slot), false);
         }
     }
     return uses;
@@ -229,11 +229,11 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         if (headers.receiverAccess(syntax, owner) !== "Owned" || bindings.hasDecorator(owner, "FinishDecorator")) return false;
     } else if (kind === "Parameter") {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
-        if (slot === null || headers.types().parameterAccess(headers.callableType(syntax, owner), slot) !== "OwnedArgument") return false;
+        if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;
     } else {
         const binding = builder.action(root);
         if (binding !== null && binding.kind === "ArrowParameter") {
-            if (binding.access !== "OwnedArgument") return false;
+            if (!binding.access.owned()) return false;
         } else if ((binding === null || (binding.kind !== "BindLocal" && binding.kind !== "CatchParameter"
                         && binding.kind !== "DeclareLocal")) || !binding.access.value()) return false;
     }
