@@ -262,7 +262,8 @@ export class ScalarFacts {
                 } else {
                     const error = frame.invocation === null ? null : frame.invocation.takeFailure();
                     if (error !== null) {
-                        if (!propagate(syntax, headers.editTypes(), request, frame.node, run.stack, run.calls,
+                        const site = frame.node;
+                        if (!propagate(syntax, headers.editTypes(), request, site, run.stack, run.calls,
                             temporaryCount(run.temporaries), error, reports)) return null;
                     } else {
                         const task = frame.descend(syntax, run.calls, reports);
@@ -433,7 +434,8 @@ export class ScalarFacts {
                     }
                     const escaped = frame.invocation.takeFailure();
                     if (escaped !== null) {
-                        if (!propagate(syntax, headers.editTypes(), request, frame.node, run.stack, run.calls, temporaryCount(run.temporaries), escaped, reports)) return null;
+                        const site = frame.node;
+                        if (!propagate(syntax, headers.editTypes(), request, site, run.stack, run.calls, temporaryCount(run.temporaries), escaped, reports)) return null;
                         continue;
                     }
                 }
@@ -548,7 +550,8 @@ export class ScalarFacts {
                         reports.resumeEvaluation(active, trail);
                         if (fact === null || fact.value !== null) return null;
                     }
-                    if (!propagateFault(syntax, headers.editTypes(), request, frame.node, run.stack, run.calls, temporaryCount(run.temporaries), value, reports)) return null;
+                    const site = frame.node;
+                    if (!propagateFault(syntax, headers.editTypes(), request, site, run.stack, run.calls, temporaryCount(run.temporaries), value, reports)) return null;
                     continue;
                 }
                 failed = true;

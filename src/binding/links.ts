@@ -151,7 +151,7 @@ export class Heads {
                 : head === "ModuleConstant" ? new Constant(id) : Family.single(id));
             this.values.replace(name.index(), rowCount(this.sourceValues));
         } else {
-            const prior = rowAt(this.sourceValues, row - 1);
+            const prior: SourceValue = rowAt(this.sourceValues, row - 1);
             if ((head !== "Function" && head !== "ExternalFunction") || prior.kind !== "Family") return firstSource(prior);
             const extended = this.extend(prior, id, syntax.definitionCount());
             replaceRow<SourceValue>(this.sourceValues, row - 1, extended);
@@ -186,7 +186,7 @@ export class Heads {
 
     close(this: mut<Heads>, syntax: Syntax): void {
         for (let row: uint32 = 0; row < rowCount(this.sourceValues); row += 1) {
-            const value = rowAt(this.sourceValues, row);
+            const value: SourceValue = rowAt(this.sourceValues, row);
             const exported = value.kind === "Family" ? this.visible(syntax, value)
                 : syntax.isExported(syntax.definition(value.owner.index())) ? value : null;
             appendRow(this.published, exported);

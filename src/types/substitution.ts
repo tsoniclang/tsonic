@@ -105,7 +105,7 @@ export class ValueRequirements {
 
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
-            const edge = rowAt(this.pending, index);
+            const edge: Forward = rowAt(this.pending, index);
             const reason = this.get(edge.owner, edge.slot);
             if (reason !== null) {
                 if (!reports.admitWork("substitution", 1, edge.site)) return false;
@@ -128,7 +128,7 @@ export class ValueRequirements {
             if (row === null || reason === null) throw new Error("Missing type obligation");
             const count = rowCount(rowAt(this.waiting, row));
             for (let position: uint32 = 0; position < count; position += 1) {
-                const edge = rowAt(rowAt(this.waiting, row), position);
+                const edge: Forward = rowAt(rowAt(this.waiting, row), position);
                 if (!reports.admitWork("substitution", 1, edge.site)) return false;
                 this.value(types, edge.actual, reason, reports, edge.site);
                 if (reports.stopped()) return false;
