@@ -1,3 +1,4 @@
+import type { NodeId } from "./ids.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 
@@ -35,6 +36,16 @@ export class ExternalParameter implements ImplicitlyCopyable {
     callback(): ExternalCallback { return this.#callback; }
     condition(): ExternalCondition { return this.#condition; }
     obligation(): string | null { return this.#obligation; }
+}
+
+export class ExternalSlot implements ImplicitlyCopyable {
+    readonly definition: NodeId;
+    readonly position: uint32;
+
+    constructor(definition: NodeId, position: uint32) {
+        this.definition = definition;
+        this.position = position;
+    }
 }
 
 export class ExternalRules {

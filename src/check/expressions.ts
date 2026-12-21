@@ -302,9 +302,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         if (!headers.resolved(syntax, first)) return null;
         if (syntax.kind(bindings.definition(first)) === "ExternalFunction") {
             const definition = bindings.definition(first);
-            const position = headers.external.position(definition);
+            const position = headers.external.lookup(definition);
             if (position === null) return null;
-            const contract = headers.external.at(syntax, definition, position);
+            const contract = syntax.external(position);
             if (contract.unsafe() && !builder.preparation.trial()) {
                 reports.report(Finding.external("UNSAFE01", syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;

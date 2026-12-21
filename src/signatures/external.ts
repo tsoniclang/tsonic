@@ -1,7 +1,7 @@
-import type { ExternalRules } from "../model/external.js";
+import { type ExternalRules, ExternalSlot } from "../model/external.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -43,19 +43,15 @@ export class ExternalBindings {
         return true;
     }
 
-    position(node: NodeId): uint32 | null {
-        return this.slots === null ? null : this.slots.lookup(node.index(), 0);
+    lookup(node: NodeId): ExternalSlot | null {
+        const position = this.slots === null ? null : this.slots.lookup(node.index(), 0);
+        return position === null ? null : new ExternalSlot(node, position);
     }
 
-    at(syntax: Syntax, node: owned<NodeId>, position: uint32): borrow<ExternalRules> {
-        return syntax.fileOf(node).parsed.unit().external(position);
-    }
-
-    selected(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalRules> {
-        const node = syntax.definition(id.index());
-        const slot = this.position(node);
+    selected(syntax: Syntax, id: DeclarationId): ExternalSlot {
+        const slot = this.lookup(syntax.definition(id.index()));
         if (slot === null) throw new Error("Missing selected external contract");
-        return this.at(syntax, node, slot);
+        return slot;
     }
 }
 

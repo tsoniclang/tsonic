@@ -95,9 +95,9 @@ function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
 function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot: uint32): boolean {
     if (target === null) return true;
     if (syntax.kind(target) === "ExternalFunction") {
-        const position = headers.external.position(target);
+        const position = headers.external.lookup(target);
         if (position === null) throw new Error("Missing external retention contract");
-        return headers.external.at(syntax, target, position).parameter(slot).retained();
+        return syntax.external(position).parameter(slot).retained();
     }
     return syntax.isGenerator(target);
 }

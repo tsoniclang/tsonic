@@ -293,7 +293,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         if (signature !== null && !builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, id, node, signature, reports)) return false;
         if (action.kind === "ExternalCall") {
-            if (headers.external.selected(syntax, action.target.declaration).unsafe()) expansion.counts.append(node);
+            if (syntax.external(headers.external.selected(syntax, action.target.declaration)).unsafe()) expansion.counts.append(node);
         } else if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
             const types = headers.types();
             if (types.open(types.extent(action.type))) {

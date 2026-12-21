@@ -37,7 +37,10 @@ function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null
     if (action.kind === "Construct") return action.initializer === null ? null : invocationEffect;
     if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return invocationEffect;
     if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? directEffect : null;
-    if (action.kind === "ExternalCall") return headers.external.selected(syntax, action.target.declaration).failure() === "Never" ? null : directEffect;
+    if (action.kind === "ExternalCall") {
+        const external = headers.external.selected(syntax, action.target.declaration);
+        return syntax.external(external).failure() === "Never" ? null : directEffect;
+    }
     if (action.kind === "Await") return directEffect;
     if (action.kind === "SourceCall") {
         return syntax.functionModifier(syntax.definition(action.target.declaration.index())) === null
@@ -229,8 +232,8 @@ class FailureGraph {
             if (source === null) return directFailure;
             const kind = syntax.kind(source);
             if (kind === "ExternalFunction") {
-                const position = headers.external.position(source);
-                return position !== null && headers.external.at(syntax, source, position).failure() === "Never" ? null : directFailure;
+                const position = headers.external.lookup(source);
+                return position !== null && syntax.external(position).failure() === "Never" ? null : directFailure;
             }
             if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;

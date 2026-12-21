@@ -1,3 +1,4 @@
+import type { ExternalRules, ExternalSlot } from "../model/external.js";
 import { NameId, NodeId } from "../model/ids.js";
 import { Location, type Reports, type SourceIndex } from "../model/issues.js";
 import type { UnitSource } from "../model/project.js";
@@ -288,6 +289,11 @@ export class Syntax implements SourceIndex {
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
     fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.index())); }
+
+    external(slot: owned<ExternalSlot>): borrow<ExternalRules> {
+        return this.fileOf(slot.definition).parsed.unit().external(slot.position);
+    }
+
     containingDeclaration(position: uint32): uint32 | null {
         const parent = this.parents.at(position);
         return parent === 0 ? null : parent - 1;

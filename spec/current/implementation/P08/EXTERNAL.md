@@ -23,6 +23,13 @@ external functions and contracts. An excess contract, missing operation,
 wrong site or contradictory source signature is a source diagnostic.
 Do not grant a program entry, storage or a body to an external declaration.
 
+After the join, the binding index identifies an operation by the definition
+and its position in that file's contracts. Keep both in one key. The source
+unit in the syntax tree owns the validated rules. Project them from that
+tree using the key so the returned loan depends only on the tree. An
+unbound declaration can lack a key during diagnosis. A selected external
+call always requires one.
+
 ## Contract and execution
 
 A source binding has one ordered rule per formal. Its slot, not a parameter

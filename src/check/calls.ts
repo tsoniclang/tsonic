@@ -284,9 +284,9 @@ function checkOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     }
     if (syntax.kind(bindings.definition(declaration)) === "ExternalFunction") {
         const definition = bindings.definition(declaration);
-        const position = headers.external.position(definition);
+        const position = headers.external.lookup(definition);
         if (position === null) return null;
-        const contract = headers.external.at(syntax, definition, position);
+        const contract = syntax.external(position);
         if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
             reports.report(Finding.external(contract.unsafe() ? "UNSAFE01" : "UNSAFE02", syntax.span(call),
                 syntax.span(bindings.nameNode(declaration))));

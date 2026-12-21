@@ -227,22 +227,22 @@ class ReplacementGraph {
             if (target !== null) this.connect(target, new Source(owner, action.target.base));
             else if (action.target.mutatesReceiver()) this.demand(owner, action.target.base, whole);
         }
+        const external = target !== null && syntax.kind(target) === "ExternalFunction";
+        const binding = target !== null && external ? headers.external.lookup(target) : null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
             if (mode.read()) continue;
             const argument = syntax.argument(node, slot);
-            if (target !== null && syntax.kind(target) !== "ExternalFunction") {
+            if (target !== null && !external) {
                 this.connect(syntax.parameter(target, slot), new Source(owner, argument));
                 continue;
             }
             if (!mode.mutable()) continue;
-            if (target !== null) {
-                const position = headers.external.position(target);
-                if (position !== null) {
-                    const contract = headers.external.at(syntax, target, position);
-                    if (contract.parameter(slot).normalWrite() !== "Replace"
-                        && (contract.failure() === "Never" || contract.parameter(slot).failureWrite() !== "Replace")) continue;
-                }
+            if (binding !== null) {
+                const contract = syntax.external(binding);
+                const parameter = contract.parameter(slot);
+                if (parameter.normalWrite() !== "Replace"
+                    && (contract.failure() === "Never" || parameter.failureWrite() !== "Replace")) continue;
             }
             this.demand(owner, argument, whole);
         }

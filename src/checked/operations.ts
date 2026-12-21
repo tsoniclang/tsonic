@@ -709,7 +709,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Wrong source endpoint");
             }
             if (operation.kind === "ExternalCall"
-                && (operation.acknowledgement !== null) !== headers.external.selected(syntax, operation.target.declaration).unsafe()) {
+                && (operation.acknowledgement !== null) !== syntax.external(headers.external.selected(syntax, operation.target.declaration)).unsafe()) {
                 throw new Error("Crossed external call");
             }
             if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall") {
@@ -798,10 +798,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             || operation.kind === "ExternalValue" || operation.kind === "ExternalTarget") {
             const value = operation.kind === "FunctionValue" || operation.kind === "ExternalValue";
             const definition = bindings.definition(operation.declaration);
-            const external = headers.external.position(definition);
+            const external = headers.external.lookup(definition);
             const target = bindings.expressionValue(declaration, site);
             if (target === null || target === "Absence" || target.kind !== "Family"
-                || (value && (target.count() !== 1 || external !== null && headers.external.at(syntax, definition, external).unsafe()))
+                || (value && (target.count() !== 1 || external !== null && syntax.external(external).unsafe()))
                 || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
                 || bindings.overload(target, operation.slot).index() !== operation.declaration.index()
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)

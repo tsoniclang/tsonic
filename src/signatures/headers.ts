@@ -213,9 +213,9 @@ export class Headers {
             if (signature !== null && kind === "Method" && !this.hook(bindings, id, reports)) return false;
             if (signature !== null && kind === "ExternalFunction") {
                 const definition = bindings.definition(id);
-                const position = this.external.position(definition);
+                const position = this.external.lookup(definition);
                 if (position !== null) {
-                    const contract = this.external.at(syntax, definition, position);
+                    const contract = syntax.external(position);
                     return checkExternal(syntax, definition, this.table, signature, contract, reports);
                 }
             }

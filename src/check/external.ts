@@ -20,12 +20,12 @@ export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
 
 export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>,
     site: NodeId, target: NamedFunction, reports: mut<Reports>): boolean {
-    const contract = headers.external.selected(syntax, target.declaration);
+    const contract = syntax.external(headers.external.selected(syntax, target.declaration));
     if (!contract.unsafe()) return true;
     const count = contract.parameterCount();
     if (!reports.admitWork("candidate", count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (headers.external.selected(syntax, target.declaration).parameter(index).condition() !== "ExcludeSignedMinimum") continue;
+        if (contract.parameter(index).condition() !== "ExcludeSignedMinimum") continue;
         const input = syntax.argument(site, index);
         const fact = facts.operand(syntax, builder, headers, input, reports);
         if (fact === null) return false;

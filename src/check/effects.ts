@@ -88,17 +88,15 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
     if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
-    const target = action.kind === "ExternalCall" ? syntax.definition(action.target.declaration.index()) : null;
-    const position = target === null ? null : headers.external.position(target);
-    if (target !== null && position === null) throw new Error("Missing external write contract");
+    const external = action.kind === "ExternalCall" ? headers.external.selected(syntax, action.target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (!types.parameterAccess(signature, slot).mutable()) continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
         const place = writes.locate(syntax, owner, argument);
         if (place === null) continue;
         let rule: ExternalWrite | null = null;
-        if (target !== null && position !== null) {
-            const parameter = headers.external.at(syntax, target, position).parameter(slot);
+        if (external !== null) {
+            const parameter = syntax.external(external).parameter(slot);
             rule = failure ? parameter.failureWrite() : parameter.normalWrite();
         }
         const mode = mutation(types, signature, slot, place, rule);
@@ -156,8 +154,8 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
                 continue;
             }
             const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
-            const position = headers.external.position(definition);
-            const rule = position === null ? null : headers.external.at(syntax, definition, position).parameter(slot).normalWrite();
+            const position = headers.external.lookup(definition);
+            const rule = position === null ? null : syntax.external(position).parameter(slot).normalWrite();
             effect.include(mutation(types, signature, slot, place, rule));
         }
         if (distinct) {

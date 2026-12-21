@@ -239,7 +239,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         }
         const annotation = constructor ? null : syntax.result(definition);
         if (form === "ExternalFunction") {
-            const contract = headers.external.selected(syntax, declaration);
+            const contract = syntax.external(headers.external.selected(syntax, declaration));
             if (id !== null || body !== null || bodies.useAt(definition, context) !== form || parent !== null
                 || contract.start() !== syntax.span(definition).start()
                 || contract.parameterCount() !== syntax.parameterCount(definition)) throw new Error("Invalid external binding");

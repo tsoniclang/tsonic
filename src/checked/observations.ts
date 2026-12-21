@@ -138,9 +138,9 @@ export class CheckedDeclaration {
     }
     external(): ExternalContract | null {
         const definition = this.#data.bindings.definition(this.#id);
-        const position = this.#data.headers.external.position(definition);
+        const position = this.#data.headers.external.lookup(definition);
         if (position === null) return null;
-        return new ExternalContract(this.#data.headers.external.at(this.#data.bindings.syntax(), definition, position));
+        return new ExternalContract(this.#data.bindings.syntax().external(position));
     }
     declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#id).index()); }
     typeParameterCount(): uint32 {
