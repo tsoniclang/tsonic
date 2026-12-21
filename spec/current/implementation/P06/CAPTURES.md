@@ -46,6 +46,13 @@ value and separately to the callable's eventual result.
    on every exit. Captured ownership is not authority to make the function
    single-use. An invocation cannot use an expired parent, including when
    hidden under a stored callback, nor re-enter an exclusive grant.
+7. At delivery, install the captured places and the loans carried by
+   moved captures as supports of the destination. Their lifetime follows
+   the actual backing across block exits, branches and loop iterations.
+   The arrow occurrence identifies the invocation permission only. It
+   supplies no storage lifetime. Keep the prepared environment protected
+   while evaluating later operands. Track which supports are used when
+   owned captures are released, even inside another moved environment.
 
 ## Observable obligations
 

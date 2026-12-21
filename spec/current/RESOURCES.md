@@ -58,6 +58,9 @@ for structural cleanup. A hook cannot be called as an ordinary method,
 taken as a callback or replaced by a finalizer. It cannot leave fields missing.
 Any access by cleanup counts as a use for loan analysis. Merely discarding
 a trivial loan slot does not read its referent.
+When a closure owns a view whose hook may read its backing, releasing
+the environment also needs that backing. Preserve this requirement through
+later moves of the closure and replacement of the owning slot.
 
 ## Failure and control flow
 

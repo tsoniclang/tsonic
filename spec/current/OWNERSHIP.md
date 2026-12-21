@@ -359,6 +359,10 @@ uses of one capture and applies the ordinary rules for partial moves.
 Capturing an owned view still carries its loans. A borrowed input cannot be
 turned into an owner. Make an explicit copy into a local first if needed.
 Capture mode never changes because an optimizer discovered an escape.
+When a callback replaces an outer binding, its borrowed captures must
+remain live through their last use in the outer scope. A moved snapshot
+can survive the block that created it. Its own borrowed parts still obey
+their individual lifetimes, including any use by cleanup.
 
 Function values are repeatable. Every invocation must leave captured state
 initialized. Calling a writing closure needs exclusive access to the

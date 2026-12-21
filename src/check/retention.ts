@@ -209,8 +209,11 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     const owned = lifetime === "Constructor" || (lifetime === "Local" && !writes.captured(place.root));
     if (tracked && writes.loans !== null && action.kind !== "OperatorUpdate") {
         const initializing = action.kind === "InitializeLocal" || action.kind === "InitializeParameter" || action.kind === "InitializeField";
-        const demand = !owned || (!initializing && builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports)?.usesLoans);
-        if (reports.stopped() || (demand && !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place))) return false;
+        if (!initializing) {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports);
+            if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
+                owned && !profile.usesLoans)) return false;
+        }
     }
     if (!carries) return true;
     if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
@@ -229,7 +232,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
             && headers.types().kind(target.storage) === "Callable";
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
         return loans.acquire(syntax, writes, incoming, syntax.span(value), reports)
-            && loans.install(syntax, writes, place, incoming, syntax.span(node), reports);
+            && loans.install(writes, place, incoming, syntax.span(node), reports);
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Replacement");
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)

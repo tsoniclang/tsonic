@@ -285,23 +285,34 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!held.acquire(syntax, demand, place, region, reports)) return false;
         if (!move) sources.append(new Support(place, capture.site, false, capture.writes));
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports)) {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder, place.storage, capture.site, reports);
+            if (profile === null) return false;
             const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
             if (reports.stopped()) return false;
             if (retained !== null) {
                 if (!reports.admitWork("access", retained.count(), site)) return false;
-                for (let position: uint32 = 0; position < retained.count(); position += 1) sources.append(retained.at(position));
+                for (let position: uint32 = 0; position < retained.count(); position += 1) {
+                    const support = retained.at(position);
+                    if (syntax.kind(support.place.root) === "Arrow") continue;
+                    sources.append(new Support(support.place, support.site, support.carried, support.exclusive,
+                        null, profile.usesLoans || support.cleanup));
+                }
             } else {
                 const kind = syntax.kind(place.root);
                 if (writes.captured(place.root) || kind === "Parameter" || kind === "ArrowParameter" || kind === "Method") {
-                    sources.append(new Support(place, capture.site, true, capture.writes));
+                    sources.append(new Support(place, capture.site, true, capture.writes, null, profile.usesLoans));
                 }
             }
         }
         if (reports.stopped()) return false;
     }
-    if (region === null && writes.live() && (sources.count() !== 0 || plan.writes)) {
+    if (region === null && writes.live() && sources.count() !== 0) {
         const loans = writes.loans ??= new Loans();
         loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources);
+        if (closure.moving && task.access !== "Evaluate") {
+            const prepared = new Operand(arrow, "MoveCallable", null, null, task.delivery);
+            if (!held.acquire(syntax, prepared, writes.places().root(arrow, closure.type), region, reports)) return false;
+        }
     }
     return true;
 }

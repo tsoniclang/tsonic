@@ -431,8 +431,9 @@ export class Resources {
                 if (failure === null) return abandon(span, syntax.span(slot.source), reports);
                 return failure.failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
             }
-            if (writes.loans === null || this.interested.lookup(slot.source.index(), 0) === null) continue;
-            const invalid = writes.loans.invalid(writes, slot.source, null, span, reports);
+            if (writes.loans === null) continue;
+            const capturesOnly = this.interested.lookup(slot.source.index(), 0) === null;
+            const invalid = writes.loans.invalid(writes, slot.source, null, span, reports, capturesOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
             if (failure !== null) return failure.failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
