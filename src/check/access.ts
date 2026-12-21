@@ -135,7 +135,8 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
 }
 
 export function needsAccessCheck(headers: Headers, action: Action): boolean {
-    if (action.kind === "ExplicitMove" || action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
+    if (action.kind === "ExplicitMove") return action.live;
+    if (action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
     const signature = selectedSignature(action);
     return signature !== null && headers.types().hasMutableInput(signature);
 }
@@ -200,7 +201,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
         if (action.kind === "ExplicitMove") {
-            pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
+            if (action.live) pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
         } else if (signature !== null) {
             pending.append(held.untilReturn());
             scheduleCall(syntax, bindings, headers, pending, node, action, signature);

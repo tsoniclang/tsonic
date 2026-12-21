@@ -65,6 +65,75 @@ fresh on each entry. Never retain provisional diagnostics or actions from an
 abandoned round. Existing flow and access costs apply to the actual deltas,
 comparisons and path walks.
 
+## Direct field holes and failure
+
+Allow a direct chain of writable fields of a mutable local owner. Every
+intermediate step must be an actual stable field, not a narrowed union case,
+temporary, loan or getter. Moving a narrowed **leaf** takes its entire field,
+not a reference into the arm. Removing a child opens a hole, **not** a new
+whole-owner state. Use the same sparse readiness cells and transition log
+as for a root, keyed by checked place identity. Keep only open holes in
+the overlap check; index maintenance follows the same forward and undo
+transitions. The full selection must be readable, but qualifying an
+independent sibling does not read the whole parent. Reject overlap of a
+read, update, move or whole replacement with a hole (MOVE02, related field
+declaration; repeated or conditional extractions may have different sites). The one
+write through a hole is the installation of that exact field; check
+again after the right operand. Use the existing field installation modes.
+
+Check open holes at each reached destruction boundary, including nested
+block exit, return and loop transfers. Only bindings leaving that edge
+need restoration there. A continue retains the loop initializer, not a
+body-local owner. For example, moving a local field and then breaking
+without refilling is invalid when the loop body owns the local, but an
+outer owner may be refilled after the break.
+
+A [language fault](../../VALUES.md) also leaves the current unhandled
+scope. Before accepting an intervening operation use its actual reachable
+failure behavior. Follow selected bodies, including recursive cycles, only
+when required. A call that diverges without error need not unwind; a
+never-returning call that raises an error does. Ignore skipped alternatives
+and operations performed solely during required evaluation. An opaque call
+has no implied safety guarantee. Do not assume that an unfinished recursive
+callee is non-failing. A possible failure before restoration rejects the
+unrestored exit, not all intervening calls. This is the failure projection
+of [recursive effects](../../CHECKER.md#recursive-effects); any future
+handled error must follow its actual handler and cleanup edges.
+
+### Failure query (first P07 consumer)
+
+Use one failure query at the reached action, not a scan for operation
+spellings or for files that contain transfers. Keep a pending pair only for
+a potentially failing operation with an outstanding hole: the actual selected
+site and a live field origin. Retain reach exclusions for operations checked
+but not executed, including operands past a nonreturning argument. Rewind
+both with their owning body on provisional rounds. A stopped branch cannot
+acquire a move grant or consume readiness even though its syntax is checked.
+
+With no pending pairs, build no graph. Otherwise, before publication:
+
+1. Resolve each demanded operation in the committed action table. Use exact
+   scalar facts, selected domain and arithmetic mode, e.g. `checked(n / 2)`
+   cannot overflow or divide by zero; `checked(n / -1)` can overflow for
+   signed minimum. No folding of dynamic values by assumption.
+2. Follow the selected constructor, operator, named function or concrete
+   method. Through an immutable function binding, follow the original
+   initializer including grouping and ownership transfer. No concrete body
+   via a callable parameter, mutable binding or unconcretized interface means
+   possible failure, not presumed purity.
+3. Once per demanded declaration, visit only its committed body, skip
+   unexecuted operations and keep reverse dependencies to exact callers.
+   Mark direct failures and propagate to callers until stable. A cycle
+   without a failure source is not itself a fault. Work covers body rows,
+   provider steps and propagated edges, including refusals during closure.
+4. Diagnose a failing dependency at the originating operation while the
+   field is still absent. Keep the field declaration as related evidence.
+   Do not change the selected provider or erase evaluation to force success.
+
+For example `move(cell.value); cell.value = keep(n);` is legal if the
+selected body merely halves an integer. If it divides by a parameter it
+may fault before installation. A different, unused overload is irrelevant.
+
 ## Closure and boundaries
 
 Reject reuse after a single possible transfer, including at the next loop

@@ -53,7 +53,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
     const name = syntax.child(node, 1);
     const site = syntax.span(name);
     if (!reports.admitWork("candidate", group.count(), site)) return null;
-    const seen = group.count() > 1 ? new PairIndex() : null;
+    let fixed: PairIndex | null = null;
     let methods: Methods | null = null;
     for (let index: uint32 = 0; index < group.count(); index += 1) {
         const claim = group.at(index);
@@ -64,7 +64,10 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
             builder.preparation.requireWitness(claim, member, name);
             return null;
         }
-        if (seen !== null && seen.insert(member.index(), signature, 0) !== null) continue;
+        if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
+            fixed ??= new PairIndex();
+            if (fixed.insert(member.index(), signature, 0) !== null) continue;
+        }
         const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
             syntax.child(node, 0), headers.receiverAccess(member), claim.head, null);
         if (methods === null) methods = new Methods(selection);
@@ -75,12 +78,16 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
 
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: Headers,
     node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, destination: "Write" | "Update" | null,
-    invoked: boolean, owned: boolean, reports: mut<Reports>): FieldSelection | Methods | null {
+    invoked: boolean, selected: boolean, owned: boolean, reports: mut<Reports>): FieldSelection | Methods | null {
     const initialization = writes.owner === null ? null : writes;
     const base = builder.action(syntax.ungroup(syntax.child(node, 0)));
     if (base === null) return null;
     const name = syntax.child(node, 1);
     const types = headers.types();
+    if (invoked && types.kind(base.type) === "Variable" && writes.live() && writes.holes.first() !== null) {
+        const receiver = writes.locate(syntax, bindings.definition(caller), base);
+        if (receiver !== null && !writes.holes.available(receiver, false, syntax.span(node), reports)) return null;
+    }
     if (types.kind(base.type) === "Variable") {
         const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
         if (reports.stopped() || builder.preparation.pending()) return null;
@@ -117,12 +124,18 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD03", syntax.span(node), related));
             return null;
         }
+        if (writes.live() && writes.holes.first() !== null) {
+            const path = writes.locate(syntax, bindings.definition(caller), base);
+            if (path !== null && !writes.holes.available(path, false, syntax.span(node), reports)) return null;
+        }
         const receiver = syntax.child(node, 0);
         const access = shared ? "Static" : headers.receiverAccess(member);
         return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
     const root = writes.locate(syntax, bindings.definition(caller), base);
     const place = root === null ? null : writes.places().project(root, member, type);
+    if (place !== null && !selected && destination !== "Write" && writes.live()
+        && !writes.holes.available(place, false, syntax.span(node), reports)) return null;
     const view = place === null || destination === "Write" ? type : writes.view(place);
     if (destination !== null) {
         const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";
@@ -172,7 +185,8 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
         return null;
     }
     if (!writes.invalidate(place.place, true, syntax.span(node), reports)) return null;
-    const state = constructing === null ? "Ready" : constructing.installField(field);
+    const state = constructing === null ? writes.refill(place.place, syntax.span(left), reports) : constructing.installField(field);
+    if (state === null) return null;
     const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";
     return new FieldAction(action, types.primitive("Void"), field);
 }

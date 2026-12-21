@@ -50,7 +50,7 @@ export class LocalFlow {
     }
 
     access(syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
-        destination: "Write" | "Update" | null, owned: boolean, reports: mut<Reports>): LocalAction | null {
+        destination: "Write" | "Update" | null, selected: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
         if (binding === null || (destination !== "Write" && !this.writes.readableLocal(local, binding.kind === "BindLocal"))) {
@@ -61,6 +61,8 @@ export class LocalFlow {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
+        if (!selected && destination !== "Write" && this.writes.live() && this.writes.holes.first() !== null
+            && !this.writes.holes.available(this.writes.places().root(local, binding.type), false, syntax.span(node), reports)) return null;
         const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
         if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
@@ -81,6 +83,8 @@ export class LocalFlow {
                 syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
             return null;
         }
+        if (this.writes.live() && this.writes.holes.first() !== null
+            && !this.writes.holes.available(this.writes.places().root(local, place.storage), false, syntax.span(node), reports)) return null;
         const state = this.writes.installLocal(local, builder.action(local)?.kind === "BindLocal");
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;

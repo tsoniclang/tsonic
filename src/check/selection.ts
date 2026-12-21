@@ -1,6 +1,7 @@
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
 import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
 import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -125,6 +126,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     let applicable: List<Candidate> | null = null;
     let rejected: Finding | null = null;
     let inference: Finding | null = null;
+    let fulfilled: PairIndex | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
         const declaration = family.at(slot);
         const definition = syntax.definition(declaration.index());
@@ -151,6 +153,10 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         if (wrong !== null) {
             rejected ??= wrongArgument(syntax, call, builder, types, signature, wrong, definition, literals);
             continue;
+        }
+        if (family.kind === "Methods" && family.count() > 1 && candidate.actuals !== null) {
+            fulfilled ??= new PairIndex();
+            if (fulfilled.insert(declaration.index(), template.index(), 0) !== null) continue;
         }
         if (winner === null) {
             winner = candidate;

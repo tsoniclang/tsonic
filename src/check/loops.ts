@@ -149,6 +149,10 @@ export class Repetition {
         }
         if (scope !== null) ranges.replace(round.scopes - 1, new ScopeExits(this.node, 0, scope, control.skips()));
         control.close(false);
+        if (scope !== null && control.live() && !writes.leaveScope(syntax, this.node, reports)) {
+            if (reports.stopped()) return null;
+            this.valid = false;
+        }
         return "Done";
     }
 }

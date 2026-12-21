@@ -276,8 +276,21 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Wrong move target");
             }
             const operand = bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)));
-            if (operand?.kind !== "LocalRead" || operand.type.index() !== operation.type.index()) {
+            if ((operand?.kind !== "LocalRead" && operand?.kind !== "FieldRead") || operand.type.index() !== operation.type.index()) {
                 throw new Error("Wrong move operand");
+            }
+            if (operand.kind === "FieldRead") {
+                const leaf = syntax.ungroup(syntax.argument(site, 0));
+                let node = leaf;
+                let selection = bodies.actionAt(node);
+                while (selection?.kind === "FieldRead") {
+                    if (selection.place === null || (node.index() !== leaf.index() && selection.type.index() !== selection.storage.index())
+                        || syntax.readonlyField(bindings.definition(selection.field))) throw new Error("Invalid field move");
+                    node = syntax.ungroup(syntax.child(node, 0));
+                    selection = bodies.actionAt(node);
+                }
+                if (selection?.kind !== "LocalRead" || selection.type.index() !== selection.storage.index()
+                    || syntax.kind(selection.local) === "Const") throw new Error("Missing field move owner");
             }
         }
         if (operation.kind === "ComptimeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {

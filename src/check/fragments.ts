@@ -1,0 +1,93 @@
+import type { Bindings } from "../binding/scopes.js";
+import type { NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { BodyBuilder } from "./contexts.js";
+import type { Place } from "./places.js";
+
+export function extractable(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, input: NodeId,
+    reports: mut<Reports>): boolean {
+    const site = syntax.span(input);
+    const leaf = syntax.ungroup(input);
+    let current = leaf;
+    while (true) {
+        if (!reports.admitWork("access", 1, site)) return false;
+        const action = builder.action(current);
+        if (action?.kind === "LocalRead") {
+            return syntax.kind(action.local) !== "Const" && action.type.index() === action.storage.index();
+        }
+        if (action?.kind !== "FieldRead" || (current.index() !== leaf.index() && action.type.index() !== action.storage.index())
+            || syntax.readonlyField(bindings.definition(action.field))) return false;
+        current = syntax.ungroup(syntax.child(current, 0));
+    }
+}
+
+export class Fragment {
+    readonly place: Place;
+    readonly origin: Span;
+    position: uint32 | null = null;
+
+    constructor(place: Place, origin: Span) {
+        this.place = place;
+        this.origin = origin;
+    }
+}
+
+export class Holes {
+    private active = new List<Fragment>();
+
+    set(this: mut<Holes>, fragment: mut<Fragment>, ready: boolean): void {
+        const index = fragment.position;
+        if (index === null) {
+            if (!ready) {
+                fragment.position = this.active.count();
+                this.active.append(fragment);
+            }
+        } else if (ready) {
+            const last = this.active.pop();
+            if (index < this.active.count()) {
+                this.active.replace(index, last);
+                last.position = index;
+            }
+            fragment.position = null;
+        }
+    }
+
+    count(): uint32 { return this.active.count(); }
+
+    place(index: uint32): Place { return this.active.at(index).place; }
+
+    first(): Span | null { return this.active.count() === 0 ? null : this.active.at(0).origin; }
+
+    complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+            if (!reports.admitWork("flow", 1, site)) return false;
+            const hole = this.active.at(index);
+            if (hole.place.root.index() >= boundary.index()) {
+                reports.report(Finding.access("MOVE02", site, hole.origin));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+            if (!reports.admitWork("flow", 1, site)) return false;
+            const hole = this.active.at(index);
+            const path = hole.place;
+            if (place.root.index() !== path.root.index() || (installing && path.ordinal === place.ordinal)) continue;
+            const shorter = place.depth < path.depth ? place : path;
+            const longer = place.depth < path.depth ? path : place;
+            if (!reports.admitWork("flow", longer.depth - shorter.depth, site)) return false;
+            if (shorter.contains(longer)) {
+                reports.report(Finding.access("MOVE02", site, hole.origin));
+                return false;
+            }
+        }
+        return true;
+    }
+}

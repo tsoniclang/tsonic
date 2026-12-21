@@ -406,8 +406,10 @@ export class ExplicitMove {
     readonly kind: "ExplicitMove" = "ExplicitMove";
     readonly type: TypeId;
     readonly target: MoveTarget;
+    readonly live: boolean;
 
-    constructor(target: MoveTarget) {
+    constructor(target: MoveTarget, live: boolean) {
+        this.live = live;
         this.type = target.type;
         this.target = target;
     }

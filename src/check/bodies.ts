@@ -149,6 +149,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     }
     if (reports.stopped()) return null;
     if (!headers.finishStorage(bindings, reports)) return null;
+    if (!builder.failures.close(syntax, builder, headers.types(), reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish(reports);
 }
@@ -270,6 +271,11 @@ function checkBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         }
         if (point === "Leave") {
             const closed = control.leave();
+            if (control.live() && !writes.leaveScope(syntax, closed.node, reports)) {
+                if (reports.stopped()) return null;
+                if (loops.count() === 0) valid = false;
+                else loops.at(loops.count() - 1).valid = false;
+            }
             const slot = bindings.scopeOf(closed.node).index() - scope.index();
             ranges.replace(slot, new ScopeExits(closed.node, closed.first, exits, control.live()));
             continue;
@@ -298,6 +304,10 @@ function checkBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
             } else {
                 builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
                 if (control.live()) {
+                    if (!writes.holes.complete(syntax.loopBody(current.node), syntax.span(statement), reports)) {
+                        if (reports.stopped()) return null;
+                        current.valid = false;
+                    }
                     const jump = new Completion(form, statement);
                     exits.append(jump);
                     if (!current.transfer(syntax, headers, locals, jump, reports)) return null;
@@ -313,7 +323,8 @@ function checkBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         let accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
         if (control.live() && terminator !== "Normal") {
-            if (terminator === "Return" && !writes.complete(syntax, bindings, statement, reports)) accepted = false;
+            if (terminator === "Return" && ((accepted && !writes.holes.complete(block, syntax.span(statement), reports))
+                || !writes.complete(syntax, bindings, statement, reports))) accepted = false;
             if (reports.stopped()) return null;
             exits.append(new Completion(terminator, statement));
         }

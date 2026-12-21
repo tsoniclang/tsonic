@@ -1,3 +1,4 @@
+import { extractable } from "./fragments.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
@@ -230,7 +231,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     return new TypeTest(result, target, cases);
 }
 
-export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
+export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
     alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
@@ -256,14 +257,18 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         const input = syntax.argument(call, 0);
         if (named.kind === "MoveOperation") {
             const operand = builder.action(syntax.ungroup(input));
-            if (operand?.kind !== "LocalRead") {
-                reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
+            if (operand?.kind === "LocalRead") {
+                if (!locals.writes.consumeLocal(operand.local, operand.storage, syntax.span(input), reports)) return null;
+            } else if (operand?.kind === "FieldRead" && operand.place !== null
+                && extractable(syntax, bindings, builder, input, reports)) {
+                if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports)) return null;
+            } else {
+                if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
                 return null;
             }
-            if (!locals.writes.consumeLocal(operand.local, operand.storage, syntax.span(input), reports)) return null;
             const target = new MoveTarget(operand.type, named);
             commitCallee(syntax, call, builder, target);
-            return new ExplicitMove(target);
+            return new ExplicitMove(target, locals.writes.live());
         }
         if (named.kind === "ComptimeOperation") {
             const literal = literals?.at(syntax.firstArgument(call)) ?? null;

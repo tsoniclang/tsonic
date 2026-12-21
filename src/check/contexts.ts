@@ -1,5 +1,6 @@
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
+import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
@@ -265,7 +266,12 @@ export class BodyMark {
     readonly roots: uint32;
     readonly payloads: uint32;
 
-    constructor(sites: uint32, roots: uint32, payloads: uint32) {
+    readonly skips: uint32;
+    readonly checks: uint32;
+
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks) {
+        this.skips = failures.skips();
+        this.checks = failures.count();
         this.sites = sites;
         this.roots = roots;
         this.payloads = payloads;
@@ -274,6 +280,7 @@ export class BodyMark {
 
 export class BodyBuilder {
     readonly preparation = new Preparation();
+    readonly failures = new FailureChecks();
     private payloads = new List<NodeId>();
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
@@ -473,10 +480,11 @@ export class BodyBuilder {
         }
     }
 
-    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count()); }
+    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures); }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
         this.sites.rewind(mark.sites, first, end);
+        this.failures.rewind(mark.skips, mark.checks);
         while (this.roots.count() > mark.roots) this.roots.pop();
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
     }

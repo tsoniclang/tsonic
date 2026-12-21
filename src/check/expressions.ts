@@ -28,6 +28,7 @@ type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 class Visit {
     alternatives: Alternatives | null = null;
     conditionalExit = false;
+    runtime = true;
     readonly node: NodeId;
     readonly construction: Construction | null;
     readonly position: Position;
@@ -183,7 +184,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Local") {
         return locals.access(syntax, types, builder, node, target.declaration,
-            visit.destination(), visit.resultPosition, reports);
+            visit.destination(), visit.position === "Receiver", visit.resultPosition, reports);
     }
     if (target.kind === "StaticParameter") {
         const variable = headers.typeAt(target.binder);
@@ -398,7 +399,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "This": return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
             visit.resultPosition, initialization, reports);
         case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
-            visit.destination(), visit.position === "Callee", visit.resultPosition, reports);
+            visit.destination(), visit.position === "Callee", visit.position === "Receiver", visit.resultPosition, reports);
         case "Let":
         case "Const":
         case "UninitializedLet": return declareLocal(syntax, headers, builder, node, reports);
@@ -438,7 +439,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "Call":
             if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
                 && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives = new Alternatives();
-            return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
+            return checkCall(syntax, bindings, headers, builder, node, visit.callee, visit.literals,
                 visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
         case "ForUpdate":
         case "ExpressionStatement":
@@ -499,9 +500,12 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             const expected = visit.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             visit.next += 1;
+            if (visit.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
-            pending.append(new Visit(syntax, bindings, owner, child, result, expected,
-                visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports));
+            const operand = new Visit(syntax, bindings, owner, child, result, expected,
+                visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports);
+            operand.runtime = visit.runtime && !visit.blocked && visit.callee?.kind !== "ComptimeOperation";
+            pending.append(operand);
             if (reports.stopped()) return null;
             continue;
         }
@@ -542,6 +546,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (action !== null) {
             builder.decide(node, action);
+            if (!builder.failures.observe(syntax, node, action,
+                visit.runtime && !visit.blocked && locals.writes.live(), locals.writes.holes.first(), reports)) return null;
             if (action.kind === "Comptime") {
                 if (requests !== null) requests.append(node);
                 else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers.types(), node, reports)) return null;

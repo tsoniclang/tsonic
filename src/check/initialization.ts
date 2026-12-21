@@ -1,10 +1,11 @@
+import { Fragment, Holes } from "./fragments.js";
 import { Dependencies, type InputId, View } from "./dependencies.js";
 import type { Action } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -21,12 +22,14 @@ function isState(fact: Fact): fact is State {
 
 class Cell {
     readonly local: uint32 | null;
+    readonly fragment: Fragment | null;
     readonly initial: Fact;
     state: Fact;
     first: Fact | null = null;
     second: Fact | null = null;
 
-    constructor(local: uint32 | null, initial: Fact) {
+    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null = null) {
+        this.fragment = fragment;
         this.initial = initial;
         this.local = local;
         this.state = initial;
@@ -130,6 +133,7 @@ export class Iteration {
 
 export class Initialization {
     readonly owner: DeclarationId | null;
+    readonly holes = new Holes();
     private indices = new PairIndex();
     private paths: Places | null = null;
     private cells = new List<Cell>();
@@ -317,6 +321,27 @@ export class Initialization {
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
 
+    extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>): boolean {
+        if (!this.reachable) return true;
+        if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports)) return false;
+        const next = this.cells.count();
+        const prior = this.indices.insert(place.ordinal, 4, next);
+        if (prior === null) this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin)));
+        this.transition(prior ?? next, "Empty");
+        return true;
+    }
+
+    refill(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): State | null {
+        if (place === null || !this.reachable || this.holes.first() === null) return "Ready";
+        if (!this.holes.available(place, true, site, reports)) return null;
+        const slot = this.indices.lookup(place.ordinal, 4);
+        if (slot === null) return "Ready";
+        const state = this.cells.at(slot).state;
+        if (!isState(state)) throw new Error("Expected field readiness");
+        this.transition(slot, "Ready");
+        return state;
+    }
+
     consumeLocal(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
@@ -344,13 +369,30 @@ export class Initialization {
         return state;
     }
 
+    leaveScope(this: mut<Initialization>, syntax: Syntax, block: NodeId, reports: mut<Reports>): boolean {
+        if (this.holes.count() === 0) return true;
+        const end = syntax.span(block);
+        const site = new Span(end.key(), end.end() - 1, end.end());
+        if (this.holes.complete(block, site, reports)) return true;
+        if (reports.stopped() || !reports.admitWork("flow", this.holes.count(), site)) return false;
+        for (let index = this.holes.count(); index > 0; index -= 1) {
+            const place = this.holes.place(index - 1);
+            if (place.root.index() < block.index()) continue;
+            const slot = this.indices.lookup(place.ordinal, 4);
+            if (slot === null) throw new Error("Missing expired field");
+            this.transition(slot, this.cells.at(slot).initial);
+        }
+        return false;
+    }
+
     private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
         const cell = this.cells.at(slot);
         if (cell.state === after || (!isState(cell.state) && !isState(after) && cell.state.type.index() === after.type.index()
             && cell.state.inputs?.slot === after.inputs?.slot)) return;
-        if (this.iterations.count() !== 0 || (this.boundary !== 0 && (cell.local === null || cell.local < this.boundary))) {
+        if (this.iterations.count() !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             this.changes.append(new Change(slot, cell.state, after));
         }
+        if (cell.fragment !== null) this.holes.set(cell.fragment, after === "Ready");
         if (cell.local === null && after === "Ready") this.readyFields += 1;
         cell.state = after;
     }
@@ -386,6 +428,7 @@ export class Initialization {
 
     private undo(this: mut<Initialization>, change: Change): void {
         const cell = this.cells.at(change.slot);
+        if (cell.fragment !== null) this.holes.set(cell.fragment, change.before === "Ready");
         if (cell.local === null && change.after === "Ready") this.readyFields -= 1;
         cell.state = change.before;
     }
