@@ -51,7 +51,6 @@ export class ModuleValues {
         frame: mut<Initializer>, reports: mut<Reports>): boolean {
         const owner = frame.declaration;
         const end = bindings.extent(owner);
-        const preparation = builder.preparation;
         while (frame.next < end) {
             const site = new NodeId(frame.next);
             if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
@@ -68,8 +67,8 @@ export class ModuleValues {
             const target = bindings.expressionValue(syntax, owner, site);
             if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(target.owner)) continue;
             if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
-            preparation.needType(syntax, target.owner, site, reports, null);
-            if (reports.stopped() || preparation.pending()) return !reports.stopped();
+            builder.preparation.needType(syntax, target.owner, site, reports, null);
+            if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
         }
         return true;
     }

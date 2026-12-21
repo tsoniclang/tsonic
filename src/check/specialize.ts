@@ -1,6 +1,6 @@
 import { appendRow, rowAt, rowCount } from "../platform/list.js";
 import { checkDetachedStorage } from "./retention.js";
-import { type Application, Expansion } from "./preparation.js";
+import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
@@ -128,7 +128,7 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
     if (application.specialization !== null) return application.specialization;
     const active = builder.preparation.current();
     const destination = request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
-        reports, syntax.span(application.site), active !== null && active.kind === "Expansion" ? active.specialization : null);
+        reports, syntax.span(application.site), active === null ? null : active.specialization);
     return destination === null ? null : destination.specialization;
 }
 

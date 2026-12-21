@@ -242,7 +242,15 @@ and the closing read in a cycle diagnostic. A concrete required invocation evalu
 and uses the selected declaration, never an overload search from actual
 values. Only execute an available checked body. The checker, not the
 evaluator, opens a missing declaration. The session keeps one ordered
-stack of demands. Nested initializer reads identify their enclosing active
+stack of demands. Each step holds its source and the exact body,
+initializer, signature task, witness requirement or instance key.
+Keep this path readable while checking the active item. The driver
+owns the mutable initializer and specialization cursors separately.
+Create each cursor on entry, use the top cursor for that role, and
+remove it only on completion of its matching request. A pending
+application preserves the caller until the application is opened.
+
+Nested initializer reads identify their enclosing active
 request until answered. A shared dependency with an answer is not a cycle.
 
 If a module evaluation waits for a function, retain its execution stack

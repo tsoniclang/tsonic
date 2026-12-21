@@ -238,7 +238,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         if (!headers.resolved(target.owner)) {
             if (syntax.localType(bindings.definition(target.owner)) === null) {
                 const active = builder.preparation.current();
-                if (active === null || active.kind !== "Initializer") {
+                if (active === null || !active.initializing) {
                     builder.preparation.needType(syntax, target.owner, node, reports, null);
                 }
             }
