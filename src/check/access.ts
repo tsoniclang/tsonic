@@ -18,7 +18,7 @@ import type { Initialization, Split } from "./initialization.js";
 import type { OperandExit, OperandExits } from "./operand-exits.js";
 import { type Action, type BranchOutcome, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
 
-type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "MoveCallable" | "Address" | "Store";
+type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "Transfer" | "Address" | "Store";
 
 class Projection {
     readonly step: FieldSelection | IndexSelection | PayloadSelection;
@@ -100,6 +100,8 @@ class Grant {
         this.place = place;
     }
 
+    transferred(): boolean { return this.access === "Transfer" || this.access === "Owned"; }
+
     overlaps(other: Place): boolean {
         if (this.access === "Address" && other.depth >= this.place.depth) return false;
         return this.place.overlaps(other);
@@ -124,8 +126,8 @@ class Grants {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, syntax.span(node))) return false;
             const grant = this.active.at(index);
-            // A moved callable is a prepared value. Its old location is free.
-            if (grant.region !== null || grant.access === "MoveCallable") continue;
+            // Prepared owners are checked below as values, independently of their old slots.
+            if (grant.region !== null || grant.transferred()) continue;
             reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(grant.site)));
             return false;
         }
@@ -165,7 +167,7 @@ class Grants {
 
     acquire(this: mut<Grants>, syntax: Syntax, operand: Operand, place: Place, region: uint32 | null, reports: mut<Reports>): boolean {
         const site = syntax.span(operand.site);
-        const moved = operand.access === "MoveCallable";
+        const moved = operand.access === "Transfer";
         const exclusive = moved || operand.access === "Mut" || operand.access === "Move" || operand.access === "Store";
         if (this.writes.loans !== null && this.writes.live() && region === null && operand.access !== "Address"
             && !this.writes.loans.touch(syntax, this.writes, place,
@@ -174,7 +176,7 @@ class Grants {
         for (let index = start; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
             const prior = this.active.at(index);
-            if (prior.access === "MoveCallable" || (!exclusive && prior.access !== "Mut")) continue;
+            if (prior.transferred() || (!exclusive && prior.access !== "Mut")) continue;
             if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
             const earlier = (prior.place.uncertain ?? prior.place).depth;
             const later = (place.uncertain ?? place).depth;
@@ -185,8 +187,8 @@ class Grants {
                 return false;
             }
         }
-        if (operand.access === "Move" || operand.access === "Owned" || operand.access === "Store") return true;
-        if (moved && !this.writes.loans?.carries(place.root)) return true;
+        if (operand.access === "Move" || operand.access === "Store") return true;
+        if ((moved || operand.access === "Owned") && !this.writes.loans?.carries(place.root)) return true;
         if (operand.access !== "Evaluate") {
             const grant = new Grant(operand.site, operand.access, place, region);
             if (operand.delivery !== null) operand.delivery.loans.append(grant);
@@ -203,16 +205,30 @@ class Result {
     readonly kind: "Result" = "Result";
     readonly node: NodeId;
     readonly action: Action;
-    readonly access: "Read" | "Mut";
+    readonly access: "Read" | "Mut" | "Value";
     readonly delivery: Delivery | null;
     readonly suffix: Projection | null;
 
-    constructor(node: NodeId, action: Action, access: "Read" | "Mut", delivery: Delivery | null, suffix: Projection | null) {
+    constructor(node: NodeId, action: Action, access: "Read" | "Mut" | "Value", delivery: Delivery | null, suffix: Projection | null) {
         this.node = node;
         this.action = action;
         this.access = access;
         this.delivery = delivery;
         this.suffix = suffix;
+    }
+
+    selects(source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
+        const path = source.path;
+        if (this.access !== "Value" || path === null || this.suffix === null) return true;
+        if (!reports.admitWork("access", path.fieldCount(), syntax.span(this.node))) return false;
+        let index: uint32 = 0;
+        for (let projection: Projection | null = this.suffix; projection !== null && index < path.fieldCount(); projection = projection.outer) {
+            const step = projection.step;
+            if (step.kind !== "FieldRead" && step.kind !== "FieldCopy" && step.kind !== "FieldPlace") break;
+            if (step.field.index() !== path.field(index).index()) return false;
+            index += 1;
+        }
+        return true;
     }
 }
 
@@ -330,7 +346,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         const loans = writes.loans ??= new Loans();
         loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources);
         if (closure.moving && task.access !== "Evaluate") {
-            const prepared = new Operand(arrow, "MoveCallable", null, null, task.delivery);
+            const prepared = new Operand(arrow, "Transfer", null, null, task.delivery);
             if (!held.acquire(syntax, prepared, writes.places().root(arrow, closure.type), region, reports)) return false;
         }
     }
@@ -412,16 +428,23 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         if (task.kind === "Result") {
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
-                task.node, task.access, task.action.type, reports);
+                task.node, task.access === "Mut" ? "Mut" : "Read", task.action.type, reports,
+                task.access === "Value" ? "Prepared" : "Immediate");
             if (sources === null) return false;
             const region = inactive?.lookup(task.node.index(), 0) ?? null;
             // The formal origins are alternatives. Validate them against preceding
             // operands together, then protect them through each pending index.
             const result = task.delivery ?? new Delivery(task.node);
             const first = result.loans.count();
-            const demand = new Operand(task.node, task.access, null, null, result);
+            if (!reports.admitWork("access", sources.count(), syntax.span(task.node))) return false;
             for (let index: uint32 = 0; index < sources.count(); index += 1) {
                 const source = sources.at(index);
+                if (source.carried || !task.selects(source, syntax, reports)) {
+                    if (reports.stopped()) return false;
+                    continue;
+                }
+                const mode = task.access === "Value" ? source.exclusive ? "Mut" : "Read" : task.access;
+                const demand = new Operand(task.node, mode, null, null, result);
                 if (!held.acquire(syntax, demand, source.place, region, reports)) return false;
             }
             for (let step = task.suffix; step !== null; step = step.outer) {
@@ -468,14 +491,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 const call = task.origin === null ? null : builder.action(task.origin);
                 if (call?.kind !== "ValueCall") throw new Error("Missing callable value invocation");
                 call.invocation = exclusive ? "Mut" : "Read";
-                task = new Operand(task.site, call.invocation, null, null, task.delivery);
+                task = new Operand(task.site, moved === null ? call.invocation : "Transfer", null, null, task.delivery);
             } else if (exclusive) {
                 reports.report(Finding.access("ARROW02", site, syntax.span(input.kind === "LocalRead" ? input.local : node)));
                 return false;
-            }
-            if (moved !== null && action.kind === "ExplicitMove") {
-                if (action.live) pending.append(new Operand(moved, "MoveCallable", null, null, task.delivery));
-                continue;
             }
         }
         if (action.kind === "Closure") {
@@ -502,6 +521,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             }
             builder.copyInput(node, action);
         }
+        // A copied scalar projected from a view ends its demand at
+        // acquisition. The other fields' loans do not travel with it.
+        if (task.access === "Owned" && action.kind !== "Conditional" && action.kind !== "Coalesce"
+            && !canCarry(syntax, bindings, headers, builder, action.type, node, reports)) {
+            task = new Operand(task.site, "Evaluate", null, null, null, suffix, task.presentOnly);
+        }
+        if (reports.stopped()) return false;
         if (task.access === "Mut") {
             const related = task.origin === null ? null : syntax.span(task.origin);
             if (place !== null && !reports.admitWork("access", place.depth, site)) return false;
@@ -606,9 +632,9 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const access = task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
-            // Captures created in either arm are alternatives, including
-            // when the callable itself is supplied by value.
-            if (delivery === null && headers.types().kind(action.type) === "Callable") {
+            // Owners can carry grants from either arm. Publish the alternatives together.
+            if (delivery === null && (headers.types().kind(action.type) === "Callable"
+                || (access === "Owned" && canCarry(syntax, bindings, headers, builder, action.type, node, reports)))) {
                 delivery = new Delivery(task.site);
                 pending.append(delivery);
             }
@@ -622,17 +648,32 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             }
             if (action.kind === "Conditional") pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
         } else if (action.kind === "ExplicitMove") {
-            if (action.live) pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
-        } else if (signature !== null) {
-            const access = headers.types().resultBinding(signature).access;
-            if (access !== "Value" && (suffix !== null || task.access === "Read" || task.access === "Mut")) {
-                if (delivery === null && (task.access === "Read" || task.access === "Mut")) {
+            if (action.live) pending.append(new Operand(syntax.argument(node, 0),
+                task.access === "Evaluate" ? "Move" : "Transfer", null, null, delivery, suffix));
+        } else if (signature !== null || action.kind === "FixedArrayElements") {
+            const binding = signature === null ? null : headers.types().resultBinding(signature);
+            const access = binding?.access ?? "Value";
+            const supplied = task.access === "Read" || task.access === "Mut" || task.access === "Owned";
+            const carries = access !== "Value" || (binding !== null && binding.count() !== 0)
+                || ((action.kind === "ExplicitCopy" || action.kind === "FixedArrayElements")
+                    && canCarry(syntax, bindings, headers, builder, action.type, node, reports));
+            if (reports.stopped()) return false;
+            if (carries && (suffix !== null || supplied)) {
+                if (delivery === null && supplied) {
                     delivery = new Delivery(task.site);
                     pending.append(delivery);
                 }
                 pending.append(new Result(node, action, access, delivery, suffix));
             }
             pending.append(held.untilReturn());
+            if (signature === null) {
+                for (let index = count; index > 1; index -= 1) {
+                    const element = syntax.child(node, index - 1);
+                    if (suspension && index < count) pending.append(new Prepared(element));
+                    pending.append(new Operand(element, "Owned", null, null));
+                }
+                continue;
+            }
             if (fault !== null) pending.append(fault);
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.access === "Owned"))) {
@@ -650,14 +691,11 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const start = action.kind === "BindLocal" ? count - 1
                 : action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceLocal" || action.kind === "InitializeLocal"
                     || action.kind === "ReplaceParameter" || action.kind === "InitializeParameter" || action.kind === "ConditionalParameterWrite"
-                    || action.kind === "CheckOverflow" || action.kind === "FixedArrayElements" ? 1 : 0;
+                    || action.kind === "CheckOverflow" ? 1 : 0;
             if (writes.loans !== null && start === 1 && syntax.kind(node) === "Assign") {
                 pending.append(new Operand(syntax.child(node, 0), "Store", null, null));
             }
-            const array = action.kind === "FixedArrayElements";
-            if (array && suspension) pending.append(held.untilReturn());
             for (let index = count; index > start; index -= 1) {
-                if (suspension && array && index < count) pending.append(new Prepared(syntax.child(node, index - 1)));
                 pending.append(new Operand(syntax.child(node, index - 1), "Evaluate", null, null));
             }
         }

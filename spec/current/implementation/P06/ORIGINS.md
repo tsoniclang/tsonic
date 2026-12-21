@@ -146,6 +146,15 @@ evaluation of its fallback. Joining those facts does not evaluate source.
 At a call, full-expression temporaries may support immediate use, not a
 stored or escaping loan.
 
+For an argument like `new View(a)`, end the constructor's input grants
+when construction finishes. Immediately deliver the result's declared
+supports with their own permissions. Hold the selected paths through
+any intervening subscript and through the consuming call. A projection
+uses only the overlapping leaves. Apply the same rule to a copied view
+and to the loans carried by elements of an explicit fixed array. Preserve
+independent fields, unrelated constructor inputs and the freedom to
+reuse a moved slot.
+
 For a field or element of a borrowed call result, root the projection at
 the selected grant occurrence, with its declared referent type. This
 records where to project the location returned at execution. It does not

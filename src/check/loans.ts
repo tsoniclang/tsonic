@@ -499,10 +499,12 @@ function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
 }
 
 export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>, purpose: "Referent" | "Environment" | "Replacement" | "Guard" = "Referent"): List<Support> | null {
+    writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>,
+    purpose: "Referent" | "Environment" | "Replacement" | "Guard" | "Immediate" | "Prepared" = "Referent"): List<Support> | null {
     const definition = bindings.definition(owner);
     const types = headers.types();
-    const environment = purpose === "Environment" || purpose === "Replacement";
+    const environment = purpose === "Environment" || purpose === "Replacement" || purpose === "Prepared";
+    const immediate = purpose === "Immediate" || purpose === "Prepared";
     const sources = new List<Support>();
     const pending = new List<Requirement>();
     const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
@@ -615,6 +617,12 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             continue;
         }
         const signature = selectedSignature(action);
+        // A fresh read input survives the full expression. Follow what
+        // it carries without creating a persistent place for the temporary.
+        if (immediate && !carrying && demand.mode === "Read" && (signature === null || types.resultBinding(signature).access === "Value")) {
+            pending.append(new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
+            continue;
+        }
         if (purpose === "Guard" && demand.mode === "Read" && (action.kind === "ExplicitMove"
             || (signature !== null && types.resultBinding(signature).access === "Value"))) continue;
         if (signature === null) return refuse(syntax, node, reports);
