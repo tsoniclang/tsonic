@@ -2,25 +2,34 @@ import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { HeaderId } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
 
+// An absent result stops preparation. A completed lookup may still be invalid.
+class InputTerm implements ImplicitlyCopyable {
+    readonly type: TypeId | null;
+
+    constructor(type: TypeId | null) { this.type = type; }
+}
+
+const invalidTerm = new InputTerm(null);
+
 function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
-    site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
-    if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return null;
+    site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
+    if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return invalidTerm;
     const action = builder.action(syntax.definition(owner.index()));
     if (action === null) {
         builder.preparation.need(syntax, owner, site, reports, null);
-        return "Unavailable";
+        return null;
     }
-    if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
+    if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return invalidTerm;
     const value = action.value;
     return value === true || value === false || (value !== "Absence" && value.kind === "Number")
-        ? headers.editTypes().constant(value) : null;
+        ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
 }
 
 export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -38,41 +47,45 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
             if (targetInput === null) throw new Error("Missing static input");
             const domain = headers.inputDomain(targetInput);
             if (domain === null) return false;
-            if (input.constant === null) throw new Error("Missing constant prerequisite");
-            const term = moduleInput(syntax, headers, builder, input.constant, site, domain, reports);
-            if (term === "Unavailable") return false;
-            if (term === null) {
+            const owner = input.constant;
+            if (owner === null) throw new Error("Missing constant prerequisite");
+            const term = moduleInput(syntax, headers, builder, owner, site, domain, reports);
+            if (term === null) return false;
+            if (term.type === null) {
                 reports.report(Finding.staticArgument(syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
                 return false;
             }
-            headers.editFormation().annotations.assign(site, term);
+            headers.editFormation().annotations.assign(site, term.type);
         }
         headers.inputs.edit(key).next += 1;
     }
 }
 
 export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
-    site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
+    site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
     const input = builder.inputSource(site);
-    if (input === null) return headers.typeAt(site);
-    if (input.kind === "Parameter") return null;
-    if (input.kind === "Constant") return moduleInput(syntax, headers, builder, input.owner, site, domain, reports);
+    if (input === null) return new InputTerm(headers.typeAt(site));
+    if (input.kind === "Parameter") return invalidTerm;
+    if (input.kind === "Constant") {
+        const owner = input.owner;
+        return moduleInput(syntax, headers, builder, owner, site, domain, reports);
+    }
     let local = input.declaration;
     while (true) {
-        if (!reports.admitWork("dependency", 1, syntax.span(site))) return "Unavailable";
+        if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
         const binding = builder.action(local);
         if (binding === null || binding.kind !== "BindLocal" || binding.type.index() !== domain.index()
-            || !scalarOwner(syntax, headers.types(), binding, builder.instances, null)) return null;
+            || !scalarOwner(syntax, headers.types(), binding, builder.instances, null)) return invalidTerm;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
-        if (action !== null && action.kind === "StaticRead") return action.variable;
+        if (action !== null && action.kind === "StaticRead") return new InputTerm(action.variable);
         if (action !== null && (action.kind === "LocalRead" || action.kind === "LocalCopy")) {
             local = action.local;
             continue;
         }
         const fact = locals.constants().operand(syntax, builder, headers, root, reports);
-        if (fact === null) return "Unavailable";
-        return fact.value === null ? null : headers.editTypes().constant(fact.value);
+        if (fact === null) return null;
+        return fact.value === null ? invalidTerm : new InputTerm(headers.editTypes().constant(fact.value));
     }
 }
 
@@ -95,12 +108,12 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
-        if (term === "Unavailable") return false;
-        if (term === null) {
+        if (term === null) return false;
+        if (term.type === null) {
             reports.report(Finding.staticArgument(syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
             return false;
         }
-        headers.editFormation().annotations.assign(input, term);
+        headers.editFormation().annotations.assign(input, term.type);
     }
     return headers.resumeAnnotation(bindings, range, reports);
 }

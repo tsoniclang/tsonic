@@ -411,8 +411,8 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                     return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
-                if (input === "Unavailable") return null;
-                actual = input;
+                if (input === null) return null;
+                actual = input.type;
             } else actual = headers.typeAt(node);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (actual === null && !literal && !named) return null;
