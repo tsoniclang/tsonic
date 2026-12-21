@@ -69,17 +69,16 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     if (trace === null) return false;
     while (rowCount(stack) !== 0) {
         let frame = editLast(stack);
-        const call = frame.invocation;
         if (frame.kind === "Expression" && (frame.action.kind === "Comptime" || frame.action.kind === "ConstantRead")) break;
-        const running = call !== null && (frame.kind === "Release" || frame.running);
-        const handle = running && !call.failed() && call.protected();
+        const running = frame.kind === "Release" || frame.running;
+        const handle = running && frame.invocation !== null && !frame.invocation.failed() && frame.invocation.protected();
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.hasTemporaries(temporaries)
             || (frame.action.kind === "Construct" && frame.running && frame.first !== null)))) {
             if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
             let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
             if (previous === null) error.origin = trace;
-            if (handle) call.raise(error);
+            if (handle && frame.invocation !== null) frame.invocation.raise(error);
             else if (frame.kind === "Expression") frame.pending = error;
             return true;
         }

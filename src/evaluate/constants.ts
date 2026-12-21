@@ -185,7 +185,7 @@ export class ScalarFacts {
                     appendRow<Step>(stack, new Frame(child, action, true, site, false, active + 1, call.storage, call.storage.specialization, valueInput,
                         temporaryCount(temporaries)));
                 } else {
-                    const error = call === null ? null : call.takeFailure();
+                    const error = frame.invocation === null ? null : frame.invocation.takeFailure();
                     if (error !== null) {
                         if (!propagate(syntax, headers.editTypes(), request, frame.node, stack,
                             temporaryCount(temporaries), error, reports)) return null;

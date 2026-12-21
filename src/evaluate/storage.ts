@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -57,7 +57,7 @@ export class Layouts {
 
 class Traversal {
     readonly source: Aggregate;
-    readonly target: Aggregate | null;
+    private target: Aggregate | null;
     next: uint32;
 
     private constructor(source: Aggregate, duplicate: boolean) {
@@ -72,6 +72,10 @@ class Traversal {
         if (!source.complete() || (source.fields !== null && !source.fields.materializable)
             || (source.fill === null && source.stored() !== source.count)) return null;
         return new Traversal(source, duplicate);
+    }
+
+    finish(this: owned<Traversal>): Aggregate {
+        return this.target ?? this.source;
     }
 
     install(this: mut<Traversal>, value: ConstantValue | Location): void {
@@ -93,8 +97,7 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: Evaluati
         let current = editLast(stack);
         const source = current.source;
         if (current.next === source.stored()) {
-            const completed = popRow(stack);
-            const finished = completed.target ?? completed.source;
+            const finished = popRow(stack).finish();
             if (rowCount(stack) === 0) return finished;
             editLast(stack).install(finished);
             continue;

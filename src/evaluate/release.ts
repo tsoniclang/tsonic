@@ -24,10 +24,11 @@ export function liveDepth(frame: Step): uint32 {
 
 export function leave(syntax: Syntax, functions: Functions | null, frame: mut<Step>,
     reports: mut<Reports>): Release | null {
-    let call = frame.invocation;
-    if (call === null || call.release === null || call.source === null) throw new Error("Missing release");
-    const child = release(syntax, functions, call.release, call.source, frame.site, liveDepth(frame), reports);
-    call.release = null;
+    if (frame.invocation === null || frame.invocation.release === null || frame.invocation.source === null) {
+        throw new Error("Missing release");
+    }
+    const child = release(syntax, functions, frame.invocation.release, frame.invocation.source, frame.site, liveDepth(frame), reports);
+    frame.invocation.release = null;
     return child;
 }
 

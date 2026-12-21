@@ -134,7 +134,7 @@ export class Frame {
     readonly active: uint32;
     readonly specialization: InstanceId | null;
     readonly environment: CallStorage | null;
-    readonly invocation: Activation | null;
+    invocation: Activation | null;
     private referent: Location | null;
     cell: Location | null;
     captured: Location | null;
@@ -294,12 +294,12 @@ export class Frame {
         else if (!this.running && mode.needsCell()
             && (!mode.argument() || (this.action.kind === "OperatorUpdate" && this.next === 1))) this.cell = cell;
         if (this.action.kind === "FixedArrayElements") {
-            const array = this.first;
-            if (array === null || array === true || array === false || array === "Absence" || array === "Fault"
-                || array === "Dynamic" || array.kind !== "FixedArray" || value === "Dynamic" || value === "Fault" || value === null) {
+            if (this.first === null || this.first === true || this.first === false || this.first === "Absence"
+                || this.first === "Fault" || this.first === "Dynamic" || this.first.kind !== "FixedArray"
+                || value === "Dynamic" || value === "Fault" || value === null) {
                 throw new Error("Unresolved array element");
             }
-            array.append(value);
+            this.first.append(value);
             return;
         }
         if (this.invocation !== null) {
@@ -340,7 +340,7 @@ export class Frame {
         return true;
     }
 
-    update(syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
+    update(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
         if (this.environment === null) throw new Error("Missing update activation");
         const action = this.action;
         if (this.cell !== null) {
