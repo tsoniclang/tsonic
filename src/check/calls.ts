@@ -163,27 +163,27 @@ export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
 function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>,
     literals: PendingOperands | null, reports: mut<Reports>): ValueCall | null {
     const callee = syntax.child(call, 0);
-    const value = builder.action(callee);
-    if (value === null) return null;
-    const kind = headers.types().kind(value.type);
+    const signature = builder.actionType(callee);
+    if (signature === null) return null;
+    const kind = headers.types().kind(signature);
     if (kind !== "Callable") {
         reports.report(Finding.mismatch("CALL01", syntax.span(callee), null, "Callable", kind));
         return null;
     }
-    const count = headers.types().parameterCount(value.type);
+    const count = headers.types().parameterCount(signature);
     const supplied = syntax.argumentCount(call);
     if (count !== supplied) {
         reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), count, supplied));
         return null;
     }
-    const wrong = mismatch(syntax, call, builder, headers, value.type, null, literals, reports, null);
+    const wrong = mismatch(syntax, call, builder, headers, signature, null, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
         reports.report(wrong.finding(syntax));
         return null;
     }
-    const result = headers.types().resultType(value.type);
-    return new ValueCall(result, value.type);
+    const result = headers.types().resultType(signature);
+    return new ValueCall(result, signature);
 }
 
 function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: Scalar | CopyOperation,
@@ -325,13 +325,14 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             reports.report(Finding.external("UNSAFE02", syntax.span(body), syntax.span(call)));
             return null;
         }
+        const result = operation.type;
         while (syntax.kind(input) === "GroupedExpression") {
-            builder.decide(input, new EvaluationAction("Group", operation.type));
+            builder.decide(input, new EvaluationAction("Group", result));
             input = syntax.child(input, 0);
         }
-        builder.decide(arrow, new EvaluationAction("Acknowledgement", operation.type));
-        commitCallee(syntax, call, builder, new UnsafeAction("UnsafeTarget", operation.type, named));
-        return new UnsafeAction("Unsafe", operation.type, named);
+        builder.decide(arrow, new EvaluationAction("Acknowledgement", result));
+        commitCallee(syntax, call, builder, new UnsafeAction("UnsafeTarget", result, named));
+        return new UnsafeAction("Unsafe", result, named);
     }
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named !== null && named.kind === "Collection") {

@@ -335,8 +335,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (target !== null && target.kind !== "LocalPlace" && target.kind !== "ParameterPlace"
                 && target.kind !== "FieldPlace" && target.kind !== "IndexPlace") {
                 const right = syntax.child(node, 1);
-                const value = builder.action(right);
-                if (value === null || !builder.fit(syntax, headers, right, target.type, value.type, null, reports)) return null;
+                const expected = target.type;
+                const value = builder.actionType(right);
+                if (value === null || !builder.fit(syntax, headers, right, expected, value, null, reports)) return null;
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }

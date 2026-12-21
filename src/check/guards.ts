@@ -64,14 +64,16 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     if (!writes.live()) return true;
     const receiver = syntax.ungroup(action.target.base);
-    const base = builder.action(receiver);
-    if (base === null) throw new Error("Missing lock receiver");
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, base.type, reports, Requirements.lock());
+    const type = builder.actionType(receiver);
+    if (type === null) throw new Error("Missing lock receiver");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, type, reports, Requirements.lock());
     if (sources === null) return false;
     writes.ensureLoans();
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         if (!Loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, null)) return false;
     }
+    const base = builder.action(receiver);
+    if (base === null) throw new Error("Missing lock receiver");
     const place = writes.locate(syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
     Loans.bind(writes, node, false, sources, node);

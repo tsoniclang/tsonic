@@ -818,9 +818,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
 
 export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): NodeList | null {
-    const action = builder.action(builder.delivered(syntax, source));
-    if (action === null) return null;
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, action.type, reports, Requirements.operand(valueMode));
+    const type = builder.actionType(builder.delivered(syntax, source));
+    if (type === null) return null;
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
     if (rowCount(sources) === 0) return roots;

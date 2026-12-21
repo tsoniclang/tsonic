@@ -61,7 +61,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
     return true;
 }
 
-export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: BodyBuilder,
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
@@ -169,14 +169,14 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
         const source = syntax.parameter(bindings.definition(owner), action.parameter);
         if (action.kind === "ParameterPlace" && headers.parameterAccess(syntax, source).owned()) return true;
-        return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
+        const storage = action.storage;
+        return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
-    if (action.kind === "LocalPlace") {
-        if (action.access.value()) return true;
-        return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
-    }
-    if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
-        return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
+    if (action.kind === "LocalPlace" || action.kind === "LocalRead" || action.kind === "LocalCopy") {
+        if (action.kind === "LocalPlace" && action.access.value()) return true;
+        const source = action.local;
+        const storage = action.storage;
+        return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
     if (action.kind === "Closure") {
         if (action.captures === null) return true;
