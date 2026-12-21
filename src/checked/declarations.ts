@@ -13,8 +13,19 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
         const role = bodies.useAt(site, context);
         if (role === "StaticArgument") {
             const term = headers.typeAt(site);
-            if (term === null || headers.types().kind(term) !== "StaticValue" || bodies.parameterAt(site) !== slot) {
-                throw new Error("Missing literal term");
+            if (term === null || bodies.parameterAt(site) !== slot) throw new Error("Missing static term");
+            const source = bindings.inputSource(site);
+            if (source === null) {
+                if (headers.types().kind(term) !== "StaticValue") throw new Error("Missing literal term");
+            } else {
+                const origin = source.kind === "Constant" ? bindings.definition(source.owner)
+                    : source.kind === "Local" ? source.declaration : null;
+                const domain = headers.types().staticDomain(term);
+                const binder = bindings.staticInput(site);
+                const formal = binder === null ? null : headers.typeAt(binder);
+                if (origin === null || domain === null || formal === null
+                    || headers.types().staticDomain(formal)?.index() !== domain.index()
+                    || bodies.actionAt(origin)?.type.index() !== domain.index()) throw new Error("Wrong static annotation input");
             }
             continue;
         }

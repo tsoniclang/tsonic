@@ -14,6 +14,16 @@ import { checkCapabilities } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
+export class HeaderMark {
+    readonly obligations: uint32;
+    readonly annotations: uint32;
+
+    constructor(formation: SignatureFormation) {
+        this.obligations = formation.requirements.mark();
+        this.annotations = formation.mark();
+    }
+}
+
 export class Headers {
     private pendingStorage: Storage | null;
     private readonly table: Types;
@@ -21,27 +31,38 @@ export class Headers {
     private readonly annotations: Annotations;
     readonly conformance: Conformance;
     private readonly domains: Uint32Vector;
-    private pendingValues: ValueRequirements | null;
+    private pending: SignatureFormation | null;
 
-    constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
-        requirements: ValueRequirements, conformance: Conformance, storage: Storage) {
+    constructor(types: Types, syntax: Syntax, formation: SignatureFormation, domains: Uint32Vector,
+        conformance: Conformance, storage: Storage) {
         this.pendingStorage = storage;
         this.conformance = conformance;
-        this.pendingValues = requirements;
+        this.pending = formation;
         this.domains = domains;
         this.table = types;
         this.syntax = syntax;
-        this.annotations = annotations;
+        this.annotations = formation.annotations;
     }
 
-    requirements(): ValueRequirements {
-        if (this.pendingValues === null) throw new Error("Value requirements already closed");
-        return this.pendingValues;
+    formation(): SignatureFormation {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending;
+    }
+
+    requirements(): ValueRequirements { return this.formation().requirements; }
+
+    mark(): HeaderMark { return new HeaderMark(this.formation()); }
+
+    rewind(this: mut<Headers>, mark: HeaderMark): void {
+        this.requirements().rewind(mark.obligations);
+        this.formation().rewind(mark.annotations);
     }
 
     finishDomains(this: mut<Headers>, reports: mut<Reports>): boolean {
-        const values = this.requirements();
-        this.pendingValues = null;
+        const formation = this.formation();
+        const values = formation.requirements;
+        this.pending = null;
+        if (!checkApplications(this.syntax, this.table, formation, this.conformance.contracts, reports)) return false;
         return values.finishRequirements(this.table, reports)
             && this.conformance.checkDomains(this.syntax, this.table, values, reports);
     }
@@ -69,7 +90,7 @@ export class Headers {
 
     inferConstant(this: mut<Headers>, id: DeclarationId, type: TypeId): void {
         const node = this.syntax.definition(id.index());
-        if (this.pendingValues === null || this.syntax.kind(node) !== "ModuleConstant" || this.syntax.localType(node) !== null
+        if (this.pending === null || this.syntax.kind(node) !== "ModuleConstant" || this.syntax.localType(node) !== null
             || this.resolved(id)) throw new Error("Not an inferred constant header");
         this.annotations.assign(node, type);
         this.annotations.assign(this.syntax.definitionName(node), type);
@@ -177,7 +198,6 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const storage = new Storage();
     if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
-    if (!checkApplications(syntax, types, formation, conformance.contracts, reports)) return null;
     if (!formation.requirements.finishRequirements(types, reports)) return null;
-    return new Headers(types, syntax, formation.annotations, domains, formation.requirements, conformance, storage);
+    return new Headers(types, syntax, formation, domains, conformance, storage);
 }

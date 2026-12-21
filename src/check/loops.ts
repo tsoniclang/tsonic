@@ -2,7 +2,7 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import type { Headers } from "../signatures/headers.js";
+import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Control } from "./control.js";
@@ -15,14 +15,14 @@ import { applyEdge } from "./refinement.js";
 class Round {
     readonly iteration: Iteration;
     readonly decisions: BodyMark;
-    readonly obligations: uint32;
+    readonly obligations: HeaderMark;
     readonly diagnostics: uint32;
     readonly scopes: uint32;
 
     constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>, scopes: uint32) {
         this.iteration = iteration;
         this.decisions = builder.mark();
-        this.obligations = headers.requirements().mark();
+        this.obligations = headers.mark();
         this.diagnostics = reports.beginFlow();
         this.scopes = scopes;
     }
@@ -132,7 +132,7 @@ export class Repetition {
             const end = syntax.subtreeEnd(this.node);
             if (!reports.admitWork("flow", end - this.node.index(), site)) return null;
             builder.rewind(round.decisions, this.node.index(), end);
-            headers.requirements().rewind(round.obligations);
+            headers.rewind(round.obligations);
             locals.forgetConstants();
             while (ranges.count() > round.scopes) ranges.pop();
             this.exits = new List<Completion>();

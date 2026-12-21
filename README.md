@@ -40,8 +40,10 @@ operand. Its scalar domain can be a transparent alias such as
 respective calls. A direct call can use a literal, an outer static
 parameter or a named constant, including an imported one. With
 `const bits:uint32=3;`, `scale<bits>(x)` selects that same instance.
-A nominal input can also supply a static parameter by inference. Named
-values in type declarations and fixed arrays are separate steps.
+A nominal input can also supply a static parameter by inference. Inside
+a body, a named constant can also set the shape of a local annotation,
+construction or type test, as in `new Dim<bits>()`. Named values in
+declaration signatures and fixed arrays are separate steps.
 
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,

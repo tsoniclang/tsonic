@@ -74,6 +74,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             }
             if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
             path.append(frame);
+            if (bindings.staticInput(site) !== null) continue;
             const binding = bindings.typeBinding(site);
             if (binding === null || binding.kind !== "Source" || binding.position !== null) continue;
             const target = binding.owner;

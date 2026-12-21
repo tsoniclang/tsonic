@@ -295,6 +295,19 @@ source declaration or local separately from the normalized typed value:
 `width<size>()` can identify the declaration of size and still share
 the same entry as `width<4>()`. The argument is not a runtime operand.
 
+For a declared type application or constructor, identify the argument's
+slot on the actual bound declaration. Do not follow an alias edge through
+a value argument. An immutable local supplying a type argument becomes
+available only after its initializer is checked. Keep the containing
+annotation range pending at its exact use. Resolve its named inputs with
+the same scalar and lexical rules as direct calls. Form the complete
+annotation with the ordinary type machinery before checking that use.
+This includes nested applications in patterns and explicit call arguments.
+A pending dependency or a repeated flow round discards provisional
+annotations and obligations together. Check application bounds on the
+completed arguments before closing domain obligations. A named argument
+retains its source and its normalized type in the actual checked context.
+
 ## Open function headers
 
 Parse the same binder group on a function, between its name and the first

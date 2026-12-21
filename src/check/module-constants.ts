@@ -68,7 +68,7 @@ export class ModuleValues {
             if (reports.stopped() || preparation.pending()) return !reports.stopped();
         }
         const mark = builder.mark();
-        const requirements = headers.requirements().mark();
+        const requirements = headers.mark();
         const findings = reports.bodyCheckpoint();
         const count = this.requests.count();
         if (initializer(syntax, bindings, headers, builder, owner, this.requests, reports)) return true;
@@ -77,7 +77,7 @@ export class ModuleValues {
         if (preparation.pending()) {
             if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
             builder.rewind(mark, root.index(), end);
-            headers.requirements().rewind(requirements);
+            headers.rewind(requirements);
             reports.abandonBody(findings);
             while (this.requests.count() > count) this.requests.pop();
         } else this.facts.unavailable(root);

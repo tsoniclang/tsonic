@@ -1,3 +1,4 @@
+import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -141,35 +142,6 @@ function outerContext(headers: Headers, builder: mut<BodyBuilder>, method: Metho
 }
 
 type Trial = Choice<Candidate, Finding>;
-
-function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
-    site: NodeId, domain: TypeId, reports: mut<Reports>): TypeId | "Unavailable" | null {
-    const input = builder.inputSource(site);
-    if (input === null) return headers.typeAt(site);
-    if (input.kind === "Parameter") return null;
-    const types = headers.types();
-    if (input.kind === "Constant") {
-        if (headers.resolved(input.owner) && headers.declaredType(input.owner).index() !== domain.index()) return null;
-        const action = builder.action(syntax.definition(input.owner.index()));
-        if (action === null) {
-            builder.preparation.need(syntax, input.owner, site, reports);
-            return "Unavailable";
-        }
-        if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;
-        const value = action.value;
-        return value === true || value === false || (value !== "Absence" && value.kind === "Number")
-            ? types.constant(value) : null;
-    }
-    const local = input.declaration;
-    if (syntax.kind(local) !== "Const" || builder.action(local)?.type.index() !== domain.index()) return null;
-    const root = syntax.child(local, syntax.childCount(local) - 1);
-    const action = builder.action(syntax.ungroup(root));
-    if (action?.kind === "StaticRead") return action.variable;
-    const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
-    if (fact === null) return "Unavailable";
-    if (fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
-    return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
-}
 
 export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,

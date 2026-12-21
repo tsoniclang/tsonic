@@ -68,6 +68,7 @@ class BindingRows {
     resolutions: Uint32Vector;
     variables = new PairIndex();
     inputs = new PairIndex();
+    inputBinders = new PairIndex();
     sources = new List<InputSource>();
     members = new PairIndex();
     staticMembers = new PairIndex();
@@ -215,9 +216,18 @@ export class Bindings {
         return input?.owner.index() === owner.index() ? input.binder : null;
     }
 
+    staticInput(site: NodeId): NodeId | null {
+        const target = this.rows.inputBinders.lookup(site.index(), 0);
+        if (target === null) return null;
+        const binder = new NodeId(target);
+        return this.staticBound(binder) === null ? null : binder;
+    }
+
     inputSource(site: NodeId): InputSource | null {
         const index = this.rows.inputs.lookup(site.index(), 0);
-        return index === null ? null : this.rows.sources.at(index);
+        if (index === null) return null;
+        if (this.rows.inputBinders.lookup(site.index(), 0) !== null && this.staticInput(site) === null) return null;
+        return this.rows.sources.at(index);
     }
 
     typeBinding(site: NodeId): TypeBinding | CoreType | null {
@@ -387,10 +397,14 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
 }
 
 function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, locals: LexicalNames,
-    owner: DeclarationId, list: NodeId): void {
-    for (let index: uint32 = 0; index < syntax.childCount(list); index += 1) {
+    owner: DeclarationId, list: NodeId, parameters: NodeId | null): void {
+    const offset = parameters === null ? 0 : 1;
+    if (parameters !== null && syntax.childCount(list) !== syntax.childCount(parameters) + offset) return;
+    for (let index: uint32 = offset; index < syntax.childCount(list); index += 1) {
         const site = syntax.child(list, index);
-        if (syntax.kind(site) !== "TypeName") continue;
+        if (syntax.kind(site) !== "TypeName" || bindings.wildcardOwner(site) !== null) continue;
+        const binder = parameters === null ? null : syntax.child(parameters, index - offset);
+        if (binder !== null && syntax.childCount(binder) !== 2) continue;
         const name = syntax.nameId(site);
         const local = locals.resolve(name.index());
         const slot = bindings.signaturePosition(owner, name);
@@ -398,11 +412,17 @@ function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, 
         if (local !== 0) source = new Local(new NodeId(local - 1));
         else if (slot !== null) source = new Parameter(slot);
         else {
-            if (bindings.staticParameter(owner, name) !== null) continue;
+            const variable = bindings.variable(owner.index(), name);
+            if (variable !== null) {
+                const binding = rows.heads.sourceType(variable);
+                if (syntax.childCount(binding.site) === 2 && syntax.constraintHead(syntax.child(binding.site, 1)).index() >= rows.resolutions.count()) continue;
+                if (bindings.staticParameter(owner, name) !== null) continue;
+            }
             const value = bindings.moduleValue(site);
             if (value === "Absence" || value?.kind !== "Constant") continue;
             source = value;
         }
+        if (binder !== null) rows.inputBinders.insert(site.index(), 0, binder.index());
         rows.inputs.insert(site.index(), 0, rows.sources.count());
         rows.sources.append(source);
     }
@@ -422,6 +442,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     let pendingCall: NodeId | null = null;
     let patternCall: NodeId | null = null;
     let patternEnd: uint32 = 0;
+    const missing = new List<NodeId>();
     let next: uint32 = 0;
     for (let position: uint32 = 0; position < syntax.count(); position += 1) {
         const node = new NodeId(position);
@@ -473,7 +494,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             pendingCall = null;
         }
         if (kind === "TypeArguments" && position >= patternEnd) {
-            bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(next - 1), node);
+            bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(next - 1), node, null);
         }
         if (position < patternEnd && patternCall !== null) {
             if (kind === "TypeApplication") {
@@ -499,10 +520,28 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 if (core !== null) target = core.position + 1;
             }
             rows.resolutions.append(target);
-            if (target === 0 && !symbols.broken(name, false) && bindings.inputSource(node) === null
-                && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
+            if (target === 0 && !symbols.broken(name, false)) {
+                if (rows.inputBinders.lookup(position, 0) !== null) missing.append(node);
+                else if (bindings.inputSource(node) === null && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
+            }
+            if (kind === "TypeHead" && target !== 0 && position > 0) {
+                const application = new NodeId(position - 1);
+                const role = bindings.typeBinding(node);
+                if (syntax.kind(application) === "TypeApplication" && role?.kind === "Source" && role.position === null) {
+                    const parameters = syntax.typeParameters(role.site);
+                    if (parameters !== null) bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(declaration), application, parameters);
+                }
+            }
         } else if (kind === "ValueName" || kind === "ConstructorName") {
             rows.resolutions.append(locals.resolve(syntax.nameId(node).index()));
+            if (kind === "ConstructorName") {
+                const owner = bindings.declarationAt(next - 1);
+                const binding = bindings.expressionValue(syntax, owner, node);
+                if (binding !== "Absence" && binding?.kind === "Constructor") {
+                    const parameters = syntax.typeParameters(bindings.definition(binding.owner));
+                    if (parameters !== null) bindInputs(syntax, bindings, rows, locals, owner, new NodeId(position - 1), parameters);
+                }
+            }
         } else {
             rows.resolutions.append(0);
         }
@@ -515,6 +554,10 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 if (!reports.report(Finding.duplicate(syntax.span(binding), syntax.span(first)))) return null;
             }
         }
+    }
+    for (let index: uint32 = 0; index < missing.count(); index += 1) {
+        const node = missing.at(index);
+        if (bindings.staticInput(node) === null && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
     }
     return bindings;
 }

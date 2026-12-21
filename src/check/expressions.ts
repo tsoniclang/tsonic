@@ -1,3 +1,4 @@
+import { prepareInputs } from "./static-inputs.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -453,6 +454,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
     const form = syntax.kind(root);
     const initializer = requests !== null;
     const annotation = initializer ? syntax.localType(definition) : form === "Let" || form === "Const" ? syntax.localType(root) : null;
+    if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
     const destination = form === "Return" ? headers.resultType(owner) : annotation === null ? null : headers.typeAt(annotation);
     pending.append(new Visit(syntax, bindings, owner, root, initializer, destination, false, "Value", headers, builder, reports));
     while (pending.count() !== 0) {
@@ -478,6 +480,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             const expected = visit.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped()) return null;
             visit.next += 1;
+            if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             pending.append(new Visit(syntax, bindings, owner, child, result, expected,
                 visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports));
             if (reports.stopped()) return null;

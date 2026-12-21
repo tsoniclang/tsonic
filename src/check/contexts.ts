@@ -311,8 +311,8 @@ export class BodyBuilder {
         for (let index = start.index(); index < end; index += 1) {
             const type = new NodeId(index);
             const kind = syntax.kind(type);
-            if (kind === "TypeName" || kind === "TypeHead" || kind === "Magnitude") this.associate(type, kind, declaration, slot);
-            else if (syntax.staticLiteral(type)) this.associate(type, "StaticArgument", declaration, slot);
+            if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, "StaticArgument", declaration, slot);
+            else if (kind === "TypeName" || kind === "TypeHead" || kind === "Magnitude") this.associate(type, kind, declaration, slot);
             else if (kind === "SignatureInput") this.associate(type, "SignatureInput", declaration, slot);
             else if (kind === "BindingName") this.associate(type, "SignatureName", declaration, slot);
             else this.associate(type, "Annotation", declaration, slot);

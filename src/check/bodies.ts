@@ -149,7 +149,7 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: BodyBuilde
 function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     id: DeclarationId, reports: mut<Reports>): boolean {
     const mark = builder.mark();
-    const requirements = headers.requirements().mark();
+    const requirements = headers.mark();
     const findings = reports.bodyCheckpoint();
     const body = checkBody(syntax, bindings, headers, builder, id, reports);
     if (reports.stopped()) return false;
@@ -158,7 +158,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const end = syntax.subtreeEnd(block);
         if (!reports.admitWork("bodies", end - block.index(), syntax.span(block))) return false;
         builder.rewind(mark, block.index(), end);
-        headers.requirements().rewind(requirements);
+        headers.rewind(requirements);
         reports.abandonBody(findings);
         return true;
     }
