@@ -60,7 +60,7 @@ export class CallStorage implements SlotOwner {
         this.locals = null;
     }
 
-    installReceiver(this: mut<CallStorage>, receiver: Aggregate | Location): void {
+    installReceiver(this: mut<CallStorage>, receiver: owned<Aggregate | Location>): void {
         if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");
         appendRow<Stored>(this.slots, receiver);
         this.firstParameter = 1;
@@ -83,7 +83,7 @@ export class CallStorage implements SlotOwner {
         return receiver;
     }
 
-    argument(this: mut<CallStorage>, value: RuntimeValue | Location): void {
+    argument(this: mut<CallStorage>, value: owned<RuntimeValue | Location>): void {
         appendRow<Stored>(this.slots, value);
     }
 
@@ -132,7 +132,7 @@ export class CallStorage implements SlotOwner {
         return readStored(rowAt(this.slots, slot));
     }
 
-    write(this: mut<CallStorage>, slot: uint32, value: Stored, retain: boolean): void {
+    write(this: mut<CallStorage>, slot: uint32, value: owned<Stored>, retain: boolean): void {
         if (retain || storedLocation(value) !== null) throw new Error("Field initialization in activation");
         let target = storedLocation(editRow(this.slots, slot));
         if (target !== null) target.write(value, false);
@@ -145,18 +145,18 @@ export class CallStorage implements SlotOwner {
         return value;
     }
 
-    replace(this: mut<CallStorage>, slot: uint32, value: RuntimeValue): void {
+    replace(this: mut<CallStorage>, slot: uint32, value: owned<RuntimeValue>): void {
         this.write(this.firstParameter + slot, value, false);
     }
 
-    bind(this: mut<CallStorage>, node: NodeId, value: Stored): void {
+    bind(this: mut<CallStorage>, node: NodeId, value: owned<Stored>): void {
         if (this.locals === null) this.locals = new PairIndex();
         const previous = this.locals.insert(node.index(), 0, rowCount(this.slots));
         if (previous === null) appendRow(this.slots, value);
         else replaceRow(this.slots, previous, value);
     }
 
-    assign(this: mut<CallStorage>, node: NodeId, value: RuntimeValue): void {
+    assign(this: mut<CallStorage>, node: NodeId, value: owned<RuntimeValue>): void {
         this.write(this.localSlot(node), value, false);
     }
 

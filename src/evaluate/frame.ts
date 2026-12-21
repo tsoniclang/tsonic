@@ -113,7 +113,7 @@ export class Delivery {
     readonly value: RuntimeValue | null;
     readonly replace: boolean;
 
-    constructor(value: RuntimeValue | null, replace: boolean) {
+    constructor(value: owned<RuntimeValue | null>, replace: boolean) {
         this.kind = "Delivery";
         this.value = value;
         this.replace = replace;
@@ -144,7 +144,7 @@ export class Frame {
     running: boolean;
     next: uint32;
     first: Fact | null;
-    last: Fact | null;
+    private later: Fact | null;
 
     constructor(calls: mut<Calls>, node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
         active: uint32, environment: CallId | null, specialization: InstanceId | null, demand: InputMode,
@@ -162,7 +162,7 @@ export class Frame {
         this.demand = demand;
         this.running = false;
         this.first = null;
-        this.last = null;
+        this.later = null;
         this.specialization = specialization;
         this.active = active;
         this.environment = environment;
@@ -286,7 +286,7 @@ export class Frame {
         return valueInput;
     }
 
-    take(this: mut<Frame>, calls: mut<Calls>, value: Fact | null, cell: Location | null, mode: InputMode): void {
+    take(this: mut<Frame>, calls: mut<Calls>, value: owned<Fact | null>, cell: owned<Location | null>, mode: InputMode): void {
         if (mode.installation()) {
             if (cell === null || this.role !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;
@@ -327,7 +327,20 @@ export class Frame {
             return;
         }
         if (this.next === 1) this.first = value;
-        if (value !== null) this.last = value;
+        else if (value !== null) this.later = value;
+    }
+
+    takeCapture(this: mut<Frame>): RuntimeValue {
+        if (this.role !== "Closure" || this.next === 0) throw new Error("Expected static capture");
+        const value = this.next === 1 ? this.first : this.later;
+        if (value === null || value === "Fault" || value === "Dynamic") throw new Error("Missing static capture");
+        if (this.next === 1) this.first = null;
+        else this.later = null;
+        return value;
+    }
+
+    faulted(): boolean {
+        return this.first === "Fault" || this.later === "Fault";
     }
 
     executeNext(): boolean {
@@ -340,7 +353,7 @@ export class Frame {
         return true;
     }
 
-    update(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
+    update(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, value: owned<RuntimeValue>): null {
         if (this.environment === null) throw new Error("Missing update activation");
         const action = decision(builder, this.node);
         if (this.cell !== null) {
@@ -406,7 +419,7 @@ export class Frame {
             return this.captured.read();
         }
         const left = this.first;
-        const right = this.last;
+        const right = this.later ?? left;
         if (left === "Dynamic" || right === "Dynamic") throw new Error("Dynamic subexpression in constant");
         if (left === "Fault" || right === "Fault") return "Fault";
         if (this.demand.location() && this.environment !== null && (action.kind === "ParameterRead"

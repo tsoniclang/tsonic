@@ -98,7 +98,7 @@ class CaptureStore implements SlotOwner {
         return readStored(value);
     }
 
-    write(this: mut<CaptureStore>, position: uint32, value: Stored, retain: boolean): void {
+    write(this: mut<CaptureStore>, position: uint32, value: owned<Stored>, retain: boolean): void {
         let cell = editRow(this.cells, position);
         if (!cell.moving || retain || storedLocation(value) !== null) throw new Error("Invalid capture write");
         cell.value = value;
@@ -187,9 +187,8 @@ export class Functions {
         if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
         const plan = action.captures;
         if (frame.next !== 0) {
-            const input = frame.last;
-            if (input === null || input === "Fault" || input === "Dynamic") throw new Error("Missing static capture");
-            this.captures.acquire(key, action.moving, plan.at(frame.next - 1).writes, input);
+            const writes = plan.at(frame.next - 1).writes;
+            this.captures.acquire(key, action.moving, writes, frame.takeCapture());
         }
         if (frame.next === plan.count()) return true;
         if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;

@@ -71,7 +71,7 @@ class Traversal {
         return this.target ?? this.source;
     }
 
-    install(this: mut<Traversal>, value: ConstantValue | Location): void {
+    install(this: mut<Traversal>, value: owned<ConstantValue | Location>): void {
         if (this.target === null) return;
         if (this.source.fill === null) this.target.append(value);
         else this.target.write(this.source.key(this.next - 1), value, false);

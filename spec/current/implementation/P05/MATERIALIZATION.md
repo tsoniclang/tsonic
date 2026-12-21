@@ -112,7 +112,10 @@ location, not a recipe to choose one origin at runtime.
 
 Select each input's delivery once when requesting it. Retain that
 selection across suspension and use it also for an immediate cached
-answer. A group or chosen arm passes the need for a value, owner,
+answer. Keep the first operand in one position. Store a later value
+separately only when delivered. A unary operation or a short circuit
+with no later value uses the first position directly. A group or chosen
+arm passes the need for a value, owner,
 projection or location to the inside. Only the original consumer can
 install a loan field or bind a particular formal parameter. Delivering
 the inner expression cannot perform that outer installation.

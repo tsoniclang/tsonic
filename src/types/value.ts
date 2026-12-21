@@ -78,7 +78,7 @@ export type Stored = RuntimeValue | Location | null;
 export interface SlotOwner {
     read(position: uint32): RuntimeValue | null;
     take(this: mut<SlotOwner>, position: uint32): RuntimeValue | null;
-    write(this: mut<SlotOwner>, position: uint32, value: Stored, retain: boolean): void;
+    write(this: mut<SlotOwner>, position: uint32, value: owned<Stored>, retain: boolean): void;
 }
 
 export class Location {
@@ -95,7 +95,7 @@ export class Location {
     read(): RuntimeValue | null { return this.owner.read(this.position); }
     take(this: mut<Location>): RuntimeValue | null { return this.owner.take(this.position); }
 
-    write(this: mut<Location>, value: Stored, retain: boolean): void {
+    write(this: mut<Location>, value: owned<Stored>, retain: boolean): void {
         this.owner.write(this.position, value, retain);
     }
 }
@@ -154,7 +154,7 @@ export class Aggregate implements SlotOwner {
         return this.identity === other.identity;
     }
 
-    append(this: mut<Aggregate>, value: Stored): void {
+    append(this: mut<Aggregate>, value: owned<Stored>): void {
         if (this.fill !== null || rowCount(this.values) >= this.count) throw new Error("No pending slot");
         appendRow(this.values, value);
     }
@@ -213,7 +213,7 @@ export class Aggregate implements SlotOwner {
         return takeStored(exchangeRow<Stored>(this.values, position, null));
     }
 
-    write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {
+    write(this: mut<Aggregate>, position: uint32, value: owned<Stored>, retain: boolean): void {
         if (position >= this.count) invalidRange("Invalid slot");
         const binding = storedLocation(value) !== null;
         if (binding && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
@@ -322,7 +322,7 @@ export class InterfaceValue implements SlotOwner {
 
     take(this: mut<InterfaceValue>, _position: uint32): RuntimeValue | null { throw new Error("Read-only interface view"); }
 
-    write(this: mut<InterfaceValue>, _position: uint32, _value: Stored, _retain: boolean): void {
+    write(this: mut<InterfaceValue>, _position: uint32, _value: owned<Stored>, _retain: boolean): void {
         throw new Error("Read-only interface view");
     }
 }

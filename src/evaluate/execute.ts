@@ -165,7 +165,7 @@ export class Activation {
         this.exit = error;
     }
 
-    receive(this: mut<Activation>, value: RuntimeValue | null, source: Location | null): void {
+    receive(this: mut<Activation>, value: owned<RuntimeValue | null>, source: owned<Location | null>): void {
         if (this.awaiting.test()) {
             if (value !== true && value !== false) throw new Error("Expected checked test");
             this.taken = value;

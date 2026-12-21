@@ -491,7 +491,7 @@ export class ScalarFacts {
             if ((action.kind === "BindLocal" || action.kind === "DeclareLocal")
                 && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             if (frame.enabled && (action.kind === "Convert" || action.kind === "Arithmetic" || action.kind === "Compound")
-                && frame.first !== "Fault" && frame.last !== "Fault" && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
+                && !frame.faulted() && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
             let value = frame.complete(run.calls, syntax, builder, headers.types(), this.codec, reports);
             if (reports.stopped()) return null;
             if (value === "Dynamic" && action.kind === "ConstantRead" && this.initializers) {
