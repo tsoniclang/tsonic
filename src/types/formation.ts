@@ -1,11 +1,12 @@
 import { type ResultBinding, ResultBindings } from "./origins.js";
+import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -61,7 +62,11 @@ export function libraryKind(kind: TypeKind): LibraryKind | null {
 }
 
 export class TypeList {
-    private slots = new Uint32Vector(0xffff_ffff);
+    private slots: Uint32Vector;
+
+    constructor() { this.slots = new Uint32Vector(0xffff_ffff); }
+
+    pop(this: mut<TypeList>): TypeId { return new TypeId(this.slots.pop()); }
 
     clear(this: mut<TypeList>): void { this.slots.clear(); }
     append(this: mut<TypeList>, type: TypeId): void { this.slots.append(type.index()); }
@@ -253,10 +258,31 @@ class StaticValue {
 
 type TypeRow = LibraryType | StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
+const primitiveCount: uint32 = 15;
+
+function primitiveSlot(kind: PrimitiveKind): uint32 {
+    if (kind === "Int8") return 0;
+    if (kind === "Int16") return 1;
+    if (kind === "Int32") return 2;
+    if (kind === "Int64") return 3;
+    if (kind === "UInt8") return 4;
+    if (kind === "UInt16") return 5;
+    if (kind === "UInt32") return 6;
+    if (kind === "UInt64") return 7;
+    if (kind === "Float32") return 8;
+    if (kind === "Float64") return 9;
+    if (kind === "Boolean") return 10;
+    if (kind === "String") return 11;
+    if (kind === "Never") return 12;
+    if (kind === "Absence") return 13;
+    if (kind === "Void") return 14;
+    throw new Error("Invalid primitive kind");
+}
+
 export class Types {
     private rows = new List<TypeRow>();
     private hole: TypeId | null = null;
-    private primitives = new List<TypeId>();
+    private primitives: Words;
     private variables = new PairIndex();
     private constructors = new PairIndex();
     private applications = new PairIndex();
@@ -280,6 +306,8 @@ export class Types {
     private copyRights = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
+
+    constructor() { this.primitives = allocateWords(primitiveCount); }
 
     count(): uint32 { return this.rows.count(); }
     kind(id: TypeId): TypeKind { return this.rows.at(id.index()).kind; }
@@ -322,12 +350,9 @@ export class Types {
         return this.slots.at(signature.start + position);
     }
 
-    private knownPrimitive(kind: PrimitiveKind): TypeId | null {
-        for (let position: uint32 = 0; position < this.primitives.count(); position += 1) {
-            const primitive = this.primitives.at(position);
-            if (this.kind(primitive) === kind) return primitive;
-        }
-        return null;
+    private knownPrimitive(slot: uint32): TypeId | null {
+        const end = readWord(this.primitives, slot);
+        return end === 0 ? null : new TypeId(end - 1);
     }
 
     valueType(value: RuntimeValue): TypeId {
@@ -335,17 +360,18 @@ export class Types {
             && value.kind !== "Number" && value.kind !== "Text") return value.type;
         const kind = value === true || value === false ? "Boolean" : value === "Absence" ? value
             : value.kind === "Text" ? "String" : value.domain;
-        const id = this.knownPrimitive(kind);
+        const id = this.knownPrimitive(primitiveSlot(kind));
         if (id === null) throw new Error("Missing constant domain");
         return id;
     }
 
     primitive(this: mut<Types>, kind: PrimitiveKind): TypeId {
-        const known = this.knownPrimitive(kind);
+        const slot = primitiveSlot(kind);
+        const known = this.knownPrimitive(slot);
         if (known !== null) return known;
         const id = new TypeId(this.count());
         this.rows.append(new Primitive(kind));
-        this.primitives.append(id);
+        writeWord(this.primitives, slot, this.count());
         return id;
     }
 
@@ -690,7 +716,7 @@ export class Types {
         if (reports.stopped()) return null;
         if (members.count() < 2) throw new Error("Expected at least two union members");
         if (!reports.admitWork("alternatives", members.count(), span)) return null;
-        const flat = new TypeList();
+        let flat = new TypeList();
         for (let position: uint32 = 0; position < members.count(); position += 1) {
             const type = members.at(position);
             const kind = this.kind(type);
@@ -716,7 +742,7 @@ export class Types {
             if (first === second) return 0;
             return first < second ? -1 : 1;
         });
-        const unique = new TypeList();
+        let unique = new TypeList();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
             const type = flat.at(order.at(index));
             if (index === 0 || type.index() !== unique.at(unique.count() - 1).index()) unique.append(type);
@@ -727,7 +753,7 @@ export class Types {
     joinCases(this: mut<Types>, storage: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
         if (first.index() === storage.index() || second.index() === storage.index()) return storage;
         if (first.index() === second.index()) return first;
-        const inputs = new TypeList();
+        let inputs = new TypeList();
         inputs.append(first);
         inputs.append(second);
         return this.union(inputs, reports, site);

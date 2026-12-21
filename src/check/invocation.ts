@@ -1,3 +1,4 @@
+import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -60,7 +61,7 @@ class Invocation {
 
 export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, root: NodeId, site: NodeId | null, scopes: mut<CheckedScopes> | null,
-    requests: mut<List<NodeId>> | null, reports: mut<Reports>): boolean {
+    requests: mut<NodeList> | null, reports: mut<Reports>): boolean {
     const creators = new List<Invocation>();
     let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site, null);
     const definition = bindings.definition(owner);

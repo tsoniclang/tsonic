@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
@@ -114,11 +115,11 @@ class Grants {
     private firstExclusive: uint32 | null = null;
     private readonly writes: mut<Initialization>;
 
-    readonly prepared: List<NodeId> | null;
+    prepared: NodeList | null;
 
     constructor(writes: mut<Initialization>, suspension: boolean) {
         this.writes = writes;
-        this.prepared = suspension ? new List<NodeId>() : null;
+        this.prepared = suspension ? new NodeList() : null;
     }
 
     suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -151,7 +152,7 @@ class Grants {
 
     release(this: mut<Grants>, syntax: Syntax, task: Release, reports: mut<Reports>): boolean {
         const mark = task.mark;
-        if (this.prepared !== null) while (this.prepared.count() > task.prepared) this.prepared.pop();
+        if (this.prepared !== null) this.prepared.truncate(task.prepared);
         while (this.active.count() > mark) {
             const grant = this.active.pop();
             if (grant.access !== "Address" && this.writes.loans !== null && this.writes.live() && grant.region === null

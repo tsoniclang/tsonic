@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
@@ -6,7 +7,6 @@ import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Initializer } from "./preparation.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkCount } from "./arithmetic.js";
@@ -37,9 +37,15 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
 }
 
 export class ModuleValues {
-    readonly requests = new List<NodeId>();
-    private counts = new List<NodeId>();
-    private facts = new ScalarFacts("Initializers");
+    requests: NodeList;
+    private counts: NodeList;
+    private facts: ScalarFacts;
+
+    constructor() {
+        this.requests = new NodeList();
+        this.counts = new NodeList();
+        this.facts = new ScalarFacts("Initializers");
+    }
 
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         frame: mut<Initializer>, reports: mut<Reports>): boolean {

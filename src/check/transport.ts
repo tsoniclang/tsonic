@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -28,7 +29,7 @@ function captureSource(capture: Capture): NodeId {
 function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
-    const pending = new List<NodeId>();
+    let pending = new NodeList();
     const seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {

@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { Crossing, joinCuts } from "./continuations.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
@@ -175,7 +176,7 @@ export class Initialization {
     private dependencies: Dependencies | null = null;
     private reachable = true;
     private transfers = false;
-    private movedCaptures: List<NodeId> | null = null;
+    private movedCaptures: NodeList | null = null;
     private reach: InputId | null = null;
     private readyFields: uint32 = 0;
     private fields: uint32 = 0;
@@ -577,7 +578,7 @@ export class Initialization {
         const previous = this.indices.insert(local.index(), 0, next);
         if (previous === null) {
             this.cells.append(new Cell(local.index(), "Ready"));
-            if (this.captured(local)) (this.movedCaptures ??= new List<NodeId>()).append(local);
+            if (this.captured(local)) (this.movedCaptures ??= new NodeList()).append(local);
         }
         this.transition(previous ?? next, "Empty");
         return true;

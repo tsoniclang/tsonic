@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -174,9 +175,10 @@ export class BodyAnnotation {
     readonly self: TypeId | null;
     readonly role: "Local" | "Pattern" | "Argument";
     readonly direct: NodeId | null;
-    readonly inputs = new List<NodeId>();
+    inputs: NodeList;
 
     constructor(root: NodeId, end: uint32, self: TypeId | null, role: "Local" | "Pattern" | "Argument", direct: NodeId | null) {
+        this.inputs = new NodeList();
         this.root = root;
         this.end = end;
         this.self = self;
@@ -496,7 +498,7 @@ export class SignatureFormation {
 
     constraintArguments(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
-        const argumentsList = new TypeList();
+        let argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
         const contract = bindings.typeBinding(syntax.child(claim, 0));
         if (contract?.kind !== "Source") throw new Error("Missing source constraint");

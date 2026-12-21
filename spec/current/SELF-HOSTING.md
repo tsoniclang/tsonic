@@ -322,6 +322,17 @@ range should borrow its table once. Keep IDs type-distinct in source and
 direct in native code. Do not introduce a universal integer ID that can
 silently cross domains.
 
+Store node-only, declaration-only and type-only sequences as dense
+unsigned words. Use a separate nominal list API for each domain and
+reconstruct a small immutable ID on read or consuming pop. A rollback
+can shorten the live prefix with one validated count. No removed word
+is readable until overwritten. Field paths built from the leaf use one
+owned sequence and reverse it in place for root-first consumption.
+Index the finite primitive domains directly. A slot is zero before
+first use, then holds the row count just after successful insertion.
+This preserves lazy allocation, even for the first row at index zero.
+Cache slots have no connection to the prelude or external type identity.
+
 ```ts
 import type { ImplicitlyCopyable, uint32 } from "tsonic/core";
 

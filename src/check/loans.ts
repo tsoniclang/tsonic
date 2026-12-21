@@ -1,3 +1,4 @@
+import { DeclarationList, NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -54,15 +55,13 @@ function projects(origin: Origin | null, place: Place | null): boolean {
     return true;
 }
 
-function projection(into: Place | null): List<DeclarationId> {
-    const prefix = new List<DeclarationId>();
+function projection(into: Place | null): DeclarationList {
+    let fields = new DeclarationList();
     for (let current = into; current !== null && current.parent !== null; current = current.parent) {
-        if (current.field === null) {
-            while (prefix.count() !== 0) prefix.pop();
-        } else prefix.append(current.field);
+        if (current.field === null) fields.clear();
+        else fields.append(current.field);
     }
-    const fields = new List<DeclarationId>();
-    while (prefix.count() !== 0) fields.append(prefix.pop());
+    fields.reverse();
     return fields;
 }
 
@@ -76,7 +75,7 @@ function rebase(source: Support, from: Place | null, into: Place | null): Suppor
     const path = source.path;
     const skip = from?.depth ?? 0;
     if (skip === 0 && (into === null || into.depth === 0)) return source;
-    const fields = projection(into);
+    let fields = projection(into);
     if (path !== null && !into?.indexed) {
         for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
     }
@@ -455,7 +454,7 @@ function forward(sources: mut<List<Support>>, source: Support,
             continue;
         }
         if (target.fieldCount() === 0) continue;
-        const fields = new List<DeclarationId>();
+        let fields = new DeclarationList();
         for (let index: uint32 = 0; index < target.fieldCount(); index += 1) fields.append(target.field(index));
         for (let index = depth; index < length; index += 1) fields.append(path.field(index));
         path = new Origin(fields, target.parameter, path.access, source.carried, path.shape, null);
@@ -675,12 +674,12 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
 }
 
 export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers,
-    builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): List<NodeId> | null {
+    builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): NodeList | null {
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, "Read", action.type, reports, "Prepared");
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
-    const roots = new List<NodeId>();
+    let roots = new NodeList();
     if (sources.count() === 0) return roots;
     const seen = new PairIndex();
     if (!reports.admitWork("access", sources.count(), syntax.span(source))) return null;

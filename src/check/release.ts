@@ -7,7 +7,7 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
+import { TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
@@ -61,8 +61,13 @@ class StorageProfile {
 }
 
 class StorageWork {
-    readonly inline = new List<TypeId>();
-    readonly persistent = new List<TypeId>();
+    inline: TypeList;
+    persistent: TypeList;
+
+    constructor() {
+        this.inline = new TypeList();
+        this.persistent = new TypeList();
+    }
 
     empty(): boolean { return this.inline.count() === 0 && this.persistent.count() === 0; }
 }
@@ -72,7 +77,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     const types = headers.types();
     const site = syntax.span(origin);
     const seen = new PairIndex();
-    const present = new StorageWork();
+    let present = new StorageWork();
     let conditional: StorageWork | null = null;
     present.inline.append(root);
     const result = new StorageProfile();

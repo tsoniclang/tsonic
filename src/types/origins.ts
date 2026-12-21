@@ -1,3 +1,4 @@
+import { type DeclarationList } from "../model/id-lists.js";
 import type { DeclarationId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -7,7 +8,7 @@ export type OriginShape = "Leaf" | "Subtree" | "Common";
 export type ResultAccess = "Read" | "Mut" | "Value";
 
 export class Origin {
-    private readonly path: List<DeclarationId>;
+    private readonly path: DeclarationList;
     readonly parameter: uint32 | null;
 
     readonly access: ResultAccess;
@@ -15,7 +16,7 @@ export class Origin {
     readonly shape: OriginShape;
     readonly inputDepth: uint32 | null;
 
-    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean, shape: OriginShape,
+    constructor(path: DeclarationList, parameter: uint32 | null, access: ResultAccess, carried: boolean, shape: OriginShape,
         inputDepth: uint32 | null) {
         this.inputDepth = inputDepth;
         this.shape = shape;

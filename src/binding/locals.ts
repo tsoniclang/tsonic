@@ -1,3 +1,4 @@
+import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -28,7 +29,7 @@ export class Captures {
         return index === null ? null : this.rows.at(index);
     }
 
-    record(this: mut<Captures>, syntax: Syntax, arrows: List<NodeId>, occurrence: NodeId,
+    record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,
         root: NodeId, reports: mut<Reports>): boolean {
         let through: NodeId | null = null;
         for (let depth = arrows.count(); depth > 0; depth -= 1) {

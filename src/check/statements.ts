@@ -1,3 +1,4 @@
+import { type NodeList } from "../model/id-lists.js";
 import { OperandExits, type OperandExit } from "./operand-exits.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, releaseFailure } from "./release.js";
@@ -79,7 +80,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>,
-    reports: mut<Reports>, requests: mut<List<NodeId>> | null = null): ExitKind | null {
+    reports: mut<Reports>, requests: mut<NodeList> | null = null): ExitKind | null {
     if (cursor.failed) {
         cursor.failed = false;
         cursor.suspended = null;
@@ -156,7 +157,7 @@ function deliver(syntax: Syntax, cursor: mut<Statement>, pending: List<Visit>, s
 }
 
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<List<NodeId>> | null,
+    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
     reports: mut<Reports>): ExitKind | null {
     const pending = cursor.pending;
     const definition = bindings.definition(owner);

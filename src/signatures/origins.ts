@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { loanPaths, type LoanPath } from "./origin-paths.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
@@ -54,7 +55,9 @@ class OriginMaps {
     private readonly matched = new PairIndex();
     private readonly terms = new PairIndex();
     private readonly maps = new PairIndex();
-    private readonly entries = new List<NodeId>();
+    private entries: NodeList;
+
+    constructor() { this.entries = new NodeList(); }
 
     select(this: mut<OriginMaps>, syntax: Syntax, bindings: Bindings, term: NodeId, field: DeclarationId,
         reports: mut<Reports>): NodeId | null {

@@ -1,3 +1,4 @@
+import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { type ReceiverAccess, TypeList } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { matchingClaim } from "../signatures/contracts.js";
@@ -438,11 +439,11 @@ export class BodyBuilder {
     readonly continuations = new Continuations();
     readonly releases = new Releases();
     checking: CheckedScopes | null = null;
-    releaseRoots: List<DeclarationId> | null = null;
-    private payloads = new List<NodeId>();
+    releaseRoots: DeclarationList | null = null;
+    private payloads: NodeList;
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
-    readonly roots = new List<NodeId>();
+    roots: NodeList;
     private readonly decided: Uint32Vector;
     private definitions: List<Definition | null> | null = new List<Definition | null>();
     private declarations: Uint32Vector;
@@ -454,6 +455,8 @@ export class BodyBuilder {
     constructor(nodes: uint32, bindings: Bindings, headers: Headers) {
         this.headers = headers;
         this.bindings = bindings;
+        this.payloads = new NodeList();
+        this.roots = new NodeList();
         this.decided = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
         this.sites = new Sites(nodes);
@@ -671,8 +674,8 @@ export class BodyBuilder {
         this.retention.rewind(mark.retention);
         this.replacements.rewind(mark.replacements);
         this.continuations.rewind(mark.holdings);
-        while (this.roots.count() > mark.roots) this.roots.pop();
-        while (this.payloads.count() > mark.payloads) this.payloads.pop();
+        this.roots.truncate(mark.roots);
+        this.payloads.truncate(mark.payloads);
     }
 
     fit(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, destination: TypeId, source: TypeId,
@@ -686,7 +689,7 @@ export class BodyBuilder {
         const form = syntax.kind(root);
         if (form !== "Conditional" && form !== "Coalesce") return true;
         // Commit only after the enclosing use has selected its convention.
-        const pending = new List<NodeId>();
+        let pending = new NodeList();
         pending.append(root);
         while (pending.count() !== 0) {
             const choice = pending.pop();
@@ -729,7 +732,7 @@ export class BodyBuilder {
             if (types.kind(arm) !== "Interface") continue;
             const width = types.argumentCount(arm);
             if (!reports.admitWork("conformance", width, site)) return false;
-            const argumentsList = new TypeList();
+            let argumentsList = new TypeList();
             for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(types.argument(arm, slot));
             const claim = matchingClaim(types, this.substitutions, claims, receiver, source, types.nominalOwner(arm),
                 argumentsList, false, reports, site);
@@ -842,7 +845,7 @@ export class BodyBuilder {
         if (this.definitions.at(declaration.index()) !== null) throw new Error("Already completed body");
         const scopes = checked?.kind === "Body" ? checked.scopes : checked;
         if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
-            this.releaseRoots ??= new List<DeclarationId>();
+            this.releaseRoots ??= new DeclarationList();
             this.releaseRoots.append(declaration);
         }
         this.definitions.replace(declaration.index(), new Definition(syntax, declaration, checked));

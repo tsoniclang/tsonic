@@ -1,3 +1,4 @@
+import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -36,7 +37,7 @@ export class Retention {
         while (this.edges.count() > mark) this.edges.pop();
     }
 
-    connect(this: mut<Retention>, formal: NodeId | null, sources: List<NodeId>, argument: NodeId,
+    connect(this: mut<Retention>, formal: NodeId | null, sources: NodeList, argument: NodeId,
         syntax: Syntax, reports: mut<Reports>): boolean {
         const count = sources.count();
         if (count === 0) return true;

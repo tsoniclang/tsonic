@@ -21,7 +21,7 @@ function concreteHead(types: Types, type: TypeId): boolean {
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
     const seen = new PairIndex();
-    const stack = new List<TypeId>();
+    let stack = new TypeList();
     for (let slot: uint32 = 0; slot < partials.count(); slot += 1) stack.append(partials.at(slot));
     while (stack.count() > 0) {
         const pattern = stack.pop();
@@ -91,7 +91,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
 function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
     const count = width(types, source);
     if (count > 1 && !reports.admitWork("relation", count, site)) return null;
-    const kept = new TypeList();
+    let kept = new TypeList();
     let possible = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = arm(types, source, slot);
@@ -123,8 +123,8 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
         if (!validate(types, partials, reports, site)) return null;
     }
     if (types.kind(source) === "Never") return new Partition(empty, source);
-    const matched = new TypeList();
-    const remaining = new TypeList();
+    let matched = new TypeList();
+    let remaining = new TypeList();
     let next: uint32 = 0;
     let exact: uint32 = 0;
     let openInput = false;

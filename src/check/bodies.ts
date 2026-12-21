@@ -1,3 +1,4 @@
+import { DeclarationList } from "../model/id-lists.js";
 import { checkAffinity } from "./transport.js";
 import { checkConditions } from "./external.js";
 import { checkIndex } from "./indexing.js";
@@ -24,7 +25,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
     const builder = new BodyBuilder(syntax.count(), bindings, headers);
-    const constants = new List<DeclarationId>();
+    let constants = new DeclarationList();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
@@ -327,7 +328,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);
-        while (values.requests.count() > requests) values.requests.pop();
+        values.requests.truncate(requests);
         if (preparation.pending()) {
             preparation.arrows = null;
             return true;

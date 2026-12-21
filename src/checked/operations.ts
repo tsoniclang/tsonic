@@ -1,9 +1,9 @@
+import { NodeList } from "../model/id-lists.js";
 import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
-import { List } from "../platform/list.js";
 import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
@@ -130,7 +130,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
     const unit = bodies.context(context);
     const body = unit.body;
     const scopes = unit.scopes;
-    let arrows: List<NodeId> | null = null;
+    let arrows: NodeList | null = null;
     let moving: NodeId | null = null;
     let nested: uint32 = 0;
     let ordinal: uint32 = body === null ? 0 : 1;
@@ -234,7 +234,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (exits === null || exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
                 nested += checkExits(syntax, bindings, bodies, scopes, exits);
             }
-            if (arrows === null) arrows = new List<NodeId>();
+            if (arrows === null) arrows = new NodeList();
             arrows.append(site);
             index = root.index() - 1;
             continue;

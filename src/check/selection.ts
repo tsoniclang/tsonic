@@ -9,7 +9,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
+import { TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { PendingChoice, type PendingOperands } from "./literals.js";
 
@@ -155,7 +155,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         const site = syntax.span(arrow.site);
         if (!reports.admitWork("candidate", candidates.count(), site)) return false;
         const first = candidates.at(0);
-        const expectations = new List<TypeId>();
+        let expectations = new TypeList();
         let same = true;
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
             const context = arrow.selected(syntax, types.parameterType(candidates.at(index).signature, slot), reports);

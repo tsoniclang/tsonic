@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { NodeId } from "../model/ids.js";
 import type { Headers } from "../signatures/headers.js";
@@ -249,7 +250,9 @@ class FailureGraph {
 export function failureEdge(syntax: Syntax, action: Action): boolean { return effect(syntax, action) !== null; }
 
 export class FailureChecks {
-    private excluded = new List<NodeId>();
+    private excluded: NodeList;
+
+    constructor() { this.excluded = new NodeList(); }
     private exclusions: PairIndex | null = null;
 
     inactive(this: mut<FailureChecks>, site: Span, reports: mut<Reports>): PairIndex | null {
@@ -268,7 +271,7 @@ export class FailureChecks {
     count(): uint32 { return this.obligations.count(); }
 
     rewind(this: mut<FailureChecks>, skipped: uint32, count: uint32): void {
-        while (this.excluded.count() > skipped) this.excluded.pop();
+        this.excluded.truncate(skipped);
         while (this.obligations.count() > count) this.obligations.pop();
     }
 

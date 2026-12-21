@@ -1,3 +1,4 @@
+import { DeclarationList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -45,7 +46,7 @@ class Cursor {
 }
 
 export class LoanPath {
-    readonly fields = new List<DeclarationId>();
+    fields: DeclarationList;
     readonly access: ResultAccess;
 
     readonly shape: OriginShape;
@@ -53,9 +54,9 @@ export class LoanPath {
     constructor(path: Path | null, access: ResultAccess, shape: OriginShape) {
         this.shape = shape;
         this.access = access;
-        if (path === null) return;
-        for (let index: uint32 = 0; index < path.depth; index += 1) this.fields.append(path.field);
-        for (let step: Path | null = path; step !== null; step = step.parent) this.fields.replace(step.depth - 1, step.field);
+        this.fields = new DeclarationList();
+        for (let step = path; step !== null; step = step.parent) this.fields.append(step.field);
+        this.fields.reverse();
     }
 }
 

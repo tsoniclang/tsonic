@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { type Collection, type CoreCatalog, type CoreDecorator, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
@@ -474,7 +475,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     const rows = new BindingRows(syntax, closure.core);
     const variables = rows.variables;
     const locals = new LexicalNames(syntax.nameCount());
-    const arrows = new List<NodeId>();
+    let arrows = new NodeList();
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
@@ -485,7 +486,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     let pendingCall: NodeId | null = null;
     let patternCall: NodeId | null = null;
     let patternEnd: uint32 = 0;
-    const missing = new List<NodeId>();
+    let missing = new NodeList();
     let next: uint32 = 0;
     for (let position: uint32 = 0; position < syntax.count(); position += 1) {
         const node = new NodeId(position);

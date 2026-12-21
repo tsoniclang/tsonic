@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import type { Suspension } from "./continuations.js";
 import type { ExternalContract } from "../model/external.js";
 import type { CapturePlan } from "./environment.js";
@@ -708,7 +709,7 @@ export class SourceCall {
 }
 
 export class ValueCall {
-    private exclusive: List<NodeId> | null = null;
+    private exclusive: NodeList | null = null;
     resultCopy = false;
     readonly kind: "ValueCall" = "ValueCall";
     readonly type: TypeId;
@@ -720,7 +721,7 @@ export class ValueCall {
     }
 
     requireExclusive(this: mut<ValueCall>, site: NodeId): void {
-        (this.exclusive ??= new List<NodeId>()).append(site);
+        (this.exclusive ??= new NodeList()).append(site);
     }
 
     exclusiveCount(): uint32 { return this.exclusive?.count() ?? 0; }

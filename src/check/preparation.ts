@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { Instance } from "./instances.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -65,8 +66,8 @@ export class Expansion {
     readonly kind: "Expansion" = "Expansion";
     readonly instance: Instance;
     readonly source: NodeId;
-    readonly requests = new List<NodeId>();
-    readonly counts = new List<NodeId>();
+    requests: NodeList;
+    counts: NodeList;
     facts: ScalarFacts | null = null;
     next: uint32 = 0;
     countIndex: uint32 = 0;
@@ -75,6 +76,8 @@ export class Expansion {
     valid = true;
 
     constructor(instance: Instance, source: NodeId) {
+        this.requests = new NodeList();
+        this.counts = new NodeList();
         this.instance = instance;
         this.source = source;
     }

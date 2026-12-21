@@ -21,6 +21,11 @@ export class Uint32Vector {
         this.used = 0;
     }
 
+    truncate(this: mut<Uint32Vector>, count: uint32): void {
+        if (!isUint32(count) || count > this.used) invalidRange("Invalid vector prefix");
+        this.used = count;
+    }
+
     pop(this: mut<Uint32Vector>): uint32 {
         if (this.used === 0) invalidRange("Empty index stack");
         const value = this.at(this.used - 1);
