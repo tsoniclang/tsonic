@@ -58,7 +58,7 @@ class Parser {
             } else if (!binding(this.scanner, events, reports)) return false;
             if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Parameters", false);
             if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters", 0)) return false;
-            const end = events.at(events.count() - 1).span.end();
+            const end = events.lastEnd();
             events.close(self ? "ReceiverParameter" : "Parameter", this.scanner.range(name.start(), end), first);
             firstSlot = false;
             if (this.scanner.kind() !== "Comma") break;
@@ -87,7 +87,7 @@ class Parser {
         if (!terminated && this.scanner.kind() !== "End" && !this.scanner.lineBefore()) {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias", false);
         }
-        const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
+        const end = terminated ? this.scanner.end() : events.lastEnd();
         events.close("TypeAlias", this.scanner.range(start, end), 0);
         if (!this.builder.appendItem(exported, events, reports, null)) return false;
         return !terminated || this.scanner.scan(reports);
@@ -114,7 +114,7 @@ class Parser {
             if (this.scanner.kind() !== "Semicolon" && this.scanner.kind() !== "End" && !this.scanner.lineBefore()) {
                 return failure(this.scanner, reports, "Semicolon", "Declaration", false);
             }
-            const end = this.scanner.kind() === "Semicolon" ? this.scanner.end() : events.at(events.count() - 1).span.end();
+            const end = this.scanner.kind() === "Semicolon" ? this.scanner.end() : events.lastEnd();
             events.close(form, this.scanner.range(start, end), first);
             return true;
         }
@@ -123,7 +123,7 @@ class Parser {
             if (!terminated && this.scanner.kind() !== "RBrace" && !this.scanner.lineBefore()) {
                 return failure(this.scanner, reports, "Semicolon", "Interface", false);
             }
-            const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
+            const end = terminated ? this.scanner.end() : events.lastEnd();
             events.close(form, this.scanner.range(start, end), first);
             return !terminated || this.scanner.scan(reports);
         }
@@ -225,7 +225,7 @@ class Parser {
         if (!terminated && this.scanner.kind() !== "RBrace" && !this.scanner.lineBefore()) {
             return failure(this.scanner, reports, "Semicolon", "Class", false);
         }
-        const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
+        const end = terminated ? this.scanner.end() : events.lastEnd();
         events.close("Field", this.scanner.range(start, end), first);
         return !terminated || this.scanner.scan(reports);
     }
@@ -243,7 +243,8 @@ class Parser {
             if (!readType(this.scanner, events, reports, "Constraint", 0)) return false;
             if (this.scanner.kind() !== "Comma") break;
         }
-        events.close("Implements", this.scanner.range(start, events.at(events.count() - 1).span.end()), first);
+        const end = events.lastEnd();
+        events.close("Implements", this.scanner.range(start, end), first);
         return true;
     }
 

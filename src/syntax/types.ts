@@ -110,7 +110,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
                 if (!scanner.scan(reports)) return false;
             }
         }
-        const end = events.at(events.count() - 1).span.end();
+        const end = events.lastEnd();
         events.close("TypeParameter", scanner.range(name.start(), end), parameter);
         if (scanner.kind() !== "Comma") break;
         if (!scanner.scan(reports)) return false;
@@ -192,8 +192,9 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             }
             if (form === "NegativeArgument") {
                 if (scanner.kind() !== "Integer") return failure(scanner, reports, "Type", production, false);
+                const first = events.count();
                 events.leaf("Magnitude", scanner.span());
-                events.close(form, scanner.range(span.start(), scanner.end()), events.count() - 1);
+                events.close(form, scanner.range(span.start(), scanner.end()), first);
                 if (!scanner.scan(reports)) return false;
             } else if (form !== null) events.leaf(form, span);
             else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
@@ -213,12 +214,13 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             needAtom = true;
             continue;
         }
-        const end = events.at(events.count() - 1).span.end();
+        const end = events.lastEnd();
         if (frame.union) events.close("UnionType", scanner.range(frame.typeStart, end), frame.typeFirst);
         if (frame.container.same(outerType)) return true;
         if (frame.container.same(inputType)) {
             const first = frame.typeFirst - 1;
-            events.close("SignatureInput", scanner.range(events.at(first).span.start(), end), first);
+            const start = events.at(first).span.start();
+            events.close("SignatureInput", scanner.range(start, end), first);
             if (scanner.kind() === "Comma") {
                 if (!scanner.scan(reports)) return false;
                 if (scanner.kind() !== "RParen") {
@@ -234,7 +236,8 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
         }
         if (frame.container.same(fieldType)) {
             const first = frame.typeFirst - 1;
-            events.close("OriginField", scanner.range(events.at(first).span.start(), end), first);
+            const start = events.at(first).span.start();
+            events.close("OriginField", scanner.range(start, end), first);
             if (scanner.kind() === "Comma" || scanner.kind() === "Semicolon") {
                 if (!scanner.scan(reports)) return false;
             } else if (scanner.kind() !== "RBrace" && !scanner.lineBefore()) {

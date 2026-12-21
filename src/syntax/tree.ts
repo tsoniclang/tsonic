@@ -55,7 +55,8 @@ class TreeRows {
         this.kinds = createList<NodeKind>();
         this.strings = createList<string>();
         this.modifiers = createList<FunctionModifier>();
-        const limit = source.text().length + 1;
+        const extent = new Span(source.key(), 0, source.text().length);
+        const limit = extent.end() + 1;
         this.source = source;
         this.starts = new Uint32Vector(limit);
         this.ends = new Uint32Vector(limit);
@@ -65,7 +66,7 @@ class TreeRows {
         this.items = new Uint32Vector(limit);
         this.paths = new Uint32Vector(limit);
         this.words = new TextIndex(limit);
-        this.append("Module", new Span(this.source.key(), 0, this.source.text().length), 0);
+        this.append("Module", extent, 0);
     }
 
     append(this: mut<TreeRows>, kind: NodeKind, span: Span, payload: uint32): void {

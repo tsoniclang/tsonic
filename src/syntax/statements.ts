@@ -153,8 +153,9 @@ class Body {
     }
 
     private statement(this: mut<Body>, scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
-        resume: Point, start: uint32, reports: mut<Reports>): boolean {
+        resume: Point, declarationStart: uint32 | null, reports: mut<Reports>): boolean {
         const site = scanner.span();
+        const start = declarationStart ?? site.start();
         const first = events.count();
         const ordinary = resume.same(blockChild) || resume.same(afterThen) || resume.same(closeControl);
         const constant = keyword(scanner, "const");
@@ -203,7 +204,8 @@ class Body {
         const token = scanner.kind();
         const form = current.form;
         if (current.update !== null) {
-            events.close(current.update, scanner.range(current.start, events.at(events.count() - 1).span.end()), current.first);
+            const updateEnd = events.lastEnd();
+            events.close(current.update, scanner.range(current.start, updateEnd), current.first);
         } else if (form === "ExpressionStatement" || form === "ForUpdate") {
             const update = assignment(token);
             if (update !== null) {
@@ -223,7 +225,7 @@ class Body {
             }
         }
         const end = explicit ? scanner.end() : current.first === events.count() ? current.keywordEnd
-            : events.at(events.count() - 1).span.end();
+            : events.lastEnd();
         events.close(form, scanner.range(current.start, end), current.first);
         this.point = popRow(this.statements).resume;
         return !explicit || scanner.scan(reports);
@@ -245,7 +247,7 @@ class Body {
     private handler(this: mut<Body>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.protectedStatements === null) throw new Error("Missing protected statement");
         let frame = editLast(this.protectedStatements);
-        const end = events.at(events.count() - 1).span.end();
+        const end = events.lastEnd();
         if (frame.clause !== null) events.close(frame.clause, scanner.range(frame.clauseStart, end), frame.clauseFirst);
         const clause = frame.clause === null && keyword(scanner, "catch") ? "Catch"
             : frame.clause !== "Finally" && keyword(scanner, "finally") ? "Finally" : null;
@@ -319,7 +321,7 @@ class Body {
         if (this.point.same(forInitializer)) {
             this.point = readTest;
             if (scanner.kind() === "Semicolon") return scanner.scan(reports);
-            return this.statement(scanner, events, depth, readTest, scanner.start(), reports);
+            return this.statement(scanner, events, depth, readTest, null, reports);
         }
         if (this.point.same(readTest)) {
             if (frame.kind !== "For" || scanner.kind() !== "Semicolon") this.expression(depth, afterTest);
@@ -331,7 +333,7 @@ class Body {
             if (!scanner.scan(reports)) return false;
             this.point = afterUpdate;
             if (scanner.kind() === "RParen") return true;
-            return this.statement(scanner, events, depth, afterUpdate, scanner.start(), reports);
+            return this.statement(scanner, events, depth, afterUpdate, null, reports);
         }
         if (this.point.same(afterTest) || this.point.same(afterUpdate)) {
             if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", frame.kind, false);
@@ -344,7 +346,8 @@ class Body {
                 return scanner.scan(reports);
             }
         } else if (!this.point.same(closeControl)) throw new Error("Missing control continuation");
-        events.close(frame.kind, scanner.range(frame.start, events.at(events.count() - 1).span.end()), frame.first);
+        const end = events.lastEnd();
+        events.close(frame.kind, scanner.range(frame.start, end), frame.first);
         this.point = popRow(this.enclosing).resume;
         return true;
     }
@@ -380,7 +383,7 @@ class Body {
             if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", kind, false);
             return scanner.scan(reports);
         }
-        return this.statement(scanner, events, depth, resume, scanner.start(), reports);
+        return this.statement(scanner, events, depth, resume, null, reports);
     }
 }
 

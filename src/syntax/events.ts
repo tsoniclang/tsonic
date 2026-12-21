@@ -66,6 +66,7 @@ export class Completions {
 
     count(): uint32 { return rowCount(this.events); }
     at(position: uint32): Completion { return rowAt(this.events, position); }
+    lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
 
     text(this: mut<Completions>, form: NameForm | "StringLiteral" | "ModulePath", span: Span, decoded: string | null): void {
         appendRow(this.decoded, decoded);

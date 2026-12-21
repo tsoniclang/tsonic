@@ -173,7 +173,8 @@ function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
             if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)
                 || !readType(scanner, events, reports, "Parameters", depth)) return false;
         }
-        events.close("ArrowParameter", scanner.range(name.start(), events.at(events.count() - 1).span.end()), first);
+        const end = events.lastEnd();
+        events.close("ArrowParameter", scanner.range(name.start(), end), first);
         if (scanner.kind() !== "Comma") break;
         if (!scanner.scan(reports)) return false;
     }
@@ -283,7 +284,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 && (infix === null || priority(top) >= priority(infix))
                 && (blockEnd || !((top === "Conditional" || top === "Arrow") && token === "Question"))) {
                 const operator = popRow(pending);
-                const end = events.at(events.count() - 1).span.end();
+                const end = events.lastEnd();
                 events.close(top, scanner.range(operator.start, end), operator.first);
                 continue;
             }
