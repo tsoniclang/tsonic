@@ -50,7 +50,7 @@ export class LexicalNames {
             const key = syntax.nameId(name).index();
             const previous = this.resolve(key);
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
-            if (parameter !== null || previous > block.index()) {
+            if (parameter !== null || (previous > block.index() && previous <= end)) {
                 const prior = parameter ?? new NodeId(previous - 1);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;

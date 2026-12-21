@@ -1,7 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted } from "@tsonic/host";
+import { Accepted, Rejected } from "@tsonic/host";
 import { check, good, observe } from "../fixtures/consumer.ts";
+
+test("a later enclosing declaration is not a duplicate in an earlier nested block or loop", () => {
+    const read = `function inspect<Count extends comptime<uint32>>():uint32 {
+        let total:uint32=0;
+        {
+            {const Count:uint32=1;total+=Count;}
+            for(let Count:uint32=1; Count<3; Count+=1){total+=Count;}
+            const Count:uint32=2;
+            total+=Count;
+        }
+        return total+Count;
+    }`;
+    const outcome = check("const answer=inspect<4>();" + read + good);
+    assert.equal(outcome.kind(), Accepted);
+    const { use, item } = observe(outcome.program());
+    assert.equal(use(item(0)).constantLow(), 10);
+
+    const nested = "function inspect():void{{const size=1;const size=2;}const size=3;}";
+    const duplicate = check(nested + good);
+    assert.equal(duplicate.kind(), Rejected);
+    assert.equal(duplicate.diagnostics().count(), 1);
+    const issue = duplicate.diagnostics().at(0);
+    assert.equal(issue.code(), "BIND01");
+    assert.equal(issue.span().start(), nested.indexOf("size=2"));
+    assert.equal(issue.related().at(0).span().start(), nested.indexOf("size=1"));
+    const early = check("function inspect():void{{size;}const size=3;}" + good);
+    assert.equal(early.kind(), Rejected);
+    assert.equal(early.diagnostics().at(0).code(), "LOCAL01");
+});
 
 test("two sibling lexical blocks have different fallthroughs, terminals and checked scope identities", () => {
     const text = "function read(flag:boolean):void{{if(flag)return;} {return;} {false;}}" + good;

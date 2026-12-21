@@ -428,7 +428,10 @@ call with no method receiver.
 
 At each block entrance, install all direct bindings. Reject duplicates,
 including collisions with parameters at the body level. A nested local
-can shadow a parameter. Restore displaced names on leaving each block.
+can shadow a parameter. Check both ends of the current scope's preorder
+interval: an enclosing declaration may occur *after* an inner block.
+It shadows outer names for the entire enclosing scope but is not a
+duplicate in the inner block. Restore displaced names on leaving each block.
 Resolve references by site, including callee and constructor names;
 a future local cannot fall through to the prelude. Types have their own
 namespace. Resolve local annotations through the same type formation as
