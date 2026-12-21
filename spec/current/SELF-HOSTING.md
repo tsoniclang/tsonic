@@ -167,7 +167,9 @@ compiler operations.
 | `platform/core.ts` | Seed spellings for signed and unsigned 32-bit scalars, binary64 and exclusive receiver access; check external widths | Fixed-width scalar equivalents and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
 | `platform/wide.ts` | Exact integer arithmetic, signed and unsigned bit extraction | Bounded multiword operations. Only the scalar owner decides source width, checked overflow and rounding. |
 | `platform/ieee.ts` | Bit-preserving float reads and writes with an explicit precision | Reinterpret the selected format and pack at its own precision. No decimal parsing or shared mutable state. |
-| `platform/text.ts` | Node adapter for strict UTF-8 admission, immutable source text, scalar access and exact range comparison | Share immutable text by value. Direct UTF-16 access on CIL; on a byte-oriented host use a contiguous decoded unit buffer or indexed view, never a prefix rescan per access. |
+| `platform/utf8.ts` | Host byte admission and strict decoding | Decode the supplied view once, preserving an initial BOM. |
+| `platform/text.ts` | Immutable portable SourceText, scalar and slice boundaries | Share the admitted text by value along with its byte and UTF-16 lengths. |
+| `platform/strings.ts` | Indexed scalar and UTF-16 string operations | Direct UTF-16 access or a contiguous decoded unit buffer or indexed view. Never rescan the prefix on each access. |
 | `platform/uint32-vector.ts` | Portable bounded packed vector, reservation policy, append, replacement and indexed access | Count and limit plus one owned buffer. |
 | `platform/words.ts` | Packed unsigned buffer allocation, growth, capacity, load and store | Contiguous UInt32 storage. Growth copies just the live prefix. |
 | `platform/text-index.ts` | Exact scalar-string interning and lookup; duplicate hits still succeed at capacity | Ordinal string dictionary or equivalent exact keyed storage with an unsigned ordinal. Never derive IDs from map iteration. |
@@ -205,7 +207,18 @@ exclusive access, changes only the addressed word, and leaves the
 buffer unchanged on failure. Loads, capacity and stores never retain
 the buffer or invoke a callback. The portable vector owns all decisions
 about the live range and when to grow. Its public positions remain
-checked against that range even with extra reserved storage. Keep range arithmetic and the
+checked against that range even with extra reserved storage.
+
+Use `stringBinding(packageInstance)` for the string primitives. Offsets
+and lengths count UTF-16 units. A scalar read at the end, beyond it or
+at a trailing surrogate returns absence. The range owner validates both
+boundaries before slicing or comparing. A reversed range is invalid even
+under wrapping unsigned subtraction. The host decoder checks its byte
+budget before decoding the exact view. On success it supplies the admitted
+string and original byte length to the same implicitly copyable SourceText
+used by the cursor. Do not manufacture or re-encode a second copy to
+obtain either length. A decoded length of UINT32_MAX is too large because
+the cursor must have space for an initial line start. Keep range arithmetic and the
 decision to reject an ordinal in the portable owners.
 
 The decoder admits at most UInt32 bytes and leaves room for the initial

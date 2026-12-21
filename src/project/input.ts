@@ -7,7 +7,8 @@ import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
 import { List } from "../platform/list.js";
-import { SourceText, validLabel } from "../platform/text.js";
+import { validLabel } from "../platform/text.js";
+import { decodeSource } from "../platform/utf8.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 export class AdmittedProject {
@@ -151,7 +152,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const size = byteWidth(bytes);
         const remaining = problems.remainingBytes();
         if (!problems.admitBytes(key, size)) return null;
-        const text = SourceText.decode(bytes, remaining);
+        const text = decodeSource(bytes, remaining);
         if (text === "text-limit") return problems.capacity(key, size);
         if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
         const external = input.external();

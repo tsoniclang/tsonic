@@ -98,7 +98,7 @@ language feature.
    module identity. Keep order independent of input enumeration.
 4. Visit each descriptor in canonical order. Read the view's byte count,
    charge the entire view before decoding, then decode exactly once with
-   `SourceText.decode` against the pre-debit remaining budget. Do not
+   `platform/utf8.decodeSource` against the pre-debit remaining budget. Do not
    debit again in that primitive. Its `invalid-utf8` result gives `Invalid`;
    `text-limit` gives `Limited`. Convert these Node binding outcomes once
    to typed facts at the platform edge. Preserve BOM, CRLF, NUL and exact

@@ -53,6 +53,19 @@ export function wordBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/words.ts", "platform-words-1");
 }
 
+export function stringBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, int32 } from "tsonic/core";\n');
+    library.operation("export declare function validLabel(text: string): boolean;", [read], "Never");
+    library.operation("export declare function compareText(left: string, right: string): int32;", [read, read], "Never");
+    library.operation("export declare function unitLength(text: string): uint32;", [read], "Never");
+    library.operation("export declare function scalarAt(text: string, offset: uint32): uint32 | null;", [read, read], "Never");
+    library.operation("export declare function sliceUnits(text: string, start: uint32, end: uint32): string | null;",
+        [read, read, read], "MayFail");
+    library.operation("export declare function startsAt(text: string, start: uint32, expected: string): boolean;",
+        [read, read, read], "Never");
+    return library.input(packageInstance, "platform/strings.ts", "platform-strings-1");
+}
+
 export class FileInput {
     readonly #key: ModuleKey;
     readonly #logicalPath: string;
