@@ -149,6 +149,7 @@ not equivalent to an absent property.
 | --- | --- |
 | Declaration | Module, defining syntax, symbol and kind. Distinguish overloads by actual declaration; imported aliases point to it. |
 | Type | Exact built-in domain, or declaration and ordered type/static arguments, or normalized closed alternatives, or a callable signature, or a symbolic parameter/application. No erased `number`. |
+| Interface delivery | Supplying use and selected destination, applied interface, actual access and payload origins. A new concrete supplier binds its verified claim and closed implementations; forwarding retains the existing evidence. |
 | Value argument | Selected type and exact value, not token spelling or lossy numeric hash. Static `uint32(4)` and `int32(4)` are not the same input. |
 | Specialization | Defining declaration, containing instance, ordered kind-tagged type, constructor and static substitutions. Include lexical enclosing substitutions for nested bodies. Never key on runtime argument values. |
 | Use | Original occurrence plus its checking context (declaration/template, concrete instance or required evaluation). One selected meaning per use. Temporary trial states do not enter publication. |
@@ -167,6 +168,13 @@ comparing printed text.
 
 ### Decisions shared by subsystems
 
+- Distinguish a bound, an interface value type and the private self
+  parameter of a requirement. They share one declaration, not one type.
+  A **witness** is the proof linking a specific implementing class and
+  interface application to the actual methods. Create it at a selected
+  delivery, never by inspecting the receiver at a later call. The public
+  proof is not a mandated runtime object. See
+  [P04](implementation/P04/RESOLUTION.md#interface-delivery-and-invocation).
 - The source of a decision is unique. Binding records the free lexical
   occurrence, its declaration and any nested creation through which it
   passes. Only the selected body fixes the projection. Capture formation
@@ -332,6 +340,7 @@ possibilities. Common source identity plus:
 | Borrow or projection | Actual place, read/exclusive grant, supporting origin map, static/dynamic extent rule. |
 | Unary, binary, compound | Built-in operator/domain and overflow policy **or** exact selected callable; ordered uses and update destination where present. |
 | Construction or invocation | Constructor/receiver, argument roles and endpoint as above, result use, normal and error dispositions. |
+| Delivery to an interface | Source operation remains inspectable. Its delivery exposes the destination, concrete witness or forwarding, grants and obligations. No synthetic conversion syntax. |
 | Branch, short circuit or type test | Evaluated discriminator, concrete partitions, conditional continuations; preserve evaluation even for a known result. |
 | Block, loop or abrupt exit | Scope identities, source action, destination and ordered exit obligations. No target blocks. |
 | Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. |
@@ -360,6 +369,7 @@ do not encode this as optional metadata on a syntax node.
 | CopyAcquisition | ReadAccess and CopyRef |
 | SourceEndpoint | DeclarationRef and exact source EntryRef |
 | RequirementEndpoint | DeclarationRef and RequirementRef (open template only) |
+| InterfaceEndpoint | Receiver UseRef, applied interface TypeRef and exact requirement DeclarationRef. The receiver supplies the verified implementation. |
 | ExternalEndpoint | DeclarationRef and ContractRef |
 | CallableValueEndpoint | Callee UseRef, environment access (read or exclusive) and capture dependencies |
 
@@ -377,7 +387,9 @@ available owned storage. A copy records explicit versus implicit selection
 in its operation. ResultBinding distinguishes no result, owned result with
 carried origins, shared loan, exclusive loan and no normal exit. ExitContract
 states immediate effects separately from any task/sequence completion.
-Requirements cannot occur in a closed runtime invocation. An operator
+An unresolved RequirementEndpoint cannot occur in a closed invocation.
+An InterfaceEndpoint is closed when its interface, slot, receiver and
+signature are closed; it does not promise one executable entry. An operator
 resolved to a function uses the same invocation record, not a second
 operator ABI. An intrinsic with no callee body has its own checked kind.
 
@@ -389,6 +401,15 @@ signature and environment govern access and captured effects; the same
 ExitContract covers the actual invocation. Check the relationship to this
 context, just as for other argument uses. Keep actual function creation
 dependencies on the supplying uses. Never key an instance by callback value.
+
+For [`read(pick(flag))`](GENERICS.md#interface-values), both return
+operands in `pick` retain their construction decisions. Each contributes
+its own witness for Shape. The use in `read` has one InterfaceEndpoint
+for `Shape.area`. The entry for `Tile.area` is reachable from the Tile
+delivery, not an unconditional callee of `read`. Crossed receiver,
+requirement, claim, specialization or session identities must fail
+validation. A consumer can follow both supplies without invoking the
+checker again or enumerating classes by name.
 
 For `advance(pixel.red)`, the invocation refers to the actual `advance`
 entry, a null receiver, one exclusive place rooted at parameter `pixel`
@@ -408,8 +429,10 @@ an independently serialized operation with the expected shape.
    work when its selected inputs are ready. Evaluate no ordinary runtime call
    during checking. Signatures are available before recursive bodies finish.
 3. Seed concrete non-generic declarations and precisely requested instances.
-   Instantiate bound operations and resolve requirements, never rerank a
-   template's chosen declaration or demand an entry per callback value.
+   Instantiate bound operations and resolve requirements. Close concrete
+   interface deliveries over their method and release dependencies.
+   Forwarding a receiver keeps its evidence. Never rerank a template's
+   chosen declaration or demand an entry per callback or receiver value.
    Check each exact key once, add dependency edges even when it is in progress,
    and process to closure. A recursive signature can be used; uncomputed
    effects cannot be treated as final. Reject effect or value cycles that

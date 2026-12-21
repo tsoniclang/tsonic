@@ -544,12 +544,21 @@ Enter a named interface in the type namespace only. Its members are
 named instance requirements. Bind a requirement's type parameters and
 input names exactly as for a method, including shadowing the containing
 type variables by identity. It has a declaration context and callable
-signature, never a block scope, entry or runtime dictionary. A constraint
-name cannot stand for a value type (CAP01). The distinct Self type of
-each interface denotes its as-yet-unknown implementer, not the interface
-as a value. In class instance annotations `this` denotes the enclosing
+signature, never a block scope or executable entry. A requirement's
+distinct Self type denotes its as-yet-unknown implementer. It is **not**
+the applied interface value type. In class instance annotations `this` denotes the enclosing
 nominal application. SIG09 rejects a self type outside an instance header
 or its body. Explicit receivers must denote the same self (SIG07).
+
+At an ordinary type use, intern the interface declaration and ordered
+arguments as an interface type, separate from Self and class applications.
+Check [eligibility](../../GENERICS.md#interface-values) once from the
+resolved requirements, including aliases and nested signatures. Check
+receiver-origin references by position, not as occurrences of the Self
+type. Report CAP01 on an ineligible value use, relating the offending
+requirement; do not reject its declaration, bound or claim. Core
+capabilities do not become value types. Binding still supplies no
+constructor or module value for an interface.
 
 Resolve each application from its actual TypeHead, including type-only
 imports and renamed exports. Check arity (SIG03/04) before substitution.
@@ -569,8 +578,10 @@ The receiver of an interface requirement is T; a `this` **inside the
 authored bound argument** still refers to its lexical enclosing instance.
 Validate applications even when an alias discards its input. A class
 supplies its declared claims with its own arguments substituted; another
-parameter supplies only its declared bounds. Match by interface identity
-and invariant argument identities, not by fields or apparent shape. A
+parameter supplies only its declared bounds. An interface value can
+forward its own exact applied contract, not an unrelated requirement.
+Match by interface identity and invariant argument identities, not by
+fields or apparent shape. A
 missing promise reports BOUND01 at the failing argument, related to the
 required head. In an `is` pattern only, a whole-argument wildcard leaves
 that position unspecified. Compare fixed constructors and arguments
@@ -626,9 +637,11 @@ and `Cell<int32>` do not make these the same key.
    on the request account. No target or reader can create a new key.
 3. Apply the recorded substitution to signature and occurrence types.
    A concrete predicate partitions its actual subject; do not reuse a
-   template's conservative arms. Bind an interface selection through the
+   template's conservative arms. For a class receiver bind through the
    same exact claim used to discharge the bound. Keep the requirement
    and its selected head on the use; its entry names the implementation.
+   For an identical interface receiver forward the
+   [closed slot](../P04/RESOLUTION.md#interface-delivery-and-invocation).
    Never rerun overload resolution. Retain occurrence links in the
    calling context, not on a shared syntax node.
 4. Publish contiguous contexts per declaration, definition first, then

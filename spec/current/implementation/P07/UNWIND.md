@@ -78,6 +78,14 @@ overwrite), storage in this instance and region. The exit tells the
 consumer which scopes it leaves. A slot is a possible obligation, not
 proof that acquisition succeeded or that ownership has not moved.
 
+For an owning interface slot the inventory refers to the interface
+storage. The [delivery](../P04/RESOLUTION.md#interface-delivery-and-invocation)
+identifies the active payload and its closed cleanup. Release just that
+payload on the applicable leg, never every possible implementation.
+Changing implementations cannot reuse the previous payload's release
+operation. A read loan never acquires this duty. Reject owning delivery
+when automatic cleanup would abandon mandatory completion.
+
 Do not publish the conservative proof obligation of an unknown type
 as the cleanup operation of a concrete owner. In
 `forward<T>(x: owned<T>): T { return move(x); }` the body must account

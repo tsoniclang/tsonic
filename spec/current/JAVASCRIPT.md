@@ -20,7 +20,8 @@ embedded JS emitter.
 
 1. Starting at the actual application entry or chosen concrete library
    exports, walk selected runtime dependencies once per entry identity.
-   Include constructors, closures, field initialization, active cleanup,
+   Include constructors, closures, interface deliveries and their selected
+   method entries, field initialization, active cleanup,
    handlers, native bindings and suspension completion. Do not traverse
    discarded candidate bodies as calls or execute a module constant again.
    A generic library requires concrete uses to emit; a checked template is
@@ -58,7 +59,8 @@ embedded JS emitter.
 | Value and identity | Fixed fields by declared identities. Transfer changes the compiler's future uses, not runtime ownership flags. Emit real component copies where required for independent mutation. Logical object identity survives a move. Never use a shared JS object as an implicit copy of mutable state. |
 | Fixed array | Dense typed storage when it matches the scalar contract; typed fixed components otherwise. Check a dynamic index before access. Length zero means zero elements. Never accept JS out-of-range `undefined` as a successful typed read. |
 | Alternative | Use a direct disjoint representation only if it distinguishes all live cases. Where two source alternatives coincide physically, retain the minimum necessary **closed** case information at injection. No generic runtime type descriptors, constructor-name probes or tags for a monomorphic result. |
-| Generic/overloaded call | Direct selected function for each required concrete implementation. No exported overload dispatcher, runtime type argument, operator registry or HKT interpreter. Share an implementation only for demonstrably identical operations and representations. |
+| Generic/overloaded call | Direct selected function for each known concrete implementation. An interface input stays a slot call. No exported overload dispatcher, runtime type argument, operator registry or HKT interpreter. Share an implementation only for demonstrably identical operations and representations. |
+| Interface call | Follow the checked delivery and receiver slot. Use a direct call when the implementation is proved, otherwise a closed selection among supplied implementations, for example a statically indexed function with its actual receiver. No property search, class-name tests, per-call wrapper or extra data on ordinary concrete values. Preserve the active payload for cleanup. |
 | Callable value | Evaluate the checked callee once before arguments. Invoke the supplied value with its actual environment. Preserve captured storage, effects and lifetime. A known value may become a direct call; no universal delegate wrapper or dispatch by argument type. |
 | External operation | Import the real authorized implementation. No native symbol guessing, fabricated polyfill or JS execution of `unsafe`, `comptime` or decorators. |
 

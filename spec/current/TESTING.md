@@ -43,7 +43,7 @@ the [decision index](README.md) and [plan](PLAN.md).
 | A03 | Two resolved paths to one module agree. A declaration cycle can call in both directions. A library import causes no startup action. | Two package instances stay distinct. Missing export, type-only value use, runtime top-level call/initializer, unresolved forward cycle and cyclic constants have different causes. |
 | A04 | Application entry is the selected exported `main`; library roots have no implicit execution. Diagnose an invalid unused function in the source closure. | Missing or ambiguous roots, forged manifest mapping, duplicate module ID and invalid UTF-8 fail before publication. Side-effect import, ambient global and mutable module state fail. |
 | A05 | Run pure checker from a clean client on an input without a compiler SDK, target, file service or process globals being read. | Injecting a same-ordinal foreign reference or a fabricated use into a reader cannot yield a successful answer. Reordered queries and input enumeration preserve meanings and diagnostics. |
-| A06 | Modern selected compiler decorator at its legal site has no runtime call. Ordinary library names preserve case. | Runtime decorators, duplicate decorators, parameter decorators, legacy builder/marker forms, namespace merging, dynamic member dispatch, type assertions and `var` are not alternative paths. |
+| A06 | Modern selected compiler decorator at its legal site has no runtime call. Ordinary library names preserve case. | Runtime decorators, duplicate decorators, parameter decorators, legacy builder/marker forms, namespace merging, class inheritance, unchecked member lookup, type assertions and `var` are not alternative paths. |
 
 **A03/A05 — one resolver.** Use identical logical inventories from disk
 and memory. Resolve `./point.js` and `./geometry/../point.js` to the same
@@ -101,6 +101,31 @@ must not itself cause a cycle.
 ordinary generic declaration. The direct int32 tie fails in a separate
 project. Also inspect two concrete implementations of a single selected
 interface requirement. No target searches the family again.
+
+**B06/F01/F04 — one interface, two suppliers.** Use the
+[Shape example](GENERICS.md#interface-values).
+
+- **Frontend:** Inspect `measure<Tile>` and `measure<UnitSquare>` for
+  different direct entries. Inspect `read` for **one** receiver use and
+  one closed slot, not two specialized copies of the body. Follow both
+  original constructions to their claims and implementation entries.
+  Reverse read order and cross a claim with a foreign requirement.
+  Forward an existing Shape through `measure<Shape>` with no new witness.
+  Supply Tile to `Tile | Shape` and `Shape | null`; require respectively
+  the Tile and Shape arms. Matching Shape must not uncover a hidden Tile.
+  Check `comptime(read(pick(true)))` = 4 and the false case = 1.
+- **Counterexamples:** Reject shape-only matches, crossed type arguments,
+  widening Tile storage to `mut<Shape>`, a caller-visible loan into a dead
+  temporary, and concealed mandatory cleanup. Accept the same mutation
+  through a real Shape slot. Check that concrete-self operands and method
+  binders still work through bounds but not as interface values. Prefer
+  an exact overload; tie two equally applicable interface destinations.
+  Adding a same-named user type grants no compiler role.
+- **Emitted JS later:** Vary the flag at runtime. Observe 4 and 1, one
+  receiver evaluation per call, and no second selection. Repeat with a
+  mutable receiver that writes then throws, and owning implementations
+  with distinct drop traces. Observe the actual write and exactly one
+  release per owner. Inspect dispatch cost separately from the direct path.
 
 **B03/C04/C06/D04 — one constant boundary.** For a four-element array,
 test index four and for a 32-bit shift test count 32. Require static

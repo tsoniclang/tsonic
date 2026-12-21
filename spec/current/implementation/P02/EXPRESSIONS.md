@@ -144,8 +144,10 @@ lexical scope before considering the outer absence spelling.
   right operand only on true; OrElse only on false. Conditional evaluates
   only its chosen arm. A consumer never infers these decisions from text.
 - Return retains the required result type. A present operand retains
-  its own type before union injection. Use exact canonical arm identity
-  and sorted inclusion, never structural or textual comparison. Charge
+  its own type before interface delivery or union injection. Apply the
+  [destination rule](../../GENERICS.md#interface-values) once. Use exact
+  canonical arm identity and sorted inclusion, never structural or
+  textual comparison. Charge
   the compared widths before traversing a nontrivial inclusion and charge
   the width before checking a union's copy capability.
 - An exit distinguishes Normal at the block from Return at its specific
@@ -243,10 +245,12 @@ of [overload resolution](../../GENERICS.md#overloads):
    desired result, guess a constructor or add an obligation to the caller
    for a rejected candidate.
 2. Debit the input width before testing each matching signature, also for
-   callable values. Test identity or union inclusion for value fit.
+   callable values. Test identity, union inclusion or
+   [nominal interface delivery](../P04/RESOLUTION.md#interface-delivery-and-invocation)
+   for value fit.
    Use the ordinary relation meter for further traversal. Do not issue
    speculative errors, transfers or return-context conversions.
-3. Prefer exact to inclusion at each position. A provisional winner can
+3. Prefer exact to either nonexact fit at each position. A provisional winner can
    be displaced by a dominating candidate, but publish only after it
    dominates **every** other viable signature. A unique maximum in this
    finite partial order must dominate all others. Charge each comparison's
@@ -411,8 +415,10 @@ A class used to qualify a static method must be visible as a value. It
 selects a namespace, not a live instance. The qualifier retains its class
 declaration and supplies no value (Void). Do not apply the class's
 binders when reading a static member, even in a concrete generic body.
-An instance call selects from
-the exact nominal receiver after substitution. Resolve visibility and
+An instance call selects from the class, the declared bounds of a
+parameter or the applied interface's requirements. Keep the selected
+declaration through substitution; [P04](../P04/RESOLUTION.md) owns
+implementation linking. Resolve visibility and
 receiver availability before positional argument fit. During construction,
 a method can observe the receiver only after every field is ready;
 a field read requires just that field. In a straight-line constructor a
@@ -440,7 +446,7 @@ namespace. Resolve local annotations through the same type formation as
 the containing header, with the ordinary storage requirement.
 
 Check an initializer before establishing its binding. Use the annotation,
-when present, for contextual literals and check inclusion into that type.
+when present, for contextual literals and the same value fit as a return.
 Otherwise infer from the checked value. Record the chosen type on both
 the declaration and its name. A local occurrence resolves to that exact
 declaration. Distinguish a read, implicit copy and writable destination.

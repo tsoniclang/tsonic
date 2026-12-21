@@ -86,8 +86,10 @@ All union arms must qualify. A closed zero-length array stores no elements.
 Both Shared and Weak require both guarantees on the payload, since another
 thread may perform final destruction. A mutex requires transfer, not
 independent concurrent reads, of its protected payload. A guard cannot
-cross. An abstract constructor application or opaque callable does not
-supply evidence. For a known callable inspect the selected captures and
+cross. Neither an abstract constructor application, an opaque callable
+nor an interface's method list proves these guarantees. Account for
+payload and cleanup; a same-thread method signature is not evidence of
+transfer safety. For a known callable inspect the selected captures and
 their actual modes, not just its signature.
 
 Structural success alone cannot establish safety: check actual operation,

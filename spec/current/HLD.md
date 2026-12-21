@@ -103,12 +103,33 @@ is required to implement another backend's intermediate representation.
    consumer may reconstruct a missing decision from the syntax or from
    a target's storage conventions.
 
-The frontend fixes ordinary overloads at definition using independently
-proved types. A generic requirement can acquire a concrete implementation;
-this does not reopen selection. A function value is different: the checker
-fixes how to call it, not which value the program will pass. All use the
-same [invocation contract](LLD.md). The target chooses how to implement
-the call, not its source meaning.
+### Polymorphism without class inheritance
+
+The checker fixes **which operation** the caller means. The receiver can
+determine **which implementation** runs. These are separate decisions.
+Classes have no base classes, overrides or inherited storage. Both value
+classes and `@reference` classes can explicitly implement an interface.
+The decorator controls identity, not dispatch.
+
+| Source receiver | Meaning of `s.area()` |
+| --- | --- |
+| `s: Square` | The method on Square. Direct call. |
+| `s: T` with `T extends Shape` | Select the requirement once. For `T = Square`, link the verified Square method at specialization. |
+| `s: Shape` | Select the same requirement once. The receiver supplied to this invocation carries the implementation. Two calls to one entry can run different methods. |
+
+Use the ordinary interface name. There is no `dyn` primitive, compiler
+marker or second kind of interface declaration. A function value likewise
+supplies a callable at execution, but does not select a receiver method.
+All use the [same invocation contract](LLD.md#5-read-surface). No runtime
+overload resolution, structural object test or member-name search.
+
+The frontend proves each concrete delivery to the interface and preserves
+the actual payload's access, origins and cleanup. It does not prescribe a
+table layout, heap box or wrapper. Only a genuinely variable receiver needs
+an indirect choice. Direct calls and concrete specializations pay no
+interface cost merely because the class declared `implements`. See the
+[source example](GENERICS.md#interface-values) and
+[checked data flow](implementation/P04/RESOLUTION.md#interface-delivery-and-invocation).
 
 ## Components and isolation
 

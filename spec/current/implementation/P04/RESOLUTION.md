@@ -34,7 +34,7 @@ selection phase.
   nor a future caller solves an open equation. Use default literal types
   only for still-free direct slots. Validate every promised bound after
   applying the actual enclosing and method environments.
-- Test scalar fit and invariant inclusion, then take the unique candidate
+- Test scalar fit, inclusion and nominal interface delivery, then take the unique candidate
   dominating every other viable one position by position. A tied generic
   is not worse because it is generic. No trial mutates ownership, publishes
   a speculative diagnostic or forwards a losing candidate's requirements.
@@ -77,10 +77,84 @@ bounds cannot change that answer.
   positions, including when an earlier failed proof precedes the winner.
 - Record the successful head, method, actual inputs and signature together
   for call, callee and selected name. In an instance, substitute the
-  containing type and own arguments; use its verified implementation for
-  this requirement. An implementation may accept weaker prerequisites,
+  containing type and own arguments; link its verified class method or
+  forward its existing interface slot. A method may accept weaker prerequisites,
   never stronger ones. An ordinary overload chosen in the definition stays
   chosen; there is no second search in specialization or in a target.
+
+## Interface delivery and invocation
+
+Use [interface values](../../GENERICS.md#interface-values) and the
+[invocation contract](../../LLD.md#5-read-surface). Distinguish **where
+the implementation is proved** from **where a method is called**.
+
+1. **Signatures.** For each eligible applied interface, a slot is the
+   exact requirement declaration in that application. Enumerate in
+   declaration order. Use the existing conformance relation
+   `(implements head, requirement) -> method`. Names are used to check
+   the claim, never again to find an implementation. Type-only imports,
+   aliases and re-exports preserve this identity. Never equate two
+   applications just because one of their methods has the same type.
+2. **Selection.** At an input, return, initialization or replacement,
+   test the supplied type against the destination after substitution.
+   Identity needs no adaptation. A class needs the exact applied claim;
+   a variable needs that bound. This is a directed fit, not type equality,
+   a new inference equation, or permission to widen a writable location.
+   At a union destination use the exact arm first; fail ambiguous
+   interface delivery rather than breaking a tie by declaration order.
+   A losing trial commits no acquisition, witness, effect edge or entry.
+   On commitment preserve the selected operation and attach delivery to
+   its supplying occurrence in this context. For a choice of different
+   suppliers, record the deliveries at the arms; execute only the one taken.
+3. **Linking.** A bound supplier in a template retains the proof
+   obligation until substitution. For a class, share one witness per
+   (closed class application, applied interface, actual claim head).
+   Link each slot through its verified method using the ordinary instance
+   key with the **concrete** receiver. Link the actual owned release
+   dependencies on the same acquisition as for a direct owner. Register
+   keys before following recursive dependencies. Charge the normal
+   conformance, substitution, work and instance budgets. Do not build a
+   product of all declared classes and all interfaces. Forwarding an
+   interface payload never creates a witness for the interface itself.
+4. **Calling.** A method on an interface receiver selects only from that
+   interface. Fix the slot, signature and receiver convention at checking.
+   Evaluate the receiver once before the arguments. The supplied payload
+   and witness stay paired through moves, returns, branches, storage and
+   replacement. Invoke the slot on that payload, not on its container.
+   A selected bound method becomes direct for a concrete class or uses
+   this same slot when instantiated with the interface itself. No second
+   overload search, inferred subclass or user-written adapter.
+5. **Safety.** Check the body of a receiver-independent caller under the
+   promised contract, not the first supplier. Preserve actual loans,
+   origin substitutions, receiver writes, possible failure and retention
+   on each exit. Without a sufficient guarantee, do not infer purity,
+   non-failure, independence or transfer safety. Never let an owned
+   delivery hide required completion, a guard or a shorter-lived origin.
+   Overwriting an owned slot releases its old concrete payload, not the
+   incoming one. A borrowed receiver owes no owner cleanup.
+6. **Required evaluation.** Use the actual selected witness in the
+   evaluator's private value or location and run only the reached method
+   under ordinary eligibility and limits. A computed scalar can escape;
+   neither a dispatch handle nor a hidden payload is a new materializable
+   constant kind. Ordinary fact queries never execute a slot.
+
+### Public observations
+
+- `CheckedType.kind()` distinguishes Interface from Self and a class.
+  Expose its declaration and applied arguments. An interface declaration
+  alone has no executable entry.
+- The checked supplying use keeps its original `kind()` and `type()`.
+  Its `interfaceDelivery()` identifies a new delivery or none. A new
+  delivery exposes the destination and selected claim or bound in a template, or
+  the closed witness with receiver type, claim head and ordered
+  (requirement, implementation entry) pairs. Exact interface-to-interface
+  forwarding uses the existing value. Do not claim a second delivery.
+- The closed call exposes `InterfaceEndpoint`, the actual `receiver()`,
+  requirement via `declaration()`, applied interface, `callableType()`,
+  modes, origin arguments and exits. It cannot supply a unique `entry()`.
+  A direct call still can. Keep `implementation(head, requirement)` a
+  declaration query, not a runtime search. Finalization validates all
+  slot and owner relationships; no public read adds entries.
 
 ## Close criteria
 

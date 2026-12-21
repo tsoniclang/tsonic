@@ -58,7 +58,12 @@ is materialized. A field declared with a direct loan terminates the path
 at that field. Otherwise descend owned fields in declaration order.
 Union arms and array elements contribute a common bound at their parent,
 not distinct selector fields. Callable values contribute their environment,
-not a path through the callback's result. A reference object's fields
+not a path through the callback's result. An interface payload contributes
+its carried dependencies at the interface path, not publicly selectable
+fields of its hidden class. Keep the actual supporting grants through
+forwarding. A loan of the receiver itself still requires live receiver
+storage. Check replacements against the destination's origin contract,
+not just the interface type. A reference object's fields
 are independent storage; they cannot declare a loan. Resolve an explicit
 field-map entry against the corresponding nominal owner, including across
 files. Consume every entry once by identity; omit only inferable paths.
