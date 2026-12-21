@@ -150,7 +150,7 @@ export class UnitSource {
 
     externalCount(): uint32 { return this.contracts === null ? 0 : rowCount(this.contracts); }
 
-    external(slot: uint32): borrow<ExternalRules> {
+    external(slot: owned<uint32>): borrow<ExternalRules> {
         if (this.contracts === null) invalidRange("Missing binding package");
         return rowAt(this.contracts, slot);
     }

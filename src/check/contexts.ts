@@ -318,7 +318,7 @@ export class CheckedScopes {
         return slot < rowCount(this.ranges) && rowAt(this.ranges, slot) !== null ? slot : null;
     }
 
-    rangeAt(position: uint32): borrow<ScopeExits> {
+    rangeAt(position: owned<uint32>): borrow<ScopeExits> {
         const range = rowAt(this.ranges, position);
         if (range === null) throw new Error("Missing scope exits");
         return range;

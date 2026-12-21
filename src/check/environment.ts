@@ -29,7 +29,7 @@ export class CapturePlan {
     }
 
     count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): borrow<Capture> { return rowAt(this.entries, position); }
+    at(position: owned<uint32>): borrow<Capture> { return rowAt(this.entries, position); }
 
     position(occurrence: NodeId): uint32 | null {
         return this.uses.lookup(occurrence.index(), 0);

@@ -139,6 +139,11 @@ if its actual execution would differ. In particular:
   into the owning table for traversal. State each function result and
   distinguish a projection borrowed from an owner from an independent
   value.
+- Give each borrowed result an unambiguous storage origin. For a row
+  borrowed from the receiver, take a simple numeric index by value with
+  `owned<uint32>`. An ordinary read index would also qualify as an origin.
+  Return a key when lookup and storage belong to different owners. Obtain
+  the loan from the storage owner at the use site.
 - Core definitions, element storage, exact arithmetic, tables, Unicode and
   text output are part of the bootstrap dependency inventory, not free
   services. Give each the same semantic tests on all hosts. A missing

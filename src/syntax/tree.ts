@@ -286,7 +286,7 @@ export class Syntax implements SourceIndex {
     count(): uint32 { return this.units.count(); }
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
-    file(position: uint32): borrow<SyntaxFile> { return rowAt(this.files, position); }
+    file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
     fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.index())); }
     containingDeclaration(position: uint32): uint32 | null {
         const parent = this.parents.at(position);

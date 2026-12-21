@@ -20,7 +20,7 @@ export class InputIssues {
 
     count(): uint32 { return 1; }
 
-    at(position: uint32): borrow<InputIssue> {
+    at(position: owned<uint32>): borrow<InputIssue> {
         if (position !== 0) invalidRange("Invalid input issue position");
         return this.#issue;
     }

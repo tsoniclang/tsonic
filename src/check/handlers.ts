@@ -1,7 +1,7 @@
 import { valueMode } from "../types/origins.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -190,7 +190,7 @@ export class Handlers {
 
     count(): uint32 { return this.frames === null ? 0 : rowCount(this.frames); }
 
-    at(position: uint32): borrow<Handler> {
+    at(position: owned<uint32>): borrow<Handler> {
         if (this.frames === null) throw new Error("Missing handler");
         return rowAt(this.frames, position);
     }
