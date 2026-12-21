@@ -199,6 +199,15 @@ ordinary evaluation. The result retains its declared convention. Derive
 the demand on each selected source only after reading that convention
 and the source's actual grant.
 
+One schedule fixes the order of operand visits and their continuations.
+Each scheduled operation has one control position and the payload of its
+own kind. Keep operands in their own stack and allocate other stacks on
+first use. A conditional opens after its test and before either arm. A
+short-circuit expression opens after its left operand, with an empty
+first arm. Keep one branch record through the alternate and join.
+Transfer a scheduled fault or close exactly once and resolve a delayed
+selection by its original invocation place key.
+
 The ordered operand walk owns its open flow splits, pending delivery
 buffers and projection steps. Keep a split until the join succeeds.
 On refusal restore the active splits from inner to outer. Only lend

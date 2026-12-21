@@ -30,7 +30,6 @@ class Cleanup {
 // of their loans have expired at this exact operation. Both contribute
 // to the same transfer before its handler can resume it.
 export class OperandExit {
-    readonly kind: "OperandExit";
     readonly node: NodeId;
     private readonly boundary: NodeId;
     readonly close: boolean;
@@ -39,7 +38,6 @@ export class OperandExit {
     private transfer: uint32;
 
     constructor(node: NodeId, boundary: NodeId, close: boolean) {
-        this.kind = "OperandExit";
         this.cleanup = null;
         this.handler = null;
         this.transfer = 0;
