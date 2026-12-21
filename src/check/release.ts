@@ -16,7 +16,7 @@ import { checkTransfer } from "./transport.js";
 
 type Duty = "Trivial" | "Release" | "MustFinish";
 type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
-type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
+export type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
 
 export class ReleaseSlot {
     readonly source: NodeId;
@@ -48,6 +48,7 @@ class StorageProfile {
     duty: Duty = "Trivial";
     borrows = false;
     possible = false;
+    usesLoans = false;
 }
 
 function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, root: TypeId,
@@ -56,53 +57,60 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     const site = syntax.span(origin);
     const seen = new PairIndex();
     const pending = new List<TypeId>();
+    const persistent = new List<TypeId>();
     pending.append(root);
     const result = new StorageProfile();
-    while (pending.count() > 0) {
+    while (pending.count() > 0 || persistent.count() > 0) {
         if (!reports.admitWork("storage", 1, site)) return null;
-        const type = pending.pop();
+        const detached = pending.count() === 0;
+        const queue = detached ? persistent : pending;
+        const type = queue.pop();
         if (seen.insert(type.index(), 0, 0) !== null) continue;
         const kind = types.kind(type);
         if (kind === "FixedArray") {
-            if (types.size(types.extent(type)) !== 0) pending.append(types.argument(type, 0));
+            if (types.size(types.extent(type)) !== 0) queue.append(types.argument(type, 0));
         } else if (kind === "Union") {
             const width = types.alternativeCount(type);
             if (!reports.admitWork("storage", width, site)) return null;
-            for (let index: uint32 = 0; index < width; index += 1) pending.append(types.alternative(type, index));
+            for (let index: uint32 = 0; index < width; index += 1) queue.append(types.alternative(type, index));
         } else if (kind === "Nominal") {
             const owner = types.nominalOwner(type);
             const hook = headers.dropHook(owner);
+            const reference = bindings.decorator(owner)?.kind === "ReferenceDecorator";
+            if ((reference || hook !== null) && result.duty === "Trivial") result.duty = "Release";
             if (hook !== null) {
-                if (result.duty === "Trivial") result.duty = "Release";
+                if (!detached) result.usesLoans = true;
                 drops?.append(new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) result.duty = "MustFinish";
-            if (bindings.decorator(owner)?.kind === "ReferenceDecorator") continue;
             const end = bindings.count();
             for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
                 if (!reports.admitWork("storage", 1, site)) return null;
                 const field = syntax.definition(index);
                 if (syntax.kind(field) !== "Field") continue;
                 if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
-                    result.borrows = true;
+                    if (!detached && !reference) result.borrows = true;
                     continue;
                 }
                 const storage = headers.typeAt(field);
                 if (storage === null) return null;
                 const actual = builder.substitutions.member(types, type, storage, reports, site);
                 if (actual === null) return null;
-                pending.append(actual);
+                if (reference) persistent.append(actual);
+                else queue.append(actual);
             }
         } else if (kind === "Variable" || kind === "Application") {
-            result.duty = "MustFinish";
-            result.possible = true;
+            if (!detached) {
+                result.duty = "MustFinish";
+                result.possible = true;
+            }
         } else if (kind === "Guard") {
-            result.borrows = true;
+            if (!detached) result.borrows = true;
         } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
             || kind === "Sequence" || kind === "Callable" || kind === "Error") {
-            if (kind === "Callable") result.possible = true;
+            if (!detached && kind === "Callable") result.possible = true;
             if (result.duty === "Trivial") result.duty = "Release";
-            if (drops !== null && (kind === "Shared" || kind === "Mutex")) pending.append(types.argument(type, 0));
+            if (drops !== null && (kind === "Shared" || kind === "Mutex")) persistent.append(types.argument(type, 0));
         }
     }
     return result;
@@ -150,12 +158,70 @@ function abandon(site: Span, source: Span, reports: mut<Reports>): false {
     return false;
 }
 
+class PendingInput {
+    readonly source: NodeId;
+    readonly call: NodeId;
+    readonly slot: uint32;
+
+    constructor(source: NodeId, call: NodeId, slot: uint32) {
+        this.source = source;
+        this.call = call;
+        this.slot = slot;
+    }
+}
+
+export class PreparedInputs {
+    private readonly held = new List<PendingInput>();
+
+    acquire(this: mut<PreparedInputs>, source: NodeId, call: NodeId, slot: uint32): void {
+        this.held.append(new PendingInput(source, call, slot));
+    }
+
+    first(): NodeId | null {
+        return this.held.count() === 0 ? null : this.held.at(0).source;
+    }
+
+    handoff(this: mut<PreparedInputs>, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
+        while (this.held.count() !== 0) {
+            const input = this.held.at(this.held.count() - 1);
+            if (input.call.index() !== site.index()) break;
+            if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
+            this.held.pop();
+            const first = syntax.firstArgument(site);
+            const signature = selectedSignature(action);
+            if (input.slot < first) {
+                if (action.kind === "MethodCall" && action.target.access === "Owned") continue;
+            } else if (signature !== null && headers.types().parameterAccess(signature, input.slot - first) === "OwnedArgument") continue;
+            return abandon(syntax.span(site), syntax.span(input.source), reports);
+        }
+        return true;
+    }
+}
+
+export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    storage: TypeId, site: NodeId, reports: mut<Reports>): boolean {
+    const types = headers.types();
+    if (types.open(storage)) return true;
+    const kind = types.kind(storage);
+    const retained = kind === "Shared" || kind === "Mutex";
+    const checked = retained ? types.argument(storage, 0) : storage;
+    const duty = builder.releases.duty(syntax, bindings, headers, builder, checked, site, reports);
+    if (duty === null) return false;
+    if (duty !== "MustFinish") return true;
+    if (!retained && kind === "Nominal" && headers.requiresFinish(types.nominalOwner(storage))) return true;
+    const origin = types.kind(checked) === "Nominal" ? bindings.nameNode(types.nominalOwner(checked)) : site;
+    return abandon(syntax.span(site), syntax.span(origin), reports);
+}
+
 export class Resources {
     private readonly slots = new List<ReleaseSlot>();
     private readonly mandatory = new PairIndex();
     private readonly children = new List<Place>();
     private constructorOwner = false;
+    private readonly installations = new PairIndex();
+    private readonly fields = new List<DeclarationId>();
     private readonly inventory: CheckedScopes;
+    private readonly interested = new PairIndex();
     readonly root: NodeId;
 
     constructor(inventory: CheckedScopes, root: NodeId) {
@@ -176,7 +242,12 @@ export class Resources {
         if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
         const slot = new ReleaseSlot(source, storage, role, duty, region);
         this.inventory.recordRelease(slot);
-        if (role === "Binding") this.slots.append(slot);
+        if (role === "Binding") {
+            this.slots.append(slot);
+            if (!guard && builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports)?.usesLoans) {
+                this.interested.insert(source.index(), 0, 0);
+            }
+        }
         if (role === "Overwrite" && duty === "MustFinish") return abandon(syntax.span(source), syntax.span(region), reports);
         return true;
     }
@@ -227,6 +298,11 @@ export class Resources {
         return true;
     }
 
+    produced(node: NodeId): boolean {
+        const slot = this.inventory.releaseAtSource(node, null);
+        return slot?.role === "Temporary" && slot.kind === "MustFinish";
+    }
+
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
         switch (action.kind) {
@@ -247,16 +323,19 @@ export class Resources {
                 const installation = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite";
                 if (action.kind === "InitializeField"
                     && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) !== "Value") return true;
-                return this.register(syntax, bindings, headers, builder, node, left.type,
-                    installation ? "Installation" : "Overwrite", region, reports);
+                if (!this.register(syntax, bindings, headers, builder, node, left.type,
+                    installation ? "Installation" : "Overwrite", region, reports)) return false;
+                if (installation && left.kind === "FieldPlace" && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
+                    if (action.kind === "ConditionalFieldWrite") return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
+                    if (syntax.kind(this.root) === "Constructor" && left.place?.root.index() === this.root.index() && left.place.depth === 1) {
+                        if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.field);
+                    }
+                }
+                return true;
             }
-            case "ResourceBuild": {
-                const input = headers.types().parameterType(action.signature, 0);
-                const duty = builder.releases.duty(syntax, bindings, headers, builder, input, node, reports);
-                if (duty === null) return false;
-                if (duty === "MustFinish") return abandon(syntax.span(node), syntax.span(syntax.argument(node, 0)), reports);
+            case "ResourceBuild": case "Construct": case "FixedArrayElements": case "FixedArrayZero":
+                if (!checkConstruction(syntax, bindings, headers, builder, action.type, node, reports)) return false;
                 break;
-            }
             case "MethodCall": case "SourceCall": case "ExternalCall": case "ValueCall": case "OperatorCall": {
                 const signature = selectedSignature(action);
                 if (signature === null || headers.types().resultBinding(signature).access !== "Value") return true;
@@ -265,7 +344,7 @@ export class Resources {
             case "Closure":
                 if (action.moving || action.captures === null) return true;
                 break;
-            case "Construct": case "FixedArrayElements": case "FixedArrayZero": case "ExplicitMove":
+            case "ExplicitMove":
             case "MoveClosure": case "ExplicitCopy": case "ResourceCall": case "Await":
                 break;
             default: return true;
@@ -296,15 +375,20 @@ export class Resources {
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
             if (slot.kind === "MustFinish") return abandon(span, syntax.span(slot.source), reports);
-            if (writes.loans !== null && !writes.loans.require(syntax, writes, slot.source, span, reports)) return false;
+            if (writes.loans !== null && this.interested.lookup(slot.source.index(), 0) !== null
+                && !writes.loans.require(syntax, writes, slot.source, span, reports)) return false;
         }
         return true;
     }
 
     failure(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, boundary: NodeId, site: NodeId,
         reports: mut<Reports>): boolean {
-        if (boundary.index() === this.root.index() && this.constructorOwner && writes.readableReceiver()) {
-            return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
+        if (boundary.index() === this.root.index()) {
+            if (this.constructorOwner && writes.readableReceiver()) return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
+            if (!reports.admitWork("flow", this.fields.count(), syntax.span(site))) return false;
+            for (let index: uint32 = 0; index < this.fields.count(); index += 1) {
+                if (writes.field(this.fields.at(index)) !== "Empty") return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
+            }
         }
         if (!reports.admitWork("flow", this.children.count(), syntax.span(site))) return false;
         for (let index: uint32 = 0; index < this.children.count(); index += 1) {

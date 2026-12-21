@@ -15,7 +15,7 @@ import type { BodyBuilder } from "./contexts.js";
 import { Destination, type Instance } from "./instances.js";
 import { checkArrayShape } from "./collections.js";
 import { type Action, selectedSignature } from "./operations.js";
-import { walkReleases } from "./release.js";
+import { checkConstruction, ReleaseSlot, walkReleases } from "./release.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
     actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span): Destination | null {
@@ -122,12 +122,24 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
     const scopes = builder.checkedScopes(declaration);
     if (scopes === null) return true;
     const types = headers.types();
+    let bindingsChanged = false;
     for (let index: uint32 = 0; index < scopes.releaseCount(); index += 1) {
         const slot = scopes.releaseAt(index);
         const site = syntax.span(slot.source);
         if (!reports.admitWork("specialization", 1, site)) return false;
         if (instance !== null && !instance.prepare(types, builder.substitutions, slot.storage, reports, site)) return false;
         const actual = instance === null ? slot.storage : instance.type(types, slot.storage);
+        if (instance !== null && types.open(slot.storage)) {
+            const terminal = slot.source.index() === bindings.definition(declaration).index()
+                && bindings.decorator(declaration)?.kind === "FinishDecorator";
+            const duty = terminal || slot.kind === "GuardRelease" ? slot.kind
+                : builder.releases.duty(syntax, bindings, headers, builder, actual, slot.source, reports);
+            if (duty === null) return false;
+            const closed = duty === "Trivial" ? null : new ReleaseSlot(slot.source, actual, slot.role, duty, slot.region);
+            instance.recordRelease(slot.source, closed);
+            if (slot.role === "Binding") bindingsChanged = true;
+            if (closed === null) continue;
+        }
         const releases = walkReleases(syntax, bindings, headers, builder, actual, slot.source, reports);
         if (releases === null) return false;
         for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
@@ -138,7 +150,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
             if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site) === null) return false;
         }
     }
-    return true;
+    return !bindingsChanged || instance === null || scopes.projectOrders(instance, syntax, reports);
 }
 
 export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -161,6 +173,9 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         const type = action?.type ?? headers.typeAt(node);
         if (type !== null && !instance.prepare(types, substitutions, type, reports, site)) return false;
         if (action === null) continue;
+        if ((action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "FixedArrayZero"
+            || action.kind === "FixedArrayElements") && types.open(action.type)
+            && !checkConstruction(syntax, bindings, headers, builder, instance.type(types, action.type), node, reports)) return false;
         const signature = selectedSignature(action);
         if (signature !== null && (!instance.prepare(types, substitutions, signature, reports, site)
             || !checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports))) return false;

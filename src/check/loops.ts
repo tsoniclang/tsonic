@@ -153,6 +153,8 @@ export class Repetition {
         }
         if (scope !== null) {
             if (ranges === null) throw new Error("Missing loop scope");
+            if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, writes,
+                this.node, this.node, reports)) this.valid = false;
             ranges.store(bindings.scopeOf(this.node), new ScopeExits(this.node, 0, scope, control.skips(), locals.resources?.leave(this.node) ?? null));
         }
         control.close(false);

@@ -115,6 +115,16 @@ constant outside the width with INDEX01 (exclusive limit, actual index,
 related base and, if present, specialization); reject incompatible inputs
 with INDEX02. A readonly base cannot authorize a write.
 
+Settle each deferred bound in the context that owns the proof, before
+publication. For instance with `two(): uint32` returning 2, the module
+initializer `new FixedArray<int32, 4>()[comptime(two())]` is initially
+unresolved. Once mandatory requests settle, validate the subscript and
+store 2 on that same module use. A value of 4 fails instead. A dynamic
+call without the request remains dynamic; a Fin remains bounded. An
+instance-specific proof belongs on the instance and must never modify
+the template. The checked mode and constant index read the same fact;
+neither the reader nor a backend evaluates a source expression.
+
 Intern a constant element by base, index and element type. Identical
 source subscripts after different union tests can designate different
 storage types. Do not treat an arbitrary index as a stable cell; retain

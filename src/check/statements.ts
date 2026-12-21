@@ -1,5 +1,5 @@
 import { persistentField } from "./retention.js";
-import { releaseFailure } from "./release.js";
+import { PreparedInputs, releaseFailure } from "./release.js";
 import { continuation } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
@@ -25,7 +25,7 @@ import { PendingLiteral, prepareLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { failureEdge } from "./failures.js";
-import { intercept } from "./handlers.js";
+import { abandoned, intercept } from "./handlers.js";
 import { type ExitKind, selectedSignature } from "./operations.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
@@ -34,6 +34,8 @@ export class Statement {
     readonly pending = new List<Visit>();
     checkPlaces = false;
     awaits = false;
+    prepared: PreparedInputs | null = null;
+    returned: NodeId | null = null;
     contract: ResultBinding | null = null;
     inactive: PairIndex | null = null;
     suspended: NodeId | null = null;
@@ -89,6 +91,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     if (cursor.suspended === null) {
         cursor.checkPlaces = false;
         cursor.awaits = false;
+        cursor.prepared = null;
+        cursor.returned = null;
         cursor.inactive = null;
         if (builder.preparation.trial()) locals.beginTest();
         if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
@@ -123,6 +127,34 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             return null;
         }
     }
+}
+
+function deliver(syntax: Syntax, cursor: mut<Statement>, pending: List<Visit>, source: NodeId, reports: mut<Reports>): boolean {
+    if (pending.count() === 0) {
+        if (cursor.contract?.access === "Value") return true;
+        reports.report(Finding.release("FINISH02", syntax.span(source), syntax.span(source)));
+        return false;
+    }
+    const parent = pending.at(pending.count() - 1);
+    const kind = syntax.kind(parent.node);
+    if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
+        || parent.callee?.kind === "UnsafeOperation") {
+        parent.obligation = source;
+        return true;
+    }
+    if (kind === "Return" && cursor.contract?.access === "Value") {
+        cursor.returned = source;
+        return true;
+    }
+    if (kind === "Call" || kind === "Construct") {
+        if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
+        cursor.prepared ??= new PreparedInputs();
+        cursor.prepared.acquire(source, parent.node, parent.slot(parent.next - 1));
+        return true;
+    }
+    if ((kind === "Let" || kind === "Const" || kind === "Assign") && parent.next === syntax.childCount(parent.node)) return true;
+    reports.report(Finding.release("FINISH02", syntax.span(parent.node), syntax.span(source)));
+    return false;
 }
 
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
@@ -295,12 +327,19 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 pending.append(visit);
                 return null;
             }
+            if (cursor.prepared !== null && !visit.blocked
+                && !cursor.prepared.handoff(syntax, headers, node, action, reports)) return null;
             if (suspending && action.kind === "Await" && visit.runtime && visit.inactiveRoot === null && !visit.blocked
                 && locals.writes.live()) cursor.awaits = true;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && (action.kind === "Yield" || action.kind === "Await") && locals.resources !== null) {
+                const held = cursor.prepared?.first() ?? abandoned(locals.handler, null);
+                if (held !== null) {
+                    reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(held)));
+                    return null;
+                }
                 for (let current = locals.handler; current !== null; current = current.parent) {
                     if (current.onClose()) {
                         reports.report(Finding.release("CLOSE01", syntax.span(node), syntax.span(current.site)));
@@ -319,8 +358,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && failureEdge(syntax, action)
-                && !releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
+                && failureEdge(syntax, action)) {
+                const pendingOwner = cursor.prepared?.first() ?? abandoned(locals.handler, null);
+                if (pendingOwner !== null && !builder.failures.protect(syntax, node, pendingOwner, "Disposal", reports)) return null;
+                if (!releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
+            }
             if (!trial && !builder.failures.observe(syntax, node, action,
                 visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live(), locals.writes.holes.outstanding(syntax.span(node), reports), reports)) return null;
             if (!trial && action.kind === "Comptime") {
@@ -357,6 +399,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         const producedType = action === null ? null : action.kind === "OperatorUpdate"
             ? headers.types().resultType(action.signature) : action.type;
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
+        if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
+            const obligation = locals.resources.produced(node) ? node : visit.obligation;
+            if (obligation !== null && kind === "Member" && decision?.kind !== "Methods") {
+                reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
+                return null;
+            }
+            if (obligation !== null && !deliver(syntax, cursor, pending, obligation, reports)) return null;
+        }
         if (pending.count() === 0) {
             if (action === null) return null;
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)

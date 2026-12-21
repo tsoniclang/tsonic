@@ -46,8 +46,8 @@ A ValueCall references the evaluated callable use in its actual context.
 
 At creation do not evaluate the body, import its exits, refine a caller
 place or grant access to the invocation's parameters. Check each committed
-literal body even in dead code. Drain pending bodies iteratively; on flow
-retry, discard pending bodies of abandoned decisions with those decisions.
+literal body even in dead code. Enter selected bodies iteratively; on flow
+retry, discard the child decisions together with the abandoned creator.
 The declaration's admitted syntax range covers the literal, inputs and
 body; do not walk every descendant again for every enclosing arrow.
 
@@ -67,7 +67,7 @@ specific transport.
 ## Constant initializers
 
 Check a module initializer with its destination and the same candidate
-trials, lexical input resolution, pending body queue and return checking
+trials, lexical input resolution, invocation stack and return checking
 as a named body. Finish the type only after the nested bodies settle.
 On dependency suspension rewind the initializer's admitted action range,
 requests, diagnostics and type work together. The module's dependency scan
@@ -104,16 +104,27 @@ at the place owner, never at the capture owner. Never turn a movement
 annotation into an additional call at execution.
 
 Separate *when a body is known* from *when its environment is acquired*.
-At a committed literal with free lexical roots, retain the creator's
+At **every** committed literal, retain the creator's
 statement cursor, pending operand stack, flow and control point. Check its
 body as a new invocation on an explicit stack. Finish children before
-summarizing their creator. At the original creation point apply the
-completed plan to the original flow and only then advance to a later
+summarizing their creator. If there are free roots, apply the completed
+plan to the original flow at creation; otherwise no plan is allocated.
+Only after successful body checking advance to a later
 operand. Loop initializers, tests and steps suspend at their actual phases;
 a return from a child never advances a loop or completes the creator.
 No provisional body acquires an environment. A preparation retry discards
 the activation stack and abandoned actions together. A loop feedback
 pass rewinds just that round. No source recursion uses the machine stack.
+
+For example, let `apply(f, x)` invoke `f(x)` on int32. In a nongeneric
+function returning `comptime(apply(x => x + 1, 2))`, the mandatory request
+runs during expression checking, not at the end of the declaration.
+Resolve the argument signature first, check the selected addition, then
+allow the request to observe 3. This order also holds through grouped
+arguments, deferred overloads, nested arrows and a block return. An
+ill-typed addition fails in checking, never as a missing evaluator row.
+A valid body in a skipped arm is checked but never executed. Speculative
+bodies use private decisions only; no candidate can start an evaluation.
 
 Read captured names by their original binding, with the declared storage
 and the invocation's own refinements. Definite installation and permission

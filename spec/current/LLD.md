@@ -174,6 +174,19 @@ comparing printed text.
   private trial, no deferred creation after a later argument. A constant
   initializer may contain a block-bodied arrow; use those real scope
   ranges without manufacturing an entry for the constant.
+- The committed body must be checked before a required evaluation can
+  invoke it, **including a literal with no captures**. Only capture
+  acquisition depends on the free-root count. A trial selects a signature;
+  its discarded body is not evidence for execution. See the
+  [invocation schedule](implementation/P03/CLOSURES.md).
+- Rewind a partial check by decisions actually made, not by every
+  syntax position below the first unfinished expression. A preview
+  selecting an outer callback need not have entered its nested callbacks.
+  Pair each new action with its source ordinal while the declaration
+  is open. Restore the mark by popping the same suffix from both and
+  clearing only its use references. Do not modify committed prefix
+  actions from a trial. Discard the ordinal scratch space at closure;
+  no extra reverse map belongs to a checked program.
 - Borrowing a call result and consuming an independent copy are distinct.
   Record the latter once on the selected call. The evaluator follows
   the actual caller location for a loan and detaches only a selected
@@ -217,6 +230,10 @@ comparing printed text.
   body currently being checked. The operation, its release slot and any
   continuation demands belong to the same attempt. Remove all three
   on retry, not just the operation; no trial may execute a user hook.
+  Distinguish inline layout edges from ownership edges: a reference
+  object's owned children still participate in cleanup. Specialization
+  projects the same source slots to their closed obligations before
+  execution. Readers and evaluation share that projection.
   See [unwind](implementation/P07/UNWIND.md) and
   [materialization](implementation/P05/MATERIALIZATION.md).
 - A read-result operator used for compound assignment must deliver an

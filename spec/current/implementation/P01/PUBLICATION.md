@@ -170,7 +170,7 @@ types. `Read` always carries the declared success type or a ReferenceIssue.
 | `entry(EntryRef)` | `Read<CheckedEntry>`: `name()`, `declaration()`, `functionNode()`, `body()`, `scope()`, `context()`, `callableType()` and `resultType()` |
 | `contexts(NodeRef)` | `Read<ContextRange>`: actual applicable contexts, including a valid empty range for the module |
 | `use(NodeRef, ContextRef)` | `Read<CheckedUse>` with the exact [role and payload](CHECKING.md#3-bodies-and-execution) |
-| `exits(ScopeRef, ContextRef)` | `Read<ExitRange>` for this exact body and context; normal fallthrough, no result, no cleanup |
+| `exits(ScopeRef, ContextRef)` | `Read<ExitRange>` for this exact body and context; a plain empty block has normal fallthrough, no result and no cleanup |
 
 `SourceUnit` exposes `key()`, `logicalPath()`, `diagnosticPath()`,
 `text()` (the exact immutable string), `lineAt(offset)` and
@@ -191,7 +191,7 @@ Use `kind()` and typed role-specific access for types, uses and exits:
 | Defining name use | `declaration()` |
 | Type annotation use | `type()`; see [positional signatures](../P02/SIGNATURES.md) |
 | Block use | `scope()`; pass this and `context()` to `exits` |
-| Normal exit | `block()`, `scope()`, `context()`, `cleanupCount()` (zero); no result operand |
+| Normal exit | `block()`, `scope()`, `context()`; no result operand. Read cleanup on the owning [exit range](../P07/UNWIND.md), not on each exit. |
 
 `Diagnostic` exposes `code()`, `key()`, `diagnosticPath()`, `span()`,
 `line()`, `column()`, `related()` and the typed facts in

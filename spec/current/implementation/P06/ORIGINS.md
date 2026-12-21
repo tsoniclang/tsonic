@@ -50,6 +50,30 @@ and origin relation in callable identity and preserve through substitution,
 requirements and callback matching, but do not overload by result or mode.
 An origin name is not a runtime parameter or hidden tag.
 
+Build the path shape from resolved declaration bindings. Traverse type
+aliases and applications with the binding of the actual arguments; a
+formal argument follows its declaring binder, never a same-spelled name.
+This uses neither the body nor the order in which another field header
+is materialized. A field declared with a direct loan terminates the path
+at that field. Otherwise descend owned fields in declaration order.
+Union arms and array elements contribute a common bound at their parent,
+not distinct selector fields. Callable values contribute their environment,
+not a path through the callback's result. A reference object's fields
+are independent storage; they cannot declare a loan. Resolve an explicit
+field-map entry against the corresponding nominal owner, including across
+files. Consume every entry once by identity; omit only inferable paths.
+
+The constructor's selected signature has the same result binding as any
+other producer. Its paths describe the constructed owner, **not** a
+value returned by the constructor body. Execution of that body still
+returns void. An origin records the leaf access and whether it forwards
+an owned actual's carried dependencies rather than borrowing its storage.
+These participate in canonicalization, substitution and checked queries.
+For `this.left = a` in the StereoView example, acquire the read referent;
+do not copy a Camera. Check the right hand side against the `left` path
+only. A later write through a loan accesses its referent, requiring an
+exclusive loan AND a writable containing path.
+
 For a direct result, enumerate eligible roots by convention, not type
 similarity: shared accepts read or exclusive, exclusive accepts exclusive.
 An ordinary consumed owner cannot lend its own storage on return. A
@@ -89,6 +113,15 @@ the called body, insert a runtime origin test, or infer separation from
 different parameter names. The same rule applies to function values. A
 field selection appends actual stored projections. Preserve guard and
 case dependencies and distinguish backing roots from storage of a view.
+Represent each support with its original place, precise use, acquisition
+permission and result path. Validity is a flow fact per support. A
+projection needs only overlapping paths; an operation consuming the whole
+view needs all of them. At an independent storage demand, follow carried
+dependencies to their non-forwarding uses or to real forwarded formals.
+A read of a consumed input's own storage is a use site, **not** permission
+to transfer the formal. A conditional contributes only normally delivering
+arms; the present left side of a coalescence is a different delivery from
+evaluation of its fallback. Joining those facts does not evaluate source.
 At a call, full-expression temporaries may support immediate use, not a
 stored or escaping loan.
 
@@ -112,6 +145,18 @@ derived grant (LOAN02), including invalidating the payload or lifetime
 on which it depends. Ordinary overlapping arguments remain ACCESS03.
 A write through a child uses the child authority and reaches the actual
 place even if an error is raised afterwards.
+
+During construction, an empty loan field takes a location, not an owned
+value. A ready mutable field receives a value through that location.
+A read field cannot be updated. These are different operations even
+when the referent is a copyable scalar. In
+`if (flag) this.x = a; this.x = b;`, the last assignment would require
+both a new grant of b and an ordinary delivery into a depending on the
+incoming path. There is no single selected argument convention. Reject
+that mixed state, rather than silently rebinding an existing loan or
+inserting a dynamic test of the grant. Initializing on both branches,
+then updating the referent, has no such ambiguity. This restriction
+does not apply to ordinary owned fields: both paths consume an owner.
 
 ```ts
 function edit(flag: boolean, left: mut<int32>, right: mut<int32>): void {

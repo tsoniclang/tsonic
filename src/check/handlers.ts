@@ -37,6 +37,7 @@ export class Handler {
     private readonly catchesErrors: boolean;
     private readonly hasFinally: boolean;
     private closing = false;
+    private pendingOwner: NodeId | null = null;
 
     constructor(syntax: Syntax, site: NodeId, locals: mut<LocalFlow>, outer: List<Completion>) {
         this.site = site;
@@ -61,6 +62,7 @@ export class Handler {
             return writes.collect(this.split.mark, this.site.index(), this.failures, headers.types(), syntax.span(exit.source), reports);
         }
         if (exit.kind === "Close") this.closing = true;
+        if (exit.obligation !== null) this.pendingOwner = exit.obligation;
         const transfer = new Transfer(exit);
         this.transfers.append(transfer);
         return this.save(syntax, headers, writes, transfer.state, exit.source, reports);
@@ -76,6 +78,8 @@ export class Handler {
         }
         return block;
     }
+
+    protectedOwner(): NodeId | null { return this.phase === "Finally" ? this.pendingOwner : null; }
 
     onClose(): boolean { return this.closing && this.phase === "Finally"; }
 
@@ -135,6 +139,17 @@ export class Handler {
         control.section(null, live);
         return true;
     }
+}
+
+export function abandoned(handler: Handler | null, loop: NodeId | null): NodeId | null {
+    let current = handler;
+    while (current !== null && !current.intercepts(loop)) {
+        if (loop !== null && loop.index() > current.site.index()) break;
+        const owner = current.protectedOwner();
+        if (owner !== null) return owner;
+        current = current.parent;
+    }
+    return null;
 }
 
 export function intercept(handler: Handler | null, target: NodeId | null): Handler | null {

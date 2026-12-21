@@ -320,10 +320,10 @@ export class Activation implements SlotOwner {
         reports: mut<Reports>): boolean {
         const kind = syntax.kind(cursor.site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
-            const scope = builder.cleanup(cursor.site);
-            while (scope !== null && cursor.released < scope.cleanupCount()) {
+            const scope = builder.cleanup(cursor.site, this.instance);
+            while (scope !== null && cursor.released < scope.count()) {
                 if (!reports.admitWork("constant", 1, syntax.span(cursor.site))) return false;
-                const slot = scope.cleanup(cursor.released);
+                const slot = scope.at(cursor.released);
                 cursor.released += 1;
                 this.withdraw(syntax, builder, slot.source);
                 if (this.release !== null) return false;
@@ -337,7 +337,7 @@ export class Activation implements SlotOwner {
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;
-            this.obligations = (builder.scopesAt(body)?.releaseCount() ?? 0) !== 0;
+            this.obligations = builder.hasReleases(body, this.instance);
             if (syntax.kind(body) !== "Block") {
                 this.awaiting = "Return";
                 return body;
@@ -347,12 +347,11 @@ export class Activation implements SlotOwner {
         if (this.obligations && syntax.kind(body) !== "Block") {
             const arrow = this.arrow;
             if (arrow === null) throw new Error("Missing expression owner");
-            const scopes = builder.scopesAt(arrow);
             while (this.releasedInput > 0) {
                 if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
-                if (scopes?.releaseAtSource(parameter)?.role !== "Binding") continue;
+                if (builder.releaseAt(parameter, this.instance)?.role !== "Binding") continue;
                 this.withdraw(syntax, builder, parameter);
                 if (this.release !== null) return null;
             }

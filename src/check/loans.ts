@@ -125,13 +125,14 @@ export class Loans {
         return this.lookup(root)?.binding?.sources ?? null;
     }
 
-    bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, mode: Permission, sources: List<Support>): void {
+    bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, mode: Permission, sources: List<Support>,
+        lifetime: NodeId = local): void {
         const loan = new Loan(local, mode, sources);
         this.family(local).binding = loan;
         for (let slot: uint32 = 0; slot < sources.count(); slot += 1) {
             const source = sources.at(slot);
             if (!source.carried) this.family(source.place.root).children.append(new Child(loan, source.place, source.exclusive, slot));
-            writes.grant(local, slot);
+            writes.grant(local, slot, lifetime);
         }
     }
 
@@ -170,7 +171,7 @@ export class Loans {
         for (let index: uint32 = 0; index < family.children.count(); index += 1) {
             const child = family.children.at(index);
             if (!exclusive && !child.exclusive) continue;
-            if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
+            if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.holds(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;
             if (syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Assign") {
@@ -283,10 +284,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (types.kind(action.type) === "Never") continue;
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
-            pending.append(new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.path));
-            const other = syntax.child(node, count - 2);
-            if (action.kind !== "Coalesce" || types.kind(action.present) !== "Never") {
-                pending.append(new Requirement(other, demand.mode, demand.required, demand.path));
+            if (action.outcome === "Either" || action.outcome === "Else") {
+                pending.append(new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.path));
+            }
+            if (action.outcome === "Either" || action.outcome === "Then") {
+                pending.append(new Requirement(syntax.child(node, count - 2), demand.mode, demand.required, demand.path));
             }
             continue;
         }
@@ -456,6 +458,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         if (!loans.touch(syntax, writes, source.place, source.exclusive, syntax.span(operand), reports)) return false;
         if (source.exclusive && !writes.invalidate(source.place, true, syntax.span(operand), reports)) return false;
     }
-    if (action.kind === "BindLocal" || field !== null || (action.kind === "Return" && contract !== null)) loans.bind(writes, node, mode, sources);
+    if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);
+    else if (field !== null || (action.kind === "Return" && contract !== null)) loans.bind(writes, node, mode, sources, scope);
     return true;
 }

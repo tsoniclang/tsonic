@@ -20,7 +20,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
+import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -42,6 +42,7 @@ export class Visit {
     private candidates: Candidates | null = null;
     readonly checked: boolean;
     protectedOperation = false;
+    obligation: NodeId | null = null;
     callee: NamedCallee | null;
     next: uint32;
     literals: PendingOperands | null = null;
@@ -173,6 +174,11 @@ export class Visit {
         this.blocked = this.blocked || !this.choice.continues();
         this.edges = this.choice.result;
         return true;
+    }
+
+    delivery(): BranchOutcome {
+        if (this.choice === null) throw new Error("Missing delivery choice");
+        return this.choice.delivery();
     }
 
     completeChild(this: mut<Visit>, syntax: Syntax, edges: Edges | null, blocked: boolean): void {
@@ -358,11 +364,13 @@ function coalesce(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit
             types.kind(present), other));
         return null;
     }
-    return new Coalesce(result, present);
+    return new Coalesce(result, present, visit.delivery());
 }
 
-function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, expected: TypeId | null,
+function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit,
     reports: mut<Reports>): Action | null {
+    const node = visit.node;
+    const expected = visit.expected;
     const valid = condition(syntax, builder, types, syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
     const first = syntax.child(node, 1);
@@ -378,7 +386,7 @@ function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, no
         }
         return null;
     }
-    return valid ? new EvaluationAction("Conditional", type) : null;
+    return valid ? new Conditional(type, visit.delivery()) : null;
 }
 
 export function checkResult(syntax: Syntax, builder: BodyBuilder, types: Types, annotation: NodeId, node: NodeId,
@@ -476,7 +484,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         case "StrictNotEqual": return equality(syntax, bindings, builder, types, node, reports);
         case "Coalesce": return coalesce(syntax, builder, types, visit, reports);
         case "Conditional":
-            return conditional(syntax, builder, types, node, visit.expected, reports);
+            return conditional(syntax, builder, types, visit, reports);
         case "Call":
             if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
                 && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives ??= new Alternatives();

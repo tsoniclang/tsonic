@@ -9,7 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, capturesRestored, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./contexts.js";
 import { Control } from "./control.js";
-import { Handler, intercept } from "./handlers.js";
+import { Handler, abandoned, intercept } from "./handlers.js";
 import { Resources } from "./release.js";
 import { checkResult } from "./expressions.js";
 import { Initialization, type Split } from "./initialization.js";
@@ -103,6 +103,11 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, locals: 
     const writes = locals.writes;
     const jump = exit.kind === "Break" || exit.kind === "Continue";
     const target = jump ? scan.control.loop() : null;
+    const abandonedOwner = abandoned(locals.handler, target);
+    if (abandonedOwner !== null) {
+        reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
+        scan.valid = false;
+    }
     const recipient = intercept(locals.handler, target);
     const boundary = recipient?.site ?? (target === null ? definition
         : exit.kind === "Break" ? target : syntax.loopBody(target));
@@ -272,7 +277,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
         if (control.live() && terminator !== "Normal") {
-            const exit = new Completion(terminator, statement);
+            const exit = new Completion(terminator, statement, cursor.returned);
             if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, locals, scan, definition, exit, reports)) return false;
             scan.exits.append(exit);
         }

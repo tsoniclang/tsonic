@@ -176,7 +176,7 @@ export class Frame {
     record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
             || (value.kind !== "Callable" && !aggregate(value))) return true;
-        if (builder.scopesAt(this.node)?.releaseAtSource(this.node)?.role !== "Temporary") return true;
+        if (builder.releaseAt(this.node, this.instance)?.role !== "Temporary") return true;
         if (this.region === null && this.demand === "Owned") return true;
         if (!reports.admitEvaluationBytes(this.site, 32)) return false;
         const owner = this.region ?? this;
@@ -294,7 +294,7 @@ export class Frame {
         const action = this.action;
         if (this.cell !== null) {
             const install = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
-                && builder.scopesAt(this.node)?.releaseAtSource(this.node)?.role === "Installation";
+                && builder.releaseAt(this.node, this.instance)?.role === "Installation";
             this.cell.write(this.referent ?? value, install);
             return null;
         }

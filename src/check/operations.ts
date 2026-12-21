@@ -23,7 +23,7 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
 
 type JumpKind = "Break" | "Continue";
 type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
-    | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
+    | "Equal" | "NotEqual" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "CatchParameter" | "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
@@ -32,7 +32,7 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
 type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
 export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = "Throw" | "Close" | JumpKind | "Normal" | "Return" | "NoReturn";
-export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
+export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
     | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection
     | ArrayBuild | CollectionHead | FinFrom
     | Branch | Protection | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
@@ -53,12 +53,26 @@ export class Jump {
     }
 }
 
+export class Conditional {
+    readonly kind: "Conditional" = "Conditional";
+    readonly type: TypeId;
+    readonly outcome: BranchOutcome;
+
+    constructor(type: TypeId, outcome: BranchOutcome) {
+        this.type = type;
+        this.outcome = outcome;
+    }
+}
+
 export class Coalesce {
     readonly kind: "Coalesce" = "Coalesce";
     readonly type: TypeId;
     readonly present: TypeId;
 
-    constructor(result: TypeId, present: TypeId) {
+    readonly outcome: BranchOutcome;
+
+    constructor(result: TypeId, present: TypeId, outcome: BranchOutcome) {
+        this.outcome = outcome;
         this.type = result;
         this.present = present;
     }

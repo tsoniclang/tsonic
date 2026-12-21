@@ -114,7 +114,10 @@ export class Completion {
     readonly kind: ExitKind;
     readonly source: NodeId;
 
-    constructor(kind: ExitKind, source: NodeId) {
+    readonly obligation: NodeId | null;
+
+    constructor(kind: ExitKind, source: NodeId, obligation: NodeId | null = null) {
+        this.obligation = obligation;
         this.kind = kind;
         this.source = source;
     }
@@ -137,11 +140,8 @@ export class ScopeExits {
         this.terminals = terminals;
     }
 
-    cleanupCount(): uint32 { return this.cleanups?.count() ?? 0; }
-
-    cleanup(index: uint32): ReleaseSlot {
-        if (this.cleanups === null || !isUint32(index) || index >= this.cleanups.count()) throw new RangeError("Invalid cleanup");
-        return this.cleanups.at(index);
+    cleanup(instance: Instance | null): List<ReleaseSlot> | null {
+        return instance === null || this.cleanups === null ? this.cleanups : instance.cleanup(this.block, this.cleanups);
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
@@ -178,9 +178,11 @@ export class CheckedScopes {
         this.releases.append(slot);
     }
 
-    releaseAtSource(site: NodeId): ReleaseSlot | null {
+    releaseAtSource(site: NodeId, instance: Instance | null): ReleaseSlot | null {
         const index = this.bySite?.lookup(site.index(), 0);
-        return index === null || index === undefined ? null : this.releaseAt(index);
+        if (index === null || index === undefined) return null;
+        const slot = this.releaseAt(index);
+        return instance === null ? slot : instance.release(slot);
     }
 
     releaseCount(): uint32 { return this.releases?.count() ?? 0; }
@@ -191,6 +193,20 @@ export class CheckedScopes {
     }
 
     count(): uint32 { return this.ranges.count(); }
+
+    projectOrders(instance: mut<Instance>, syntax: Syntax, reports: mut<Reports>): boolean {
+        const where = syntax.span(syntax.definition(this.declaration.index()));
+        if (!reports.admitWork("specialization", this.ranges.count(), where)) return false;
+        for (let index: uint32 = 0; index < this.ranges.count(); index += 1) {
+            const exits = this.ranges.at(index);
+            if (exits === null) continue;
+            const slots = exits.cleanup(null);
+            if (slots === null) continue;
+            if (!reports.admitWork("specialization", slots.count(), syntax.span(exits.block))) return false;
+            instance.projectOrder(exits.block, slots);
+        }
+        return true;
+    }
 
     store(this: mut<CheckedScopes>, scope: ScopeId, exits: ScopeExits): void {
         if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
@@ -692,15 +708,24 @@ export class BodyBuilder {
         return this.definitions.at(declaration.index())?.scopes ?? null;
     }
 
-    scopesAt(site: NodeId): CheckedScopes | null {
+    private scopesAt(site: NodeId): CheckedScopes | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
         if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
         return owner === 0 ? null : this.definitions.at(owner - 1)?.scopes ?? null;
     }
 
-    cleanup(scope: NodeId): ScopeExits | null {
-        return this.scopesAt(scope)?.exits(this.bindings.scopeOf(scope)) ?? null;
+    releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
+        return this.scopesAt(site)?.releaseAtSource(site, instance) ?? null;
+    }
+
+    hasReleases(body: NodeId, instance: Instance | null): boolean {
+        const count = this.scopesAt(body)?.releaseCount() ?? 0;
+        return instance === null ? count !== 0 : instance.hasReleases(count);
+    }
+
+    cleanup(scope: NodeId, instance: Instance | null): List<ReleaseSlot> | null {
+        return this.scopesAt(scope)?.exits(this.bindings.scopeOf(scope))?.cleanup(instance) ?? null;
     }
 
     formalSlot(source: NodeId): uint32 | null {

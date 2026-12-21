@@ -1,5 +1,6 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
+import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
+import type { ReleaseSlot } from "../check/release.js";
 import { Control } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
 import type { uint32 } from "../platform/core.js";
@@ -245,24 +246,31 @@ export class CheckedExit {
 export class ExitRange {
     readonly #data: ProgramData;
     readonly #body: ScopeExits;
+    readonly #cleanups: List<ReleaseSlot> | null;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
-    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef) {
+    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
         this.#data = data;
         this.#body = body;
+        this.#cleanups = body.cleanup(owner.instance);
         this.#scope = scope;
         this.#context = context;
     }
 
-    cleanupCount(): uint32 { return this.#body.cleanupCount(); }
+    cleanupCount(): uint32 { return this.#cleanups?.count() ?? 0; }
+
+    #cleanup(index: uint32): ReleaseSlot {
+        if (this.#cleanups === null) throw new RangeError("Invalid cleanup");
+        return this.#cleanups.at(index);
+    }
 
     cleanupSource(index: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#body.cleanup(index).source.index());
+        return this.#data.refs.issue("node", this.#cleanup(index).source.index());
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
-        return this.#body.cleanup(index).kind;
+        return this.#cleanup(index).kind;
     }
 
     count(): uint32 { return this.#body.exitCount(); }

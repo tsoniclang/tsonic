@@ -424,7 +424,7 @@ export class ScalarFacts {
             if (frame.action.kind === "FixedArrayElements" && !frame.commit(reports)) return null;
             if (frame.replacement()) {
                 if (value === null || value === "Fault") throw new Error("Missing replacement value");
-                const slot = builder.scopesAt(frame.node)?.releaseAtSource(frame.node);
+                const slot = builder.releaseAt(frame.node, frame.instance);
                 if (slot?.role === "Overwrite" || slot?.role === "Installation") {
                     if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
                     const old = frame.prior(syntax, builder);

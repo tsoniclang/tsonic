@@ -8,6 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Partition, TypeList, Types } from "../types/formation.js";
 import type { Environment, Substitutions } from "../types/substitution.js";
+import type { ReleaseSlot } from "./release.js";
 
 export class Instance {
     readonly ordinal: uint32;
@@ -21,6 +22,9 @@ export class Instance {
     private images = new PairIndex();
     private tests = new PairIndex();
     private partitions = new List<Partition>();
+    private releases: List<ReleaseSlot | null> | null = null;
+    private orders: List<List<ReleaseSlot> | null> | null = null;
+    private trivial: uint32 = 0;
     private published: EntryId | null = null;
     private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
 
@@ -64,6 +68,45 @@ export class Instance {
     }
 
     constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
+
+    recordRelease(this: mut<Instance>, source: NodeId, slot: ReleaseSlot | null): void {
+        this.releases ??= new List<ReleaseSlot | null>();
+        if (this.images.insert(source.index(), 2, this.releases.count()) !== null) throw new Error("Repeated release image");
+        if (slot === null) this.trivial += 1;
+        this.releases.append(slot);
+    }
+
+    release(slot: ReleaseSlot): ReleaseSlot | null {
+        if (this.releases === null) return slot;
+        const row = this.images.lookup(slot.source.index(), 2);
+        return row === null ? slot : this.releases.at(row);
+    }
+
+    hasReleases(total: uint32): boolean { return total > this.trivial; }
+
+    projectOrder(this: mut<Instance>, block: NodeId, slots: List<ReleaseSlot>): void {
+        let closed: List<ReleaseSlot> | null = null;
+        for (let index: uint32 = 0; index < slots.count(); index += 1) {
+            const slot = slots.at(index);
+            const actual = this.release(slot);
+            if (closed === null) {
+                if (actual === slot) continue;
+                closed = new List<ReleaseSlot>();
+                for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
+            }
+            if (actual !== null) closed.append(actual);
+        }
+        if (closed === null) return;
+        this.orders ??= new List<List<ReleaseSlot> | null>();
+        if (this.images.insert(block.index(), 3, this.orders.count()) !== null) throw new Error("Repeated cleanup order");
+        this.orders.append(closed.count() === 0 ? null : closed);
+    }
+
+    cleanup(block: NodeId, slots: List<ReleaseSlot>): List<ReleaseSlot> | null {
+        if (this.orders === null) return slots;
+        const row = this.images.lookup(block.index(), 3);
+        return row === null ? slots : this.orders.at(row);
+    }
 
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
         if (this.tests.insert(node.index(), 0, this.partitions.count()) !== null) throw new Error("Repeated type test");

@@ -221,16 +221,21 @@ export class Initialization {
         return state;
     }
 
-    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
+    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId): void {
         const next = this.cells.count();
         const existing = this.indices.insert(local.index(), 6 + ordinal, next);
-        if (existing === null) this.cells.append(new Cell(local.index(), "Empty"));
+        if (existing === null) this.cells.append(new Cell(lifetime.index(), "Empty"));
         this.transition(existing ?? next, "Ready");
     }
 
     expire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
         if (slot !== null) this.transition(slot, "Empty");
+    }
+
+    holds(local: NodeId, ordinal: uint32): boolean {
+        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        return slot !== null && this.cells.at(slot).state !== "Empty";
     }
 
     granted(local: NodeId, ordinal: uint32): boolean {

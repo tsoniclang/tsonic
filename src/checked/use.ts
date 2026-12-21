@@ -498,18 +498,18 @@ export class CheckedUse {
     liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
 
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        return this.#owner.scopes?.releaseAtSource(this.#node)?.kind ?? null;
+        return this.#owner.scopes?.releaseAtSource(this.#node, this.#owner.instance)?.kind ?? null;
     }
 
     #release() {
-        const slot = this.#owner.scopes?.releaseAtSource(this.#node);
+        const slot = this.#owner.scopes?.releaseAtSource(this.#node, this.#owner.instance);
         if (slot === null || slot === undefined) throw new Error("Not a release site");
         return slot;
     }
 
     releaseRole(): "Binding" | "Temporary" | "Installation" | "Overwrite" { return this.#release().role; }
 
-    releaseStorage(): TypeRef { return this.#type(this.#release().storage); }
+    releaseStorage(): TypeRef { return this.#data.refs.issue("type", this.#release().storage.index()); }
 
     releaseRegion(): NodeRef { return this.#data.refs.issue("node", this.#release().region.index()); }
 

@@ -172,6 +172,12 @@ export class ExpressionChoice {
 
     continues(): boolean { return this.first || this.second; }
 
+    delivery(): BranchOutcome {
+        const left = this.kind === "Coalesce" ? this.second : this.first;
+        const right = this.kind === "Coalesce" ? this.first : this.second;
+        return left ? right ? "Either" : "Then" : right ? "Else" : "Neither";
+    }
+
     alternate(this: mut<ExpressionChoice>, writes: mut<Initialization>, types: Types, reports: mut<Reports>): boolean {
         if (!writes.alternate(this.split, this.first, this.site, reports)) return false;
         this.inSecond = true;
