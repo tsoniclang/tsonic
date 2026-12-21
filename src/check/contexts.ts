@@ -13,7 +13,7 @@ import { Replacements } from "./receiver.js";
 import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
-import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { type ImplicitlyCopyable, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -362,16 +362,16 @@ class Definition {
     }
 }
 
-export class CheckedContext {
+export class CheckedContext implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly entry: EntryId | null;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
     readonly body: CheckedBody | null;
     readonly inventory: ScopeTableId | null;
 
-    constructor(definition: Definition, body: CheckedBody | null, entry: EntryId | null, instance: Instance | null) {
+    constructor(definition: Definition, body: CheckedBody | null, entry: EntryId | null, specialization: InstanceId | null) {
         this.inventory = definition.inventory;
-        this.instance = instance;
+        this.specialization = specialization;
         this.declaration = definition.declaration;
         this.body = body;
         this.entry = entry;
@@ -409,6 +409,8 @@ export class Bodies {
 
     instanceCount(): uint32 { return this.instances.count(); }
 
+    instance(id: InstanceId | null): Instance | null { return this.instances.resolve(id); }
+
     contextCount(): uint32 { return rowCount(this.contexts); }
 
     context(id: ContextId): CheckedContext {
@@ -440,13 +442,15 @@ export class Bodies {
     interfaces(): Interfaces { return this.instances.interfaces; }
 
     targetEntry(target: Destination): EntryId {
-        const entry = target.instance === null ? this.entryFor(target.declaration) : target.instance.entry();
+        const instance = this.instance(target.specialization);
+        if (instance !== null && instance.declaration.index() !== target.declaration.index()) throw new Error("Crossed destination");
+        const entry = instance === null ? this.entryFor(target.declaration) : instance.entry();
         if (entry === null) throw new Error("Unpublished destination");
         return entry;
     }
 
     selectedEntry(node: NodeId, owner: CheckedContext, declaration: DeclarationId): EntryId | null {
-        const selected = this.instances.target(owner.instance, node);
+        const selected = this.instances.target(owner.specialization, node);
         if (selected === null) return this.entryFor(declaration);
         return this.targetEntry(selected);
     }
@@ -473,7 +477,7 @@ export class Bodies {
         const owner = this.context(context);
         if (this.declarations.at(node.index()) !== owner.declaration.index() + 1) return null;
         const role = this.sites.role(node);
-        if (owner.instance === null) return role;
+        if (owner.specialization === null) return role;
         if (role === "ConstructorTemplate") return "Constructor";
         if (role === "MethodTemplate") return "Method";
         if (role === "StaticMethodTemplate") return "StaticMethod";
@@ -519,7 +523,7 @@ export class BodyBuilder {
     releaseRoots: DeclarationList | null;
     private payloads: NodeList;
     readonly substitutions: Substitutions;
-    readonly instances: Instances;
+    instances: Instances;
     roots: NodeList;
     private readonly decided: Uint32Vector;
     private definitions: List<Definition | null> | null;
@@ -963,7 +967,7 @@ export class BodyBuilder {
         if (definitions === null) throw new Error("Closed bodies");
         if (!reports.hasErrors()) this.continuations.publish(this);
         this.definitions = null;
-        const instances = reports.hasErrors() ? new Instances() : this.instances;
+        let instances = reports.hasErrors() ? new Instances() : this.instances;
         if (!instances.seal(reports)) return null;
         for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
             this.sites.takePayload(this.payloads.at(index));
@@ -983,14 +987,14 @@ export class BodyBuilder {
             if (id !== null) entries.append(rowCount(contexts));
             appendRow(contexts, new CheckedContext(row, row.body, id, null));
             while (next < instances.count()) {
-                const instance = instances.ordered(next);
+                let instance = instances.ordered(next);
                 if (instance.declaration.index() !== position) break;
                 if (row.body === null || row.executable) throw new Error("Expected body template");
                 const entry = new EntryId(entries.count());
                 instance.publish(entry);
                 entries.append(rowCount(contexts));
                 const body = row.body.specialize(instance);
-                appendRow(contexts, new CheckedContext(row, body, entry, instance));
+                appendRow(contexts, new CheckedContext(row, body, entry, instance.id));
                 next += 1;
             }
         }

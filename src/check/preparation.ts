@@ -1,7 +1,7 @@
 import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import type { Instance } from "./instances.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { Instances } from "./instances.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { TypeList } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -70,7 +70,7 @@ export class Initializer {
 
 export class Expansion {
     readonly kind: "Expansion";
-    readonly instance: Instance;
+    readonly specialization: InstanceId;
     readonly source: NodeId;
     requests: NodeList;
     counts: NodeList;
@@ -81,7 +81,7 @@ export class Expansion {
     prepared: boolean;
     valid: boolean;
 
-    constructor(instance: Instance, source: NodeId) {
+    constructor(specialization: InstanceId, source: NodeId) {
         this.kind = "Expansion";
         this.facts = null;
         this.next = 0;
@@ -91,7 +91,7 @@ export class Expansion {
         this.valid = true;
         this.requests = new NodeList();
         this.counts = new NodeList();
-        this.instance = instance;
+        this.specialization = specialization;
         this.source = source;
     }
 }
@@ -102,16 +102,16 @@ export class Application {
     readonly actuals: TypeList | null;
     readonly signature: TypeId;
     readonly site: NodeId;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
 
     constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: TypeList | null, signature: TypeId,
-        site: NodeId, instance: Instance | null) {
+        site: NodeId, specialization: InstanceId | null) {
         this.declaration = declaration;
         this.receiver = receiver;
         this.actuals = actuals;
         this.signature = signature;
         this.site = site;
-        this.instance = instance;
+        this.specialization = specialization;
     }
 }
 
@@ -313,7 +313,7 @@ export class Preparation {
         reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail, null));
     }
 
-    advance(this: mut<Preparation>): void {
+    advance(this: mut<Preparation>, instances: mut<Instances>): void {
         if (this.application !== null) return;
         if (this.waiting === null) {
             const finished = popRow(this.stack);
@@ -322,7 +322,7 @@ export class Preparation {
             else if (finished.kind === "Header") {
                 finished.task.done = true;
                 finished.task.depth = null;
-            } else if (finished.kind === "Expansion") finished.instance.finish(finished.valid);
+            } else if (finished.kind === "Expansion") instances.edit(finished.specialization).finish(finished.valid);
         } else {
             this.begin(this.waiting);
             this.waiting = null;

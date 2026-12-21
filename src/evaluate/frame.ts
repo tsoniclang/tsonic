@@ -3,7 +3,7 @@ import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, LocalAction } from "../check/operations.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { ChargeSite } from "../model/limits.js";
@@ -112,7 +112,7 @@ export class Frame {
     readonly enabled: boolean;
     readonly staticInput: boolean;
     readonly active: uint32;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
     readonly environment: Activation | null;
     readonly invocation: Activation | null;
     borrowing: "Mut" | "Read" | "Bind" | null;
@@ -128,7 +128,7 @@ export class Frame {
     last: Fact | null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
-        active: uint32, environment: Activation | null, instance: Instance | null) {
+        active: uint32, environment: Activation | null, specialization: InstanceId | null) {
         this.kind = "Expression";
         this.region = null;
         this.temporaries = null;
@@ -145,7 +145,7 @@ export class Frame {
         this.running = false;
         this.first = null;
         this.last = null;
-        this.instance = instance;
+        this.specialization = specialization;
         this.active = active;
         this.environment = environment;
         this.invocation = action.kind === "SourceCall" || action.kind === "ValueCall" || action.kind === "MethodCall" || action.kind === "OperatorCall"
@@ -195,7 +195,7 @@ export class Frame {
     record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
             || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return true;
-        const release = builder.releaseAt(this.node, this.instance);
+        const release = builder.releaseAt(this.node, builder.instances.resolve(this.specialization));
         if (release === null || release.role !== "Temporary") return true;
         if (this.region === null && this.demand === "Owned") return true;
         if (!reports.admitEvaluationBytes(this.site, 32)) return false;
@@ -216,7 +216,7 @@ export class Frame {
         if (this.action.kind === "DeclareLocal") return null;
         if (this.action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
         if (this.action.kind === "Comptime" && ((!required && !builder.preparation.trial())
-            || this.action.ready(this.instance === null ? 0 : this.instance.ordinal) !== null)) return null;
+            || this.action.ready(this.specialization === null ? 0 : this.specialization.key()) !== null)) return null;
         if (this.action.kind === "ConstantRead") {
             const definition = this.action.definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
@@ -312,7 +312,7 @@ export class Frame {
         const action = this.action;
         if (this.cell !== null) {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
-                ? builder.releaseAt(this.node, this.instance) : null;
+                ? builder.releaseAt(this.node, builder.instances.resolve(this.specialization)) : null;
             const install = release !== null && release.role === "Installation";
             this.cell.write(this.referent ?? value, install);
             return null;
@@ -421,12 +421,12 @@ export class Frame {
         if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero") return left;
         if (action.kind === "FinFrom") {
             if (right === null) throw new Error("Missing bounded index input");
-            const type = this.instance === null ? action.type : this.instance.type(types, action.type);
+            const type = this.specialization === null ? action.type : builder.instances.request(this.specialization).type(types, action.type);
             return fromIndex(types, type, number(right).low, this.site, reports);
         }
         if (action.kind === "TypeTest") {
             if (right === null) throw new Error("Missing type test operand");
-            return matches(types, (this.instance === null ? action.partition : this.instance.partition(this.node)).matched, right, this.site, reports);
+            return matches(types, (this.specialization === null ? action.partition : builder.instances.request(this.specialization).partition(this.node)).matched, right, this.site, reports);
         }
         if (action.kind === "OperatorCall" || action.kind === "ValueCall" || action.kind === "MethodCall"
             || action.kind === "SourceCall") {
@@ -453,11 +453,11 @@ export class Frame {
             if (this.environment === null) throw new Error("Missing parameter activation");
             return this.environment.parameter(action.parameter);
         }
-        if (action.kind === "Comptime") return action.ready(this.instance === null ? 0 : this.instance.ordinal) ?? right ?? "Dynamic";
+        if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right ?? "Dynamic";
         if (action.kind === "Numeric") return result(types, action, action.bits);
         if (action.kind === "StaticRead") {
-            if (this.instance === null) return "Dynamic";
-            return types.staticValue(this.instance.type(types, action.variable));
+            if (this.specialization === null) return "Dynamic";
+            return types.staticValue(builder.instances.request(this.specialization).type(types, action.variable));
         }
         if (action.kind === "ConstantRead") {
             if (right !== null) return right;

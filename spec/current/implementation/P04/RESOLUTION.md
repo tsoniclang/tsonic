@@ -81,6 +81,13 @@ bounds cannot change that answer.
   forward its existing interface slot. A method may accept weaker prerequisites,
   never stronger ones. An ordinary overload chosen in the definition stays
   chosen; there is no second search in specialization or in a target.
+- Assign each new request an immutable instance ID in discovery order.
+  Its owner retains the single mutable row. Preserve that ID in call
+  destinations, witness slots, pending work, closure creators and
+  checked contexts. Resolve the row when reading its images. The
+  final ordering of entry points never renumbers requests. Use zero
+  for the unspecialized case in compact indexes and one plus the
+  request position for a concrete instance.
 
 ## Interface delivery and invocation
 

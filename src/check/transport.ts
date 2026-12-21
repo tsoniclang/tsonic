@@ -1,6 +1,6 @@
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -191,11 +191,11 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
 
 class Invocation {
     readonly definition: NodeId;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
 
-    constructor(definition: NodeId, instance: Instance | null) {
+    constructor(definition: NodeId, specialization: InstanceId | null) {
         this.definition = definition;
-        this.instance = instance;
+        this.specialization = specialization;
     }
 }
 
@@ -216,8 +216,8 @@ class Affinity {
         this.unproven = null;
     }
 
-    call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
-        if (this.visited.insert(definition.index(), instance === null ? 0 : instance.ordinal, 0) === null) {
+    call(this: mut<Affinity>, definition: NodeId, instance: InstanceId | null): void {
+        if (this.visited.insert(definition.index(), instance === null ? 0 : instance.key(), 0) === null) {
             appendRow(this.pending, new Invocation(definition, instance));
         }
     }
@@ -250,7 +250,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.ordinal, 0) !== null) return true;
+            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.id.key(), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
             const captures = closure.captures;
@@ -265,7 +265,7 @@ class Affinity {
         let actual = storage;
         if (syntax.kind(source) === "Const" && types.kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
-            const witness = builder.instances.interfaces.witness(instance, value);
+            const witness = builder.instances.interfaces.witness(instance === null ? null : instance.id, value);
             if (witness !== null) actual = witness.source;
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
@@ -275,7 +275,8 @@ class Affinity {
         for (let index: uint32 = 0; index < rowCount(effects.hooks); index += 1) {
             const hook = rowAt(effects.hooks, index);
             const key = types.sequence(null, hook.receiver);
-            this.call(bindings.definition(hook.hook), key === null ? null : builder.instances.find(hook.hook, key));
+            const target = key === null ? null : builder.instances.find(hook.hook, key);
+            this.call(bindings.definition(hook.hook), target === null ? null : target.id);
         }
         return true;
     }
@@ -294,7 +295,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
         while (rowCount(graph.pending) !== 0) {
             const invocation = popRow(graph.pending);
             const source = invocation.definition;
-            const instance = invocation.instance;
+            const instance = builder.instances.resolve(invocation.specialization);
             const body = syntax.kind(source) === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {
@@ -319,9 +320,9 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                 if (cleanup && !graph.cleanup(syntax, bindings, headers, builder, node, instance, reports)) return false;
                 if (action.kind === "SourceCall" || action.kind === "Construct" || action.kind === "MethodCall"
                     || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
-                    const linked = builder.instances.target(instance, node);
+                    const linked = builder.instances.target(invocation.specialization, node);
                     if (linked !== null) {
-                        graph.call(bindings.definition(linked.declaration), linked.instance);
+                        graph.call(bindings.definition(linked.declaration), linked.specialization);
                         continue;
                     }
                 }
@@ -329,7 +330,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                 if (reports.stopped()) return false;
                 if (target === null) continue;
                 if (target !== "Dynamic" && syntax.kind(target) !== "ExternalFunction") {
-                    graph.call(target, syntax.kind(target) === "Arrow" ? instance : null);
+                    graph.call(target, syntax.kind(target) === "Arrow" ? invocation.specialization : null);
                     continue;
                 }
                 const contract = target === "Dynamic" ? null : headers.external.at(syntax, target);

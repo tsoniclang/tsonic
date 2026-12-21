@@ -1,18 +1,18 @@
 import { Interfaces } from "./interfaces.js";
-import { type DeclarationId, type EntryId, type NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Partition, TypeList, Types } from "../types/formation.js";
 import type { Environment, Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release.js";
 
 export class Instance {
-    readonly ordinal: uint32;
-    readonly caller: uint32;
+    readonly id: InstanceId;
+    readonly caller: InstanceId | null;
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
     readonly signature: TypeId;
@@ -29,8 +29,8 @@ export class Instance {
     private published: EntryId | null;
     private progress: "Cold" | "Checking" | "Ready" | "Failed";
 
-    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span, caller: uint32) {
+    constructor(id: InstanceId, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
+        enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null) {
         this.images = new PairIndex();
         this.tests = new PairIndex();
         this.partitions = createList<Partition>();
@@ -40,7 +40,7 @@ export class Instance {
         this.published = null;
         this.progress = "Cold";
         this.caller = caller;
-        this.ordinal = ordinal;
+        this.id = id;
         this.declaration = declaration;
         this.receiver = receiver;
         this.signature = signature;
@@ -152,18 +152,18 @@ export class Instance {
     }
 }
 
-export class Destination {
+export class Destination implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
 
-    constructor(declaration: DeclarationId, instance: Instance | null) {
+    constructor(declaration: DeclarationId, specialization: InstanceId | null) {
         this.declaration = declaration;
-        this.instance = instance;
+        this.specialization = specialization;
     }
 }
 
 export class Instances {
-    readonly interfaces: Interfaces;
+    interfaces: Interfaces;
     private keys: PairIndex;
     private requests: List<Instance>;
     private edges: PairIndex;
@@ -183,17 +183,24 @@ export class Instances {
 
     count(): uint32 { return rowCount(this.requests); }
 
-    request(position: uint32): Instance { return rowAt(this.requests, position); }
+    request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
 
-    annotate(instance: Instance, first: uint32, reports: mut<Reports>): boolean {
+    edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
+
+    resolve(id: InstanceId | null): Instance | null {
+        return id === null ? null : this.request(id);
+    }
+
+    annotate(id: InstanceId, first: uint32, reports: mut<Reports>): boolean {
         if (first === reports.findingCount()) return true;
         let sites = createList<Span>();
-        let current = instance;
+        let next = id;
         while (true) {
+            const current = this.request(next);
             if (!reports.admitWork("specialization", 1, current.site)) return false;
             appendRow(sites, current.site);
-            if (current.caller === 0) return reports.attachRequests(first, sites);
-            current = this.request(current.caller - 1);
+            if (current.caller === null) return reports.attachRequests(first, sites);
+            next = current.caller;
         }
     }
 
@@ -203,25 +210,25 @@ export class Instances {
     }
 
     register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span, caller: Instance | null): Instance {
+        enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null): InstanceId {
         const position = rowCount(this.requests);
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const parent = caller === null ? 0 : caller.ordinal;
-        if (parent > position) throw new Error("Invalid instance requester");
-        const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site, parent);
+        const id = new InstanceId(position);
+        if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
+        const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
         const actuals = row.argumentsList();
         if (actuals !== null) this.argumentsCount += actuals.count();
         appendRow(this.requests, row);
-        return row;
+        return id;
     }
 
-    retain(this: mut<Instances>, source: Instance | null, node: NodeId, target: Destination): void {
-        if (this.edges.insert(source === null ? 0 : source.ordinal, node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
+    retain(this: mut<Instances>, source: InstanceId | null, node: NodeId, target: Destination): void {
+        if (this.edges.insert(source === null ? 0 : source.key(), node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
         appendRow(this.targets, target);
     }
 
-    target(source: Instance | null, node: NodeId): Destination | null {
-        const index = this.edges.lookup(source === null ? 0 : source.ordinal, node.index());
+    target(source: InstanceId | null, node: NodeId): Destination | null {
+        const index = this.edges.lookup(source === null ? 0 : source.key(), node.index());
         return index === null ? null : rowAt(this.targets, index);
     }
 
@@ -256,8 +263,8 @@ export class Instances {
         return true;
     }
 
-    ordered(position: uint32): Instance {
+    ordered(this: mut<Instances>, position: owned<uint32>): mut<Instance> {
         if (this.order === null) throw new Error("Unordered instances");
-        return rowAt(this.requests, this.order.at(position));
+        return editRow(this.requests, this.order.at(position));
     }
 }

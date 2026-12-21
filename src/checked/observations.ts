@@ -338,13 +338,15 @@ export class CheckedEntry {
     resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#record.resultType().index()); }
 
     typeArgumentCount(): uint32 {
-        const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
+        const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
+        const instance = this.#data.bodies.instance(context.specialization);
         const actuals = instance === null ? null : instance.argumentsList();
         return actuals === null ? 0 : actuals.count();
     }
 
     typeArgument(position: uint32): TypeRef {
-        const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
+        const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
+        const instance = this.#data.bodies.instance(context.specialization);
         const argumentsList = instance === null ? null : instance.argumentsList();
         if (argumentsList === null) throw new RangeError("No entry arguments");
         return issueCredential(this.#data.refs.type, argumentsList.at(position).index());
@@ -355,7 +357,8 @@ export class CheckedEntry {
         const parent = this.#data.bindings.parent(declaration);
         if (parent === null || this.#data.syntax.kind(this.#record.functionNode()) === "StaticMethod") return null;
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
-        const receiver = context.instance === null ? this.#data.headers.declaredType(parent) : context.instance.receiver;
+        const instance = this.#data.bodies.instance(context.specialization);
+        const receiver = instance === null ? this.#data.headers.declaredType(parent) : instance.receiver;
         if (receiver === null) throw new Error("Missing instance receiver");
         return issueCredential(this.#data.refs.type, receiver.index());
     }

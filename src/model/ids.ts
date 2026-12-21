@@ -1,5 +1,17 @@
 import { invalidRange, isUint32, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
+export class InstanceId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) {
+        if (!isUint32(position) || position === 0xffff_ffff) invalidRange("Invalid instance position");
+        this.position = position;
+    }
+
+    index(): uint32 { return this.position; }
+    key(): uint32 { return this.position + 1; }
+}
+
 export class ModuleId implements ImplicitlyCopyable {
     private readonly ordinal: uint32;
 

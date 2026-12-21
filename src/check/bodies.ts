@@ -8,7 +8,7 @@ import { ArrowTrials, Demand, Expansion, Initializer, type Witness } from "./pre
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, InstanceId, NodeId } from "../model/ids.js";
 import { checkMember } from "../signatures/interfaces.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -68,7 +68,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (application !== null) {
             const instance = applicationInstance(syntax, headers, builder, application, reports);
             if (instance === null) return null;
-            instance.start();
+            builder.instances.edit(instance).start();
             preparation.expand(new Expansion(instance, application.site));
             continue;
         }
@@ -83,7 +83,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                         current.valid = false;
                     }
                 } else if (!completeExpansion(syntax, headers, builder, current, reports)) return null;
-                if (!builder.instances.annotate(current.instance, first, reports)) return null;
+                if (!builder.instances.annotate(current.specialization, first, reports)) return null;
             } else if (current.kind === "Header" || current.kind === "Witness") {
                 const ready = current.kind === "Header"
                     ? prepareHeader(syntax, bindings, headers, builder, current.task, reports)
@@ -109,13 +109,13 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
             } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
             if (reports.stopped()) return null;
-            preparation.advance();
+            preparation.advance(builder.instances);
         } else if (header < headers.inputs.count()) {
             const task = headers.inputs.at(header);
             header += 1;
             if (!task.done) {
                 preparation.requireHeader(syntax, task, bindings.nameNode(task.declaration), reports);
-                preparation.advance();
+                preparation.advance(builder.instances);
             }
         } else if (!closed) {
             if (!headers.complete(bindings, reports)) return null;
@@ -130,7 +130,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (!preparation.settled(id)) preparation.begin(new Demand(id, bindings.nameNode(id)));
         } else if (request < values.requests.count()) {
             values.request(syntax, headers, builder, values.requests.at(request), reports);
-            if (preparation.pending()) preparation.advance();
+            if (preparation.pending()) preparation.advance(builder.instances);
             else request += 1;
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
@@ -147,11 +147,12 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             }
             linked = true;
         } else if (specialization < builder.instances.count()) {
-            const instance = builder.instances.request(specialization);
+            const id = new InstanceId(specialization);
+            let instance = builder.instances.edit(id);
             specialization += 1;
             if (instance.phase() !== "Cold") continue;
             instance.start();
-            preparation.expand(new Expansion(instance, bindings.nameNode(instance.declaration)));
+            preparation.expand(new Expansion(id, bindings.nameNode(instance.declaration)));
         } else break;
     }
     if (reports.stopped()) return null;
@@ -185,7 +186,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
 function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, expansion: mut<Expansion>,
     reports: mut<Reports>): boolean {
     if (expansion.requests.count() === 0 && expansion.counts.count() === 0) return true;
-    if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.instance);
+    if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.specialization);
     const facts = expansion.facts;
     while (expansion.next < expansion.requests.count()) {
         const site = expansion.requests.at(expansion.next);
@@ -203,7 +204,7 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers.types(), facts, site, action, reports)
             : action.kind === "Compound" || action.kind === "Arithmetic"
             ? checkCount(syntax, builder, headers.types(), facts, site, action, reports)
-            : checkIndex(syntax, builder, headers.types(), facts, site, expansion.instance, reports);
+            : checkIndex(syntax, builder, headers.types(), facts, site, builder.instances.edit(expansion.specialization), reports);
         if (!valid) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;

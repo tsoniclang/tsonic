@@ -70,7 +70,7 @@ export class CheckedUse {
     }
 
     #type(template: TypeId): TypeRef {
-        const instance = this.#owner.instance;
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
         const actual = instance === null ? template : instance.type(this.#data.headers.types(), template);
         return issueCredential(this.#data.refs.type, actual.index());
     }
@@ -128,14 +128,16 @@ export class CheckedUse {
     matchedType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "TypeTest") throw new Error("Not a type test");
-        const partition = this.#owner.instance === null ? action.partition : this.#owner.instance.partition(this.#node);
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
+        const partition = instance === null ? action.partition : instance.partition(this.#node);
         return issueCredential(this.#data.refs.type, partition.matched.index());
     }
 
     remainingType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "TypeTest") throw new Error("Not a type test");
-        const partition = this.#owner.instance === null ? action.partition : this.#owner.instance.partition(this.#node);
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
+        const partition = instance === null ? action.partition : instance.partition(this.#node);
         return issueCredential(this.#data.refs.type, partition.remaining.index());
     }
 
@@ -178,11 +180,12 @@ export class CheckedUse {
 
     constant(): CheckedConstant {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action !== null && action.kind === "StaticRead" && this.#owner.instance !== null) {
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
+        if (action !== null && action.kind === "StaticRead" && instance !== null) {
             const types = this.#data.headers.types();
-            return new CheckedConstant(this.#data, types.staticValue(this.#owner.instance.type(types, action.variable)));
+            return new CheckedConstant(this.#data, types.staticValue(instance.type(types, action.variable)));
         }
-        const value = action !== null && action.kind === "Comptime" ? action.ready(this.#owner.instance === null ? 0 : this.#owner.instance.ordinal)
+        const value = action !== null && action.kind === "Comptime" ? action.ready(this.#owner.specialization === null ? 0 : this.#owner.specialization.key())
             : action !== null && action.kind === "ModuleConstant" ? action.value : null;
         if (value === null) throw new Error("Not a materialized constant");
         return new CheckedConstant(this.#data, value);
@@ -246,7 +249,7 @@ export class CheckedUse {
     }
 
     #ordinal(action: IndexSelection): uint32 | null {
-        const instance = this.#owner.instance;
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
         if (!action.dynamic() || instance === null) return action.index;
         return instance.constantIndex(this.#node);
     }
@@ -333,8 +336,8 @@ export class CheckedUse {
         const interfaces = this.#data.bodies.interfaces();
         const supply = interfaces.supply(this.#node);
         if (supply === null) return null;
-        const witness = interfaces.witness(this.#owner.instance, this.#node);
-        if (witness === null && this.#owner.instance !== null) return null;
+        const witness = interfaces.witness(this.#owner.specialization, this.#node);
+        if (witness === null && this.#owner.specialization !== null) return null;
         return new CheckedInterfaceDelivery(this.#data, supply, witness);
     }
 
@@ -342,7 +345,8 @@ export class CheckedUse {
         const receiver = this.#data.bodies.actionAt(base);
         if (receiver === null) throw new Error("Missing receiver");
         const types = this.#data.headers.types();
-        const type = this.#owner.instance === null ? receiver.type : this.#owner.instance.type(types, receiver.type);
+        const instance = this.#data.bodies.instance(this.#owner.specialization);
+        const type = instance === null ? receiver.type : instance.type(types, receiver.type);
         return types.kind(type) === "Interface" ? type : null;
     }
 
@@ -364,7 +368,7 @@ export class CheckedUse {
         if (action !== null && action.kind === "ExternalCall") return "ExternalEndpoint";
         if (action !== null && action.kind === "ValueCall") return "CallableValueEndpoint";
         if (action !== null && action.kind === "MethodCall") {
-            if (action.target.bound !== null && this.#owner.instance === null) return "RequirementEndpoint";
+            if (action.target.bound !== null && this.#owner.specialization === null) return "RequirementEndpoint";
             return this.#interfaceReceiver(action.target.base) === null ? this.#sourceEndpoint(action.target.declaration) : "InterfaceEndpoint";
         }
         if (action !== null && action.kind === "SourceCall") return this.#sourceEndpoint(action.target.declaration);
@@ -666,13 +670,13 @@ export class CheckedUse {
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
         const scopes = this.#data.bodies.scopes(this.#owner);
         if (scopes === null) return null;
-        const slot = scopes.releaseAtSource(this.#node, this.#owner.instance);
+        const slot = scopes.releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
         return slot === null ? null : slot.kind;
     }
 
     #release(): borrow<ReleaseSlot> {
         const scopes = this.#data.bodies.scopes(this.#owner);
-        const slot = scopes === null ? null : scopes.releaseAtSource(this.#node, this.#owner.instance);
+        const slot = scopes === null ? null : scopes.releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
         if (slot === null) throw new Error("Not a release site");
         return slot;
     }

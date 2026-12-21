@@ -270,7 +270,7 @@ export class ExitRange {
         this.#data = data;
         this.#scopes = scopes;
         this.#body = body;
-        this.#cleanups = body.cleanup(owner.instance);
+        this.#cleanups = body.cleanup(data.bodies.instance(owner.specialization));
         this.#scope = scope;
         this.#context = context;
     }

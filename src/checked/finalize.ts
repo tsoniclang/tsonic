@@ -47,13 +47,14 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const slot = rowAt(witness.slots, index - owner - 1);
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
+            const instance = bodies.instance(target.specialization);
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
                 || headers.implementation(claim.head, slot.requirement) !== target.declaration.index()
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
                 || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
-                || (target.instance !== null && (target.instance.receiver === null || target.instance.receiver.index() !== witness.source.index()))) {
+                || (instance !== null && (instance.receiver === null || instance.receiver.index() !== witness.source.index()))) {
                 throw new Error("Crossed interface implementation");
             }
         }
@@ -269,12 +270,13 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const width = bodies.width(context);
             for (let slot: uint32 = 1; slot < width; slot += 1) {
                 const concrete = bodies.context(new ContextId(context.index() + slot));
-                if (concrete.instance === null || concrete.declaration.index() !== position
-                    || concrete.entry === null || concrete.entry.index() !== entries
+                const instance = bodies.instance(concrete.specialization);
+                if (instance === null || instance.declaration.index() !== position || concrete.declaration.index() !== position
+                    || concrete.entry === null || concrete.entry.index() !== entries || instance.entry().index() !== entries
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
-                    || concrete.body === null || concrete.instance.signature.index() !== concrete.body.callableType().index()
-                    || concrete.body.resultType().index() !== headers.bodyResult(declaration, concrete.instance.signature).index()
-                    || headers.types().open(concrete.instance.signature) || concrete.inventory === null
+                    || concrete.body === null || instance.signature.index() !== concrete.body.callableType().index()
+                    || concrete.body.resultType().index() !== headers.bodyResult(declaration, instance.signature).index()
+                    || headers.types().open(instance.signature) || concrete.inventory === null
                     || concrete.inventory.index() !== unit.inventory.index() || concrete.body.declaration().index() !== position
                     || concrete.body.functionNode().index() !== definition.index() || concrete.body.body().index() !== block.index()) {
                     throw new Error("Unclosed template instance");

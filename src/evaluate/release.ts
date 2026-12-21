@@ -86,7 +86,7 @@ export class Release {
                 instance = key === null ? null : builder.instances.find(hook, key);
                 if (instance === null || instance.phase() === "Cold") {
                     builder.preparation.requireApplication(new Application(hook, value.type, null,
-                        headers.callableType(hook), this.node, instance));
+                        headers.callableType(hook), this.node, instance === null ? null : instance.id));
                     return null;
                 }
                 if (instance.phase() === "Failed") return "Failed";
@@ -94,7 +94,7 @@ export class Release {
             }
             if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return null;
             this.invocation = new Activation();
-            this.invocation.instance = instance;
+            this.invocation.specialization = instance === null ? null : instance.id;
             this.invocation.installReceiver(value);
         }
         const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);

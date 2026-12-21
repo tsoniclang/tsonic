@@ -1,7 +1,6 @@
-import type { Instance } from "../check/instances.js";
 import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { NodeId } from "../model/ids.js";
+import type { InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
 import type { mut, owned, uint32 } from "../platform/core.js";
@@ -91,7 +90,7 @@ class Cursor {
 type Awaiting = "Statement" | "Test" | "Return";
 
 export class Activation implements SlotOwner {
-    instance: Instance | null;
+    specialization: InstanceId | null;
     captures: Captures | null;
     private control: List<Cursor>;
     private slots: List<Stored>;
@@ -113,7 +112,7 @@ export class Activation implements SlotOwner {
     loan: boolean;
 
     constructor() {
-        this.instance = null;
+        this.specialization = null;
         this.captures = null;
         this.control = createList<Cursor>();
         this.slots = createList<Stored>();
@@ -366,7 +365,7 @@ export class Activation implements SlotOwner {
         const site = rowAt(this.control, rowCount(this.control) - 1).site;
         const kind = syntax.kind(site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
-            const scope = builder.cleanup(site, this.instance);
+            const scope = builder.cleanup(site, builder.instances.resolve(this.specialization));
             if (scope !== null) {
                 const count = rowCount(scope);
                 while (true) {
@@ -388,7 +387,7 @@ export class Activation implements SlotOwner {
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;
-            this.obligations = builder.hasReleases(body, this.instance);
+            this.obligations = builder.hasReleases(body, builder.instances.resolve(this.specialization));
             if (syntax.kind(body) !== "Block") {
                 this.awaiting = "Return";
                 return body;
@@ -402,7 +401,7 @@ export class Activation implements SlotOwner {
                 if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
-                const release = builder.releaseAt(parameter, this.instance);
+                const release = builder.releaseAt(parameter, builder.instances.resolve(this.specialization));
                 if (release === null || release.role !== "Binding") continue;
                 this.withdraw(syntax, builder, parameter);
                 if (this.release !== null) return null;

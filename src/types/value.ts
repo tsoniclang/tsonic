@@ -1,5 +1,5 @@
 import type { NumericKind } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -198,10 +198,10 @@ export class Callable {
     readonly kind: "Callable";
     readonly type: TypeId;
     readonly site: NodeId;
-    readonly creator: uint32 | null;
+    readonly creator: InstanceId | null;
     readonly environment: uint32 | null;
 
-    constructor(type: TypeId, site: NodeId, creator: uint32 | null, environment: uint32 | null) {
+    constructor(type: TypeId, site: NodeId, creator: InstanceId | null, environment: uint32 | null) {
         this.kind = "Callable";
         this.type = type;
         this.site = site;

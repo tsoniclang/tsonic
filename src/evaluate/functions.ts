@@ -54,11 +54,11 @@ export class Functions {
     private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
         frame: Frame, reports: mut<Reports>): Callable | null {
         const action = frame.action;
-        const type = frame.instance === null ? action.type : frame.instance.type(types, action.type);
+        const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
         if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
         if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
         if (action.kind !== "Closure") throw new Error("Missing closure");
-        const creator = frame.instance === null ? null : frame.instance.ordinal;
+        const creator = frame.specialization;
         if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
         if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
         const environment = new Captures(action.captures);
