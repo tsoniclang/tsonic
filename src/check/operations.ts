@@ -11,7 +11,7 @@ import type { ArgumentAccess, Partition, ReceiverAccess, TypeList } from "../typ
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { invalidRange, type mut, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../types/numbers.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
@@ -708,7 +708,7 @@ export class SourceCall {
 }
 
 export class ValueCall {
-    invocation: "Read" | "Mut" = "Read";
+    private exclusive: List<NodeId> | null = null;
     resultCopy = false;
     readonly kind: "ValueCall" = "ValueCall";
     readonly type: TypeId;
@@ -717,6 +717,17 @@ export class ValueCall {
     constructor(result: TypeId, signature: TypeId) {
         this.type = result;
         this.signature = signature;
+    }
+
+    requireExclusive(this: mut<ValueCall>, site: NodeId): void {
+        (this.exclusive ??= new List<NodeId>()).append(site);
+    }
+
+    exclusiveCount(): uint32 { return this.exclusive?.count() ?? 0; }
+
+    exclusiveAt(index: uint32): NodeId {
+        if (this.exclusive === null) return invalidRange("No exclusive callable supplier");
+        return this.exclusive.at(index);
     }
 }
 

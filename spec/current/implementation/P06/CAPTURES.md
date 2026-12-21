@@ -74,6 +74,14 @@ An arrow returning a borrowed Shape can lend an implementing Tile.
 An arrow returning a mutable Shape must provide writable Shape storage.
 The type of its supplying expression alone cannot establish this.
 
+When invoking a conditional or coalescing callee, distribute invocation
+to the supplying operands, retaining the ordinary test and skip edges.
+Record the exclusive suppliers in source order. Capture analysis uses
+these actual occurrences, including a mutable loan field, instead of
+marking the choice expression as a place. A returned exclusive callable
+grant can be invoked but cannot be lent onward as a shared callback.
+Use the selected result access when checking that grant.
+
 Close against [D09 and F01](../../TESTING.md): require real body proofs,
 same-root and sibling fields, lexical shadowing, nested retained and moved
 uses, real mutable receiver and mut parameter calls, duplicate references

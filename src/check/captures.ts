@@ -52,7 +52,10 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             continue;
         }
         if (action.kind === "MethodCall" && action.target.access === "Mut") mark(uses, syntax, action.target.base, false);
-        if (action.kind === "ValueCall" && action.invocation === "Mut") mark(uses, syntax, syntax.child(site, 0), false);
+        if (action.kind === "ValueCall" && action.exclusiveCount() !== 0) {
+            if (!reports.admitWork("access", action.exclusiveCount(), syntax.span(site))) return null;
+            for (let slot: uint32 = 0; slot < action.exclusiveCount(); slot += 1) mark(uses, syntax, action.exclusiveAt(slot), false);
+        }
         if (action.kind === "BindLocal" && action.access === "Mut") {
             mark(uses, syntax, syntax.child(site, syntax.childCount(site) - 1), false);
         }

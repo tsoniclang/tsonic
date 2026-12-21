@@ -478,18 +478,19 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             action = builder.action(node);
             if (action?.kind !== "Closure") throw new Error("Expected moved literal");
         }
-        if (task.access === "Invoke" || ((task.access === "Read" || task.access === "Owned")
+        if ((task.access === "Invoke" && action.kind !== "Conditional" && action.kind !== "Coalesce")
+            || ((task.access === "Read" || task.access === "Owned")
             && headers.types().kind(action.type) === "Callable")) {
             const moved = action.kind === "ExplicitMove" ? syntax.argument(node, 0) : null;
             const input = moved === null ? action : builder.action(builder.delivered(syntax, moved));
             if (input === null) throw new Error("Missing moved callable");
-            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, input, site, reports);
+            const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, input, site, reports);
             if (reports.stopped()) return false;
             if (task.access === "Invoke") {
                 const call = task.origin === null ? null : builder.action(task.origin);
                 if (call?.kind !== "ValueCall") throw new Error("Missing callable value invocation");
-                call.invocation = exclusive ? "Mut" : "Read";
-                task = new Operand(task.site, moved === null ? call.invocation : "Transfer", null, null, task.delivery);
+                if (exclusive) call.requireExclusive(node);
+                task = new Operand(task.site, moved !== null ? "Transfer" : exclusive ? "Mut" : "Read", null, null, task.delivery);
             } else if (exclusive) {
                 reports.report(Finding.access("ARROW02", site, syntax.span(input.kind === "LocalRead" ? input.local : node)));
                 return false;
@@ -630,16 +631,18 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         if (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "AndThen" || action.kind === "OrElse") {
             const logical = action.kind === "AndThen" || action.kind === "OrElse";
-            const access = logical ? "Evaluate" : task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
+            const access = logical ? "Evaluate" : task.access === "Invoke" ? "Invoke"
+                : task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
+            const invocation = access === "Invoke" ? task.origin : null;
             // Owners can carry grants from either arm. Publish the alternatives together.
             if (delivery === null && (headers.types().kind(action.type) === "Callable"
                 || (access === "Owned" && canCarry(syntax, bindings, headers, builder, action.type, node, reports)))) {
                 delivery = new Delivery(task.site);
                 pending.append(delivery);
             }
-            const left = new Operand(syntax.child(node, count - 2), access, null, null, delivery, suffix,
+            const left = new Operand(syntax.child(node, count - 2), access, null, invocation, delivery, suffix,
                 task.presentOnly || action.kind === "Coalesce");
-            const right = new Operand(syntax.child(node, count - 1), access, null, null, delivery, suffix, task.presentOnly);
+            const right = new Operand(syntax.child(node, count - 1), access, null, invocation, delivery, suffix, task.presentOnly);
             const ternary = action.kind === "Conditional";
             if (writes.loans !== null) {
                 pending.append(new Arms(node, action.outcome, ternary ? left : null, right));

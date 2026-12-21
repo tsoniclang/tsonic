@@ -533,6 +533,17 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || headers.types().resultType(signature).index() !== operation.type.index()) {
                 throw new Error("Crossed invocation signature");
             }
+            if (operation.kind === "ValueCall" && operation.exclusiveCount() !== 0) {
+                let first = callee.index();
+                const limit = syntax.subtreeEnd(callee);
+                for (let slot: uint32 = 0; slot < operation.exclusiveCount(); slot += 1) {
+                    const supplier = operation.exclusiveAt(slot);
+                    if (supplier.index() < first || supplier.index() >= limit || bodies.actionAt(supplier) === null) {
+                        throw new Error("Crossed exclusive callable");
+                    }
+                    first = supplier.index() + 1;
+                }
+            }
             if (operation.kind === "FinFrom") {
                 const list = syntax.typeArguments(site);
                 const types = headers.types();

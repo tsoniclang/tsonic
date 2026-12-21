@@ -377,6 +377,10 @@ moving a field out of an owned capture, restore it even if a later call
 throws. A restoring `finally` can do this before the error escapes.
 Calling a writing closure needs exclusive access to the
 environment: a mutable local, fresh owner or `mut<() => R>` parameter.
+A callable reached through a mutable result or a mutable loan field
+also requires exclusive invocation. For `(flag ? a : b)()` check each
+supplier under its own requirement. A reader in one arm does not
+weaken the writer in the other arm or itself require mutable storage.
 A shared function input or ordinary exported arrow type promises read-call
 access; do not erase a stronger invocation requirement into it. Do not
 transfer a capture out on invocation and leave it consumed. No untracked

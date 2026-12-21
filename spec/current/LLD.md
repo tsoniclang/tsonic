@@ -195,6 +195,10 @@ comparing printed text.
   clearing only its use references. Do not modify committed prefix
   actions from a trial. Discard the ordinal scratch space at closure;
   no extra reverse map belongs to a checked program.
+- A value call reports `callableAccess()` as Mut if any supplier
+  requires exclusive invocation. Its `exclusiveCallableCount()` and
+  `exclusiveCallableAt()` identify those exact checked occurrences
+  within the callee in source order. Execute only the selected supplier.
 - Borrowing a call result and consuming an independent copy are distinct.
   Record the latter once on the selected call. The evaluator follows
   the actual caller location for a loan and detaches only a selected

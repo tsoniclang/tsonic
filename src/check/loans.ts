@@ -130,11 +130,14 @@ class Child {
     }
 }
 
-export function exclusiveInvocation(syntax: Syntax, headers: Headers, writes: Initialization, owner: NodeId,
+export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers: Headers, writes: Initialization, owner: NodeId,
     action: Action, site: Span, reports: mut<Reports>): boolean {
     if (action.kind === "Closure") return action.captures?.writes === true;
     if (action.kind === "ParameterRead") return headers.parameterAccess(syntax.parameter(owner, action.parameter)) === "MutArgument";
-    return action.kind === "LocalRead" && (action.access === "Mut" || writes.writingCallback(syntax, action.local, site, reports));
+    if (action.kind === "LocalRead") return action.access === "Mut" || writes.writingCallback(syntax, action.local, site, reports);
+    if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) === "Mut";
+    const signature = selectedSignature(action);
+    return signature !== null && headers.types().resultBinding(signature).access === "Mut";
 }
 
 function writer(syntax: Syntax, source: Support): boolean {
@@ -564,11 +567,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
         }
         const place = writes.locate(syntax, definition, action);
-        if (!carrying && demand.mode === "Read" && place !== null && types.kind(action.type) === "Callable") {
-            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, action, site, reports);
+        if (!carrying && demand.mode === "Read" && types.kind(action.type) === "Callable") {
+            const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusive) {
-                reports.report(Finding.access("ARROW02", site, syntax.span(place.root)));
+                reports.report(Finding.access("ARROW02", site, syntax.span(place?.root ?? node)));
                 return null;
             }
         }

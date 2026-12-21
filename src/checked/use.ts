@@ -3,7 +3,7 @@ import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
-import { type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind } from "../check/operations.js";
+import { type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -354,10 +354,18 @@ export class CheckedUse {
         return method.bound === null ? null : this.#data.refs.node.issue(method.bound.index());
     }
 
-    callableAccess(): "Read" | "Mut" {
+    #valueCall(): ValueCall {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "ValueCall") throw new Error("Not a callable value invocation");
-        return action.invocation;
+        return action;
+    }
+
+    callableAccess(): "Read" | "Mut" { return this.exclusiveCallableCount() === 0 ? "Read" : "Mut"; }
+
+    exclusiveCallableCount(): uint32 { return this.#valueCall().exclusiveCount(); }
+
+    exclusiveCallableAt(index: uint32): NodeRef {
+        return this.#data.refs.node.issue(this.#valueCall().exclusiveAt(index).index());
     }
 
     receiverAccess(): ReceiverAccess | "Static" {
