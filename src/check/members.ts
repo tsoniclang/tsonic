@@ -224,7 +224,7 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: He
         }
         return null;
     }
-    if (!writes.invalidate(place.place, true, syntax.span(node), reports)) return null;
+    if (!writes.invalidateAssignment(place.place, syntax.span(node), reports)) return null;
     if (place.kind === "PayloadPlace") return new EvaluationAction("ReplacePayload", types.primitive("Void"));
     if (field === null) return new EvaluationAction("ReplaceIndex", types.primitive("Void"));
     const constructing = writes.owner !== null && builder.action(base)?.kind === "Receiver" ? writes : null;

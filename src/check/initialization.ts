@@ -493,7 +493,10 @@ export class Initialization {
     }
 
     invalidateBinding(this: mut<Initialization>, binding: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
-        const place = this.paths?.lookup(binding, storage) ?? null;
+        return this.invalidateAssignment(this.paths?.lookup(binding, storage) ?? null, site, reports);
+    }
+
+    invalidateAssignment(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): boolean {
         if (place === null) return true;
         // The selected assignment still needs the previous owner's cases.
         this.restoreType(place, null);

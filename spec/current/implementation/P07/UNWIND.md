@@ -123,6 +123,11 @@ write restores the storage bound. Check exit and overwrite duties on
 the remaining occupied cases. A terminal child follows the same rule.
 Keep the declared release slot for consumers that observe a binding
 across its lifetime. The selected overwrite concerns the old payload.
+For an exact binding or field assignment, clear the old narrowing but
+keep occupied cases until the release decision. Record the incoming cases
+after that decision. A conditional field installation checks for a duty
+only on already installed paths. It still records the declared field for
+rollback of the new payload.
 
 Prepare the image of open slots in the same traversal that links drop
 hooks. Key a changed slot by source in that instance, including a known

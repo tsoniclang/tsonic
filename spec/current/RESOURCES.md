@@ -197,6 +197,9 @@ After control paths join, only a still-occupied arm can owe completion.
 For example, consuming a transaction on the present path of an optional
 owner discharges it. The absent path contributes no duty. The binding
 can still be unreadable after this join because one path moved it.
+Overwriting a tracked optional field checks the previously occupied
+alternative before installing the new one. A constructor can replace an
+empty arm. It must account for the new payload if construction fails.
 Inside a terminal method, consuming mandatory fields is terminal teardown,
 not an ordinary partial move followed by whole destruction. A spent field
 is unavailable and cannot be spent again. No automatic shared, heap,

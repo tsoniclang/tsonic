@@ -449,13 +449,19 @@ export class Resources {
                     && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
                     && left.place?.root.index() === this.root.index() && left.place.depth === 1;
                 if (!installation && action.kind === "InitializeField") return true;
-                if (!this.register(syntax, bindings, headers, builder, node, left.type,
+                const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
+                    && this.cases !== null && this.types.kind(left.type) === "Union" ? left.place : null;
+                const previous = field === null ? left.type : writes.installedCases(field);
+                if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
                     installation ? "Installation" : "Overwrite", region, reports)) return false;
                 if (installation && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
-                    if (action.kind === "ConditionalFieldWrite") return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
+                    if (action.kind === "ConditionalFieldWrite" && this.owes(left.type, previous, syntax.span(node), reports)) {
+                        return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
+                    }
+                    if (reports.stopped()) return false;
                     if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.place);
                     if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
-                }
+                } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
                 return true;
             }
             case "ResourceBuild": case "Construct": case "FixedArrayElements": case "FixedArrayZero":
