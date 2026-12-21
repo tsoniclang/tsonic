@@ -1,9 +1,8 @@
 import { type StandardModule, type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -208,7 +207,7 @@ export class NamedLink {
     }
 }
 
-class Edge {
+class Edge implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly requested: NodeId;
     readonly bound: NodeId;
@@ -231,27 +230,48 @@ class Edge {
 class Group {
     private pending: List<Edge> | null;
     answer: Targets;
-    state: "Waiting" | "Resolving" | "Finished";
+    private next: uint32 | null;
     failed: boolean;
-    next: uint32;
     typeSite: NodeId | null;
     valueSite: NodeId | null;
 
-    edges(): List<Edge> {
+    add(this: mut<Group>, edge: Edge): void {
+        if (this.pending === null || this.next !== null) throw new Error("Late named binding");
+        appendRow(this.pending, edge);
+    }
+
+    waiting(): boolean { return this.next === null; }
+    resolving(): boolean { return this.pending !== null && this.next !== null; }
+
+    begin(this: mut<Group>): void {
+        if (this.next !== null) throw new Error("Repeated named binding");
+        this.next = 0;
+    }
+
+    first(): NodeId {
         if (this.pending === null) throw new Error("Finished binding");
-        return this.pending;
+        return rowAt(this.pending, 0).bound;
+    }
+
+    current(): Edge | null {
+        if (this.pending === null || this.next === null) throw new Error("Inactive named binding");
+        return this.next === rowCount(this.pending) ? null : rowAt(this.pending, this.next);
+    }
+
+    advance(this: mut<Group>): void {
+        if (this.next === null || this.pending === null || this.next >= rowCount(this.pending)) throw new Error("Missing named binding");
+        this.next += 1;
     }
 
     finish(this: mut<Group>): void {
+        if (this.current() !== null) throw new Error("Unresolved named binding");
         this.pending = null;
-        this.state = "Finished";
     }
 
     constructor(heads: Heads, answer: Targets) {
         this.pending = createList<Edge>();
-        this.state = "Waiting";
         this.failed = false;
-        this.next = 0;
+        this.next = null;
         this.answer = answer;
         this.typeSite = answer.type === 0 ? null : heads.syntax.definitionName(heads.sourceType(answer.type).site);
         const first = firstSource(answer.value);
@@ -275,24 +295,25 @@ export class Links {
     }
 
     static bind(closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
-        const links = new Links(heads);
+        let links = new Links(heads);
         const order = components(closure);
         for (let component: uint32 = 0; component < order.count(); component += 1) {
             const start = rowCount(links.groups);
             for (let index = order.start(component); index < order.end(component); index += 1) {
                 links.collect(closure, order.file(index));
             }
-            for (let position = start; position < rowCount(links.groups); position += 1) {
-                let group = editRow(links.groups, position);
-                if (group.state === "Waiting" && !links.resolve(group, reports)) return null;
+            const end = rowCount(links.groups);
+            if (start === end) continue;
+            let stack = new Uint32Vector(end - start);
+            for (let position = start; position < end; position += 1) {
+                if (rowAt(links.groups, position).waiting() && !links.resolve(position, stack, reports)) return null;
             }
         }
         return links;
     }
 
-    private group(name: NameId, external: boolean): Group | null {
-        const index = this.index.lookup(name.index(), external ? 1 : 0);
-        return index === null ? null : rowAt(this.groups, index);
+    private group(name: NameId, external: boolean): uint32 | null {
+        return this.index.lookup(name.index(), external ? 1 : 0);
     }
 
     private collect(this: mut<Links>, closure: Closure, position: uint32): void {
@@ -317,56 +338,56 @@ export class Links {
                 const name = syntax.nameId(edge.bound);
                 const previous = this.index.insert(name.index(), exporting ? 1 : 0, rowCount(this.groups));
                 if (previous === null) appendRow(this.groups, new Group(this.heads, this.heads.direct(name, exporting)));
-                appendRow(rowAt(this.groups, previous ?? (rowCount(this.groups) - 1)).edges(), edge);
+                editRow(this.groups, previous ?? (rowCount(this.groups) - 1)).add(edge);
             }
         }
         if (path !== file.parsed.pathCount()) throw new Error("Missing module edge");
     }
 
-    private resolve(this: mut<Links>, start: mut<Group>, reports: mut<Reports>): boolean {
-        let stack = createList<Group>();
-        start.state = "Resolving";
-        appendRow(stack, start);
+    private resolve(this: mut<Links>, start: uint32, stack: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+        editRow(this.groups, start).begin();
+        stack.append(start);
         const syntax = this.heads.syntax;
-        while (rowCount(stack) !== 0) {
-            let group = editLast(stack);
-            if (group.next === rowCount(group.edges())) {
-                group.finish();
-                popRow(stack);
+        while (stack.count() !== 0) {
+            const position = stack.at(stack.count() - 1);
+            const edge = rowAt(this.groups, position).current();
+            if (edge === null) {
+                editRow(this.groups, position).finish();
+                stack.pop();
                 continue;
             }
-            const edge = rowAt(group.edges(), group.next);
             const target = edge.key === null ? null : this.group(edge.key, edge.external);
-            if (target !== null && target.state === "Waiting") {
-                target.state = "Resolving";
-                appendRow(stack, target);
+            if (target !== null && rowAt(this.groups, target).waiting()) {
+                editRow(this.groups, target).begin();
+                stack.append(target);
                 continue;
             }
-            group.next += 1;
-            if (edge.source === null || (target !== null && target.failed)) {
-                group.failed = true;
+            editRow(this.groups, position).advance();
+            if (edge.source === null || (target !== null && rowAt(this.groups, target).failed)) {
+                editRow(this.groups, position).failed = true;
                 continue;
             }
-            if (target !== null && target.state === "Resolving") {
-                const first = rowAt(target.edges(), 0).bound;
+            if (target !== null && rowAt(this.groups, target).resolving()) {
+                const first = rowAt(this.groups, target).first();
                 const issue = Finding.link("LINK04", syntax.span(edge.requested), syntax.spelling(edge.requested),
                     syntax.span(first));
                 if (!reports.report(issue)) return false;
-                group.failed = true;
+                editRow(this.groups, position).failed = true;
                 continue;
             }
             const answer = edge.source === "Core" || edge.source === "Collections" || edge.source === "Resources"
                 ? this.heads.intrinsic(edge.source, syntax.spelling(edge.requested))
-                : target !== null ? target.answer
+                : target !== null ? rowAt(this.groups, target).answer
                 : edge.key === null ? null : this.heads.direct(edge.key, edge.external);
-            if (!this.join(group, edge, edge.source, answer, reports)) return false;
+            if (!this.join(position, edge, edge.source, answer, reports)) return false;
         }
         return true;
     }
 
-    private join(this: mut<Links>, group: mut<Group>, edge: Edge, source: uint32 | StandardModule, available: Targets | null,
+    private join(this: mut<Links>, position: uint32, edge: Edge, source: uint32 | StandardModule, available: Targets | null,
         reports: mut<Reports>): boolean {
         const syntax = this.heads.syntax;
+        let group = editRow(this.groups, position);
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
             if (source !== "Core" && source !== "Collections" && source !== "Resources" && !syntax.file(source).parsed.complete()) return true;
@@ -402,22 +423,22 @@ export class Links {
     }
 
     broken(name: NameId, external: boolean): boolean {
-        const group = this.group(name, external);
-        return group !== null && group.failed;
+        const position = this.group(name, external);
+        return position !== null && rowAt(this.groups, position).failed;
     }
 
     type(name: NameId): uint32 {
-        const group = this.group(name, false);
-        return group === null ? this.heads.typeNames.at(name.index()) : group.answer.type;
+        const position = this.group(name, false);
+        return position === null ? this.heads.typeNames.at(name.index()) : rowAt(this.groups, position).answer.type;
     }
 
     value(name: NameId, external: boolean): ModuleValue | null {
-        const group = this.group(name, external);
-        return group === null ? this.heads.value(name, external) : group.answer.value;
+        const position = this.group(name, external);
+        return position === null ? this.heads.value(name, external) : rowAt(this.groups, position).answer.value;
     }
 
     importedType(name: NameId): NodeId | null {
-        const group = this.group(name, false);
-        return group === null ? null : group.typeSite;
+        const position = this.group(name, false);
+        return position === null ? null : rowAt(this.groups, position).typeSite;
     }
 }

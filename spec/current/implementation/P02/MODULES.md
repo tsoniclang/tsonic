@@ -108,7 +108,11 @@ Never use the display path as identity, even when every file has the same path.
 - Index intact declarations before linking. Partition the graph iteratively
   into maximal mutually reachable groups; process dependencies first. Collect
   all named imports and exports in a group before following a single forward.
-  Resolve forwards by explicit stack. A back edge to an unresolved named
+  Resolve forwards by explicit stack of group positions. Keep each
+  group and its pending edges in the owner table. Enter once, leave
+  the current edge pending while resolving a dependency, advance once
+  when the dependency is known and retire the edge list at completion.
+  A failed prerequisite takes precedence over cycle detection. A back edge to an unresolved named
   forward has no defining declaration; that is not a module cycle with real
   definitions at both ends. Propagate failed prerequisites without reporting
   new missing names or entry errors caused only by the first failure.
