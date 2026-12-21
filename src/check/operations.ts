@@ -30,7 +30,8 @@ type LocalUse = "CatchParameter" | "ConditionalLocalWrite" | "LocalName" | "Decl
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
     | "InitializeParameter" | "ConditionalParameterWrite" | "ReplaceParameter";
 type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
-export type UseKind = HeaderUse | Action["kind"];
+export type ActionKind = Action["kind"];
+export type UseKind = HeaderUse | ActionKind;
 export type ExitKind = "Throw" | "Close" | JumpKind | "Normal" | "Return" | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
     | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection

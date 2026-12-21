@@ -66,7 +66,7 @@ class Sites {
         this.details.replace(index, rowCount(this.actions));
     }
 
-    action(node: NodeId): Action | null {
+    action(node: owned<NodeId>): borrow<Action | null> {
         const index = node.index();
         if (rowAt(this.headers, index) !== null) return null;
         const slot = this.details.at(index);
@@ -911,7 +911,7 @@ export class BodyBuilder {
         this.decided.append(node.index());
     }
 
-    action(node: NodeId): Action | null { return this.sites.action(node); }
+    action(node: owned<NodeId>): borrow<Action | null> { return this.sites.action(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     resolveComptime(this: mut<BodyBuilder>, node: NodeId, instance: InstanceId | null, value: ConstantValue): void {

@@ -153,7 +153,7 @@ export class Functions {
 
     private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
         calls: Calls, frame: Frame, reports: mut<Reports>): Callable | null {
-        const action = frame.action;
+        const action = decision(builder, frame.node);
         const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
         if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
         if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
@@ -183,17 +183,18 @@ export class Functions {
         const key = frame.callable.environment;
         if (frame.environment !== null || key === null) return true;
         if (this.captures === null) throw new Error("Missing capture storage");
-        if (frame.action.kind !== "Closure" || frame.action.captures === null) throw new Error("Missing capture plan");
-        const plan = frame.action.captures;
+        const action = decision(builder, frame.node);
+        if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
+        const plan = action.captures;
         if (frame.next !== 0) {
             const input = frame.last;
             if (input === null || input === "Fault" || input === "Dynamic") throw new Error("Missing static capture");
-            this.captures.acquire(key, frame.action.moving, plan.at(frame.next - 1).writes, input);
+            this.captures.acquire(key, action.moving, plan.at(frame.next - 1).writes, input);
         }
         if (frame.next === plan.count()) return true;
         if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
         const capture = plan.at(frame.next);
-        if (frame.action.moving || capture.writes || capture.depth !== 0) return false;
+        if (action.moving || capture.writes || capture.depth !== 0) return false;
         const use = decision(builder, capture.site);
         return use.kind === "LocalRead" || use.kind === "LocalCopy";
     }

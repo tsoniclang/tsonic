@@ -1,5 +1,5 @@
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Action } from "../check/operations.js";
+import type { ActionKind } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { Span } from "../model/span.js";
 import { type EvaluationFault, Finding, type Reports } from "../model/issues.js";
@@ -15,7 +15,7 @@ import { popStep, type Step } from "./release.js";
 import type { Calls } from "./slots.js";
 
 function inducing(syntax: Syntax, frame: Step, site: NodeId): Span | null {
-    if ((frame.kind === "Expression" && frame.action.kind !== "ConstantRead" && frame.invocation === null) || frame.node.index() === site.index()) return null;
+    if ((frame.kind === "Expression" && frame.role !== "ConstantRead" && frame.invocation === null) || frame.node.index() === site.index()) return null;
     return syntax.span(frame.node);
 }
 
@@ -70,12 +70,12 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     if (trace === null) return false;
     while (rowCount(stack) !== 0) {
         let frame = editLast(stack);
-        if (frame.kind === "Expression" && (frame.action.kind === "Comptime" || frame.action.kind === "ConstantRead")) break;
+        if (frame.kind === "Expression" && (frame.role === "Comptime" || frame.role === "ConstantRead")) break;
         const running = frame.kind === "Release" || frame.running;
         const handle = running && frame.invocation !== null && !frame.invocation.failed() && frame.invocation.protected();
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.hasTemporaries(temporaries)
-            || (frame.action.kind === "Construct" && frame.running && frame.first !== null)))) {
+            || (frame.role === "Construct" && frame.running && frame.first !== null)))) {
             if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
             let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
             if (previous === null) error.origin = trace;
@@ -89,9 +89,9 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     return false;
 }
 
-function replacement(action: Action): boolean {
-    return action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"
-        || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter";
+function replacement(role: ActionKind): boolean {
+    return role === "ReplaceLocal" || role === "ConditionalLocalWrite" || role === "InitializeLocal"
+        || role === "ReplaceParameter" || role === "ConditionalParameterWrite" || role === "InitializeParameter";
 }
 
 export function captured(syntax: Syntax, builder: BodyBuilder, functions: Functions | null, stack: mut<List<Step>>,
@@ -102,7 +102,7 @@ export function captured(syntax: Syntax, builder: BodyBuilder, functions: Functi
     if (key === null) return true;
     if (functions === null || functions.captures === null) throw new Error("Missing capture storage");
     const plan = functions.captures.plan(builder, key);
-    const site = replacement(frame.action) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
+    const site = replacement(frame.role) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
     const slot = plan.position(site);
     if (slot === null) return true;
     if (!reports.admitEvaluationBytes(frame.site, 16)) return false;
@@ -112,9 +112,9 @@ export function captured(syntax: Syntax, builder: BodyBuilder, functions: Functi
         const parent = rowAt(stack, rowCount(stack) - 2);
         if (parent.kind === "Release") throw new Error("Capture spans an invocation");
         if (!reports.admitOperation(parent.site)) return false;
-        if (parent.action.kind !== "Group") {
-            if (parent.action.kind !== "IndexRead" && parent.action.kind !== "IndexCopy" && parent.action.kind !== "IndexPlace"
-                && parent.action.kind !== "FieldRead" && parent.action.kind !== "FieldCopy" && parent.action.kind !== "FieldPlace") {
+        if (parent.role !== "Group") {
+            if (parent.role !== "IndexRead" && parent.role !== "IndexCopy" && parent.role !== "IndexPlace"
+                && parent.role !== "FieldRead" && parent.role !== "FieldCopy" && parent.role !== "FieldPlace") {
                 throw new Error("Crossed capture prefix");
             }
             depth -= 1;
@@ -123,7 +123,7 @@ export function captured(syntax: Syntax, builder: BodyBuilder, functions: Functi
     }
     let current = editLast(stack);
     if (current.kind !== "Expression") throw new Error("Expected capture destination");
-    if (replacement(current.action)) current.cell = address;
+    if (replacement(current.role)) current.cell = address;
     else current.captured = address;
     return true;
 }

@@ -3,12 +3,12 @@ import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { CallId, Calls } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Action, LocalAction } from "../check/operations.js";
+import type { Action, ActionKind, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { editRow, rowCount, type List } from "../platform/list.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -82,7 +82,7 @@ function matches(types: Types, matched: TypeId, value: RuntimeValue, site: Evalu
     return false;
 }
 
-export function decision(builder: BodyBuilder, node: NodeId): Action {
+export function decision(builder: BodyBuilder, node: owned<NodeId>): borrow<Action> {
     const action = builder.action(node);
     if (action === null) throw new Error("Missing selected constant input");
     return action;
@@ -128,7 +128,7 @@ export class Frame {
     pending: Delivery | LanguageError | null;
     readonly site: EvaluationSite;
     readonly node: NodeId;
-    readonly action: Action;
+    readonly role: ActionKind;
     readonly enabled: boolean;
     readonly staticInput: boolean;
     readonly active: uint32;
@@ -170,7 +170,7 @@ export class Frame {
             || action.kind === "OperatorUpdate" || (action.kind === "Construct" && action.initializer !== null) ? new Activation(calls) : null;
         this.site = site;
         this.node = node;
-        this.action = action;
+        this.role = action.kind;
         this.enabled = enabled;
         this.staticInput = staticInput;
         this.next = action.kind === "SourceCall" || action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "MoveClosure"
@@ -184,14 +184,14 @@ export class Frame {
     }
 
     inputCall(): CallId | null {
-        if (!this.running) return this.action.kind === "ConstantRead" ? null : this.environment;
+        if (!this.running) return this.role === "ConstantRead" ? null : this.environment;
         if (this.invocation === null) throw new Error("Missing active call storage");
         return this.invocation.id;
     }
 
     inputSite(syntax: Syntax, node: NodeId, reports: mut<Reports>): EvaluationSite {
         const span = syntax.span(node);
-        return this.invocation !== null || this.action.kind === "ConstantRead" || this.action.kind === "LocalRead" || this.action.kind === "LocalCopy"
+        return this.invocation !== null || this.role === "ConstantRead" || this.role === "LocalRead" || this.role === "LocalCopy"
             ? reports.induced(span, this.site) : new EvaluationSite(span, this.site.depth);
     }
 
@@ -202,7 +202,7 @@ export class Frame {
     }
 
     handoff(this: mut<Frame>, rows: mut<List<Temporary>>, position: uint32): void {
-        const kind = this.action.kind;
+        const kind = this.role;
         if (!this.running && (kind === "Group" || kind === "Coalesce" || kind === "Conditional")
             && this.cleanupStart === null) {
             this.forwarded = position;
@@ -235,65 +235,65 @@ export class Frame {
         return release !== null && release.role === "Temporary";
     }
 
-    input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, required: boolean, initializers: boolean): NodeId | null {
-        if (this.captured !== null || this.action.kind === "FunctionValue") return null;
-        if (this.action.kind === "Closure") {
-            const plan = this.action.captures;
+    input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, action: Action, required: boolean, initializers: boolean): NodeId | null {
+        if (this.captured !== null || action.kind === "FunctionValue") return null;
+        if (action.kind === "Closure") {
+            const plan = action.captures;
             return this.environment === null && plan !== null && this.next < plan.count() ? plan.at(this.next).site : null;
         }
-        if (this.action.kind === "MethodCall" && this.next === 0) return this.action.target.base;
-        if ((this.action.kind === "SourceCall" || this.action.kind === "MethodCall" || this.action.kind === "TypeTest" || this.action.kind === "FinFrom")
+        if (action.kind === "MethodCall" && this.next === 0) return action.target.base;
+        if ((action.kind === "SourceCall" || action.kind === "MethodCall" || action.kind === "TypeTest" || action.kind === "FinFrom")
             && this.next === 1) this.next = syntax.firstArgument(this.node);
-        if (this.action.kind === "FieldRead" || this.action.kind === "FieldPlace" || this.action.kind === "FieldCopy") {
+        if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
             return this.next === 0 ? syntax.child(this.node, 0) : null;
         }
-        if (this.action.kind === "DeclareLocal") return null;
-        if (this.action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
-        if (this.action.kind === "Comptime" && ((!required && !builder.preparation.trial())
-            || this.action.ready(this.specialization === null ? 0 : this.specialization.key()) !== null)) return null;
-        if (this.action.kind === "ConstantRead") {
-            const definition = this.action.definition;
+        if (action.kind === "DeclareLocal") return null;
+        if (action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
+        if (action.kind === "Comptime" && ((!required && !builder.preparation.trial())
+            || action.ready(this.specialization === null ? 0 : this.specialization.key()) !== null)) return null;
+        if (action.kind === "ConstantRead") {
+            const definition = action.definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
         }
-        if (this.action.kind === "LocalRead" || this.action.kind === "LocalCopy") {
+        if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
             if (this.environment !== null) return null;
-            const local = this.action.local;
+            const local = action.local;
             return this.next === 0 ? syntax.child(local, syntax.childCount(local) - 1) : null;
         }
         return this.next < syntax.childCount(this.node) ? syntax.child(this.node, this.next) : null;
     }
 
-    delivery(): InputMode {
+    delivery(action: Action): InputMode {
         if (this.running) {
             if (this.invocation === null || !this.invocation.returning()) return valueInput;
             return this.invocation.loan ? locationInput : ownerInput;
         }
-        if (this.action.kind === "BindLocal") return this.action.access === "Value" ? ownerInput : locationInput;
-        if (this.action.kind === "InitializeLocal" || this.action.kind === "ConditionalLocalWrite"
-            || this.action.kind === "ReplaceLocal" || this.action.kind === "InitializeParameter"
-            || this.action.kind === "ConditionalParameterWrite" || this.action.kind === "ReplaceParameter"
-            || this.action.kind === "FixedArrayElements") {
+        if (action.kind === "BindLocal") return action.access === "Value" ? ownerInput : locationInput;
+        if (action.kind === "InitializeLocal" || action.kind === "ConditionalLocalWrite"
+            || action.kind === "ReplaceLocal" || action.kind === "InitializeParameter"
+            || action.kind === "ConditionalParameterWrite" || action.kind === "ReplaceParameter"
+            || action.kind === "FixedArrayElements") {
             return ownerInput;
         }
-        if (this.action.kind === "Conditional") return this.next > 1 ? this.demand.forwarded() : valueInput;
-        if (this.action.kind === "Coalesce" || this.action.kind === "Group") return this.demand.forwarded();
-        if (this.action.kind === "ExplicitMove") return projectionInput;
-        if (this.action.kind === "ReplaceIndex" || this.action.kind === "InitializeField"
-            || this.action.kind === "ConditionalFieldWrite" || this.action.kind === "ReplaceField") {
+        if (action.kind === "Conditional") return this.next > 1 ? this.demand.forwarded() : valueInput;
+        if (action.kind === "Coalesce" || action.kind === "Group") return this.demand.forwarded();
+        if (action.kind === "ExplicitMove") return projectionInput;
+        if (action.kind === "ReplaceIndex" || action.kind === "InitializeField"
+            || action.kind === "ConditionalFieldWrite" || action.kind === "ReplaceField") {
             return this.next === 1 ? projectionInput : ownerInput;
         }
-        if (this.action.kind === "OperatorUpdate" || this.action.kind === "Compound") return this.next === 1 ? projectionInput : valueInput;
+        if (action.kind === "OperatorUpdate" || action.kind === "Compound") return this.next === 1 ? projectionInput : valueInput;
         return valueInput;
     }
 
     take(this: mut<Frame>, calls: mut<Calls>, value: Fact | null, cell: Location | null, mode: InputMode): void {
         if (mode.installation()) {
-            if (cell === null || this.action.kind !== "InitializeField") throw new Error("Missing checked field origin");
+            if (cell === null || this.role !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;
         }
         else if (!this.running && mode.needsCell()
-            && (!mode.argument() || (this.action.kind === "OperatorUpdate" && this.next === 1))) this.cell = cell;
-        if (this.action.kind === "FixedArrayElements") {
+            && (!mode.argument() || (this.role === "OperatorUpdate" && this.next === 1))) this.cell = cell;
+        if (this.role === "FixedArrayElements") {
             if (this.first === null || this.first === true || this.first === false || this.first === "Absence"
                 || this.first === "Fault" || this.first === "Dynamic" || this.first.kind !== "FixedArray"
                 || value === "Dynamic" || value === "Fault" || value === null) {
@@ -305,13 +305,13 @@ export class Frame {
         if (this.invocation !== null) {
             if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved function input");
             if (this.running) this.invocation.receive(value, cell);
-            else if (this.action.kind === "ValueCall" && this.next === 1) {
+            else if (this.role === "ValueCall" && this.next === 1) {
                 if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Callable") {
                     throw new Error("Missing callable value");
                 }
                 this.callable = value;
             }
-            else if (this.action.kind === "MethodCall" && this.next === 1) {
+            else if (this.role === "MethodCall" && this.next === 1) {
                 if (value !== null && value !== true && value !== false && value !== "Absence" && value.kind === "Interface") {
                     this.witness = value.witness;
                     calls.edit(this.invocation.id).installReceiver(value.payload);
@@ -333,16 +333,16 @@ export class Frame {
     executeNext(): boolean {
         if (!this.enabled || this.first === "Fault") return false;
         if (this.next === 0) return true;
-        if (this.action.kind === "AndThen") return this.first === true;
-        if (this.action.kind === "OrElse") return this.first === false;
-        if (this.action.kind === "Coalesce") return this.first === "Absence";
-        if (this.action.kind === "Conditional") return this.first === (this.next === 1);
+        if (this.role === "AndThen") return this.first === true;
+        if (this.role === "OrElse") return this.first === false;
+        if (this.role === "Coalesce") return this.first === "Absence";
+        if (this.role === "Conditional") return this.first === (this.next === 1);
         return true;
     }
 
     update(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
         if (this.environment === null) throw new Error("Missing update activation");
-        const action = this.action;
+        const action = decision(builder, this.node);
         if (this.cell !== null) {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
                 ? builder.releaseAt(this.node, this.specialization) : null;
@@ -368,25 +368,24 @@ export class Frame {
     prior(calls: Calls, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
         if (this.cell !== null) return this.cell.read();
         if (this.environment === null) throw new Error("Missing replacement activation");
-        const action = this.action.kind === "OperatorUpdate"
-            ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : this.action;
+        const action = this.role === "OperatorUpdate"
+            ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : decision(builder, this.node);
         return calls.at(this.environment).prior(action);
     }
 
     replacement(): boolean {
-        if (this.action.kind === "OperatorUpdate" || this.action.kind === "InitializeField"
-            || this.action.kind === "ReplaceField" || this.action.kind === "ConditionalFieldWrite"
-            || this.action.kind === "ReplaceIndex" || this.action.kind === "InitializeLocal"
-            || this.action.kind === "ConditionalLocalWrite" || this.action.kind === "ReplaceLocal"
-            || this.action.kind === "InitializeParameter" || this.action.kind === "ConditionalParameterWrite"
-            || this.action.kind === "ReplaceParameter") {
+        if (this.role === "OperatorUpdate" || this.role === "InitializeField"
+            || this.role === "ReplaceField" || this.role === "ConditionalFieldWrite"
+            || this.role === "ReplaceIndex" || this.role === "InitializeLocal"
+            || this.role === "ConditionalLocalWrite" || this.role === "ReplaceLocal"
+            || this.role === "InitializeParameter" || this.role === "ConditionalParameterWrite"
+            || this.role === "ReplaceParameter") {
             return true;
         }
         return false;
     }
 
-    copies(): boolean {
-        const action = this.action;
+    copies(action: Action): boolean {
         if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "OperatorCall"
             || action.kind === "OperatorUpdate" || action.kind === "ValueCall") return action.resultCopy;
         return action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "ExplicitCopy"
@@ -396,7 +395,7 @@ export class Frame {
 
     complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
         reports: mut<Reports>): Fact | NumericFault | "Bounds" | null {
-        const action = this.action;
+        const action = decision(builder, this.node);
         if (!this.enabled) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
