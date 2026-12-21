@@ -12,7 +12,7 @@ import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formatio
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
-export type InvocationEndpoint = "SourceEndpoint" | "RequirementEndpoint" | "InterfaceEndpoint"
+export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "RequirementEndpoint" | "InterfaceEndpoint"
     | "ExternalEndpoint" | "CallableValueEndpoint";
 
 export class CheckedInterfaceDelivery {
@@ -334,16 +334,22 @@ export class CheckedUse {
         return this.#data.refs.type.issue(type.index());
     }
 
+    #sourceEndpoint(declaration: DeclarationId): InvocationEndpoint {
+        const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, declaration);
+        return entry === null ? "TemplateEndpoint" : "SourceEndpoint";
+    }
+
     endpoint(): InvocationEndpoint {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "ExternalCall") return "ExternalEndpoint";
         if (action?.kind === "ValueCall") return "CallableValueEndpoint";
         if (action?.kind === "MethodCall") {
             if (action.target.bound !== null && this.#owner.instance === null) return "RequirementEndpoint";
-            return this.#interfaceReceiver(action.target.base) === null ? "SourceEndpoint" : "InterfaceEndpoint";
+            return this.#interfaceReceiver(action.target.base) === null ? this.#sourceEndpoint(action.target.declaration) : "InterfaceEndpoint";
         }
-        if (action?.kind === "SourceCall" || action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate"
-            || (action?.kind === "Construct" && action.initializer !== null)) return "SourceEndpoint";
+        if (action?.kind === "SourceCall") return this.#sourceEndpoint(action.target.declaration);
+        if (action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate") return this.#sourceEndpoint(action.declaration);
+        if (action?.kind === "Construct" && action.initializer !== null) return this.#sourceEndpoint(action.initializer.declaration);
         throw new Error("Not a callable invocation");
     }
 

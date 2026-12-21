@@ -376,6 +376,7 @@ do not encode this as optional metadata on a syntax node.
 | MoveAcquisition | OwnedPlace |
 | CopyAcquisition | ReadAccess and CopyRef |
 | SourceEndpoint | DeclarationRef and exact source EntryRef |
+| TemplateEndpoint | Selected source template in an open caller, with no execution entry in that context |
 | RequirementEndpoint | DeclarationRef and RequirementRef (open template only) |
 | InterfaceEndpoint | Receiver UseRef, applied interface TypeRef and exact requirement DeclarationRef. The receiver supplies the verified implementation. |
 | ExternalEndpoint | DeclarationRef and ContractRef |

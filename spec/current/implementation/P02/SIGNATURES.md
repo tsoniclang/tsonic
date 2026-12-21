@@ -660,6 +660,16 @@ and `Cell<int32>` do not make these the same key.
    Query its original syntax with that entry's context. Reject an unrelated
    context, including a different declaration with an identical signature.
 
+In an open template context, a call selecting a source template exposes
+`TemplateEndpoint`. The caller can read the selected declaration (the
+initializer for a construction), signature and arguments without probing
+`entry()`. Only the concrete contexts link that call to a `SourceEndpoint`.
+A direct call to a non-template source keeps its existing entry even in an
+open caller. Keep requirement and interface endpoints distinct. Before
+publication check each concrete source link against the selected declaration,
+closed signature, whole instance receiver and ordered actual arguments.
+Include phantom arguments that do not appear in the signature.
+
 ## Required values in selected instances
 
 A required call can demand its key before every other definition has

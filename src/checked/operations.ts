@@ -8,6 +8,7 @@ import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
+import type { TypeList } from "../types/formation.js";
 import { checkAnnotation } from "./declarations.js";
 import { checkExits } from "./exits.js";
 
@@ -87,6 +88,39 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
     }
     const result = syntax.arrowResult(site);
     if (result !== null) checkAnnotation(bindings, headers, bodies, result, syntax.subtreeEnd(result), context, null, types.resultType(signature));
+}
+
+function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, context: ContextId, site: NodeId,
+    declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: TypeList | null): void {
+    const types = headers.types();
+    const generic = syntax.isTemplate(declaration.index());
+    const width = generic ? bodies.width(context) : 1;
+    for (let slot: uint32 = 0; slot < width; slot += 1) {
+        const caller = bodies.context(new ContextId(context.index() + slot));
+        const selected = bodies.selectedEntry(site, caller, declaration);
+        if (generic && caller.instance === null && syntax.isTemplate(caller.declaration.index())) {
+            if (selected !== null) throw new Error("Executable entry in symbolic call");
+            continue;
+        }
+        if (selected === null) throw new Error("Missing executable entry");
+        const entry = bodies.entry(selected);
+        const expected = caller.instance?.type(types, signature) ?? signature;
+        if (entry.declaration().index() !== declaration.index() || entry.callableType().index() !== expected.index()) {
+            throw new Error("Crossed executable");
+        }
+        if (!generic) continue;
+        const instance = bodies.context(bodies.contextOf(selected)).instance;
+        const actual = receiver === null ? null : caller.instance?.type(types, receiver) ?? receiver;
+        if (instance === null || instance.receiver?.index() !== actual?.index()) throw new Error("Crossed executable receiver");
+        const supplied = instance.argumentsList();
+        if ((supplied?.count() ?? 0) !== (inputs?.count() ?? 0)) throw new Error("Wrong executable arity");
+        if (inputs === null || supplied === null) continue;
+        for (let index: uint32 = 0; index < inputs.count(); index += 1) {
+            const term = inputs.at(index);
+            const argument = caller.instance?.type(types, term) ?? term;
+            if (argument.index() !== supplied.at(index).index()) throw new Error("Crossed executable argument");
+        }
+    }
 }
 
 export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
@@ -361,14 +395,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     throw new Error("Unclosed requirement");
                 }
             }
-        } else if (!template && (operation.kind === "SourceCall" || operation.kind === "MethodCall"
-            || operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate")) {
-            const named = operation.kind === "SourceCall" || operation.kind === "MethodCall";
-            const chosen = named ? operation.target.declaration : operation.declaration;
-            const expected = named ? operation.target.type : operation.signature;
-            const selected = bodies.selectedEntry(site, bodies.context(context), chosen);
-            if (selected === null || bodies.entry(selected).declaration().index() !== chosen.index()
-                || bodies.entry(selected).callableType().index() !== expected.index()) throw new Error("Crossed executable");
+        } else if (operation.kind === "SourceCall" || operation.kind === "MethodCall") {
+            const target = operation.target;
+            const receiver = operation.kind === "MethodCall" && operation.target.access !== "Static"
+                ? bodies.actionAt(operation.target.base)?.type ?? null : null;
+            checkSourceEndpoint(syntax, headers, bodies, context, site, target.declaration, target.type, receiver, target.actuals);
+        } else if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
+            checkSourceEndpoint(syntax, headers, bodies, context, site, operation.declaration, operation.signature, null, operation.actuals);
+        } else if (operation.kind === "Construct" && operation.initializer !== null) {
+            checkSourceEndpoint(syntax, headers, bodies, context, site, operation.initializer.declaration,
+                operation.initializer.signature, operation.type, null);
         }
         if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
             const slot = bindings.operatorMethod(operation.declaration);
