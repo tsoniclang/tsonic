@@ -4,7 +4,7 @@ import { PreparedInputs, producesObligation, releaseFailure } from "./release.js
 import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
-import { bindLoan, checkResultUse } from "./loans.js";
+import { bindLoan, resultNeedsCopy } from "./loans.js";
 import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
@@ -360,10 +360,22 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (action !== null) {
-            if (!trial && !resumed && (visit.resultPosition || action.kind === "OperatorUpdate") && !checkResultUse(syntax, headers, node, action,
-                action.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
-                && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index(), reports)) return null;
-            if (!resumed) builder.decide(node, action);
+            if (!resumed) {
+                let copy = false;
+                if (!trial && (visit.resultPosition || action.kind === "OperatorUpdate")) {
+                    const inferred = action.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
+                        && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
+                    if (!inferred) {
+                        const needed = resultNeedsCopy(syntax, headers, node, action, reports);
+                        if (needed === null) return null;
+                        copy = needed;
+                    }
+                }
+                builder.decide(node, action);
+                if (copy) builder.copyResult(node);
+                action = builder.action(node);
+                if (action === null) throw new Error("Missing installed decision");
+            }
             if (!inspecting && !resumed && action.kind === "Closure") {
                 cursor.suspended = node;
                 appendRow(cursor.pending, visit);

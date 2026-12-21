@@ -24,6 +24,17 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
     ParameterAccess, type UseKind } from "./operations.js";
 
+function copiedInput(read: Action): Action {
+    if (read.kind === "ConstantRead") return new ConstantRead(read.type, read.declaration, read.definition, true);
+    if (read.kind === "LocalRead") return new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access);
+    if (read.kind === "PayloadRead") return new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard);
+    if (read.kind === "IndexRead") return new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded);
+    if (read.kind === "FieldRead") return new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value");
+    if (read.kind === "ParameterRead") return new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage);
+    if (read.kind === "Receiver") return new EvaluationAction("ReceiverCopy", read.type);
+    throw new Error("Expected a place read");
+}
+
 class Sites {
     private headers: List<HeaderUse | null>;
     private details: Uint32Vector;
@@ -113,38 +124,11 @@ class Sites {
         return slot === 0 ? null : slot - 1;
     }
 
-    copyInput(this: mut<Sites>, node: NodeId, read: Action): void {
-        const slot = this.details.at(node.index()) - 1;
-        if (rowAt(this.actions, slot) !== read) throw new Error("Crossed owned input");
-        if (read.kind === "ConstantRead") {
-            replaceRow<Action>(this.actions, slot, new ConstantRead(read.type, read.declaration, read.definition, true));
-            return;
-        }
-        if (read.kind === "LocalRead") {
-            replaceRow<Action>(this.actions, slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
-            return;
-        }
-        if (read.kind === "PayloadRead") {
-            replaceRow<Action>(this.actions, slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
-            return;
-        }
-        if (read.kind === "IndexRead") {
-            replaceRow<Action>(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded));
-            return;
-        }
-        if (read.kind === "FieldRead") {
-            replaceRow<Action>(this.actions, slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
-            return;
-        }
-        if (read.kind === "ParameterRead") {
-            replaceRow<Action>(this.actions, slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
-            return;
-        }
-        if (read.kind === "Receiver") {
-            replaceRow<Action>(this.actions, slot, new EvaluationAction("ReceiverCopy", read.type));
-            return;
-        }
-        throw new Error("Expected a place read");
+    copyInput(this: mut<Sites>, node: owned<NodeId>): borrow<Action> {
+        const slot = this.position(node);
+        const replacement = copiedInput(rowAt(this.actions, slot));
+        replaceRow<Action>(this.actions, slot, replacement);
+        return rowAt(this.actions, slot);
     }
 
     takePayload(this: mut<Sites>, argument: NodeId): void {
@@ -956,14 +940,30 @@ export class BodyBuilder {
         return syntax.ungroup(syntax.arrowBody(literal));
     }
 
-    copyInput(this: mut<BodyBuilder>, node: NodeId, read: Action): void {
+    copyInput(this: mut<BodyBuilder>, node: owned<NodeId>): borrow<Action> {
         if (this.definitions === null) throw new Error("Closed bodies");
-        this.sites.copyInput(node, read);
+        return this.sites.copyInput(node);
     }
 
-    recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: CapturePlan): void {
-        const closure = this.action(arrow);
-        if (closure === null || closure.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
+    copyResult(this: mut<BodyBuilder>, node: NodeId): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        let action = this.sites.edit(node);
+        if (action.kind !== "MethodCall" && action.kind !== "SourceCall" && action.kind !== "ExternalCall" && action.kind !== "ValueCall"
+            && action.kind !== "OperatorCall" && action.kind !== "OperatorUpdate") throw new Error("No delivery for borrowed result");
+        action.resultCopy = true;
+    }
+
+    recordInvocation(this: mut<BodyBuilder>, node: NodeId, supplier: NodeId | null): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        let call = this.sites.edit(node);
+        if (call.kind !== "ValueCall") throw new Error("Missing callable value invocation");
+        if (supplier !== null) call.requireExclusive(supplier);
+    }
+
+    recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: owned<CapturePlan>): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        let closure = this.sites.edit(arrow);
+        if (closure.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
         closure.captures = plan;
     }
 

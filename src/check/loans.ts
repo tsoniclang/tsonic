@@ -826,21 +826,16 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     return roots;
 }
 
-export function checkResultUse(syntax: Syntax, headers: Headers, node: NodeId, action: Action,
-    inferred: boolean, reports: mut<Reports>): boolean {
+export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, action: Action,
+    reports: mut<Reports>): boolean | null {
     const signature = selectedSignature(action);
-    if (signature === null || inferred) return true;
+    if (signature === null) return false;
     const types = headers.types();
     const access = types.resultBinding(signature).access;
-    if (access === "Value") return true;
-    if (access === "Read" && supportsCopy(types, types.resultType(signature), "ImplicitlyCopyable", reports, syntax.span(node))) {
-        if (action.kind !== "MethodCall" && action.kind !== "SourceCall" && action.kind !== "ExternalCall" && action.kind !== "ValueCall"
-            && action.kind !== "OperatorCall" && action.kind !== "OperatorUpdate") throw new Error("No delivery for borrowed result");
-        action.resultCopy = true;
-        return true;
-    }
+    if (access === "Value") return false;
+    if (access === "Read" && supportsCopy(types, types.resultType(signature), "ImplicitlyCopyable", reports, syntax.span(node))) return true;
     if (!reports.stopped()) reports.report(Finding.access("LOAN01", syntax.span(node), null));
-    return false;
+    return null;
 }
 
 export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,

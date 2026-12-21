@@ -148,6 +148,15 @@ A return needs an owned result. That requirement propagates through
 the chosen arms but not to a conditional test. Resolve names in their
 lexical scope before considering the outer absence spelling.
 
+During selection, use the occurrence to locate its installed operation.
+Check copy eligibility before installing a borrowed call result as an
+owned delivery. Record that choice on the installed invocation. A later
+owned input can require replacing a read with its copy operation. Finish
+reading the old row before replacement and use the replacement for any
+further access. Install capture plans and exclusive suppliers by editing
+their own closure or invocation slot. Keep the operation table private
+throughout construction. No decision depends on a seed object's address.
+
 - ParameterRead and ParameterCopy identify the actual formal and type.
   A copy requires implicit copy capability. FunctionValue identifies the
   selected declaration and entry; it does not represent an invocation.

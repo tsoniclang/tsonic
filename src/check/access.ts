@@ -4,7 +4,7 @@ import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { checkResultUse, dependencies, exclusiveInvocation, Requirements, Support } from "./loans.js";
+import { resultNeedsCopy, dependencies, exclusiveInvocation, Requirements, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -474,9 +474,8 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, input, site, reports);
             if (reports.stopped()) return false;
             if (task.access.same(invokeAccess)) {
-                const call = task.origin === null ? null : builder.action(task.origin);
-                if (call === null || call.kind !== "ValueCall") throw new Error("Missing callable value invocation");
-                if (exclusive) call.requireExclusive(node);
+                if (task.origin === null) throw new Error("Missing callable value invocation");
+                builder.recordInvocation(task.origin, exclusive ? node : null);
                 task = new Operand(task.site, moved !== null ? transferAccess : exclusive ? mutAccess : readAccess, null, null, task.delivery,
                     null, false);
             } else if (exclusive) {
@@ -491,7 +490,15 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         let place = writes.locate(syntax, definition, action);
         let suffix = task.suffix;
-        if (task.access.same(ownedAccess) && !checkResultUse(syntax, headers, node, action, false, reports)) return false;
+        if (task.access.same(ownedAccess)) {
+            const copy = resultNeedsCopy(syntax, headers, node, action, reports);
+            if (copy === null) return false;
+            if (copy) {
+                builder.copyResult(node);
+                action = builder.action(node);
+                if (action === null) throw new Error("Missing copied result");
+            }
+        }
         if (task.access.same(ownedAccess) && (action.kind === "ParameterRead" || action.kind === "LocalRead" || action.kind === "ConstantRead"
             || action.kind === "PayloadRead" || action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "Receiver")) {
             if (!supportsCopy(headers.types(), action.type, "ImplicitlyCopyable", reports, site)) {
@@ -506,7 +513,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                     headers.types().kind(action.type)));
                 return false;
             }
-            builder.copyInput(node, action);
+            action = builder.copyInput(node);
         }
         // A copied scalar projected from a view ends its demand at
         // acquisition. The other fields' loans do not travel with it.
