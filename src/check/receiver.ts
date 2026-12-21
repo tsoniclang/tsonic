@@ -6,11 +6,15 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import type { Origin } from "../types/origins.js";
+import type { Initialization } from "./initialization.js";
+import type { Support } from "./loans.js";
 import type { BodyBuilder } from "./contexts.js";
 import { invokedDefinition } from "./failures.js";
 import { type Action, selectedSignature } from "./operations.js";
 
 class Source {
+    readonly kind = "Source";
     readonly owner: DeclarationId;
     readonly site: NodeId;
 
@@ -20,23 +24,55 @@ class Source {
     }
 }
 
+class Holding {
+    readonly kind = "Holding";
+    readonly site: NodeId;
+    readonly sources: List<Support>;
+    readonly count: uint32;
+
+    constructor(site: NodeId, sources: List<Support>) {
+        this.site = site;
+        this.sources = sources;
+        // The active prefix can grow when a later statement installs
+        // a new backing. A use observes only the current alternatives.
+        this.count = sources.count();
+    }
+}
+
+type Path = Field | "Carried" | null;
+
+function key(path: Path): uint32 {
+    return path === null ? 0 : path === "Carried" ? 1 : path.index;
+}
+
 class Field {
     readonly declaration: DeclarationId;
-    readonly rest: Field | null;
+    readonly rest: Path;
     readonly index: uint32;
 
-    constructor(declaration: DeclarationId, rest: Field | null, index: uint32) {
+    constructor(declaration: DeclarationId, rest: Path, index: uint32) {
         this.declaration = declaration;
         this.rest = rest;
         this.index = index;
     }
 }
 
+function remaining(path: Path, origin: Origin | null): Path | "Disjoint" {
+    if (origin === null) return path;
+    let rest = path;
+    for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
+        if (rest === "Carried") return rest;
+        if (rest === null || rest.declaration.index() !== origin.field(step).index()) return "Disjoint";
+        rest = rest.rest;
+    }
+    return rest;
+}
+
 class Demand {
     readonly source: Source;
-    readonly path: Field | null;
+    readonly path: Path;
 
-    constructor(source: Source, path: Field | null) {
+    constructor(source: Source, path: Path) {
         this.source = source;
         this.path = path;
     }
@@ -48,6 +84,14 @@ class ReplacementGraph {
     private readonly reached = new PairIndex();
     private readonly paths = new PairIndex();
     private readonly pending = new List<Demand>();
+    private readonly uses = new PairIndex();
+    private readonly holdings = new List<Holding>();
+
+    private field(this: mut<ReplacementGraph>, field: DeclarationId, path: Path): Field {
+        const next = this.paths.count() + 2;
+        const index = this.paths.insert(field.index(), key(path), next) ?? next;
+        return new Field(field, path, index);
+    }
 
     private connect(this: mut<ReplacementGraph>, formal: NodeId, source: Source): void {
         const slot = this.actuals.count();
@@ -56,7 +100,7 @@ class ReplacementGraph {
         this.actuals.at(prior ?? slot).append(source);
     }
 
-    private through(this: mut<ReplacementGraph>, syntax: Syntax, formal: NodeId, path: Field | null,
+    private through(this: mut<ReplacementGraph>, syntax: Syntax, formal: NodeId, path: Path,
         reports: mut<Reports>): boolean {
         const slot = this.positions.lookup(formal.index(), 0);
         if (slot === null) return true;
@@ -68,12 +112,17 @@ class ReplacementGraph {
         return true;
     }
 
-    private demand(this: mut<ReplacementGraph>, owner: DeclarationId, site: NodeId, path: Field | null): void {
+    private demand(this: mut<ReplacementGraph>, owner: DeclarationId, site: NodeId, path: Path): void {
         this.pending.append(new Demand(new Source(owner, site), path));
     }
 
-    record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Source,
+    record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Source | Holding,
         reports: mut<Reports>): boolean {
+        if (source.kind === "Holding") {
+            this.uses.insert(source.site.index(), 0, this.holdings.count());
+            this.holdings.append(source);
+            return true;
+        }
         const node = source.site;
         const owner = source.owner;
         const action = builder.action(node);
@@ -111,6 +160,34 @@ class ReplacementGraph {
         return true;
     }
 
+    private trace(this: mut<ReplacementGraph>, syntax: Syntax, owner: DeclarationId, use: Holding, path: Path,
+        reports: mut<Reports>): boolean {
+        const site = syntax.span(use.site);
+        if (!reports.admitWork("flow", use.count, site)) return false;
+        for (let slot: uint32 = 0; slot < use.count; slot += 1) {
+            const source = use.sources.at(slot);
+            if (!reports.admitWork("flow", (source.path?.fieldCount() ?? 0) + source.place.depth, site)) return false;
+            const rest = remaining(path, source.path);
+            if (rest === "Disjoint") continue;
+            if (source.carried && source.site.index() === source.place.root.index()) {
+                // This input may have moved. Follow its original projection
+                // to the caller independently of later writes to this slot.
+                let input = rest;
+                for (let part = source.place; part.parent !== null; part = part.parent) {
+                    if (part.field === null) throw new Error("Missing incoming projection");
+                    input = this.field(part.field, input);
+                }
+                if (!this.through(syntax, source.place.root, input, reports)) return false;
+            } else if (source.carried) {
+                this.demand(owner, source.site, rest);
+            } else if (source.exclusive) {
+                const common = source.path === null || source.path.shape === "Common";
+                this.demand(owner, source.site, common || rest === "Carried" ? null : rest);
+            }
+        }
+        return true;
+    }
+
     solve(this: mut<ReplacementGraph>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
         reports: mut<Reports>): boolean {
         const types = headers.types();
@@ -120,8 +197,13 @@ class ReplacementGraph {
             const site = builder.delivered(syntax, demand.source.site);
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
             const path = demand.path;
-            const index = path === null ? 0 : path.index;
+            const index = key(path);
             if (this.reached.insert(site.index(), index, 0) !== null) continue;
+            const holding = path === null ? null : this.uses.lookup(site.index(), 0);
+            if (holding !== null) {
+                if (!this.trace(syntax, owner, this.holdings.at(holding), path, reports)) return false;
+                continue;
+            }
             const action = builder.action(site);
             if (action === null) throw new Error("Missing selected mutation source");
             switch (action.kind) {
@@ -144,7 +226,7 @@ class ReplacementGraph {
                         if (!this.through(syntax, local, path, reports)) return false;
                         continue;
                     }
-                    if (path === null && action.access !== "Mut") continue;
+                    if (action.access !== "Mut") continue;
                     if (builder.action(local)?.kind === "BindLocal") {
                         this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
                     }
@@ -153,9 +235,7 @@ class ReplacementGraph {
                 case "FieldPlace": case "FieldRead": {
                     const field = action.field;
                     if (path === null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
-                    const next = this.paths.count() + 1;
-                    const key = this.paths.insert(field.index(), index, next) ?? next;
-                    this.demand(owner, syntax.child(site, 0), new Field(field, path, key));
+                    this.demand(owner, syntax.child(site, 0), this.field(field, path));
                     continue;
                 }
                 case "ExplicitMove": case "ExplicitCopy":
@@ -168,7 +248,7 @@ class ReplacementGraph {
                     continue;
                 }
                 case "IndexRead": case "IndexPlace":
-                    if (path !== null) this.demand(owner, syntax.child(site, 0), path);
+                    if (path !== null) this.demand(owner, syntax.child(site, 0), "Carried");
                     continue;
                 case "FixedArrayElements": {
                     const count = syntax.argumentCount(site);
@@ -185,13 +265,20 @@ class ReplacementGraph {
             for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
                 const origin = result.at(slot);
                 if (!reports.admitWork("flow", origin.fieldCount(), syntax.span(site))) return false;
-                let rest = path;
-                let step: uint32 = 0;
-                while (step < origin.fieldCount() && rest !== null && rest.declaration.index() === origin.field(step).index()) {
-                    step += 1;
-                    rest = rest.rest;
+                const selected = remaining(path, origin);
+                if (selected === "Disjoint") continue;
+                let rest: Path = origin.shape === "Common" ? "Carried" : selected;
+                if (origin.carried) {
+                    const depth = origin.inputDepth;
+                    if (depth === null) rest = "Carried";
+                    else {
+                        const first = origin.fieldCount() - depth;
+                        for (let end = origin.fieldCount(); end > first; end -= 1) rest = this.field(origin.field(end - 1), rest);
+                    }
+                } else if (rest === "Carried") {
+                    if (origin.access !== "Mut") continue;
+                    rest = null;
                 }
-                if (step !== origin.fieldCount()) continue;
                 if (origin.parameter !== null) this.demand(owner, syntax.argument(site, origin.parameter), rest);
                 else if (action.kind === "MethodCall") this.demand(owner, action.target.base, rest);
             }
@@ -201,7 +288,7 @@ class ReplacementGraph {
 }
 
 export class Replacements {
-    private readonly operations = new List<Source>();
+    private readonly operations = new List<Source | Holding>();
 
     mark(): uint32 { return this.operations.count(); }
 
@@ -209,9 +296,25 @@ export class Replacements {
         while (this.operations.count() > mark) this.operations.pop();
     }
 
-    observe(this: mut<Replacements>, syntax: Syntax, headers: Headers, owner: DeclarationId,
-        node: NodeId, action: Action, reports: mut<Reports>): boolean {
+    private hold(this: mut<Replacements>, syntax: Syntax, writes: Initialization, node: NodeId, root: NodeId,
+        reports: mut<Reports>): boolean {
+        const site = syntax.span(node);
+        if (writes.loans === null && !writes.captured(root)) return true;
+        const scope = writes.loanScope(root, site, reports);
+        if (scope === null || scope.loans === null) return !reports.stopped();
+        const sources = scope.loans.carried(scope, root, site, reports);
+        if (sources === null || !reports.admitWork("flow", 1, site)) return false;
+        this.operations.append(new Holding(node, sources));
+        return true;
+    }
+
+    observe(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+        writes: Initialization, node: NodeId, action: Action, reports: mut<Reports>): boolean {
         switch (action.kind) {
+            case "LocalRead": case "LocalCopy":
+                return action.access !== "Value" || this.hold(syntax, writes, node, action.local, reports);
+            case "ParameterRead": case "ParameterCopy":
+                return this.hold(syntax, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);
             case "ReplaceLocal": case "ConditionalLocalWrite":
             case "ReplaceParameter": case "ConditionalParameterWrite":
             case "ReplaceField": case "OperatorUpdate": break;

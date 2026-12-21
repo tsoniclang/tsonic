@@ -32,6 +32,12 @@ guarantee. Disjoint owners and ordinary legal field updates keep their
 normal rules. A field with its own cleanup is subject to the same restriction
 while *its* hook is active.
 
+This protection follows the view present when a helper receives it.
+Replacing an editor with one borrowing the active receiver brings that
+receiver under the check. Replacing it with an independent editor ends
+the old connection. A helper forwarding the editor by ownership preserves
+its writable field origins.
+
 Non-failure is not a proof of termination. Loops and recursive calls need
 the same effect and safety checks as other code, not a decreasing measure.
 If a hook diverges, execution does not reach the following cleanup. There

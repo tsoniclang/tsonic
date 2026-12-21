@@ -186,6 +186,14 @@ even inside a catch-all. A helper updating only `p.count` does not replace
 p. Nor is a disjoint owner of the same type the active receiver. A field
 hook starts its own protection. No runtime reentry flag is involved.
 
+Follow the reaching supports of a local or owned input at its use.
+Include the captured environment at formation and both live alternatives
+of a join. When a call forwards an owned view, project the result demand
+back through the signature's corresponding input fields. For a common
+bound follow all possible exclusive supports. Keep a demand on stored
+loans distinct from a replacement of the owner holding them. Reuse the
+ordinary grant journal for these facts and discard use records on retry.
+
 Class hooks use exact decorator bindings. A drop requires an exclusive
 receiver, no additional inputs and void result, cannot escape failure or
 suspend and cannot recursively replace the receiver. It precedes reverse

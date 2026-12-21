@@ -381,7 +381,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!releaseFailure(syntax, builder, locals, node, boundary, reports, failure)) return null;
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && headers.protectsReceivers() && !builder.replacements.observe(syntax, headers, owner, node, action, reports)) return null;
+                && headers.protectsReceivers() && !builder.replacements.observe(syntax, bindings, headers, owner, locals.writes, node, action, reports)) return null;
             if (!trial && (!visit.runtime || visit.blocked || visit.inactiveRoot !== null || !locals.writes.live())) {
                 builder.failures.exclude(syntax, node, action);
             }

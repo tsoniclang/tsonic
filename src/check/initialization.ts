@@ -305,14 +305,20 @@ export class Initialization {
         return slot === null || this.cells.at(slot).state === "Ready";
     }
 
-    writingCallback(syntax: Syntax, root: NodeId, site: Span, reports: mut<Reports>): boolean {
+    loanScope(root: NodeId, site: Span, reports: mut<Reports>): Initialization | null {
         // A nested literal sees the environments in force at formation.
         // Its own local replacements have a separate journal.
         for (let scope: Initialization | null = this; scope !== null; scope = scope.creator) {
-            if (!reports.admitWork("access", 1, site)) return false;
-            if (scope.loans?.carries(root)) return scope.loans.writing(syntax, scope, root, site, reports);
+            if (!reports.admitWork("access", 1, site)) return null;
+            if (scope.loans?.carries(root)) return scope;
+            if (!scope.captured(root)) break;
         }
-        return false;
+        return null;
+    }
+
+    writingCallback(syntax: Syntax, root: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const scope = this.loanScope(root, site, reports);
+        return scope !== null && scope.loans !== null && scope.loans.writing(syntax, scope, root, site, reports);
     }
 
     readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field) === "Ready"; }
