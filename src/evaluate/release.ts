@@ -10,7 +10,6 @@ import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../
 import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
 import { type Frame, frameBytes, type Temporary } from "./frame.js";
-import type { Functions } from "./functions.js";
 
 export type Step = Frame | Release;
 
@@ -27,24 +26,24 @@ export function liveDepth(frame: Step): uint32 {
     return frame.active + (frame.kind === "Release" ? 1 : 0) + call.depth();
 }
 
-export function leave(syntax: Syntax, functions: Functions | null, frame: mut<Step>,
+export function leave(syntax: Syntax, calls: Calls, frame: mut<Step>,
     reports: mut<Reports>): Release | null {
     if (frame.invocation === null || frame.invocation.release === null || frame.invocation.source === null) {
         throw new Error("Missing release");
     }
-    const child = release(syntax, functions, frame.invocation.release, frame.invocation.source, frame.site, liveDepth(frame), reports);
+    const child = release(syntax, calls, frame.invocation.release, frame.invocation.source, frame.site, liveDepth(frame), reports);
     frame.invocation.release = null;
     return child;
 }
 
-export function drain(syntax: Syntax, functions: Functions | null, rows: mut<List<Temporary> | null>, frame: Frame,
+export function drain(syntax: Syntax, calls: Calls, rows: mut<List<Temporary> | null>, frame: Frame,
     reports: mut<Reports>): Release | null {
     if (rows === null) return null;
     while (frame.hasTemporaries(rowCount(rows))) {
         if (!reports.admitOperation(frame.site)) return null;
         const item = popRow(rows);
         if (item.value === null) continue;
-        const child = release(syntax, functions, item.value, item.source, frame.site, frame.active, reports);
+        const child = release(syntax, calls, item.value, item.source, frame.site, frame.active, reports);
         if (reports.stopped() || child !== null) return child;
     }
     return null;
@@ -108,7 +107,7 @@ export class Release {
         return child;
     }
 
-    descend(this: mut<Release>, syntax: Syntax, functions: mut<Functions | null>,
+    descend(this: mut<Release>, syntax: Syntax, calls: mut<Calls>,
         reports: mut<Reports>): Release | null {
         if (this.owner === null || this.pendingHook !== null) throw new Error("Unfinished release hook");
         while (this.remaining > 0) {
@@ -116,20 +115,20 @@ export class Release {
             this.remaining -= 1;
             let value: RuntimeValue | null;
             if (this.owner.kind === "Callable") {
-                if (functions === null || functions.captures === null || this.owner.environment === null) {
+                if (calls.captures === null || this.owner.environment === null) {
                     throw new Error("Missing capture owner");
                 }
-                value = functions.captures.withdraw(this.owner.environment, this.remaining);
+                value = calls.captures.withdraw(this.owner.environment, this.remaining);
             } else value = this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
-            const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
+            const child = release(syntax, calls, value, this.node, this.site, this.active, reports);
             if (reports.stopped() || child !== null) return child;
         }
         return null;
     }
 }
 
-export function release(syntax: Syntax, functions: Functions | null, input: RuntimeValue, node: NodeId,
+export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node: NodeId,
     origin: EvaluationSite, active: uint32, reports: mut<Reports>): Release | null {
     const value = input !== true && input !== false && input !== "Absence" && input.kind === "Interface" ? input.payload : input;
     let owner: Aggregate | Callable;
@@ -142,8 +141,8 @@ export function release(syntax: Syntax, functions: Functions | null, input: Runt
     } else {
         if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
             || value.environment === null) return null;
-        if (functions === null || functions.captures === null) throw new Error("Missing capture owner");
-        remaining = functions.captures.count(value.environment);
+        if (calls.captures === null) throw new Error("Missing capture owner");
+        remaining = calls.captures.count(value.environment);
         owner = value;
     }
     const site = reports.induced(syntax.span(node), origin);

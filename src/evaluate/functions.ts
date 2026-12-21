@@ -11,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { aggregate, Callable, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
     storedLocation, takeStored } from "../types/value.js";
-import type { Calls, CallStorage } from "./slots.js";
+import type { CallId, Calls } from "./slots.js";
 import { decision, type Frame } from "./frame.js";
 
 class Creation {
@@ -34,11 +34,13 @@ class Cell {
     }
 }
 
-class CaptureStore implements SlotOwner {
+export class CaptureStore implements SlotOwner {
+    private path: NodeList | null;
     private creations: List<Creation>;
     private cells: List<Cell>;
 
     constructor() {
+        this.path = null;
         this.creations = createList<Creation>();
         this.cells = createList<Cell>();
     }
@@ -103,19 +105,8 @@ class CaptureStore implements SlotOwner {
         if (!cell.moving || retain || storedLocation(value) !== null) throw new Error("Invalid capture write");
         cell.value = value;
     }
-}
 
-export class Functions {
-    captures: CaptureStore | null;
-    private path: NodeList | null;
-
-    constructor() {
-        this.captures = null;
-        this.path = null;
-    }
-
-    private root(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: CallStorage,
-        site: EvaluationSite, reports: mut<Reports>): Location | null {
+    trace(this: mut<CaptureStore>, syntax: Syntax, capture: Capture, site: EvaluationSite, reports: mut<Reports>): NodeId | null {
         let node = capture.site;
         if (this.path !== null) this.path.truncate(0);
         for (let index: uint32 = 0; index < capture.depth; index += 1) {
@@ -124,77 +115,89 @@ export class Functions {
             this.path.append(node);
             node = syntax.ungroup(syntax.child(node, 0));
         }
-        const outer = owner.captures;
-        if (this.captures === null) throw new Error("Missing capture store");
-        const plan = outer === null ? null : this.captures.plan(builder, outer);
-        const inherited = plan === null ? null : plan.position(node);
-        const skip = inherited === null || plan === null ? 0 : plan.at(inherited).depth;
-        if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
-        let place = inherited === null || outer === null ? owner.address(decision(builder, node))
-            : this.captures.address(outer, inherited);
-        for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
-            if (!reports.admitOperation(site)) return null;
-            const value = aggregate(place.read());
-            if (this.path === null) throw new Error("Missing capture path");
-            const step = decision(builder, this.path.at(rest - 1));
-            if (value === null) throw new Error("Missing capture owner");
-            if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
-                if (value.fields === null) throw new Error("Missing captured field");
-                place = value.address(builder.bindings.fieldPosition(value.fields.declaration, step.field));
-            } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
-                && step.index !== null) {
-                if (step.index >= value.count) throw new Error("Unvalidated fixed index");
-                if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
-                place = value.address(step.index);
-            } else throw new Error("Missing retained projection");
-        }
-        return place;
+        return node;
     }
 
-    private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
-        calls: Calls, frame: Frame, reports: mut<Reports>): Callable | null {
-        const action = decision(builder, frame.node);
-        const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
-        if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
-        if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
-        if (action.kind !== "Closure") throw new Error("Missing closure");
-        const creator = frame.specialization;
-        if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
-        if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
-        if (this.captures === null) this.captures = new CaptureStore();
-        const key = this.captures.create(frame.node, action.captures.count());
-        const owner = frame.environment === null ? null : calls.at(frame.environment);
-        for (let slot: uint32 = 0; owner !== null && slot < action.captures.count(); slot += 1) {
-            if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return null;
-            const capture = action.captures.at(slot);
-            const place = this.root(syntax, builder, capture, owner, frame.site, reports);
-            if (place === null) return null;
-            this.captures.acquire(key, action.moving, capture.writes, place);
-        }
-        return new Callable(type, frame.node, creator, key);
+    projection(position: uint32): NodeId {
+        if (this.path === null) throw new Error("Missing capture path");
+        return this.path.at(position);
     }
+}
 
-    prepare(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
-        calls: Calls, frame: mut<Frame>, reports: mut<Reports>): boolean {
-        if (frame.callable === null) {
-            frame.callable = this.create(syntax, builder, types, calls, frame, reports);
-            if (frame.callable === null) return false;
-        }
-        const key = frame.callable.environment;
-        if (frame.environment !== null || key === null) return true;
-        if (this.captures === null) throw new Error("Missing capture storage");
-        const action = decision(builder, frame.node);
-        if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
-        const plan = action.captures;
-        if (frame.next !== 0) {
-            const writes = plan.at(frame.next - 1).writes;
-            this.captures.acquire(key, action.moving, writes, frame.takeCapture());
-        }
-        if (frame.next === plan.count()) return true;
-        if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
-        const capture = plan.at(frame.next);
-        if (action.moving || capture.writes || capture.depth !== 0) return false;
-        const use = decision(builder, capture.site);
-        return use.kind === "LocalRead" || use.kind === "LocalCopy";
+function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture, enclosing: CallId,
+    site: EvaluationSite, reports: mut<Reports>): Location | null {
+    const owner = calls.at(enclosing);
+    const outer = owner.captures;
+    if (calls.captures === null) throw new Error("Missing capture store");
+    const plan = outer === null ? null : calls.captures.plan(builder, outer);
+    const inherited = plan === null ? null : plan.position(node);
+    const skip = inherited === null || plan === null ? 0 : plan.at(inherited).depth;
+    if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
+    let place = inherited === null || outer === null ? owner.address(decision(builder, node))
+        : calls.captures.address(outer, inherited);
+    for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
+        if (!reports.admitOperation(site)) return null;
+        const value = aggregate(place.read());
+        const step = decision(builder, calls.captures.projection(rest - 1));
+        if (value === null) throw new Error("Missing capture owner");
+        if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
+            if (value.fields === null) throw new Error("Missing captured field");
+            place = value.address(builder.bindings.fieldPosition(value.fields.declaration, step.field));
+        } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
+            && step.index !== null) {
+            if (step.index >= value.count) throw new Error("Unvalidated fixed index");
+            if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
+            place = value.address(step.index);
+        } else throw new Error("Missing retained projection");
     }
+    return place;
+}
+
+function create(syntax: Syntax, builder: BodyBuilder, types: Types,
+    calls: mut<Calls>, frame: Frame, reports: mut<Reports>): Callable | null {
+    const action = decision(builder, frame.node);
+    const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
+    if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
+    if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
+    if (action.kind !== "Closure") throw new Error("Missing closure");
+    const creator = frame.specialization;
+    if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
+    if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
+    if (calls.captures === null) calls.captures = new CaptureStore();
+    const key = calls.captures.create(frame.node, action.captures.count());
+    const owner = frame.environment;
+    for (let slot: uint32 = 0; owner !== null && slot < action.captures.count(); slot += 1) {
+        if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return null;
+        const capture = action.captures.at(slot);
+        const node = calls.captures.trace(syntax, capture, frame.site, reports);
+        if (node === null) return null;
+        const place = root(calls, builder, node, capture, owner, frame.site, reports);
+        if (place === null) return null;
+        calls.captures.acquire(key, action.moving, capture.writes, place);
+    }
+    return new Callable(type, frame.node, creator, key);
+}
+
+export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Types,
+    calls: mut<Calls>, frame: mut<Frame>, reports: mut<Reports>): boolean {
+    if (frame.callable === null) {
+        frame.callable = create(syntax, builder, types, calls, frame, reports);
+        if (frame.callable === null) return false;
+    }
+    const key = frame.callable.environment;
+    if (frame.environment !== null || key === null) return true;
+    if (calls.captures === null) throw new Error("Missing capture storage");
+    const action = decision(builder, frame.node);
+    if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
+    const plan = action.captures;
+    if (frame.next !== 0) {
+        const writes = plan.at(frame.next - 1).writes;
+        calls.captures.acquire(key, action.moving, writes, frame.takeCapture());
+    }
+    if (frame.next === plan.count()) return true;
+    if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
+    const capture = plan.at(frame.next);
+    if (action.moving || capture.writes || capture.depth !== 0) return false;
+    const use = decision(builder, capture.site);
+    return use.kind === "LocalRead" || use.kind === "LocalCopy";
 }

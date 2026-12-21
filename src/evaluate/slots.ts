@@ -1,3 +1,4 @@
+import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
@@ -20,7 +21,12 @@ export class CallId implements ImplicitlyCopyable {
 export class Calls {
     private rows: List<CallStorage> | null;
 
-    constructor() { this.rows = null; }
+    captures: CaptureStore | null;
+
+    constructor() {
+        this.rows = null;
+        this.captures = null;
+    }
 
     enter(this: mut<Calls>): CallId {
         if (this.rows === null) this.rows = createList<CallStorage>();

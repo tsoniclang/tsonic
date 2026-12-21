@@ -294,6 +294,9 @@ Keep the same creation key through calls, nested captures and release.
 Scope creation keys, captured cells and capture traversal storage to one
 evaluation. Suspend this storage with its calls. A separate demand has
 its own creations, and a completed query retains no capture storage.
+Use the active call store to resolve both activation and capture keys.
+Acquire the source from the enclosing call before adding a captured cell.
+Invocation and cleanup resolve that same creation through the call store.
 An active invocation cannot retain a row in the collection of creations.
 Resolve the plan at its checked creation site and each acquired cell
 by position. A suspended static capture may be separated from the next

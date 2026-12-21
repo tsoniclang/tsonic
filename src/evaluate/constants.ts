@@ -16,7 +16,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
-import { Functions } from "./functions.js";
+import { prepareCallable } from "./functions.js";
 import {
     bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
@@ -57,14 +57,12 @@ function operandOf(fact: Fact): Operand {
 }
 
 class Evaluation {
-    functions: Functions | null;
     stack: List<Step>;
     calls: Calls;
     temporaries: List<Temporary> | null;
     result: Fact | null;
 
     constructor() {
-        this.functions = null;
         this.stack = createList<Step>();
         this.calls = new Calls();
         this.temporaries = null;
@@ -215,7 +213,7 @@ export class ScalarFacts {
                 if (builder.preparation.pending()) return this.suspend(builder, run, reports);
                 const call = frame.invocation;
                 if (call !== null && call.release !== null) {
-                    const task = leave(syntax, run.functions, frame, reports);
+                    const task = leave(syntax, run.calls, frame, reports);
                     if (reports.stopped()) return null;
                     if (task !== null) appendRow<Step>(run.stack, task);
                 } else if (child !== null) {
@@ -238,7 +236,7 @@ export class ScalarFacts {
                         if (!propagate(syntax, headers.editTypes(), request, frame.node, run.stack, run.calls,
                             temporaryCount(run.temporaries), error, reports)) return null;
                     } else {
-                        const task = frame.descend(syntax, run.functions, reports);
+                        const task = frame.descend(syntax, run.calls, reports);
                         if (reports.stopped()) return null;
                         if (task === null) popStep(run.stack, run.calls);
                         else appendRow<Step>(run.stack, task);
@@ -253,14 +251,14 @@ export class ScalarFacts {
                     if (frame.pendingConstruction(run.calls)) {
                         if (frame.invocation === null) throw new Error("Missing construction storage");
                         const receiver = run.calls.edit(frame.invocation.id).takeReceiver();
-                        const child = release(syntax, run.functions, receiver, frame.node, frame.site, frame.active, reports);
+                        const child = release(syntax, run.calls, receiver, frame.node, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
                             appendRow<Step>(run.stack, child);
                             continue;
                         }
                     }
-                    const task = drain(syntax, run.functions, run.temporaries, frame, reports);
+                    const task = drain(syntax, run.calls, run.temporaries, frame, reports);
                     if (reports.stopped()) return null;
                     if (task !== null) {
                         appendRow<Step>(run.stack, task);
@@ -307,8 +305,7 @@ export class ScalarFacts {
             }
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
-                if (run.functions === null) run.functions = new Functions();
-                if (!run.functions.prepare(syntax, builder, headers.types(), run.calls, frame, reports)) {
+                if (!prepareCallable(syntax, builder, headers.types(), run.calls, frame, reports)) {
                     if (reports.stopped()) return null;
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 }
@@ -355,7 +352,6 @@ export class ScalarFacts {
                 } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
-                        if (run.functions === null) throw new Error("Missing arrow environment");
                         run.calls.edit(frame.invocation.id).specialization = frame.callable.creator;
                         if (!frame.invocation.enterArrow(run.calls, syntax, arrow, frame.callable.environment, frame.site, reports)) return null;
                         if (!frame.commit(run.temporaries, reports)) return null;
@@ -407,7 +403,7 @@ export class ScalarFacts {
                 }
                 if (child === null) {
                     if (frame.invocation.release !== null) {
-                        const task = leave(syntax, run.functions, frame, reports);
+                        const task = leave(syntax, run.calls, frame, reports);
                         if (reports.stopped()) return null;
                         if (task !== null) appendRow<Step>(run.stack, task);
                         continue;
@@ -478,7 +474,7 @@ export class ScalarFacts {
                     specialization, mode, start);
                 appendRow<Step>(run.stack, next);
                 if (environment !== null && run.calls.at(environment).captures !== null
-                    && !captured(syntax, builder, run.functions, run.stack, run.calls, reports)) return null;
+                    && !captured(syntax, builder, run.stack, run.calls, reports)) return null;
                 continue;
             }
             if (frame.enabled && action.kind === "ConstantRead" && !this.initializers
@@ -555,7 +551,7 @@ export class ScalarFacts {
                     if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
                     const old = frame.prior(run.calls, syntax, builder);
                     if (old !== null) {
-                        const child = release(syntax, run.functions, old, slot.source, frame.site, frame.active, reports);
+                        const child = release(syntax, run.calls, old, slot.source, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
                             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
@@ -586,7 +582,7 @@ export class ScalarFacts {
         const readsConstant = previous !== null && previous.kind === "Expression" && previous.role === "ConstantRead";
         let frame = editLast(run.stack);
         if (frame.kind !== "Expression") throw new Error("Missing expression result");
-        const task = drain(syntax, run.functions, run.temporaries, frame, reports);
+        const task = drain(syntax, run.calls, run.temporaries, frame, reports);
         if (reports.stopped()) return false;
         if (task !== null) {
             if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
