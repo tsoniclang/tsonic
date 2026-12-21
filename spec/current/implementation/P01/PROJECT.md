@@ -13,7 +13,7 @@ the Node client, not the portable implementation language.
 | Constructor | Arguments | Meaning |
 | --- | --- | --- |
 | `ModuleKey` | `packageInstance: string, module: string` | Logical identity, not physical filename |
-| `SourceInput` | `key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: Uint8Array` | Supplied text encoded as bytes; exact view, not its entire backing buffer |
+| `SourceInput` | `key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: Uint8Array, external: ExternalModule \| null = null` | Supplied text encoded as bytes; exact view, not its entire backing buffer |
 | `EvaluationLimits` | `steps: uint32, frames: uint32, bytes: uint32` | Executed operations, active evaluator depth and cumulative logical storage |
 | `ProjectLimits` | `modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32, instances: uint32, evaluation: EvaluationLimits` | Explicit independent ceilings, zero is meaningful. [Active nesting](../P02/TREE.md) is a separate dimension |
 | `ProjectRoot.application(key)` | `key: ModuleKey` | Select the module with the entry |
@@ -128,8 +128,11 @@ corresponding recorded cause. The scanner never sees a malformed envelope.
 
 ## File client
 
-`FileInput` carries the same three metadata fields as `SourceInput` and a
-separate physical path in place of bytes. The Node adapter reads those
+`FileInput(key, logicalPath, diagnosticPath, physicalPath, external)`
+carries the same module key, source paths and optional external contract
+as `SourceInput`, with a physical path in place of bytes. Omission of
+the contract means null. Forward it unchanged to project admission,
+which owns identity and revision checks. The Node adapter reads those
 paths synchronously, once, in caller order; it never guesses that a module
 exists because a file has a matching name. No glob, tsconfig, environment
 discovery, module loader or per-import filesystem consultation. Return a

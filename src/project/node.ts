@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { ExternalModule } from "./contracts.js";
 import type { uint32 } from "../platform/core.js";
 import { Choice } from "../platform/choice.js";
 import type { ModuleKey, ProjectLimits } from "../model/project.js";
@@ -9,8 +10,11 @@ export class FileInput {
     readonly #logicalPath: string;
     readonly #diagnosticPath: string;
     readonly #physicalPath: string;
+    readonly #external: ExternalModule | null;
 
-    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, physicalPath: string) {
+    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, physicalPath: string,
+        external: ExternalModule | null = null) {
+        this.#external = external;
         this.#key = key;
         this.#logicalPath = logicalPath;
         this.#diagnosticPath = diagnosticPath;
@@ -28,6 +32,8 @@ export class FileInput {
     diagnosticPath(): string {
         return this.#diagnosticPath;
     }
+
+    external(): ExternalModule | null { return this.#external; }
 
     physicalPath(): string {
         return this.#physicalPath;
@@ -79,7 +85,7 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
             }
             throw error;
         }
-        inputs.push(new SourceInput(file.key(), file.logicalPath(), file.diagnosticPath(), bytes));
+        inputs.push(new SourceInput(file.key(), file.logicalPath(), file.diagnosticPath(), bytes, file.external()));
         index += 1;
     }
     return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
