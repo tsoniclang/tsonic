@@ -548,13 +548,16 @@ export class Resources {
     }
 
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-        writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
+        writes: mut<Initialization>, definition: NodeId, node: NodeId, region: NodeId, reports: mut<Reports>): boolean {
+        const action = builder.decision(node);
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (!action.access.value()) return true;
-            if (!this.register(syntax, bindings, headers, builder, node, action.storage, bindingRelease, region, reports)) return false;
-            if (headers.types().kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
-            const actual = action.kind === "DeclareLocal" ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
-            const place = writes.places().root(node, action.storage);
+            const storage = action.storage;
+            const uninitialized = action.kind === "DeclareLocal";
+            if (!this.register(syntax, bindings, headers, builder, node, storage, bindingRelease, region, reports)) return false;
+            if (headers.types().kind(storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
+            const actual = uninitialized ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
+            const place = writes.places().root(node, storage);
             return this.track(syntax, headers, builder, writes, place, actual, reports);
         }
         if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"
@@ -600,9 +603,10 @@ export class Resources {
             } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
             return true;
         }
+        const result = action.type;
         if (action.kind === "ResourceBuild" || action.kind === "Construct" || action.kind === "FixedArrayElements"
             || action.kind === "FixedArrayZero") {
-            if (!checkConstruction(syntax, bindings, headers, builder, action.type, node, reports)) return false;
+            if (!checkConstruction(syntax, bindings, headers, builder, result, node, reports)) return false;
         } else if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "ExternalCall"
             || action.kind === "ValueCall" || action.kind === "OperatorCall") {
             const signature = selectedSignature(action);
@@ -611,7 +615,7 @@ export class Resources {
             if (action.moving || action.captures === null) return true;
         } else if (action.kind !== "ExplicitMove" && action.kind !== "MoveClosure" && action.kind !== "ExplicitCopy"
             && action.kind !== "ResourceCall" && action.kind !== "Await") return true;
-        return this.register(syntax, bindings, headers, builder, node, action.type, temporaryRelease, region, reports);
+        return this.register(syntax, bindings, headers, builder, node, result, temporaryRelease, region, reports);
     }
 
     leave(this: mut<Resources>, boundary: NodeId): NodeList | null {

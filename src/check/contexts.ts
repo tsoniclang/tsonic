@@ -9,6 +9,7 @@ import { Releases, type ReleaseSlot } from "./release.js";
 import type { Capture, CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
+import type { Initialization } from "./initialization.js";
 import { Replacements } from "./receiver.js";
 import { AggregateTable, type ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
@@ -942,6 +943,16 @@ export class BodyBuilder {
     action(node: owned<NodeId>): borrow<Action | null> { return this.sites.action(node); }
     decision(node: owned<NodeId>): borrow<Action> { return this.sites.decision(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
+
+    recordExecution(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, owner: DeclarationId,
+        writes: Initialization, node: NodeId, active: boolean, reports: mut<Reports>): boolean {
+        if (!active) {
+            this.failures.exclude(syntax, headers, node, this.sites.decision(node));
+            return true;
+        }
+        return !headers.protectsReceivers()
+            || this.replacements.observe(syntax, this.bindings, headers, owner, writes, node, this.sites.decision(node), reports);
+    }
 
     resolveComptime(this: mut<BodyBuilder>, node: NodeId, instance: InstanceId | null, value: ConstantValue): void {
         if (this.definitions === null) throw new Error("Closed bodies");
