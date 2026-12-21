@@ -197,6 +197,14 @@ state when no site is new: a loop revisiting one await cannot create an
 unbounded sequence of distinct states. A fresh installation clears that
 binding's crossings, not another binding's or a prepared operand's.
 
+Inside a suspending finally, use the actual incoming transfers of each
+active finalizer. Check and retain each pending nonvoid return expression
+and explicit throw operand as a prepared holding. These values have
+already been computed, even when their former owner has moved. An
+implicit fault belongs to the pending failure continuation and supplies
+no source operand. A nested catch does not end the enclosing finalizer's
+pending obligations. A finalizer entered by terminal close cannot suspend.
+
 At a later reached use, retain the declaration for each cut it crossed.
 Cleanup can demand the same declaration independently of a later read.
 At operand preparation, retain the *expression* delivering an earlier

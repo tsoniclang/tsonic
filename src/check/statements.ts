@@ -1,7 +1,7 @@
 import { OperandExits, type OperandExit } from "./operand-exits.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, releaseFailure } from "./release.js";
-import { continuation } from "./transport.js";
+import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
 import { bindLoan, checkResultUse } from "./loans.js";
@@ -341,17 +341,12 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && (action.kind === "Yield" || action.kind === "Await") && locals.resources !== null) {
-                const held = cursor.prepared?.first() ?? abandoned(locals.handler, null);
+                const held = cursor.prepared?.first() ?? null;
                 if (held !== null) {
                     reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(held)));
                     return null;
                 }
-                for (let current = locals.handler; current !== null; current = current.parent) {
-                    if (current.onClose()) {
-                        reports.report(Finding.release("CLOSE01", syntax.span(node), syntax.span(current.site)));
-                        return null;
-                    }
-                }
+                if (!suspendFinalizers(syntax, bindings, headers, builder, owner, locals.writes, node, locals.handler, reports)) return null;
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = intercept(locals.handler, null);
                 const boundary = target?.site ?? definition;

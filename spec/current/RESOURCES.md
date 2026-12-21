@@ -338,6 +338,8 @@ At every possible suspension, including an await that may complete immediately:
    A completed left operand can still be needed by a binary operation
    whose right operand suspends. A scalar observation is a value. An
    identity comparison needs the observed object to remain live.
+   A return value or error pending through a suspending finally must
+   also survive the suspension, even after its original owner moved.
 2. Owned state crossing a possible thread transfer must be transferable.
    Completion and cancellation may also run on that thread. Never silently
    copy a borrowed input to save it in a frame.

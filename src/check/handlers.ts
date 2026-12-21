@@ -80,6 +80,8 @@ export class Handler {
 
     protectedOwner(): NodeId | null { return this.phase === "Finally" ? this.pendingOwner : null; }
 
+    finalizing(): boolean { return this.phase === "Finally"; }
+
     onClose(): boolean { return this.closing && this.phase === "Finally"; }
 
     beginSection(this: mut<Handler>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,

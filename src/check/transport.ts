@@ -8,6 +8,7 @@ import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Capture } from "./environment.js";
 import { callableSource, invokedDefinition } from "./failures.js";
+import type { Handler } from "./handlers.js";
 import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -83,6 +84,43 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
         : headers.permitsThread(storage, "Sendable", reports, at)) return true;
     if (!reports.stopped()) reports.report(Finding.suspension("SEND01", at, origin));
     return false;
+}
+
+export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    owner: DeclarationId, writes: Initialization, cut: NodeId, source: NodeId, reports: mut<Reports>): boolean {
+    const actual = builder.action(builder.delivered(syntax, source));
+    if (actual === null) throw new Error("Missing prepared operand");
+    if (headers.types().kind(actual.type) === "Void") return true;
+    if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, cut, source, actual.type, reports)) return false;
+    builder.continuations.retain(cut, source, "Prepared");
+    return true;
+}
+
+export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    owner: DeclarationId, writes: Initialization, cut: NodeId, handler: Handler | null, reports: mut<Reports>): boolean {
+    const site = syntax.span(cut);
+    for (let current = handler; current !== null; current = current.parent) {
+        if (!reports.admitWork("flow", 1, site)) return false;
+        if (!current.finalizing()) continue;
+        if (current.onClose()) {
+            reports.report(Finding.release("CLOSE01", site, syntax.span(current.site)));
+            return false;
+        }
+        const held = current.protectedOwner();
+        if (held !== null) {
+            reports.report(Finding.release("FINISH02", site, syntax.span(held)));
+            return false;
+        }
+        const count = current.transfers.count();
+        if (!reports.admitWork("flow", count, site)) return false;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const exit = current.transfers.at(index).exit;
+            if (exit.kind !== "Return" && (exit.kind !== "Throw" || syntax.kind(exit.source) !== "Throw")) continue;
+            if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
+                writes, cut, syntax.child(exit.source, 0), reports)) return false;
+        }
+    }
+    return true;
 }
 
 function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,

@@ -1,4 +1,4 @@
-import { checkTransfer } from "./transport.js";
+import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
 import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Loans, Support } from "./loans.js";
@@ -134,11 +134,7 @@ class Grants {
         if (this.prepared === null) return true;
         if (!reports.admitWork("access", this.prepared.count(), syntax.span(node))) return false;
         for (let index: uint32 = 0; index < this.prepared.count(); index += 1) {
-            const source = this.prepared.at(index);
-            const actual = builder.action(builder.delivered(syntax, source));
-            if (actual === null || !checkTransfer(syntax, bindings, headers, builder, owner, this.writes, node, source,
-                actual.type, reports)) return false;
-            builder.continuations.retain(node, source, "Prepared");
+            if (!retainPrepared(syntax, bindings, headers, builder, owner, this.writes, node, this.prepared.at(index), reports)) return false;
         }
         return true;
     }
