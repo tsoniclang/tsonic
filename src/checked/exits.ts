@@ -1,11 +1,11 @@
-import { type InstanceId, type NodeId, sameDeclarationId, type ScopeId } from "../model/ids.js";
+import { type ContextId, type InstanceId, type NodeId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedScopes, Completion, ScopeExits, ScopeTableId } from "../check/contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
-import { Error, invalidRange, type borrow, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -254,14 +254,15 @@ export class CheckedExit {
 }
 
 export class ExitRange {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #inventory: ScopeTableId;
     readonly #slot: uint32;
     readonly #specialization: InstanceId | null;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
+    readonly #scope: ScopeId;
+    readonly #context: ContextId;
 
-    constructor(data: ProgramData, inventory: ScopeTableId, slot: uint32, scope: ScopeRef, context: ContextRef, specialization: InstanceId | null) {
+    constructor(data: ProgramData, inventory: owned<ScopeTableId>, slot: owned<uint32>, scope: owned<ScopeId>,
+        context: owned<ContextId>, specialization: owned<InstanceId | null>) {
         this.#data = data;
         this.#inventory = inventory;
         this.#slot = slot;
@@ -303,6 +304,8 @@ export class ExitRange {
         const exit = scopes.exit(body, position);
         const source = issueCredential(this.#data.refs.node, exit.source.index());
         const block = issueCredential(this.#data.refs.node, body.block.index());
-        return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
+        const scope = issueCredential(this.#data.refs.scope, this.#scope.index());
+        const context = issueCredential(this.#data.refs.context, this.#context.index());
+        return new CheckedExit(exit.kind, source, block, scope, context);
     }
 }

@@ -185,7 +185,11 @@ brand, including that of the reference itself. Do not forward an
 authority, token or raw ordinal through any public accessor.
 
 `Read<T>` has `ok()` and branch-specific `value()` or `issue()`. Returned
-views are read-only and backed by that program. Indexed range operations
+views borrow the completed program. Source views select their file from
+its bindings. After validation, keep the appropriate typed positions for
+uses and exits. Issue the requested references from that same program
+when the client reads them. No caller-supplied wrapper needs to survive
+the lookup. Indexed range operations
 use `count()` and `at(position)` with a checked position in `[0,count)`.
 Invalid indices cannot access backing storage; they violate the index
 precondition. Reference-taking operations instead report ordinary

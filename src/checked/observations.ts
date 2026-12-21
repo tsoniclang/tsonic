@@ -7,13 +7,13 @@ import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody } from "../check/contexts.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
-import { Error, invalidRange, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
 export class CheckedRoot {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
 
     constructor(data: ProgramData) {
         this.#data = data;
@@ -48,10 +48,10 @@ export class CheckedCore {
 }
 
 export class CheckedLink {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #binding: NamedLink;
 
-    constructor(data: ProgramData, binding: NamedLink) {
+    constructor(data: ProgramData, binding: owned<NamedLink>) {
         this.#data = data;
         this.#binding = binding;
     }
@@ -99,10 +99,10 @@ export class CheckedLink {
 }
 
 export class CheckedDeclaration {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #id: DeclarationId;
 
-    constructor(data: ProgramData, id: DeclarationId) {
+    constructor(data: ProgramData, id: owned<DeclarationId>) {
         this.#data = data;
         this.#id = id;
     }
@@ -153,10 +153,10 @@ export class CheckedDeclaration {
 }
 
 export class CheckedType {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #id: TypeId;
 
-    constructor(data: ProgramData, id: TypeId) {
+    constructor(data: ProgramData, id: owned<TypeId>) {
         this.#data = data;
         this.#id = id;
     }
@@ -319,11 +319,11 @@ export class CheckedType {
 }
 
 export class CheckedEntry {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #id: EntryId;
     readonly #record: CheckedBody;
 
-    constructor(data: ProgramData, id: EntryId) {
+    constructor(data: ProgramData, id: owned<EntryId>) {
         this.#data = data;
         this.#id = id;
         this.#record = data.bodies.entry(id);

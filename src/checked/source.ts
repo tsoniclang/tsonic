@@ -2,7 +2,7 @@ import { issueCredential } from "../platform/identity.js";
 import { NodeId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
 import type { Span } from "../model/span.js";
-import type { uint32 } from "../platform/core.js";
+import type { borrow, owned, uint32 } from "../platform/core.js";
 import type { NodeKind, SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange, validate } from "./references.js";
@@ -10,10 +10,10 @@ import { type NodeRef, Read, ReferenceRange, validate } from "./references.js";
 export type NodeRange = ReferenceRange<NodeId>;
 
 export class ChildRange {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #node: NodeId;
 
-    constructor(data: ProgramData, node: NodeId) {
+    constructor(data: ProgramData, node: owned<NodeId>) {
         this.#data = data;
         this.#node = node;
     }
@@ -27,10 +27,10 @@ export class ChildRange {
 }
 
 export class CheckedNode {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #node: NodeId;
 
-    constructor(data: ProgramData, node: NodeId) {
+    constructor(data: ProgramData, node: owned<NodeId>) {
         this.#data = data;
         this.#node = node;
     }
@@ -48,12 +48,12 @@ export class CheckedNode {
 }
 
 export class SourceUnit {
-    readonly #data: ProgramData;
-    readonly #file: SyntaxFile;
+    readonly #data: borrow<ProgramData>;
+    readonly #file: borrow<SyntaxFile>;
 
-    constructor(data: ProgramData, file: SyntaxFile) {
+    constructor(data: ProgramData, position: owned<uint32>) {
         this.#data = data;
-        this.#file = file;
+        this.#file = data.bindings.syntax().file(position);
     }
 
     key(): ModuleKey { return this.#file.parsed.unit().key(); }

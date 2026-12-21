@@ -7,7 +7,7 @@ import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
 export class CheckedConstant {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #value: ConstantValue;
 
     constructor(data: ProgramData, value: ConstantValue) {

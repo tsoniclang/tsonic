@@ -22,7 +22,7 @@ export class CheckedProgram {
     source(module: ModuleRef): Read<SourceUnit> {
         const result = validate(this.#data.refs.module, module, this.#data.bindings.syntax().fileCount());
         if (!result.ok()) return Read.failure<SourceUnit>(result.issue());
-        return Read.success(new SourceUnit(this.#data, this.#data.bindings.syntax().file(result.value())));
+        return Read.success(new SourceUnit(this.#data, result.value()));
     }
 
     link(reference: NodeRef): Read<CheckedLink> {
@@ -92,7 +92,7 @@ export class CheckedProgram {
         const key = new ContextId(owner.value());
         const role = this.#data.bodies.useAt(site, key);
         if (role === null) return Read.crossed<CheckedUse>();
-        return Read.success(new CheckedUse(this.#data, this.#data.bodies.context(key), role, site, context));
+        return Read.success(new CheckedUse(this.#data, role, site, key));
     }
 
     exits(scope: ScopeRef, context: ContextRef): Read<ExitRange> {
@@ -103,8 +103,9 @@ export class CheckedProgram {
         const key = new ContextId(owner.value());
         const selected = this.#data.bodies.context(key);
         if (selected.inventory === null) return Read.crossed<ExitRange>();
-        const slot = this.#data.bodies.scopes(selected.inventory).exitPosition(new ScopeId(position.value()));
+        const scopeId = new ScopeId(position.value());
+        const slot = this.#data.bodies.scopes(selected.inventory).exitPosition(scopeId);
         if (slot === null) return Read.crossed<ExitRange>();
-        return Read.success(new ExitRange(this.#data, selected.inventory, slot, scope, context, selected.specialization));
+        return Read.success(new ExitRange(this.#data, selected.inventory, slot, scopeId, key, selected.specialization));
     }
 }

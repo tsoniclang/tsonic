@@ -9,7 +9,7 @@ import type { Capture } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type Closure, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
+import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, ReceiverAccess, Environment } from "../types/formation.js";
@@ -20,11 +20,11 @@ export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "Requir
     | "ExternalEndpoint" | "CallableValueEndpoint";
 
 export class CheckedInterfaceDelivery {
-    readonly #data: ProgramData;
+    readonly #data: borrow<ProgramData>;
     readonly #supply: InterfaceSupply;
     readonly #witness: WitnessId | null;
 
-    constructor(data: ProgramData, supply: InterfaceSupply, witness: WitnessId | null) {
+    constructor(data: ProgramData, supply: owned<InterfaceSupply>, witness: owned<WitnessId | null>) {
         this.#data = data;
         if (witness === null) {
             this.#supply = supply;
@@ -61,13 +61,13 @@ export class CheckedInterfaceDelivery {
 export class CheckedUse {
     readonly #role: UseKind;
     readonly #node: NodeId;
-    readonly #context: ContextRef;
-    readonly #data: ProgramData;
+    readonly #context: ContextId;
+    readonly #data: borrow<ProgramData>;
     readonly #owner: CheckedContext;
 
-    constructor(data: ProgramData, owner: CheckedContext, role: UseKind, node: NodeId, context: ContextRef) {
+    constructor(data: ProgramData, role: owned<UseKind>, node: owned<NodeId>, context: owned<ContextId>) {
         this.#data = data;
-        this.#owner = owner;
+        this.#owner = data.bodies.context(context);
         this.#role = role;
         this.#node = node;
         this.#context = context;
@@ -81,7 +81,7 @@ export class CheckedUse {
 
     kind(): UseKind { return this.#role; }
     node(): NodeRef { return issueCredential(this.#data.refs.node, this.#node.index()); }
-    context(): ContextRef { return this.#context; }
+    context(): ContextRef { return issueCredential(this.#data.refs.context, this.#context.index()); }
 
     core(): CoreRef | null {
         if (this.#role === "OperatorKey" || this.#role === "OperatorBase") {
