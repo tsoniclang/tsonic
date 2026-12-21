@@ -50,7 +50,7 @@ interpreted as compiler decisions. Do not expose a second string entry.
 | `model/project` | `ModuleKey` equality and stable ordering, `ProjectLimits` domains and `UnitSource` | Portable data only; define each shared type once, re-export it rather than making a Node twin |
 | `project/input` | `admit(project: SourceProject, issues: mut<Problems>): AdmittedProject \| null` | Entire inventory validated, immutable text, no borrowed caller data in the result |
 | `binding/modules` | `selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector \| null` | Inventory positions to requested root ordinals plus one; zero for non-roots |
-| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits, prelude: boolean = true): FileRead` | Explicit file list converted to the public input or a separate IO error |
+| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits, prelude: boolean = true, libraries: readonly SourceInput[] = []): FileRead` | Explicit files followed by supplied library inputs, or a separate IO error |
 
 Dependency direction: `project/input-data` reads model and platform
 contracts, never the reverse. In the seed declarations `InputList<T>`
@@ -151,6 +151,11 @@ The file adapter constructs the exact public inputs and its client calls
 file IO are not silently billed as semantic work. Do not export the adapter
 from the pure root. Exercise it directly from its own integration test,
 and test the package boundary in a separate root-only consumer.
+
+The [portable frontend inventory](../../SELF-HOSTING.md#p00-source-inventory)
+is one client of this file operation. Its explicit source list and pinned
+library declarations supply the ordered root keys. Adding input libraries
+never changes the indices used for physical read failures.
 
 ## Handback
 

@@ -216,8 +216,24 @@ not implicitly copied. The host-specific byte decoder is outside the portable
 closure. Check the supplied byte budget before decoding; malformed UTF-8 is
 distinct from capacity refusal. Preserve even an initial U+FEFF in the text.
 
-The input root for the portable modules is `src/`. For
-`platform/core.ts`, pass `coreBinding(packageInstance)` as a library input
+The input root for the portable modules is `src/`. The Node acquisition
+operation `readFrontend(packageInstance, sourceDirectory, limits)` takes
+this directory explicitly. Maintain the portable file list alongside the
+binding providers in `project/node.ts`. Every production module belongs
+to exactly one of the portable list, the host declaration providers or
+the Node driver itself. Reconcile these sets against the strict build
+inventory whenever the source tree changes.
+
+Select the portable files in listed order followed by the supplied host
+declarations as ordinary library roots. This keeps every implementation
+in the self-check even if a source edge disappears. Use one caller-supplied
+package instance, source-relative logical and diagnostic paths, no
+mappings and no prelude. Keep the Node driver out of the input. The only
+public package entry remains `index.ts`. The file client returns the
+project or an IO failure. The checker receives the same public project
+type as for any other library.
+
+For `platform/core.ts`, pass `coreBinding(packageInstance)` as a library input
 to `readProject` alongside ordinary file inputs from that same instance such as
 `model/range.ts` and `model/ids.ts`. Its type exports forward the selected
 `tsonic/core` declarations and its Error constructor comes from

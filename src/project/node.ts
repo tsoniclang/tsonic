@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ExternalParameter } from "../model/external.js";
 import { ExternalModule, ExternalOperation } from "./contracts.js";
 import type { uint32 } from "../platform/core.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { ModuleKey, type ProjectLimits } from "../model/project.js";
-import { type ModuleMapping, type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
+import { type ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 // A contract pins the exact UTF-16 source, including the export keyword.
 class Library {
@@ -328,4 +329,59 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
     }
     for (const library of libraries) inputs.push(library);
     return chooseLeft<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
+}
+
+// Paths are relative to the supplied src directory. Every body is a library root.
+const frontendSources: readonly string[] = [
+    "index.ts",
+    "binding/closure.ts", "binding/components.ts", "binding/links.ts", "binding/locals.ts",
+    "binding/modules.ts", "binding/paths.ts", "binding/relative.ts", "binding/scopes.ts", "binding/type-order.ts",
+    "check/access.ts", "check/application.ts", "check/arithmetic.ts", "check/bodies.ts", "check/calls.ts",
+    "check/captures.ts", "check/closures.ts", "check/collections.ts", "check/contexts.ts", "check/continuations.ts",
+    "check/control.ts", "check/dependencies.ts", "check/effects.ts", "check/environment.ts", "check/expressions.ts",
+    "check/external.ts", "check/failures.ts", "check/fragments.ts", "check/guards.ts", "check/handlers.ts",
+    "check/indexing.ts", "check/inference.ts", "check/initialization.ts", "check/inputs.ts", "check/instances.ts",
+    "check/interfaces.ts", "check/invocation.ts", "check/literals.ts", "check/loans.ts", "check/locals.ts",
+    "check/loops.ts", "check/members.ts", "check/module-constants.ts", "check/operand-exits.ts", "check/operands.ts",
+    "check/operations.ts", "check/places.ts", "check/position.ts", "check/preparation.ts", "check/receiver.ts",
+    "check/refinement.ts", "check/release.ts", "check/resources.ts", "check/retention.ts", "check/selection.ts",
+    "check/session.ts", "check/specialize.ts", "check/statements.ts", "check/static-inputs.ts", "check/transport.ts",
+    "checked/constant.ts", "checked/data.ts", "checked/declarations.ts", "checked/exits.ts", "checked/finalize.ts",
+    "checked/observations.ts", "checked/operations.ts", "checked/outcome.ts", "checked/program.ts",
+    "checked/references.ts", "checked/source.ts", "checked/use.ts",
+    "evaluate/collections.ts", "evaluate/constants.ts", "evaluate/continuations.ts", "evaluate/execute.ts",
+    "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/release.ts", "evaluate/storage.ts",
+    "model/admission.ts", "model/core.ts", "model/digits.ts", "model/external.ts", "model/id-lists.ts",
+    "model/ids.ts", "model/issues.ts", "model/limits.ts", "model/operators.ts", "model/order.ts",
+    "model/project.ts", "model/range.ts", "model/source.ts", "model/span.ts", "model/token.ts",
+    "platform/bits.ts", "platform/pair-index.ts", "platform/stack.ts", "platform/text-index.ts",
+    "platform/text.ts", "platform/uint32-vector.ts",
+    "project/contracts.ts", "project/input-data.ts", "project/input.ts",
+    "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts", "signatures/external.ts",
+    "signatures/headers.ts", "signatures/inputs.ts", "signatures/interfaces.ts", "signatures/kinds.ts",
+    "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/static.ts", "signatures/storage.ts",
+    "signatures/threads.ts",
+    "syntax/characters.ts", "syntax/declarations.ts", "syntax/escapes.ts", "syntax/events.ts",
+    "syntax/expressions.ts", "syntax/grammar.ts", "syntax/modules.ts", "syntax/numbers.ts",
+    "syntax/punctuation.ts", "syntax/scan.ts", "syntax/statements.ts", "syntax/tree.ts", "syntax/types.ts",
+    "types/arithmetic.ts", "types/formation.ts", "types/literals.ts", "types/numbers.ts", "types/origins.ts",
+    "types/patterns.ts", "types/relations.ts", "types/substitution.ts", "types/value.ts",
+];
+
+export function readFrontend(packageInstance: string, sourceDirectory: string, limits: ProjectLimits): FileRead {
+    const files: FileInput[] = [];
+    const roots: ModuleKey[] = [];
+    for (const path of frontendSources) {
+        const key = new ModuleKey(packageInstance, path);
+        files.push(new FileInput(key, path, path, join(sourceDirectory, path)));
+        roots.push(key);
+    }
+    const libraries = [
+        choiceBinding(packageInstance), coreBinding(packageInstance), floatBinding(packageInstance),
+        identityBinding(packageInstance), inputBinding(packageInstance), listBinding(packageInstance),
+        nameBinding(packageInstance), stringBinding(packageInstance), unicodeBinding(packageInstance),
+        utf8Binding(packageInstance), wideBinding(packageInstance), wordBinding(packageInstance),
+    ];
+    for (const library of libraries) roots.push(library.key());
+    return readProject(ProjectRoot.library(roots), files, [], limits, false, libraries);
 }
