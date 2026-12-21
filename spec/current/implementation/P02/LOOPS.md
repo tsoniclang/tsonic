@@ -51,6 +51,13 @@ actual storage type: a fresh inferred local in a repeated region can
 have a wider domain than an initial observation of its initializer.
 Never grant whole-slot access from a stale inferred type.
 
+The flow stack owns the current header marks and the sparse reads
+visible to nested loops. The scheduler's active round owns the two
+incoming states for update and exit. Keep both through a pause in the
+test or update. Resolve marks on the current flow row when collecting
+and rewinding. Verify the body when removing that row. Close the inner
+iteration before applying an edge to the enclosing one.
+
 Use private round marks for actions, generic obligations and demands,
 payload grants, constants, exit ranges and findings. When a header
 changes, discard that round and check again. Do not discard actual
@@ -68,7 +75,7 @@ captures and subscopes precede the round), enclosing blocks or siblings.
 Rewind any completion-order release log independently to the mark at
 round entry. Only a stable round may close the For scope itself. A
 declaration retry discards its entire private table; a candidate trial
-has no table.
+discards its temporary streams without publishing a table.
 
 ## Selection dependencies
 

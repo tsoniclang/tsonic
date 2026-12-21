@@ -13,6 +13,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Types } from "../types/formation.js";
@@ -153,24 +154,20 @@ export class Incoming {
     }
 }
 
-export class Iteration {
+class Iteration {
     readonly entry: InputId | null;
     readonly base: uint32;
     mark: uint32;
     readonly choices: uint32;
     readonly size: uint32;
-    private readonly sites: PairIndex;
+    private sites: PairIndex;
     private reads: List<View>;
     readonly boundary: uint32;
     readonly parent: uint32;
-    readonly exits: Incoming;
-    readonly steps: Incoming;
 
     constructor(mark: uint32, boundary: uint32, parent: uint32, dependencies: Dependencies, entry: InputId | null) {
         this.sites = new PairIndex();
         this.reads = createList<View>();
-        this.exits = new Incoming();
-        this.steps = new Incoming();
         this.entry = entry;
         this.base = mark;
         this.mark = mark;
@@ -512,7 +509,7 @@ export class Initialization {
     hasIteration(): boolean { return rowCount(this.iterations) !== 0; }
 
     iterationRead(node: NodeId): View | null {
-        return rowAt(this.iterations, rowCount(this.iterations) - 1).read(node);
+        return this.iteration().read(node);
     }
 
     observe(this: mut<Initialization>, syntax: Syntax, owner: NodeId, node: NodeId, action: Action, reports: mut<Reports>): void {
@@ -862,8 +859,8 @@ export class Initialization {
         return true;
     }
 
-    beginIteration(this: mut<Initialization>, body: NodeId, site: Span, reports: mut<Reports>): Iteration | null {
-        if (!reports.admitWork("flow", rowCount(this.refined), site)) return null;
+    beginIteration(this: mut<Initialization>, body: NodeId, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork("flow", rowCount(this.refined), site)) return false;
         if (this.dependencies === null) this.dependencies = new Dependencies();
         const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, this.dependencies, this.reach);
         appendRow(this.iterations, loop);
@@ -875,12 +872,26 @@ export class Initialization {
             if (!isView(value) || value.test === null) continue;
             this.transition(slot, new View(value.type, value.test, this.dependencies.header(value.inputs)));
         }
-        loop.mark = this.mark();
-        return loop;
+        const mark = this.mark();
+        editLast(this.iterations).mark = mark;
+        return true;
     }
 
-    arrive(this: mut<Initialization>, loop: Iteration, incoming: mut<Incoming>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        return this.collect(loop.mark, loop.boundary, incoming, types, site, reports);
+    private iteration(): borrow<Iteration> {
+        const count = rowCount(this.iterations);
+        if (count === 0) throw new Error("Missing iteration");
+        return rowAt(this.iterations, count - 1);
+    }
+
+    rewindIteration(this: mut<Initialization>, site: Span, reports: mut<Reports>): boolean {
+        const mark = this.iteration().mark;
+        return this.rewind(mark, site, reports);
+    }
+
+    arrive(this: mut<Initialization>, incoming: mut<Incoming>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+        const mark = this.iteration().mark;
+        const boundary = this.iteration().boundary;
+        return this.collect(mark, boundary, incoming, types, site, reports);
     }
 
     restoreBoundary(this: mut<Initialization>, split: Split): void {
@@ -972,29 +983,33 @@ export class Initialization {
         return true;
     }
 
-    feedback(this: mut<Initialization>, loop: Iteration, back: Incoming, types: mut<Types>, site: Span,
+    feedback(this: mut<Initialization>, back: Incoming, types: mut<Types>, site: Span,
         reports: mut<Reports>): "Repeat" | "Ready" | "Cycle" | null {
-        const dependencies = this.dependencies;
-        if (dependencies === null) throw new Error("Missing loop dependencies");
+        if (this.dependencies === null) throw new Error("Missing loop dependencies");
         if (!reports.admitWork("flow", rowCount(back.rows), site)) return null;
         let widened = createList<Change>();
         for (let index: uint32 = 0; index < rowCount(back.rows); index += 1) {
             const row = rowAt(back.rows, index);
             const cell = rowAt(this.cells, row.slot);
             const entry = cell.state;
-            const merged = mergeFact(dependencies, this.history, cell, entry, row.value, types, site, reports);
+            const merged = mergeFact(this.dependencies, this.history, cell, entry, row.value, types, site, reports);
             if (merged === null) return null;
             if (!isView(entry) || !isView(merged)) {
                 if (!sameFact(entry, merged, false)) appendRow(widened, new Change(row.slot, entry, merged));
             } else if (entry.type.index() !== merged.type.index()) {
                 appendRow(widened, new Change(row.slot, entry, merged));
-            } else if (entry.inputs !== null && isView(row.value)) dependencies.link(entry.inputs, row.value.inputs);
+            } else if (entry.inputs !== null && isView(row.value)) this.dependencies.link(entry.inputs, row.value.inputs);
         }
-        const result = rowCount(widened) !== 0 ? "Repeat" : rowCount(this.iterations) === 1 ? dependencies.solve(reports) : "Ready";
+        const result = rowCount(widened) !== 0 ? "Repeat" : rowCount(this.iterations) === 1 ? this.dependencies.solve(reports) : "Ready";
         if (result !== "Repeat") return result;
-        if (!this.rewind(loop.base, site, reports)) return null;
-        this.reach = loop.entry;
-        dependencies.rewind(loop.choices, loop.size);
+        const base = this.iteration().base;
+        if (!this.rewind(base, site, reports)) return null;
+        const loop = this.iteration();
+        const entry = loop.entry;
+        const choices = loop.choices;
+        const size = loop.size;
+        this.reach = entry;
+        this.dependencies.rewind(choices, size);
         for (let index: uint32 = 0; index < rowCount(widened); index += 1) {
             const change = rowAt(widened, index);
             const previous = rowAt(this.cells, change.slot).state;
@@ -1008,8 +1023,9 @@ export class Initialization {
         return "Repeat";
     }
 
-    endIteration(this: mut<Initialization>, loop: Iteration, repeat: boolean, site: Span, reports: mut<Reports>): boolean {
-        if (this.boundary !== loop.boundary || popRow(this.iterations).base !== loop.base) throw new Error("Unclosed iteration");
+    endIteration(this: mut<Initialization>, body: NodeId, repeat: boolean, site: Span, reports: mut<Reports>): boolean {
+        const loop = popRow(this.iterations);
+        if (this.boundary !== loop.boundary || loop.boundary !== body.index()) throw new Error("Unclosed iteration");
         if (!repeat && rowCount(this.iterations) === 0) {
             if (!reports.admitWork("flow", rowCount(this.refined), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
