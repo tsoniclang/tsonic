@@ -1,3 +1,4 @@
+import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { Span } from "../model/span.js";
@@ -9,6 +10,7 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { FailureOrigin, LanguageError } from "../types/value.js";
+import type { Functions } from "./functions.js";
 import type { Step } from "./release.js";
 
 function inducing(syntax: Syntax, frame: Step, site: NodeId): Span | null {
@@ -92,17 +94,20 @@ function replacement(action: Action): boolean {
         || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter";
 }
 
-export function captured(syntax: Syntax, stack: mut<List<Step>>, reports: mut<Reports>): boolean {
+export function captured(syntax: Syntax, builder: BodyBuilder, functions: Functions | null, stack: mut<List<Step>>,
+    reports: mut<Reports>): boolean {
     const frame = rowAt(stack, rowCount(stack) - 1);
     if (frame.kind !== "Expression") throw new Error("Expected capture expression");
-    const cells = frame.environment === null ? null : frame.environment.captures;
-    if (cells === null) return true;
+    const key = frame.environment === null ? null : frame.environment.captures;
+    if (key === null) return true;
+    if (functions === null || functions.captures === null) throw new Error("Missing capture storage");
+    const plan = functions.captures.plan(builder, key);
     const site = replacement(frame.action) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
-    const slot = cells.plan.position(site);
+    const slot = plan.position(site);
     if (slot === null) return true;
     if (!reports.admitEvaluationBytes(frame.site, 16)) return false;
-    let depth: uint32 = cells.plan.at(slot).depth;
-    const address = cells.address(slot);
+    let depth: uint32 = plan.at(slot).depth;
+    const address = functions.captures.address(key, slot);
     while (depth !== 0) {
         const parent = rowAt(stack, rowCount(stack) - 2);
         if (parent.kind === "Release") throw new Error("Capture spans an invocation");

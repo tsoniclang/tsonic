@@ -1,5 +1,16 @@
 import { invalidRange, isUint32, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
+export class CaptureId implements ImplicitlyCopyable {
+    private readonly creation: uint32;
+
+    constructor(creation: uint32) {
+        if (!isUint32(creation) || creation === 0xffff_ffff) invalidRange("Invalid capture position");
+        this.creation = creation;
+    }
+
+    index(): uint32 { return this.creation; }
+}
+
 export class InstanceId implements ImplicitlyCopyable {
     private readonly position: uint32;
 

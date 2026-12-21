@@ -1,6 +1,5 @@
-import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { InstanceId, NodeId } from "../model/ids.js";
+import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -11,53 +10,6 @@ import type { Syntax } from "../syntax/tree.js";
 import { aggregate, type Aggregate, type LanguageError, Location, location, type RuntimeValue,
     type SlotOwner, type Stored } from "../types/value.js";
 import type { Action, Jump } from "../check/operations.js";
-
-export class Captures implements SlotOwner {
-    readonly kind: "Captures";
-    readonly plan: CapturePlan;
-    private slots: List<Stored>;
-
-    constructor(plan: CapturePlan) {
-        this.kind = "Captures";
-        this.slots = createList<Stored>();
-        this.plan = plan;
-    }
-
-    acquire(this: mut<Captures>, source: Location | RuntimeValue): void {
-        const capture = this.plan.at(rowCount(this.slots));
-        if (!location(source)) {
-            if (capture.grant !== "Read") throw new Error("Non-reading static capture");
-            appendRow(this.slots, source);
-        } else if (capture.grant === "Owned") {
-            const value = source.take();
-            if (value === null) throw new Error("Missing moved capture");
-            appendRow(this.slots, value);
-        } else appendRow(this.slots, source);
-    }
-
-    address(slot: uint32): Location {
-        const value = rowAt(this.slots, slot);
-        return location(value) ? value : new Location(this, slot);
-    }
-
-    take(this: mut<Captures>, slot: uint32): RuntimeValue | null {
-        if (this.plan.at(slot).grant !== "Owned") return null;
-        const value = exchangeRow(this.slots, slot, null);
-        if (location(value)) throw new Error("Indirect owned capture");
-        return value;
-    }
-
-    read(slot: uint32): RuntimeValue | null {
-        const value = rowAt(this.slots, slot);
-        if (location(value)) throw new Error("Indirect capture");
-        return value;
-    }
-
-    write(this: mut<Captures>, slot: uint32, value: Stored, retain: boolean): void {
-        if (this.plan.at(slot).grant !== "Owned" || retain || location(value)) throw new Error("Invalid capture write");
-        replaceRow(this.slots, slot, value);
-    }
-}
 
 type Exit = "Return" | LanguageError | Jump | null;
 
@@ -142,7 +94,7 @@ const returnInput = new Awaiting(2);
 
 export class Activation implements SlotOwner {
     specialization: InstanceId | null;
-    captures: Captures | null;
+    captures: CaptureId | null;
     private control: List<Cursor>;
     private slots: List<Stored>;
     private firstParameter: uint32;
@@ -201,7 +153,7 @@ export class Activation implements SlotOwner {
         appendRow(this.slots, value);
     }
 
-    enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: Captures | null,
+    enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: CaptureId | null,
         site: ChargeSite, reports: mut<Reports>): boolean {
         this.captures = captures;
         this.arrow = arrow;

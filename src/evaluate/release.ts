@@ -8,8 +8,8 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import { popRow, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Aggregate, aggregate, type RuntimeValue } from "../types/value.js";
-import { Activation, type Captures } from "./execute.js";
+import { type Aggregate, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
+import { Activation } from "./execute.js";
 import { at, type Frame, frameBytes, type Temporary } from "./frame.js";
 import type { Functions } from "./functions.js";
 
@@ -42,14 +42,14 @@ export class Release {
     readonly node: NodeId;
     readonly site: ChargeSite;
     readonly active: uint32;
-    owner: Aggregate | Captures;
+    owner: Aggregate | Callable;
     private remaining: uint32;
     private readonly order: OrderedPositions | null;
     private called: boolean;
     invocation: Activation | null;
 
-    constructor(owner: Aggregate | Captures, node: NodeId, site: ChargeSite, active: uint32,
-        order: OrderedPositions | null) {
+    constructor(owner: Aggregate | Callable, node: NodeId, site: ChargeSite, active: uint32,
+        order: OrderedPositions | null, count: uint32) {
         this.kind = "Release";
         this.called = false;
         this.invocation = null;
@@ -57,7 +57,7 @@ export class Release {
         this.node = node;
         this.site = site;
         this.active = active;
-        this.remaining = owner.kind === "Captures" ? owner.plan.count() : owner.releaseCount();
+        this.remaining = count;
         this.order = order;
     }
 
@@ -101,13 +101,18 @@ export class Release {
         return child;
     }
 
-    descend(this: mut<Release>, syntax: Syntax, functions: Functions | null,
+    descend(this: mut<Release>, syntax: Syntax, functions: mut<Functions | null>,
         reports: mut<Reports>): Release | null {
         while (this.remaining > 0) {
             if (!reports.admitOperation(this.site)) return null;
             this.remaining -= 1;
-            const value = this.owner.kind === "Captures" ? this.owner.take(this.remaining)
-                : this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
+            let value: RuntimeValue | null;
+            if (this.owner.kind === "Callable") {
+                if (functions === null || functions.captures === null || this.owner.environment === null) {
+                    throw new Error("Missing capture owner");
+                }
+                value = functions.captures.withdraw(this.owner.environment, this.remaining);
+            } else value = this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
             if (reports.stopped() || child !== null) return child;
@@ -119,16 +124,18 @@ export class Release {
 export function release(syntax: Syntax, functions: Functions | null, input: RuntimeValue, node: NodeId,
     origin: ChargeSite, active: uint32, reports: mut<Reports>): Release | null {
     const value = input !== true && input !== false && input !== "Absence" && input.kind === "Interface" ? input.payload : input;
-    let owner: Aggregate | Captures;
+    let owner: Aggregate | Callable;
+    let remaining: uint32;
     if (aggregate(value)) {
-        if (value.releaseCount() === 0 && (!value.complete() || value.fields === null || value.fields.hook === null)) return null;
+        remaining = value.releaseCount();
+        if (remaining === 0 && (!value.complete() || value.fields === null || value.fields.hook === null)) return null;
         owner = value;
     } else {
         if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
             || value.environment === null) return null;
-        const environment = functions === null ? null : functions.environment(value.environment);
-        if (environment === null) throw new Error("Missing capture owner");
-        owner = environment;
+        if (functions === null || functions.captures === null) throw new Error("Missing capture owner");
+        remaining = functions.captures.count(value.environment);
+        owner = value;
     }
     const site = at(syntax, node, origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
@@ -145,5 +152,5 @@ export function release(syntax: Syntax, functions: Functions | null, input: Runt
             return left < right ? -1 : left === right ? 0 : 1;
         });
     }
-    return new Release(owner, node, site, active + 1, order);
+    return new Release(owner, node, site, active + 1, order, remaining);
 }

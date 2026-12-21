@@ -317,9 +317,8 @@ export class ScalarFacts {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
                         if (this.functions === null) throw new Error("Missing arrow environment");
-                        const closure = this.functions.environment(frame.callable.environment);
                         frame.invocation.specialization = frame.callable.creator;
-                        if (!frame.invocation.enterArrow(syntax, arrow, closure, frame.site, reports)) return null;
+                        if (!frame.invocation.enterArrow(syntax, arrow, frame.callable.environment, frame.site, reports)) return null;
                         if (!frame.commit(temporaries, reports)) return null;
                         frame.running = true;
                     }
@@ -441,7 +440,8 @@ export class ScalarFacts {
                     ? temporaryCount(temporaries) : null;
                 appendRow(stack, new Frame(child, action, enabled, input, staticInput, active + 1, environment,
                     specialization, mode, start));
-                if (environment !== null && environment.captures !== null && !captured(syntax, stack, reports)) return null;
+                if (environment !== null && environment.captures !== null
+                    && !captured(syntax, builder, this.functions, stack, reports)) return null;
                 continue;
             }
             if (frame.enabled && frame.action.kind === "ConstantRead" && !this.initializers

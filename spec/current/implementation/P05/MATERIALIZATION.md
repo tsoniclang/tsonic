@@ -222,6 +222,15 @@ arrow occurrence, creator's closed instance and this creation's capture
 slots. No lexical captures means no capture storage; an arrow over a
 static parameter still uses its creator's closed instance. Dispatch by
 the actual callable, not by presence of an environment.
+Keep the same creation key through calls, nested captures and release.
+An active invocation cannot retain a row in the collection of creations.
+Resolve the plan at its checked creation site and each acquired cell
+by position. A suspended static capture may be separated from the next
+by another creation. Within each creation preserve acquisition order
+and use the reverse order for release. Forward an already bound loan
+directly. A direct cell address identifies the store and its position
+even when new captures have grown the storage.
+
 Resolve a value callee once before actuals. Use ordinary call
 execution, including a fresh activation, for each invocation. A captured
 value lives across calls; an argument, local, result and control cursor
