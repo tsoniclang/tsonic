@@ -353,6 +353,13 @@ installations can produce a separate list of the active supports. Even
 an empty filtered list is the complete answer. A missing binding is a
 different result. Read any reuse revision from the same binding.
 
+Select the destination before checking a result bound. A constructor
+installation qualifies paths by the field being installed. An intercepted
+return collects the actual backing places reached through parent grants
+for protection during the finalizer. Preserve the original sources for
+permission and acquisition checks before binding that protection.
+A direct return has no additional protection list.
+
 At an exit retain the decision whether only cleanup needs the old
 support. In that case filter the first edges by cleanup use. Follow
 every required ancestor of each retained edge. An acquisition for

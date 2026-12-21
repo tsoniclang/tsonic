@@ -12,7 +12,7 @@ import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
-import { carriedOrigins, dependencies, readCallable, Requirements, type Support } from "./loans.js";
+import { carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
 import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge {
@@ -239,8 +239,8 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         let loans = writes.ensureLoans();
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));
-            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place,
-                null)) return false;
+            let result = ResultDestination.installation(place);
+            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
         }
         const kind = syntax.kind(place.root);
         const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")

@@ -88,12 +88,12 @@ class Loan {
     readonly revision: uint32;
     readonly local: NodeId;
     readonly exclusive: boolean;
-    readonly sources: List<Support>;
+    sources: List<Support>;
     positions: PairIndex | null;
     cleanup: boolean;
     pending: boolean;
 
-    constructor(local: NodeId, revision: uint32, exclusive: boolean, sources: List<Support>, cleanup: boolean) {
+    constructor(local: NodeId, revision: uint32, exclusive: boolean, sources: owned<List<Support>>, cleanup: boolean) {
         this.revision = revision;
         this.positions = null;
         this.cleanup = cleanup;
@@ -196,6 +196,32 @@ function appendChild(roots: mut<PairIndex>, children: mut<List<List<Child>>>, ba
     appendRow(editRow(children, prior ?? next), child);
 }
 
+export class ResultDestination {
+    readonly target: Place | null;
+    private protectedSources: List<Support> | null;
+
+    private constructor(target: Place | null, protectedSources: owned<List<Support> | null>) {
+        this.target = target;
+        this.protectedSources = protectedSources;
+    }
+
+    static installation(target: Place): ResultDestination { return new ResultDestination(target, null); }
+
+    static returning(intercepted: boolean): ResultDestination {
+        return new ResultDestination(null, intercepted ? createList<Support>() : null);
+    }
+
+    protect(this: mut<ResultDestination>, support: Support): void {
+        if (this.protectedSources !== null && !support.carried) appendRow(this.protectedSources, support);
+    }
+
+    takeProtection(this: mut<ResultDestination>): List<Support> | null {
+        const sources = this.protectedSources;
+        this.protectedSources = null;
+        return sources;
+    }
+}
+
 export class Loans {
     private roots: PairIndex;
     private paths: PairIndex | null;
@@ -284,7 +310,7 @@ export class Loans {
         return true;
     }
 
-    bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, exclusive: boolean, sources: List<Support>,
+    bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, exclusive: boolean, sources: owned<List<Support>>,
         lifetime: NodeId): void {
         const next = rowCount(this.bindings);
         const prior = this.roots.insert(local.index(), 0, next);
@@ -375,14 +401,14 @@ export class Loans {
     }
 
     within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: mut<Initialization>, owner: NodeId, contract: ResultBinding,
-        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null,
-        returning: mut<List<Support>> | null): boolean {
+        sources: List<Support>, site: Span, reports: mut<Reports>, destination: mut<ResultDestination>): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
+        const target = destination.target;
         let pending = createList<Support>();
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
             if (writer(syntax, source)) continue;
-            const seen = new PairIndex();
+            let seen = new PairIndex();
             if (!reports.admitWork("access", (target === null ? 0 : target.depth) + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const resultPath = target === null ? source.path : installed(writes.places(), source, target).path;
             appendRow(pending, source);
@@ -393,7 +419,7 @@ export class Loans {
                 if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
                 // A parent can be scoped to the try body. Its backing
                 // must remain protected even after that local disappears.
-                if (returning !== null && !current.carried) appendRow(returning, current);
+                destination.protect(current);
                 const incoming = current.carried ? incomingPath(writes.places(), current.place) : null;
                 let previous: Origin | null = null;
                 let permitted = false;
@@ -840,14 +866,17 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (sources === null) return false;
     if (environment && rowCount(sources) === 0) return true;
     let loans = writes.ensureLoans();
-    const returning = intercepted && action.kind === "Return" ? createList<Support>() : null;
-    if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources,
-        syntax.span(operand), reports, null, returning)) return false;
+    let protection: List<Support> | null = null;
+    if (contract !== null) {
+        let result = ResultDestination.returning(intercepted && action.kind === "Return");
+        if (!loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports, result)) return false;
+        protection = result.takeProtection();
+    }
     const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, access === "Mut", sources, node);
-    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access === "Mut", returning ?? sources, scope);
+    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access === "Mut", protection ?? sources, scope);
     return true;
 }
