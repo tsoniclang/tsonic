@@ -4,7 +4,8 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { decimal, identifierPart } from "./characters.js";
 
-function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, previous: boolean): boolean {
+function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, initialDigit: boolean): boolean {
+    let previous = initialDigit;
     let valid = true;
     while (true) {
         const scalar = source.scalarAt(cursor.position());
@@ -18,9 +19,9 @@ function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, pr
     }
 }
 
-export function numberToken(source: SourceText, cursor: mut<SourceCursor>, first: uint32): "Integer" | "Float" | null {
+export function floatingToken(source: SourceText, cursor: mut<SourceCursor>, first: uint32): boolean | null {
     let next = source.scalarAt(cursor.position());
-    const radix = first === 0x30 ? base(next) : 10;
+    const radix: uint32 = first === 0x30 ? base(next) : 10;
     let floating = first === 0x2e;
     let valid = true;
     if (radix !== 10) {
@@ -52,5 +53,5 @@ export function numberToken(source: SourceText, cursor: mut<SourceCursor>, first
         next = source.scalarAt(cursor.position());
     }
     if (!valid || next === 0x5c) return null;
-    return floating ? "Float" : "Integer";
+    return floating;
 }

@@ -12,7 +12,7 @@ import { FunctionModifier, type ParsedFile, SyntaxBuilder } from "./tree.js";
 
 function modifier(scanner: mut<Scanner>, name: "private" | "public" | "readonly" | "static"): boolean {
     if (!keyword(scanner, name)) return false;
-    const next = scanner.followingWord(name === "static" ? "Any" : "Same");
+    const next = scanner.followingWord(name === "static");
     return next !== null && (word(next) || next === "LBracket");
 }
 

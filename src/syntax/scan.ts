@@ -1,4 +1,5 @@
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
+import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
@@ -9,25 +10,32 @@ import type { LexicalCode } from "../model/limits.js";
 import { Span } from "../model/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText } from "./escapes.js";
-import { numberToken } from "./numbers.js";
+import { floatingToken } from "./numbers.js";
 import { punctuation } from "./punctuation.js";
 
 export class Scanner {
     private readonly key: ModuleKey;
     private readonly source: SourceText;
     private cursor: SourceCursor;
-    private current: TokenKind | null = null;
-    private decoded: string | null = null;
-    private tokenStart: uint32 = 0;
-    private breakBefore = false;
-    private angleFloor: uint32 = 0;
-    private angleStart: uint32 = 0;
-    private angleBreak = false;
+    private current: TokenKind | null;
+    private decoded: string | null;
+    private tokenStart: uint32;
+    private breakBefore: boolean;
+    private angleFloor: uint32;
+    private angleStart: uint32;
+    private angleBreak: boolean;
 
     constructor(unit: UnitSource) {
         this.key = unit.key();
         this.source = unit.text();
         this.cursor = new SourceCursor(this.source);
+        this.current = null;
+        this.decoded = null;
+        this.tokenStart = 0;
+        this.breakBefore = false;
+        this.angleFloor = 0;
+        this.angleStart = 0;
+        this.angleBreak = false;
     }
 
     kind(): TokenKind {
@@ -59,7 +67,7 @@ export class Scanner {
 
     wordLength(): uint32 {
         const decoded = this.decodedName();
-        return decoded === null ? this.end() - this.start() : decoded.length;
+        return decoded === null ? this.end() - this.start() : unitLength(decoded);
     }
 
     wordIs(word: string): boolean {
@@ -94,12 +102,12 @@ export class Scanner {
         return this.kind();
     }
 
-    followingWord(this: mut<Scanner>, boundary: "Same" | "Any"): TokenKind | null {
+    followingWord(this: mut<Scanner>, allowLineBreak: boolean): TokenKind | null {
         if (this.kind() !== "Word" || this.decoded !== null) throw new Error("Expected plain word");
         const start = this.tokenStart;
         const line = this.breakBefore;
         this.cursor.mark();
-        const following = this.readToken(null) && (boundary === "Any" || !this.lineBefore()) ? this.kind() : null;
+        const following = this.readToken(null) && (allowLineBreak || !this.lineBefore()) ? this.kind() : null;
         this.cursor.settle(false);
         this.current = "Word";
         this.decoded = null;
@@ -282,9 +290,9 @@ export class Scanner {
                 this.decoded = quoted.value;
                 this.current = "String";
             } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
-                const token = numberToken(this.source, this.cursor, scalar);
-                if (token === null) return this.error(reports, "SYN08");
-                this.current = token;
+                const floating = floatingToken(this.source, this.cursor, scalar);
+                if (floating === null) return this.error(reports, "SYN08");
+                this.current = floating ? "Float" : "Integer";
             } else if (scalar === 0x5c || identifierStart(scalar)) {
                 if (scalar !== 0x5c) {
                     let following = this.peek();

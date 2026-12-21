@@ -75,6 +75,13 @@ a value, even for enormous exponents. SYN08 covers malformed boundaries,
 including JS bigint suffixes, leading-zero integers and invalid digits.
 The scalar owner decides magnitude, defaulting, fit and rounding.
 
+Each component starts with an immutable indication of whether the first
+digit has already been consumed. Update a local flag after each digit
+or separator. Return absence for a malformed token. Otherwise report
+whether a dot or exponent selected floating form. The scanner publishes
+the corresponding Integer or Float token. A failed lookahead restores
+the input position and the previous line-break decision.
+
 ## Interactions
 
 The scanner distinguishes delimiters and operators without deciding a
