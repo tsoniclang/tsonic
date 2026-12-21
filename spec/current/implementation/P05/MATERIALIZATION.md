@@ -209,6 +209,13 @@ call link. In a template with no demand, check the hook definition but
 invent no receiver. A required call before ordinary linking requests the
 same specialization and resumes only when prepared.
 
+A required call and a release hook consult the same specialization
+state. A missing or queued instance needs preparation. An active
+expansion at a required call is a cycle (CONST02). A failed expansion
+cannot be invoked or published. Only a successfully checked instance
+can supply the active call. Resolve these dependencies before entering
+a hook. After entry its cursor supplies only child sites or completion.
+
 An explicit request inside a nontemplate body can run before that body's
 exit ranges close. Index each admitted release at registration, not at
 publication. The current body can observe its own checked prefix; other

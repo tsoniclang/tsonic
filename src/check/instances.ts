@@ -11,6 +11,22 @@ import type { Environment, Partition, Types } from "../types/formation.js";
 import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release.js";
 
+class ExpansionState implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Invalid expansion state");
+        this.code = code;
+    }
+
+    same(other: ExpansionState): boolean { return this.code === other.code; }
+}
+
+export const queuedExpansion = new ExpansionState(0);
+export const activeExpansion = new ExpansionState(1);
+export const failedExpansion = new ExpansionState(2);
+const checkedExpansion = new ExpansionState(3);
+
 export class Instance {
     readonly id: InstanceId;
     readonly caller: InstanceId | null;
@@ -28,8 +44,7 @@ export class Instance {
     private orders: List<NodeList | null> | null;
     private trivial: uint32;
     private published: EntryId | null;
-    private entered: boolean;
-    private success: boolean | null;
+    private phase: ExpansionState;
 
     constructor(id: InstanceId, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null) {
@@ -40,8 +55,7 @@ export class Instance {
         this.orders = null;
         this.trivial = 0;
         this.published = null;
-        this.entered = false;
-        this.success = null;
+        this.phase = queuedExpansion;
         this.caller = caller;
         this.id = id;
         this.declaration = declaration;
@@ -139,22 +153,20 @@ export class Instance {
         return rowAt(this.partitions, slot);
     }
 
-    started(): boolean { return this.entered; }
-    checking(): boolean { return this.entered && this.success === null; }
-    failed(): boolean { return this.success === false; }
+    state(): ExpansionState { return this.phase; }
 
     start(this: mut<Instance>): void {
-        if (this.entered) throw new Error("Repeated instance expansion");
-        this.entered = true;
+        if (!this.phase.same(queuedExpansion)) throw new Error("Repeated instance expansion");
+        this.phase = activeExpansion;
     }
 
     finish(this: mut<Instance>, success: boolean): void {
-        if (!this.checking()) throw new Error("Missing instance expansion");
-        this.success = success;
+        if (!this.phase.same(activeExpansion)) throw new Error("Missing instance expansion");
+        this.phase = success ? checkedExpansion : failedExpansion;
     }
 
     publish(this: mut<Instance>, entry: EntryId): void {
-        if (this.success !== true || this.published !== null) throw new Error("Invalid instance publication");
+        if (!this.phase.same(checkedExpansion) || this.published !== null) throw new Error("Invalid instance publication");
         this.published = entry;
     }
 
@@ -194,6 +206,10 @@ export class Instances {
     }
 
     count(): uint32 { return rowCount(this.requests); }
+
+    state(id: InstanceId | null): ExpansionState {
+        return id === null ? queuedExpansion : this.request(id).state();
+    }
 
     request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
 

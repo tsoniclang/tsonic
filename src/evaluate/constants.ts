@@ -1,4 +1,5 @@
 import { linkInterface } from "../check/specialize.js";
+import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type BranchOutcome, selectedSignature } from "../check/operations.js";
@@ -181,10 +182,37 @@ export class ScalarFacts {
             let frame = editLast(run.stack);
             if (frame.kind === "Release") {
                 if (request === null) throw new Error("Release in ordinary fact query");
-                const child = frame.next(run.calls, syntax, builder, headers, reports);
-                if (reports.stopped() || child === "Failed") return null;
+                let child: NodeId | null = null;
+                const hook = frame.hook();
+                if (hook !== null) {
+                    const body = builder.checkedBody(hook);
+                    if (body === null) {
+                        builder.preparation.need(syntax, hook, frame.node, reports, null);
+                        if (reports.stopped() || !builder.preparation.pending()) return null;
+                        return this.suspend(builder, run, reports);
+                    }
+                    if (frame.invocation === null) {
+                        let instance: InstanceId | null = null;
+                        if (syntax.isTemplate(hook.index())) {
+                            if (!reports.admitWork("specialization", 1, syntax.span(frame.node))) return null;
+                            const receiver = frame.owner.type;
+                            const key = headers.types().sequence(null, receiver);
+                            instance = key === null ? null : builder.instances.find(hook, key);
+                            const state = builder.instances.state(instance);
+                            if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
+                            if (state.same(failedExpansion)) return null;
+                            if (state.same(queuedExpansion)) {
+                                const signature = headers.callableType(syntax, hook);
+                                builder.preparation.requireApplication(new Application(hook, receiver, null, signature, frame.node, instance));
+                                return this.suspend(builder, run, reports);
+                            }
+                        }
+                        if (!frame.enter(run.calls, instance, reports)) return null;
+                    }
+                    child = frame.next(run.calls, syntax, builder, body.body(), reports);
+                    if (reports.stopped()) return null;
+                }
                 if (builder.preparation.pending()) return this.suspend(builder, run, reports);
-                if (child === "Cycle") return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
                 const call = frame.invocation;
                 if (call !== null && call.release !== null) {
                     const task = leave(syntax, this.functions, frame, reports);
@@ -362,14 +390,10 @@ export class ScalarFacts {
                             const key = headers.types().sequence(actuals, receiver);
                             instance = key === null ? null : builder.instances.find(target, key);
                         }
-                        let started = false;
-                        if (instance !== null) {
-                            const expansion = builder.instances.request(instance);
-                            if (expansion.checking()) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
-                            if (expansion.failed()) return null;
-                            started = expansion.started();
-                        }
-                        if (!started) {
+                        const state = builder.instances.state(instance);
+                        if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
+                        if (state.same(failedExpansion)) return null;
+                        if (state.same(queuedExpansion)) {
                             builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
                             return this.suspend(builder, run, reports);
                         }

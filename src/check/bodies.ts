@@ -2,6 +2,7 @@ import { DeclarationList } from "../model/id-lists.js";
 import { closeFailures } from "./failures.js";
 import { checkAffinity } from "./transport.js";
 import { checkConditions } from "./external.js";
+import { queuedExpansion } from "./instances.js";
 import { checkIndex } from "./indexing.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { checkCount } from "./arithmetic.js";
@@ -156,7 +157,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             const id = new InstanceId(specialization);
             let instance = builder.instances.edit(id);
             specialization += 1;
-            if (instance.started()) continue;
+            if (!instance.state().same(queuedExpansion)) continue;
             instance.start();
             const site = bindings.nameNode(instance.declaration);
             builder.preparation.begin(syntax, headers.inputs, cursors, Request.instance(id, site));
