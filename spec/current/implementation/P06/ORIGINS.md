@@ -197,7 +197,10 @@ scheduling it. Keep address evaluation, store, explicit movement, transfer
 to a consumer and invocation distinct from read, exclusive, owned and
 ordinary evaluation. The result retains its declared convention. Derive
 the demand on each selected source only after reading that convention
-and the source's actual grant.
+and the source's actual grant. Use the same demand for conflicts with
+earlier operands and outstanding loans. Record whether each required
+origin is exclusive. Only the store itself can bypass reading a displaced
+value, whose cleanup and retained support are checked at installation.
 
 One schedule fixes the order of operand visits and their continuations.
 Each scheduled operation has one control position and the payload of its

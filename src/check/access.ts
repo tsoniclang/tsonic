@@ -226,8 +226,7 @@ class Grants {
         const site = syntax.span(operand.site);
         const exclusive = operand.access.exclusive();
         if (writes.loans !== null && writes.live() && region === null && !operand.access.same(addressAccess)
-            && !writes.loans.touch(syntax, writes, place,
-                operand.access.same(storeAccess) ? "Store" : exclusive ? "Mut" : "Read", site, reports, "Value")) return false;
+            && !writes.loans.touch(syntax, writes, place, operand.access, site, reports, "Value")) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
@@ -331,7 +330,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
     }
     if (region === null && writes.live() && rowCount(sources) !== 0) {
         let loans = writes.ensureLoans();
-        loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources, arrow);
+        loans.bind(writes, arrow, plan.writes, sources, arrow);
         if (closure.moving && !task.access.same(evaluateAccess)) {
             const prepared = new Operand(arrow, transferAccess, null, null, task.delivery, null, false);
             const environment = writes.places().root(arrow, closure.type, null);
@@ -409,7 +408,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (point.same(acquireResult)) {
             const task = pending.takeResult();
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
-                task.node, task.access === "Mut" ? "Mut" : "Read", task.type, reports,
+                task.node, task.access === "Mut", task.type, reports,
                 task.access === "Value" ? "Prepared" : "Immediate");
             if (sources === null) return false;
             const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);

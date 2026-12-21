@@ -52,6 +52,6 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
             appendRow(pending, places.project(place, bindings.declarationAt(next), actual));
         }
     }
-    if (rowCount(origins) !== 0) writes.ensureLoans().bind(writes, source, "Read", origins, source);
+    if (rowCount(origins) !== 0) writes.ensureLoans().bind(writes, source, false, origins, source);
     return true;
 }
