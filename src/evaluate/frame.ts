@@ -1,7 +1,7 @@
 import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
-import type { CallId, Calls } from "./slots.js";
+import type { Calls } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, ActionKind, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
@@ -15,7 +15,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
-import { aggregate, type Callable, ConstantNumber, ConstantText, LanguageError, type Location, type RuntimeValue } from "../types/value.js";
+import { aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
 
 export type Fact = RuntimeValue | "Dynamic" | "Fault";
 
@@ -360,30 +360,30 @@ export class Frame {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
                 ? builder.releaseAt(this.node, this.specialization) : null;
             const install = release !== null && release.role === "Installation";
-            this.cell.write(this.referent ?? value, install);
+            calls.write(this.cell, this.referent ?? value, install);
             return null;
         }
         if (action.kind === "ReplaceLocal" || action.kind === "InitializeLocal" || action.kind === "ConditionalLocalWrite") {
-            calls.edit(this.environment).assign(action.local, value);
+            calls.assign(this.environment, action.local, value);
             return null;
         }
         if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter" || action.kind === "ConditionalParameterWrite") {
-            calls.edit(this.environment).replace(action.parameter, value);
+            calls.replace(this.environment, action.parameter, value);
             return null;
         }
         const place = decision(builder, syntax.ungroup(syntax.child(this.node, 0)));
-        if (place.kind === "ParameterPlace") calls.edit(this.environment).replace(place.parameter, value);
-        else if (place.kind === "LocalPlace") calls.edit(this.environment).assign(place.local, value);
+        if (place.kind === "ParameterPlace") calls.replace(this.environment, place.parameter, value);
+        else if (place.kind === "LocalPlace") calls.assign(this.environment, place.local, value);
         else throw new Error("Missing update destination");
         return null;
     }
 
     prior(calls: Calls, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
-        if (this.cell !== null) return this.cell.read();
+        if (this.cell !== null) return calls.readAt(this.cell);
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.role === "OperatorUpdate"
             ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : decision(builder, this.node);
-        return calls.at(this.environment).prior(action);
+        return calls.prior(this.environment, action);
     }
 
     replacement(): boolean {
@@ -416,7 +416,7 @@ export class Frame {
         if (!this.enabled) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
-            return this.captured.read();
+            return calls.readAt(this.captured);
         }
         const left = this.first;
         const right = this.later ?? left;
@@ -439,7 +439,7 @@ export class Frame {
         if (action.kind === "Construct") return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
-            return calls.at(this.environment).receiver();
+            return calls.receiver(this.environment);
         }
         if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
             || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
@@ -454,11 +454,12 @@ export class Frame {
                 position = right.kind === "Fin" ? right.index : number(right).low;
                 if (position >= base.count) return "Bounds";
             }
+            const binding = base.binding(position);
             if (this.demand.needsCell()) {
                 if (!reports.admitEvaluationBytes(this.site, base.fill === null ? 16 : 48)) return null;
-                this.cell = base.address(position);
+                this.cell = binding ?? new Location(base, position);
             }
-            return base.read(position);
+            return binding === null ? base.direct(position) : calls.readAt(binding);
         }
         if (action.kind === "InitializeField" || action.kind === "ReplaceField" || action.kind === "ConditionalFieldWrite"
             || action.kind === "ReplaceIndex" || action.kind === "InitializeLocal"
@@ -467,7 +468,7 @@ export class Frame {
             || action.kind === "ReplaceParameter") {
             return right;
         }
-        if (action.kind === "OperatorUpdate") return this.invocation === null ? null : this.invocation.output();
+        if (action.kind === "OperatorUpdate") return this.invocation === null ? null : this.invocation.output(calls);
         if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero") return left;
         if (action.kind === "FinFrom") {
             if (right === null) throw new Error("Missing bounded index input");
@@ -481,14 +482,14 @@ export class Frame {
         if (action.kind === "OperatorCall" || action.kind === "ValueCall" || action.kind === "MethodCall"
             || action.kind === "SourceCall") {
             if (!action.resultCopy) this.cell = this.invocation === null ? null : this.invocation.outputLocation();
-            return this.invocation === null ? null : this.invocation.output();
+            return this.invocation === null ? null : this.invocation.output(calls);
         }
         if (action.kind === "Discard") return null;
         if (action.kind === "ExplicitMove") {
             if (this.environment === null) throw new Error("Missing move activation");
             const owner = this.cell === null
                 ? calls.edit(this.environment).consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))))
-                : this.cell.take();
+                : calls.take(this.cell);
             if (owner === null) throw new Error("Missing moved owner");
             this.cell = null;
             return owner;
@@ -501,7 +502,7 @@ export class Frame {
         }
         if (action.kind === "ParameterPlace" || action.kind === "ParameterCopy" || action.kind === "ParameterRead") {
             if (this.environment === null) throw new Error("Missing parameter activation");
-            return calls.at(this.environment).parameter(action.parameter);
+            return calls.parameter(this.environment, action.parameter);
         }
         if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right ?? "Dynamic";
         if (action.kind === "Numeric") return result(types, action, action.bits);
@@ -519,7 +520,7 @@ export class Frame {
         if (action.kind === "String") return new ConstantText(syntax.stringValue(this.node));
         if (action.kind === "Absence") return "Absence";
         if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") {
-            return this.environment === null ? right : calls.at(this.environment).local(action.local);
+            return this.environment === null ? right : calls.local(this.environment, action.local);
         }
         if (action.kind === "Group" || action.kind === "LiteralSign" || action.kind === "ExplicitCopy"
             || action.kind === "CheckOverflow" || action.kind === "Conditional" || action.kind === "Coalesce"

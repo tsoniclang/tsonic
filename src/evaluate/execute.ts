@@ -6,10 +6,10 @@ import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } fro
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type LanguageError, type Location, readStored, releaseStored, type RuntimeValue, type Stored,
+import { type LanguageError, type Location, type CallId, releaseStored, type RuntimeValue, type Stored,
     storedLocation } from "../types/value.js";
 import type { Jump, ReturnKind } from "../check/operations.js";
-import type { CallId, Calls, CallStorage } from "./slots.js";
+import type { Calls, CallStorage } from "./slots.js";
 
 type Exit = ReturnKind | LanguageError | Jump | null;
 
@@ -139,7 +139,7 @@ export class Activation {
     }
 
     depth(): uint32 { return rowCount(this.control); }
-    output(): RuntimeValue | null { return readStored(this.result); }
+    output(calls: Calls): RuntimeValue | null { return calls.read(this.result); }
     outputLocation(): Location | null { return storedLocation(this.result); }
     returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }

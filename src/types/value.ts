@@ -75,28 +75,43 @@ export class DefaultValue implements ImplicitlyCopyable {
 
 export type Stored = RuntimeValue | Location | null;
 
-export interface SlotOwner {
-    read(position: uint32): RuntimeValue | null;
-    take(this: mut<SlotOwner>, position: uint32): RuntimeValue | null;
-    write(this: mut<SlotOwner>, position: uint32, value: owned<Stored>, retain: boolean): void;
+export class CallId implements ImplicitlyCopyable {
+    readonly kind: "Activation";
+    private readonly position: uint32;
+    private readonly ordinal: uint32;
+
+    constructor(position: uint32, ordinal: uint32) {
+        this.kind = "Activation";
+        this.position = position;
+        this.ordinal = ordinal;
+    }
+
+    index(): uint32 { return this.position; }
+
+    same(other: CallId): boolean {
+        return this.position === other.position && this.ordinal === other.ordinal;
+    }
 }
+
+class CapturedCells implements ImplicitlyCopyable {
+    readonly kind: "CapturedCells";
+
+    constructor() { this.kind = "CapturedCells"; }
+}
+
+export const capturedCells = new CapturedCells();
+
+type SlotOwner = CallId | CapturedCells | Aggregate | InterfaceValue;
 
 export class Location {
     readonly kind: "Location";
-    private owner: SlotOwner;
-    private readonly position: uint32;
+    owner: SlotOwner;
+    readonly position: uint32;
 
     constructor(owner: SlotOwner, position: uint32) {
         this.kind = "Location";
         this.owner = owner;
         this.position = position;
-    }
-
-    read(): RuntimeValue | null { return this.owner.read(this.position); }
-    take(this: mut<Location>): RuntimeValue | null { return this.owner.take(this.position); }
-
-    write(this: mut<Location>, value: owned<Stored>, retain: boolean): void {
-        this.owner.write(this.position, value, retain);
     }
 }
 
@@ -105,9 +120,10 @@ export function storedLocation(slot: Stored): Location | null {
     return slot.kind === "Location" ? slot : null;
 }
 
-export function readStored(slot: Stored): RuntimeValue | null {
+export function readDirect(slot: Stored): RuntimeValue | null {
     if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
-    return slot.kind === "Location" ? slot.read() : slot;
+    if (slot.kind === "Location") throw new Error("Indirect location");
+    return slot;
 }
 
 export function releaseStored(slot: owned<Stored>): RuntimeValue | null {
@@ -123,7 +139,7 @@ export function takeStored(slot: owned<Stored>): RuntimeValue | null {
 
 type AggregateKind = "FixedArray" | "Nominal";
 
-export class Aggregate implements SlotOwner {
+export class Aggregate {
     readonly kind: AggregateKind;
     readonly type: TypeId;
     readonly count: uint32;
@@ -196,14 +212,17 @@ export class Aggregate implements SlotOwner {
     }
 
     address(position: uint32): Location {
-        const slot = this.storedPosition(position);
-        const binding = slot === null ? null : storedLocation(rowAt(this.values, slot));
-        return binding ?? new Location(this, position);
+        return this.binding(position) ?? new Location(this, position);
     }
 
-    read(position: uint32): RuntimeValue | null {
+    direct(position: uint32): RuntimeValue | null {
         const slot = this.storedPosition(position);
-        return slot === null ? this.defaultElement() : readStored(rowAt(this.values, slot));
+        return slot === null ? this.defaultElement() : readDirect(rowAt(this.values, slot));
+    }
+
+    binding(position: uint32): Location | null {
+        const slot = this.storedPosition(position);
+        return slot === null ? null : storedLocation(rowAt(this.values, slot));
     }
 
     take(this: mut<Aggregate>, position: uint32): RuntimeValue | null {
@@ -300,7 +319,7 @@ export class LanguageError {
     }
 }
 
-export class InterfaceValue implements SlotOwner {
+export class InterfaceValue {
     readonly kind: "Interface";
     readonly type: TypeId;
     readonly payload: Aggregate;
@@ -311,17 +330,6 @@ export class InterfaceValue implements SlotOwner {
         this.type = type;
         this.payload = payload;
         this.witness = witness;
-    }
-
-    read(position: uint32): RuntimeValue | null {
-        if (position !== 0) throw new Error("Invalid interface view");
-        return this;
-    }
-
-    take(this: mut<InterfaceValue>, _position: uint32): RuntimeValue | null { throw new Error("Read-only interface view"); }
-
-    write(this: mut<InterfaceValue>, _position: uint32, _value: owned<Stored>, _retain: boolean): void {
-        throw new Error("Read-only interface view");
     }
 }
 

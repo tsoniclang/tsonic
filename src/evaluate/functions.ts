@@ -9,9 +9,9 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, Callable, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
+import { aggregate, Callable, type CallId, capturedCells, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
-import type { CallId, Calls } from "./slots.js";
+import type { Calls } from "./slots.js";
 import { decision, type Frame } from "./frame.js";
 
 class Creation {
@@ -34,7 +34,7 @@ class Cell {
     }
 }
 
-export class CaptureStore implements SlotOwner {
+export class CaptureStore {
     private path: NodeList | null;
     private creations: List<Creation>;
     private cells: List<Cell>;
@@ -59,17 +59,7 @@ export class CaptureStore implements SlotOwner {
 
     count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
 
-    acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, writes: boolean, source: owned<Location | RuntimeValue>): void {
-        let value: RuntimeValue | Location;
-        let address = storedLocation(source);
-        if (address === null) {
-            if (moving || writes) throw new Error("Non-reading static capture");
-            value = source;
-        } else if (moving) {
-            const moved = address.take();
-            if (moved === null) throw new Error("Missing moved capture");
-            value = moved;
-        } else value = source;
+    acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, value: owned<Location | RuntimeValue>): void {
         const position = rowCount(this.cells);
         appendRow(this.cells, new Cell(moving, value));
         editRow(this.creations, id.index()).positions.append(position);
@@ -78,7 +68,7 @@ export class CaptureStore implements SlotOwner {
     address(id: CaptureId, slot: uint32): Location {
         const position = rowAt(this.creations, id.index()).positions.at(slot);
         const value = rowAt(this.cells, position).value;
-        return storedLocation(value) ?? new Location(this, position);
+        return storedLocation(value) ?? new Location(capturedCells, position);
     }
 
     withdraw(this: mut<CaptureStore>, id: CaptureId, slot: uint32): RuntimeValue | null {
@@ -96,8 +86,7 @@ export class CaptureStore implements SlotOwner {
 
     read(position: uint32): RuntimeValue | null {
         const value = rowAt(this.cells, position).value;
-        if (storedLocation(value) !== null) throw new Error("Indirect capture");
-        return readStored(value);
+        return readDirect(value);
     }
 
     write(this: mut<CaptureStore>, position: uint32, value: owned<Stored>, retain: boolean): void {
@@ -137,7 +126,7 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         : calls.captures.address(outer, inherited);
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
-        const value = aggregate(place.read());
+        const value = aggregate(calls.readAt(place));
         const step = decision(builder, calls.captures.projection(rest - 1));
         if (value === null) throw new Error("Missing capture owner");
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
@@ -171,9 +160,13 @@ function create(syntax: Syntax, builder: BodyBuilder, types: Types,
         const capture = action.captures.at(slot);
         const node = calls.captures.trace(syntax, capture, frame.site, reports);
         if (node === null) return null;
-        const place = root(calls, builder, node, capture, owner, frame.site, reports);
+        let place = root(calls, builder, node, capture, owner, frame.site, reports);
         if (place === null) return null;
-        calls.captures.acquire(key, action.moving, capture.writes, place);
+        if (action.moving) {
+            const moved = calls.take(place);
+            if (moved === null || calls.captures === null) throw new Error("Missing moved capture");
+            calls.captures.acquire(key, true, moved);
+        } else calls.captures.acquire(key, false, place);
     }
     return new Callable(type, frame.node, creator, key);
 }
@@ -191,8 +184,8 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
     const plan = action.captures;
     if (frame.next !== 0) {
-        const writes = plan.at(frame.next - 1).writes;
-        calls.captures.acquire(key, action.moving, writes, frame.takeCapture());
+        if (action.moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
+        calls.captures.acquire(key, false, frame.takeCapture());
     }
     if (frame.next === plan.count()) return true;
     if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;

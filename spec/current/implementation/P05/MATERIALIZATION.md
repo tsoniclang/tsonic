@@ -98,7 +98,13 @@ Identity owners cannot be copied or published as materialized constants.
 
 Locations have one owner and position: an activation slot, a capture or an
 aggregate element. A slot holding a loan forwards the original location
-directly. Keep the operations on a stored alternative distinct. A read
+directly. For calls retain the activation's stack position, creation
+ordinal and slot. Verify the ordinal when resolving the position so a
+later call at the same depth cannot satisfy an expired address. For a
+captured cell use its position in the active evaluation's capture store.
+Neither address retains a mutable table or a row across growth. Resolve
+a forwarded location once. Its destination must be a direct slot.
+Keep the operations on a stored alternative distinct. A read
 follows the binding, an owner take requires direct storage, and releasing
 a binding discards the location without touching its referent. Project
 the actual payload for a composite or constant observation. A false

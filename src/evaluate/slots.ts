@@ -4,61 +4,149 @@ import type { Action } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
+import { aggregate, type Aggregate, CallId, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
-
-export class CallId implements ImplicitlyCopyable {
-    private readonly position: uint32;
-
-    constructor(position: uint32) { this.position = position; }
-    index(): uint32 { return this.position; }
-}
 
 export class Calls {
     private rows: List<CallStorage> | null;
-
+    private ordinal: uint32;
     captures: CaptureStore | null;
 
     constructor() {
         this.rows = null;
+        this.ordinal = 0;
         this.captures = null;
     }
 
     enter(this: mut<Calls>): CallId {
         if (this.rows === null) this.rows = createList<CallStorage>();
-        const id = new CallId(rowCount(this.rows));
-        appendRow(this.rows, new CallStorage());
+        // Each call is covered by an admitted expression or release frame.
+        if (this.ordinal === 0xffff_ffff) throw new Error("Unadmitted activation");
+        const id = new CallId(rowCount(this.rows), this.ordinal);
+        this.ordinal += 1;
+        appendRow(this.rows, new CallStorage(id));
         return id;
     }
 
     at(id: owned<CallId>): borrow<CallStorage> {
         if (this.rows === null) throw new Error("Missing activation");
-        return rowAt(this.rows, id.index());
+        const storage = rowAt(this.rows, id.index());
+        if (!storage.id.same(id)) throw new Error("Expired activation");
+        return storage;
     }
 
     edit(this: mut<Calls>, id: owned<CallId>): mut<CallStorage> {
         if (this.rows === null) throw new Error("Missing activation");
-        return editRow(this.rows, id.index());
+        let storage = editRow(this.rows, id.index());
+        if (!storage.id.same(id)) throw new Error("Expired activation");
+        return storage;
     }
 
     leave(this: mut<Calls>, id: CallId): void {
         if (this.rows === null || rowCount(this.rows) !== id.index() + 1) throw new Error("Out of order call exit");
+        if (!rowAt(this.rows, id.index()).id.same(id)) throw new Error("Expired activation");
         popRow(this.rows);
+    }
+
+    readAt(address: Location): RuntimeValue | null {
+        const owner = address.owner;
+        const position = address.position;
+        if (owner.kind === "Activation") return readDirect(this.at(owner).stored(position));
+        if (owner.kind === "CapturedCells") {
+            if (this.captures === null) throw new Error("Missing capture storage");
+            return this.captures.read(position);
+        }
+        if (owner.kind === "Interface") {
+            if (position !== 0) throw new Error("Invalid interface view");
+            return owner;
+        }
+        return owner.direct(position);
+    }
+
+    read(value: Stored): RuntimeValue | null {
+        const address = storedLocation(value);
+        return address === null ? readDirect(value) : this.readAt(address);
+    }
+
+    take(this: mut<Calls>, address: mut<Location>): RuntimeValue | null {
+        const position = address.position;
+        if (address.owner.kind === "Activation") return this.edit(address.owner).take(position);
+        if (address.owner.kind === "CapturedCells") {
+            if (this.captures === null) throw new Error("Missing capture storage");
+            return this.captures.take(position);
+        }
+        if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
+        return address.owner.take(position);
+    }
+
+    write(this: mut<Calls>, address: mut<Location>, value: owned<Stored>, retain: boolean): void {
+        const position = address.position;
+        if (address.owner.kind === "Activation") this.edit(address.owner).write(position, value, retain);
+        else if (address.owner.kind === "CapturedCells") {
+            if (this.captures === null) throw new Error("Missing capture storage");
+            this.captures.write(position, value, retain);
+        } else if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
+        else address.owner.write(position, value, retain);
+    }
+
+    private update(this: mut<Calls>, id: CallId, slot: uint32, value: owned<RuntimeValue>): void {
+        let target = storedLocation(this.at(id).stored(slot));
+        if (target === null) this.edit(id).write(slot, value, false);
+        else this.write(target, value, false);
+    }
+
+    assign(this: mut<Calls>, id: CallId, node: NodeId, value: owned<RuntimeValue>): void {
+        const slot = this.at(id).localSlot(node);
+        this.update(id, slot, value);
+    }
+
+    replace(this: mut<Calls>, id: CallId, parameter: uint32, value: owned<RuntimeValue>): void {
+        const slot = this.at(id).parameterSlot(parameter);
+        this.update(id, slot, value);
+    }
+
+    prior(id: CallId, action: Action): RuntimeValue | null {
+        const storage = this.at(id);
+        const position = storage.priorSlot(action);
+        return position === null ? null : this.read(storage.stored(position));
+    }
+
+    receiver(id: CallId): Aggregate {
+        const storage = this.at(id);
+        const receiver = storage.hasReceiver() ? aggregate(this.read(storage.stored(0))) : null;
+        if (receiver === null) throw new Error("Missing instance receiver");
+        return receiver;
+    }
+
+    parameter(id: CallId, slot: uint32): RuntimeValue {
+        const storage = this.at(id);
+        const value = this.read(storage.stored(storage.parameterSlot(slot)));
+        if (value === null) throw new Error("Uninitialized argument");
+        return value;
+    }
+
+    local(id: CallId, node: NodeId): RuntimeValue {
+        const storage = this.at(id);
+        const value = this.read(storage.stored(storage.localSlot(node)));
+        if (value === null) throw new Error("Uninitialized local");
+        return value;
     }
 }
 
-export class CallStorage implements SlotOwner {
+export class CallStorage {
+    readonly id: CallId;
     specialization: InstanceId | null;
     captures: CaptureId | null;
     private slots: List<Stored>;
     private firstParameter: uint32;
     private locals: PairIndex | null;
 
-    constructor() {
+    constructor(id: CallId) {
+        this.id = id;
         this.specialization = null;
         this.captures = null;
         this.slots = createList<Stored>();
@@ -83,12 +171,6 @@ export class CallStorage implements SlotOwner {
         return value;
     }
 
-    receiver(): Aggregate {
-        const receiver = this.firstParameter === 0 ? null : aggregate(this.read(0));
-        if (receiver === null) throw new Error("Missing instance receiver");
-        return receiver;
-    }
-
     argument(this: mut<CallStorage>, value: owned<RuntimeValue | Location>): void {
         appendRow<Stored>(this.slots, value);
     }
@@ -105,7 +187,7 @@ export class CallStorage implements SlotOwner {
         return true;
     }
 
-    private localSlot(node: NodeId): uint32 {
+    localSlot(node: NodeId): uint32 {
         const slot = this.locals === null ? null : this.locals.lookup(node.index(), 0);
         if (slot === null) throw new Error("Missing local storage");
         return slot;
@@ -131,29 +213,18 @@ export class CallStorage implements SlotOwner {
         const slot = this.direct(action);
         const value = rowAt(this.slots, slot);
         if (value === null) throw new Error("Borrow of uninitialized place");
-        return storedLocation(value) ?? new Location(this, slot);
+        return storedLocation(value) ?? new Location(this.id, slot);
     }
 
-    read(slot: uint32): RuntimeValue | null {
-        return readStored(rowAt(this.slots, slot));
-    }
+    stored(slot: owned<uint32>): borrow<Stored> { return rowAt(this.slots, slot); }
 
     write(this: mut<CallStorage>, slot: uint32, value: owned<Stored>, retain: boolean): void {
         if (retain || storedLocation(value) !== null) throw new Error("Field initialization in activation");
-        let target = storedLocation(editRow(this.slots, slot));
-        if (target !== null) target.write(value, false);
-        else replaceRow(this.slots, slot, value);
+        if (storedLocation(this.stored(slot)) !== null) throw new Error("Indirect activation write");
+        replaceRow(this.slots, slot, value);
     }
 
-    parameter(slot: uint32): RuntimeValue {
-        const value = this.read(this.firstParameter + slot);
-        if (value === null) throw new Error("Uninitialized argument");
-        return value;
-    }
-
-    replace(this: mut<CallStorage>, slot: uint32, value: owned<RuntimeValue>): void {
-        this.write(this.firstParameter + slot, value, false);
-    }
+    parameterSlot(slot: uint32): uint32 { return this.firstParameter + slot; }
 
     bind(this: mut<CallStorage>, node: NodeId, value: owned<Stored>): void {
         if (this.locals === null) this.locals = new PairIndex();
@@ -162,26 +233,13 @@ export class CallStorage implements SlotOwner {
         else replaceRow(this.slots, previous, value);
     }
 
-    assign(this: mut<CallStorage>, node: NodeId, value: owned<RuntimeValue>): void {
-        this.write(this.localSlot(node), value, false);
-    }
-
-    prior(action: Action): RuntimeValue | null {
+    priorSlot(action: Action): uint32 | null {
         if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite") {
-            const slot = this.locals === null ? null : this.locals.lookup(action.local.index(), 0);
-            return slot === null ? null : this.read(slot);
+            return this.locals === null ? null : this.locals.lookup(action.local.index(), 0);
         }
-        if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.read(this.direct(action));
-        if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") {
-            return this.read(this.firstParameter + action.parameter);
-        }
+        if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.direct(action);
+        if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") return this.parameterSlot(action.parameter);
         throw new Error("Missing replaced owner");
-    }
-
-    local(node: NodeId): RuntimeValue {
-        const value = this.read(this.localSlot(node));
-        if (value === null) throw new Error("Uninitialized local");
-        return value;
     }
 
     withdraw(this: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, source: NodeId): RuntimeValue | null {
