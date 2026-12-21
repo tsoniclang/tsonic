@@ -425,8 +425,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || (operation.actuals === null ? 0 : operation.actuals.count()) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
                 || (operation.actuals === null && headers.callableType(operation.declaration).index() !== operation.signature.index())
                 || types.parameterCount(operation.signature) !== 2 || left === null || right === null
-                || !((types.kind(left.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(left.type), slot.operator) === slot.family)
-                    || (types.kind(right.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(right.type), slot.operator) === slot.family))
+                || !((types.kind(left.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(left.type), slot))
+                    || (types.kind(right.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(right.type), slot)))
                 || (!update && types.resultType(operation.signature).index() !== operation.type.index())) {
                 throw new Error("Crossed operator selection");
             }

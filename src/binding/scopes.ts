@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
+import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -45,6 +45,10 @@ class StaticParameter {
 export type InputSource = Local | Parameter | Constant;
 export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
 
+export function sameOperatorFamily(left: Family, right: Family): boolean {
+    return left.at(0).index() === right.at(0).index();
+}
+
 function operatorPosition(slot: SlotOperator): uint32 {
     if (slot === "Add") return 0;
     if (slot === "Subtract") return 1;
@@ -55,12 +59,12 @@ function operatorPosition(slot: SlotOperator): uint32 {
 }
 
 class OperatorGroup {
-    readonly table: OperatorTable;
+    readonly tablePosition: uint32;
     readonly operator: SlotOperator;
-    readonly family: Family;
+    family: Family;
 
-    constructor(table: OperatorTable, operator: SlotOperator, first: DeclarationId) {
-        this.table = table;
+    constructor(tablePosition: uint32, operator: SlotOperator, first: DeclarationId) {
+        this.tablePosition = tablePosition;
         this.operator = operator;
         this.family = new Family(first);
     }
@@ -295,6 +299,11 @@ export class Bindings {
         return group === null ? null : rowAt(this.rows.operatorGroups, group).family;
     }
 
+    hasOperator(owner: DeclarationId, slot: OperatorGroup): boolean {
+        const family = this.operatorFamily(owner, slot.operator);
+        return family !== null && sameOperatorFamily(family, slot.family);
+    }
+
     hasDecorator(id: DeclarationId, kind: DecoratorKind): boolean {
         const binding = this.decorator(id);
         return binding !== null && binding.kind === kind;
@@ -458,7 +467,7 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
     if (slot === null) return reports.report(Finding.operator("OP01", syntax.span(name), syntax.span(base)));
     const next = rowCount(rows.operatorGroups);
     const known = rows.operators.insert(owner.index(), operatorPosition(slot), next);
-    if (known === null) appendRow(rows.operatorGroups, new OperatorGroup(table, slot, method));
+    if (known === null) appendRow(rows.operatorGroups, new OperatorGroup(table.position, slot, method));
     else editRow(rows.operatorGroups, known).family.append(method, bindings.count());
     rows.operatorMethods.insert(method.index(), 0, known ?? next);
     return true;

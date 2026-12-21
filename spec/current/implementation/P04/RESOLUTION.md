@@ -21,6 +21,12 @@ selection phase.
   value. An unavailable transfer fails without another candidate.
   No selection on result type, initializer expectations,
   permissions or the existence of a convenient implementation.
+  Project a numeric operation to its overloadable slot or absence.
+  Within that slot, an owner's complete family is identified by its
+  first declaration. Two applications of one owner contribute the
+  family once, before charging candidates. Different owners contribute
+  their families in operand order. Verify the selected declaration
+  and the resolved core table position at publication.
 - A formal slot is an ordinary type, an unrestricted type constructor of
   fixed positive arity, or a particular static domain. A unary constructor
   must accept every ordinary type; testing today's concrete argument is

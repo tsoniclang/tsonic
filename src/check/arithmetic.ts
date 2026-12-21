@@ -1,5 +1,5 @@
 import type { Family } from "../binding/links.js";
-import type { Bindings } from "../binding/scopes.js";
+import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import { argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
@@ -7,7 +7,7 @@ import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { comparison, integerOnly, type NumericOperator, overloadable, shift, type SlotOperator } from "../model/operators.js";
+import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator } from "../model/operators.js";
 import { Error, type mut } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
@@ -41,7 +41,8 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
     operator: SlotOperator, reports: mut<Reports>): Candidates | null {
     const left = slotFamily(bindings, types, builder, syntax.child(node, 0), operator);
     const right = slotFamily(bindings, types, builder, syntax.child(node, 1), operator);
-    const family = left === null ? right : right === null || left === right ? left : new JointFamily(left, right);
+    const family = left === null ? right : right === null || sameOperatorFamily(left, right)
+        ? left : new JointFamily(left, right);
     if (family !== null && !reports.admitWork("candidate", family.count(), syntax.span(node))) return null;
     return family;
 }
@@ -84,8 +85,9 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
         }
     }
     if (family !== null) {
-        if (!overloadable(operator)) throw new Error("Unexpected operator family");
-        return callSlot(syntax, headers, builder, node, operator, family, literals, update, reports);
+        const slot = operatorSlot(operator);
+        if (slot === null) throw new Error("Unexpected operator family");
+        return callSlot(syntax, headers, builder, node, slot, family, literals, update, reports);
     }
     if (literals !== null) {
         resolveOperands(syntax, builder, types, node, literals, expected, operator, reports);

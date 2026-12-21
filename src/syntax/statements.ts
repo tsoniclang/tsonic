@@ -165,11 +165,14 @@ function finish(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<Li
     const form = current.form;
     if (current.update !== null) {
         events.close(current.update, scanner.range(current.start, events.at(events.count() - 1).span.end()), current.first);
-    } else if ((form === "ExpressionStatement" || form === "ForUpdate") && assignment(token)) {
-        if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
-        current.update = token;
-        appendRow(pending, new Expression(current.depth));
-        return true;
+    } else if (form === "ExpressionStatement" || form === "ForUpdate") {
+        const update = assignment(token);
+        if (update !== null) {
+            if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
+            current.update = update;
+            appendRow(pending, new Expression(current.depth));
+            return true;
+        }
     }
     const explicit = token === "Semicolon" && current.part !== "Update";
     if (current.part !== "Update" && !explicit) {

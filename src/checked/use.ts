@@ -83,7 +83,7 @@ export class CheckedUse {
         if (this.#role === "OperatorKey" || this.#role === "OperatorBase") {
             const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
             if (group === null) throw new Error("Missing operator key");
-            return issueCredential(this.#data.refs.core, group.table.position);
+            return issueCredential(this.#data.refs.core, group.tablePosition);
         }
         if (this.#role === "Decorator" || this.#role === "DecoratorName") {
             const role = this.#data.bindings.decorator(this.#owner.declaration);

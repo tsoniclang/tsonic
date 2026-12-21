@@ -8,9 +8,10 @@ export type NumericOperator = BinaryOperator | "Positive" | "Negate" | "Compleme
 export type NumericFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange";
 export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
 
-export function overloadable(operator: NumericOperator): operator is SlotOperator {
-    return operator === "Add" || operator === "Subtract" || operator === "Multiply"
-        || operator === "Divide" || operator === "Remainder";
+export function operatorSlot(operator: NumericOperator | null): SlotOperator | null {
+    if (operator === "Add" || operator === "Subtract" || operator === "Multiply"
+        || operator === "Divide" || operator === "Remainder") return operator;
+    return null;
 }
 
 export function operatorKey(name: string): SlotOperator | null {

@@ -5,7 +5,7 @@ import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { comparison, type NumericOperator, overloadable, shift } from "../model/operators.js";
+import { comparison, type NumericOperator, operatorSlot, shift } from "../model/operators.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
@@ -116,8 +116,9 @@ export class Visit {
                 || this.callee.kind === "MoveOperation"))) return this.expected;
         if (this.dependent !== null && this.next === 1) {
             const types = headers.types();
-            if (this.operator !== null && overloadable(this.operator)) {
-                this.candidates = candidatesFor(syntax, bindings, types, builder, this.node, this.operator, reports);
+            const slot = operatorSlot(this.operator);
+            if (slot !== null) {
+                this.candidates = candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
                 if (reports.stopped()) return null;
             }
             if (this.candidates === null) {
@@ -130,7 +131,7 @@ export class Visit {
             if (!headers.resolved(only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(only), this.dependent);
         }
-        if (this.operator !== null && overloadable(this.operator) && !syntax.literalOnly(this.node)) return null;
+        if (operatorSlot(this.operator) !== null && !syntax.literalOnly(this.node)) return null;
         if ((kind === "Assign" || this.update) && this.next === 1) {
             if (this.operator !== null && shift(this.operator)) return headers.types().primitive("UInt32");
             return builder.actionType(syntax.child(this.node, 0));
@@ -149,8 +150,8 @@ export class Visit {
 
     family(syntax: Syntax, bindings: Bindings, types: Types, builder: BodyBuilder, reports: mut<Reports>): Candidates | null {
         if (this.dependent !== null) return this.candidates;
-        if (this.operator === null || !overloadable(this.operator)) return null;
-        return candidatesFor(syntax, bindings, types, builder, this.node, this.operator, reports);
+        const slot = operatorSlot(this.operator);
+        return slot === null ? null : candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
     }
 
     defer(this: mut<Visit>, operand: PendingOperand): void {

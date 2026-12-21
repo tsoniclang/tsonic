@@ -142,8 +142,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if ((role === null) !== (decorator === null)) throw new Error("Crossed declaration decorator");
         if (decorator !== null) {
             const site = syntax.child(decorator, 0);
+            const resolved = bindings.moduleValue(site);
             if (bodies.useAt(decorator, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
-                || role === null || bindings.moduleValue(site) !== role
+                || role === null || resolved === null || resolved === "Absence" || resolved.kind !== role.kind
+                || resolved.position !== role.position
                 || (role.kind === "ReferenceDecorator" ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
                 throw new Error("Invalid declaration decorator");
             }
@@ -218,8 +220,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (key !== null) {
             const base = syntax.child(key, 0);
             const slot = bindings.operatorMethod(declaration);
-            if (parent === null || slot === null || bindings.operatorFamily(parent, slot.operator) !== slot.family
-                || bindings.moduleValue(base) !== slot.table || bodies.useAt(key, context) !== "OperatorKey"
+            const table = bindings.moduleValue(base);
+            if (parent === null || slot === null || !bindings.hasOperator(parent, slot)
+                || table === null || table === "Absence" || table.kind !== "OperatorTable" || table.position !== slot.tablePosition
+                || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
         } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
             || !sameDeclarationId(bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance"), declaration))) {
