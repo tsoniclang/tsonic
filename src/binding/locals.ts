@@ -1,14 +1,14 @@
 import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Bindings } from "./scopes.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export class CaptureUse {
+export class CaptureUse implements ImplicitlyCopyable {
     readonly occurrence: NodeId;
     readonly root: NodeId;
     readonly through: NodeId | null;
@@ -29,7 +29,7 @@ export class Captures {
         this.rows = createList<List<CaptureUse>>();
     }
 
-    uses(arrow: NodeId): List<CaptureUse> | null {
+    uses(arrow: owned<NodeId>): borrow<List<CaptureUse> | null> {
         const index = this.slots.lookup(arrow.index(), 0);
         return index === null ? null : rowAt(this.rows, index);
     }
@@ -41,13 +41,10 @@ export class Captures {
             const arrow = arrows.at(depth - 1);
             if (root.index() >= arrow.index() && root.index() < syntax.subtreeEnd(arrow)) break;
             if (!reports.admitWork("binding", 1, syntax.span(occurrence))) return false;
-            let uses = this.uses(arrow);
-            if (uses === null) {
-                uses = createList<CaptureUse>();
-                this.slots.insert(arrow.index(), 0, rowCount(this.rows));
-                appendRow(this.rows, uses);
-            }
-            appendRow(uses, new CaptureUse(occurrence, root, through));
+            const next = rowCount(this.rows);
+            const slot = this.slots.insert(arrow.index(), 0, next);
+            if (slot === null) appendRow(this.rows, createList<CaptureUse>());
+            appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root, through));
             through = arrow;
         }
         return true;

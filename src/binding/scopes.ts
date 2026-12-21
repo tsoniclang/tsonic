@@ -19,7 +19,7 @@ export class StaticInput implements ImplicitlyCopyable {
 
 export const extentInput = new StaticInput(null);
 
-class Local {
+class Local implements ImplicitlyCopyable {
     readonly kind: "Local";
     readonly declaration: NodeId;
     constructor(declaration: NodeId) {
@@ -28,7 +28,7 @@ class Local {
     }
 }
 
-class Parameter {
+class Parameter implements ImplicitlyCopyable {
     readonly kind: "Parameter";
     readonly slot: uint32;
     constructor(slot: uint32) {
@@ -37,7 +37,7 @@ class Parameter {
     }
 }
 
-class StaticParameter {
+class StaticParameter implements ImplicitlyCopyable {
     readonly kind: "StaticParameter";
     readonly owner: DeclarationId;
     readonly binder: NodeId;
@@ -308,7 +308,7 @@ export class Bindings {
         return row === 0 ? null : this.rows.heads.typeAt(row);
     }
 
-    operatorMethod(id: DeclarationId): OperatorGroup | null {
+    operatorMethod(id: owned<DeclarationId>): borrow<OperatorGroup | null> {
         const group = this.rows.operatorMethods.lookup(id.index(), 0);
         return group === null ? null : rowAt(this.rows.operatorGroups, group);
     }
