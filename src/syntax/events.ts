@@ -1,4 +1,4 @@
-import type { UpdateToken } from "../model/token.js";
+import type { AssignmentToken, ContainerForm, ProtectedForm, StatementProduction } from "../model/token.js";
 import { type BinaryOperator, comparison, type NumericOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -9,13 +9,21 @@ export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr"
 export type ExpressionForm = "Await" | "Arrow" | "Construct" | "Call" | "Index" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LeafForm = "IntegerArgument" | "Magnitude" | "TrueArgument" | "FalseArgument" | "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "Try" | "Catch" | "Finally" | "CatchParameter" | "Using" | "Throw" | "Yield"
-    | "ArrowParameter" | "NegativeArgument" | "ModuleConstant" | "While" | "For" | "ForUpdate" | "Break" | "Continue" | "OperatorKey" | "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "ExternalFunction" | "Parameter" | "GroupedType" | "UnionType"
-    | "OriginMap" | "OriginField" | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
+export type LocalForm = "Let" | "Const" | "UninitializedLet";
+export type StatementForm = StatementProduction | LocalForm | "ForUpdate" | "ModuleConstant";
+export type CallableForm = "Function" | "ExternalFunction" | "Method" | "StaticMethod" | "Requirement";
+type EnclosingForm = ProtectedForm | ContainerForm | StatementForm | AssignmentToken | CallableForm
+    | "CatchParameter" | "ArrowParameter" | "NegativeArgument" | "OperatorKey" | "Interface" | "Implements"
+    | "ReceiverParameter" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class"
+    | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Parameter" | "GroupedType" | "UnionType"
+    | "OriginMap" | "OriginField" | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication"
+    | "TypeArguments" | "TypeParameters" | "TypeParameter";
 type NameForm = "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
 
-export function numericOperator(kind: Form | "Module"): NumericOperator | null {
+export type NodeKind = "Module" | Form;
+
+export function numericOperator(kind: NodeKind): NumericOperator | null {
     if (kind === "UnaryPlus") return "Positive";
     if (kind === "UnaryMinus") return "Negate";
     if (kind === "Complement" || kind === "Add" || kind === "Subtract" || kind === "Multiply" || kind === "Divide"
@@ -27,7 +35,7 @@ export function numericOperator(kind: Form | "Module"): NumericOperator | null {
     return null;
 }
 
-export function numericSyntax(kind: Form | "Module"): boolean {
+export function numericSyntax(kind: NodeKind): boolean {
     if (kind === "IntegerLiteral" || kind === "FloatLiteral" || kind === "GroupedExpression") return true;
     const operation = numericOperator(kind);
     return operation !== null && !comparison(operation);

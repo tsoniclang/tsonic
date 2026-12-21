@@ -1,9 +1,9 @@
-import { assignment, type UpdateToken } from "../model/token.js";
+import { assignment, type AssignmentToken, type ContainerForm, type HandlerClause, type ProtectedForm } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
-import type { Completions } from "./events.js";
+import type { Completions, LocalForm, StatementForm } from "./events.js";
 import { type Operator, readExpression, startsExpression } from "./expressions.js";
 import { binding, failure, keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -34,12 +34,8 @@ const statementEnd = new Point(10);
 const expressionStep = new Point(11);
 const handlerStep = new Point(12);
 
-type Form = "Break" | "Continue" | "ForUpdate" | "Return" | "ExpressionStatement" | "Let" | "Const"
-    | "UninitializedLet" | "ModuleConstant" | "Throw" | "Yield" | "Using";
-type Container = "Block" | "If" | "For" | "While";
-
 function declaration(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, constant: boolean,
-    reports: mut<Reports>): "Const" | "Let" | "UninitializedLet" | null {
+    reports: mut<Reports>): LocalForm | null {
     const site = scanner.span();
     if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return null;
     if (!binding(scanner, events, reports)) return null;
@@ -61,13 +57,13 @@ function declaration(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
 }
 
 class Enclosing implements ImplicitlyCopyable {
-    readonly kind: Container;
+    readonly kind: ContainerForm;
     readonly depth: uint32;
     readonly first: uint32;
     readonly start: uint32;
     readonly resume: Point;
 
-    constructor(kind: Container, depth: uint32, first: uint32, start: uint32, resume: Point) {
+    constructor(kind: ContainerForm, depth: uint32, first: uint32, start: uint32, resume: Point) {
         this.kind = kind;
         this.depth = depth;
         this.first = first;
@@ -82,10 +78,10 @@ class Statement {
     readonly first: uint32;
     readonly start: uint32;
     readonly keywordEnd: uint32;
-    readonly form: Form;
-    update: "Assign" | UpdateToken | null;
+    readonly form: StatementForm;
+    update: AssignmentToken | null;
 
-    constructor(resume: Point, depth: uint32, first: uint32, start: uint32, keywordEnd: uint32, form: Form) {
+    constructor(resume: Point, depth: uint32, first: uint32, start: uint32, keywordEnd: uint32, form: StatementForm) {
         this.update = null;
         this.resume = resume;
         this.depth = depth;
@@ -113,7 +109,7 @@ class Protected {
     readonly depth: uint32;
     readonly first: uint32;
     readonly start: uint32;
-    clause: "Catch" | "Finally" | null;
+    clause: HandlerClause | null;
     clauseStart: uint32;
     clauseFirst: uint32;
 
@@ -162,7 +158,7 @@ class Body {
         const first = events.count();
         const ordinary = resume.same(blockChild) || resume.same(afterThen) || resume.same(closeControl);
         const constant = keyword(scanner, "const");
-        let form: Form;
+        let form: StatementForm;
         let expression = false;
         if (ordinary && usingDeclaration(scanner)) {
             if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)
@@ -241,7 +237,7 @@ class Body {
     }
 
     private protectedBlock(this: mut<Body>, scanner: mut<Scanner>, events: Completions, depth: uint32,
-        form: "Try" | "Catch" | "Finally", reports: mut<Reports>): boolean {
+        form: ProtectedForm, reports: mut<Reports>): boolean {
         if (scanner.kind() !== "LBrace") return failure(scanner, reports, "LBrace", form, false);
         return reports.enter("statement", depth, scanner.span()) && this.block(scanner, events, depth + 1, handlerStep, reports);
     }

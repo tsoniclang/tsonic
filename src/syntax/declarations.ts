@@ -2,7 +2,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
 import type { mut, owned, uint32 } from "../platform/core.js";
-import { Completions } from "./events.js";
+import { type CallableForm, Completions } from "./events.js";
 import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
@@ -10,9 +10,8 @@ import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
 import { FunctionModifier, type ParsedFile, SyntaxBuilder } from "./tree.js";
 
-function modifier(scanner: mut<Scanner>, name: "private" | "public" | "readonly" | "static"): boolean {
-    if (!keyword(scanner, name)) return false;
-    const next = scanner.followingWord(name === "static");
+function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean {
+    const next = scanner.followingWord(allowLineBreak);
     return next !== null && (word(next) || next === "LBracket");
 }
 
@@ -100,7 +99,7 @@ class Parser {
         return open === 0;
     }
 
-    private callable(this: mut<Parser>, form: "Function" | "ExternalFunction" | "Method" | "StaticMethod" | "Requirement", start: uint32,
+    private callable(this: mut<Parser>, form: CallableForm, start: uint32,
         first: uint32, name: Span, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
         if (this.scanner.kind() !== "LParen") {
@@ -165,14 +164,14 @@ class Parser {
                 return false;
             }
         }
-        const restricted = modifier(this.scanner, "private");
-        if (restricted || modifier(this.scanner, "public")) {
+        const restricted = keyword(this.scanner, "private") && memberFollows(this.scanner, false);
+        if (restricted || (keyword(this.scanner, "public") && memberFollows(this.scanner, false))) {
             if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
             events.leaf(restricted ? "Private" : "Public", this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
-        const shared = modifier(this.scanner, "static");
-        const frozen = modifier(this.scanner, "readonly");
+        const shared = keyword(this.scanner, "static") && memberFollows(this.scanner, true);
+        const frozen = keyword(this.scanner, "readonly") && memberFollows(this.scanner, false);
         if (decorated && (shared || frozen)) {
             return failure(this.scanner, reports, "BindingName", "Decorator", true);
         }

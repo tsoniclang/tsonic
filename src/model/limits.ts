@@ -39,8 +39,10 @@ export type SourceCode =
     | "ENTRY02" | "ENTRY04" | "BODY01" | "BODY05" | "LOOP02" | "CALL02" | "CALL04" | "CALL05";
 
 export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "specialization" | "conformance" | "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
-    | "selection" | "publication" | "substitution" | "relation";
+export type PassCharge = "binding" | "headers" | "bodies" | "publication";
+export type SemanticCharge = PassCharge | "specialization" | "conformance" | "flow" | "access" | "storage" | "constant"
+    | "literal" | "candidate" | "resolution" | "dependency" | "alternatives" | "ordering"
+    | "selection" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 
 export class EvaluationSite implements ImplicitlyCopyable {

@@ -7,16 +7,19 @@ import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, ty
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { type Completions, type Form, numericSyntax } from "./events.js";
+import type { PassCharge } from "../model/limits.js";
+import { type Completions, type NodeKind, numericSyntax } from "./events.js";
 
-export type NodeKind = "Module" | Form;
+export type { NodeKind } from "./events.js";
+
+type ModifierKind = "Async" | "Generator";
 
 export class FunctionModifier implements ImplicitlyCopyable {
-    readonly kind: "Async" | "Generator";
+    readonly kind: ModifierKind;
     readonly span: Span;
     readonly exported: boolean;
 
-    constructor(kind: "Async" | "Generator", span: Span, exported: boolean) {
+    constructor(kind: ModifierKind, span: Span, exported: boolean) {
         this.kind = kind;
         this.span = span;
         this.exported = exported;
@@ -285,7 +288,7 @@ export class Syntax implements SourceIndex {
     definitionCount(): uint32 { return this.definitions.count(); }
     definition(position: uint32): NodeId { return new NodeId(this.definitions.at(position)); }
 
-    admitPass(phase: "binding" | "headers" | "bodies" | "publication", reports: mut<Reports>): boolean {
+    admitPass(phase: PassCharge, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
             const file = this.file(position);
             if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
@@ -598,7 +601,7 @@ export class Syntax implements SourceIndex {
         return payload < firstModifier ? null : rowAt(file.parsed.rows.modifiers, payload - firstModifier);
     }
 
-    functionKind(definition: NodeId): "Ordinary" | "Async" | "Generator" {
+    functionKind(definition: NodeId): "Ordinary" | ModifierKind {
         const modifier = this.functionModifier(definition);
         return modifier === null ? "Ordinary" : modifier.kind;
     }
