@@ -262,17 +262,19 @@ of [overload resolution](../../GENERICS.md#overloads):
    passed as a value remains FunctionValue, not an invocation.
 
 5. Check access **only for the selection**. An exclusive slot reports
-   MutArgument; `parameterAccess` on the instantiated signature and
+   MutArgument; an [owned slot](../P06/OWNED.md) reports OwnedArgument.
+   `parameterAccess` on the instantiated signature and
    `argumentAccess` on the invocation must agree. A method exposes
-   `receiverAccess` (Read, Mut or Static) separately. Use actual lexical
+   `receiverAccess` (Read, Mut, Owned or Static) separately. Use actual lexical
    binding identities and ordered field projections, not names or
    expression equality. Require initialized writable storage through
    the entire path and the exact selected referent. ACCESS01 identifies
    a non-writable operand, ACCESS02 an inexact writable type; relate the
    selected source formal when present. A direct parameter destination
-   uses ParameterPlace and its assignment uses ReplaceParameter, never
-   a new local. Both retain the actual parameter slot.
-6. For a statement containing an exclusive invocation or compound update,
+   uses ParameterPlace. Its assignment retains the actual slot, never a
+   new local. Use ReplaceParameter for ready storage; an owned parameter
+   can instead require InitializeParameter or ConditionalParameterWrite.
+6. For a statement containing a non-read input, move or compound update,
    check its selected operations in evaluation order on a bounded stack.
    Hold the receiver and addressable arguments until their own call
    returns. Reading an already-evaluated temporary is not a loan of the

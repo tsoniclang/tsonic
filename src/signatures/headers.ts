@@ -7,7 +7,7 @@ import type { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Types } from "../types/formation.js";
+import { type ArgumentAccess, type ReceiverAccess, Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { HeaderInputs, type HeaderTask } from "./inputs.js";
 import { checkInterfaces, Conformance } from "./interfaces.js";
@@ -147,7 +147,7 @@ export class Headers {
         return this.declaredType(id);
     }
 
-    receiverAccess(id: DeclarationId): "Read" | "Mut" {
+    receiverAccess(id: DeclarationId): ReceiverAccess {
         return this.annotations.receiverAccess(this.syntax, this.syntax.definition(id.index()));
     }
 
@@ -163,6 +163,8 @@ export class Headers {
 
     inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
+
+    parameterAccess(parameter: NodeId): ArgumentAccess { return this.annotations.access(this.syntax, parameter); }
 }
 
 function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: DeclarationId,
@@ -172,7 +174,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     if (owner === null) throw new Error("Operator outside a class");
     const name = syntax.span(bindings.nameNode(method));
     const containing = syntax.span(bindings.nameNode(owner));
-    if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasMutableInput(signature)) {
+    if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
         return reports.report(Finding.operator("OP02", name, containing));
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {

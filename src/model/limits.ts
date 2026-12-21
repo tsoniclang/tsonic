@@ -65,6 +65,8 @@ export type SourceCode =
     | "BODY03"
     | "BODY04"
     | "BODY05"
+    | "ARROW01"
+    | "ARROW02"
     | "LOOP01"
     | "LOOP02"
     | "CONST01"

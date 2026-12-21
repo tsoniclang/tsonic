@@ -1,7 +1,7 @@
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { Instance } from "./instances.js";
 import type { MethodCall, SourceCall } from "./operations.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -99,7 +99,46 @@ const typed = 5;
 
 type Request = Demand | Initializer | Header | Witness;
 
+export class ArrowExpectation {
+    readonly site: NodeId;
+    readonly signature: TypeId;
+
+    constructor(site: NodeId, signature: TypeId) {
+        this.site = site;
+        this.signature = signature;
+    }
+}
+
+export class ArrowTrials {
+    readonly subject: ArrowExpectation | null;
+    readonly independent: PairIndex;
+    private answers: PairIndex | null = null;
+    waiting: ArrowExpectation | null = null;
+
+    constructor(subject: ArrowExpectation | null, independent: PairIndex) {
+        this.subject = subject;
+        this.independent = independent;
+    }
+
+    check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId): boolean | null {
+        const answer = this.answers?.lookup(site.index(), signature.index())
+            ?? this.independent.lookup(site.index(), signature.index());
+        if (answer !== null) return answer !== 0;
+        this.waiting = new ArrowExpectation(site, signature);
+        return null;
+    }
+
+    answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): void {
+        const expectation = this.waiting;
+        if (expectation === null) throw new Error("Missing arrow trial");
+        const table = independent ? this.independent : this.answers ??= new PairIndex();
+        table.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        this.waiting = null;
+    }
+}
+
 export class Preparation {
+    arrows: ArrowTrials | null = null;
     private readonly stack = new List<Request | Expansion>();
     private readonly states = new PairIndex();
     private waiting: Request | null = null;
@@ -126,7 +165,16 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    pending(): boolean { return this.waiting !== null || this.application !== null; }
+    trial(): boolean { return this.arrows !== null && this.arrows.subject !== null; }
+
+    checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId): boolean | null {
+        this.arrows ??= new ArrowTrials(null, new PairIndex());
+        return this.arrows.check(site, signature);
+    }
+
+    pending(): boolean {
+        return this.waiting !== null || this.application !== null || (this.arrows !== null && this.arrows.waiting !== null);
+    }
 
     requireApplication(this: mut<Preparation>, application: Application): void {
         if (this.pending()) throw new Error("Unprocessed application demand");

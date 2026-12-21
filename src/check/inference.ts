@@ -76,6 +76,24 @@ class Solutions {
         return solution.site;
     }
 
+    matchArrow(this: mut<Solutions>, syntax: Syntax, headers: Headers, formal: TypeId, arrow: NodeId, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        if (!types.open(formal) || types.kind(formal) !== "Callable") return true;
+        const count = syntax.parameterCount(arrow);
+        if (count !== types.parameterCount(formal)) return true;
+        if (!reports.admitWork("candidate", count + 1, syntax.span(arrow))) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const parameter = syntax.parameter(arrow, slot);
+            if (syntax.localType(parameter) === null) continue;
+            const actual = headers.typeAt(parameter);
+            if (actual === null || !this.match(types, types.parameterType(formal, slot), actual, syntax.span(parameter), reports)) return false;
+        }
+        const result = syntax.arrowResult(arrow);
+        if (result === null) return true;
+        const actual = headers.typeAt(result);
+        return actual !== null && this.match(types, types.resultType(formal), actual, syntax.span(result), reports);
+    }
+
     match(this: mut<Solutions>, types: Types, formal: TypeId, actual: TypeId, site: Span,
         reports: mut<Reports>): boolean {
         if (types.kind(actual) === "Never") return true;
@@ -173,7 +191,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             if (literal) actual = domain === null ? null : staticLiteral(syntax, types, node, domain, reports);
             else if (named && domain !== null) {
                 if (locals === null) throw new Error("Missing explicit argument scope");
-                if (source.kind === "Local" && !locals.writes.readableInput(node)) {
+                if (!builder.preparation.trial() && source.kind === "Local" && !locals.writes.readableInput(node)) {
                     return Choice.right(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
@@ -212,6 +230,12 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
             if (literals !== null && literals.at(first + slot) !== null) continue;
             const node = syntax.child(call, first + slot);
+            const arrow = literals?.arrow(first + slot) ?? null;
+            if (arrow !== null) {
+                if (solution.matchArrow(syntax, headers, types.parameterType(domain, slot), arrow.site, reports)) continue;
+                if (reports.stopped()) return null;
+                return Choice.right(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
+            }
             const argument = builder.action(node);
             if (argument === null) throw new Error("Missing input equation");
             if (!solution.match(types, types.parameterType(domain, slot), argument.type, syntax.span(node), reports)) {

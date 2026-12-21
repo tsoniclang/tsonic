@@ -19,9 +19,8 @@ class LoopRange {
     }
 }
 
-export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody): void {
-    const control = new Control(syntax, body.body());
-    const root = body.root();
+export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody, root: ScopeExits): uint32 {
+    const control = new Control(syntax, root.block);
     let count: uint32 = 0;
     let next: uint32 = 0;
     let stream: uint32 = 0;
@@ -33,7 +32,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, b
             const node = control.statement();
             if (syntax.kind(node) === "For") {
                 const scope = bindings.scopeOf(node);
-                if (scope.index() !== body.scope().index() + count || bindings.blockNode(scope).index() !== node.index()
+                if (bindings.blockNode(scope).index() !== node.index()
                     || bindings.ownerOf(scope)?.index() !== body.declaration().index()) throw new Error("Wrong loop binding");
                 count += 1;
             }
@@ -79,7 +78,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, b
         if (point === "Enter") {
             const node = control.statement();
             const scope = bindings.scopeOf(node);
-            if (scope.index() !== body.scope().index() + count || bindings.blockNode(scope).index() !== node.index()
+            if (bindings.blockNode(scope).index() !== node.index()
                 || bindings.ownerOf(scope)?.index() !== body.declaration().index()) throw new Error("Wrong block binding");
             count += 1;
             control.enter(stream);
@@ -131,10 +130,11 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, b
     }
     if (control.live()) {
         const exit = root.exit(next);
-        if (exit.kind !== "Normal" || exit.source.index() !== body.body().index()) throw new Error("Missing fallthrough");
+        if (exit.kind !== "Normal" || exit.source.index() !== root.block.index()) throw new Error("Missing fallthrough");
         next += 1;
     }
-    if (count !== body.scopeCount() || next !== root.exitCount()) throw new Error("Unconsumed body exit");
+    if (next !== root.exitCount()) throw new Error("Unconsumed body exit");
+    return count;
 }
 
 export class CheckedExit {

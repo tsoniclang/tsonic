@@ -1,4 +1,4 @@
-import { type CoreCatalog, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
+import { type Collection, type CoreCatalog, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -271,6 +271,16 @@ export class Bindings {
         return syntax.kind(name) === "ValueName" ? this.expressionValue(syntax, owner, name) : null;
     }
 
+    finFactory(owner: DeclarationId, call: NodeId): Collection | null {
+        const syntax = this.rows.syntax;
+        const member = syntax.ungroup(syntax.child(call, 0));
+        if (syntax.kind(member) !== "Member" || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
+        const base = syntax.ungroup(syntax.child(member, 0));
+        if (syntax.kind(base) !== "ValueName") return null;
+        const value = this.expressionValue(syntax, owner, base);
+        return value !== "Absence" && value?.kind === "Collection" && value.name === "Fin" ? value : null;
+    }
+
     expressionValue(syntax: Syntax, owner: DeclarationId, node: NodeId): ValueBinding | null {
         const definition = this.definition(owner);
         if (syntax.kind(definition) !== "ModuleConstant") return this.value(syntax, this.blockScope(owner), node);
@@ -278,7 +288,8 @@ export class Bindings {
             || node.index() < syntax.constantValue(definition).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this initializer");
         }
-        return this.moduleValue(node);
+        const row = this.rows.resolutions.at(node.index());
+        return row === 0 ? this.moduleValue(node) : new Local(new NodeId(row - 1));
     }
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -445,6 +456,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
     const bindings = new Bindings(rows, symbols);
+    let pendingArrow: NodeId | null = null;
     let pendingCall: NodeId | null = null;
     let patternCall: NodeId | null = null;
     let patternEnd: uint32 = 0;
@@ -459,8 +471,14 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             next += 1;
         }
         locals.leave(position);
+        const arrow = pendingArrow !== null && syntax.arrowBody(pendingArrow).index() === position ? pendingArrow : null;
+        if (arrow !== null) {
+            if (!locals.enter(syntax, bindings.declarationAt(next - 1), arrow, bindings, reports, arrow)) return null;
+            pendingArrow = null;
+        }
+        if (kind === "Arrow") pendingArrow = node;
         if (kind === "Block" || kind === "For") {
-            if (!locals.enter(syntax, bindings.declarationAt(next - 1), node, bindings, reports)) return null;
+            if (!locals.enter(syntax, bindings.declarationAt(next - 1), node, bindings, reports, arrow ?? node)) return null;
             rows.resolutions.append(syntax.fileCount() + rows.blocks.count());
             rows.owners.append(next - 1);
             rows.blocks.append(position);
@@ -489,18 +507,22 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         }
         if (kind === "Call" && syntax.typeArguments(node) !== null) {
             const head = syntax.ungroup(syntax.child(node, 0));
-            if (syntax.kind(head) === "ValueName") pendingCall = node;
+            if (syntax.kind(head) === "ValueName" || (syntax.kind(head) === "Member"
+                && syntax.kind(syntax.ungroup(syntax.child(head, 0))) === "ValueName")) pendingCall = node;
         }
+        let factory = false;
         if (kind === "TypeArguments" && pendingCall !== null) {
-            const value = bindings.callTarget(bindings.declarationAt(next - 1), pendingCall);
+            const owner = bindings.declarationAt(next - 1);
+            const value = bindings.callTarget(owner, pendingCall);
             if (value !== "Absence" && value?.kind === "PatternOperation") {
                 patternCall = pendingCall;
                 patternEnd = syntax.subtreeEnd(node);
             }
+            factory = value === null && syntax.childCount(node) === 1 && bindings.finFactory(owner, pendingCall) !== null;
             pendingCall = null;
         }
         if (kind === "TypeArguments" && position >= patternEnd) {
-            bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(next - 1), node, null);
+            bindInputs(syntax, bindings, rows, locals, bindings.declarationAt(next - 1), node, factory ? "Extent" : null);
         }
         if (position < patternEnd && patternCall !== null) {
             if (kind === "TypeApplication") {

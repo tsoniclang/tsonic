@@ -3,8 +3,8 @@ import { List } from "../platform/list.js";
 import type { ScalarValue } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
-import type { Partition, TypeList } from "../types/formation.js";
-import type { ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { ArgumentAccess, Partition, ReceiverAccess, TypeList } from "../types/formation.js";
+import type { Collection, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -19,18 +19,20 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
 
 type JumpKind = "Break" | "Continue";
 type Evaluation = "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
-    | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
+    | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard" | "Closure";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
-type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
+type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
+    | "InitializeParameter" | "ConditionalParameterWrite" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
 export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
+    | ArrayBuild | CollectionHead | FinFrom
     | Branch | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
     | IndexSelection | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
-    | SourceCall | ValueCall | ConversionTarget | Conversion;
+    | SourceCall | ValueCall | ConversionTarget | Conversion | ArrowInput;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -160,6 +162,23 @@ export class ConstantRead {
     }
 }
 
+export class ArrowInput {
+    readonly kind: "ArrowParameter" | "ArrowParameterName";
+    readonly type: TypeId;
+    readonly local: NodeId;
+    readonly parameter: uint32;
+    readonly access: ArgumentAccess;
+
+    constructor(kind: "ArrowParameter" | "ArrowParameterName", type: TypeId, local: NodeId,
+        parameter: uint32, access: ArgumentAccess) {
+        this.kind = kind;
+        this.type = type;
+        this.local = local;
+        this.parameter = parameter;
+        this.access = access;
+    }
+}
+
 export class LocalAction {
     readonly kind: LocalUse;
     readonly type: TypeId;
@@ -179,12 +198,12 @@ export class MethodSelection {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly base: NodeId;
-    readonly access: "Static" | "Read" | "Mut";
+    readonly access: "Static" | ReceiverAccess;
     readonly bound: NodeId | null;
     readonly actuals: TypeList | null;
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | "Read" | "Mut", bound: NodeId | null, actuals: TypeList | null) {
+        base: NodeId, access: "Static" | ReceiverAccess, bound: NodeId | null, actuals: TypeList | null) {
         this.actuals = actuals;
         this.bound = bound;
         this.kind = kind;
@@ -259,6 +278,45 @@ export class Initializer {
     constructor(declaration: DeclarationId, signature: TypeId) {
         this.declaration = declaration;
         this.signature = signature;
+    }
+}
+
+export class ArrayBuild {
+    readonly kind: "FixedArrayZero" | "FixedArrayElements";
+    readonly type: TypeId;
+    readonly collection: Collection;
+    readonly requiredExtent: uint32 | null;
+
+    constructor(type: TypeId, collection: Collection, requiredExtent: uint32 | null) {
+        this.type = type;
+        this.collection = collection;
+        this.requiredExtent = requiredExtent;
+        this.kind = requiredExtent === null || requiredExtent === 0 ? "FixedArrayZero" : "FixedArrayElements";
+    }
+}
+
+type CollectionRole = "ArrayName" | "ArrayTarget" | "FinQualifier" | "FinFactoryName" | "FinFactory";
+
+export class CollectionHead {
+    readonly kind: CollectionRole;
+    readonly type: TypeId;
+    readonly collection: Collection;
+
+    constructor(kind: CollectionRole, type: TypeId, collection: Collection) {
+        this.kind = kind;
+        this.type = type;
+        this.collection = collection;
+    }
+}
+
+export class FinFrom {
+    readonly kind: "FinFrom" = "FinFrom";
+    readonly type: TypeId;
+    readonly target: CollectionHead;
+
+    constructor(type: TypeId, target: CollectionHead) {
+        this.type = type;
+        this.target = target;
     }
 }
 
@@ -506,6 +564,7 @@ export class ValueCall {
 
 export function selectedSignature(action: Action): TypeId | null {
     switch (action.kind) {
+        case "FinFrom":
         case "MethodCall":
         case "SourceCall":
         case "TypeTest":

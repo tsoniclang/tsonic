@@ -168,6 +168,8 @@ export class ExpressionChoice {
         else this.first = false;
     }
 
+    enabled(): boolean { return this.inSecond ? this.second : this.first; }
+
     continues(): boolean { return this.first || this.second; }
 
     alternate(this: mut<ExpressionChoice>, writes: mut<Initialization>, types: Types, reports: mut<Reports>): boolean {

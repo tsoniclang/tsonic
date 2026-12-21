@@ -51,7 +51,6 @@ export class Repetition {
         const site = syntax.span(node);
         if (this.before) {
             this.before = false;
-            if (syntax.kind(node) === "For") ranges.append(null);
             const initial = syntax.loopInitializer(node);
             if (initial !== null) {
                 writes.enter(control.live());
@@ -74,7 +73,7 @@ export class Repetition {
         if (result === "NoReturn" && reached) this.exits.append(new Completion("NoReturn", node));
         const action = builder.action(node);
         const branch = action?.kind === "Branch" ? action : null;
-        control.open(this.initialStop !== null, branch?.outcome ?? "Either");
+        control.open(this.initialStop !== null, branch?.outcome ?? "Either", locals.pendingTruth());
         const types = headers.types();
         if (control.skips()) {
             const mark = writes.mark();
@@ -140,14 +139,17 @@ export class Repetition {
             return "Repeat";
         }
         if (!reports.admitWork("flow", this.exits.count(), site)) return null;
-        const scope = syntax.kind(this.node) === "For" ? new List<Completion>() : null;
+        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? new List<Completion>() : null;
         for (let index: uint32 = 0; index < this.exits.count(); index += 1) {
             const edge = this.exits.at(index);
             if (edge.kind === "Continue") continue;
             if (scope !== null) scope.append(edge);
             if (edge.kind !== "Break") this.previous.append(edge);
         }
-        if (scope !== null) ranges.replace(round.scopes - 1, new ScopeExits(this.node, 0, scope, control.skips()));
+        if (scope !== null) {
+            const slot = bindings.scopeOf(this.node).index() - bindings.blockScope(owner).index();
+            ScopeExits.store(ranges, slot, new ScopeExits(this.node, 0, scope, control.skips()));
+        }
         control.close(false);
         if (scope !== null && control.live() && !writes.leaveScope(syntax, this.node, reports)) {
             if (reports.stopped()) return null;

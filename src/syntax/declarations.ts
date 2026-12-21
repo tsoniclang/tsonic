@@ -264,7 +264,10 @@ class Parser {
         }
         if (keyword(this.scanner, "const")) {
             const events = new Completions();
-            return readConstant(this.scanner, events, start, reports) && this.builder.appendItem(exported, events, reports);
+            const unmatched = readConstant(this.scanner, events, start, reports);
+            if (unmatched === null) return this.builder.appendItem(exported, events, reports);
+            this.depth = unmatched;
+            return false;
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;

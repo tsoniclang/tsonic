@@ -23,10 +23,18 @@ class Fork {
     readonly alternate: uint32;
     readonly end: uint32;
     readonly entersElse: boolean;
+    readonly pending: boolean;
+    readonly enteredPending: boolean;
+    readonly priorBreak: boolean;
+    thenBreak = false;
+    thenPending = false;
     leavesThen: boolean | null = null;
 
-    constructor(syntax: Syntax, node: NodeId, entersElse: boolean) {
+    constructor(syntax: Syntax, node: NodeId, entersElse: boolean, pending: boolean, enteredPending: boolean, priorBreak: boolean) {
         this.node = node;
+        this.priorBreak = priorBreak;
+        this.pending = pending;
+        this.enteredPending = enteredPending;
         this.end = syntax.subtreeEnd(node);
         this.alternate = syntax.childCount(node) === 3 ? syntax.child(node, 2).index() : this.end;
         this.entersElse = entersElse;
@@ -39,10 +47,16 @@ class Loop {
     readonly end: uint32;
     readonly entered: boolean;
     readonly skips: boolean;
+    readonly enteredPending: boolean;
+    readonly pending: boolean;
+    readonly priorBreak: boolean;
     exits = false;
     steps = false;
 
-    constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean) {
+    constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean, pending: boolean, enteredPending: boolean, priorBreak: boolean) {
+        this.priorBreak = priorBreak;
+        this.pending = pending;
+        this.enteredPending = enteredPending;
         this.node = node;
         this.end = syntax.subtreeEnd(node);
         this.entered = entered;
@@ -57,6 +71,8 @@ export class Control {
     private pending = new List<Block | Fork | Loop>();
     private loops = new List<Loop>();
     private reachable = true;
+    private requiresValue = false;
+    private provenBreak = false;
 
     constructor(syntax: Syntax, block: NodeId) {
         this.syntax = syntax;
@@ -65,6 +81,8 @@ export class Control {
     }
 
     live(): boolean { return this.reachable; }
+
+    provesFallthrough(): boolean { return this.reachable && !this.requiresValue; }
 
     private branch(): Fork {
         const frame = this.pending.at(this.pending.count() - 1);
@@ -90,10 +108,12 @@ export class Control {
         return this.loops.count() === 0 ? null : this.loops.at(this.loops.count() - 1).node;
     }
 
-    open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome): void {
+    open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome, pending: boolean = false): void {
         const node = this.statement();
         const reached = this.reachable && !initialStop;
-        const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"));
+        const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"),
+            pending && outcome === "Either", this.requiresValue, this.provenBreak);
+        this.provenBreak = false;
         this.pending.append(loop);
         this.loops.append(loop);
         this.reachable = reached && (outcome === "Either" || outcome === "Then");
@@ -103,8 +123,10 @@ export class Control {
     jump(this: mut<Control>, kind: "Break" | "Continue"): void {
         if (!this.reachable) return;
         const loop = this.loops.at(this.loops.count() - 1);
-        if (kind === "Break") loop.exits = true;
-        else loop.steps = true;
+        if (kind === "Break") {
+            loop.exits = true;
+            if (!this.requiresValue) this.provenBreak = true;
+        } else loop.steps = true;
     }
 
     stepLive(): boolean { return this.reachable || this.loops.at(this.loops.count() - 1).steps; }
@@ -115,6 +137,9 @@ export class Control {
         const frame = this.pending.pop();
         if (frame.kind !== "Loop" || loop.node.index() !== frame.node.index()) throw new Error("Wrong loop");
         this.reachable = repeat ? loop.entered : loop.skips || loop.exits;
+        this.requiresValue = repeat ? loop.enteredPending
+            : !this.provenBreak && (!loop.skips || loop.pending || loop.enteredPending);
+        this.provenBreak = loop.priorBreak;
         this.index = repeat ? loop.node.index() : loop.end;
     }
 
@@ -133,14 +158,15 @@ export class Control {
     statement(): NodeId { return new NodeId(this.index); }
     selection(): NodeId { return this.branch().node; }
 
-    advance(this: mut<Control>, terminal: boolean, outcome: BranchOutcome | null): void {
+    advance(this: mut<Control>, terminal: boolean, outcome: BranchOutcome | null, pending: boolean = false): void {
         const node = this.statement();
         if (terminal) this.reachable = false;
         if (outcome === null) {
             this.index = this.syntax.subtreeEnd(node);
             return;
         }
-        this.pending.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither"));
+        this.pending.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither",
+            pending && outcome === "Either", this.requiresValue, this.provenBreak));
         this.reachable = this.reachable && outcome !== "Else" && outcome !== "Neither";
         this.index = this.syntax.child(node, 1).index();
     }
@@ -148,6 +174,10 @@ export class Control {
     alternate(this: mut<Control>): void {
         const branch = this.branch();
         branch.leavesThen = this.reachable;
+        branch.thenPending = this.requiresValue;
+        branch.thenBreak = this.provenBreak;
+        this.provenBreak = branch.priorBreak;
+        this.requiresValue = branch.enteredPending;
         this.reachable = branch.entersElse;
     }
 
@@ -158,6 +188,11 @@ export class Control {
     }
 
     join(this: mut<Control>): void {
+        const branch = this.branch();
+        const provenThen = this.thenContinues() && !branch.thenPending;
+        const provenElse = this.provesFallthrough();
+        this.requiresValue = branch.pending ? !(provenThen && provenElse) : !(provenThen || provenElse);
+        this.provenBreak = branch.pending ? branch.thenBreak && this.provenBreak : branch.thenBreak || this.provenBreak;
         this.reachable = this.thenContinues() || this.reachable;
         this.pending.pop();
     }

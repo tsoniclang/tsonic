@@ -1,5 +1,5 @@
 import { ScalarFacts } from "../evaluate/constants.js";
-import type { NodeId } from "../model/ids.js";
+import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -36,13 +36,30 @@ export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<Body
     return new LocalAction(empty ? "DeclareLocal" : "BindLocal", type, node, type);
 }
 
+export class ArrowBody {
+    readonly site: NodeId;
+    readonly result: TypeId;
+
+    constructor(site: NodeId, result: TypeId) {
+        this.site = site;
+        this.result = result;
+    }
+}
+
 export class LocalFlow {
+    readonly arrow: ArrowBody | null;
     readonly writes: Initialization;
     private facts: ScalarFacts | null = null;
 
-    constructor(writes: Initialization) { this.writes = writes; }
+    constructor(writes: Initialization, arrow: ArrowBody | null = null) {
+        this.writes = writes;
+        this.arrow = arrow;
+    }
 
     forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
+
+    beginTest(this: mut<LocalFlow>): void { this.facts?.beginTest(); }
+    pendingTruth(): boolean { return this.facts?.pendingTruth() ?? false; }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
         if (this.facts === null) this.facts = new ScalarFacts("Body");
@@ -53,18 +70,28 @@ export class LocalFlow {
         destination: "Write" | "Update" | null, selected: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
-        if (binding === null || (destination !== "Write" && !this.writes.readableLocal(local, binding.kind === "BindLocal"))) {
+        const trial = builder.preparation.trial();
+        if (!trial && this.arrow !== null && (local.index() < this.arrow.site.index() || local.index() >= syntax.subtreeEnd(this.arrow.site))) {
+            reports.report(Finding.access("ARROW02", syntax.span(node), syntax.span(origin)));
+            return null;
+        }
+        if (binding === null || (!trial && destination !== "Write"
+            && !this.writes.readableLocal(local, binding.kind === "BindLocal" || binding.kind === "ArrowParameter"))) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (destination !== null && syntax.kind(local) === "Const") {
+        if (!trial && destination !== null && binding.kind === "ArrowParameter" && binding.access === "ReadArgument") {
+            reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(local)));
+            return null;
+        }
+        if (!trial && destination !== null && syntax.kind(local) === "Const") {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
         if (!selected && destination !== "Write" && this.writes.live() && this.writes.holes.first() !== null
             && !this.writes.holes.available(this.writes.places().root(local, binding.type), false, syntax.span(node), reports)) return null;
         const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
-        if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+        if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;
@@ -85,7 +112,8 @@ export class LocalFlow {
         }
         if (this.writes.live() && this.writes.holes.first() !== null
             && !this.writes.holes.available(this.writes.places().root(local, place.storage), false, syntax.span(node), reports)) return null;
-        const state = this.writes.installLocal(local, builder.action(local)?.kind === "BindLocal");
+        const binding = builder.action(local);
+        const state = this.writes.installLocal(local, binding?.kind === "BindLocal" || binding?.kind === "ArrowParameter");
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage);

@@ -234,8 +234,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
-        checkExits(syntax, bindings, bodies, body);
-        checkOperations(syntax, bindings, headers, bodies, declaration, context, block.index() + 1, end);
+        const outer = checkExits(syntax, bindings, bodies, body, body.root());
+        const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, block.index() + 1, end);
+        if (outer + nested !== body.scopeCount()) throw new Error("Unconsumed body scope");
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");

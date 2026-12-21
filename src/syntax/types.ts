@@ -197,8 +197,13 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             if (!scanner.scan(reports)) return false;
         } else if (frame.container === "Group") {
             if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", production, false);
+            const inside = events.at(frame.first).form;
             events.close("GroupedType", scanner.range(frame.start, scanner.end()), frame.first);
             if (!scanner.scan(reports)) return false;
+            if (scanner.kind() === "Arrow" && events.count() - frame.first === 2
+                && inside !== "VoidType" && inside !== "NullType") {
+                return failure(scanner, reports, "Colon", "Parameters", false);
+            }
         } else {
             if (parents.at(parents.count() - 1).union) {
                 reports.report(Finding.token(scanner.range(frame.start, frame.start + 1), "Type", "LParen"));

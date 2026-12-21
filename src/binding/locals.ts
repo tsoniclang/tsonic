@@ -38,19 +38,19 @@ export class LexicalNames {
     }
 
     enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
-        bindings: Bindings, reports: mut<Reports>): boolean {
+        bindings: Bindings, reports: mut<Reports>, scope: NodeId): boolean {
         const definition = bindings.definition(owner);
-        const outer = syntax.body(definition).index() === block.index();
+        const outer = syntax.kind(definition) !== "ModuleConstant" && syntax.body(definition).index() === block.index();
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
             const item = syntax.child(block, index);
             const form = syntax.kind(item);
-            if (form !== "Let" && form !== "Const" && form !== "UninitializedLet") continue;
+            if (form !== "Let" && form !== "Const" && form !== "UninitializedLet" && form !== "ArrowParameter") continue;
             const name = syntax.child(item, 0);
             const key = syntax.nameId(name).index();
             const previous = this.resolve(key);
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
-            if (parameter !== null || (previous > block.index() && previous <= end)) {
+            if (parameter !== null || (previous > scope.index() && previous <= end)) {
                 const prior = parameter ?? new NodeId(previous - 1);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;

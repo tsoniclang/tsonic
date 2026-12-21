@@ -34,16 +34,18 @@ declarations apply the static arities and normalization specified by
 
 Callable equality **also** includes the result and the access convention
 of each input. Intern each distinct signature once, keyed by type domain,
-ordered exclusive positions and result. Keep contiguous parallel ranges
-for referents and modes. A change of access alone is not an overload. Do not retain
+ordered non-read positions with their distinct modes and result. Keep
+contiguous parallel ranges for referents and modes. A change of access
+alone is not an overload. Do not retain
 a mutable scratch vector, a list per signature or a serialized type key.
 The seed pair index stores two unsigned keys, one unsigned payload and a
 bucket link. Hashes select buckets only. Native compilations can use an
 exact dictionary over two fixed-width fields. Iteration order, hash width
 and growth never choose the first declaration.
 
-The core declaration `mut` has no value binding. Resolve it by identity
-through the usual prelude and links. In an input it modifies the outer
+The core declarations `mut` and [`owned`](../P06/OWNED.md) have no value
+binding. Resolve each by identity through the usual prelude and links.
+In an input each modifies the outer
 convention of the actual parameter, receiver or function-type input;
 parentheses are transparent. Resolve its sole operand as the referent.
 SIG08 rejects wrong arity or an application outside an authorized
@@ -436,7 +438,8 @@ Only an instance method can declare an explicit receiver. Its first
 Keep it out of the positional parameter domain, ordinals and arity.
 Check its referent against the exact declaring nominal template, including
 the declaring class's variables in order. A plain slot requests shared
-access; `this: mut<C>` requests exclusive access to that exact receiver. SIG07 identifies a mismatch on
+access; `this: mut<C>` requests exclusive access to that exact receiver;
+`this: owned<C>` transfers a prepared owner. SIG07 identifies a mismatch on
 the receiver with the class name related. Do not infer a new declaring
 class or a narrower implementation from a receiver annotation. An
 omitted slot denotes the same read convention and has no synthetic node.

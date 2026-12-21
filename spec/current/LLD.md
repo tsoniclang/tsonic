@@ -165,6 +165,41 @@ unrelated clone. Keep transient work private. An owned index may accelerate
 one lookup where measurements justify it; never reconstruct a decision by
 comparing printed text.
 
+### Decisions shared by subsystems
+
+- Syntax retains the written head and argument positions. Only binding of
+  the head selects a core convention. The same rule applies to renamed
+  collections, access modes and origin annotations. In an origin position
+  a name resolves to the exact input, `this` is the existing SelfType,
+  and a map associates ordered fields with nested terms. Never infer the
+  convention from text. A map elsewhere is not an object type.
+- One callable type records the ordered parameter modes, referent types,
+  result mode and per-path formal origins. Keep receiver identity distinct
+  from argument zero. Substitution preserves those relationships. At a call
+  translate each advertised dependency to actual storage, not just the
+  branch observed in a particular body. The type of an arrow input comes
+  from that invocation, not the enclosing function's numbered slot.
+- An owning destination may be known immediately (a fixed array element)
+  or only after selection (an overloaded formal). Record one copy or
+  transfer on the supplied occurrence. A projection of a choice retains
+  the ordered field and element path for each possible root. Protect the
+  bases while evaluating a shared index once; retain only actual read
+  grants through a call, never an already-delivered independent copy.
+  See [places and handoff](implementation/P06/OWNED.md).
+- A closure creates a value in one invocation and runs its body in another.
+  Keep lexical bindings but separate control flow, ownership state, exits
+  and scope ranges. Creation effects belong to the creator; invocation
+  effects do not. Overload trials must not supply either set of effects.
+  Their rollback covers pending work, decisions, origin and failure
+  obligations and provisional findings, never spent budget.
+- A fact query can read a known scalar under a required expression without
+  making an evaluation request. It cannot execute source, manufacture a
+  return proof from an unknown condition or publish a constant. Only a
+  selected request can materialize an immutable result. Its active type
+  is distinct from the declared result union. Read numeric words as such,
+  a bounded index with its extent, and aggregate children in source order
+  without projecting a runtime storage representation.
+
 ## 5. Read surface
 
 `CheckedProgram` is a concrete owner, not an open implementation interface.

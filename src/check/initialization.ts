@@ -345,7 +345,7 @@ export class Initialization {
         return state;
     }
 
-    consumeLocal(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
+    consumeRoot(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
         this.transfers = true;

@@ -34,12 +34,19 @@ function effect(action: Action): Effect {
     }
 }
 
-function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, reports: mut<Reports>): Effect {
+function executable(builder: BodyBuilder, declaration: DeclarationId): NodeId {
+    const body = builder.checkedBody(declaration);
+    if (body === null) throw new Error("Missing selected callee");
+    return body.body();
+}
+
+function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, reports: mut<Reports>): NodeId | "Failure" | null {
     let node = syntax.ungroup(syntax.child(call, 0));
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action?.kind === "FunctionValue") return action.declaration;
+        if (action?.kind === "FunctionValue") return executable(builder, action.declaration);
+        if (action?.kind === "Closure") return syntax.arrowBody(node);
         if (action?.kind === "ExplicitMove" || action?.kind === "ExplicitCopy") {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
@@ -52,11 +59,11 @@ function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, reports: m
 }
 
 class Summary {
-    readonly owner: DeclarationId;
+    readonly body: NodeId;
     readonly callers = new List<Summary>();
     failing = false;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(body: NodeId) { this.body = body; }
 }
 
 class Boundary {
@@ -86,7 +93,7 @@ class FailureGraph {
     private pending = new List<Pending>();
     private facts = new ScalarFacts("Body");
 
-    private summary(this: mut<FailureGraph>, id: DeclarationId): mut<Summary> {
+    private summary(this: mut<FailureGraph>, id: NodeId): mut<Summary> {
         const next = this.reached.count();
         const existing = this.positions.insert(id.index(), 0, next);
         if (existing === null) this.reached.append(new Summary(id));
@@ -101,9 +108,13 @@ class FailureGraph {
 
     private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
         action: Action, reports: mut<Reports>): Summary | "Failure" | null {
-        const target = action.kind === "ValueCall" ? provider(syntax, builder, node, reports) : effect(action);
+        if (action.kind === "ValueCall") {
+            const body = provider(syntax, builder, node, reports);
+            return body === null || body === "Failure" ? body : this.summary(body);
+        }
+        const target = effect(action);
         if (target === null || target === "Failure") return target;
-        if (target !== "Scalar") return this.summary(target);
+        if (target !== "Scalar") return this.summary(executable(builder, target));
         if (action.kind === "Convert" && action.policy === "Checked") {
             const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
@@ -151,14 +162,16 @@ class FailureGraph {
         }
         for (let index: uint32 = 0; index < this.reached.count(); index += 1) {
             const caller = this.reached.at(index);
-            const body = builder.checkedBody(caller.owner);
-            if (body === null) throw new Error("Missing selected callee");
-            const block = body.body();
+            const block = caller.body;
             const end = syntax.subtreeEnd(block);
             if (!reports.admitWork("flow", end - block.index(), syntax.span(block))) return false;
             for (let position = block.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);
+                if (action?.kind === "Closure") {
+                    position = syntax.subtreeEnd(node) - 1;
+                    continue;
+                }
                 if (action === null || skipped.lookup(position, 0) !== null) continue;
                 const target = this.resolve(syntax, builder, types, node, action, reports);
                 if (reports.stopped()) return false;
@@ -172,7 +185,7 @@ class FailureGraph {
         for (let index: uint32 = 0; index < this.failures.count(); index += 1) {
             const summary = this.failures.at(index);
             const callers = summary.callers;
-            if (!reports.admitWork("flow", callers.count(), syntax.span(syntax.definition(summary.owner.index())))) return false;
+            if (!reports.admitWork("flow", callers.count(), syntax.span(summary.body))) return false;
             for (let slot: uint32 = 0; slot < callers.count(); slot += 1) this.fail(callers.at(slot));
         }
         for (let index: uint32 = 0; index < this.pending.count(); index += 1) {

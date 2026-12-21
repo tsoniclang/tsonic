@@ -99,6 +99,7 @@ class Frame {
         this.staticInput = staticInput;
         this.next = this.invocation !== null || action.kind === "TypeTest" || action.kind === "InitializeLocal"
             || action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceParameter"
+            || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter"
             || action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "ExplicitMove"
             || action.kind === "CheckOverflow" ? 1 : 0;
     }
@@ -112,7 +113,8 @@ class Frame {
         if ((this.invocation !== null || this.action.kind === "TypeTest") && this.next === 1) this.next = syntax.firstArgument(this.node);
         if (this.action.kind === "DeclareLocal") return null;
         if (this.action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
-        if (this.action.kind === "Comptime" && (!required || this.action.ready(this.instance?.ordinal ?? 0) !== null)) return null;
+        if (this.action.kind === "Comptime" && ((!required && !builder.preparation.trial())
+            || this.action.ready(this.instance?.ordinal ?? 0) !== null)) return null;
         if (this.action.kind === "ConstantRead") {
             const definition = this.action.definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
@@ -165,8 +167,10 @@ class Frame {
             case "Discard": return null;
             case "ExplicitMove": {
                 const operand = decision(builder, syntax.ungroup(syntax.argument(this.node, 0)));
-                if (this.environment === null || operand.kind !== "LocalRead") throw new Error("Missing move source");
-                this.environment.bind(operand.local, null);
+                if (this.environment === null) throw new Error("Missing move activation");
+                if (operand.kind === "ParameterRead") this.environment.consume(operand.parameter);
+                else if (operand.kind === "LocalRead") this.environment.bind(operand.local, null);
+                else throw new Error("Missing move source");
                 return right;
             }
             case "BindLocal":
@@ -178,6 +182,8 @@ class Frame {
                 this.environment.bind(action.local, right);
                 return null;
             }
+            case "InitializeParameter":
+            case "ConditionalParameterWrite":
             case "ReplaceParameter":
                 if (this.environment === null || right === null) throw new Error("Missing replacement");
                 this.environment.replace(action.parameter, right);
@@ -263,6 +269,8 @@ function eligible(syntax: Syntax, types: Types, action: Action, required: boolea
             case "ConditionalLocalWrite":
             case "ReplaceLocal":
             case "Compound":
+            case "InitializeParameter":
+            case "ConditionalParameterWrite":
             case "ReplaceParameter":
             case "ParameterPlace":
             case "ParameterRead":
@@ -342,8 +350,10 @@ const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;
 const requester: uint32 = 2;
 const attempted: uint32 = 3;
+const deferred: uint32 = 4;
 
 export class ScalarFacts {
+    private pendingTest = false;
     private index = new PairIndex();
     private values = new List<Fact>();
     private codec = new FloatCodec();
@@ -359,6 +369,9 @@ export class ScalarFacts {
 
     specialization(): Span | null { return this.owner?.site ?? null; }
 
+    beginTest(this: mut<ScalarFacts>): void { this.pendingTest = false; }
+    pendingTruth(): boolean { return this.pendingTest; }
+
     private remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
         if (fact === null) {
             this.index.insert(node.index(), eligibleOnly, 0);
@@ -367,11 +380,20 @@ export class ScalarFacts {
         if (this.index.insert(node.index(), answer, this.values.count()) === null) this.values.append(fact);
     }
 
-    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Frame>>): Fact {
+    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Frame>>, trial: boolean, pending: boolean = false): Fact {
         while (stack.count() > 1) {
             const input = stack.pop();
             const consumer = stack.at(stack.count() - 1).action;
-            if (consumer.kind === "LocalRead" || consumer.kind === "LocalCopy") this.remember(input.node, "Dynamic");
+            if (trial && input.action.kind === "Comptime") pending = true;
+            if (consumer.kind === "LocalRead" || consumer.kind === "LocalCopy") {
+                this.remember(input.node, "Dynamic");
+                if (pending) this.index.insert(input.node.index(), deferred, 0);
+            }
+        }
+        const root = stack.at(0);
+        if (trial && (pending || root.action.kind === "Comptime")) {
+            this.pendingTest = true;
+            this.index.insert(root.node.index(), deferred, 0);
         }
         return "Dynamic";
     }
@@ -483,7 +505,8 @@ export class ScalarFacts {
                     if (request !== null && (fact === "Dynamic" || (enabled && fact === "Fault"))) {
                         return failure(syntax, request, child, stack, "CONST03", reports);
                     }
-                    if (fact === "Dynamic") return this.dynamic(stack);
+                    if (fact === "Dynamic") return this.dynamic(stack, builder.preparation.trial(),
+                        this.index.lookup(child.index(), deferred) !== null);
                     frame.take(enabled ? fact : null);
                     continue;
                 }
@@ -507,7 +530,7 @@ export class ScalarFacts {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
                 if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, instance)) {
-                    return request === null ? this.dynamic(stack) : failure(syntax, request, child, stack, "CONST03", reports);
+                    return request === null ? this.dynamic(stack, builder.preparation.trial()) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
                 const active = frame.active + (frame.invocation?.depth() ?? 0);
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
@@ -542,9 +565,9 @@ export class ScalarFacts {
                 return failure(syntax, request, frame.node, stack, "CONST03", reports);
             }
             if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
-            if (value === "Dynamic") return request === null ? this.dynamic(stack)
+            if (value === "Dynamic") return request === null ? this.dynamic(stack, builder.preparation.trial())
                 : failure(syntax, request, frame.node, stack, "CONST03", reports);
-            if (frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
+            if (request !== null && frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 frame.action.resolve(frame.instance?.ordinal ?? 0, value);
@@ -594,7 +617,10 @@ export class ScalarFacts {
         const site = at(syntax, node, null);
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
-        if (prior !== null) return this.values.at(prior);
+        if (prior !== null) {
+            if (builder.preparation.trial() && this.index.lookup(node.index(), deferred) !== null) this.pendingTest = true;
+            return this.values.at(prior);
+        }
         const value = this.read(syntax, builder, types, node, reports, null, site, purpose === "Truth");
         if (value === null) {
             if (!reports.stopped() && !builder.preparation.pending() && !reports.hasErrors()) throw new Error("Unresolved constant");

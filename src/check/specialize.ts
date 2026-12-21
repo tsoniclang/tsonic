@@ -12,6 +12,7 @@ import { TypeList } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination, type Instance } from "./instances.js";
+import { checkArrayShape } from "./collections.js";
 import { type Action, selectedSignature } from "./operations.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
@@ -139,6 +140,10 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         const signature = selectedSignature(action);
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         switch (action.kind) {
+            case "FixedArrayZero": case "FixedArrayElements":
+                if (types.open(types.extent(action.type)) && !checkArrayShape(types, types.extent(instance.type(types, action.type)),
+                    action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
+                break;
             case "StaticRead":
                 if (!instance.prepare(types, substitutions, action.variable, reports, site)) return false;
                 break;

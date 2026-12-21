@@ -7,13 +7,13 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ArgumentAccess, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { type ArgumentAccess, numeric, ParameterList, type ReceiverAccess, TypeList, type Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
 import { Substitutions, ValueRequirements } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
-    private exclusive = new PairIndex();
+    private conventions = new PairIndex();
 
     constructor(nodes: uint32) {
         this.rows = new Uint32Vector(nodes);
@@ -40,24 +40,34 @@ export class Annotations {
         const application = inputRoot(syntax, parameter);
         if (syntax.kind(application) !== "TypeApplication") return;
         const head = syntax.child(application, 0);
-        if (bindings.typeBinding(head)?.kind === "MutableAccess") {
-            this.exclusive.insert(application.index(), 0, parameter.index());
+        const kind = bindings.typeBinding(head)?.kind;
+        if (kind === "MutableAccess" || kind === "OwnedAccess") {
+            this.conventions.insert(application.index(), kind === "MutableAccess" ? 0 : 1, parameter.index());
         }
     }
 
-    permits(application: NodeId): boolean { return this.exclusive.lookup(application.index(), 0) !== null; }
+    permits(application: NodeId, kind: "MutableAccess" | "OwnedAccess"): boolean {
+        return this.conventions.lookup(application.index(), kind === "MutableAccess" ? 0 : 1) !== null;
+    }
 
     access(syntax: Syntax, parameter: NodeId): ArgumentAccess {
         const application = inputRoot(syntax, parameter);
-        return this.exclusive.lookup(application.index(), 0) === parameter.index() ? "MutArgument" : "ReadArgument";
+        if (this.conventions.lookup(application.index(), 0) === parameter.index()) return "MutArgument";
+        if (this.conventions.lookup(application.index(), 1) === parameter.index()) return "OwnedArgument";
+        return "ReadArgument";
     }
 
-    receiverAccess(syntax: Syntax, definition: NodeId): "Read" | "Mut" {
+    receiverAccess(syntax: Syntax, definition: NodeId): ReceiverAccess {
         if (syntax.kind(definition) !== "Method" && syntax.kind(definition) !== "Requirement") {
             throw new Error("Not an instance method");
         }
         const receiver = syntax.receiver(definition);
-        return receiver !== null && this.access(syntax, receiver) === "MutArgument" ? "Mut" : "Read";
+        if (receiver === null) return "Read";
+        switch (this.access(syntax, receiver)) {
+            case "ReadArgument": return "Read";
+            case "MutArgument": return "Mut";
+            case "OwnedArgument": return "Owned";
+        }
     }
 
     get(node: NodeId): TypeId | null {
@@ -110,6 +120,7 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
         case "UndefinedType": return types.primitive("Absence");
         case "GroupedType": return annotations.get(syntax.child(node, 0));
         case "ReceiverParameter":
+        case "ArrowParameter":
         case "Parameter":
         case "SignatureInput": {
             const annotation = syntax.child(node, 1);
@@ -264,8 +275,8 @@ export class SignatureFormation {
             reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
             return null;
         }
-        if (target.kind === "MutableAccess") {
-            if (!application || syntax.childCount(node) !== 2 || !this.annotations.permits(node)) {
+        if (target.kind === "MutableAccess" || target.kind === "OwnedAccess") {
+            if (!application || syntax.childCount(node) !== 2 || !this.annotations.permits(node, target.kind)) {
                 reports.report(Finding.simple("SIG08", syntax.span(node)));
                 return null;
             }
@@ -352,7 +363,7 @@ export class SignatureFormation {
                     this.delayed.append(deferred);
                 }
                 deferred.inputs.append(input);
-            } else if (form === "Parameter" || form === "ReceiverParameter" || form === "SignatureInput") {
+            } else if (form === "Parameter" || form === "ArrowParameter" || form === "ReceiverParameter" || form === "SignatureInput") {
                 this.annotations.authorize(syntax, bindings, input);
             } else if (form === "TypeApplication") {
                 const family = bindings.typeBinding(syntax.child(input, 0));
@@ -448,6 +459,18 @@ export class SignatureFormation {
                     const value = bindings.callTarget(id, target);
                     if (value !== "Absence" && value?.kind === "PatternOperation") pattern = syntax.typeArguments(target);
                 }
+            }
+            if (form === "Arrow") {
+                for (let slot: uint32 = 0; slot < syntax.parameterCount(target); slot += 1) {
+                    const parameter = syntax.parameter(target, slot);
+                    if (syntax.localType(parameter) !== null && !this.resolveRange(syntax, bindings, types,
+                        parameter.index(), syntax.subtreeEnd(parameter), self, reports, null, "Argument")) return false;
+                }
+                const result = syntax.arrowResult(target);
+                if (result !== null && !this.resolveRange(syntax, bindings, types,
+                    result.index(), syntax.subtreeEnd(result), self, reports, null, "Argument")) return false;
+                position = syntax.arrowBody(target).index() - 1;
+                continue;
             }
             if (form === "Let" || form === "Const" || form === "UninitializedLet") {
                 const annotation = syntax.localType(target);

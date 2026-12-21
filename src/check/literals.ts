@@ -9,6 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { type Literal, readLiteral } from "../types/literals.js";
 import { encodeLiteral, type NumericBits } from "../types/numbers.js";
+import type { PendingArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { EvaluationAction, NumericAction } from "./operations.js";
 
@@ -23,6 +24,7 @@ class Fit {
 }
 
 export class PendingLiteral {
+    readonly kind: "Literal" = "Literal";
     readonly value: Literal;
     readonly sign: "Plus" | "Minus" | null;
 
@@ -93,16 +95,30 @@ export class PendingLiteral {
 }
 
 export class PendingOperands {
-    private values = new List<PendingLiteral | null>();
+    private values = new List<PendingLiteral | PendingArrow | null>();
+    private contextual = false;
 
-    add(this: mut<PendingOperands>, slot: uint32, literal: PendingLiteral): void {
+    add(this: mut<PendingOperands>, slot: uint32, operand: PendingLiteral | PendingArrow): void {
         if (slot < this.values.count()) throw new Error("Repeated pending argument");
         while (slot > this.values.count()) this.values.append(null);
-        this.values.append(literal);
+        this.values.append(operand);
+        if (operand.kind === "Arrow") this.contextual = true;
     }
 
+    hasArrows(): boolean { return this.contextual; }
+
     at(slot: uint32): PendingLiteral | null {
-        return slot >= this.values.count() ? null : this.values.at(slot);
+        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        return operand?.kind === "Literal" ? operand : null;
+    }
+
+    arrow(slot: uint32): PendingArrow | null {
+        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        return operand?.kind === "Arrow" ? operand : null;
+    }
+
+    has(slot: uint32): boolean {
+        return slot < this.values.count() && this.values.at(slot) !== null;
     }
 }
 

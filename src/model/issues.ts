@@ -45,7 +45,7 @@ export class Finding {
         return new Finding(code, request, origin, null, fault, null, null, trail);
     }
 
-    static simple(code: "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
+    static simple(code: "ARROW01" | "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -133,7 +133,7 @@ export class Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
-    static access(code: "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02", site: Span, related: Span | null): Finding {
+    static access(code: "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02", site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
@@ -348,6 +348,8 @@ function rank(code: SourceCode): uint32 {
         case "MOVE02": return 83;
         case "INDEX01": return 84;
         case "INDEX02": return 85;
+        case "ARROW01": return 86;
+        case "ARROW02": return 87;
     }
 }
 
@@ -368,6 +370,16 @@ function compareFindings(first: Finding, second: Finding): int32 {
     return compareSpans(first.related, second.related);
 }
 
+export class TrialFindings {
+    readonly count: uint32;
+    readonly depth: uint32;
+
+    constructor(count: uint32, depth: uint32) {
+        this.count = count;
+        this.depth = depth;
+    }
+}
+
 export class Reports {
     private nodes: Counter;
     private priorNodes: Counter | null = null;
@@ -382,6 +394,19 @@ export class Reports {
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
     private flowDepth: uint32 = 0;
+
+    beginTrial(this: mut<Reports>): TrialFindings {
+        const depth = this.flowDepth;
+        return new TrialFindings(this.beginFlow(), depth);
+    }
+
+    discardTrial(this: mut<Reports>, mark: TrialFindings): boolean {
+        if (this.flowDepth <= mark.depth || this.findings.count() < mark.count) throw new Error("Invalid trial boundary");
+        const clean = this.findings.count() === mark.count;
+        this.flowDepth = mark.depth;
+        while (this.findings.count() > mark.count) this.findings.pop();
+        return clean;
+    }
 
     beginFlow(this: mut<Reports>): uint32 {
         this.flowDepth += 1;

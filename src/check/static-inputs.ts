@@ -82,7 +82,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const domain = headers.inputDomain(binder);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (source?.kind === "Local" && syntax.kind(source.declaration) === "Const"
+        if (!builder.preparation.trial() && source?.kind === "Local" && syntax.kind(source.declaration) === "Const"
             && !locals.writes.readableLocal(source.declaration, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.declaration, 0))));
             return false;
@@ -102,6 +102,13 @@ export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: Heade
     node: NodeId, reports: mut<Reports>): boolean {
     if (!headers.formation().hasDeferred()) return true;
     const kind = syntax.kind(node);
+    if (kind === "Arrow") {
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
+            if (!formInput(syntax, bindings, headers, builder, locals, syntax.parameter(node, slot), reports)) return false;
+        }
+        const result = syntax.arrowResult(node);
+        return result === null || formInput(syntax, bindings, headers, builder, locals, result, reports);
+    }
     if (kind === "Let" || kind === "Const" || kind === "UninitializedLet") {
         const root = syntax.localType(node);
         return root === null || formInput(syntax, bindings, headers, builder, locals, root, reports);

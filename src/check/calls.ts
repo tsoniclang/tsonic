@@ -1,9 +1,10 @@
-import { extractable } from "./fragments.js";
+import { extractable, ownedRoot } from "./fragments.js";
+import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type ComptimeOperation, type CopyOperation, type MoveOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
+import { conversionRule, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -14,16 +15,19 @@ import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
+import { type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = ComptimeOperation | Methods | PatternOperation | Family | CopyOperation | MoveOperation | Scalar | OverflowScope;
+export type NamedCallee = ComptimeOperation | Methods | PatternOperation | Family | CopyOperation | MoveOperation | Scalar | OverflowScope | Collection;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
-    builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
+    builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | ArrayBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const value = bindings.expressionValue(syntax, owner, name);
     if (value === null) return bindings.missingValue(name, reports);
+    if (value !== "Absence" && value.kind === "Collection" && value.name === "FixedArray") {
+        return arrayTarget(syntax, headers, builder, node, value, reports);
+    }
     if (value === "Absence" || value.kind !== "Constructor") {
         const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
             : value.kind === "Constant" ? bindings.nameNode(value.owner)
@@ -84,7 +88,8 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
 }
 
 export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId, builder: mut<BodyBuilder>,
-    target: Construction | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | null {
+    target: Construction | ArrayBuild | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | ArrayBuild | null {
+    if (target !== null && target.kind !== "Construct") return checkArray(syntax, types, builder, node, target, literals, reports);
     if (target === null || target.initializer === null) return target;
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const signature = target.initializer.signature;
@@ -103,7 +108,8 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
     const binding = bindings.callTarget(owner, call);
-    if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
+    if (binding === null) return bindings.finFactory(owner, call);
+    if (binding === "Absence" || binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
         || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "Collection" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
@@ -114,6 +120,7 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     if (child === 0) return null;
     const types = headers.types();
     let signature: TypeId;
+    if (callee?.kind === "Collection") return types.primitive("UInt32");
     if (callee === null) {
         const value = builder.action(syntax.child(call, 0));
         if (value === null || types.kind(value.type) !== "Callable") return null;
@@ -174,7 +181,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const parameters = new ParameterList();
     parameters.append(argument, "ReadArgument");
     if (operation.kind === "CopyOperation") {
-        if (!supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
+        if (!builder.preparation.trial() && !supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
         }
@@ -231,10 +238,19 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     return new TypeTest(result, target, cases);
 }
 
-export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
+export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
-    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | Conversion | OverflowAction | null {
+    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | Conversion | OverflowAction | FinFrom | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
+    if (named?.kind === "Collection") {
+        const factory = checkFactory(syntax, headers, builder, call, named, literals, reports);
+        if (factory === null) return null;
+        const member = syntax.ungroup(syntax.child(call, 0));
+        commitCallee(syntax, member, builder, new CollectionHead("FinQualifier", headers.types().primitive("Void"), named));
+        builder.decide(syntax.child(member, 1), new CollectionHead("FinFactoryName", factory.target.type, named));
+        commitCallee(syntax, call, builder, factory.target);
+        return factory;
+    }
     if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
     if (explicit !== null && named?.kind !== "Family" && named?.kind !== "Methods") {
@@ -256,16 +272,24 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         }
         const input = syntax.argument(call, 0);
         if (named.kind === "MoveOperation") {
+            const literal = literals?.at(syntax.firstArgument(call)) ?? null;
+            const trial = builder.preparation.trial();
+            if (trial && literal !== null && !literal.commit(syntax, builder, headers.types(), input, null, reports)) return null;
             const operand = builder.action(syntax.ungroup(input));
-            if (operand?.kind === "LocalRead") {
-                if (!locals.writes.consumeLocal(operand.local, operand.storage, syntax.span(input), reports)) return null;
-            } else if (operand?.kind === "FieldRead" && operand.place !== null
-                && extractable(syntax, bindings, builder, input, reports)) {
-                if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports)) return null;
-            } else {
-                if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
-                return null;
+            if (!trial) {
+                const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
+                if (operand !== null && root !== null) {
+                    const storage = operand.kind === "ParameterRead" || operand.kind === "LocalRead" ? operand.storage : operand.type;
+                    if (!locals.writes.consumeRoot(root, storage, syntax.span(input), reports)) return null;
+                } else if (operand?.kind === "FieldRead" && operand.place !== null
+                    && extractable(syntax, bindings, headers, owner, builder, input, reports)) {
+                    if (!locals.writes.extract(operand.place, syntax.span(input), syntax.span(bindings.nameNode(operand.field)), reports)) return null;
+                } else {
+                    if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
+                    return null;
+                }
             }
+            if (operand === null) return null;
             const target = new MoveTarget(operand.type, named);
             commitCallee(syntax, call, builder, target);
             return new ExplicitMove(target, locals.writes.live());
@@ -324,7 +348,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,
-    target: ComptimeTarget | MethodSelection | PatternTarget | CopyTarget | MoveTarget | ConversionTarget | NamedFunction | OverflowAction): void {
+    target: CollectionHead | ComptimeTarget | MethodSelection | PatternTarget | CopyTarget | MoveTarget | ConversionTarget | NamedFunction | OverflowAction): void {
     let callee = syntax.child(call, 0);
     while (syntax.kind(callee) === "GroupedExpression") {
         builder.decide(callee, new EvaluationAction("Group", target.type));

@@ -10,7 +10,8 @@ import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Action, DeclarationUse, ExitKind, HeaderUse, UseKind } from "./operations.js";
+import { type Action, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, type HeaderUse, IndexSelection, LocalAction,
+    ParameterAccess, type UseKind } from "./operations.js";
 
 class Sites {
     private headers = new List<HeaderUse | null>();
@@ -51,12 +52,37 @@ class Sites {
     parameterAt(node: NodeId): uint32 | null {
         if (this.headers.at(node.index()) === null) {
             const action = this.action(node);
-            if (action === null || (action.kind !== "ParameterRead" && action.kind !== "ParameterCopy"
-                && action.kind !== "ParameterPlace" && action.kind !== "ReplaceParameter")) return null;
+            if (action === null || (action.kind !== "ArrowParameter" && action.kind !== "ArrowParameterName"
+                && action.kind !== "ParameterRead" && action.kind !== "ParameterCopy"
+                && action.kind !== "ParameterPlace" && action.kind !== "InitializeParameter"
+                && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceParameter")) return null;
             return action.parameter;
         }
         const slot = this.details.at(node.index());
         return slot === 0 ? null : slot - 1;
+    }
+
+    copyInput(this: mut<Sites>, node: NodeId, read: Action): void {
+        const slot = this.details.at(node.index()) - 1;
+        if (this.actions.at(slot) !== read) throw new Error("Crossed owned input");
+        switch (read.kind) {
+            case "LocalRead":
+                this.actions.replace(slot, new LocalAction("LocalCopy", read.type, read.local, read.storage));
+                return;
+            case "IndexRead":
+                this.actions.replace(slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
+                return;
+            case "FieldRead":
+                this.actions.replace(slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place));
+                return;
+            case "ParameterRead":
+                this.actions.replace(slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
+                return;
+            case "Receiver":
+                this.actions.replace(slot, new EvaluationAction("ReceiverCopy", read.type));
+                return;
+            default: throw new Error("Expected a place read");
+        }
     }
 
     takePayload(this: mut<Sites>, argument: NodeId): void {
@@ -84,6 +110,11 @@ export class Completion {
 }
 
 export class ScopeExits {
+    static store(ranges: mut<List<ScopeExits | null>>, slot: uint32, exits: ScopeExits): void {
+        while (ranges.count() <= slot) ranges.append(null);
+        ranges.replace(slot, exits);
+    }
+
     readonly block: NodeId;
     readonly first: uint32;
     readonly after: uint32;
@@ -265,11 +296,13 @@ export class BodyMark {
     readonly sites: uint32;
     readonly roots: uint32;
     readonly payloads: uint32;
+    readonly arrows: uint32;
 
     readonly skips: uint32;
     readonly checks: uint32;
 
-    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks) {
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32) {
+        this.arrows = arrows;
         this.skips = failures.skips();
         this.checks = failures.count();
         this.sites = sites;
@@ -285,6 +318,7 @@ export class BodyBuilder {
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
     readonly roots = new List<NodeId>();
+    readonly arrows = new List<NodeId>();
     private definitions: List<Definition | null> | null = new List<Definition | null>();
     private declarations: Uint32Vector;
     private sites: Sites;
@@ -450,7 +484,18 @@ export class BodyBuilder {
             const form = syntax.kind(node);
             this.associate(node, form === "Block" || form === "TypeArguments" ? form : null, declaration, null);
             position += 1;
-            if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+            if (form === "Arrow") {
+                for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
+                    const parameter = syntax.parameter(node, slot);
+                    this.associate(parameter, null, declaration, null);
+                    this.associate(syntax.child(parameter, 0), null, declaration, null);
+                    const annotation = syntax.localType(parameter);
+                    if (annotation !== null) this.annotation(syntax, annotation, syntax.subtreeEnd(parameter), declaration, slot);
+                }
+                const result = syntax.arrowResult(node);
+                position = syntax.arrowBody(node).index();
+                if (result !== null) this.annotation(syntax, result, position, declaration, null);
+            } else if (form === "Let" || form === "Const" || form === "UninitializedLet") {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
                 const annotation = syntax.localType(node);
@@ -480,17 +525,19 @@ export class BodyBuilder {
         }
     }
 
-    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures); }
+    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures, this.arrows.count()); }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
         this.sites.rewind(mark.sites, first, end);
         this.failures.rewind(mark.skips, mark.checks);
         while (this.roots.count() > mark.roots) this.roots.pop();
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
+        while (this.arrows.count() > mark.arrows) this.arrows.pop();
     }
 
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.preparation.trial()) return;
         const owner = this.declarations.at(node.index());
         if (owner === 0) throw new Error("Demand outside declaration");
         if (!syntax.isTemplate(owner - 1)) this.roots.append(node);
@@ -499,9 +546,15 @@ export class BodyBuilder {
     decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.decide(node, action);
+        if (action.kind === "Closure") this.arrows.append(node);
     }
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
+
+    copyInput(this: mut<BodyBuilder>, node: NodeId, read: Action): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        this.sites.copyInput(node, read);
+    }
 
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");

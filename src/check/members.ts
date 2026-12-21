@@ -12,15 +12,24 @@ import type { BodyBuilder } from "./contexts.js";
 import { EvaluationAction, FieldAction, FieldSelection, MethodSelection } from "./operations.js";
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
-    selected: boolean, owned: boolean, initialization: Initialization | null, reports: mut<Reports>): EvaluationAction | null {
+    selected: boolean, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): EvaluationAction | null {
     const parent = bindings.parent(owner);
     const form = syntax.kind(bindings.definition(owner));
-    if (parent === null || (form !== "Method" && (initialization === null || !selected))) {
+    if (parent === null || (form !== "Method" && !(trial && form === "Constructor") && (writes.owner === null || !selected))) {
         reports.report(Finding.member("FIELD03", syntax.span(node), null));
         return null;
     }
     const type = headers.declaredType(parent);
-    if (owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    if (!trial && form === "Method" && headers.receiverAccess(owner) === "Owned") {
+        const definition = bindings.definition(owner);
+        if (!writes.readableLocal(definition, true)) {
+            reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
+            return null;
+        }
+        if (!selected && writes.live() && writes.holes.first() !== null
+            && !writes.holes.available(writes.places().root(definition, type), false, syntax.span(node), reports)) return null;
+    }
+    if (!trial && owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
             syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", headers.types().kind(type)));
         return null;
@@ -34,12 +43,15 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
     while (true) {
         const base = builder.action(node);
         if (base?.kind === "Receiver") {
-            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(caller) === "Mut";
+            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(caller) !== "Read";
         }
         if (base?.kind === "ParameterRead" || base?.kind === "ParameterPlace") {
-            return headers.types().parameterAccess(headers.callableType(caller), base.parameter) === "MutArgument";
+            return headers.types().parameterAccess(headers.callableType(caller), base.parameter) !== "ReadArgument";
         }
-        if (base?.kind === "LocalRead" || base?.kind === "LocalPlace") return syntax.kind(base.local) !== "Const";
+        if (base?.kind === "LocalRead" || base?.kind === "LocalPlace") {
+            const binding = builder.action(base.local);
+            return binding?.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const";
+        }
         if (base?.kind === "IndexRead" || base?.kind === "IndexPlace") {
             node = syntax.ungroup(syntax.child(node, 0));
             continue;
@@ -147,14 +159,15 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
-        if ((state !== "Empty" || destination === "Update") && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
+        if (!builder.preparation.trial() && (state !== "Empty" || destination === "Update")
+            && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }
     } else if (base.kind === "Receiver" && initialization !== null && !initialization.readableField(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
-    } else if (owned && !supportsCopy(types, view, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    } else if (!builder.preparation.trial() && owned && !supportsCopy(types, view, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", types.kind(view)));
         }

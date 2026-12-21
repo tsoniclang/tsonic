@@ -67,6 +67,35 @@ access without an additional check, not non-aliasing. Publish the actual
 checked mode, input nodes, element type, and fixed extent, not a guessed
 runtime representation.
 
+### Constructing and observing values
+
+Bind a constructor by its actual value and a factory by its value-qualified
+receiver and member. A parameter called `Fin` shadows the library; a named
+alias of the library still owns `from`. A bare reference to the factory is
+not a first-class generic callable. Use ordinary extent formation on both
+heads. In particular `Fin.from<size>(index)` and `new FixedArray<int32,size>()`
+select the same term for the same lexical size. Width is not an operand.
+
+* Publish `FixedArrayZero` or `FixedArrayElements` at the construction,
+  according to the written argument vector. Both expose the actual target
+  and library identity. Check the element as a value type even for zero
+  extent. Check each supplied **owned** operand once in its element
+  context; do not infer a default from a caller's element substitution.
+  If the length is open, check only the outstanding length equality at
+  each closed use. An empty list with no promised implicit element zero
+  requires length zero. For example `new FixedArray<string,N>()` closes
+  at 0, not at 1. A nonempty list must always match the extent.
+* Publish `FinFrom` at the call with the selected library identity,
+  a uint32 input and exact optional result. Thus `Fin.from<4>(4)` is
+  a checked factory call, not a diagnosed subscript. Neither operation
+  has a source initializer or executable entry. Read `callee()`,
+  `argumentCount()` and `argumentAt(slot)` in source order, not a
+  reconstructed signature of length N.
+* Width work follows the actual argument list only. Reject nonconstructible
+  heads with CALL05, wrong value counts with CALL02, and mismatched
+  established inputs with CALL03. Keep failed specializations linked to
+  the use requiring the exact length. No selected reader on failure.
+
 Direct places use the owner's permission. Separate two constant indices
 only on exact unequal values. A dynamic subscript may alias any element;
 the same holds for two Fin values. No per-element analysis at declaration.

@@ -70,6 +70,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const root = writes.locate(syntax, bindings.definition(owner), array);
     const place = root === null ? null : writes.places().element(root, index, element);
     const view = place === null || destination === "Write" ? element : writes.view(place);
+    if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index);
     if (destination !== null) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
             reports.report(Finding.member("FIELD06", syntax.span(node), syntax.span(base)));

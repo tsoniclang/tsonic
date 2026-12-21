@@ -94,6 +94,79 @@ export class Scanner {
         return this.kind();
     }
 
+    beginsArrow(this: mut<Scanner>, consequent: boolean): boolean {
+        if (this.kind() !== "LParen") throw new Error("Expected opening parenthesis");
+        const start = this.tokenStart;
+        const line = this.breakBefore;
+        this.cursor.mark();
+        const arrow = this.parameterHead(consequent);
+        this.cursor.settle(false);
+        this.current = "LParen";
+        this.decoded = null;
+        this.tokenStart = start;
+        this.breakBefore = line;
+        return arrow;
+    }
+
+    private parameterHead(this: mut<Scanner>, consequent: boolean): boolean {
+        if (!this.readToken(null)) return false;
+        if (this.kind() === "RParen") return true;
+        while (this.kind() !== "RParen") {
+            if (this.kind() !== "Word" && this.kind() !== "BooleanType") return false;
+            if (!this.readToken(null)) return false;
+            if (this.kind() === "Colon") return true;
+            if (this.kind() !== "Comma") break;
+            if (!this.readToken(null)) return false;
+        }
+        if (this.kind() !== "RParen" || !this.readToken(null)) return false;
+        if (this.kind() === "Arrow") return !this.lineBefore();
+        return this.kind() === "Colon" && (!consequent || this.returnBeforeAlternative());
+    }
+
+    private returnBeforeAlternative(this: mut<Scanner>): boolean {
+        let depth: uint32 = 0;
+        let angles: uint32 = 0;
+        let comma = false;
+        let questions: uint32 = 0;
+        let body = false;
+        let head: "Open" | "Single" | "Inputs" | "Other" = "Other";
+        while (this.readToken(null)) {
+            const kind = this.kind();
+            if (kind === "End") return false;
+            if (depth === 1 && head === "Open") {
+                if (kind === "RParen") head = "Inputs";
+                else head = kind === "BooleanType" || (kind === "Word" && !this.wordIs("null")) ? "Single" : "Other";
+            } else if (depth === 1 && head === "Single" && kind !== "RParen") {
+                head = kind === "Colon" || kind === "Comma" ? "Inputs" : "Other";
+            }
+            if (kind === "LParen" || kind === "LBracket" || kind === "LBrace") {
+                if (depth === 0) head = kind === "LParen" ? "Open" : "Other";
+                depth += 1;
+            } else if (kind === "RParen" || kind === "RBracket" || kind === "RBrace") {
+                if (depth === 0) return false;
+                depth -= 1;
+            } else if (depth === 0) {
+                if (kind === "Semicolon" || (kind === "Comma" && angles === 0)) return false;
+                if (kind === "Comma") comma = true;
+                if (kind === "Colon" && (comma || (!body && head === "Inputs"))) return false;
+                if (!body && kind === "Question") return false;
+                if (kind === "Less") angles += 1;
+                if (kind === "Greater" && angles !== 0) {
+                    angles -= 1;
+                    if (angles === 0) comma = false;
+                }
+                if (kind === "Arrow" && head === "Other" && angles === 0) body = true;
+                if (kind === "Question") questions += 1;
+                if (kind === "Colon" && head !== "Inputs") {
+                    if (questions === 0) return body;
+                    questions -= 1;
+                }
+                head = "Other";
+            }
+        }
+        return false;
+    }
+
     private markAngle(this: mut<Scanner>): void {
         this.angleStart = this.start();
         this.angleBreak = this.lineBefore();

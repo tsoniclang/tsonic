@@ -1,14 +1,29 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId } from "../model/ids.js";
+import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Action } from "./operations.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Place } from "./places.js";
 
-export function extractable(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, input: NodeId,
+export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
+    if (action.kind === "LocalRead") {
+        const binding = builder.action(action.local);
+        return binding?.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
+    }
+    if (action.kind === "ParameterRead" && headers.types().parameterAccess(headers.callableType(owner), action.parameter) === "OwnedArgument") {
+        return syntax.parameter(bindings.definition(owner), action.parameter);
+    }
+    if (action.kind === "Receiver" && syntax.kind(bindings.definition(owner)) === "Method"
+        && headers.receiverAccess(owner) === "Owned") return bindings.definition(owner);
+    return null;
+}
+
+export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, input: NodeId,
     reports: mut<Reports>): boolean {
     const site = syntax.span(input);
     const leaf = syntax.ungroup(input);
@@ -16,10 +31,13 @@ export function extractable(syntax: Syntax, bindings: Bindings, builder: BodyBui
     while (true) {
         if (!reports.admitWork("access", 1, site)) return false;
         const action = builder.action(current);
-        if (action?.kind === "LocalRead") {
-            return syntax.kind(action.local) !== "Const" && action.type.index() === action.storage.index();
+        if (action === null) return false;
+        if (action.kind !== "FieldRead") {
+            const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
+            return root !== null && syntax.kind(root) !== "Const" && (action.kind === "Receiver"
+                || ((action.kind === "LocalRead" || action.kind === "ParameterRead") && action.type.index() === action.storage.index()));
         }
-        if (action?.kind !== "FieldRead" || (current.index() !== leaf.index() && action.type.index() !== action.storage.index())
+        if ((current.index() !== leaf.index() && action.type.index() !== action.storage.index())
             || syntax.readonlyField(bindings.definition(action.field))) return false;
         current = syntax.ungroup(syntax.child(current, 0));
     }

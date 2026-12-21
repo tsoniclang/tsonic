@@ -113,7 +113,7 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form === "Block" || event.form === "If" || event.form === "While" || event.form === "For") {
+            } else if (event.form === "Arrow" || event.form === "Block" || event.form === "If" || event.form === "While" || event.form === "For") {
                 payload = event.width;
             } else if (event.literalOnly || (position === last && exported)) {
                 payload = 1;
@@ -341,6 +341,7 @@ export class Syntax {
 
     localType(node: NodeId): NodeId | null {
         const kind = this.kind(node);
+        if (kind === "ArrowParameter") return this.childCount(node) === 2 ? this.child(node, 1) : null;
         if (kind !== "ModuleConstant" && kind !== "UninitializedLet" && kind !== "Let" && kind !== "Const") throw new Error("Expected local binding");
         return kind === "UninitializedLet" || this.childCount(node) === 3 ? this.child(node, 1) : null;
     }
@@ -376,7 +377,7 @@ export class Syntax {
 
     subtreeEnd(node: NodeId): uint32 {
         const kind = this.kind(node);
-        if (kind === "Block" || kind === "If" || kind === "While" || kind === "For") {
+        if (kind === "Arrow" || kind === "Block" || kind === "If" || kind === "While" || kind === "For") {
             const file = this.fileOf(node);
             return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
         }
@@ -468,9 +469,22 @@ export class Syntax {
         return this.kind(node) === "ReceiverParameter" ? node : null;
     }
 
+    arrowBody(node: NodeId): NodeId {
+        if (this.kind(node) !== "Arrow") throw new Error("Expected arrow");
+        return this.child(node, this.childCount(node) - 1);
+    }
+
+    arrowResult(node: NodeId): NodeId | null {
+        if (this.kind(node) !== "Arrow") throw new Error("Expected arrow");
+        const count = this.childCount(node);
+        if (count === 1) return null;
+        const candidate = this.child(node, count - 2);
+        return this.kind(candidate) === "ArrowParameter" ? null : candidate;
+    }
+
     private firstInput(definition: NodeId): uint32 {
         const kind = this.kind(definition);
-        if (kind === "FunctionType") return 0;
+        if (kind === "FunctionType" || kind === "Arrow") return 0;
         if (kind === "Constructor") return this.namePosition(definition) + 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Requirement") throw new Error("Expected callable");
         const first = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
@@ -479,6 +493,7 @@ export class Syntax {
 
     private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
+        if (kind === "Arrow") return this.childCount(definition) - (this.arrowResult(definition) === null ? 1 : 2);
         if (kind === "FunctionType" || kind === "Constructor" || kind === "Requirement") return this.childCount(definition) - 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
         return this.childCount(definition) - 2;
@@ -495,7 +510,7 @@ export class Syntax {
     }
 
     result(definition: NodeId): NodeId {
-        if (this.kind(definition) === "Constructor") throw new Error("Constructor has no result annotation");
+        if (this.kind(definition) === "Arrow" || this.kind(definition) === "Constructor") throw new Error("Expected declared result");
         return this.child(definition, this.outputPosition(definition));
     }
 

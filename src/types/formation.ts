@@ -43,7 +43,25 @@ export class TypeList {
     at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
 }
 
-export type ArgumentAccess = "ReadArgument" | "MutArgument";
+export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
+export type ReceiverAccess = "Read" | "Mut" | "Owned";
+
+function encodeMode(access: ArgumentAccess): uint32 {
+    switch (access) {
+        case "ReadArgument": return 0;
+        case "MutArgument": return 1;
+        case "OwnedArgument": return 2;
+    }
+}
+
+function decodeMode(code: uint32): ArgumentAccess {
+    switch (code) {
+        case 0: return "ReadArgument";
+        case 1: return "MutArgument";
+        case 2: return "OwnedArgument";
+        default: throw new Error("Invalid input convention");
+    }
+}
 
 export class ParameterList {
     readonly types = new TypeList();
@@ -56,11 +74,11 @@ export class ParameterList {
 
     append(this: mut<ParameterList>, type: TypeId, access: ArgumentAccess): void {
         this.types.append(type);
-        this.modes.append(access === "ReadArgument" ? 0 : 1);
+        this.modes.append(encodeMode(access));
     }
 
     access(position: uint32): ArgumentAccess {
-        return this.modes.at(position) === 0 ? "ReadArgument" : "MutArgument";
+        return decodeMode(this.modes.at(position));
     }
 }
 
@@ -95,17 +113,17 @@ class Signature {
     readonly kind: "Callable" = "Callable";
     readonly inputs: TypeRange;
     readonly accessStart: uint32;
-    readonly hasMutable: boolean;
+    readonly accessMask: uint32;
     readonly result: TypeId;
 
     readonly open: boolean;
     readonly patterned: boolean;
 
-    constructor(inputs: TypeRange, accessStart: uint32, hasMutable: boolean, result: TypeId, openResult: boolean,
+    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, openResult: boolean,
         patternedResult: boolean) {
         this.patterned = inputs.patterned || patternedResult;
         this.open = inputs.open || openResult;
-        this.hasMutable = hasMutable;
+        this.accessMask = accessMask;
         this.accessStart = accessStart;
         this.inputs = inputs;
         this.result = result;
@@ -254,12 +272,13 @@ export class Types {
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
 
-    hasMutableInput(id: TypeId): boolean { return this.signature(id).hasMutable; }
+    hasMutableInput(id: TypeId): boolean { return (this.signature(id).accessMask & encodeMode("MutArgument")) !== 0; }
+    hasNonReadInput(id: TypeId): boolean { return this.signature(id).accessMask !== 0; }
 
     parameterAccess(id: TypeId, position: uint32): ArgumentAccess {
         const signature = this.signature(id);
         if (!isUint32(position) || position >= signature.inputs.count) throw new RangeError("Invalid parameter position");
-        return this.modes.at(signature.accessStart + position) === 0 ? "ReadArgument" : "MutArgument";
+        return decodeMode(this.modes.at(signature.accessStart + position));
     }
 
     parameterType(id: TypeId, position: uint32): TypeId {
@@ -450,10 +469,15 @@ export class Types {
         this.kind(result);
         const domain = this.internSequence(parameters.types);
         let prefix: uint32 = 0;
+        let mask: uint32 = 0;
         for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
-            if (parameters.access(slot) === "ReadArgument") continue;
+            const mode = encodeMode(parameters.access(slot));
+            if (mode === 0) continue;
+            mask |= mode;
             const next = this.modePrefixes.count() + 1;
-            prefix = this.modePrefixes.insert(prefix, slot, next) ?? next;
+            const position = this.modePrefixes.insert(prefix, slot, next) ?? next;
+            const step = this.modePrefixes.count() + 1;
+            prefix = this.modePrefixes.insert(position, mode, step) ?? step;
         }
         const next = this.callInputs.count();
         const inputs = this.callInputs.insert(domain, prefix, next) ?? next;
@@ -462,9 +486,9 @@ export class Types {
         if (known !== null) return new TypeId(known);
         const start = this.modes.count();
         for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
-            this.modes.append(parameters.access(slot) === "ReadArgument" ? 0 : 1);
+            this.modes.append(encodeMode(parameters.access(slot)));
         }
-        this.rows.append(new Signature(this.retain(domain, parameters.types), start, prefix !== 0, result, this.open(result), this.patterned(result)));
+        this.rows.append(new Signature(this.retain(domain, parameters.types), start, mask, result, this.open(result), this.patterned(result)));
         return new TypeId(index);
     }
 

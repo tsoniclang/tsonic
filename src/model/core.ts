@@ -89,6 +89,14 @@ export class MutableAccess {
     constructor(position: uint32) { this.position = position; }
 }
 
+export class OwnedAccess {
+    readonly kind: "OwnedAccess" = "OwnedAccess";
+    readonly name = "owned";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
@@ -146,7 +154,7 @@ export class CopyOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | Capability;
+export type CoreType = Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | OwnedAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
 export type CoreValue = Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | ReferenceDecorator;
 
@@ -156,11 +164,11 @@ export function definingModule(binding: CoreDeclaration): StandardModule {
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
-    return binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
+    return binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "OwnedAccess" || binding.kind === "Capability" ? binding : null;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
-    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "Capability" ? null : binding;
+    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "OwnedAccess" || binding?.kind === "Capability" ? null : binding;
 }
 
 export class CoreCatalog {
@@ -194,6 +202,7 @@ export class CoreCatalog {
         this.declare(new MoveOperation(this.declarations.count()));
         this.declare(new Collection(this.declarations.count(), "FixedArray"));
         this.declare(new Collection(this.declarations.count(), "Fin"));
+        this.declare(new OwnedAccess(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

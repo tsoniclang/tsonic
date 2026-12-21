@@ -7,7 +7,7 @@ import { definingModule, type ConversionRule, type CoreDeclaration, type Numeric
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { isUint32, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, TypeKind, TypeList } from "../types/formation.js";
+import type { ArgumentAccess, ReceiverAccess, TypeKind, TypeList } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -325,6 +325,10 @@ export class CheckedUse {
             return binding !== null && binding.kind !== "Source" ? this.#data.refs.issue("core", binding.position) : null;
         }
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "FixedArrayElements" || action?.kind === "FixedArrayZero"
+            || action?.kind === "ArrayTarget" || action?.kind === "ArrayName" || action?.kind === "FinFactory"
+            || action?.kind === "FinQualifier" || action?.kind === "FinFactoryName") return this.#data.refs.issue("core", action.collection.position);
+        if (action?.kind === "FinFrom") return this.#data.refs.issue("core", action.target.collection.position);
         if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
         if (action?.kind === "ComptimeTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "Comptime" || action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
@@ -464,7 +468,8 @@ export class CheckedUse {
             if (source?.kind === "Local") return this.#data.refs.issue("node", source.declaration.index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || (action.kind !== "LocalName" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
+        if (action === null || (action.kind !== "ArrowParameter" && action.kind !== "ArrowParameterName"
+            && action.kind !== "LocalName" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
             && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
             && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
         return this.#data.refs.issue("node", action.local.index());
@@ -537,7 +542,7 @@ export class CheckedUse {
         return method.bound === null ? null : this.#data.refs.issue("node", method.bound.index());
     }
 
-    receiverAccess(): "Read" | "Mut" | "Static" {
+    receiverAccess(): ReceiverAccess | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
             return this.#data.headers.receiverAccess(this.#owner.declaration);
@@ -557,6 +562,7 @@ export class CheckedUse {
 
     initializer(): DeclarationRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "FixedArrayZero" || action?.kind === "FixedArrayElements") return null;
         if (action?.kind !== "Construct") throw new Error("Not a construction");
         return action.initializer === null ? null : this.#data.refs.issue("declaration", action.initializer.declaration.index());
     }
@@ -617,7 +623,8 @@ export class CheckedUse {
 
     callee(): NodeRef {
         if (this.#role !== "ExplicitMove" && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
-            && this.#role !== "Construct") throw new Error("Not an invocation");
+            && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
+            && this.#role !== "FinFrom") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
 
@@ -642,7 +649,8 @@ export class CheckedUse {
     argumentCount(): uint32 {
         if (this.#role !== "OperatorCall" && this.#role !== "OperatorUpdate" && this.#role !== "ExplicitMove"
             && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
-            && this.#role !== "Construct") throw new Error("Not an invocation");
+            && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
+            && this.#role !== "FinFrom") throw new Error("Not an invocation");
         return this.#data.syntax.argumentCount(this.#node);
     }
 
@@ -672,6 +680,7 @@ export class CheckedUse {
     argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "FixedArrayElements") return "OwnedArgument";
         const signature = action === null ? null : selectedSignature(action);
         if (action?.kind === "ExplicitMove") return "MoveArgument";
         if (signature === null) throw new Error("Missing invocation signature");
