@@ -365,10 +365,9 @@ export class Activation implements SlotOwner {
         const site = rowAt(this.control, rowCount(this.control) - 1).site;
         const kind = syntax.kind(site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
-            const instance = builder.instances.resolve(this.specialization);
             while (true) {
                 let cursor = editLast(this.control);
-                const source = builder.cleanupSource(site, instance, cursor.released);
+                const source = builder.cleanupSource(site, this.specialization, cursor.released);
                 if (source === null) break;
                 if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
                 cursor.released += 1;
@@ -384,7 +383,7 @@ export class Activation implements SlotOwner {
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;
-            this.obligations = builder.hasReleases(body, builder.instances.resolve(this.specialization));
+            this.obligations = builder.hasReleases(body, this.specialization);
             if (syntax.kind(body) !== "Block") {
                 this.awaiting = "Return";
                 return body;
@@ -398,7 +397,7 @@ export class Activation implements SlotOwner {
                 if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
-                const release = builder.releaseAt(parameter, builder.instances.resolve(this.specialization));
+                const release = builder.releaseAt(parameter, this.specialization);
                 if (release === null || release.role !== "Binding") continue;
                 this.withdraw(syntax, builder, parameter);
                 if (this.release !== null) return null;

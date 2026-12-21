@@ -199,6 +199,10 @@ export class Instances {
 
     edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
 
+    release(id: InstanceId | null, slot: ReleaseSlot | null): ReleaseSlot | null {
+        return id === null || slot === null ? slot : this.request(id).release(slot);
+    }
+
     resolve(id: InstanceId | null): Instance | null {
         return id === null ? null : this.request(id);
     }

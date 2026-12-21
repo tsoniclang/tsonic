@@ -675,7 +675,7 @@ export class CheckedUse {
     #releaseAtSource(): ReleaseSlot | null {
         const id = this.#owner.inventory;
         if (id === null) return null;
-        return this.#data.bodies.scopes(id).releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
+        return this.#data.bodies.releaseAt(id, this.#node, this.#owner.specialization);
     }
 
     #release(): ReleaseSlot {

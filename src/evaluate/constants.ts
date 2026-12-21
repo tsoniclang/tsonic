@@ -115,7 +115,7 @@ export class ScalarFacts {
             this.index.insert(root.index(), requester, request.index());
             if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
         }
-        if (!eligible(syntax, types, initial, request !== null, false, builder.instances.resolve(this.owner))) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
+        if (!eligible(syntax, types, initial, request !== null, false, builder.instances, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
         appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner));
@@ -150,7 +150,7 @@ export class ScalarFacts {
                     const site = at(syntax, child, frame.site);
                     if (!reports.admitOperation(site)) return null;
                     const action = decision(builder, child);
-                    if (!eligible(syntax, types, action, true, true, builder.instances.resolve(call.specialization))) {
+                    if (!eligible(syntax, types, action, true, true, builder.instances, call.specialization)) {
                         return failure(syntax, demand.source, child, stack, "CONST03", reports);
                     }
                     const active = frame.active + 1 + call.depth();
@@ -379,7 +379,7 @@ export class ScalarFacts {
                 if (request !== null && action.kind === "Comptime" && action.ready(specialization === null ? 0 : specialization.key()) === null) {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
-                if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, builder.instances.resolve(specialization))) {
+                if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, builder.instances, specialization)) {
                     return request === null ? this.dynamic(stack, builder.preparation.trial(), false) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
                 const active = frame.active + (frame.invocation === null ? 0 : frame.invocation.depth());
@@ -455,7 +455,7 @@ export class ScalarFacts {
             if (frame.action.kind === "FixedArrayElements" && !frame.commit(reports)) return null;
             if (frame.replacement()) {
                 if (value === null || value === "Fault") throw new Error("Missing replacement value");
-                const slot = builder.releaseAt(frame.node, builder.instances.resolve(frame.specialization));
+                const slot = builder.releaseAt(frame.node, frame.specialization);
                 if (slot !== null && (slot.role === "Overwrite" || slot.role === "Installation")) {
                     if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
                     const old = frame.prior(syntax, builder);

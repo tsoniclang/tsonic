@@ -362,3 +362,10 @@ For a generic hook, read the existing specialization key (empty method
 arguments plus the closed receiver); never instantiate from a query.
 A release path that actually demands a hook must link it before publication.
 No fallback from an absent closed entry to the open template is allowed.
+
+The scope inventory owns lexical release sites and cleanup order. Pass
+the current specialization key through evaluation, transfer analysis and
+checked queries. Resolve it at the inventory read. A recorded trivial
+image removes the binding from both the observed slots and the order.
+A missing image preserves the lexical decision. Readers never acquire
+the mutable expansion record or assemble a second cleanup sequence.

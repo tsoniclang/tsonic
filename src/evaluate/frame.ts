@@ -1,4 +1,4 @@
-import type { Instance } from "../check/instances.js";
+import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { BodyBuilder } from "../check/contexts.js";
@@ -195,7 +195,7 @@ export class Frame {
     record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
             || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return true;
-        const release = builder.releaseAt(this.node, builder.instances.resolve(this.specialization));
+        const release = builder.releaseAt(this.node, this.specialization);
         if (release === null || release.role !== "Temporary") return true;
         if (this.region === null && this.demand === "Owned") return true;
         if (!reports.admitEvaluationBytes(this.site, 32)) return false;
@@ -312,7 +312,7 @@ export class Frame {
         const action = this.action;
         if (this.cell !== null) {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
-                ? builder.releaseAt(this.node, builder.instances.resolve(this.specialization)) : null;
+                ? builder.releaseAt(this.node, this.specialization) : null;
             const install = release !== null && release.role === "Installation";
             this.cell.write(this.referent ?? value, install);
             return null;
@@ -501,13 +501,13 @@ export class Frame {
     }
 }
 
-export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instance: Instance | null): boolean {
+export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
     if (syntax.kind(action.local) !== "Const" || action.access !== "Value") return false;
-    const kind = types.kind(instance === null ? action.storage : instance.type(types, action.storage));
+    const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
     return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
 }
 
-export function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instance: Instance | null): boolean {
+export function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instances: Instances, instance: InstanceId | null): boolean {
     if (action.kind === "ResourceBuild") return required && action.resource.name === "Error";
     if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero" || action.kind === "FinFrom") return required;
     if (action.kind === "TypeTest") {
@@ -535,7 +535,7 @@ export function eligible(syntax: Syntax, types: Types, action: Action, required:
             return true;
         }
     }
-    if (action.kind === "LocalRead" || action.kind === "LocalCopy") return scalarOwner(syntax, types, action, instance);
+    if (action.kind === "LocalRead" || action.kind === "LocalCopy") return scalarOwner(syntax, types, action, instances, instance);
     if (action.kind === "Comptime" || action.kind === "StaticRead" || action.kind === "ConstantRead"
         || action.kind === "Numeric" || action.kind === "True" || action.kind === "False" || action.kind === "String"
         || action.kind === "Absence" || action.kind === "Group" || action.kind === "LiteralSign"

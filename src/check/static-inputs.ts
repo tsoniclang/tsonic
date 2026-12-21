@@ -63,7 +63,7 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return "Unavailable";
         const binding = builder.action(local);
         if (binding === null || binding.kind !== "BindLocal" || binding.type.index() !== domain.index()
-            || !scalarOwner(syntax, types, binding, null)) return null;
+            || !scalarOwner(syntax, types, binding, builder.instances, null)) return null;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
         if (action !== null && action.kind === "StaticRead") return action.variable;

@@ -182,8 +182,10 @@ export class ScopeExits {
         this.stream = stream;
     }
 
-    cleanup(instance: Instance | null): borrow<NodeList | null> {
-        return instance === null ? this.cleanups : instance.cleanup(this.block, this.cleanups);
+    cleanup(): borrow<NodeList | null> { return this.cleanups; }
+
+    order(instances: Instances, id: owned<InstanceId | null>): borrow<NodeList | null> {
+        return id === null ? this.cleanups : instances.request(id).cleanup(this.block, this.cleanups);
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
@@ -218,11 +220,9 @@ export class CheckedScopes {
         appendRow(this.releases, slot);
     }
 
-    releaseAtSource(site: NodeId, instance: Instance | null): ReleaseSlot | null {
+    releaseAtSource(site: NodeId): ReleaseSlot | null {
         const index = this.bySite === null ? null : this.bySite.lookup(site.index(), 0);
-        if (index === null) return null;
-        const slot = this.releaseAt(index);
-        return instance === null ? slot : instance.release(slot);
+        return index === null ? null : this.releaseAt(index);
     }
 
     releaseCount(): uint32 { return this.releases === null ? 0 : rowCount(this.releases); }
@@ -240,7 +240,7 @@ export class CheckedScopes {
         for (let index: uint32 = 0; index < rowCount(this.ranges); index += 1) {
             const exits = rowAt(this.ranges, index);
             if (exits === null) continue;
-            const slots = exits.cleanup(null);
+            const slots = exits.cleanup();
             if (slots === null) continue;
             if (!reports.admitWork("specialization", slots.count(), syntax.span(exits.block))) return false;
             instance.projectOrder(exits.block, slots);
@@ -424,6 +424,14 @@ export class Bodies {
         const body = this.context(this.contextOf(id)).body;
         if (body === null) throw new Error("Missing executable body");
         return body;
+    }
+
+    cleanup(id: owned<ScopeTableId>, slot: owned<uint32>, instance: owned<InstanceId | null>): borrow<NodeList | null> {
+        return this.scopes(id).rangeAt(slot).order(this.instances, instance);
+    }
+
+    releaseAt(id: ScopeTableId, site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
+        return this.instances.release(instance, this.scopes(id).releaseAtSource(site));
     }
 
     instanceCount(): uint32 { return this.instances.count(); }
@@ -977,24 +985,24 @@ export class BodyBuilder {
         return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
     }
 
-    releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
+    releaseAt(site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
         const id = this.inventoryAt(site);
-        return id === null ? null : this.scopes(id).releaseAtSource(site, instance);
+        return id === null ? null : this.instances.release(instance, this.scopes(id).releaseAtSource(site));
     }
 
-    hasReleases(body: NodeId, instance: Instance | null): boolean {
+    hasReleases(body: NodeId, instance: InstanceId | null): boolean {
         const id = this.inventoryAt(body);
         const count = id === null ? 0 : this.scopes(id).releaseCount();
-        return instance === null ? count !== 0 : instance.hasReleases(count);
+        return instance === null ? count !== 0 : this.instances.request(instance).hasReleases(count);
     }
 
-    cleanupSource(scope: NodeId, instance: Instance | null, position: uint32): NodeId | null {
+    cleanupSource(scope: NodeId, instance: InstanceId | null, position: uint32): NodeId | null {
         const id = this.inventoryAt(scope);
         if (id === null) return null;
         const scopes = this.scopes(id);
         const slot = scopes.exitPosition(this.bindings.scopeOf(scope));
         if (slot === null) return null;
-        const order = scopes.rangeAt(slot).cleanup(instance);
+        const order = scopes.rangeAt(slot).order(this.instances, instance);
         return order === null || position === order.count() ? null : order.at(position);
     }
 

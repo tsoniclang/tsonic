@@ -11,7 +11,6 @@ import type { Support } from "./loans.js";
 import type { Capture } from "./environment.js";
 import { callableSource, type InvocationTarget, invokedDefinition } from "./failures.js";
 import type { Handlers } from "./handlers.js";
-import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -230,7 +229,7 @@ class Affinity {
     }
 
     cleanup(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-        source: NodeId, instance: Instance | null, reports: mut<Reports>): boolean {
+        source: NodeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
         const slot = builder.releaseAt(source, instance);
         if (slot === null || slot.kind === "GuardRelease") return true;
         const types = headers.types();
@@ -240,7 +239,7 @@ class Affinity {
             const selected = builder.action(capture.site);
             if (selected === null) throw new Error("Missing captured place");
             const storage = captureStorage(selected);
-            const actual = instance === null ? storage : instance.type(types, storage);
+            const actual = instance === null ? storage : builder.instances.request(instance).type(types, storage);
             const origin = captureSource(capture);
             if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
         }
@@ -248,7 +247,7 @@ class Affinity {
     }
 
     private storage(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-        source: NodeId, storage: TypeId, instance: Instance | null, reports: mut<Reports>): boolean {
+        source: NodeId, storage: TypeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
         const types = headers.types();
         if (types.kind(storage) === "Callable") {
             const selected = provider(syntax, builder, source, reports);
@@ -258,7 +257,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.id.key(), 0) !== null) return true;
+            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.key(), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
             const captures = closure.captures;
@@ -273,7 +272,7 @@ class Affinity {
         let actual = storage;
         if (syntax.kind(source) === "Const" && types.kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
-            const witness = builder.instances.interfaces.witness(instance === null ? null : instance.id, value);
+            const witness = builder.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = witness.source;
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
@@ -299,7 +298,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
         while (rowCount(graph.pending) !== 0) {
             const invocation = popRow(graph.pending);
             const source = invocation.definition;
-            const instance = builder.instances.resolve(invocation.specialization);
+            const instance = invocation.specialization;
             const body = syntax.kind(source) === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {

@@ -378,12 +378,12 @@ function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId)
 }
 
 function mustFinish(inventory: CheckedScopes, node: NodeId): boolean {
-    const slot = inventory.releaseAtSource(node, null);
+    const slot = inventory.releaseAtSource(node);
     return slot !== null && slot.kind === "MustFinish";
 }
 
 export function producesObligation(inventory: CheckedScopes, node: NodeId): boolean {
-    const slot = inventory.releaseAtSource(node, null);
+    const slot = inventory.releaseAtSource(node);
     return slot !== null && slot.role === "Temporary" && slot.kind === "MustFinish";
 }
 

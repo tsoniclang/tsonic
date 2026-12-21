@@ -275,12 +275,12 @@ export class ExitRange {
     #body(): borrow<ScopeExits> { return this.#scopes().rangeAt(this.#slot); }
 
     cleanupCount(): uint32 {
-        const order = this.#body().cleanup(this.#data.bodies.instance(this.#specialization));
+        const order = this.#data.bodies.cleanup(this.#inventory, this.#slot, this.#specialization);
         return order === null ? 0 : order.count();
     }
 
     #cleanup(index: uint32): NodeId {
-        const order = this.#body().cleanup(this.#data.bodies.instance(this.#specialization));
+        const order = this.#data.bodies.cleanup(this.#inventory, this.#slot, this.#specialization);
         if (order === null) invalidRange("Invalid cleanup");
         return order.at(index);
     }
@@ -290,7 +290,7 @@ export class ExitRange {
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
-        const slot = this.#scopes().releaseAtSource(this.#cleanup(index), this.#data.bodies.instance(this.#specialization));
+        const slot = this.#data.bodies.releaseAt(this.#inventory, this.#cleanup(index), this.#specialization);
         if (slot === null || slot.role !== "Binding") throw new Error("Missing cleanup binding");
         return slot.kind;
     }
