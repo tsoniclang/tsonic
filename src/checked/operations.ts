@@ -265,7 +265,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || !sameTypeId(bodies.actionTypeAt(syntax.arrowBody(site)), operation.type)) throw new Error("Invalid acknowledgement");
             continue;
         }
-        if (operation.kind === "UnsafeTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
+        if (operation.kind === "UnsafeTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.operation)) {
             throw new Error("Crossed unsafe target");
         }
         if (operation.kind === "Unsafe") {
@@ -357,7 +357,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             continue;
         }
         if (operation.kind === "StaticRead") {
-            const value = bindings.expressionValue(syntax, declaration, site);
+            const value = bindings.expressionValue(declaration, site);
             if (value === "Absence" || value === null || value.kind !== "StaticParameter"
                 || !sameTypeId(headers.typeAt(value.binder), operation.variable)
                 || !sameTypeId(headers.types().staticDomain(operation.variable), operation.type)) {
@@ -365,7 +365,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         }
         if (operation.kind === "ConstantRead") {
-            const binding = bindings.expressionValue(syntax, declaration, site);
+            const binding = bindings.expressionValue(declaration, site);
             if (form !== "ValueName" || binding === "Absence" || binding === null || binding.kind !== "Constant"
                 || binding.owner.index() !== operation.declaration.index()
                 || bindings.definition(binding.owner).index() !== operation.definition.index()
@@ -374,7 +374,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         }
         if (operation.kind === "LocalRead" || operation.kind === "LocalCopy" || operation.kind === "LocalPlace") {
-            const binding = bindings.expressionValue(syntax, declaration, site);
+            const binding = bindings.expressionValue(declaration, site);
             const local = bodies.actionAt(operation.local);
             if (form !== "ValueName" || binding === "Absence" || binding === null || binding.kind !== "Local"
                 || binding.declaration.index() !== operation.local.index() || operation.local.index() >= index
@@ -528,7 +528,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         }
         if (operation.kind === "ClassQualifier") {
-            const value = bindings.expressionValue(syntax, declaration, site);
+            const value = bindings.expressionValue(declaration, site);
             if (value === "Absence" || value === null || value.kind !== "Constructor"
                 || value.owner.index() !== operation.declaration.index() || headers.types().kind(operation.type) !== "Void") {
                 throw new Error("Crossed class qualifier");
@@ -541,7 +541,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (form === "Construct") {
             const target = syntax.child(site, 0);
             const name = syntax.child(target, 0);
-            const binding = bindings.expressionValue(syntax, declaration, name);
+            const binding = bindings.expressionValue(declaration, name);
             const types = headers.types();
             const selected = bodies.actionAt(target);
             const identifier = bodies.actionAt(name);
@@ -687,7 +687,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
             }
         }
-        if (operation.kind === "MoveTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
+        if (operation.kind === "MoveTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.operation)) {
             throw new Error("Crossed move intrinsic");
         }
         if (operation.kind === "ExplicitMove" || operation.kind === "MoveClosure") {
@@ -730,7 +730,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
             }
         }
-        if (operation.kind === "ComptimeTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
+        if (operation.kind === "ComptimeTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.operation)) {
             throw new Error("Crossed comptime intrinsic");
         }
         if (operation.kind === "Comptime") {
@@ -741,7 +741,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Unresolved comptime expression");
             }
         }
-        if (operation.kind === "OverflowTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.scope)) {
+        if (operation.kind === "OverflowTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.scope)) {
             throw new Error("Crossed overflow intrinsic");
         }
         if (operation.kind === "CheckOverflow") {
@@ -763,19 +763,19 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed type test");
             }
         }
-        if (operation.kind === "PatternTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
+        if (operation.kind === "PatternTarget" && !sameCore(bindings.expressionValue(declaration, site), operation.operation)) {
             throw new Error("Crossed pattern intrinsic");
         }
         if (operation.kind === "CopyTarget") {
             const types = headers.types();
-            if (!sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation) || types.parameterCount(operation.type) !== 1
+            if (!sameCore(bindings.expressionValue(declaration, site), operation.operation) || types.parameterCount(operation.type) !== 1
                 || types.parameterAccess(operation.type, 0) !== "ReadArgument"
                 || types.parameterType(operation.type, 0).index() !== types.resultType(operation.type).index()) {
                 throw new Error("Crossed copy operation");
             }
         }
         if (operation.kind === "ConversionTarget") {
-            const receiver = bindings.expressionValue(syntax, declaration, site);
+            const receiver = bindings.expressionValue(declaration, site);
             if (!sameCore(receiver, operation.scalar) || headers.types().kind(headers.types().resultType(operation.type)) !== operation.scalar.domain) {
                 throw new Error("Crossed scalar conversion");
             }
@@ -785,7 +785,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const value = operation.kind === "FunctionValue" || operation.kind === "ExternalValue";
             const definition = bindings.definition(operation.declaration);
             const external = headers.external.position(definition);
-            const target = bindings.expressionValue(syntax, declaration, site);
+            const target = bindings.expressionValue(declaration, site);
             if (target === null || target === "Absence" || target.kind !== "Family"
                 || (value && (target.count() !== 1 || external !== null && headers.external.at(syntax, definition, external).unsafe()))
                 || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
@@ -808,7 +808,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Read parameter used as writable storage");
             }
             const expected = headers.types().parameterType(body.callableType(), operation.parameter);
-            const target = bindings.expressionValue(syntax, declaration, site);
+            const target = bindings.expressionValue(declaration, site);
             if (target === null || target === "Absence" || target.kind !== "Parameter" || target.slot !== operation.parameter
                 || expected.index() !== operation.storage.index()) throw new Error("Crossed parameter access");
         }

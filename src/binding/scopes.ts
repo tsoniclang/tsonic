@@ -340,7 +340,7 @@ export class Bindings {
     callTarget(owner: DeclarationId, call: NodeId): ValueBinding | null {
         const syntax = this.rows.syntax;
         const name = syntax.ungroup(syntax.child(call, 0));
-        return syntax.kind(name) === "ValueName" ? this.expressionValue(syntax, owner, name) : null;
+        return syntax.kind(name) === "ValueName" ? this.expressionValue(owner, name) : null;
     }
 
     finFactory(owner: DeclarationId, call: NodeId): Collection | null {
@@ -349,14 +349,15 @@ export class Bindings {
         if (syntax.kind(member) !== "Member" || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
         const base = syntax.ungroup(syntax.child(member, 0));
         if (syntax.kind(base) !== "ValueName") return null;
-        const value = this.expressionValue(syntax, owner, base);
+        const value = this.expressionValue(owner, base);
         return value !== "Absence" && value !== null && value.kind === "Collection" && value.name === "Fin" ? value : null;
     }
 
-    expressionValue(syntax: Syntax, owner: DeclarationId, node: NodeId): ValueBinding | null {
+    expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
+        const syntax = this.rows.syntax;
         const definition = this.definition(owner);
-        if (syntax.kind(definition) !== "ModuleConstant") return this.value(syntax, this.blockScope(owner), node);
-        if (syntax !== this.rows.syntax || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
+        if (syntax.kind(definition) !== "ModuleConstant") return this.value(this.blockScope(owner), node);
+        if ((syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
             || node.index() < syntax.constantValue(definition).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this initializer");
         }
@@ -364,9 +365,10 @@ export class Bindings {
         return row === 0 ? this.moduleValue(node) : new Local(new NodeId(row - 1));
     }
 
-    value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
+    value(scope: ScopeId, node: NodeId): ValueBinding | null {
+        const syntax = this.rows.syntax;
         const owner = this.ownerOf(scope);
-        if (syntax !== this.rows.syntax || owner === null || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
+        if (owner === null || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
             || node.index() <= this.blockNode(scope).index() || node.index() >= syntax.subtreeEnd(this.blockNode(scope))) {
             throw new Error("Expected value in this module");
         }
@@ -390,9 +392,8 @@ export class Bindings {
         return valueRole(core);
     }
 
-    exported(syntax: Syntax, id: DeclarationId): boolean {
-        if (syntax !== this.rows.syntax) throw new Error("Wrong source module");
-        return syntax.isExported(this.definition(id));
+    exported(id: DeclarationId): boolean {
+        return this.rows.syntax.isExported(this.definition(id));
     }
 
     static resolve(syntax: Syntax, rows: owned<BindingRows>, symbols: owned<Links>, reports: mut<Reports>): Bindings | null {
@@ -626,7 +627,7 @@ export class Bindings {
                 this.rows.resolutions.append(locals.resolve(syntax.nameId(node).index()));
                 if (kind === "ValueName" && arrows.count() !== 0) {
                     const owner = this.declarationAt(next - 1);
-                    const value = this.expressionValue(syntax, owner, node);
+                    const value = this.expressionValue(owner, node);
                     if (value !== null && value !== "Absence") {
                         const root = value.kind === "Local" ? value.declaration
                             : value.kind === "Parameter" ? syntax.parameter(this.definition(owner), value.slot) : null;
@@ -635,7 +636,7 @@ export class Bindings {
                 }
                 if (kind === "ConstructorName") {
                     const owner = this.declarationAt(next - 1);
-                    const binding = this.expressionValue(syntax, owner, node);
+                    const binding = this.expressionValue(owner, node);
                     if (binding !== "Absence" && binding !== null && binding.kind === "Constructor") {
                         const parameters = syntax.typeParameters(this.definition(binding.owner));
                         if (parameters !== null) this.bindInputs(syntax, locals, owner, new NodeId(position - 1), parameters);

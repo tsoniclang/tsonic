@@ -148,7 +148,7 @@ export class CheckedDeclaration {
 
     nameNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
-    exported(): boolean { return this.#data.bindings.exported(this.#data.syntax, this.#id); }
+    exported(): boolean { return this.#data.bindings.exported(this.#id); }
     resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#id).index()); }
 }
 

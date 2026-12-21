@@ -211,7 +211,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     builder: BodyBuilder, visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
     const types = headers.types();
     const node = visit.node;
-    const target = bindings.expressionValue(syntax, owner, node);
+    const target = bindings.expressionValue(owner, node);
     if (target === null) return bindings.missingValue(node, reports);
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Local") {

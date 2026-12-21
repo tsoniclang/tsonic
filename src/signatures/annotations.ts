@@ -589,7 +589,7 @@ export class SignatureFormation {
             }
             if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
             if (form === "ConstructorTarget") {
-                const value = bindings.expressionValue(syntax, id, syntax.child(target, 0));
+                const value = bindings.expressionValue(id, syntax.child(target, 0));
                 if (value !== "Absence" && value !== null && value.kind === "Constructor"
                     && !this.kinds.expect(syntax, types, target, value.owner, reports)) return false;
             }

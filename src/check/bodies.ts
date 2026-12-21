@@ -254,7 +254,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (kind === "This" || kind === "SelfType" || kind === "Member" || kind === "ConstructorName"
             || kind === "TypeArguments" || kind === "TypeHead" || bindings.inputSource(node) !== null) return false;
         if (kind !== "ValueName") continue;
-        const binding = bindings.expressionValue(syntax, owner, node);
+        const binding = bindings.expressionValue(owner, node);
         if (binding === null) return false;
         if (binding === "Absence") continue;
         if (binding.kind === "StaticParameter" || binding.kind === "Constant") return false;

@@ -24,7 +24,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
-    const value = bindings.expressionValue(syntax, owner, name);
+    const value = bindings.expressionValue(owner, name);
     if (value === null) return bindings.missingValue(name, reports);
     if (value !== "Absence" && value.kind === "Resource") {
         return constructResource(syntax, headers, builder, node, value, reports);

@@ -39,7 +39,8 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `family(name)` | Local value family with `count()`, `first` and ordered `bindings.overload(family, position)`, or absence |
 | `exportedValue(name)` | Externally visible family for this spelling, or absence |
 | `link(site)` | Source and original declaration targets for a named edge, or absence |
-| `exported(syntax, id)` | `syntax.isExported(definition(id))`, with the same module's syntax, no retained loan or duplicate bit |
+| `exported(id)` | Explicit export on the definition in the binding owner's syntax |
+| `expressionValue(owner, node)` | Resolve the value in that owner's initializer or lexical block after checking the node kind and extent |
 
 Allocate the module scope once. Visit the module's explicit function
 children once in order. Allocate a declaration head and an empty child

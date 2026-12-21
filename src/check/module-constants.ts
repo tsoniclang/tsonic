@@ -62,7 +62,7 @@ export class ModuleValues {
                 }
                 continue;
             }
-            const target = bindings.expressionValue(syntax, owner, site);
+            const target = bindings.expressionValue(owner, site);
             if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(target.owner)) continue;
             if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
             builder.preparation.needType(syntax, target.owner, site, reports, null);
