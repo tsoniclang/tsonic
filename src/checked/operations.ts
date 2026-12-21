@@ -249,7 +249,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const width = bodies.width(context);
             for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
                 const specialization = bodies.context(new ContextId(context.index() + slot)).specialization;
-                const witness = bodies.interfaces().witness(specialization, site);
+                const id = bodies.interfaces().witness(specialization, site);
+                const witness = id === null ? null : bodies.interfaces().table(id);
                 const source = bodies.projectType(types, specialization, supply.source);
                 const destination = bodies.projectType(types, specialization, supply.destination);
                 if (source.index() === destination.index() ? witness !== null

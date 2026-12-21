@@ -1,11 +1,11 @@
-import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../model/ids.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId, WitnessId } from "../model/ids.js";
+import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { ReceiverAccess } from "../types/formation.js";
 import type { Destination } from "./instances.js";
 
-export class InterfaceSupply {
+export class InterfaceSupply implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly source: TypeId;
     readonly destination: TypeId;
@@ -21,7 +21,7 @@ export class InterfaceSupply {
     }
 }
 
-export class WitnessSlot {
+export class WitnessSlot implements ImplicitlyCopyable {
     readonly requirement: DeclarationId;
     readonly signature: TypeId;
     readonly target: Destination;
@@ -37,19 +37,27 @@ export class Witness {
     readonly source: TypeId;
     readonly destination: TypeId;
     readonly head: NodeId;
-    readonly ordinal: uint32;
-    slots: List<WitnessSlot>;
+    private slots: List<WitnessSlot>;
     ready: boolean;
     readonly owner: DeclarationId;
 
-    constructor(source: TypeId, destination: TypeId, head: NodeId, owner: DeclarationId, ordinal: uint32) {
+    constructor(source: TypeId, destination: TypeId, head: NodeId, owner: DeclarationId) {
         this.slots = createList<WitnessSlot>();
         this.ready = false;
-        this.ordinal = ordinal;
         this.source = source;
         this.destination = destination;
         this.head = head;
         this.owner = owner;
+    }
+
+    count(): uint32 { return rowCount(this.slots); }
+    at(position: uint32): WitnessSlot { return rowAt(this.slots, position); }
+
+    append(this: mut<Witness>, slot: WitnessSlot): void {
+        if (this.ready || slot.requirement.index() !== this.owner.index() + 1 + rowCount(this.slots)) {
+            throw new Error("Out of order interface requirement");
+        }
+        appendRow(this.slots, slot);
     }
 
     implementation(requirement: DeclarationId): Destination {
@@ -95,23 +103,31 @@ export class Interfaces {
     }
 
     tableCount(): uint32 { return rowCount(this.witnesses); }
-    table(ordinal: uint32): Witness { return rowAt(this.witnesses, ordinal); }
+    table(id: owned<WitnessId>): borrow<Witness> { return rowAt(this.witnesses, id.index()); }
 
-    witness(instance: InstanceId | null, site: NodeId): Witness | null {
+    append(this: mut<Interfaces>, id: WitnessId, slot: WitnessSlot): void {
+        editRow(this.witnesses, id.index()).append(slot);
+    }
+
+    finish(this: mut<Interfaces>, id: WitnessId): void {
+        editRow(this.witnesses, id.index()).ready = true;
+    }
+
+    witness(instance: InstanceId | null, site: NodeId): WitnessId | null {
         const key = this.links.lookup(instance === null ? 0 : instance.key(), site.index());
-        return key === null ? null : rowAt(this.witnesses, key);
+        return key === null ? null : new WitnessId(key);
     }
 
     link(this: mut<Interfaces>, instance: InstanceId | null, site: NodeId, source: TypeId, destination: TypeId,
-        head: NodeId, owner: DeclarationId): mut<Witness> {
+        head: NodeId, owner: DeclarationId): WitnessId {
         const next = rowCount(this.witnesses);
         // A closed receiver and its declared claim head determine exactly one application.
         const key = this.keys.insert(source.index(), head.index(), next) ?? next;
-        if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner, key));
-        let witness = editRow(this.witnesses, key);
+        if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner));
+        const witness = rowAt(this.witnesses, key);
         if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
         const previous = this.links.insert(instance === null ? 0 : instance.key(), site.index(), key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");
-        return witness;
+        return new WitnessId(key);
     }
 }

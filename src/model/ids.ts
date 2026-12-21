@@ -11,6 +11,17 @@ export class CaptureId implements ImplicitlyCopyable {
     index(): uint32 { return this.creation; }
 }
 
+export class WitnessId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) {
+        if (!isUint32(position) || position === 0xffff_ffff) invalidRange("Invalid witness position");
+        this.position = position;
+    }
+
+    index(): uint32 { return this.position; }
+}
+
 export class InstanceId implements ImplicitlyCopyable {
     private readonly position: uint32;
 

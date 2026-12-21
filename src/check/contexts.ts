@@ -476,7 +476,7 @@ export class Bodies {
         return instance === null ? null : this.instances.request(instance).entry();
     }
 
-    interfaces(): Interfaces { return this.instances.interfaces; }
+    interfaces(): borrow<Interfaces> { return this.instances.interfaces; }
 
     targetEntry(target: Destination): EntryId {
         if (target.specialization !== null) {

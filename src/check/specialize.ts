@@ -1,4 +1,3 @@
-import { appendRow, rowCount } from "../platform/list.js";
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
@@ -149,11 +148,10 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
 
 export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, specialization: InstanceId | null,
     supply: InterfaceSupply, reports: mut<Reports>): boolean {
-    const interfaces = builder.instances.interfaces;
     const node = supply.site;
     const site = syntax.span(node);
-    const existing = interfaces.witness(specialization, node);
-    if (existing !== null && existing.ready) return true;
+    const existing = builder.instances.interfaces.witness(specialization, node);
+    if (existing !== null && builder.instances.interfaces.table(existing).ready) return true;
     if (!reports.admitWork("specialization", 1, site)) return false;
     let caller = specialization === null ? null : builder.instances.edit(specialization);
     if (caller !== null && (!caller.prepare(headers.editTypes(), builder.substitutions, supply.source, reports, site)
@@ -179,9 +177,10 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     if (claim.environment.owner.index() !== owner.index() || headers.types().nominalOwner(claim.receiver).index() !== concrete.index()) {
         throw new Error("Crossed witness claim");
     }
-    let witness = interfaces.link(specialization, node, source, destination, claim.head, owner);
+    const witness = builder.instances.interfaces.link(specialization, node, source, destination, claim.head, owner);
     const limit = syntax.definitionCount();
-    for (let next = owner.index() + 1 + rowCount(witness.slots); next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
+    const first = owner.index() + 1 + builder.instances.interfaces.table(witness).count();
+    for (let next = first; next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
         if (!reports.admitWork("conformance", 1, site)) return false;
         const requirement = new DeclarationId(next);
         const selected = headers.implementation(claim.head, requirement);
@@ -197,9 +196,9 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
             ? request(headers, builder, declaration, source, null, signature, reports, site, specialization)
             : new Destination(declaration, null);
         if (target === null) return false;
-        appendRow(witness.slots, new WitnessSlot(requirement, signature, target));
+        builder.instances.interfaces.append(witness, new WitnessSlot(requirement, signature, target));
     }
-    witness.ready = true;
+    builder.instances.interfaces.finish(witness);
     return true;
 }
 
@@ -217,8 +216,10 @@ function closeSupply(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBui
     if (!linkInterface(syntax, headers, builder, caller, supply, reports)) return false;
     const witness = builder.instances.interfaces.witness(caller, supply.site);
     if (supply.access !== "Owned" || witness === null) return true;
-    return automaticPayload(syntax, headers, builder, supply.site, witness.source, witness.head, reports)
-        && linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, caller, reports);
+    const source = builder.instances.interfaces.table(witness).source;
+    const head = builder.instances.interfaces.table(witness).head;
+    return automaticPayload(syntax, headers, builder, supply.site, source, head, reports)
+        && linkHooks(syntax, builder.bindings, headers, builder, source, supply.site, caller, reports);
 }
 
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -264,14 +265,13 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         if (!reports.admitWork("specialization", end - first, builder.instances.request(id).site)) return false;
         expansion.cursor = first;
     }
-    const substitutions = builder.substitutions;
     while (expansion.cursor < end) {
         const node = new NodeId(expansion.cursor);
         expansion.cursor += 1;
         const site = syntax.span(node);
         const action = builder.action(node);
         const type = action === null ? headers.typeAt(node) : action.type;
-        if (type !== null && !builder.instances.edit(id).prepare(headers.editTypes(), substitutions, type, reports, site)) return false;
+        if (type !== null && !builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, type, reports, site)) return false;
         if (action === null) continue;
         const supply = builder.instances.interfaces.supply(node);
         if (supply !== null && !closeSupply(syntax, headers, builder, id, supply, reports)) {
@@ -285,7 +285,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
             if (!checkConstruction(syntax, bindings, headers, builder, storage, node, reports)) return false;
         }
         const signature = selectedSignature(action);
-        if (signature !== null && !instance.prepare(headers.editTypes(), substitutions, signature, reports, site)) return false;
+        if (signature !== null && !instance.prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports)) return false;
         if (action.kind === "ExternalCall") {
             if (headers.external.selected(syntax, action.target.declaration).unsafe()) expansion.counts.append(node);
@@ -296,23 +296,23 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
                 if (!checkArrayShape(types, extent, action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
             }
         } else if (action.kind === "StaticRead") {
-            if (!instance.prepare(headers.editTypes(), substitutions, action.variable, reports, site)) return false;
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.variable, reports, site)) return false;
         } else if (action.kind === "Comptime") {
             expansion.requests.append(node);
         } else if (action.kind === "Arithmetic" || action.kind === "Compound") {
             if (shift(action.operator)) expansion.counts.append(node);
         } else if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
             if (!action.bounded) expansion.counts.append(node);
-            if (!instance.prepare(headers.editTypes(), substitutions, action.storage, reports, site)) return false;
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
         } else if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
             || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
             || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace"
             || action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-            if (!instance.prepare(headers.editTypes(), substitutions, action.storage, reports, site)) return false;
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
         } else if (action.kind === "Coalesce") {
-            if (!instance.prepare(headers.editTypes(), substitutions, action.present, reports, site)) return false;
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.present, reports, site)) return false;
         } else if (action.kind === "TypeTest") {
-            if (!instance.prepare(headers.editTypes(), substitutions, action.target.pattern, reports, site)) return false;
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.target.pattern, reports, site)) return false;
             const subject = headers.types().parameterType(instance.type(headers.types(), action.target.type), 0);
             const pattern = instance.type(headers.types(), action.target.pattern);
             const result = partition(headers.editTypes(), subject, pattern, reports, site);
@@ -337,9 +337,8 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
 
 export function linkRoots(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
-    const interfaces = builder.instances.interfaces;
-    for (let index: uint32 = 0; index < interfaces.count(); index += 1) {
-        const supply = interfaces.at(index);
+    for (let index: uint32 = 0; index < builder.instances.interfaces.count(); index += 1) {
+        const supply = builder.instances.interfaces.at(index);
         if (builder.templateSite(syntax, supply.site)) {
             if (supply.access === "Owned" && !automaticPayload(syntax, headers, builder, supply.site,
                 supply.source, supply.head, reports)) return false;

@@ -1,9 +1,8 @@
-import { rowAt, rowCount } from "../platform/list.js";
 import { checkOperations } from "./operations.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
-import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
 import { Error, type uint32 } from "../platform/core.js";
@@ -32,7 +31,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     const interfaces = bodies.interfaces();
     const types = headers.types();
     for (let position: uint32 = 0; position < interfaces.tableCount(); position += 1) {
-        const witness = interfaces.table(position);
+        const witness = interfaces.table(new WitnessId(position));
         const owner = witness.owner.index();
         const claim = headers.contracts.atHead(witness.head);
         const receiver = types.nominalOwner(witness.source);
@@ -41,10 +40,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || claim.environment.owner.index() !== owner || types.nominalOwner(claim.receiver).index() !== receiver.index()) {
             throw new Error("Invalid closed interface witness");
         }
-        const end = owner + rowCount(witness.slots) + 1;
+        const end = owner + witness.count() + 1;
         if (end < syntax.definitionCount() && syntax.containingDeclaration(end) === owner) throw new Error("Incomplete witness");
         for (let index = owner + 1; index < end; index += 1) {
-            const slot = rowAt(witness.slots, index - owner - 1);
+            const slot = witness.at(index - owner - 1);
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner

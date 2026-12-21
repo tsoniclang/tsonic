@@ -436,9 +436,8 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             parameters.append(headers.editTypes().parameter(declaration, slot));
         }
     }
-    const substitutions = builder.substitutions;
     if (count > explicit) {
-        const domain = hasConstructor ? substitutions.apply(headers.editTypes(), declaration, signature, parameters, reports, site) : signature;
+        const domain = hasConstructor ? builder.substitutions.apply(headers.editTypes(), declaration, signature, parameters, reports, site) : signature;
         if (domain === null) return null;
         const inputs = headers.types().parameterCount(domain);
         if (!reports.admitWork("candidate", inputs, site)) return null;
@@ -488,7 +487,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (headers.types().kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
         argumentsList.append(actual);
     }
-    const context = substitutions.bind(headers.editTypes(), declaration, argumentsList, reports, site);
+    const context = builder.substitutions.bind(headers.editTypes(), declaration, argumentsList, reports, site);
     if (context === null) return null;
     let enclosing: Environment | null = null;
     let uses: List<ThreadUse> | null = null;
@@ -519,12 +518,12 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         for (let index: uint32 = 0; index < width; index += 1) {
             const required = headers.contracts.inGroup(headers.contracts.group(group), index);
             if (!reports.admitWork("conformance", 1, origin)) return null;
-            if (headers.resolveClaim(substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
+            if (headers.resolveClaim(builder.substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(required.head)));
             }
         }
     }
-    const result = substitutions.project(headers.editTypes(), context, signature, reports, site);
+    const result = builder.substitutions.project(headers.editTypes(), context, signature, reports, site);
     return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, context, uses));
 }

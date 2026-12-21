@@ -4,7 +4,7 @@ import { Activation } from "./execute.js";
 import type { CallStorage } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, LocalAction } from "../check/operations.js";
-import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
+import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
@@ -139,7 +139,7 @@ export class Frame {
     cell: Location | null;
     captured: Location | null;
     callable: Callable | null;
-    witness: uint32 | null;
+    witness: WitnessId | null;
     readonly demand: InputMode;
     running: boolean;
     next: uint32;

@@ -237,8 +237,7 @@ export class ScalarFacts {
                 if (result !== "Continue") return result;
                 continue;
             }
-            const interfaces = builder.instances.interfaces;
-            const supply = request === null || !frame.enabled ? null : interfaces.supply(frame.node);
+            const supply = request === null || !frame.enabled ? null : builder.instances.interfaces.supply(frame.node);
             if (request !== null && supply !== null && !linkInterface(syntax, headers, builder, frame.specialization, supply, reports)) {
                 return builder.preparation.pending() ? this.suspend(builder, stack, temporaries, reports) : null;
             }
@@ -315,7 +314,7 @@ export class ScalarFacts {
                     if (reports.stopped()) return null;
                 } else {
                     const linked = frame.witness !== null && action.kind === "MethodCall"
-                        ? interfaces.table(frame.witness).implementation(action.target.declaration)
+                        ? builder.instances.interfaces.table(frame.witness).implementation(action.target.declaration)
                         : builder.instances.target(frame.specialization, frame.node);
                     const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
                     const method = action.kind === "MethodCall" ? action.target : null;
@@ -486,12 +485,13 @@ export class ScalarFacts {
                 value = transfer(value, true, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, stack, "CONST03", reports);
             }
-            const witness = supply === null ? null : interfaces.witness(frame.specialization, frame.node);
-            if (witness !== null && value !== null && value !== "Fault" && value !== "Absence") {
+            const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
+            if (id !== null && value !== null && value !== "Fault" && value !== "Absence") {
+                const witness = builder.instances.interfaces.table(id);
                 const payload = aggregate(value);
                 if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
                 if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
-                value = new InterfaceValue(witness.destination, payload, witness.ordinal);
+                value = new InterfaceValue(witness.destination, payload, id);
                 if (frame.cell !== null) frame.cell = new Location(value, 0);
             }
             if (frame.action.kind === "FixedArrayElements" && !frame.commit(temporaries, reports)) return null;

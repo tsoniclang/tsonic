@@ -1,5 +1,5 @@
 import type { NumericKind } from "../model/core.js";
-import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
+import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -279,9 +279,9 @@ export class InterfaceValue implements SlotOwner {
     readonly kind: "Interface";
     readonly type: TypeId;
     readonly payload: Aggregate;
-    readonly witness: uint32;
+    readonly witness: WitnessId;
 
-    constructor(type: TypeId, payload: Aggregate, witness: uint32) {
+    constructor(type: TypeId, payload: Aggregate, witness: WitnessId) {
         this.kind = "Interface";
         this.type = type;
         this.payload = payload;

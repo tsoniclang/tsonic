@@ -1,7 +1,6 @@
 import { issueCredential } from "../platform/identity.js";
-import { rowAt, rowCount } from "../platform/list.js";
 import { captureStorage } from "../check/captures.js";
-import type { InterfaceSupply, Witness } from "../check/interfaces.js";
+import { InterfaceSupply } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
@@ -10,7 +9,7 @@ import type { Capture } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type Closure, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, ReceiverAccess, Environment } from "../types/formation.js";
@@ -23,33 +22,38 @@ export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "Requir
 export class CheckedInterfaceDelivery {
     readonly #data: ProgramData;
     readonly #supply: InterfaceSupply;
-    readonly #witness: Witness | null;
+    readonly #witness: WitnessId | null;
 
-    constructor(data: ProgramData, supply: InterfaceSupply, witness: Witness | null) {
+    constructor(data: ProgramData, supply: InterfaceSupply, witness: WitnessId | null) {
         this.#data = data;
-        this.#supply = supply;
+        if (witness === null) {
+            this.#supply = supply;
+        } else {
+            const table = data.bodies.interfaces().table(witness);
+            this.#supply = new InterfaceSupply(supply.site, table.source, table.destination, table.head, supply.access);
+        }
         this.#witness = witness;
     }
 
-    sourceType(): TypeRef { return issueCredential(this.#data.refs.type, (this.#witness ?? this.#supply).source.index()); }
-    interfaceType(): TypeRef { return issueCredential(this.#data.refs.type, (this.#witness ?? this.#supply).destination.index()); }
-    claimHead(): NodeRef { return issueCredential(this.#data.refs.node, (this.#witness ?? this.#supply).head.index()); }
+    sourceType(): TypeRef { return issueCredential(this.#data.refs.type, this.#supply.source.index()); }
+    interfaceType(): TypeRef { return issueCredential(this.#data.refs.type, this.#supply.destination.index()); }
+    claimHead(): NodeRef { return issueCredential(this.#data.refs.node, this.#supply.head.index()); }
     access(): ReceiverAccess { return this.#supply.access; }
     closed(): boolean { return this.#witness !== null; }
 
     slotCount(): uint32 {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        return rowCount(this.#witness.slots);
+        return this.#data.bodies.interfaces().table(this.#witness).count();
     }
 
     requirementAt(slot: uint32): DeclarationRef {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        return issueCredential(this.#data.refs.declaration, rowAt(this.#witness.slots, slot).requirement.index());
+        return issueCredential(this.#data.refs.declaration, this.#data.bodies.interfaces().table(this.#witness).at(slot).requirement.index());
     }
 
     implementationAt(slot: uint32): EntryRef {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        const target = rowAt(this.#witness.slots, slot).target;
+        const target = this.#data.bodies.interfaces().table(this.#witness).at(slot).target;
         return issueCredential(this.#data.refs.entry, this.#data.bodies.targetEntry(target).index());
     }
 }

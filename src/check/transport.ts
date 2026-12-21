@@ -271,7 +271,7 @@ class Affinity {
         if (syntax.kind(source) === "Const" && headers.types().kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.instances.interfaces.witness(instance, value);
-            if (witness !== null) actual = witness.source;
+            if (witness !== null) actual = builder.instances.interfaces.table(witness).source;
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
