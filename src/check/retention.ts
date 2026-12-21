@@ -223,7 +223,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!initializing) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports);
             if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
-                owned && !profile.usesLoans ? "Cleanup" : "Value")) return false;
+                owned && !profile.usesLoans)) return false;
         }
     }
     if (!carries) return true;

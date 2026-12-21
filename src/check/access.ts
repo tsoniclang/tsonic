@@ -215,8 +215,7 @@ class Grants {
         while (rowCount(this.active) > mark) {
             const grant = popRow(this.active);
             if (!grant.access.same(addressAccess) && writes.loans !== null && writes.live() && grant.region === null
-                && !writes.loans.require(syntax, writes, grant.place.root, syntax.span(grant.site), reports, grant.place,
-                    "Value")) return false;
+                && !writes.loans.require(syntax, writes, grant.place.root, syntax.span(grant.site), reports, grant.place, false)) return false;
         }
         if (this.firstExclusive !== null && mark <= this.firstExclusive) this.firstExclusive = null;
         return true;
@@ -226,7 +225,7 @@ class Grants {
         const site = syntax.span(operand.site);
         const exclusive = operand.access.exclusive();
         if (writes.loans !== null && writes.live() && region === null && !operand.access.same(addressAccess)
-            && !writes.loans.touch(syntax, writes, place, operand.access, site, reports, "Value")) return false;
+            && !writes.loans.touch(syntax, writes, place, operand.access, site, reports, null)) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;

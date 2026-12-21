@@ -70,7 +70,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Header
     if (sources === null) return false;
     let loans = writes.ensureLoans();
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
-        if (!loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, "Value")) return false;
+        if (!loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, null)) return false;
     }
     const place = writes.locate(syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;

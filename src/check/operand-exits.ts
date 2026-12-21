@@ -1,6 +1,6 @@
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -16,13 +16,13 @@ export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, f
     return false;
 }
 
-class Cleanup {
+class Cleanup implements ImplicitlyCopyable {
     readonly source: NodeId;
-    readonly need: "Value" | "Cleanup";
+    readonly cleanupOnly: boolean;
 
-    constructor(source: NodeId, need: "Value" | "Cleanup") {
+    constructor(source: NodeId, cleanupOnly: boolean) {
         this.source = source;
-        this.need = need;
+        this.cleanupOnly = cleanupOnly;
     }
 }
 
@@ -52,9 +52,9 @@ export class OperandExit {
         this.transfer = transfer;
     }
 
-    retain(this: mut<OperandExit>, source: NodeId, need: "Value" | "Cleanup"): void {
+    retain(this: mut<OperandExit>, source: NodeId, cleanupOnly: boolean): void {
         if (this.cleanup === null) this.cleanup = createList<Cleanup>();
-        appendRow(this.cleanup, new Cleanup(source, need));
+        appendRow(this.cleanup, new Cleanup(source, cleanupOnly));
     }
 
     complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, handlers: mut<Handlers>,
@@ -75,7 +75,7 @@ export class OperandExit {
         if (!reports.admitWork("flow", rowCount(this.cleanup), site)) return false;
         for (let index: uint32 = 0; index < rowCount(this.cleanup); index += 1) {
             const slot = rowAt(this.cleanup, index);
-            const invalid = loans.invalid(writes, slot.source, null, site, reports, slot.need);
+            const invalid = loans.invalidOnExit(writes, slot.source, site, reports, slot.cleanupOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
             return cleanupConflict(syntax, this.node, invalid, this.close ? null : builder, reports);

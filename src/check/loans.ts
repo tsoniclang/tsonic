@@ -18,10 +18,6 @@ import { type Action, selectedSignature } from "./operations.js";
 import { type Access, mutAccess, readAccess, storeAccess } from "./operands.js";
 import type { Place, Places, SupportPath } from "./places.js";
 
-// A destination identifies the storage being installed. No reached
-// borrowing edge may lead back into this owner.
-type Need = "Value" | "Cleanup" | NodeId;
-
 export function canCarry(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     storage: TypeId, site: NodeId, reports: mut<Reports>, mode: "Potential" | "BorrowedStorage"): boolean {
     const profile = builder.releases.profile(syntax, bindings, headers, builder, storage, site, reports);
@@ -174,7 +170,7 @@ export function readCallable(syntax: Syntax, sources: List<Support>, site: Span,
     return true;
 }
 
-class Demand {
+class Demand implements ImplicitlyCopyable {
     readonly binding: uint32;
     readonly part: Place | null;
 
@@ -243,18 +239,18 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.binding(local) !== null; }
 
-    required(local: NodeId, need: "Cleanup" | "Value"): boolean {
+    required(local: NodeId, cleanupOnly: boolean): boolean {
         const loan = this.binding(local);
-        return loan !== null && (need === "Value" || loan.cleanup);
+        return loan !== null && (!cleanupOnly || loan.cleanup);
     }
 
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
-        need: Need): boolean {
+        destination: NodeId | null): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
             if (source.carried) continue;
-            if (!this.touch(syntax, writes, source.place, source.exclusive ? mutAccess : readAccess, site, reports, need)) return false;
+            if (!this.touch(syntax, writes, source.place, source.exclusive ? mutAccess : readAccess, site, reports, destination)) return false;
             if (source.exclusive && !writes.invalidate(source.place, true, site, reports, null)) return false;
         }
         return true;
@@ -314,19 +310,26 @@ export class Loans {
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,
-        need: Need): boolean {
-        const invalid = this.invalid(writes, root, part, site, reports, need);
+        cleanupOnly: boolean): boolean {
+        return this.check(syntax, writes, root, site, reports, part, cleanupOnly, null);
+    }
+
+    invalidOnExit(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, cleanupOnly: boolean): NodeId | null {
+        return this.invalid(writes, root, null, site, reports, cleanupOnly, null);
+    }
+
+    private check(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,
+        cleanupOnly: boolean, destination: NodeId | null): boolean {
+        const invalid = this.invalid(writes, root, part, site, reports, cleanupOnly, destination);
         if (invalid === null) return !reports.stopped();
-        const self = need !== "Value" && need !== "Cleanup" && need.index() === invalid.index();
+        const self = destination !== null && destination.index() === invalid.index();
         reports.report(Finding.access(self ? "ORIGIN02" : "LOAN02", site, syntax.span(invalid)));
         return false;
     }
 
-    invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>,
-        need: Need): NodeId | null {
-        const destination = need === "Value" || need === "Cleanup" ? null : need.index();
-        if (root.index() === destination) return root;
-        const cleanupOnly = need === "Cleanup";
+    private invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>,
+        cleanupOnly: boolean, destination: NodeId | null): NodeId | null {
+        if (destination !== null && root.index() === destination.index()) return root;
         const position = this.roots.lookup(root.index(), 0);
         if (position === null || (cleanupOnly && !rowAt(this.bindings, position).cleanup)) return null;
         let pending = createList<Demand>();
@@ -344,7 +347,7 @@ export class Loans {
                 if (!writes.holds(next.local, index) || !projects(writes.placeTable(), source.path, demand.part)) continue;
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
-                if (source.place.root.index() === destination) return source.place.root;
+                if (destination !== null && source.place.root.index() === destination.index()) return source.place.root;
                 const parent = this.roots.lookup(source.place.root.index(), 0);
                 if (parent !== null) appendRow(pending, new Demand(parent, source.place));
             }
@@ -353,10 +356,10 @@ export class Loans {
     }
 
     touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Access, site: Span, reports: mut<Reports>,
-        need: Need): boolean {
+        destination: NodeId | null): boolean {
         // A store displaces children here. The write checks whether the
         // location or its cleanup actually needs the previous backing.
-        if (!access.same(storeAccess) && !this.require(syntax, writes, place.root, site, reports, place, need)) return false;
+        if (!access.same(storeAccess) && !this.check(syntax, writes, place.root, site, reports, place, false, destination)) return false;
         const position = this.roots.lookup(place.root.index(), 1);
         if (position === null) return true;
         const children = rowAt(this.children, position);
@@ -829,7 +832,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
-    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, "Value")) return false;
+    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, exclusive, sources, node);
     else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, exclusive, returning ?? sources, scope);
     return true;

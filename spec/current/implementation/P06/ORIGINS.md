@@ -342,6 +342,12 @@ installations can produce a separate list of the active supports. Even
 an empty filtered list is the complete answer. A missing binding is a
 different result. Read any reuse revision from the same binding.
 
+At an exit retain the decision whether only cleanup needs the old
+support. In that case filter the first edges by cleanup use. Follow
+every required ancestor of each retained edge. An acquisition for
+installation checks the full selected source and rejects a path back
+to the destination root. No cleanup-only query can grant installation.
+
 During construction, an empty loan field takes a location, not an owned
 value. A ready mutable field receives a value through that location.
 A read field cannot be updated. These are different operations even

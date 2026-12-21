@@ -583,13 +583,13 @@ export class Resources {
             }
             if (reports.stopped()) return false;
             if (writes.loans === null) continue;
-            const need = this.interested.lookup(slot.source.index(), 0) === null ? "Cleanup" : "Value";
-            if (!writes.loans.required(slot.source, need)) continue;
+            const cleanupOnly = this.interested.lookup(slot.source.index(), 0) === null;
+            if (!writes.loans.required(slot.source, cleanupOnly)) continue;
             if (operand !== null) {
-                operand.retain(slot.source, need);
+                operand.retain(slot.source, cleanupOnly);
                 continue;
             }
-            const invalid = writes.loans.invalid(writes, slot.source, null, span, reports, need);
+            const invalid = writes.loans.invalidOnExit(writes, slot.source, span, reports, cleanupOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
             return cleanupConflict(syntax, site, invalid, failure, reports);

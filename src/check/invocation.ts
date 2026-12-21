@@ -145,7 +145,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
         return current.transfer(syntax, headers, locals, exit, reports);
     }
     if (exit.kind === "Return" && (!locals.writes.complete(syntax, bindings, exit.source, reports)
-        || (locals.writes.loans !== null && !locals.writes.loans.require(syntax, locals.writes, exit.source, site, reports, null, "Value")))) scan.reject();
+        || (locals.writes.loans !== null && !locals.writes.loans.require(syntax, locals.writes, exit.source, site, reports, null, false)))) scan.reject();
     return !reports.stopped();
 }
 
