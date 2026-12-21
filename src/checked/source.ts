@@ -36,6 +36,7 @@ export class CheckedNode {
 
     kind(): NodeKind { return this.#data.syntax.kind(this.#node); }
     span(): Span { return this.#data.syntax.span(this.#node); }
+    functionModifier(): Span | null { return this.#data.syntax.functionModifier(this.#node)?.span ?? null; }
     children(): ChildRange { return new ChildRange(this.#data, this.#node); }
     exported(): boolean { return this.#data.syntax.isExported(this.#node); }
     stringValue(): string { return this.#data.syntax.stringValue(this.#node); }

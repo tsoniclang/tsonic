@@ -30,8 +30,8 @@ test("an imported boolean domain uses the re-exported alias rather than the rela
     assert.equal(yesTerm.same(noTerm), false);
     assert.equal(program.type(yesTerm).value().staticBoolean(), true);
     assert.equal(program.type(noTerm).value().staticBoolean(), false);
-    assert.equal(use(item(1)).constantBoolean(), true);
-    assert.equal(use(item(2)).constantBoolean(), false);
+    assert.equal(use(item(1)).constant().boolean(), true);
+    assert.equal(use(item(2)).constant().boolean(), false);
     assert.equal(yesCall.entry().same(noCall.entry()), false);
     assert.equal(program.entries().count(), 3);
 });

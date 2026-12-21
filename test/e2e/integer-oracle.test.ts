@@ -78,9 +78,9 @@ test("integer oracle checks wrapping bits and signs across all eight domains", (
     for (const [index, vector] of vectors.entries()) {
         const expected = reference(vector);
         const selected = observed.use(observed.item(index));
-        assert.equal(selected.constantKind(), vector.domain.kind);
-        assert.equal(selected.constantHigh(), Number(expected >> 32n));
-        assert.equal(selected.constantLow(), Number(expected & 0xffff_ffffn));
+        assert.equal(selected.constant().kind(), vector.domain.kind);
+        assert.equal(selected.constant().high(), Number(expected >> 32n));
+        assert.equal(selected.constant().low(), Number(expected & 0xffff_ffffn));
     }
 });
 
@@ -112,8 +112,8 @@ test("checked signed minimum remainder is zero, not division overflow", () => {
     const { use, item } = observe(result.program());
     for (const [index, domain] of signed.entries()) {
         const value = use(item(index));
-        assert.equal(value.constantKind(), domain.kind);
-        assert.equal(value.constantHigh(), 0);
-        assert.equal(value.constantLow(), 0);
+        assert.equal(value.constant().kind(), domain.kind);
+        assert.equal(value.constant().high(), 0);
+        assert.equal(value.constant().low(), 0);
     }
 });

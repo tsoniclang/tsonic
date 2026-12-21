@@ -49,3 +49,25 @@ contextual typing must not be certified by the parser.
 Check both missing and extra delimiters, restricted line breaks, exact
 node/depth cuts, nested block/expression continuations, shadowing, and a
 complete following declaration after a malformed body.
+
+## Free roots
+
+Push the actual Arrow occurrence at its body boundary in the lexical
+walk. Pop at the end of its subtree. Record a CaptureUse for a resolved
+local, enclosing arrow input, named parameter or receiver from outside
+the current literal. The root is the declaration node, never the spelling.
+Use the declaring method or constructor as the root of `this` whether a
+receiver annotation was written or not. Module values, type inputs,
+fields and static parameters are not lexical roots.
+
+For each such occurrence walk the open literals from inner to outer,
+stopping before the first literal that declares the root. Charge binding
+work for each retained use before appending it. Preserve lexical order.
+Use `through = null` for direct use, otherwise the immediate child Arrow
+through which that literal must supply the original root. Thus for
+`p => () => p.x + q.x + q.y` with enclosing local `q`, the inner
+literal has three uses and the outer has two indirect uses of `q`.
+Only the [closure owner](../P03/CLOSURES.md) knows whether these are
+distinct places, how to acquire them, or which loans they carry.
+Do not traverse an empty descendant range or allocate a capture vector
+for a literal without free roots.

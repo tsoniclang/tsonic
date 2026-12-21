@@ -8,7 +8,7 @@ import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
-import { type ParsedFile, SyntaxBuilder } from "./tree.js";
+import { FunctionModifier, type ParsedFile, SyntaxBuilder } from "./tree.js";
 
 class Parser {
     private scanner: Scanner;
@@ -92,7 +92,7 @@ class Parser {
         return open === 0;
     }
 
-    private callable(this: mut<Parser>, form: "Function" | "Method" | "StaticMethod" | "Requirement", start: uint32,
+    private callable(this: mut<Parser>, form: "Function" | "ExternalFunction" | "Method" | "StaticMethod" | "Requirement", start: uint32,
         first: uint32, name: Span, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
         if (this.scanner.kind() !== "LParen") {
@@ -103,6 +103,14 @@ class Parser {
         if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Result", false);
         if (!this.scanner.scan(reports)) return false;
         if (!readType(this.scanner, events, reports, "Result", 0)) return false;
+        if (form === "ExternalFunction") {
+            if (this.scanner.kind() !== "Semicolon" && this.scanner.kind() !== "End" && !this.scanner.lineBefore()) {
+                return failure(this.scanner, reports, "Semicolon", "Declaration", false);
+            }
+            const end = this.scanner.kind() === "Semicolon" ? this.scanner.end() : events.at(events.count() - 1).span.end();
+            events.close(form, this.scanner.range(start, end), first);
+            return true;
+        }
         if (form === "Requirement") {
             const terminated = this.scanner.kind() === "Semicolon";
             if (!terminated && this.scanner.kind() !== "RBrace" && !this.scanner.lineBefore()) {
@@ -122,9 +130,33 @@ class Parser {
         return true;
     }
 
+    private decorator(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): Span | null {
+        const first = events.count();
+        const start = this.scanner.start();
+        if (!this.scanner.scan(reports)) return null;
+        if (!word(this.scanner.kind()) || reserved(this.scanner)) {
+            failure(this.scanner, reports, "BindingName", "Decorator", false);
+            return null;
+        }
+        const name = this.scanner.span();
+        if (!reports.admitNodes("decorator", 2, name)) return null;
+        events.text("DecoratorName", name, this.scanner.decodedName());
+        events.close("Decorator", this.scanner.range(start, name.end()), first);
+        return this.scanner.scan(reports) ? name : null;
+    }
+
     private member(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const start = this.scanner.start();
+        const decorated = this.scanner.kind() === "At";
+        if (decorated) {
+            const name = this.decorator(events, reports);
+            if (name === null) return false;
+            if (this.scanner.kind() === "At") {
+                reports.report(Finding.duplicate(this.scanner.span(), name));
+                return false;
+            }
+        }
         const restricted = keyword(this.scanner, "private");
         if (restricted || keyword(this.scanner, "public")) {
             if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
@@ -133,6 +165,9 @@ class Parser {
         }
         const shared = keyword(this.scanner, "static");
         const frozen = keyword(this.scanner, "readonly");
+        if (decorated && (shared || frozen)) {
+            return failure(this.scanner, reports, "BindingName", "Decorator", true);
+        }
         if (frozen || shared) {
             if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
             events.leaf(frozen ? "Readonly" : "Static", this.scanner.span());
@@ -161,6 +196,9 @@ class Parser {
         const name = this.scanner.span();
         if (!reports.admitNodes("class", 3, this.scanner.span())) return false;
         if (!binding(this.scanner, events, reports)) return false;
+        if (decorated && (initializing || (this.scanner.kind() !== "LParen" && this.scanner.kind() !== "Less"))) {
+            return failure(this.scanner, reports, "LParen", "Decorator", true);
+        }
         if (initializing) {
             if (this.scanner.kind() !== "LParen") return failure(this.scanner, reports, "LParen", "Class", false);
             if (!this.scanner.scan(reports) || !this.parameters(events, false, reports)) return false;
@@ -213,16 +251,8 @@ class Parser {
         const contract = keyword(this.scanner, "interface");
         const form = contract ? "Interface" : "Class";
         if (this.scanner.kind() === "At") {
-            const annotation = this.scanner.start();
-            if (!this.scanner.scan(reports)) return false;
-            if (!word(this.scanner.kind()) || reserved(this.scanner)) {
-                return failure(this.scanner, reports, "BindingName", "Decorator", false);
-            }
-            const site = this.scanner.span();
-            if (!reports.admitNodes("decorator", 2, site)) return false;
-            events.text("DecoratorName", site, this.scanner.decodedName());
-            events.close("Decorator", this.scanner.range(annotation, site.end()), 0);
-            if (!this.scanner.scan(reports)) return false;
+            const site = this.decorator(events, reports);
+            if (site === null) return false;
             if (!exported && this.scanner.kind() === "Export") {
                 exported = true;
                 if (!this.scanner.scan(reports)) return false;
@@ -240,7 +270,9 @@ class Parser {
         this.depth = 1;
         if (!this.scanner.scan(reports)) return false;
         while (this.scanner.kind() !== "RBrace") {
-            if (!word(this.scanner.kind())) return failure(this.scanner, reports, "RBrace", form, this.scanner.kind() !== "End");
+            if (!word(this.scanner.kind()) && (contract || this.scanner.kind() !== "At")) {
+                return failure(this.scanner, reports, "RBrace", form, this.scanner.kind() !== "End");
+            }
             if (contract) {
                 if (!this.requirement(events, reports)) return false;
             } else if (!this.member(events, reports)) return false;
@@ -275,15 +307,28 @@ class Parser {
             return readModuleList(this.scanner, this.builder, start, types ? "TypeExport" : "ExportList", reports);
         }
         if (types) return this.alias(start, exported, reports);
+        const external = keyword(this.scanner, "declare");
+        if (external && !this.scanner.scan(reports)) return false;
+        let modifier: FunctionModifier | null = null;
+        if (!external && keyword(this.scanner, "async")) {
+            modifier = new FunctionModifier("Async", this.scanner.span(), exported);
+            if (!this.scanner.scan(reports)) return false;
+            if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration", false);
+        }
         if (this.scanner.kind() !== "Function") {
             return failure(this.scanner, reports, "Function", "Declaration", this.scanner.kind() !== "End");
         }
         if (!this.scanner.scan(reports)) return false;
+        if (!external && this.scanner.kind() === "Star" && modifier === null) {
+            modifier = new FunctionModifier("Generator", this.scanner.span(), exported);
+            if (!this.scanner.scan(reports)) return false;
+        }
         const events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
-        if (!this.callable("Function", start, 0, name, events, reports)) return false;
-        return this.builder.appendItem(exported, events, reports) && this.scanner.scan(reports);
+        if (!this.callable(external ? "ExternalFunction" : "Function", start, 0, name, events, reports)) return false;
+        if (!this.builder.appendItem(exported, events, reports, modifier)) return false;
+        return (external && this.scanner.kind() !== "Semicolon") || this.scanner.scan(reports);
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
@@ -292,6 +337,7 @@ class Parser {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;
             if (depth === 0 && (keyword(this.scanner, "const") || kind === "Export" || kind === "Function" || keyword(this.scanner, "type")
+                || keyword(this.scanner, "async")
                 || keyword(this.scanner, "import") || keyword(this.scanner, "class") || keyword(this.scanner, "interface"))) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
             if (kind === "LBrace") depth += 1;

@@ -31,7 +31,7 @@ test("same call signature but distinct generic arguments resolve requests in the
         const first = use(child(item(0), 1)).entry();
         for (const index of [2, 1, 0]) {
             const expected = (index === 1) !== (text === calls);
-            assert.equal(use(item(index)).constantBoolean(), expected);
+            assert.equal(use(item(index)).constant().boolean(), expected);
             const call = use(child(item(index), 1));
             assert.equal(call.entry().same(first), index !== 1);
             const outer = program.entry(call.entry()).value();
@@ -40,13 +40,13 @@ test("same call signature but distinct generic arguments resolve requests in the
             assert.equal(contexts.count(), 3);
             const template = program.use(request, contexts.at(0)).value();
             assert.equal(template.kind(), "Comptime");
-            assert.throws(() => template.constantKind());
-            assert.equal(program.use(request, outer.context()).value().constantBoolean(), expected);
+            assert.throws(() => template.constant().kind());
+            assert.equal(program.use(request, outer.context()).value().constant().boolean(), expected);
             const invocation = program.use(child(request, 1), outer.context()).value();
             const inner = program.entry(invocation.entry()).value();
             assert.equal(inner.typeArgument(0).same(call.typeArgument(0)), true);
             const site = child(child(inner.body(), 0), 0);
-            assert.equal(program.use(site, inner.context()).value().constantBoolean(), expected);
+            assert.equal(program.use(site, inner.context()).value().constant().boolean(), expected);
             assert.equal(program.use(site, outer.context()).ok(), false);
         }
     }
@@ -56,17 +56,17 @@ test("execution preserves definition-time selection, actual input slots and effe
     const family = 'function tag<T>(x:T):string{return "generic";}function tag(x:int32):string{return "integer";}';
     const display = "function display<T>(x:T):string{return tag(x);}";
     const label = observe(accept("const label=display<int32>(2);" + family + display));
-    assert.equal(label.use(label.item(0)).constantText(), "generic");
+    assert.equal(label.use(label.item(0)).constant().text(), "generic");
     const source = "const result=run();function run():int32{let x=1;Ops.add<int32>(x);Ops.add<int32>(x);" +
         "Ops.add<string>(x);return id(x);}" +
         "function id<T extends ImplicitlyCopyable>(x:T):T{return x;}" +
         "class Ops{static add<T>(value:mut<int32>):void{if(is<T>(value))value+=2;}}";
     const actual = observe(accept(source));
-    assert.equal(actual.use(actual.item(0)).constantLow(), 5);
+    assert.equal(actual.use(actual.item(0)).constant().low(), 5);
     const recursive = "const out=step<int32>(3000);" +
         "function step<T>(n:int32):int32{return n===0?7:step<T>(n-1);}";
     const result = observe(accept(recursive));
-    assert.equal(result.use(result.item(0)).constantLow(), 7);
+    assert.equal(result.use(result.item(0)).constant().low(), 7);
 });
 
 test("requests wait for actual later producers; failures never yield partial instances", () => {
@@ -74,7 +74,7 @@ test("requests wait for actual later producers; failures never yield partial ins
         "function flag<T>():boolean{return comptime(comptime(is<T>(1))&&comptime(next<T>()));}" +
         "function next<U>():boolean{return comptime(is<U>(later));}const later=1;";
     const actual = observe(accept(waiting));
-    assert.equal(actual.use(actual.item(0)).constantBoolean(), true);
+    assert.equal(actual.use(actual.item(0)).constant().boolean(), true);
     refusal(waiting.replace("later=1;", "later=1/0;"), "CONST04");
     refusal(waiting.replace("later=1;", "later=out;"), "CONST02");
     refusal("const out=f<int32>();function f<T>():int32{return comptime(f<T>());}", "CONST02");

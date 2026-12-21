@@ -17,7 +17,7 @@ test("a later enclosing declaration is not a duplicate in an earlier nested bloc
     const outcome = check("const answer=inspect<4>();" + read + good);
     assert.equal(outcome.kind(), Accepted);
     const { use, item } = observe(outcome.program());
-    assert.equal(use(item(0)).constantLow(), 10);
+    assert.equal(use(item(0)).constant().low(), 10);
 
     const nested = "function inspect():void{{const size=1;const size=2;}const size=3;}";
     const duplicate = check(nested + good);

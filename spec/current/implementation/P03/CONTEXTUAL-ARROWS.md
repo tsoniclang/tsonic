@@ -22,6 +22,14 @@ For each substituted formal require a callable of the right arity and exact
 agreement with all written components including access modes. Supply the
 rest from that one signature. Such a match is exact, not a coercion.
 
+Form the signature through the same rules as an ordinary literal.
+In particular, the result of `(x): borrow<int32, x> => x` is not a value
+result with type int32. The written loan must be eligible under that
+candidate's input grants, and its normalized origins must be exactly
+those of the candidate's callable. A candidate that writes a different
+contract is not saved by equality of the underlying result type. Discard
+trial diagnostics; never discard a limit reached forming that contract.
+
 For `run<T>(f: (x:T)=>T, value:T)`, `run(x=>x, int8(2))` and
 `run<int8>(x=>x, 2)` both establish int8. For `only<T>(f:(x:T)=>T)`,
 `only((x:int8)=>x)` fixes T; `only(x=>int8(1))` does not.
@@ -55,6 +63,17 @@ prove fallthrough unless both alternatives permit it, including exit by
 break. A required call cannot decide a tie. The winner must evaluate its
 actual requests and satisfy its real return obligations.
 
+Keep the proof of fallthrough separate from ordinary reachable edges.
+At a given loop depth, track whether each pending truth assignment
+allows (a) a next statement, (b) a break, or (c) either. A pending
+condition intersects these proofs across its arms; an ordinary dynamic
+condition unions them. For `if (comptime(p())) break;`, neither (a)
+nor (b) holds alone, but (c) does. A following unconditional break
+therefore proves an exit for the whole loop. A following return does
+not. A nested loop starts a fresh break target and returns to the saved
+outer possibilities only if it can exit for every pending assignment.
+Never carry a discarded flow round's break into its successor.
+
 Repeated contexts use only the current declaration's trial answers. A
 nested occurrence may reuse an answer under a different enclosing trial
 only for the same callable type and after a paid check of the complete
@@ -66,6 +85,26 @@ without losing the outer x's actual type in `choose(x=>choose(y=>y+x))`.
 
 Check the winner once on the ordinary path, retaining the original
 group and parameter identities and all its actual obligations.
+
+## A later operand supplies the type of a captured environment
+
+For `run(move(x => x + held), int32(2))`, the second argument may
+determine the first argument's type, but the second argument must not
+observe the old owner. At the first unresolved capturing argument, use
+the same expression cursor, selection algorithm and typed prefix to
+inspect the remaining argument suffix in trial mode. Borrow only
+established type refinements, with private changes. No caller grants,
+moves, failure checks, source execution or publication. Charge the
+inspection, including literal and type work. Rewind all provisional
+actions and obligations before actual operand delivery. A required
+dependency suspends rather than rejecting the candidate.
+
+The resulting winner supplies callable contexts, never permission.
+Use it at the original argument positions. Verify actual inputs against
+that signature; a lost permission does not re-rank. A fixed contextual
+input, ordinary literal or closure without a free root does not itself
+require lookahead. Preserve body diagnostics for a unique winner,
+real ambiguity for a tie, and terminal limits even in a losing trial.
 
 ## Required opposites
 

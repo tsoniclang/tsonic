@@ -18,7 +18,7 @@ test("typed named constants choose their exact static domain while bare literals
     const program = outcome.program();
     const { child, use, item } = observe(program);
     for (const [index, declaration, value] of [[3, 7, 1], [4, 8, 2], [5, 9, 3], [6, 9, 3]] as const) {
-        assert.equal(use(item(index)).constantLow(), value);
+        assert.equal(use(item(index)).constant().low(), value);
         const call = child(item(index), 1);
         const entry = program.entry(use(call).entry()).value();
         assert.equal(entry.functionNode().same(item(declaration)), true);
@@ -38,7 +38,7 @@ test("an ordinary string overload is selected independently of declaration order
         assert.equal(outcome.kind(), Accepted, text);
         const program = outcome.program();
         const { child, use, item } = observe(program);
-        assert.equal(use(item(0)).constantLow(), 4);
+        assert.equal(use(item(0)).constant().low(), 4);
         assert.equal(use(child(item(0), 1)).declaration().same(use(item(declaration)).declaration()), true);
     }
 });

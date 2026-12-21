@@ -12,6 +12,7 @@ import type { Place } from "./places.js";
 
 export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
     if (action.kind === "LocalRead") {
+        if (action.access !== "Value") return null;
         const binding = builder.action(action.local);
         return binding?.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
     }

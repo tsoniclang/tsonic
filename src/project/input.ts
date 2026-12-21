@@ -1,3 +1,4 @@
+import { admitContracts } from "./contracts.js";
 import { InputIssue, type Problems } from "../model/admission.js";
 import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
@@ -68,7 +69,7 @@ function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mu
             invalid = "utf8";
             continue;
         }
-        rows.append(new SourceInput(key, path, display, view));
+        rows.append(new SourceInput(key, path, display, view, input.external()));
     }
     if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
     return rows;
@@ -121,7 +122,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         }
     }
     const sizeOfMappings = inputCount(mappings);
-    if (!problems.admitMappings(sizeOfMappings)) return null;
+    if (!problems.admitRows(sizeOfMappings)) return null;
     const routes = new List<ModuleMapping>();
     for (let index: uint32 = 0; index < sizeOfMappings; index += 1) {
         const row = inputAt(mappings, index);
@@ -153,7 +154,10 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const text = SourceText.decode(bytes, remaining);
         if (text === "text-limit") return problems.capacity(key, size);
         if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
-        units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text));
+        const external = input.external();
+        const contracts = external === null ? null : admitContracts(external, key, text, problems);
+        if (external !== null && contracts === null) return null;
+        units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text, contracts));
     }
     return new AdmittedProject(application, roots, limits, units, routes, prelude);
 }

@@ -1,7 +1,7 @@
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { Instance } from "./instances.js";
-import type { MethodCall, SourceCall } from "./operations.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { TypeList } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -48,6 +48,8 @@ class Header {
 
 export class Initializer {
     readonly kind: "Initializer" = "Initializer";
+    firstBlock: NodeId | null = null;
+    arrowEnd: uint32 = 0;
     readonly declaration: DeclarationId;
     readonly source: NodeId;
     next: uint32;
@@ -79,12 +81,19 @@ export class Expansion {
 }
 
 export class Application {
-    readonly action: MethodCall | SourceCall;
+    readonly declaration: DeclarationId;
+    readonly receiver: TypeId | null;
+    readonly actuals: TypeList | null;
+    readonly signature: TypeId;
     readonly site: NodeId;
     readonly instance: Instance | null;
 
-    constructor(action: MethodCall | SourceCall, site: NodeId, instance: Instance | null) {
-        this.action = action;
+    constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: TypeList | null, signature: TypeId,
+        site: NodeId, instance: Instance | null) {
+        this.declaration = declaration;
+        this.receiver = receiver;
+        this.actuals = actuals;
+        this.signature = signature;
         this.site = site;
         this.instance = instance;
     }
@@ -103,7 +112,10 @@ export class ArrowExpectation {
     readonly site: NodeId;
     readonly signature: TypeId;
 
-    constructor(site: NodeId, signature: TypeId) {
+    readonly moving: boolean;
+
+    constructor(site: NodeId, signature: TypeId, moving: boolean) {
+        this.moving = moving;
         this.site = site;
         this.signature = signature;
     }
@@ -120,11 +132,11 @@ export class ArrowTrials {
         this.independent = independent;
     }
 
-    check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId): boolean | null {
+    check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
         const answer = this.answers?.lookup(site.index(), signature.index())
             ?? this.independent.lookup(site.index(), signature.index());
         if (answer !== null) return answer !== 0;
-        this.waiting = new ArrowExpectation(site, signature);
+        this.waiting = new ArrowExpectation(site, signature, moving);
         return null;
     }
 
@@ -139,6 +151,7 @@ export class ArrowTrials {
 
 export class Preparation {
     arrows: ArrowTrials | null = null;
+    inspectingArguments = false;
     private readonly stack = new List<Request | Expansion>();
     private readonly states = new PairIndex();
     private waiting: Request | null = null;
@@ -165,11 +178,11 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    trial(): boolean { return this.arrows !== null && this.arrows.subject !== null; }
+    trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.subject !== null); }
 
-    checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId): boolean | null {
+    checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
         this.arrows ??= new ArrowTrials(null, new PairIndex());
-        return this.arrows.check(site, signature);
+        return this.arrows.check(site, signature, moving);
     }
 
     pending(): boolean {

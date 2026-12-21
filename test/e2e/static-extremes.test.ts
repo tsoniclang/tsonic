@@ -14,11 +14,11 @@ test("static uint64 module constants retain both 32-bit words beyond 53 bits", (
     assert.equal(result.kind(), Accepted);
     const program = result.program();
     const { use, item, child } = observe(program);
-    assert.equal(use(item(0)).constantKind(), "UInt64");
-    assert.equal(use(item(0)).constantHigh(), 0x00200000);
-    assert.equal(use(item(0)).constantLow(), 0);
-    assert.equal(use(item(1)).constantHigh(), 0x00200000);
-    assert.equal(use(item(1)).constantLow(), 1);
+    assert.equal(use(item(0)).constant().kind(), "UInt64");
+    assert.equal(use(item(0)).constant().high(), 0x00200000);
+    assert.equal(use(item(0)).constant().low(), 0);
+    assert.equal(use(item(1)).constant().high(), 0x00200000);
+    assert.equal(use(item(1)).constant().low(), 1);
     const namedArgument = use(child(child(child(item(2), 1), 1), 0));
     assert.equal(namedArgument.kind(), "StaticArgument");
     assert.equal(namedArgument.declaration().same(use(item(1)).declaration()), true);
@@ -47,7 +47,7 @@ test("static uint64 module constants retain both 32-bit words beyond 53 bits", (
     assert.equal(edge.entry().same(named.entry()), false);
     assert.equal(minimum.staticHigh(), 0x80000000);
     assert.equal(minimum.staticLow(), 0);
-    assert.equal(use(item(6)).constantKind(), "Int64");
-    assert.equal(use(item(6)).constantHigh(), 0x80000000);
-    assert.equal(use(item(6)).constantLow(), 0);
+    assert.equal(use(item(6)).constant().kind(), "Int64");
+    assert.equal(use(item(6)).constant().high(), 0x80000000);
+    assert.equal(use(item(6)).constant().low(), 0);
 });

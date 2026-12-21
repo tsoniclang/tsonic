@@ -1,3 +1,5 @@
+import { Guards } from "./guards.js";
+import { Loans } from "./loans.js";
 import { Fragment, Holes } from "./fragments.js";
 import { Dependencies, type InputId, View } from "./dependencies.js";
 import type { Action } from "./operations.js";
@@ -134,13 +136,16 @@ export class Iteration {
 export class Initialization {
     readonly owner: DeclarationId | null;
     readonly holes = new Holes();
+    loans: Loans | null = null;
+    private locks: Guards | null = null;
+    private continuation: List<uint32> | null = null;
     private indices = new PairIndex();
     private paths: Places | null = null;
     private cells = new List<Cell>();
     private changes = new List<Change>();
     private boundary: uint32 = 0;
     private readonly iterations = new List<Iteration>();
-    private readonly refined = new List<uint32>();
+    private readonly refined = new List<Place>();
     private dependencies: Dependencies | null = null;
     private reachable = true;
     private transfers = false;
@@ -167,6 +172,60 @@ export class Initialization {
 
     readableLocal(local: NodeId, initialized: boolean): boolean {
         return !this.reachable || this.at(local.index(), false, initialized ? "Ready" : "Empty") === "Ready";
+    }
+
+    establish(this: mut<Initialization>, source: NodeId): void {
+        const slot = this.cells.count();
+        const existing = this.indices.insert(source.index(), 6, slot);
+        if (existing === null) {
+            this.cells.append(new Cell(source.index(), "Ready"));
+            this.continuation ??= new List<uint32>();
+            this.continuation.append(slot);
+        } else this.transition(existing, "Ready");
+    }
+
+    suspend(this: mut<Initialization>, site: Span, reports: mut<Reports>): boolean {
+        if (this.continuation === null) return true;
+        if (!reports.admitWork("flow", this.continuation.count(), site)) return false;
+        for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
+            this.transition(this.continuation.at(index), "Empty");
+        }
+        return true;
+    }
+
+    crossed(source: NodeId): boolean {
+        const slot = this.indices.lookup(source.index(), 6);
+        return slot !== null && this.cells.at(slot).state !== "Ready";
+    }
+
+    grant(this: mut<Initialization>, local: NodeId): void {
+        const next = this.cells.count();
+        const existing = this.indices.insert(local.index(), 5, next);
+        if (existing === null) this.cells.append(new Cell(local.index(), "Empty"));
+        this.transition(existing ?? next, "Ready");
+    }
+
+    expire(this: mut<Initialization>, local: NodeId): void {
+        const slot = this.indices.lookup(local.index(), 5);
+        if (slot !== null) this.transition(slot, "Empty");
+    }
+
+    granted(local: NodeId): boolean {
+        const slot = this.indices.lookup(local.index(), 5);
+        return slot !== null && this.cells.at(slot).state === "Ready";
+    }
+
+    guards(this: mut<Initialization>): mut<Guards> {
+        this.locks ??= new Guards();
+        return this.locks;
+    }
+
+    lastGuard(): NodeId | null { return this.locks?.last() ?? null; }
+
+    releaseGuard(this: mut<Initialization>, binding: NodeId): void {
+        if (this.locks === null) throw new Error("No guard held");
+        this.locks.release(binding);
+        this.expire(binding);
     }
 
     hasTransfers(): boolean { return this.transfers; }
@@ -207,6 +266,7 @@ export class Initialization {
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
                 return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
             case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type);
+            case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
             case "IndexRead": case "IndexCopy": case "IndexPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
             default: return null;
@@ -216,6 +276,24 @@ export class Initialization {
     rootView(binding: NodeId, storage: TypeId): TypeId {
         const place = this.paths?.lookup(binding, storage) ?? null;
         return place === null ? storage : this.view(place);
+    }
+
+    private refinedSlot(position: uint32): uint32 {
+        const slot = this.indices.lookup(this.refined.at(position).ordinal, 2);
+        if (slot === null) throw new Error("Lost refined place");
+        return slot;
+    }
+
+    preview(syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
+        if (!reports.admitWork("candidate", this.refined.count(), site)) return null;
+        const flow = new Initialization(null, syntax);
+        flow.reachable = this.reachable;
+        flow.paths = this.paths;
+        for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
+            const view = this.cells.at(this.refinedSlot(index)).state;
+            if (!isState(view) && view.test !== null) flow.refine(this.refined.at(index), view.type, view.test, site);
+        }
+        return flow;
     }
 
     view(place: Place): TypeId {
@@ -253,7 +331,7 @@ export class Initialization {
             return;
         }
         if (action.kind !== "IndexRead" && action.kind !== "IndexCopy"
-            && action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "ParameterRead"
+            && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "ParameterRead"
             && action.kind !== "ParameterCopy" && action.kind !== "LocalRead" && action.kind !== "LocalCopy") return;
         if (action.type.index() === action.storage.index()) return;
         const place = this.locate(syntax, owner, action);
@@ -273,7 +351,7 @@ export class Initialization {
         const previous = this.indices.insert(place.ordinal, 2, next);
         if (previous === null) {
             this.cells.append(new Cell(place.root.index(), new View(place.storage, null, null)));
-            this.refined.append(next);
+            this.refined.append(place);
             this.places().track(place);
         }
         const slot = previous ?? next;
@@ -502,7 +580,7 @@ export class Initialization {
         this.iterations.append(loop);
         this.boundary = body.index();
         for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
-            const slot = this.refined.at(index);
+            const slot = this.refinedSlot(index);
             const cell = this.cells.at(slot);
             const value = cell.state;
             if (isState(value) || value.test === null) continue;
@@ -513,13 +591,23 @@ export class Initialization {
     }
 
     arrive(this: mut<Initialization>, loop: Iteration, incoming: mut<Incoming>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", this.changes.count() - loop.mark, site)) return false;
+        return this.collect(loop.mark, loop.boundary, incoming, types, site, reports);
+    }
+
+    restoreBoundary(this: mut<Initialization>, split: Split): void {
+        this.boundary = split.outer;
+        this.reach = split.entry;
+    }
+
+    collect(this: mut<Initialization>, mark: uint32, boundary: uint32, incoming: mut<Incoming>,
+        types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork("flow", this.changes.count() - mark, site)) return false;
         incoming.reach = incoming.paths === 0 ? this.reach : this.either(incoming.reach, this.reach);
         incoming.paths += 1;
-        for (let index = loop.mark; index < this.changes.count(); index += 1) {
+        for (let index = mark; index < this.changes.count(); index += 1) {
             const change = this.changes.at(index);
             const cell = this.cells.at(change.slot);
-            if (cell.local !== null && cell.local >= loop.boundary) continue;
+            if (cell.local !== null && cell.local >= boundary) continue;
             const prior = incoming.positions.insert(change.slot, 0, incoming.rows.count());
             const row = prior === null ? null : incoming.rows.at(prior);
             if (row?.latest === incoming.paths) continue;
@@ -600,7 +688,7 @@ export class Initialization {
         if (!repeat && this.iterations.count() === 0) {
             if (!reports.admitWork("flow", this.refined.count(), site)) return false;
             for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
-                const slot = this.refined.at(index);
+                const slot = this.refinedSlot(index);
                 const state = this.cells.at(slot).state;
                 if (!isState(state) && state.inputs !== null) this.transition(slot, new View(state.type, state.test, null));
             }

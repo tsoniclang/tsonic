@@ -1,5 +1,6 @@
-import type { ConstantNumber } from "./value.js";
-import type { AtomKind, CollectionKind, NonVoidKind, NumericKind, TransferCapability } from "../model/core.js";
+import { type ResultBinding, ResultBindings } from "./origins.js";
+import type { ConstantNumber, RuntimeValue } from "./value.js";
+import { libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -19,8 +20,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "String":
         case "Never":
         case "Absence":
-        case "FixedArray":
-        case "Fin":
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
         case "Nominal":
         case "Application":
         case "Wildcard":
@@ -31,6 +31,32 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Callable":
         case "Union": return null;
         default: return kind;
+    }
+}
+
+export function atomicDomain(kind: TypeKind): boolean {
+    return kind === "Boolean" || (numeric(kind) !== null && kind !== "Float32" && kind !== "Float64");
+}
+
+function libraryTag(kind: LibraryKind): uint32 {
+    switch (kind) {
+        case "FixedArray": return 0;
+        case "Fin": return 1;
+        case "Shared": return 2;
+        case "Weak": return 3;
+        case "Atomic": return 4;
+        case "Mutex": return 5;
+        case "Guard": return 6;
+        case "Task": return 7;
+        case "Sequence": return 8;
+        case "Error": return 9;
+    }
+}
+
+export function libraryKind(kind: TypeKind): LibraryKind | null {
+    switch (kind) {
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error": return kind;
+        default: return null;
     }
 }
 
@@ -115,14 +141,16 @@ class Signature {
     readonly accessStart: uint32;
     readonly accessMask: uint32;
     readonly result: TypeId;
+    readonly binding: ResultBinding;
 
     readonly open: boolean;
     readonly patterned: boolean;
 
-    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, openResult: boolean,
+    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBinding, openResult: boolean,
         patternedResult: boolean) {
         this.patterned = inputs.patterned || patternedResult;
         this.open = inputs.open || openResult;
+        this.binding = binding;
         this.accessMask = accessMask;
         this.accessStart = accessStart;
         this.inputs = inputs;
@@ -152,11 +180,11 @@ class Union {
     constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
 }
 
-class CollectionType {
-    readonly kind: CollectionKind;
+class LibraryType {
+    readonly kind: LibraryKind;
     readonly actuals: TypeRange;
 
-    constructor(kind: CollectionKind, actuals: TypeRange) {
+    constructor(kind: LibraryKind, actuals: TypeRange) {
         this.kind = kind;
         this.actuals = actuals;
     }
@@ -222,7 +250,7 @@ class StaticValue {
     }
 }
 
-type TypeRow = CollectionType | StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
+type TypeRow = LibraryType | StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
@@ -237,12 +265,17 @@ export class Types {
     private constants = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
+    private results = new PairIndex();
+    readonly bindings = new ResultBindings();
     private modePrefixes = new PairIndex();
     private callInputs = new PairIndex();
     private modes = new Uint32Vector(0xffff_ffff);
     private classes = new PairIndex();
-    private collections = new PairIndex();
+    private libraries = new PairIndex();
+    private error: TypeId | null = null;
     private storageInstances = new TypeList();
+    private sends: PairIndex | null = null;
+    private shares: PairIndex | null = null;
     private copyRights = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
@@ -268,6 +301,7 @@ export class Types {
         return row;
     }
 
+    resultBinding(id: TypeId): ResultBinding { return this.signature(id).binding; }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
@@ -287,11 +321,27 @@ export class Types {
         return this.slots.at(signature.start + position);
     }
 
-    primitive(this: mut<Types>, kind: PrimitiveKind): TypeId {
+    private knownPrimitive(kind: PrimitiveKind): TypeId | null {
         for (let position: uint32 = 0; position < this.primitives.count(); position += 1) {
             const primitive = this.primitives.at(position);
             if (this.kind(primitive) === kind) return primitive;
         }
+        return null;
+    }
+
+    valueType(value: RuntimeValue): TypeId {
+        if (value !== true && value !== false && value !== "Absence"
+            && value.kind !== "Number" && value.kind !== "Text") return value.type;
+        const kind = value === true || value === false ? "Boolean" : value === "Absence" ? value
+            : value.kind === "Text" ? "String" : value.domain;
+        const id = this.knownPrimitive(kind);
+        if (id === null) throw new Error("Missing constant domain");
+        return id;
+    }
+
+    primitive(this: mut<Types>, kind: PrimitiveKind): TypeId {
+        const known = this.knownPrimitive(kind);
+        if (known !== null) return known;
         const id = new TypeId(this.count());
         this.rows.append(new Primitive(kind));
         this.primitives.append(id);
@@ -353,8 +403,7 @@ export class Types {
         switch (row.kind) {
             case "Wildcard": return true;
             case "Application":
-            case "FixedArray":
-            case "Fin":
+            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
             case "Nominal": return row.actuals.patterned;
             case "Callable": return row.patterned;
             case "Union": return row.alternatives.patterned;
@@ -368,8 +417,7 @@ export class Types {
             case "Variable":
             case "Application":
             case "Self": return true;
-            case "FixedArray":
-            case "Fin":
+            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
             case "Nominal": return row.actuals.open;
             case "Callable": return row.open;
             case "Union": return row.alternatives.open;
@@ -436,14 +484,14 @@ export class Types {
         return prefix;
     }
 
-    sequence(items: TypeList): uint32 {
+    sequence(items: TypeList | null, receiver: TypeId | null): uint32 | null {
         let prefix: uint32 = 0;
-        for (let position: uint32 = 0; position < items.count(); position += 1) {
+        for (let position: uint32 = 0; items !== null && position < items.count(); position += 1) {
             const key = this.prefixes.lookup(prefix, items.at(position).index());
-            if (key === null) throw new Error("Unbound argument sequence");
+            if (key === null) return null;
             prefix = key;
         }
-        return prefix;
+        return receiver === null ? prefix : this.prefixes.lookup(prefix, receiver.index());
     }
 
     extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
@@ -465,7 +513,7 @@ export class Types {
         return new TypeRange(domain, start, items.count(), open, patterned);
     }
 
-    callable(this: mut<Types>, parameters: ParameterList, result: TypeId): TypeId {
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBinding = this.bindings.owned): TypeId {
         this.kind(result);
         const domain = this.internSequence(parameters.types);
         let prefix: uint32 = 0;
@@ -482,28 +530,37 @@ export class Types {
         const next = this.callInputs.count();
         const inputs = this.callInputs.insert(domain, prefix, next) ?? next;
         const index = this.count();
-        const known = this.signatures.insert(inputs, result.index(), index);
+        const position = this.results.count();
+        const output = this.results.insert(result.index(), binding.index, position) ?? position;
+        const known = this.signatures.insert(inputs, output, index);
         if (known !== null) return new TypeId(known);
         const start = this.modes.count();
         for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
             this.modes.append(encodeMode(parameters.access(slot)));
         }
-        this.rows.append(new Signature(this.retain(domain, parameters.types), start, mask, result, this.open(result), this.patterned(result)));
+        this.rows.append(new Signature(this.retain(domain, parameters.types), start, mask, result, binding, this.open(result), this.patterned(result)));
         return new TypeId(index);
     }
 
-    collection(this: mut<Types>, kind: CollectionKind, actuals: TypeList): TypeId {
-        const width = kind === "FixedArray" ? 2 : 1;
-        if (actuals.count() !== width) throw new Error("Wrong collection arity");
-        const extent = actuals.at(width - 1);
-        if (this.kind(extent) !== "Wildcard" && this.staticDomain(extent)?.index() !== this.primitive("UInt32").index()) {
-            throw new Error("Wrong collection extent");
+    errorType(this: mut<Types>): TypeId {
+        this.error ??= this.library("Error", new TypeList());
+        return this.error;
+    }
+
+    library(this: mut<Types>, kind: LibraryKind, actuals: TypeList): TypeId {
+        const width = libraryArity(kind);
+        if (actuals.count() !== width) throw new Error("Wrong library arity");
+        if (kind === "FixedArray" || kind === "Fin") {
+            const extent = actuals.at(width - 1);
+            if (this.kind(extent) !== "Wildcard" && this.staticDomain(extent)?.index() !== this.primitive("UInt32").index()) {
+                throw new Error("Wrong collection extent");
+            }
         }
         const domain = this.internSequence(actuals);
         const index = this.count();
-        const prior = this.collections.insert(width, domain, index);
+        const prior = this.libraries.insert(libraryTag(kind), domain, index);
         if (prior !== null) return new TypeId(prior);
-        this.rows.append(new CollectionType(kind, this.retain(domain, actuals)));
+        this.rows.append(new LibraryType(kind, this.retain(domain, actuals)));
         return new TypeId(index);
     }
 
@@ -577,6 +634,20 @@ export class Types {
         if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
     }
 
+    declareThread(this: mut<Types>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
+        const bounds = requirement === "Sendable" ? this.sends ??= new PairIndex() : this.shares ??= new PairIndex();
+        bounds.insert(owner.index(), slot, 0);
+    }
+
+    threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
+        const bounds = requirement === "Sendable" ? this.sends : this.shares;
+        return bounds !== null && bounds.lookup(owner.index(), slot) !== null;
+    }
+
+    threadConstrained(owner: DeclarationId, slot: uint32): boolean {
+        return this.threadBound(owner, slot, "Sendable") || this.threadBound(owner, slot, "Shareable");
+    }
+
     transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
         return this.transfer(owner, slot + 1);
     }
@@ -585,8 +656,11 @@ export class Types {
 
     private actuals(id: TypeId): TypeRange {
         const row = this.rows.at(id.index());
-        if (row.kind !== "Nominal" && row.kind !== "Application" && row.kind !== "FixedArray" && row.kind !== "Fin") throw new Error("Expected an application");
-        return row.actuals;
+        switch (row.kind) {
+            case "Nominal": case "Application":
+            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error": return row.actuals;
+            default: throw new Error("Expected an application");
+        }
     }
 
     argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }

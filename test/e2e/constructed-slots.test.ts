@@ -80,7 +80,7 @@ test("late local annotations and construction resume after an independent requir
     assert.equal(use(declaration).type().same(make.resultType()), true);
     assert.equal(use(construction).type().same(make.resultType()), true);
     assert.equal(use(child(declaration, 1)).local().same(child(make.body(), 0)), true);
-    assert.equal(use(child(child(make.body(), 2), 1)).constantLow(), 4);
+    assert.equal(use(child(child(make.body(), 2), 1)).constant().low(), 4);
     refuse(text.replace("new Dim<size>", "new Dim<5>"), "BODY02");
 });
 

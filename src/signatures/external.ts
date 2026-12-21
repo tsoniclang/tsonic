@@ -1,0 +1,69 @@
+import type { ExternalContract } from "../model/external.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
+
+export class ExternalBindings {
+    private slots: PairIndex | null = null;
+    private file: uint32 = 0;
+    private next: uint32 = 0;
+
+    advance(this: mut<ExternalBindings>, syntax: Syntax, end: uint32, reports: mut<Reports>): boolean {
+        while (this.file < end) {
+            const file = syntax.file(this.file);
+            if (this.next !== file.parsed.unit().externalCount()
+                && !reports.report(Finding.external("EXTERNAL01", syntax.span(file.root()), null))) return false;
+            this.file += 1;
+            this.next = 0;
+        }
+        return true;
+    }
+
+    bind(this: mut<ExternalBindings>, syntax: Syntax, id: DeclarationId, node: NodeId, reports: mut<Reports>): boolean {
+        const file = syntax.fileOf(node);
+        if (!this.advance(syntax, file.position, reports)) return false;
+        const source = file.parsed.unit();
+        const slot = this.next;
+        if (slot >= source.externalCount()) return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
+        this.next += 1;
+        if (source.external(slot).start() !== syntax.span(node).start()) {
+            return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
+        }
+        this.slots ??= new PairIndex();
+        this.slots.insert(id.index(), 0, slot);
+        return true;
+    }
+
+    contract(syntax: Syntax, id: DeclarationId): ExternalContract | null {
+        const slot = this.slots?.lookup(id.index(), 0) ?? null;
+        if (slot === null) return null;
+        return syntax.fileOf(syntax.definition(id.index())).parsed.unit().external(slot);
+    }
+}
+
+export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signature: TypeId,
+    contract: ExternalContract, reports: mut<Reports>): boolean {
+    const count = types.parameterCount(signature);
+    const site = syntax.span(node);
+    if (count !== contract.parameterCount()) return reports.report(Finding.external("EXTERNAL02", site, null));
+    if (!reports.admitWork("headers", count, site)) return false;
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const parameter = contract.parameter(slot);
+        const access = types.parameterAccess(signature, slot);
+        const kind = types.kind(types.parameterType(signature, slot));
+        const writes = parameter.normalWrite() !== "None" || parameter.failureWrite() !== "None";
+        if ((writes && access !== "MutArgument")
+            || (contract.failure() === "Never" && parameter.failureWrite() !== "None")
+            || (parameter.retained() && access !== "OwnedArgument")
+            || (parameter.callback() !== "Never" && kind !== "Callable")
+            || (parameter.callback() === "Retained" && !parameter.retained())
+            || (parameter.condition() === "ExcludeSignedMinimum" && kind !== "Int8" && kind !== "Int16"
+                && kind !== "Int32" && kind !== "Int64")) {
+            if (!reports.report(Finding.external("EXTERNAL02", syntax.span(syntax.parameter(node, slot)), site))) return false;
+        }
+    }
+    return true;
+}

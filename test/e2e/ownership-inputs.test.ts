@@ -22,11 +22,11 @@ test("static operand availability precedes runtime arguments and does not hide o
     const text = "const out=run();" + length;
     const nested = "function run():uint32{const size=uint32(7);return length<size>(length<size>(move(size)));}";
     const reader = observe(check(text + nested + good).program());
-    assert.equal(reader.use(reader.item(0)).constantLow(), 7);
+    assert.equal(reader.use(reader.item(0)).constant().low(), 7);
     const ordinary = "type size=boolean;function length<T>(value:uint32):uint32{return value;}";
     const after = "function run():uint32{const size=uint32(7);move(size);return length<size>(1);}";
     const result = check(text + ordinary + after + good);
     assert.equal(result.kind(), Accepted);
     const resolved = observe(result.program());
-    assert.equal(resolved.use(resolved.item(0)).constantLow(), 1);
+    assert.equal(resolved.use(resolved.item(0)).constant().low(), 1);
 });

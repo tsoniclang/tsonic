@@ -11,6 +11,12 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
     for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
+        if (role === "OriginTerm") {
+            if (!bindings.originTerm(site) || bodies.parameterAt(site) !== slot || headers.typeAt(site) !== null) {
+                throw new Error("Crossed origin term");
+            }
+            continue;
+        }
         if (role === "StaticArgument") {
             const term = headers.typeAt(site);
             if (term === null || bodies.parameterAt(site) !== slot) throw new Error("Missing static term");

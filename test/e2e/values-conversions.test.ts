@@ -9,9 +9,9 @@ function bits(source: string) {
     const { use, item } = observe(result.program());
     return (index: number, kind: string, high: number, low: number) => {
         const value = use(item(index));
-        assert.equal(value.constantKind(), kind);
-        assert.equal(value.constantHigh(), high);
-        assert.equal(value.constantLow(), low);
+        assert.equal(value.constant().kind(), kind);
+        assert.equal(value.constant().high(), high);
+        assert.equal(value.constant().low(), low);
     };
 }
 
@@ -105,6 +105,6 @@ const zeroDivisor = unordered(${type}(1) % 0);
 const bothZero = unordered(${type}(0) % 0);` + good);
         assert.equal(program.kind(), Accepted);
         const { use, item } = observe(program.program());
-        for (const index of [2, 3, 4]) assert.equal(use(item(index)).constantBoolean(), true);
+        for (const index of [2, 3, 4]) assert.equal(use(item(index)).constant().boolean(), true);
     }
 });

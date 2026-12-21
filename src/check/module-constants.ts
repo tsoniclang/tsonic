@@ -12,19 +12,13 @@ import type { Syntax } from "../syntax/tree.js";
 import { accepts } from "../types/relations.js";
 import { checkCount } from "./arithmetic.js";
 import type { BodyBuilder } from "./contexts.js";
-import { checkStatement } from "./expressions.js";
-import { Initialization } from "./initialization.js";
-import { LocalFlow } from "./locals.js";
 import { ModuleConstant } from "./operations.js";
 
-function initializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, requests: mut<List<NodeId>>, reports: mut<Reports>): boolean {
+export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: BodyBuilder,
+    owner: DeclarationId, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
     const annotation = syntax.localType(definition);
-    if (annotation !== null && !headers.resolved(owner)) return false;
     const root = syntax.constantValue(definition);
-    const locals = new LocalFlow(new Initialization(null, syntax));
-    if (checkStatement(syntax, bindings, headers, owner, builder, root, locals, reports, requests) === null) return false;
     const action = builder.action(root);
     if (action === null) throw new Error("Missing constant initializer");
     const types = headers.types();
@@ -51,10 +45,6 @@ export class ModuleValues {
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         frame: mut<Initializer>, reports: mut<Reports>): boolean {
         const owner = frame.declaration;
-        if (headers.inputs.failed(owner)) {
-            this.facts.unavailable(syntax.constantValue(bindings.definition(owner)));
-            return true;
-        }
         const end = bindings.extent(owner);
         const preparation = builder.preparation;
         while (frame.next < end) {
@@ -63,7 +53,11 @@ export class ModuleValues {
             frame.next += 1;
             const form = syntax.kind(site);
             if (form !== "ValueName") {
-                if (form === "Index" || form === "ShiftLeft" || form === "ShiftRight") this.counts.append(site);
+                if (form === "Block" && frame.firstBlock === null) frame.firstBlock = site;
+                if (form === "Arrow" && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
+                if (site.index() >= frame.arrowEnd && (form === "Index" || form === "ShiftLeft" || form === "ShiftRight")) {
+                    this.counts.append(site);
+                }
                 continue;
             }
             const target = bindings.expressionValue(syntax, owner, site);
@@ -72,21 +66,11 @@ export class ModuleValues {
             preparation.needType(syntax, target.owner, site, reports);
             if (reports.stopped() || preparation.pending()) return !reports.stopped();
         }
-        const mark = builder.mark();
-        const requirements = headers.mark();
-        const findings = reports.bodyCheckpoint();
-        const count = this.requests.count();
-        if (initializer(syntax, bindings, headers, builder, owner, this.requests, reports)) return true;
-        if (reports.stopped()) return false;
-        const root = syntax.constantValue(bindings.definition(owner));
-        if (preparation.pending()) {
-            if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
-            builder.rewind(mark, root.index(), end);
-            headers.rewind(requirements);
-            reports.abandonBody(findings);
-            while (this.requests.count() > count) this.requests.pop();
-        } else this.facts.unavailable(root);
         return true;
+    }
+
+    unavailable(this: mut<ModuleValues>, root: NodeId): void {
+        this.facts.unavailable(root);
     }
 
     evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,

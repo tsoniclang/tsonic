@@ -57,7 +57,7 @@ test("a combined constructor, ordinary and static key shares only the exact repe
     const contexts = program.contexts(count).value();
     assert.equal(contexts.count(), 5);
     assert.equal(program.use(count, caller.context()).ok(), false);
-    assert.throws(() => program.use(count, contexts.at(0)).value().constantLow());
+    assert.throws(() => program.use(count, contexts.at(0)).value().constant().low());
     for (const order of [[0, 1, 2, 3], [3, 2, 1, 0]]) {
         for (const slot of order) {
             const selected = call(slot);
@@ -68,7 +68,7 @@ test("a combined constructor, ordinary and static key shares only the exact repe
             assert.equal(program.type(entry.typeArgument(1)).value().kind(), slot === 3 ? "Int32" : "Boolean");
             const expected = slot === 2 ? 4 : 3;
             assert.equal(program.type(entry.typeArgument(2)).value().staticLow(), expected);
-            assert.equal(program.use(count, entry.context()).value().constantLow(), expected);
+            assert.equal(program.use(count, entry.context()).value().constant().low(), expected);
         }
     }
 });

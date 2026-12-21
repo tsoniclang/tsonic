@@ -9,7 +9,8 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-export type Actual = NumericFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
+export type EvaluationFault = NumericFault | "Bounds" | "Throw";
+export type Actual = EvaluationFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
@@ -34,6 +35,23 @@ export class Finding {
         this.spelling = spelling;
     }
 
+    static release(code: "DROP01" | "DROP02" | "DROP03" | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01",
+        span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static suspension(code: "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static resource(code: "RESOURCE01" | "LOCK01" | "LOCK02", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
+    static external(code: "EXTERNAL01" | "EXTERNAL02" | "UNSAFE01" | "UNSAFE02" | "UNSAFE03", span: Span, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, null);
+    }
+
     static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
         const trail = new List<Span>();
         trail.append(test);
@@ -41,7 +59,7 @@ export class Finding {
     }
 
     static constant(code: "CONST01" | "CONST02" | "CONST03" | "CONST04", request: Span,
-        origin: Span, trail: List<Span>, fault: NumericFault | null = null): Finding {
+        origin: Span, trail: List<Span>, fault: EvaluationFault | null = null): Finding {
         return new Finding(code, request, origin, null, fault, null, null, trail);
     }
 
@@ -133,7 +151,7 @@ export class Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
-    static access(code: "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02", site: Span, related: Span | null): Finding {
+    static access(code: "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02" | "ORIGIN01" | "ORIGIN02" | "LOAN01" | "LOAN02", site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
@@ -348,8 +366,31 @@ function rank(code: SourceCode): uint32 {
         case "MOVE02": return 83;
         case "INDEX01": return 84;
         case "INDEX02": return 85;
+        case "ORIGIN01": return 88;
+        case "ORIGIN02": return 89;
+        case "LOAN01": return 90;
+        case "LOAN02": return 91;
+        case "DROP01": return 100;
+        case "DROP02": return 101;
+        case "DROP03": return 102;
+        case "FINISH01": return 103;
+        case "FINISH02": return 104;
+        case "FINISH03": return 105;
+        case "CLOSE01": return 106;
         case "ARROW01": return 86;
         case "ARROW02": return 87;
+        case "EXTERNAL01": return 92;
+        case "EXTERNAL02": return 93;
+        case "UNSAFE01": return 94;
+        case "UNSAFE02": return 95;
+        case "UNSAFE03": return 96;
+        case "RESOURCE01": return 97;
+        case "LOCK01": return 98;
+        case "LOCK02": return 99;
+        case "SUSPEND01": return 120;
+        case "SUSPEND02": return 121;
+        case "SUSPEND03": return 122;
+        case "SEND01": return 123;
     }
 }
 

@@ -11,6 +11,20 @@ import { type Completions, type Form, numericSyntax } from "./events.js";
 
 export type NodeKind = "Module" | Form;
 
+export class FunctionModifier {
+    readonly kind: "Async" | "Generator";
+    readonly span: Span;
+    readonly exported: boolean;
+
+    constructor(kind: "Async" | "Generator", span: Span, exported: boolean) {
+        this.kind = kind;
+        this.span = span;
+        this.exported = exported;
+    }
+}
+
+const firstModifier = 2;
+
 class TreeRows {
     readonly source: UnitSource;
     kinds = new List<NodeKind>();
@@ -23,6 +37,7 @@ class TreeRows {
     paths: Uint32Vector;
     words: TextIndex;
     strings = new List<string>();
+    modifiers = new List<FunctionModifier>();
 
     constructor(source: UnitSource) {
         const limit = source.text().length + 1;
@@ -76,7 +91,8 @@ export class SyntaxBuilder {
         this.pending = new Uint32Vector(unit.text().length + 1);
     }
 
-    appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>): boolean {
+    appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>,
+        modifier: FunctionModifier | null = null): boolean {
         const rows = this.rows;
         if (rows === null) throw new Error("Closed syntax");
         const last = events.count() - 1;
@@ -84,6 +100,8 @@ export class SyntaxBuilder {
         if (root.width !== events.count()) throw new Error("Incomplete declaration");
         if (root.form === "Function") {
             if (!reports.admitNodes("function", 4, root.span)) return false;
+        } else if (root.form === "ExternalFunction") {
+            if (!reports.admitNodes("function", 3, root.span)) return false;
         } else if (root.form === "Class" || root.form === "Interface") {
             if (!reports.admitNodes(root.form === "Class" ? "class" : "interface", 2, root.span)) return false;
         } else if (root.form === "TypeAlias") {
@@ -113,7 +131,11 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form === "Arrow" || event.form === "Block" || event.form === "If" || event.form === "While" || event.form === "For") {
+            } else if (event.form === "Function" && modifier !== null) {
+                payload = firstModifier + rows.modifiers.count();
+                rows.modifiers.append(modifier);
+            } else if (event.form === "Arrow" || event.form === "Block" || event.form === "If" || event.form === "While" || event.form === "For"
+                || event.form === "Try" || event.form === "Catch" || event.form === "Finally") {
                 payload = event.width;
             } else if (event.literalOnly || (position === last && exported)) {
                 payload = 1;
@@ -217,7 +239,7 @@ export class Syntax {
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
                 const form = file.rows.kinds.at(local);
-                if (form !== "Class" && form !== "Interface" && form !== "TypeAlias" && form !== "ModuleConstant" && form !== "Function") continue;
+                if (form !== "Class" && form !== "Interface" && form !== "TypeAlias" && form !== "ModuleConstant" && form !== "Function" && form !== "ExternalFunction") continue;
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
                 this.parents.append(0);
@@ -341,6 +363,7 @@ export class Syntax {
 
     localType(node: NodeId): NodeId | null {
         const kind = this.kind(node);
+        if (kind === "Using" || kind === "CatchParameter") return null;
         if (kind === "ArrowParameter") return this.childCount(node) === 2 ? this.child(node, 1) : null;
         if (kind !== "ModuleConstant" && kind !== "UninitializedLet" && kind !== "Let" && kind !== "Const") throw new Error("Expected local binding");
         return kind === "UninitializedLet" || this.childCount(node) === 3 ? this.child(node, 1) : null;
@@ -377,7 +400,8 @@ export class Syntax {
 
     subtreeEnd(node: NodeId): uint32 {
         const kind = this.kind(node);
-        if (kind === "Arrow" || kind === "Block" || kind === "If" || kind === "While" || kind === "For") {
+        if (kind === "Arrow" || kind === "Block" || kind === "If" || kind === "While" || kind === "For"
+            || kind === "Try" || kind === "Catch" || kind === "Finally") {
             const file = this.fileOf(node);
             return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
         }
@@ -387,18 +411,23 @@ export class Syntax {
     }
 
     decorator(definition: NodeId): NodeId | null {
-        if (this.kind(definition) !== "Class") return null;
+        const form = this.kind(definition);
+        if (form !== "Class" && form !== "Method") return null;
         const first = this.child(definition, 0);
         return this.kind(first) === "Decorator" ? first : null;
     }
 
     namePosition(definition: NodeId): uint32 {
         const first = this.kind(this.child(definition, 0));
+        if (first === "Decorator") {
+            const next = this.kind(this.child(definition, 1));
+            return next === "Private" || next === "Public" ? 2 : 1;
+        }
         if (first === "Private" || first === "Public") {
             const next = this.kind(this.child(definition, 1));
             return next === "Readonly" || next === "Static" ? 2 : 1;
         }
-        return first === "Static" || first === "Decorator" || first === "Readonly" ? 1 : 0;
+        return first === "Static" || first === "Readonly" ? 1 : 0;
     }
 
     operatorKey(definition: NodeId): NodeId | null {
@@ -412,7 +441,9 @@ export class Syntax {
         return this.kind(site) === "OperatorKey" ? this.child(site, 1) : site;
     }
 
-    restricted(definition: NodeId): boolean { return this.kind(this.child(definition, 0)) === "Private"; }
+    restricted(definition: NodeId): boolean {
+        return this.kind(this.child(definition, this.decorator(definition) === null ? 0 : 1)) === "Private";
+    }
 
     readonlyField(field: NodeId): boolean {
         if (this.kind(field) !== "Field") throw new Error("Expected a field");
@@ -486,7 +517,7 @@ export class Syntax {
         const kind = this.kind(definition);
         if (kind === "FunctionType" || kind === "Arrow") return 0;
         if (kind === "Constructor") return this.namePosition(definition) + 1;
-        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Requirement") throw new Error("Expected callable");
+        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod" && kind !== "ExternalFunction" && kind !== "Requirement") throw new Error("Expected callable");
         const first = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
         return this.receiver(definition) === null ? first : first + 1;
     }
@@ -494,7 +525,7 @@ export class Syntax {
     private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
         if (kind === "Arrow") return this.childCount(definition) - (this.arrowResult(definition) === null ? 1 : 2);
-        if (kind === "FunctionType" || kind === "Constructor" || kind === "Requirement") return this.childCount(definition) - 1;
+        if (kind === "FunctionType" || kind === "Constructor" || kind === "ExternalFunction" || kind === "Requirement") return this.childCount(definition) - 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
         return this.childCount(definition) - 2;
     }
@@ -522,12 +553,51 @@ export class Syntax {
         return this.child(definition, this.childCount(definition) - 1);
     }
 
+    tryBody(site: NodeId): NodeId {
+        if (this.kind(site) !== "Try") throw new Error("Expected protected statement");
+        return this.child(site, 0);
+    }
+
+    catchClause(site: NodeId): NodeId | null {
+        if (this.kind(site) !== "Try") throw new Error("Expected protected statement");
+        const clause = this.child(site, 1);
+        return this.kind(clause) === "Catch" ? clause : null;
+    }
+
+    catchBody(site: NodeId): NodeId | null {
+        const clause = this.catchClause(site);
+        return clause === null ? null : this.child(clause, this.childCount(clause) - 1);
+    }
+
+    catchParameter(site: NodeId): NodeId | null {
+        const clause = this.catchClause(site);
+        return clause === null || this.childCount(clause) === 1 ? null : this.child(clause, 0);
+    }
+
+    finallyBody(site: NodeId): NodeId | null {
+        if (this.kind(site) !== "Try") throw new Error("Expected protected statement");
+        const clause = this.child(site, this.childCount(site) - 1);
+        return this.kind(clause) === "Finally" ? this.child(clause, 0) : null;
+    }
+
+    functionModifier(definition: NodeId): FunctionModifier | null {
+        if (this.kind(definition) !== "Function") return null;
+        const file = this.fileOf(definition);
+        const payload = file.parsed.rows.payloads.at(definition.index() - file.start);
+        return payload < firstModifier ? null : file.parsed.rows.modifiers.at(payload - firstModifier);
+    }
+
+    functionKind(definition: NodeId): "Ordinary" | "Async" | "Generator" {
+        return this.functionModifier(definition)?.kind ?? "Ordinary";
+    }
+
     isExported(node: NodeId): boolean {
         const form = this.kind(node);
         if (form === "Requirement" || form === "Field" || form === "Constructor" || form === "Method" || form === "StaticMethod") return false;
-        if (form !== "Function" && form !== "ModuleConstant" && form !== "TypeAlias" && form !== "Class" && form !== "Interface") throw new Error("Expected declaration");
+        if (form !== "Function" && form !== "ExternalFunction" && form !== "ModuleConstant" && form !== "TypeAlias" && form !== "Class" && form !== "Interface") throw new Error("Expected declaration");
         const file = this.fileOf(node);
-        return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
+        const payload = file.parsed.rows.payloads.at(node.index() - file.start);
+        return payload < firstModifier ? payload === 1 : file.parsed.rows.modifiers.at(payload - firstModifier).exported;
     }
 
     stringValue(node: NodeId): string {

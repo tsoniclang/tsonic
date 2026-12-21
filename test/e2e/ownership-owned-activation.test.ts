@@ -11,7 +11,7 @@ function accepted(text: string) {
 
 function constant(text: string) {
     const { use, item } = observe(accepted(text));
-    return use(item(0)).constantLow();
+    return use(item(0)).constant().low();
 }
 
 test("owned handoff reinitializes and mutates a transferred scalar", () => {
@@ -67,7 +67,7 @@ test("owned activation reinstallation and forwarding preserve all four exact bud
     const run = (work: number, steps: number, frames: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, new EvaluationLimits(steps, frames, bytes)));
     const reader = observe(run(278, 26, 8, 1584).program());
-    assert.equal(reader.use(reader.item(0)).constantLow(), 4);
+    assert.equal(reader.use(reader.item(0)).constant().low(), 4);
     const limits = [["work", 278], ["evaluationSteps", 26], ["evaluationFrames", 8], ["evaluationBytes", 1584]] as const;
     for (const [name, limit] of limits) {
         for (let cut = 0; cut < limit; cut += 1) {

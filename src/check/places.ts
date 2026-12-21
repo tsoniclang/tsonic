@@ -22,6 +22,12 @@ export class Place {
         this.depth = parent === null ? 0 : parent.depth + 1;
     }
 
+    overlaps(other: Place): boolean {
+        const left = this.uncertain ?? this;
+        const right = other.uncertain ?? other;
+        return left.depth <= right.depth ? left.contains(right) : right.contains(left);
+    }
+
     contains(other: Place): boolean {
         if (this.root.index() !== other.root.index()) return false;
         let current = other;
@@ -35,6 +41,7 @@ export class Places {
     private steps: uint32 = 0;
     private fields = new PairIndex();
     private elements: PairIndex | null = null;
+    private payloads: PairIndex | null = null;
     private projections = new PairIndex();
     private records = new List<Place>();
     private active = new PairIndex();
@@ -56,6 +63,11 @@ export class Places {
 
     project(this: mut<Places>, parent: Place, field: DeclarationId, storage: TypeId): Place {
         return this.projected(parent, this.fields, field.index(), storage, null);
+    }
+
+    payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
+        this.payloads ??= new PairIndex();
+        return this.projected(parent, this.payloads, 0, storage, null);
     }
 
     element(this: mut<Places>, parent: Place, index: uint32 | "Dynamic" | "Bounded", storage: TypeId): Place {

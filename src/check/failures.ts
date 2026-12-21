@@ -15,12 +15,17 @@ import type { Action } from "./operations.js";
 
 type Effect = DeclarationId | "Failure" | "Scalar" | null;
 
-function effect(action: Action): Effect {
+function effect(syntax: Syntax, action: Action): Effect {
     switch (action.kind) {
+        case "Throw": return "Failure";
         case "Construct": return action.initializer?.declaration ?? null;
         case "OperatorCall":
         case "OperatorUpdate": return action.declaration;
-        case "SourceCall": return action.target.declaration;
+        case "ResourceCall": return action.target.operation === "Lock" ? "Failure" : null;
+        case "ExternalCall": return action.contract.failure() === "Never" ? null : "Failure";
+        case "Await": return "Failure";
+        case "SourceCall": return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
+            ? action.target.declaration : null;
         case "MethodCall": return action.target.bound === null ? action.target.declaration : "Failure";
         case "IndexRead": case "IndexCopy": case "IndexPlace": return action.index === "Dynamic" ? "Failure" : null;
         case "ValueCall": return "Failure";
@@ -45,9 +50,11 @@ function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, reports: m
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action?.kind === "FunctionValue") return executable(builder, action.declaration);
+        if (action?.kind === "ExternalValue") return "Failure";
+        if (action?.kind === "FunctionValue") return syntax.functionKind(syntax.definition(action.declaration.index())) === "Ordinary"
+            ? executable(builder, action.declaration) : null;
         if (action?.kind === "Closure") return syntax.arrowBody(node);
-        if (action?.kind === "ExplicitMove" || action?.kind === "ExplicitCopy") {
+        if (action?.kind === "ExplicitMove" || action?.kind === "MoveClosure" || action?.kind === "ExplicitCopy") {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
@@ -112,7 +119,7 @@ class FailureGraph {
             const body = provider(syntax, builder, node, reports);
             return body === null || body === "Failure" ? body : this.summary(body);
         }
-        const target = effect(action);
+        const target = effect(syntax, action);
         if (target === null || target === "Failure") return target;
         if (target !== "Scalar") return this.summary(executable(builder, target));
         if (action.kind === "Convert" && action.policy === "Checked") {
@@ -168,6 +175,12 @@ class FailureGraph {
             for (let position = block.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);
+                if (action?.kind === "Try") {
+                    if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
+                    const finalizer = syntax.finallyBody(node);
+                    if (finalizer !== null && !action.finalizes) position = syntax.subtreeEnd(node) - 1;
+                    continue;
+                }
                 if (action?.kind === "Closure") {
                     position = syntax.subtreeEnd(node) - 1;
                     continue;
@@ -197,6 +210,8 @@ class FailureGraph {
     }
 }
 
+export function failureEdge(syntax: Syntax, action: Action): boolean { return effect(syntax, action) !== null; }
+
 export class FailureChecks {
     private excluded = new List<NodeId>();
     private obligations = new List<Boundary>();
@@ -211,7 +226,7 @@ export class FailureChecks {
 
     observe(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, action: Action,
         live: boolean, hole: Span | null, reports: mut<Reports>): boolean {
-        if ((live && hole === null) || effect(action) === null) return true;
+        if ((live && hole === null) || effect(syntax, action) === null) return true;
         if (!live) this.excluded.append(node);
         else if (hole !== null) {
             if (!reports.admitWork("flow", 1, syntax.span(node))) return false;

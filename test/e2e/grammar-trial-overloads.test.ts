@@ -157,11 +157,22 @@ test("nested trials do not reuse a result under a differently typed enclosing pa
     for (const family of families) {
         const source = family + "function run():int32{return choose(x=>choose(y=>y+x));}" + good;
         const result = check(source);
-        assert.equal(result.kind(), Rejected);
-        assert.equal(result.diagnostics().count(), 1);
-        const issue = result.diagnostics().at(0);
-        assert.equal(issue.code(), "ARROW02");
-        assert.equal(issue.span().start(), source.lastIndexOf("+x") + 1);
+        assert.equal(result.kind(), Accepted);
+        const program = result.program();
+        const { item, child, use } = observe(program);
+        const body = program.entry(use(item(2)).entry()).value().body();
+        const outerCall = use(child(child(body, 0), 0));
+        const outer = outerCall.argumentAt(0);
+        const innerCall = use(child(outer, 1));
+        const inner = innerCall.argumentAt(0);
+        const integerChoice = use(item(family.startsWith(integer) ? 0 : 1)).entry();
+        assert.equal(outerCall.entry().same(integerChoice), true);
+        assert.equal(innerCall.entry().same(integerChoice), true);
+        assert.equal(use(outer).captureCount(), 0);
+        assert.equal(use(inner).captureCount(), 1);
+        assert.equal(use(inner).captureRoot(0).same(child(outer, 0)), true);
+        assert.equal(use(inner).captureOccurrence(0).same(child(child(inner, 1), 1)), true);
+        assert.equal(use(child(child(inner, 1), 0)).local().same(child(inner, 0)), true);
     }
 });
 
@@ -177,6 +188,8 @@ test("unexecuted source calls cannot decide a conditional return or suppress the
         ["if(comptime(yes())){}", "CALL03"],
         ["const enabled=comptime(yes());if(enabled)return x+int32(1);", Accepted],
         ["while(true){if(comptime(no()))break;return x+int32(1);}", Accepted],
+        ["for(;;){if(comptime(no()))break;break;}", "CALL03"],
+        ["for(;;){if(comptime(no()))break;while(true){break;}break;}", "CALL03"],
     ] as const) {
         const result = check(prefix + body + "});}" + good);
         if (expected === Accepted) assert.equal(result.kind(), Accepted, body);

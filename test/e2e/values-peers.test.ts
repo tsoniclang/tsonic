@@ -56,10 +56,10 @@ test("shifts contextualize a pure left operand from the result but independently
     const source = "function shift(distance:uint32):uint8{return (1+2)<<distance;}"
         + "const shifted=shift(1);const other=uint8(3)<<(1+1);";
     const { use, item } = observe(accepted(source));
-    assert.equal(use(item(1)).constantKind(), "UInt8");
-    assert.equal(use(item(1)).constantLow(), 6);
-    assert.equal(use(item(2)).constantKind(), "UInt8");
-    assert.equal(use(item(2)).constantLow(), 12);
+    assert.equal(use(item(1)).constant().kind(), "UInt8");
+    assert.equal(use(item(1)).constant().low(), 6);
+    assert.equal(use(item(2)).constant().kind(), "UInt8");
+    assert.equal(use(item(2)).constant().low(), 12);
     assert.equal(denied("function wrong(distance:uint8):uint8{return (1+2)<<distance;}").code(), "BODY03");
 });
 
@@ -70,7 +70,7 @@ test("every work cut through right-to-left typing withholds the result and charg
         const result = check(text, new ProjectLimits(1, text.length, 100, 2, 12, work, 32, evaluation));
         if (result.kind() === Accepted) {
             const { use, item } = observe(result.program());
-            assert.equal(use(item(0)).constantBoolean(), true);
+            assert.equal(use(item(0)).constant().boolean(), true);
             assert.equal(literals.size, 3);
             assert.deepEqual([...literals.values()].sort((left, right) => left - right),
                 [text.indexOf("127"), text.indexOf("+1") + 1, text.indexOf("(0)") + 1]);

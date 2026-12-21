@@ -1,3 +1,4 @@
+import type { ExternalModule } from "./contracts.js";
 import type { ModuleKey, ProjectLimits } from "../model/project.js";
 import { type InputBytes, type InputList, singleInput } from "../platform/input.js";
 
@@ -6,12 +7,15 @@ export class SourceInput {
     readonly #logical: string;
     readonly #diagnostic: string;
     readonly #bytes: InputBytes;
+    readonly #external: ExternalModule | null;
 
-    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: InputBytes) {
+    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: InputBytes,
+        external: ExternalModule | null = null) {
         this.#key = key;
         this.#logical = logicalPath;
         this.#diagnostic = diagnosticPath;
         this.#bytes = utf8;
+        this.#external = external;
     }
 
     static present(value: SourceInput): boolean {
@@ -21,6 +25,7 @@ export class SourceInput {
     key(): ModuleKey { return this.#key; }
     logicalPath(): string { return this.#logical; }
     diagnosticPath(): string { return this.#diagnostic; }
+    external(): ExternalModule | null { return this.#external; }
     utf8(): InputBytes { return this.#bytes; }
 }
 

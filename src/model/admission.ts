@@ -4,9 +4,9 @@ import type { ByteWidth } from "../platform/input.js";
 import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
+type InvalidField = "external" | "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
     | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
-export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08";
+export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08" | "IN09";
 
 export class InputIssue {
     readonly #code: InputCode;
@@ -49,6 +49,10 @@ export class InputIssue {
         return new InputIssue("IN08", "mappings", key, null);
     }
 
+    static external(key: ModuleKey): InputIssue {
+        return new InputIssue("IN09", "external", key, null);
+    }
+
     static repeatedRoot(key: ModuleKey): InputIssue {
         return new InputIssue("IN07", "root", key, null);
     }
@@ -84,7 +88,7 @@ export class Problems {
         return true;
     }
 
-    admitMappings(this: mut<Problems>, count: uint32): boolean {
+    admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
         if (this.work.admit(count, new ChargeSite(null, null, "inventory"))) return true;

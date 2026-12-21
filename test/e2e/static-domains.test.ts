@@ -20,7 +20,7 @@ test("static domains expand transparent aliases before interning exact terms", (
     assert.equal(instance.typeArgument(0).same(term), true);
     const value = program.type(term).value();
     const scalar = use(item(5)).type();
-    assert.equal(use(item(5)).constantLow(), 4);
+    assert.equal(use(item(5)).constant().low(), 4);
     assert.equal(program.type(scalar).value().kind(), "UInt32");
     assert.equal(instance.resultType().same(scalar), true);
     assert.equal(value.kind(), "StaticValue");
@@ -48,7 +48,7 @@ test("domain formation respects forward dependencies and never treats a static n
     const { use, item } = observe(program);
     const selected = use(item(0));
     assert.equal(program.type(selected.type()).value().kind(), "Int16");
-    assert.equal(selected.constantLow(), 7);
+    assert.equal(selected.constant().low(), 7);
     for (const invalid of [
         "function bad<N extends comptime<Id<N>>>():void{}type Id<T>=uint32;",
         "function bad<N extends comptime<T>,T>():void{}",

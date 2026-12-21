@@ -50,34 +50,71 @@ test("written and contextual arrow inputs retain distinct slots, lexical binding
     assert.equal(use(child(child(block, 1), 0)).local().same(child(outer, 0)), true);
 });
 
-test("outer runtime bindings cannot be mistaken for arrow locals", () => {
-    for (const [source, origin, marker] of [
-        ["function mark(outer:int32):void{const inner=():int32=>outer;}", "outer:int32", "outer:int32"],
-        ["function mark():void{const outer=1; const inner=():int32=>outer;}", "outer", "outer=1"],
-        ["function mark():void{const inner=():int32=>outer; const outer=1;}", "outer", "outer=1"],
-        ["function mark():void{const inner:(slot:int32)=>()=>int32=outer=>()=>outer;}", "outer", "outer=>"],
+test("an initialized parameter, local and enclosing arrow input retain their actual lexical roots", () => {
+    for (const [source, form] of [
+        ["function mark(outer:int32):void{const inner=():int32=>outer;}", "Parameter"],
+        ["function mark():void{const outer=1; const inner=():int32=>outer;}", "Const"],
+        ["function mark():void{const inner:(slot:int32)=>()=>int32=outer=>()=>outer;}", "ArrowParameter"],
     ] as const) {
+        const result = check(source + good);
+        assert.equal(result.kind(), Accepted, source);
+        const program = result.program();
+        const { item, child, use, unit } = observe(program);
+        const body = program.entry(use(item(0)).entry()).value().body();
+        const binding = child(body, form === "Const" ? 1 : 0);
+        const initializer = child(binding, form === "ArrowParameter" ? 2 : 1);
+        const arrow = form === "ArrowParameter" ? child(initializer, 1) : initializer;
+        const root = form === "ArrowParameter" ? child(initializer, 0)
+            : form === "Parameter" ? child(item(0), 1) : child(body, 0);
+        const occurrence = child(arrow, form === "ArrowParameter" ? 0 : 1);
+        assert.equal(unit.node(root).value().kind(), form);
+        const closure = use(arrow);
+        assert.equal(closure.captureCount(), 1);
+        assert.equal(closure.captureUseCount(), 1);
+        assert.equal(closure.captureGrant(0), "Read");
+        assert.equal(closure.captureWrites(0), false);
+        assert.equal(closure.captureDepth(0), 0);
+        assert.equal(closure.captureRoot(0).same(root), true);
+        assert.equal(closure.captureSite(0).same(occurrence), true);
+        assert.equal(closure.captureOccurrence(0).same(occurrence), true);
+        assert.equal(closure.captureSlot(0), 0);
+        assert.throws(() => closure.captureRoot(1), RangeError);
+        if (form === "ArrowParameter") assert.equal(use(initializer).captureCount(), 0);
+    }
+});
+
+test("later locals still shadow earlier names and cannot be captured before initialization", () => {
+    for (const source of [
+        "function mark():void{const inner=():int32=>outer; const outer=1;}",
+        "function mark(outer:int32):void{{const inner=():int32=>outer; const outer=1;}}",
+    ]) {
         const result = check(source + good);
         assert.equal(result.kind(), Rejected);
         assert.equal(result.diagnostics().count(), 1);
         const issue = result.diagnostics().at(0);
-        assert.equal(issue.code(), "ARROW02");
+        assert.equal(issue.code(), "LOCAL01");
         assert.equal(issue.span().start(), source.indexOf("=>outer") + 2);
-        assert.equal(issue.related().count(), 1);
-        const site = issue.related().at(0).span();
-        assert.equal(source.slice(site.start(), site.end()), origin);
-        assert.equal(site.start(), source.indexOf(marker));
+        assert.equal(issue.related().at(0).span().start(), source.indexOf("outer=1"));
     }
 });
 
-test("only a real receiver would be a capture", () => {
+test("a receiver field captures the actual method root and projected site, not a fictitious parameter", () => {
     const member = "class Box{value:int32;constructor(){this.value=1;}read(this:Box):void{const get=():int32=>this.value;}}";
     const result = check(member + good);
-    assert.equal(result.kind(), Rejected);
-    const issue = result.diagnostics().at(0);
-    assert.equal(issue.code(), "ARROW02");
-    assert.equal(issue.span().start(), member.lastIndexOf("this.value"));
-    assert.equal(issue.related().at(0).span().start(), member.indexOf("this:Box"));
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { child, use, item } = observe(program);
+    const method = child(item(0), 3);
+    const body = program.entry(use(method).entry()).value().body();
+    const arrow = child(child(body, 0), 1);
+    const projection = child(arrow, 1);
+    const closure = use(arrow);
+    assert.equal(closure.captureCount(), 1);
+    assert.equal(closure.captureRoot(0).same(method), true);
+    assert.equal(closure.captureSite(0).same(projection), true);
+    assert.equal(closure.captureDepth(0), 1);
+    assert.equal(closure.captureOccurrence(0).same(child(projection, 0)), true);
+    assert.equal(closure.captureGrant(0), "Read");
     const free = check("function outside():void {const task=():void=>{this;};}" + good);
     assert.equal(free.kind(), Rejected);
     assert.equal(free.diagnostics().at(0).code(), "FIELD03");

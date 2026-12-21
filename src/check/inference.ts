@@ -11,7 +11,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { findClaim, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { libraryKind, TypeList, type Types } from "../types/formation.js";
 import type { Environment } from "../types/substitution.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -114,7 +114,7 @@ class Solutions {
                 continue;
             }
             if (types.kind(value) !== kind || this.seen.insert(input.index(), value.index(), 0) !== null) continue;
-            if (kind === "Nominal" || kind === "Application" || kind === "FixedArray" || kind === "Fin") {
+            if (kind === "Nominal" || kind === "Application" || libraryKind(kind) !== null) {
                 const equal = kind === "Nominal"
                     ? types.nominalOwner(input).index() === types.nominalOwner(value).index()
                     : kind !== "Application" || types.applicationHead(input).index() === types.applicationHead(value).index();
@@ -273,7 +273,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const formal = types.parameter(declaration, slot);
         const origin = solution.site(slot);
         const requirements = claims.forType(formal);
-        if (!permitsTransfer(types, formal, actual, reports, origin)
+        if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, reports, origin)
             || (requirements !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;
             return Choice.right(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));

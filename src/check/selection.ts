@@ -16,6 +16,7 @@ import type { PendingOperands } from "./literals.js";
 
 export class Alternatives {
     viable: List<Candidate> | null = null;
+    selected: Candidate | null = null;
 }
 
 export class Methods {
@@ -144,7 +145,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         let retained: uint32 = 0;
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
             const candidate = candidates.at(index);
-            const matches = builder.preparation.checkArrow(arrow.site, types.parameterType(candidate.signature, slot));
+            const matches = builder.preparation.checkArrow(arrow.site, types.parameterType(candidate.signature, slot), arrow.movement !== null);
             if (matches === null) return false;
             if (!matches) continue;
             candidates.replace(retained, candidate);
@@ -161,6 +162,31 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
 }
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
+    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
+    const selected = alternatives?.selected ?? null;
+    const winner = selected ?? rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
+    if (winner === null) return null;
+    const types = headers.types();
+    const owner = family.at(winner.position);
+    if (selected !== null) {
+        const wrong = mismatch(syntax, call, builder, types, selected.signature, literals, reports);
+        if (reports.stopped()) return null;
+        if (wrong !== null) {
+            reports.report(wrongArgument(syntax, call, builder, types, selected.signature, wrong, syntax.definition(owner.index()), literals));
+            return null;
+        }
+    }
+    if (winner.actuals !== null) {
+        const supplied = syntax.typeArguments(call);
+        for (let slot: uint32 = 0; slot < winner.actuals.count(); slot += 1) {
+            const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : syntax.span(call);
+            headers.requirements().forward(types, owner, slot, winner.actuals.at(slot), where);
+        }
+    }
+    return winner;
+}
+
+export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
@@ -237,14 +263,6 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
                 reports.report(Finding.ambiguousCall(site, syntax.span(name)));
             }
             return null;
-        }
-    }
-    if (winner.actuals !== null) {
-        const owner = family.at(winner.position);
-        const supplied = syntax.typeArguments(call);
-        for (let slot: uint32 = 0; slot < winner.actuals.count(); slot += 1) {
-            const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : site;
-            headers.requirements().forward(types, owner, slot, winner.actuals.at(slot), where);
         }
     }
     if (alternatives !== null) alternatives.viable = applicable;

@@ -1,28 +1,23 @@
+import { checkConditions } from "./external.js";
 import { checkIndex } from "./indexing.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { checkCount } from "./arithmetic.js";
 import { ArrowTrials, Demand, Expansion, Initializer, type Witness } from "./preparation.js";
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
-import { ModuleValues } from "./module-constants.js";
+import { ModuleValues, settleInitializer } from "./module-constants.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { checkMember } from "../signatures/interfaces.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
-import { Finding, type Reports, type TrialFindings } from "../model/issues.js";
-import { Span } from "../model/span.js";
+import { type Reports, type TrialFindings } from "../model/issues.js";
+import { checkInvocation } from "./invocation.js";
+import { Initialization } from "./initialization.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { applyEdge } from "./refinement.js";
-import { Repetition } from "./loops.js";
-import { Jump } from "./operations.js";
-import { Control } from "./control.js";
-import { ArrowBody, LocalFlow } from "./locals.js";
-import { Initialization, type Split } from "./initialization.js";
-import { checkResult, checkStatement } from "./expressions.js";
-import { type Bodies, BodyBuilder, type BodyMark, CheckedBody, Completion, ScopeExits } from "./contexts.js";
+import { type Bodies, BodyBuilder, type BodyMark, CheckedBody, CheckedScopes } from "./contexts.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
@@ -44,7 +39,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (reports.stopped()) return null;
         }
         const scheduled = headers.resolved(id) || headers.inputs.pending(id) !== null;
-        if (kind === "Class" || kind === "Interface" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
+        if (kind === "Class" || kind === "Interface" || kind === "ExternalFunction" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
         }
@@ -98,11 +93,16 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             } else if (!preparation.requireHeader(syntax, headers.inputs.pending(current.declaration), current.source, reports)) {
                 if (!preparation.pending() && !reports.stopped()) return builder.finish(reports);
             } else if (current.kind === "Initializer") {
-                if (!values.prepare(syntax, bindings, headers, builder, current, reports)) return null;
+                const id = current.declaration;
+                if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
+                else {
+                    if (!values.prepare(syntax, bindings, headers, builder, current, reports)) return null;
+                    if (!preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, current, reports)) return null;
+                }
             } else if (syntax.kind(bindings.definition(current.declaration)) === "ModuleConstant") {
                 if (!preparation.typed(current.declaration)) preparation.needType(syntax, current.declaration, current.source, reports);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
-            } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, reports)) return null;
+            } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
             if (reports.stopped()) return null;
             preparation.advance();
         } else if (header < headers.inputs.count()) {
@@ -130,7 +130,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
             declaration += 1;
-            if (!preparation.settled(id) && builder.needsBody(id) && headers.resolved(id)) {
+            if (!preparation.settled(id) && builder.needsBody(id) && headers.resolved(id) && syntax.kind(bindings.definition(id)) !== "ModuleConstant") {
                 preparation.begin(new Demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
@@ -193,7 +193,8 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: BodyBuilde
         const site = expansion.counts.at(expansion.countIndex);
         const action = builder.action(site);
         if (action === null) throw new Error("Missing bound operation");
-        const valid = action.kind === "Compound" || action.kind === "Arithmetic"
+        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers.types(), facts, site, action, reports)
+            : action.kind === "Compound" || action.kind === "Arithmetic"
             ? checkCount(syntax, builder, headers.types(), facts, site, action, reports)
             : checkIndex(syntax, builder, headers.types(), facts, site, expansion.instance, reports);
         if (!valid) {
@@ -262,8 +263,8 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const frame = new TrialFrame(parent, trial, builder, headers, reports);
         frames.append(frame);
         preparation.arrows = trial;
-        builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature));
-        const valid = checkArrows(syntax, bindings, headers, builder, id, frame.decisions.arrows, new List(), reports);
+        builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
+        const valid = checkArrows(syntax, bindings, headers, builder, id, frame.decisions.arrows, null, reports);
         if (reports.stopped()) return false;
         if (trial.waiting !== null) {
             trial = null;
@@ -291,26 +292,39 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
 }
 
 function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    id: DeclarationId, reports: mut<Reports>): boolean {
+    id: DeclarationId, values: mut<ModuleValues>, initializer: Initializer | null, reports: mut<Reports>): boolean {
+    const definition = bindings.definition(id);
+    const root = initializer === null ? syntax.body(definition) : syntax.constantValue(definition);
+    const first = initializer === null ? root : initializer.firstBlock;
     const mark = builder.mark();
+    const requests = values.requests.count();
     const requirements = headers.mark();
     const preparation = builder.preparation;
     while (true) {
         const findings = reports.bodyCheckpoint();
-        const body = checkBody(syntax, bindings, headers, builder, id, reports);
+        const scopes = first === null ? null : new CheckedScopes(id, bindings.scopeOf(first));
+        const valid = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
+            && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
+        const complete = checkArrows(syntax, bindings, headers, builder, id, mark.arrows, scopes, reports) && valid;
         if (reports.stopped()) return false;
         if (!preparation.pending()) {
             preparation.arrows = null;
-            if (body !== null) builder.complete(id, body, !syntax.isTemplate(id.index()));
-            return true;
+            if (initializer !== null) {
+                if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, id, scopes);
+                else values.unavailable(root);
+            } else if (complete) {
+                if (scopes === null) throw new Error("Missing function scope");
+                builder.complete(syntax, id, new CheckedBody(scopes, definition, headers.callableType(id), headers.bodyResult(id)));
+            }
+            return !reports.stopped();
         }
         if (preparation.arrows?.waiting && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
-        const block = bindings.blockNode(bindings.blockScope(id));
-        const end = syntax.subtreeEnd(block);
-        if (!reports.admitWork("bodies", end - block.index(), syntax.span(block))) return false;
-        builder.rewind(mark, block.index(), end);
+        const end = syntax.subtreeEnd(root);
+        if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
+        builder.rewind(mark, root.index(), end);
         headers.rewind(requirements);
         reports.abandonBody(findings);
+        while (values.requests.count() > requests) values.requests.pop();
         if (preparation.pending()) {
             preparation.arrows = null;
             return true;
@@ -318,165 +332,14 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     }
 }
 
-function checkBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    id: DeclarationId, reports: mut<Reports>): CheckedBody | null {
-    const definition = bindings.definition(id);
-    const constructor = syntax.kind(definition) === "Constructor";
-    const scope = bindings.blockScope(id);
-    const block = bindings.blockNode(scope);
-    const ranges = new List<ScopeExits | null>();
-    const locals = new LocalFlow(new Initialization(constructor ? bindings.parent(id) : null, syntax));
-    const start = builder.arrows.count();
-    const valid = checkBlock(syntax, bindings, headers, builder, id, block, locals, ranges, reports);
-    if (!checkArrows(syntax, bindings, headers, builder, id, start, ranges, reports) || !valid) return null;
-    return new CheckedBody(id, definition, scope, headers.callableType(id), headers.resultType(id), ranges);
-}
-
 function checkArrows(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    id: DeclarationId, start: uint32, ranges: mut<List<ScopeExits | null>>, reports: mut<Reports>): boolean {
+    id: DeclarationId, start: uint32, ranges: mut<CheckedScopes> | null, reports: mut<Reports>): boolean {
     let valid = true;
     for (let index = start; index < builder.arrows.count(); index += 1) {
         if (builder.preparation.pending() || reports.stopped()) return false;
         const site = builder.arrows.at(index);
-        const closure = builder.action(site);
-        if (closure?.kind !== "Closure") throw new Error("Missing closure");
-        const result = headers.types().resultType(closure.type);
-        const flow = new LocalFlow(new Initialization(null, syntax), new ArrowBody(site, result));
-        const body = syntax.arrowBody(site);
-        if (syntax.kind(body) === "Block") {
-            if (!checkBlock(syntax, bindings, headers, builder, id, body, flow, ranges, reports)) valid = false;
-        } else if (checkStatement(syntax, bindings, headers, id, builder, body, flow, reports) === null
-            || !checkResult(syntax, builder, headers.types(), syntax.arrowResult(site) ?? site, body, result, reports)) {
-            valid = false;
-        }
+        if (!checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, ranges, null, reports)) valid = false;
     }
     while (builder.arrows.count() > start) builder.arrows.pop();
-    return valid;
-}
-
-function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, id: DeclarationId,
-    block: NodeId, locals: mut<LocalFlow>, ranges: mut<List<ScopeExits | null>>, reports: mut<Reports>): boolean {
-    const scope = bindings.blockScope(id);
-    const writes = locals.writes;
-    const definition = locals.arrow?.site ?? bindings.definition(id);
-    const resultKind = headers.types().kind(locals.arrow?.result ?? headers.resultType(id));
-    const control = new Control(syntax, block);
-    let exits = new List<Completion>();
-    const loops = new List<Repetition>();
-    let retry: Repetition | null = null;
-    const branches = new List<Split>();
-    let valid = true;
-    while (true) {
-        const point = control.point();
-        if (point === "End") break;
-        if (point === "Open") {
-            const loop: Repetition = retry ?? new Repetition(control.statement(), exits);
-            retry = null;
-            if (!loop.start(syntax, bindings, headers, id, control, builder, locals, ranges, reports)) return false;
-            loops.append(loop);
-            exits = loop.exits;
-            continue;
-        }
-        if (point === "Back") {
-            const loop = loops.pop();
-            const outcome = loop.finish(syntax, bindings, headers, id, control, builder, locals, ranges, reports);
-            if (outcome === null) return false;
-            exits = loop.previous;
-            if (outcome === "Repeat") retry = loop;
-            else if (!loop.valid) {
-                if (loops.count() === 0) valid = false;
-                else loops.at(loops.count() - 1).valid = false;
-            }
-            continue;
-        }
-        if (point === "Enter") {
-            control.enter(exits.count());
-            continue;
-        }
-        if (point === "Leave") {
-            const closed = control.leave();
-            if (builder.preparation.trial()) continue;
-            if (control.live() && !writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
-                if (reports.stopped()) return false;
-                if (loops.count() === 0) valid = false;
-                else loops.at(loops.count() - 1).valid = false;
-            }
-            const slot = bindings.scopeOf(closed.node).index() - scope.index();
-            ScopeExits.store(ranges, slot, new ScopeExits(closed.node, closed.first, exits, control.live()));
-            continue;
-        }
-        if (point === "Alternate") {
-            const split = branches.at(branches.count() - 1);
-            if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return false;
-            const action = builder.action(control.selection());
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
-                syntax.span(control.selection()), reports)) return false;
-            control.alternate();
-            continue;
-        }
-        if (point === "Join") {
-            if (!writes.join(branches.pop(), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return false;
-            control.join();
-            continue;
-        }
-        const statement = control.statement();
-        const form = syntax.kind(statement);
-        const current = loops.count() === 0 ? null : loops.at(loops.count() - 1);
-        if (form === "Break" || form === "Continue") {
-            if (current === null) {
-                if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
-                valid = false;
-            } else {
-                builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
-                if (control.live()) {
-                    if (!writes.holes.complete(syntax.loopBody(current.node), syntax.span(statement), reports)) {
-                        if (reports.stopped()) return false;
-                        current.valid = false;
-                    }
-                    const jump = new Completion(form, statement);
-                    exits.append(jump);
-                    if (!current.transfer(syntax, headers, locals, jump, reports)) return false;
-                }
-                control.jump(form);
-            }
-            control.advance(true, null);
-            continue;
-        }
-        writes.enter(control.live());
-        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, reports);
-        if (reports.stopped() || builder.preparation.pending()) return false;
-        let accepted = completion !== null;
-        const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
-        if (control.live() && terminator !== "Normal") {
-            if (terminator === "Return" && ((accepted && !writes.holes.complete(definition, syntax.span(statement), reports))
-                || !writes.complete(syntax, bindings, statement, reports))) accepted = false;
-            if (reports.stopped()) return false;
-            exits.append(new Completion(terminator, statement));
-        }
-        if (!accepted) {
-            if (current === null) valid = false;
-            else current.valid = false;
-        }
-        if (form === "If") {
-            const action = builder.action(statement);
-            const outcome = action?.kind === "Branch" ? action.outcome : "Either";
-            branches.append(writes.split(statement));
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
-                syntax.span(statement), reports)) return false;
-            control.advance(terminator !== "Normal", outcome, locals.pendingTruth());
-        } else control.advance(terminator !== "Normal", null);
-    }
-    if (control.live()) {
-        if (!writes.complete(syntax, bindings, block, reports)) valid = false;
-        if (reports.stopped()) return false;
-    }
-    if (control.provesFallthrough() && resultKind !== "Void") {
-        const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
-            : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(id);
-        const bodySpan = syntax.span(block);
-        const end = bodySpan.end();
-        if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), resultKind))) return false;
-        valid = false;
-    }
     return valid;
 }

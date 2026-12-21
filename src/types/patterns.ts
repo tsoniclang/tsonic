@@ -4,7 +4,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Partition, TypeList, type Types } from "./formation.js";
+import { libraryKind, Partition, TypeList, type Types } from "./formation.js";
 
 function arm(types: Types, root: TypeId, index: uint32): TypeId {
     return types.kind(root) === "Union" ? types.alternative(root, index) : root;
@@ -16,7 +16,7 @@ function width(types: Types, root: TypeId): uint32 {
 
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind === "Nominal" || kind === "FixedArray" || kind === "Fin";
+    return kind === "Nominal" || libraryKind(kind) !== null;
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {

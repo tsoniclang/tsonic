@@ -65,6 +65,7 @@ function priority(form: Pending): uint32 {
         case "Complement":
         case "UnaryPlus":
         case "UnaryMinus":
+        case "Await":
         case "LogicalNot": return 12;
     }
 }
@@ -84,7 +85,9 @@ export class Operator {
     }
 }
 
-function prefix(kind: TokenKind): ExpressionForm | null {
+function prefix(scanner: Scanner): ExpressionForm | null {
+    if (keyword(scanner, "await")) return "Await";
+    const kind = scanner.kind();
     switch (kind) {
         case "LParen": return "GroupedExpression";
         case "Bang": return "LogicalNot";
@@ -101,7 +104,7 @@ function literal(kind: TokenKind): boolean {
 
 export function startsExpression(scanner: Scanner): boolean {
     const kind = scanner.kind();
-    if (prefix(kind) !== null || literal(kind)) return true;
+    if (prefix(scanner) !== null || literal(kind)) return true;
     return word(kind) && (!reserved(scanner) || keyword(scanner, "this") || keyword(scanner, "new") || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
 }
 
@@ -236,7 +239,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 continue;
             }
             const allowsArrow = open === null || priority(open) <= 1;
-            const form = prefix(kind);
+            const form = prefix(scanner);
             if (form !== null) {
                 if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
                 if (kind === "LParen" && allowsArrow && scanner.beginsArrow(underQuestion(pending))) {

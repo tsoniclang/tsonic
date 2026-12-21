@@ -61,14 +61,64 @@ The enclosing declaration and its substitution context still own every
 site. A closure creates no public entry, alternate body table or backend
 specific transport.
 
-## Internal admission boundary and D09 completion
+## Constant initializers
 
-First admit only noncapturing literals with written or already established
-context. Reject a required outer runtime local, input or receiver at the
-actual use (ARROW02). A shadowed name belongs to its own lexical binding.
-A module declaration or static parameter is not a runtime capture. Never
-publish an unchecked body, a dummy target, or a copied value in place of
-a borrowed capture. This boundary is not language completion.
+Check a module initializer with its destination and the same candidate
+trials, lexical input resolution, pending body queue and return checking
+as a named body. Finish the type only after the nested bodies settle.
+On dependency suspension rewind the initializer's admitted action range,
+requests, diagnostics and type work together. The module's dependency scan
+still visits names in nested bodies; defer shift and index obligations
+only for the initializer itself. The ordinary statement owner checks
+those inside a body, with that body's own local inputs.
+
+Eligibility belongs to [required evaluation](../../GENERICS.md), not
+formation. In `const ok: boolean = true || ((): boolean => false)();`
+the right operand must check but must not execute. Replacing the result
+by an incompatible expression fails body checking. A required result
+that retains the callback itself cannot become a constant.
+
+The context for one declaration owns at most one CheckedScopes table.
+Its base is the first real bound block. Store exits by lexical ordinal,
+not completion order; specialize by sharing the same lexical table.
+Named bodies consume ordinal zero and replay their own terminal stream;
+constant initializers have no body or entry and begin at ordinal zero
+only if a nested literal has a block. Verify the lexical sequence and
+every block's own replay, including blocks of inactive expressions.
+An expression-only initializer needs no scope table. A trial never
+publishes ranges, even when selection requests another declaration.
+
+## Capture timing and execution
+
+Movement is the outer call, not a spelling rule. A call resolving to the
+core move operation with one literal arrow operand (ignoring groups)
+propagates the destination to that literal. The call has a MoveClosure
+action and its actual callee a MoveTarget; the Arrow has one Closure
+action bearing its callable type and moving bit. Grouping preserves the
+identity of both endpoints. Do not convert a function variable, conditional
+or unrelated imported function to a moving literal. Check `move(place)`
+at the place owner, never at the capture owner. Never turn a movement
+annotation into an additional call at execution.
+
+Separate *when a body is known* from *when its environment is acquired*.
+At a committed literal with free lexical roots, retain the creator's
+statement cursor, pending operand stack, flow and control point. Check its
+body as a new invocation on an explicit stack. Finish children before
+summarizing their creator. At the original creation point apply the
+completed plan to the original flow and only then advance to a later
+operand. Loop initializers, tests and steps suspend at their actual phases;
+a return from a child never advances a loop or completes the creator.
+No provisional body acquires an environment. A preparation retry discards
+the activation stack and abandoned actions together. A loop feedback
+pass rewinds just that round. No source recursion uses the machine stack.
+
+Read captured names by their original binding, with the declared storage
+and the invocation's own refinements. Definite installation and permission
+on entry belong to the capture owner at creation; do not import unrelated
+outer flow facts into the callable. A shadowed name belongs to its own
+lexical binding. A module declaration or static parameter is not a runtime
+capture. Never publish an unchecked body, a dummy target, or a copied
+value in place of a borrowed capture.
 
 For full D09, analyze free *places*, including transitive nested captures,
 in first lexical occurrence order. Share duplicate places, fold descendants

@@ -41,7 +41,7 @@ export class Conformance {
             if (!reports.admitWork("conformance", count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
-                    || types.transferBound(pair.required, slot) !== null
+                    || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
                     || this.contracts.forType(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.member("IMPL02", site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
@@ -70,6 +70,8 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
         const expected = types.transferBound(required, slot);
         const added = types.transferBound(candidate, slot);
         if (added !== null && !grantsTransfer(expected, added)) return false;
+        if (types.threadBound(candidate, slot, "Sendable") && !types.threadBound(required, slot, "Sendable")) return false;
+        if (types.threadBound(candidate, slot, "Shareable") && !types.threadBound(required, slot, "Shareable")) return false;
         argumentsList.append(types.parameter(candidate, slot));
     }
     const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);

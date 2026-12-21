@@ -1,0 +1,74 @@
+import type { Bindings } from "../binding/scopes.js";
+import type { DeclarationId, NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { BodyBuilder } from "./contexts.js";
+import type { Initialization } from "./initialization.js";
+import { dependencies, Loans } from "./loans.js";
+import type { Place } from "./places.js";
+
+class Held {
+    readonly binding: NodeId;
+    readonly definite: Place | null;
+
+    constructor(binding: NodeId, definite: Place | null) {
+        this.binding = binding;
+        this.definite = definite;
+    }
+}
+
+export class Guards {
+    private active = new List<Held>();
+
+    last(): NodeId | null {
+        const count = this.active.count();
+        return count === 0 ? null : this.active.at(count - 1).binding;
+    }
+
+    acquire(this: mut<Guards>, syntax: Syntax, binding: NodeId, target: Place | null, reports: mut<Reports>): boolean {
+        if (target !== null && target.uncertain === null) {
+            const site = syntax.span(binding);
+            if (!reports.admitWork("access", this.active.count(), site)) return false;
+            for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+                const held = this.active.at(index);
+                if (held.definite === target) {
+                    reports.report(Finding.resource("LOCK02", site, syntax.span(held.binding)));
+                    return false;
+                }
+            }
+        }
+        this.active.append(new Held(binding, target));
+        return true;
+    }
+
+    release(this: mut<Guards>, binding: NodeId): void {
+        if (this.active.pop().binding.index() !== binding.index()) throw new Error("Guard release out of order");
+    }
+}
+
+export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
+    const call = syntax.ungroup(syntax.child(node, 1));
+    const action = builder.action(call);
+    if (action?.kind !== "ResourceCall" || action.target.operation !== "Lock") {
+        if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
+        return false;
+    }
+    if (!writes.live()) return true;
+    const receiver = syntax.ungroup(action.target.base);
+    const base = builder.action(receiver);
+    if (base === null) throw new Error("Missing lock receiver");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, "Read", base.type, reports, "Guard");
+    if (sources === null) return false;
+    const loans = writes.loans ??= new Loans();
+    for (let index: uint32 = 0; index < sources.count(); index += 1) {
+        if (!loans.touch(syntax, writes, sources.at(index), false, syntax.span(receiver), reports)) return false;
+    }
+    const place = writes.locate(syntax, bindings.definition(owner), base);
+    if (!writes.guards().acquire(syntax, node, place, reports)) return false;
+    loans.bind(writes, node, "Read", sources);
+    return true;
+}

@@ -107,6 +107,15 @@ export class PendingOperands {
 
     hasArrows(): boolean { return this.contextual; }
 
+    prefix(): PendingOperands {
+        const copy = new PendingOperands();
+        for (let slot: uint32 = 0; slot < this.values.count(); slot += 1) {
+            const value = this.values.at(slot);
+            if (value !== null) copy.add(slot, value);
+        }
+        return copy;
+    }
+
     at(slot: uint32): PendingLiteral | null {
         const operand = slot >= this.values.count() ? null : this.values.at(slot);
         return operand?.kind === "Literal" ? operand : null;

@@ -4,7 +4,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { ParameterList, TypeList, type Types } from "./formation.js";
+import { libraryKind, ParameterList, TypeList, type Types } from "./formation.js";
 
 type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 
@@ -142,8 +142,7 @@ function children(types: Types, type: TypeId): uint32 {
         case "Callable": return types.parameterCount(type);
         case "Union": return types.alternativeCount(type);
         case "Application":
-        case "FixedArray":
-        case "Fin":
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
         case "Nominal": return types.argumentCount(type);
         default: throw new Error("Expected composite type");
     }
@@ -154,8 +153,7 @@ function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
         case "Callable": return types.parameterType(type, slot);
         case "Union": return types.alternative(type, slot);
         case "Application":
-        case "FixedArray":
-        case "Fin":
+        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
         case "Nominal": return types.argument(type, slot);
         default: throw new Error("Expected composite type");
     }
@@ -171,14 +169,15 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
             const original = types.parameterType(type, slot);
             parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
         }
-        return types.callable(parameters, mapped(cache, scope, types.resultType(type)));
+        return types.callable(parameters, mapped(cache, scope, types.resultType(type)), types.resultBinding(type));
     }
     for (let index: uint32 = 0; index < width; index += 1) {
         const child = childAt(types, type, index);
         items.append(mapped(cache, scope, child));
     }
     const kind = types.kind(type);
-    if (kind === "FixedArray" || kind === "Fin") return types.collection(kind, items);
+    const standard = libraryKind(kind);
+    if (standard !== null) return types.library(standard, items);
     if (kind === "Nominal") return types.nominal(types.nominalOwner(type), items);
     return types.union(items, reports, site);
 }
@@ -345,7 +344,7 @@ export class Substitutions {
                 const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application" || kind === "FixedArray" || kind === "Fin") {
+            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application" || libraryKind(kind) !== null) {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
                 pending.append(new Step(context, type, "Build"));

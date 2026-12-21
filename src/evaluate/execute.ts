@@ -1,4 +1,5 @@
 import type { Instance } from "../check/instances.js";
+import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -7,32 +8,85 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ScalarValue } from "../types/value.js";
+import { aggregate, type Aggregate, type LanguageError, type RuntimeValue } from "../types/value.js";
+import type { Action, Jump } from "../check/operations.js";
 
-type Argument = ScalarValue | Location | null;
+type Stored = RuntimeValue | Location | null;
 
-class Location {
+export class Location {
     readonly kind: "Location" = "Location";
-    readonly owner: Activation;
-    readonly role: "Local" | "Parameter";
-    readonly slot: uint32;
+    private readonly owner: Activation | Aggregate | Captures;
+    private readonly position: uint32;
 
-    constructor(owner: Activation, role: "Local" | "Parameter", slot: uint32) {
+    constructor(owner: Activation | Aggregate | Captures, position: uint32) {
         this.owner = owner;
-        this.role = role;
-        this.slot = slot;
+        this.position = position;
+    }
+
+    read(): RuntimeValue | null { return this.owner.read(this.position); }
+
+    write(this: mut<Location>, value: RuntimeValue | null): void {
+        if (this.owner.kind === "Activation") this.owner.writeSlot(this.position, value);
+        else if (this.owner.kind === "Captures") this.owner.write(this.position, value);
+        else this.owner.write(this.position, value);
     }
 }
 
-function location(argument: Argument): argument is Location {
-    return argument !== null && argument !== true && argument !== false && argument !== "Absence"
-        && argument.kind === "Location";
+function location(slot: Stored): slot is Location {
+    return slot !== null && slot !== true && slot !== false && slot !== "Absence" && slot.kind === "Location";
+}
+
+export class Captures {
+    readonly kind: "Captures" = "Captures";
+    readonly plan: CapturePlan;
+    private readonly slots = new List<Stored>();
+
+    constructor(plan: CapturePlan) { this.plan = plan; }
+
+    acquire(this: mut<Captures>, source: Location): void {
+        const capture = this.plan.at(this.slots.count());
+        if (capture.grant === "Owned") {
+            const value = source.read();
+            if (value === null) throw new Error("Missing moved capture");
+            source.write(null);
+            this.slots.append(value);
+        } else this.slots.append(source);
+    }
+
+    address(slot: uint32): Location {
+        const value = this.slots.at(slot);
+        return location(value) ? value : new Location(this, slot);
+    }
+
+    read(slot: uint32): RuntimeValue | null {
+        const value = this.slots.at(slot);
+        if (location(value)) throw new Error("Indirect capture");
+        return value;
+    }
+
+    write(this: mut<Captures>, slot: uint32, value: RuntimeValue | null): void {
+        this.slots.replace(slot, value);
+    }
+}
+
+type Exit = "Return" | LanguageError | Jump | null;
+
+class Resume {
+    readonly exit: Exit;
+    readonly result: Stored;
+    readonly jump: NodeId | null;
+
+    constructor(exit: Exit, result: Stored, jump: NodeId | null) {
+        this.exit = exit;
+        this.result = result;
+        this.jump = jump;
+    }
 }
 
 class Cursor {
     readonly site: NodeId;
     position: uint32 = 0;
-    phase: "Start" | "Test" | "Body" | "Step" = "Start";
+    phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume = "Start";
 
     constructor(site: NodeId) { this.site = site; }
 }
@@ -40,85 +94,144 @@ class Cursor {
 type Awaiting = "Statement" | "Test" | "Return";
 
 export class Activation {
+    readonly kind: "Activation" = "Activation";
     instance: Instance | null = null;
+    captures: Captures | null = null;
     private readonly control = new List<Cursor>();
-    private readonly argumentsList = new List<Argument>();
-    private slots: PairIndex | null = null;
-    private values: List<ScalarValue | null> | null = null;
+    private readonly slots = new List<Stored>();
+    private firstParameter: uint32 = 0;
+    private locals: PairIndex | null = null;
     private awaiting: Awaiting = "Statement";
     private taken = false;
     private started = false;
-    private returned = false;
-    private result: ScalarValue | null = null;
+    private exit: Exit = null;
+    private jump: NodeId | null = null;
+    private regions: uint32 = 0;
+    private throwing: NodeId | null = null;
+    private result: Stored = null;
+    loan = false;
 
-    argument(this: mut<Activation>, value: ScalarValue): void {
-        this.argumentsList.append(value);
+    installReceiver(this: mut<Activation>, receiver: Aggregate | Location): void {
+        if (this.slots.count() !== 0) throw new Error("Receiver follows arguments");
+        this.slots.append(receiver);
+        this.firstParameter = 1;
     }
 
-    borrow(this: mut<Activation>, caller: Activation, builder: BodyBuilder, node: NodeId): boolean {
-        const original = builder.action(node);
-        if (original?.kind === "ParameterRead") {
-            const input = caller.argumentsList.at(original.parameter);
-            if (input === null) throw new Error("Borrow of empty parameter");
-            this.argumentsList.append(location(input) ? input : new Location(caller, "Parameter", original.parameter));
-        } else if (original?.kind === "LocalRead" && caller.slots !== null && caller.values !== null) {
-            const slot = caller.slots.lookup(original.local.index(), 0);
-            if (slot === null) throw new Error("Missing borrowed storage");
-            this.argumentsList.append(new Location(caller, "Local", slot));
-        } else return false;
+    receiver(): Aggregate {
+        const receiver = this.firstParameter === 0 ? null : this.read(0);
+        if (receiver === null || !aggregate(receiver)) throw new Error("Missing instance receiver");
+        return receiver;
+    }
+
+    argument(this: mut<Activation>, value: RuntimeValue | Location): void {
+        this.slots.append(value);
+    }
+
+    enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: Captures | null,
+        site: ChargeSite, reports: mut<Reports>): boolean {
+        this.captures = captures;
+        const count = syntax.parameterCount(arrow);
+        if (this.slots.count() !== count) throw new Error("Crossed arrow arguments");
+        if (count === 0) return true;
+        this.locals = new PairIndex();
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return false;
+            this.locals.insert(syntax.parameter(arrow, slot).index(), 0, slot);
+        }
         return true;
     }
 
-    parameter(slot: uint32): ScalarValue {
-        const value = this.argumentsList.at(slot);
-        const stored = !location(value) ? value : value.role === "Parameter"
-            ? value.owner.argumentsList.at(value.slot) : value.owner.values?.at(value.slot) ?? null;
-        if (stored === null || location(stored)) throw new Error("Uninitialized argument");
-        return stored;
+    private localSlot(node: NodeId): uint32 {
+        const slot = this.locals?.lookup(node.index(), 0);
+        if (slot === undefined || slot === null) throw new Error("Missing local storage");
+        return slot;
     }
 
-    consume(this: mut<Activation>, slot: uint32): void {
-        const input = this.argumentsList.at(slot);
-        if (input === null || location(input)) throw new Error("Missing owned parameter");
-        this.argumentsList.replace(slot, null);
+    private direct(action: Action): uint32 {
+        if ((action.kind === "Receiver" || action.kind === "ReceiverCopy") && this.firstParameter !== 0) return 0;
+        if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") return this.localSlot(action.local);
+        if (action.kind === "ParameterRead" || action.kind === "ParameterPlace" || action.kind === "ParameterCopy") return this.firstParameter + action.parameter;
+        throw new Error("Expected direct place");
     }
 
-    replace(this: mut<Activation>, slot: uint32, value: ScalarValue): void {
-        const target = this.argumentsList.at(slot);
-        if (!location(target)) this.argumentsList.replace(slot, value);
-        else if (target.role === "Parameter") target.owner.argumentsList.replace(target.slot, value);
-        else {
-            const locals = target.owner.values;
-            if (locals === null) throw new Error("Missing borrowed storage");
-            locals.replace(target.slot, value);
-        }
+    consume(this: mut<Activation>, action: Action): void {
+        const slot = this.direct(action);
+        const input = this.slots.at(slot);
+        if (input === null || location(input)) throw new Error("Missing owner");
+        this.slots.replace(slot, null);
     }
 
-    bind(this: mut<Activation>, node: NodeId, value: ScalarValue | null): void {
-        if (this.slots === null) this.slots = new PairIndex();
-        if (this.values === null) this.values = new List<ScalarValue | null>();
-        const previous = this.slots.insert(node.index(), 0, this.values.count());
-        if (previous === null) this.values.append(value);
-        else this.values.replace(previous, value);
+    address(action: Action): Location {
+        const slot = this.direct(action);
+        const value = this.slots.at(slot);
+        if (value === null) throw new Error("Borrow of uninitialized place");
+        return location(value) ? value : new Location(this, slot);
     }
 
-    local(node: NodeId): ScalarValue {
-        const slot = this.slots?.lookup(node.index(), 0);
-        const value = slot === null || slot === undefined ? null : this.values?.at(slot);
-        if (value === null || value === undefined) throw new Error("Missing checked local");
+    read(slot: uint32): RuntimeValue | null {
+        const value = this.slots.at(slot);
+        return location(value) ? value.read() : value;
+    }
+
+    writeSlot(this: mut<Activation>, slot: uint32, value: RuntimeValue | null): void {
+        const target = this.slots.at(slot);
+        if (location(target)) target.write(value);
+        else this.slots.replace(slot, value);
+    }
+
+    parameter(slot: uint32): RuntimeValue {
+        const value = this.read(this.firstParameter + slot);
+        if (value === null) throw new Error("Uninitialized argument");
+        return value;
+    }
+
+    replace(this: mut<Activation>, slot: uint32, value: RuntimeValue): void {
+        this.writeSlot(this.firstParameter + slot, value);
+    }
+
+    bind(this: mut<Activation>, node: NodeId, value: Stored): void {
+        this.locals ??= new PairIndex();
+        const previous = this.locals.insert(node.index(), 0, this.slots.count());
+        if (previous === null) this.slots.append(value);
+        else this.slots.replace(previous, value);
+    }
+
+    assign(this: mut<Activation>, node: NodeId, value: RuntimeValue): void {
+        this.writeSlot(this.localSlot(node), value);
+    }
+
+    local(node: NodeId): RuntimeValue {
+        const value = this.read(this.localSlot(node));
+        if (value === null) throw new Error("Uninitialized local");
         return value;
     }
 
     depth(): uint32 { return this.control.count(); }
-    output(): ScalarValue | null { return this.result; }
+    output(): RuntimeValue | null { return location(this.result) ? this.result.read() : this.result; }
+    outputLocation(): Location | null { return location(this.result) ? this.result : null; }
+    returning(): boolean { return this.awaiting === "Return"; }
+    throwSite(): NodeId | null { return this.throwing; }
+    protected(): boolean { return this.regions !== 0; }
 
-    receive(this: mut<Activation>, value: ScalarValue | null): void {
+    failure(): LanguageError | null {
+        return this.exit !== "Return" && this.exit?.kind === "Error" ? this.exit : null;
+    }
+
+    raise(this: mut<Activation>, error: LanguageError): void {
+        this.awaiting = "Statement";
+        this.result = null;
+        this.throwing = null;
+        this.exit = error;
+    }
+
+    receive(this: mut<Activation>, value: RuntimeValue | null, source: Location | null): void {
         if (this.awaiting === "Test") {
             if (value !== true && value !== false) throw new Error("Expected checked test");
             this.taken = value;
         } else if (this.awaiting === "Return") {
-            this.returned = true;
-            this.result = value;
+            if (this.loan && source === null) throw new Error("Missing selected return location");
+            this.exit = "Return";
+            this.result = this.loan ? source : value;
         }
         this.awaiting = "Statement";
     }
@@ -132,16 +245,82 @@ export class Activation {
         return true;
     }
 
+    private region(this: mut<Activation>, cursor: mut<Cursor>, syntax: Syntax, origin: ChargeSite,
+        depth: uint32, reports: mut<Reports>): boolean {
+        const site = cursor.site;
+        if (cursor.phase === "Start") {
+            cursor.phase = "Protected";
+            this.regions += 1;
+            return this.enter(syntax, syntax.tryBody(site), origin, depth, reports);
+        }
+        if (cursor.phase === "Protected" || cursor.phase === "Catch") {
+            const error = this.failure();
+            if (cursor.phase === "Protected" && error !== null) {
+                const handler = syntax.catchBody(site);
+                if (handler !== null) {
+                    const parameter = syntax.catchParameter(site);
+                    if (parameter !== null) {
+                        if (!reports.admitEvaluationBytes(origin, 16)) return false;
+                        this.bind(parameter, error);
+                    }
+                    cursor.phase = "Catch";
+                    this.exit = null;
+                    return this.enter(syntax, handler, origin, depth, reports);
+                }
+            }
+            const finalizer = syntax.finallyBody(site);
+            if (finalizer !== null) {
+                if (!reports.admitEvaluationBytes(origin, 24)) return false;
+                cursor.phase = new Resume(this.exit, this.result, this.jump);
+                this.exit = null;
+                this.result = null;
+                this.jump = null;
+                return this.enter(syntax, finalizer, origin, depth, reports);
+            }
+        } else if (typeof cursor.phase !== "string" && this.exit === null) {
+            this.exit = cursor.phase.exit;
+            this.result = cursor.phase.result;
+            this.jump = cursor.phase.jump;
+        }
+        this.regions -= 1;
+        this.control.pop();
+        return true;
+    }
+
     next(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, body: NodeId, origin: ChargeSite, depth: uint32,
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;
+            if (syntax.kind(body) !== "Block") {
+                this.awaiting = "Return";
+                return body;
+            }
             if (!this.enter(syntax, body, origin, depth, reports)) return null;
         }
-        while (!this.returned && this.control.count() !== 0) {
+        while (this.control.count() !== 0) {
             const cursor = this.control.at(this.control.count() - 1);
             const site = cursor.site;
             const kind = syntax.kind(site);
+            if (kind === "Try") {
+                if (!this.region(cursor, syntax, origin, depth, reports)) return null;
+                continue;
+            }
+            if (this.exit !== null) {
+                if (this.exit === "Return" || this.exit.kind === "Error") {
+                    if (!this.protected()) return null;
+                } else {
+                    if (site.index() === this.exit.target.index()) {
+                        if (this.exit.kind === "Break") this.control.pop();
+                        this.exit = null;
+                        this.jump = null;
+                        continue;
+                    }
+                    if (this.jump === null) throw new Error("Missing checked jump");
+                }
+                if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
+                this.control.pop();
+                continue;
+            }
             if (kind === "Block") {
                 if (cursor.position === syntax.childCount(site)) this.control.pop();
                 else {
@@ -192,19 +371,19 @@ export class Activation {
             }
             this.control.pop();
             if (kind === "Return") {
-                if (syntax.childCount(site) === 0) this.returned = true;
+                if (syntax.childCount(site) === 0) this.exit = "Return";
                 else {
                     this.awaiting = "Return";
                     return syntax.child(site, 0);
                 }
+            } else if (kind === "Throw") {
+                this.throwing = site;
+                return syntax.child(site, 0);
             } else if (kind === "Continue" || kind === "Break") {
                 const jump = builder.action(site);
                 if (jump?.kind !== kind) throw new Error("Missing checked loop edge");
-                while (this.control.at(this.control.count() - 1).site.index() !== jump.target.index()) {
-                    if (!reports.admitWork("constant", 1, syntax.span(site))) return null;
-                    this.control.pop();
-                }
-                if (kind === "Break") this.control.pop();
+                this.exit = jump;
+                this.jump = site;
             } else return site;
         }
         return null;

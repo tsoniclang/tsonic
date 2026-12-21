@@ -4,6 +4,14 @@ import { List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BranchOutcome } from "./operations.js";
 
+const nextStatement: uint32 = 1;
+const loopBreak: uint32 = 2;
+const nextOrBreak: uint32 = 4;
+
+function terminalProof(proof: uint32): uint32 {
+    return (proof & loopBreak) === 0 ? 0 : loopBreak | nextOrBreak;
+}
+
 class Block {
     readonly kind: "Block" = "Block";
     readonly node: NodeId;
@@ -17,6 +25,21 @@ class Block {
     }
 }
 
+class Protection {
+    readonly kind: "Protection" = "Protection";
+    readonly node: NodeId;
+    readonly priorProof: uint32;
+    body: NodeId;
+    end: uint32;
+
+    constructor(syntax: Syntax, node: NodeId, proof: uint32) {
+        this.node = node;
+        this.priorProof = proof;
+        this.body = syntax.tryBody(node);
+        this.end = syntax.subtreeEnd(this.body);
+    }
+}
+
 class Fork {
     readonly kind: "Fork" = "Fork";
     readonly node: NodeId;
@@ -24,17 +47,14 @@ class Fork {
     readonly end: uint32;
     readonly entersElse: boolean;
     readonly pending: boolean;
-    readonly enteredPending: boolean;
-    readonly priorBreak: boolean;
-    thenBreak = false;
-    thenPending = false;
+    readonly priorProof: uint32;
+    thenProof: uint32 = 0;
     leavesThen: boolean | null = null;
 
-    constructor(syntax: Syntax, node: NodeId, entersElse: boolean, pending: boolean, enteredPending: boolean, priorBreak: boolean) {
+    constructor(syntax: Syntax, node: NodeId, entersElse: boolean, pending: boolean, priorProof: uint32) {
         this.node = node;
-        this.priorBreak = priorBreak;
+        this.priorProof = priorProof;
         this.pending = pending;
-        this.enteredPending = enteredPending;
         this.end = syntax.subtreeEnd(node);
         this.alternate = syntax.childCount(node) === 3 ? syntax.child(node, 2).index() : this.end;
         this.entersElse = entersElse;
@@ -47,16 +67,14 @@ class Loop {
     readonly end: uint32;
     readonly entered: boolean;
     readonly skips: boolean;
-    readonly enteredPending: boolean;
     readonly pending: boolean;
-    readonly priorBreak: boolean;
+    readonly priorProof: uint32;
     exits = false;
     steps = false;
 
-    constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean, pending: boolean, enteredPending: boolean, priorBreak: boolean) {
-        this.priorBreak = priorBreak;
+    constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean, pending: boolean, priorProof: uint32) {
+        this.priorProof = priorProof;
         this.pending = pending;
-        this.enteredPending = enteredPending;
         this.node = node;
         this.end = syntax.subtreeEnd(node);
         this.entered = entered;
@@ -68,11 +86,10 @@ export class Control {
     private readonly syntax: Syntax;
     private readonly end: uint32;
     private index: uint32;
-    private pending = new List<Block | Fork | Loop>();
+    private pending = new List<Block | Fork | Loop | Protection>();
     private loops = new List<Loop>();
     private reachable = true;
-    private requiresValue = false;
-    private provenBreak = false;
+    private proof: uint32 = nextStatement | nextOrBreak;
 
     constructor(syntax: Syntax, block: NodeId) {
         this.syntax = syntax;
@@ -82,7 +99,7 @@ export class Control {
 
     live(): boolean { return this.reachable; }
 
-    provesFallthrough(): boolean { return this.reachable && !this.requiresValue; }
+    provesFallthrough(): boolean { return (this.proof & nextStatement) !== 0; }
 
     private branch(): Fork {
         const frame = this.pending.at(this.pending.count() - 1);
@@ -90,18 +107,46 @@ export class Control {
         return frame;
     }
 
-    point(): "Enter" | "Leave" | "Open" | "Back" | "Statement" | "Alternate" | "Join" | "End" {
+    point(): "Protect" | "Handler" | "Enter" | "Leave" | "Open" | "Back" | "Statement" | "Alternate" | "Join" | "End" {
         if (this.pending.count() !== 0) {
             const frame = this.pending.at(this.pending.count() - 1);
             const first = frame.kind === "Fork" && frame.leavesThen === null;
             const boundary = first ? frame.alternate : frame.end;
             if (this.index > boundary) throw new Error("Skipped control edge");
+            if (this.index === boundary && frame.kind === "Protection") return "Handler";
             if (this.index === boundary) return frame.kind === "Block" ? "Leave" : frame.kind === "Loop" ? "Back" : first ? "Alternate" : "Join";
         }
         if (this.index === this.end) return "End";
         const kind = this.syntax.kind(this.statement());
+        if (kind === "Try") return "Protect";
         if (kind === "While" || kind === "For") return "Open";
         return kind === "Block" ? "Enter" : "Statement";
+    }
+
+    protect(this: mut<Control>): void {
+        const region = new Protection(this.syntax, this.statement(), this.proof);
+        this.pending.append(region);
+        this.index = region.body.index();
+    }
+
+    handler(this: mut<Control>): mut<Protection> {
+        const frame = this.pending.at(this.pending.count() - 1);
+        if (frame.kind !== "Protection") throw new Error("Missing protected region");
+        return frame;
+    }
+
+    section(this: mut<Control>, body: NodeId | null, live: boolean): void {
+        const region = this.handler();
+        this.reachable = live;
+        this.proof = (live ? region.priorProof : terminalProof(region.priorProof)) | terminalProof(this.proof);
+        if (body === null) {
+            this.pending.pop();
+            this.index = this.syntax.subtreeEnd(region.node);
+        } else {
+            region.body = body;
+            region.end = this.syntax.subtreeEnd(body);
+            this.index = body.index();
+        }
     }
 
     loop(): NodeId | null {
@@ -112,20 +157,24 @@ export class Control {
         const node = this.statement();
         const reached = this.reachable && !initialStop;
         const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"),
-            pending && outcome === "Either", this.requiresValue, this.provenBreak);
-        this.provenBreak = false;
+            pending && outcome === "Either", this.proof);
         this.pending.append(loop);
         this.loops.append(loop);
         this.reachable = reached && (outcome === "Either" || outcome === "Then");
+        this.proof = this.reachable ? nextStatement | nextOrBreak : 0;
         this.index = this.syntax.loopBody(node).index();
     }
 
     jump(this: mut<Control>, kind: "Break" | "Continue"): void {
         if (!this.reachable) return;
+        this.resumeJump(kind);
+    }
+
+    resumeJump(this: mut<Control>, kind: "Break" | "Continue"): void {
         const loop = this.loops.at(this.loops.count() - 1);
         if (kind === "Break") {
             loop.exits = true;
-            if (!this.requiresValue) this.provenBreak = true;
+            if ((this.proof & nextOrBreak) !== 0) this.proof = loopBreak | nextOrBreak;
         } else loop.steps = true;
     }
 
@@ -137,9 +186,8 @@ export class Control {
         const frame = this.pending.pop();
         if (frame.kind !== "Loop" || loop.node.index() !== frame.node.index()) throw new Error("Wrong loop");
         this.reachable = repeat ? loop.entered : loop.skips || loop.exits;
-        this.requiresValue = repeat ? loop.enteredPending
-            : !this.provenBreak && (!loop.skips || loop.pending || loop.enteredPending);
-        this.provenBreak = loop.priorBreak;
+        const exits = (loop.skips && !loop.pending) || (this.proof & loopBreak) !== 0;
+        this.proof = repeat || exits ? loop.priorProof : terminalProof(loop.priorProof);
         this.index = repeat ? loop.node.index() : loop.end;
     }
 
@@ -160,24 +208,26 @@ export class Control {
 
     advance(this: mut<Control>, terminal: boolean, outcome: BranchOutcome | null, pending: boolean = false): void {
         const node = this.statement();
-        if (terminal) this.reachable = false;
+        if (terminal) {
+            this.reachable = false;
+            this.proof = terminalProof(this.proof);
+        }
         if (outcome === null) {
             this.index = this.syntax.subtreeEnd(node);
             return;
         }
         this.pending.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither",
-            pending && outcome === "Either", this.requiresValue, this.provenBreak));
+            pending && outcome === "Either", this.proof));
         this.reachable = this.reachable && outcome !== "Else" && outcome !== "Neither";
+        if (!this.reachable) this.proof = terminalProof(this.proof);
         this.index = this.syntax.child(node, 1).index();
     }
 
     alternate(this: mut<Control>): void {
         const branch = this.branch();
         branch.leavesThen = this.reachable;
-        branch.thenPending = this.requiresValue;
-        branch.thenBreak = this.provenBreak;
-        this.provenBreak = branch.priorBreak;
-        this.requiresValue = branch.enteredPending;
+        branch.thenProof = this.proof;
+        this.proof = branch.entersElse ? branch.priorProof : terminalProof(branch.priorProof);
         this.reachable = branch.entersElse;
     }
 
@@ -189,10 +239,7 @@ export class Control {
 
     join(this: mut<Control>): void {
         const branch = this.branch();
-        const provenThen = this.thenContinues() && !branch.thenPending;
-        const provenElse = this.provesFallthrough();
-        this.requiresValue = branch.pending ? !(provenThen && provenElse) : !(provenThen || provenElse);
-        this.provenBreak = branch.pending ? branch.thenBreak && this.provenBreak : branch.thenBreak || this.provenBreak;
+        this.proof = branch.pending ? branch.thenProof & this.proof : branch.thenProof | this.proof;
         this.reachable = this.thenContinues() || this.reachable;
         this.pending.pop();
     }

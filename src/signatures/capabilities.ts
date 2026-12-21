@@ -36,7 +36,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             const name = syntax.constraintHead(claimSite);
             const role = bindings.typeBinding(name);
             if (role === null || (role.kind === "Source" && syntax.kind(role.site) === "Interface")) continue;
-            if (role.kind !== "Capability") {
+            if (role.kind !== "Capability" || role.name === "Sendable" || role.name === "Shareable") {
                 const origin = role.kind === "Source" ? syntax.span(role.site) : null;
                 if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return null;
                 continue;
@@ -51,7 +51,11 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 continue;
             }
             if (role.name === "Movable") continue;
-            const decorator = syntax.decorator(definition);
+            let decorator = syntax.decorator(definition);
+            for (let member = index + 1; decorator === null && member < bindings.count()
+                && syntax.containingDeclaration(member) === index; member += 1) {
+                decorator = syntax.decorator(syntax.definition(member));
+            }
             if (decorator !== null) {
                 if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return null;
                 continue;

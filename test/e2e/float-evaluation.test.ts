@@ -13,9 +13,9 @@ function floatBits(text: string) {
     const { use, item } = observe(accepted(text));
     return (index: number) => {
         const value = use(item(index));
-        assert.equal(value.constantKind(), "Float32");
-        assert.equal(value.constantHigh(), 0);
-        return value.constantLow();
+        assert.equal(value.constant().kind(), "Float32");
+        assert.equal(value.constant().high(), 0);
+        return value.constant().low();
     };
 }
 
@@ -55,12 +55,12 @@ const same: boolean = equal(divide(float32(0.0), float32(0.0)), divide(float32(0
 const zeroPair: boolean = equal(float32(0.0), negate(float32(0.0)));`;
     const { use, item } = observe(accepted(text));
     const notNumber = use(item(4));
-    assert.equal(notNumber.constantKind(), "Float32");
-    assert.equal(notNumber.constantHigh(), 0);
-    const bits = notNumber.constantLow();
+    assert.equal(notNumber.constant().kind(), "Float32");
+    assert.equal(notNumber.constant().high(), 0);
+    const bits = notNumber.constant().low();
     assert.equal(bits & 0x7f80_0000, 0x7f80_0000);
     assert.notEqual(bits & 0x007f_ffff, 0);
-    assert.equal(use(item(5)).constantBoolean(), false);
-    assert.equal(use(item(6)).constantBoolean(), false);
-    assert.equal(use(item(7)).constantBoolean(), true);
+    assert.equal(use(item(5)).constant().boolean(), false);
+    assert.equal(use(item(6)).constant().boolean(), false);
+    assert.equal(use(item(7)).constant().boolean(), true);
 });

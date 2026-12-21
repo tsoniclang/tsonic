@@ -11,8 +11,8 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "Bang" | "Equal" | "NotEqual" | "Arrow" | "Assign" | "Integer" | "Float" | "String"
     | "End" | "Error" | "Other";
 
-export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression";
-export type Production = "For" | "While" | "Break" | "Continue" | "Bound" | "Constraint" | "Interface" | "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
+export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression" | "CatchOrFinally";
+export type Production = "Try" | "Catch" | "Finally" | "Throw" | "Yield" | "Using" | "For" | "While" | "Break" | "Continue" | "Bound" | "Constraint" | "Interface" | "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
 
 export function assignment(token: TokenKind): token is "Assign" | UpdateToken {
     switch (token) {

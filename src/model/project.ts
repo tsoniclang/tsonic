@@ -1,3 +1,5 @@
+import type { ExternalContract } from "./external.js";
+import type { List } from "../platform/list.js";
 import type { ImplicitlyCopyable, int32, uint32 } from "../platform/core.js";
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
@@ -113,13 +115,16 @@ export class UnitSource {
     private readonly path: string;
     private readonly display: string;
     private readonly content: SourceText;
+    private readonly contracts: List<ExternalContract> | null;
 
-    constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText) {
+    constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText,
+        contracts: List<ExternalContract> | null = null) {
         this.identity = id;
         this.name = key;
         this.path = logicalPath;
         this.display = diagnosticPath;
         this.content = text;
+        this.contracts = contracts;
     }
 
     id(): ModuleId {
@@ -136,6 +141,13 @@ export class UnitSource {
 
     diagnosticPath(): string {
         return this.display;
+    }
+
+    externalCount(): uint32 { return this.contracts?.count() ?? 0; }
+
+    external(slot: uint32): ExternalContract {
+        if (this.contracts === null) throw new RangeError("Missing binding package");
+        return this.contracts.at(slot);
     }
 
     text(): SourceText {

@@ -55,14 +55,30 @@ test("only the real winner checks move, initialization, captured types and permi
         ["move(x);return x+int32(1);", "MOVE01"],
         ["let missing:int32;return x+missing;", "LOCAL01"],
         ["const value=x;value=x;return x+int32(1);", "LOCAL02"],
-        ["const nested:()=>int32=()=>x;return x;", "ARROW02"],
         ["fixed=x;return x;", "LOCAL02"],
-        ["return outer+x;", "ARROW02"],
     ] as const) {
         const result = check("const fixed:int32=2;" + family + "function probe(outer:int32):void{run(x=>{" +
             body + "});}export function main():void{}");
         assert.equal(result.kind(), Rejected, body);
         assert.equal(result.diagnostics().at(0).code(), code, body);
+    }
+    for (const body of ["const nested:()=>int32=()=>x;return x;", "return outer+x;"]) {
+        const result = check("const fixed:int32=2;" + family + "function probe(outer:int32):void{run(x=>{" +
+            body + "});}export function main():void{}");
+        assert.equal(result.kind(), Accepted, body);
+        const program = result.program();
+        const { item, child, use } = observe(program);
+        const block = program.entry(use(item(3)).entry()).value().body();
+        const call = use(child(child(block, 0), 0));
+        assert.equal(call.entry().same(use(item(2)).entry()), true);
+        const outer = call.argumentAt(0);
+        if (body.startsWith("const")) {
+            const nested = child(child(child(outer, 1), 0), 2);
+            assert.equal(use(outer).captureCount(), 0);
+            assert.equal(use(nested).captureRoot(0).same(child(outer, 0)), true);
+        } else {
+            assert.equal(use(outer).captureRoot(0).same(child(item(3), 1)), true);
+        }
     }
 });
 

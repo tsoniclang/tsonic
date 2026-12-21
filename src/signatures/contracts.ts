@@ -1,3 +1,4 @@
+import { supportsThread } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import { NodeId, type TypeId } from "../model/ids.js";
@@ -10,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Environment, Substitutions } from "../types/substitution.js";
-import type { SignatureFormation } from "./annotations.js";
+import type { Annotations, SignatureFormation } from "./annotations.js";
 
 export class Contract {
     readonly site: NodeId;
@@ -140,9 +141,13 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
     return null;
 }
 
-export function permitsTransfer(types: Types, formal: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
+export function permitsTransfer(syntax: Syntax, types: Types, annotations: Annotations, formal: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     const variable = types.variable(formal);
     const transfer = types.transferBound(variable.declaration, variable.position);
+    if (types.threadBound(variable.declaration, variable.position, "Sendable")
+        && !supportsThread(syntax, types, annotations, actual, "Sendable", reports, site)) return false;
+    if (types.threadBound(variable.declaration, variable.position, "Shareable")
+        && !supportsThread(syntax, types, annotations, actual, "Shareable", reports, site)) return false;
     if (transfer === null) return true;
     if (types.kind(actual) === "Void") return false;
     return transfer === "Movable" || supportsCopy(types, actual, transfer, reports, site);
@@ -170,13 +175,13 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const transfer = types.transferBound(owner, slot);
             const required = claims.forType(types.parameter(owner, slot));
-            if (transfer === null && required === null) continue;
+            if (transfer === null && required === null && !types.threadConstrained(owner, slot)) continue;
             const binder = syntax.child(parameters, slot);
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
             if (types.kind(actual) === "Variable") formation.requirements.value(types, actual, "SIG01", reports, site);
-            if (types.kind(actual) === "Void" || !permitsTransfer(types, types.parameter(owner, slot), actual, reports, site)) {
+            if (types.kind(actual) === "Void" || !permitsTransfer(syntax, types, formation.annotations, types.parameter(owner, slot), actual, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
                 continue;
             }

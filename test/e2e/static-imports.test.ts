@@ -83,7 +83,7 @@ test("a foreign instance of the same named static call cannot cross into another
         const { use, child, item } = observe(program);
         const call = use(child(item(1), 1));
         const instance = program.entry(call.entry()).value();
-        assert.equal(use(item(1)).constantLow(), extent);
+        assert.equal(use(item(1)).constant().low(), extent);
         assert.equal(program.type(instance.typeArgument(0)).value().staticLow(), extent);
         return { program, call, instance };
     }

@@ -382,12 +382,32 @@ an artificial executable entry. A class accounts for its root and name.
 Its optional decorator accounts for two separate nodes before the name:
 the annotation including the at sign, and the decoded value use.
 
-Resolve a bare class decorator through module value lookup after linking.
-Only the actual core `reference` role grants identity. BIND05 reports a
+Resolve a bare decorator through module value lookup after linking.
+Only the actual core `reference` role on a class grants identity. Only the
+core `drop` and `finish` value declarations on an instance method select
+the [resource contracts](../../RESOURCES.md). BIND05 reports a
 missing or wrong role on the identifier with the conflicting source site
 when present. Diagnose duplicate annotations and invalid placements.
 A dangling at sign requires a binding name at the next token. Never run a
 decorator or use the prelude to repair a failed or type-only link.
+
+For a method, put the optional Decorator before the optional access
+modifier, then its ordinary name, signature and body. Preserve the
+identifier's exact span separately from the whole annotation. The
+binding of `import { drop as release } from "tsonic/core"` followed by
+`@release private close(this: mut<Lease>): void {}` is DropDecorator,
+even if a formal or a field is also called release. A user function named
+drop, a type-only import, a factory call, a decorated field, constructor,
+static method or requirement, or two annotations is not a hook. Preserve
+ordinary visibility, receiver, generic positions and declaration order.
+Check shape, cleanup and endpoint obligations at the resource owner,
+not by parsing a method name.
+
+One checked declaration reader `decorator()` returns the actual site or
+absence. Both Decorator and DecoratorName uses expose the same bound
+core identity via `core()`. Before publication check the site's exact
+declaration, placement, module value and role again; no class-only
+accessor, synthesized call or decorator execution.
 
 Declare nominal templates before expanding aliases. Key a nominal type by
 declaration and the complete ordered vector of canonical arguments. Its

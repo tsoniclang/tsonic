@@ -1,13 +1,19 @@
+import type { ThreadCapability } from "../model/core.js";
+import type { Span } from "../model/span.js";
+import { supportsThread } from "./threads.js";
+import { checkExternal, ExternalBindings } from "./external.js";
+import { resultBinding } from "./origins.js";
+import type { ResultBinding } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
+import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ArgumentAccess, type ReceiverAccess, Types } from "../types/formation.js";
+import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { HeaderInputs, type HeaderTask } from "./inputs.js";
 import { checkInterfaces, Conformance } from "./interfaces.js";
@@ -33,8 +39,39 @@ export class Headers {
     private readonly annotations: Annotations;
     readonly conformance = new Conformance();
     readonly inputs = new HeaderInputs();
+    readonly external = new ExternalBindings();
     private claims: List<Claim> | null = null;
     private readonly domains: Uint32Vector;
+    private readonly hooks = new PairIndex();
+
+    dropHook(classId: DeclarationId): DeclarationId | null {
+        const hook = this.hooks.lookup(classId.index(), 0);
+        return hook === null ? null : new DeclarationId(hook);
+    }
+
+    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.index(), 1) !== null; }
+
+    private hook(this: mut<Headers>, bindings: Bindings, method: DeclarationId, reports: mut<Reports>): boolean {
+        const role = bindings.decorator(method);
+        if (role === null) return true;
+        const parent = bindings.parent(method);
+        const syntax = this.syntax;
+        const definition = bindings.definition(method);
+        const decorator = syntax.decorator(definition);
+        if (parent === null || decorator === null || role.kind === "ReferenceDecorator") throw new Error("Invalid resource method");
+        const drop = role.kind === "DropDecorator";
+        const index = parent.index();
+        const existing = this.hooks.lookup(index, drop ? 1 : 0);
+        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.index());
+        const conflict = existing ?? (drop ? duplicate : null);
+        if (conflict !== null || bindings.decorator(parent) !== null
+            || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
+            || this.receiverAccess(method) !== (drop ? "Mut" : "Owned") || this.table.kind(this.resultType(method)) !== "Void") {
+            const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
+            return reports.report(Finding.release(drop ? "DROP01" : "FINISH01", syntax.span(decorator), syntax.span(related)));
+        }
+        return true;
+    }
     private pending: SignatureFormation | null;
 
     constructor(types: Types, syntax: Syntax, formation: SignatureFormation) {
@@ -65,7 +102,12 @@ export class Headers {
     form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const kind = this.syntax.kind(bindings.definition(id));
         if (kind !== "Class" && kind !== "Interface") {
-            this.formation().header(this.syntax, bindings, id, this.table, reports);
+            const signature = this.formation().header(this.syntax, bindings, id, this.table, reports);
+            if (signature !== null && kind === "Method" && !this.hook(bindings, id, reports)) return false;
+            if (signature !== null && kind === "ExternalFunction") {
+                const contract = this.external.contract(this.syntax, id);
+                if (contract !== null) return checkExternal(this.syntax, bindings.definition(id), this.table, signature, contract, reports);
+            }
         }
         return !reports.stopped();
     }
@@ -143,7 +185,7 @@ export class Headers {
 
     callableType(id: DeclarationId): TypeId {
         const kind = this.syntax.kind(this.syntax.definition(id.index()));
-        if (kind !== "Requirement" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
+        if (kind !== "Requirement" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "ExternalFunction" && kind !== "Constructor") throw new Error("Not a function");
         return this.declaredType(id);
     }
 
@@ -152,6 +194,19 @@ export class Headers {
     }
 
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
+
+    permitsThread(type: TypeId, requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
+        return supportsThread(this.syntax, this.table, this.annotations, type, requirement, reports, site);
+    }
+
+    bodyResult(id: DeclarationId, signature: TypeId = this.callableType(id)): TypeId {
+        const result = this.table.resultType(signature);
+        switch (this.syntax.functionKind(this.syntax.definition(id.index()))) {
+            case "Async": return this.table.argument(result, 0);
+            case "Generator": return this.table.primitive("Void");
+            case "Ordinary": return result;
+        }
+    }
 
     annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }
 
@@ -162,6 +217,14 @@ export class Headers {
     }
 
     inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
+    arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBinding | null {
+        return resultBinding(this.syntax, bindings, this.table, this.annotations.loans, arrow, null, parameters, this.table.kind(result) === "Callable", reports);
+    }
+
+    loanAccess(bindings: Bindings, annotation: NodeId): "Read" | "Mut" | "Value" {
+        return this.annotations.loans.access(this.syntax, bindings, annotation);
+    }
+
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
 
     parameterAccess(parameter: NodeId): ArgumentAccess { return this.annotations.access(this.syntax, parameter); }
@@ -196,11 +259,13 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
+        if (syntax.kind(definition) === "ExternalFunction" && !headers.external.bind(syntax, id, definition, reports)) return null;
         formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
             formation.declareAggregate(syntax, definition, id, types);
         }
     }
+    if (!headers.external.advance(syntax, syntax.fileCount(), reports)) return null;
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
         if (!inputs.domains(syntax, bindings, id, reports)) return null;
@@ -231,7 +296,7 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
         const operator = kind === "StaticMethod" ? bindings.operatorMethod(id) : null;
-        if (kind !== "Function" && operator === null) continue;
+        if (kind !== "Function" && kind !== "ExternalFunction" && operator === null) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);

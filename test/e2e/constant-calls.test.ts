@@ -33,12 +33,12 @@ test("the actual selected definition supplies the result of a required source ca
     const { child, use, item } = observe(program);
     const request = child(item(0), 2);
     const call = child(request, 1);
-    assert.equal(use(item(0)).constantKind(), "UInt32");
-    assert.equal(use(item(0)).constantLow(), 64);
-    assert.equal(use(request).constantLow(), 64);
+    assert.equal(use(item(0)).constant().kind(), "UInt32");
+    assert.equal(use(item(0)).constant().low(), 64);
+    assert.equal(use(request).constant().low(), 64);
     assert.equal(use(call).kind(), "SourceCall");
     assert.equal(use(call).entry().same(use(item(1)).entry()), true);
-    assert.throws(() => use(call).constantLow());
+    assert.throws(() => use(call).constant().low());
     assert.equal(program.entries().count(), 2);
 
     const imported = 'import {choose as pick} from "./other.js";export const value=pick("42");';
@@ -47,31 +47,31 @@ test("the actual selected definition supplies the result of a required source ca
         [source(imported + good), new SourceInput(new ModuleKey("app", "other"), "other.ts", "src/other.ts", new TextEncoder().encode(other))], [], generous));
     assert.equal(result.kind(), Accepted);
     const client = observe(result.program());
-    assert.equal(client.use(client.item(1)).constantLow(), 42);
+    assert.equal(client.use(client.item(1)).constant().low(), 42);
 });
 
 test("recursive evaluation uses distinct scalar environments and no implementation-language recursion", () => {
     const deep = "const out=deep(5000);function deep(n:int32):int32{return n===0?1:deep(n-1)+1;}";
-    assert.equal(value(deep).constantLow(), 5001);
+    assert.equal(value(deep).constant().low(), 5001);
     const mutual = "const out=f(12);function f(n:int32):int32{if(n===0)return 0;return g(n-1)+1;}" +
         "function g(n:int32):int32{return f(n);}";
-    assert.equal(value(mutual).constantLow(), 12);
+    assert.equal(value(mutual).constant().low(), 12);
     const fact = "const out=fact(6)+fact(4);function fact(n:int32):int32{" +
         "const before=n;if(n===0)return 1;const tail=fact(n-1);return before*tail;}";
-    assert.equal(value(fact).constantLow(), 744);
+    assert.equal(value(fact).constant().low(), 744);
 });
 
 test("for step, while, local updates and exact transfers execute in the checked source order", () => {
     const sum = "const out=tri(10);function tri(n:int32):int32{let sum=0;" +
         "for(let i=1;i<=n;i+=1){if(i===5)continue;let j=0;while(j<i){j+=1;if(j>8)break;sum+=1;}}return sum;}";
-    assert.equal(value(sum).constantLow(), 47);
+    assert.equal(value(sum).constant().low(), 47);
     const fill = "const out=run(2);function run(n:int32):int32{let x:int32;if(n===2){x=2;}else{x=1;}" +
         "{const x=n+100;x;}for(;;){x+=1;if(x===5)break;}return x;}";
-    assert.equal(value(fill).constantLow(), 5);
+    assert.equal(value(fill).constant().low(), 5);
     const repeat = "const out=step(1)+step(2);function step(n:int32):int32{" +
         "let acc=0;for(let i=0;i<n;i+=1){const x=i+1;acc=acc+x;}return acc;}";
-    assert.equal(value(repeat).constantLow(), 4);
-    assert.equal(value("const out=run();function run():int32{main();return 4;}").constantLow(), 4);
+    assert.equal(value(repeat).constant().low(), 4);
+    assert.equal(value("const out=run();function run():int32{main();return 4;}").constant().low(), 4);
 });
 
 test("only required execution may enter functions; immutable local inputs still need constant constituents", () => {
@@ -81,7 +81,7 @@ test("only required execution may enter functions; immutable local inputs still 
     denied(hidden, "CONST03");
     const explicit = "function read():int32{const n=comptime(previous());return comptime(n+1);}" +
         "function previous():int32{return 2;}";
-    assert.equal(value("const result=read();" + explicit).constantLow(), 3);
+    assert.equal(value("const result=read();" + explicit).constant().low(), 3);
     const typed = "function amount():uint32{return 32;}";
     accepted(typed + "function shift(n:int32):int32{return n<<amount();}");
     denied(typed + "function shift(n:int32):int32{return n<<comptime(amount());}", "NUM04");
@@ -92,17 +92,17 @@ test("only required execution may enter functions; immutable local inputs still 
 test("forward source dependencies resume at the held call and do not commit provisional body work", () => {
     const pending = "const out=compute(2);function compute(n:int32):int32{let sum=0;" +
         "while(true){sum+=comptime(add(2));if(sum>n)break;}return sum;}function add(x:int32):int32{return x+1;}";
-    assert.equal(value(pending).constantLow(), 3);
+    assert.equal(value(pending).constant().low(), 3);
     const branch = "const out=compute();function compute():int32{if(flag)return 33;}const flag=ready();" +
         "function ready():boolean{if(inner)return true;return false;}const inner=true;";
-    assert.equal(value(branch).constantLow(), 33);
+    assert.equal(value(branch).constant().low(), 33);
     const stack = "const out=first();function first():int32{return second+third;}const second=next();" +
         "function next():int32{return 19;}const third=late();function late():int32{return 23;}";
-    assert.equal(value(stack).constantLow(), 42);
+    assert.equal(value(stack).constant().low(), 42);
     const waiting = "const a=b;const b=foo(false);function foo(run:boolean):boolean{if(run){if(b)return true;}return false;}";
-    assert.equal(value(waiting).constantBoolean(), false);
+    assert.equal(value(waiting).constant().boolean(), false);
     const cold = "const flag=true||comptime(later());function later():boolean{return false;}";
-    assert.equal(value(cold).constantBoolean(), true);
+    assert.equal(value(cold).constant().boolean(), true);
     denied("const q=f();function f():int32{const x=missing;return comptime(g());}function g():int32{return 1;}", "BIND04");
 });
 
@@ -132,8 +132,8 @@ test("a reached arithmetic failure preserves caller, call chain, exact cause and
     assert.equal(shift.actual(), "ShiftRange");
     const bounded = "const out=f(127);function f(n:int8):int8{return checked(n+1);}";
     assert.equal(denied(bounded, "CONST04").actual(), "Overflow");
-    assert.equal(value("const out=f(127);function f(n:int8):int8{return n+1;}").constantLow(), 128);
-    assert.equal(value("const out=f(0);function f(n:int32):int32{return n===0?5:1/0;}").constantLow(), 5);
+    assert.equal(value("const out=f(127);function f(n:int8):int8{return n+1;}").constant().low(), 128);
+    assert.equal(value("const out=f(0);function f(n:int32):int32{return n===0?5:1/0;}").constant().low(), 5);
 });
 
 function run(text: string, steps: number, frames: number, bytes: number, work = 100000) {
@@ -194,7 +194,7 @@ test("writable arguments borrow only evaluation-owned storage through nested and
     const nested = "const out=test();" + advance + "function forward(n:mut<int32>):int32{return next((n));}" +
         "function test():int32{let n=0;const first=forward(n);const second=forward(n);return first*100+second*10+n;}";
     assert.equal(run(nested, 47, 10, 2928).kind(), Accepted);
-    assert.equal(value(nested).constantLow(), 122);
+    assert.equal(value(nested).constant().low(), 122);
     for (const [steps, depth, bytes, dimension] of [[46, 10, 2928, "evaluationSteps"],
         [47, 9, 2928, "evaluationFrames"], [47, 10, 2927, "evaluationBytes"]] as const) {
         const result = run(nested, steps, depth, bytes);
@@ -203,20 +203,20 @@ test("writable arguments borrow only evaluation-owned storage through nested and
     }
     const recursive = "const out=f();function f():int32{let x=3;loop(x,3000);return x;}" +
         "function loop(n:mut<int32>,limit:int32):void{if(limit>0){n+=1;loop(n,limit-1);}}";
-    assert.equal(value(recursive).constantLow(), 3003);
+    assert.equal(value(recursive).constant().low(), 3003);
     const independent = "const out=f();function f():int32{let x=3;let y=0;sum(x,y);return x*10+y;}" +
         "function sum(a:mut<int32>,b:mut<int32>):void{a+=2;b=a;}";
-    assert.equal(value(independent).constantLow(), 55);
+    assert.equal(value(independent).constant().low(), 55);
     const conflict = independent.replace("sum(x,y)", "sum(x,x)");
     denied(conflict, "ACCESS03");
 });
 
 test("a writable parameter can replace the whole union or change only the proven scalar payload", () => {
     const payload = "const out=f();function f():int32{let x:int32|null=7;if(x!==null){next((x));return x;}return 0;}";
-    assert.equal(value(payload + advance).constantLow(), 8);
+    assert.equal(value(payload + advance).constant().low(), 8);
     const whole = "const out=f();function f():int32{let x:int32|null=7;clear(x);return x??4;}" +
         "function clear(n:mut<int32|null>):void{n=null;}";
-    assert.equal(value(whole).constantLow(), 4);
+    assert.equal(value(whole).constant().low(), 4);
     const narrowed = whole.replace("x:int32|null=7", "x:int32=7");
     denied(narrowed, "ACCESS02");
 });
@@ -238,19 +238,19 @@ test("eligibility does not excuse an illegal grant or import a caller's runtime 
 
 test("required scalar type tests use the selected partition and preserve exact member domains", () => {
     const choose = "function choose(x:int32|string):int32{if(is<int32>(x))return x;return 7;}";
-    assert.equal(value('const out=choose(3)+choose("a");' + choose).constantLow(), 10);
+    assert.equal(value('const out=choose(3)+choose("a");' + choose).constant().low(), 10);
     for (const [argument, matching] of [["int8(5)", true], ["true", true], ["false", true],
         ["uint8(5)", false], ["5", false], ["null", false], ['"5"', false]] as const) {
-        assert.equal(value("const out=comptime(is<int8|boolean>(" + argument + "));").constantBoolean(), matching);
+        assert.equal(value("const out=comptime(is<int8|boolean>(" + argument + "));").constant().boolean(), matching);
     }
-    assert.equal(value("const out=is<null>(null);").constantBoolean(), true);
+    assert.equal(value("const out=is<null>(null);").constant().boolean(), true);
 });
 
 test("a selected static method has no runtime class qualifier to execute", () => {
     const simple = "const out=MathBox.sum(4,6);class MathBox{static sum(a:int32,b:int32):int32{return a+b;}}";
-    assert.equal(value(simple).constantLow(), 10);
+    assert.equal(value(simple).constant().low(), 10);
     const setter = "const out=f();function f():int32{let x:int32=0;return MathBox.inc(x);}" +
         "class MathBox{static inc(n:mut<int32>):int32{n+=2;return n;}}";
-    assert.equal(value(setter).constantLow(), 2);
+    assert.equal(value(setter).constant().low(), 2);
     denied(simple.replace("a+b", "a/0"), "CONST04");
 });

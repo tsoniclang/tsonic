@@ -17,7 +17,7 @@ export function builtin(scanner: Scanner): BuiltinForm | null {
     return null;
 }
 
-type Container = "Top" | "Group" | "Input" | "Output" | "Argument";
+type Container = "Top" | "Group" | "Input" | "Output" | "Argument" | "Field";
 
 class TypeFrame {
     readonly first: uint32;
@@ -56,6 +56,14 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
     if (scanner.kind() !== "Colon") return failure(scanner, reports, "Colon", "Parameters", false);
     if (!scanner.scan(reports)) return false;
     frame.begin("Input", events, scanner);
+    return true;
+}
+
+function field(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    if (!reports.admitNodes("type", 3, scanner.span()) || !binding(scanner, events, reports)) return false;
+    if (scanner.kind() !== "Colon") return failure(scanner, reports, "Colon", "BindingName", false);
+    if (!scanner.scan(reports)) return false;
+    frame.begin("Field", events, scanner);
     return true;
 }
 
@@ -98,6 +106,21 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
     let needAtom = true;
     while (true) {
         if (needAtom) {
+            if (scanner.kind() === "LBrace") {
+                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
+                const map = new TypeFrame("Field", events.count(), scanner.start());
+                if (!scanner.scan(reports)) return false;
+                if (scanner.kind() === "RBrace") {
+                    events.close("OriginMap", scanner.range(map.start, scanner.end()), map.first);
+                    if (!scanner.scan(reports)) return false;
+                    needAtom = false;
+                } else {
+                    parents.append(frame);
+                    frame = map;
+                    if (!field(frame, scanner, events, reports)) return false;
+                }
+                continue;
+            }
             if (scanner.kind() === "LParen") {
                 if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
                 parents.append(frame);
@@ -182,7 +205,22 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             needAtom = true;
             continue;
         }
-        if (frame.container === "Argument") {
+        if (frame.container === "Field") {
+            const first = frame.typeFirst - 1;
+            events.close("OriginField", scanner.range(events.at(first).span.start(), end), first);
+            if (scanner.kind() === "Comma" || scanner.kind() === "Semicolon") {
+                if (!scanner.scan(reports)) return false;
+            } else if (scanner.kind() !== "RBrace" && !scanner.lineBefore()) {
+                return failure(scanner, reports, "RBrace", production, false);
+            }
+            if (scanner.kind() !== "RBrace") {
+                if (!field(frame, scanner, events, reports)) return false;
+                needAtom = true;
+                continue;
+            }
+            events.close("OriginMap", scanner.range(frame.start, scanner.end()), frame.first);
+            if (!scanner.scan(reports)) return false;
+        } else if (frame.container === "Argument") {
             if (scanner.kind() === "Comma") {
                 if (!scanner.scan(reports)) return false;
                 if (scanner.kind() !== "Greater") {

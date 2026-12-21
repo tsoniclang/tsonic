@@ -137,7 +137,7 @@ export class Heads {
             this.values.replace(name.index(), this.sourceValues.count());
         } else {
             const prior = this.sourceValues.at(row - 1);
-            if (head !== "Function" || prior.kind !== "Family") return firstSource(prior);
+            if ((head !== "Function" && head !== "ExternalFunction") || prior.kind !== "Family") return firstSource(prior);
             prior.append(id, this.syntax.definitionCount());
         }
         return null;
@@ -209,7 +209,7 @@ class Edge {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly;
-        this.key = source === null || source === "Core" || source === "Collections" ? null : syntax.file(source).findName(syntax.spelling(this.requested));
+        this.key = source === null || source === "Core" || source === "Collections" || source === "Resources" ? null : syntax.file(source).findName(syntax.spelling(this.requested));
     }
 }
 
@@ -330,7 +330,7 @@ export class Links {
                 group.failed = true;
                 continue;
             }
-            const answer = edge.source === "Core" || edge.source === "Collections"
+            const answer = edge.source === "Core" || edge.source === "Collections" || edge.source === "Resources"
                 ? this.heads.intrinsic(edge.source, syntax.spelling(edge.requested))
                 : target !== null ? target.answer
                 : edge.key === null ? null : this.heads.direct(edge.key, edge.external);
@@ -344,7 +344,7 @@ export class Links {
         const syntax = this.heads.syntax;
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
-            if (source !== "Core" && source !== "Collections" && !syntax.file(source).parsed.complete()) return true;
+            if (source !== "Core" && source !== "Collections" && source !== "Resources" && !syntax.file(source).parsed.complete()) return true;
             const hidden = edge.key === null ? null : this.heads.definition(this.heads.direct(edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
             return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));

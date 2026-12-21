@@ -94,6 +94,20 @@ export class Scanner {
         return this.kind();
     }
 
+    followingWord(this: mut<Scanner>): TokenKind | null {
+        if (this.kind() !== "Word" || this.decoded !== null) throw new Error("Expected plain word");
+        const start = this.tokenStart;
+        const line = this.breakBefore;
+        this.cursor.mark();
+        const following = this.readToken(null) && !this.lineBefore() ? this.kind() : null;
+        this.cursor.settle(false);
+        this.current = "Word";
+        this.decoded = null;
+        this.tokenStart = start;
+        this.breakBefore = line;
+        return following;
+    }
+
     beginsArrow(this: mut<Scanner>, consequent: boolean): boolean {
         if (this.kind() !== "LParen") throw new Error("Expected opening parenthesis");
         const start = this.tokenStart;

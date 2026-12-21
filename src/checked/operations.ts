@@ -1,3 +1,4 @@
+import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
@@ -9,6 +10,54 @@ import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAnnotation } from "./declarations.js";
 import { checkExits } from "./exits.js";
+
+function captures(bodies: Bodies, arrow: NodeId, occurrence: NodeId, root: NodeId): boolean {
+    const closure = bodies.actionAt(arrow);
+    if (closure?.kind !== "Closure" || closure.captures === null) return false;
+    const slot = closure.captures.position(occurrence);
+    return slot !== null && closure.captures.at(slot).root.index() === root.index();
+}
+
+function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, arrow: NodeId): void {
+    const closure = bodies.actionAt(arrow);
+    if (closure?.kind !== "Closure") throw new Error("Missing closure");
+    const uses = bindings.captureCount(arrow);
+    const plan = closure.captures;
+    if (plan === null) {
+        if (uses !== 0) throw new Error("Missing environment");
+        return;
+    }
+    let next: uint32 = 0;
+    let writes = false;
+    for (let index: uint32 = 0; index < uses; index += 1) {
+        const use = bindings.capture(arrow, index);
+        const slot = plan.position(use.occurrence);
+        if (slot === null || slot > next || !captures(bodies, arrow, use.occurrence, use.root)
+            || (use.through !== null && !captures(bodies, use.through, use.occurrence, use.root))) {
+            throw new Error("Crossed closure use");
+        }
+        if (slot !== next) continue;
+        next += 1;
+        const capture = plan.at(slot);
+        if (capture.site.index() <= arrow.index() || capture.site.index() >= syntax.subtreeEnd(arrow)
+            || capture.grant !== (closure.moving ? "Owned" : capture.writes ? "Mut" : "Read")) {
+            throw new Error("Crossed closure grant");
+        }
+        let root = capture.site;
+        for (let depth: uint32 = 0; depth < capture.depth; depth += 1) {
+            const action = bodies.actionAt(root);
+            if (action?.kind !== "FieldRead" && action?.kind !== "FieldCopy" && action?.kind !== "FieldPlace"
+                && action?.kind !== "PayloadRead" && action?.kind !== "PayloadCopy" && action?.kind !== "PayloadPlace"
+                && action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace") {
+                throw new Error("Invalid capture projection");
+            }
+            root = syntax.ungroup(syntax.child(root, 0));
+        }
+        if (plan.position(root) !== slot) throw new Error("Crossed capture root");
+        writes = writes || capture.writes;
+    }
+    if (next !== plan.count() || writes !== plan.writes) throw new Error("Invalid environment");
+}
 
 function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     context: ContextId, site: NodeId, signature: TypeId): void {
@@ -44,16 +93,19 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
     declaration: DeclarationId, context: ContextId, start: uint32, end: uint32): uint32 {
     const parent = bindings.parent(declaration);
     const template = syntax.isTemplate(declaration.index());
-    const body = bodies.context(context).body;
+    const unit = bodies.context(context);
+    const body = unit.body;
+    const scopes = unit.scopes;
     let arrows: List<NodeId> | null = null;
+    let moving: NodeId | null = null;
     let nested: uint32 = 0;
-    let ordinal: uint32 = 1;
+    let ordinal: uint32 = body === null ? 0 : 1;
     for (let index = start; index < end; index += 1) {
         const site = new NodeId(index);
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
         if (syntax.kind(site) === "Block" || syntax.kind(site) === "For") {
-            if (body === null || bindings.scopeOf(site).index() !== body.scope().index() + ordinal) throw new Error("Wrong lexical scope");
+            if (scopes === null || bindings.scopeOf(site).index() !== scopes.first.index() + ordinal) throw new Error("Wrong lexical scope");
             ordinal += 1;
         }
         if (syntax.kind(site) === "Block") {
@@ -96,14 +148,35 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         const operation = bodies.actionAt(site);
         if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
         const form = syntax.kind(site);
+        if (operation.kind === "Acknowledgement") {
+            if (form !== "Arrow" || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
+                || bodies.actionAt(syntax.arrowBody(site))?.type.index() !== operation.type.index()) throw new Error("Invalid acknowledgement");
+            continue;
+        }
+        if (operation.kind === "UnsafeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+            throw new Error("Crossed unsafe target");
+        }
+        if (operation.kind === "Unsafe") {
+            const input = inlineOperand(syntax, site);
+            const target = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+            const selected = input === null ? null : bodies.actionAt(syntax.ungroup(input));
+            if (target?.kind !== "UnsafeTarget" || target.operation !== operation.operation
+                || bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)))?.kind !== "Acknowledgement"
+                || selected?.kind !== "ExternalCall" || selected.type.index() !== operation.type.index()
+                || selected.acknowledgement?.index() !== site.index()) throw new Error("Invalid unsafe operation");
+        }
         if (form === "Arrow" || operation.kind === "Closure") {
-            if (form !== "Arrow" || operation.kind !== "Closure" || body === null) throw new Error("Missing arrow action");
+            if (form !== "Arrow" || operation.kind !== "Closure") throw new Error("Missing arrow action");
+            if (operation.moving !== (moving?.index() === site.index())) throw new Error("Wrong arrow movement");
+            moving = null;
             checkArrow(syntax, bindings, headers, bodies, context, site, operation.type);
+            checkEnvironment(syntax, bindings, bodies, site);
             const root = syntax.arrowBody(site);
             if (syntax.kind(root) === "Block") {
-                const exits = body.exits(bindings.scopeOf(root));
+                if (scopes === null) throw new Error("Missing arrow scope");
+                const exits = scopes.exits(bindings.scopeOf(root));
                 if (exits === null || exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
-                nested += checkExits(syntax, bindings, bodies, body, exits);
+                nested += checkExits(syntax, bindings, bodies, scopes, exits);
             }
             if (arrows === null) arrows = new List<NodeId>();
             arrows.append(site);
@@ -120,13 +193,39 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.kind !== "Branch" || (condition === null ? operation.outcome !== "Then" : type !== "Boolean" && type !== "Never")
                 || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
         }
-        if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+        if (form === "Try" || form === "Catch" || form === "Finally") {
+            if (operation.kind !== form || headers.types().kind(operation.type) !== "Void") throw new Error("Crossed exception region");
+            continue;
+        }
+        if (form === "Throw") {
+            const child = bodies.actionAt(syntax.child(site, 0));
+            const kind = child === null ? null : headers.types().kind(child.type);
+            if (operation.kind !== "Throw" || headers.types().kind(operation.type) !== "Never"
+                || (kind !== "Error" && kind !== "Never")) throw new Error("Invalid throw operand");
+            continue;
+        }
+        if (form === "CatchParameter") {
+            const name = bodies.actionAt(syntax.child(site, 0));
+            if (operation.kind !== "CatchParameter" || name?.kind !== "LocalName" || name.local.index() !== index
+                || name.type.index() !== operation.type.index() || operation.local.index() !== index
+                || operation.access !== "Value" || name.access !== "Value" || headers.types().kind(operation.type) !== "Error") {
+                throw new Error("Crossed caught error");
+            }
+            continue;
+        }
+        if (form === "Let" || form === "Const" || form === "Using" || form === "UninitializedLet") {
             const name = syntax.child(site, 0);
             const binding = bodies.actionAt(name);
             if (operation.kind !== (form === "UninitializedLet" ? "DeclareLocal" : "BindLocal")
                 || operation.local.index() !== index || binding?.kind !== "LocalName" || binding.local.index() !== index
+                || binding.access !== operation.access || (form === "UninitializedLet" && operation.access !== "Value")
                 || binding.type.index() !== operation.type.index() || headers.types().kind(operation.type) === "Void") {
                 throw new Error("Missing local declaration");
+            }
+            if (form === "Using") {
+                const lock = bodies.actionAt(syntax.ungroup(syntax.child(site, 1)));
+                if (lock?.kind !== "ResourceCall" || lock.target.operation !== "Lock"
+                    || headers.types().kind(operation.type) !== "Guard") throw new Error("Invalid guard source");
             }
             const annotation = syntax.localType(site);
             if (annotation !== null) {
@@ -159,7 +258,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (form !== "ValueName" || binding === "Absence" || binding?.kind !== "Local"
                 || binding.declaration.index() !== operation.local.index() || operation.local.index() >= index
                 || local?.type.index() !== operation.storage.index()
-                || (arrow !== null && operation.local.index() < arrow.index())
+                || (arrow !== null && operation.local.index() < arrow.index() && !captures(bodies, arrow, site, operation.local))
+                || (operation.kind === "LocalPlace" && operation.access === "Read")
                 || (operation.kind === "LocalPlace" && local.kind === "ArrowParameter" && local.access === "ReadArgument")
                 || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
                 throw new Error("Crossed local use");
@@ -169,7 +269,19 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const base = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
             const selector = syntax.child(site, 1);
             const member = bodies.actionAt(selector);
-            if (operation.kind === "FinFactory") {
+            if (operation.kind === "ResourceTarget") {
+                if (base === null || operation.base.index() !== syntax.child(site, 0).index()
+                    || member?.kind !== "OperationName" || member.type.index() !== operation.type.index()) throw new Error("Crossed resource operation");
+            } else if (operation.kind === "PayloadRead" || operation.kind === "PayloadCopy" || operation.kind === "PayloadPlace") {
+                const types = headers.types();
+                if (base === null || member?.kind !== "PayloadName" || member.type.index() !== operation.storage.index()
+                    || types.kind(base.type) !== (operation.guard === null ? "Shared" : "Guard")
+                    || types.argument(base.type, 0).index() !== operation.storage.index()
+                    || (operation.guard === null && operation.kind === "PayloadPlace")
+                    || (operation.guard !== null && (base.kind !== "LocalRead" || operation.guard.index() !== base.local.index()))) {
+                    throw new Error("Crossed protected storage");
+                }
+            } else if (operation.kind === "FinFactory") {
                 if (base?.kind !== "FinQualifier" || member?.kind !== "FinFactoryName"
                     || base.collection !== operation.collection || member.collection !== operation.collection
                     || member.type.index() !== operation.type.index()) throw new Error("Crossed Fin factory selection");
@@ -243,7 +355,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind === "Compound" || operation.kind === "OperatorUpdate") {
             const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-            if ((place?.kind !== "IndexPlace" && place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
+            if ((place?.kind !== "PayloadPlace" && place?.kind !== "IndexPlace" && place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
                 || (operation.kind === "Compound" && headers.types().kind(place.type) !== operation.domain)
                 || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
         }
@@ -261,6 +373,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || place.local.index() !== operation.local.index() || headers.types().kind(operation.type) !== "Void") {
                     throw new Error("Invalid local write");
                 }
+            } else if (place?.kind === "PayloadPlace") {
+                if (place.guard === null || operation.kind !== "ReplacePayload" || headers.types().kind(operation.type) !== "Void") {
+                    throw new Error("Invalid protected write");
+                }
             } else if (place?.kind === "IndexPlace") {
                 if (operation.kind !== "ReplaceIndex" || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid element write");
             } else if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ConditionalFieldWrite" && operation.kind !== "ReplaceField")
@@ -276,7 +392,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed class qualifier");
             }
         }
-        if (form === "This" && (arrow !== null || (operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
+        if (form === "This" && ((arrow !== null && !captures(bodies, arrow, site, bindings.definition(declaration)))
+            || (operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
             || (operation.kind === "ReceiverCopy" && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")
             || operation.type.index() !== headers.declaredType(parent).index())) throw new Error("Invalid receiver");
         if (form === "Construct") {
@@ -290,7 +407,13 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || types.argumentCount(operation.type) !== syntax.childCount(target) - 1) {
                 throw new Error("Crossed construction type");
             }
-            if (operation.kind === "FixedArrayZero" || operation.kind === "FixedArrayElements") {
+            if (operation.kind === "ResourceBuild") {
+                if (binding !== operation.resource || selected.kind !== "ResourceConstructor" || identifier.kind !== "ResourceName"
+                    || binding.name !== types.kind(operation.type) || types.resultType(operation.signature).index() !== operation.type.index()
+                    || syntax.argumentCount(site) !== 1 || types.parameterAccess(operation.signature, 0) !== "OwnedArgument") {
+                    throw new Error("Crossed resource constructor");
+                }
+            } else if (operation.kind === "FixedArrayZero" || operation.kind === "FixedArrayElements") {
                 if (binding !== operation.collection || binding.name !== "FixedArray" || types.kind(operation.type) !== "FixedArray"
                     || selected.kind !== "ArrayTarget" || identifier.kind !== "ArrayName"
                     || selected.collection !== binding || identifier.collection !== binding
@@ -332,12 +455,28 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Sign without its selected literal");
             }
         }
+        if (operation.kind === "Await" || operation.kind === "Yield") {
+            const expected = operation.kind === "Await" ? "Async" : "Generator";
+            const operand = bodies.actionAt(syntax.child(site, 0));
+            const types = headers.types();
+            if (form !== operation.kind || arrow !== null || body === null || operand === null
+                || syntax.functionKind(bindings.definition(declaration)) !== expected) throw new Error("Crossed suspension");
+            if (operation.kind === "Await") {
+                const input = types.kind(operand.type);
+                if ((input !== "Task" && input !== "Never")
+                    || (input === "Never" ? operand.type : types.argument(operand.type, 0)).index() !== operation.type.index()) {
+                    throw new Error("Wrong completion payload");
+                }
+            } else if (types.kind(operation.type) !== "Void" || types.kind(headers.resultType(declaration)) !== "Sequence") {
+                throw new Error("Wrong generator result");
+            }
+        }
         if (operation.kind === "Return") {
             const closure = arrow === null ? null : bodies.actionAt(arrow);
             const result = closure === null ? body?.resultType() : headers.types().resultType(closure.type);
             if (operation.type.index() !== result?.index()) throw new Error("Wrong return type");
         }
-        if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall"
+        if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall" || operation.kind === "ResourceCall" || operation.kind === "ValueCall"
             || operation.kind === "TypeTest" || operation.kind === "ExplicitCopy" || operation.kind === "Convert" || operation.kind === "FinFrom") {
             if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
             const callee = syntax.child(site, 0);
@@ -363,7 +502,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (types.kind(types.alternative(operation.type, absent)) !== "Absence" || types.kind(bounded) !== "Fin"
                     || types.argument(bounded, 0).index() !== extent?.index()) throw new Error("Crossed Fin extent");
             }
-            if (operation.kind === "MethodCall" || operation.kind === "SourceCall") {
+            if (operation.kind === "ResourceCall" && bodies.actionAt(syntax.ungroup(callee)) !== operation.target) {
+                throw new Error("Crossed resource call");
+            }
+            if (operation.kind === "ExternalCall") {
+                const target = bodies.actionAt(syntax.ungroup(callee));
+                if (target !== operation.target || target.kind !== "ExternalTarget"
+                    || headers.external.contract(syntax, target.declaration) !== operation.contract
+                    || (operation.acknowledgement !== null) !== operation.contract.unsafe()) throw new Error("Crossed external call");
+            }
+            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall") {
                 const list = syntax.typeArguments(site);
                 if (list !== null) {
                     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
@@ -381,7 +529,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind === "MoveTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
             throw new Error("Crossed move intrinsic");
         }
-        if (operation.kind === "ExplicitMove") {
+        if (operation.kind === "ExplicitMove" || operation.kind === "MoveClosure") {
             if (form !== "Call" || syntax.childCount(site) !== 2
                 || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target) {
                 throw new Error("Wrong move target");
@@ -390,6 +538,13 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             let node = leaf;
             let selection = bodies.actionAt(node);
             if (selection?.type.index() !== operation.type.index()) throw new Error("Wrong move operand");
+            if (operation.kind === "MoveClosure") {
+                if (selection.kind !== "Closure" || !selection.moving || syntax.kind(leaf) !== "Arrow") {
+                    throw new Error("Missing moving literal");
+                }
+                moving = leaf;
+                continue;
+            }
             while (selection?.kind === "FieldRead") {
                 if (selection.place === null || (node.index() !== leaf.index() && selection.type.index() !== selection.storage.index())
                     || syntax.readonlyField(bindings.definition(selection.field))) throw new Error("Invalid field move");
@@ -464,22 +619,28 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed scalar conversion");
             }
         }
-        if (operation.kind === "FunctionValue" || operation.kind === "FunctionTarget") {
+        if (operation.kind === "FunctionValue" || operation.kind === "FunctionTarget"
+            || operation.kind === "ExternalValue" || operation.kind === "ExternalTarget") {
+            const value = operation.kind === "FunctionValue" || operation.kind === "ExternalValue";
+            const external = headers.external.contract(syntax, operation.declaration);
             const target = bindings.expressionValue(syntax, declaration, site);
             if (target === null || target === "Absence" || target.kind !== "Family"
-                || (operation.kind === "FunctionValue" && target.count() !== 1)
+                || (value && (target.count() !== 1 || external?.unsafe()))
+                || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
                 || target.at(operation.slot).index() !== operation.declaration.index()
                 || (operation.actuals?.count() ?? 0) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
-                || (operation.actuals === null && (bodies.entryFor(operation.declaration) === null
+                || (operation.actuals === null && ((external === null && bodies.entryFor(operation.declaration) === null)
                     || operation.type.index() !== headers.callableType(operation.declaration).index()))
-                || (operation.actuals !== null && operation.kind === "FunctionValue")) {
+                || (operation.actuals !== null && value)) {
                 throw new Error("Crossed function value");
             }
         }
         if ((operation.kind === "ReplaceParameter" || operation.kind === "InitializeParameter" || operation.kind === "ConditionalParameterWrite")
             && form !== "Assign") throw new Error("Crossed parameter replacement");
         if (operation.kind === "ParameterRead" || operation.kind === "ParameterCopy" || operation.kind === "ParameterPlace") {
-            if (body === null || arrow !== null) throw new Error("Unexpected declaration parameter");
+            if (body === null || (arrow !== null && !captures(bodies, arrow, site, syntax.parameter(bindings.definition(declaration), operation.parameter)))) {
+                throw new Error("Unexpected declaration parameter");
+            }
             if (operation.kind === "ParameterPlace"
                 && headers.types().parameterAccess(body.callableType(), operation.parameter) === "ReadArgument") {
                 throw new Error("Read parameter used as writable storage");

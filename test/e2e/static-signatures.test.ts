@@ -13,7 +13,7 @@ test("a suspended callable header contextualizes its operand before literal sele
         const result = check(text);
         assert.equal(result.kind(), Accepted);
         const { use, item } = observe(result.program());
-        assert.equal(use(item(1)).constantLow(), 4294967295);
+        assert.equal(use(item(1)).constant().low(), 4294967295);
         const outside = check(text.replace("4294967295", "4294967296"));
         assert.equal(outside.kind(), Rejected);
         assert.equal(outside.diagnostics().at(0).code(), "NUM01");
@@ -118,8 +118,8 @@ test("a header can suspend for a checked call whose body needs another header", 
     const result = check(text + good);
     assert.equal(result.kind(), Accepted);
     const { item, use } = observe(result.program());
-    assert.equal(use(item(1)).constantLow(), 1);
-    assert.equal(use(item(5)).constantLow(), 4);
+    assert.equal(use(item(1)).constant().low(), 1);
+    assert.equal(use(item(5)).constant().low(), 4);
 
     const cyclic = text.replace("return 4;", "return extent;");
     const rejected = check(cyclic + good);
@@ -147,7 +147,7 @@ test("required generic calls bind interface methods even in untaken code before 
         const result = check(declarations + suffix + good);
         assert.equal(result.kind(), Accepted);
         const { item, use } = observe(result.program());
-        assert.equal(use(item(4)).constantLow(), 4);
+        assert.equal(use(item(4)).constant().low(), 4);
     }
     const crossed = check(declarations.replace("size():uint32{", "size():int32{") + dim + "type Board=Dim<count>;" + good);
     assert.equal(crossed.kind(), Rejected);

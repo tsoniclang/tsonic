@@ -14,7 +14,7 @@ export class Instance {
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
     readonly signature: TypeId;
-    readonly result: TypeId;
+    readonly bodyResult: TypeId;
     readonly enclosing: Environment | null;
     readonly environment: Environment;
     readonly site: Span;
@@ -24,13 +24,13 @@ export class Instance {
     private published: EntryId | null = null;
     private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
 
-    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, result: TypeId,
+    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span) {
         this.ordinal = ordinal;
         this.declaration = declaration;
         this.receiver = receiver;
         this.signature = signature;
-        this.result = result;
+        this.bodyResult = bodyResult;
         this.enclosing = enclosing;
         this.environment = environment;
         this.site = site;
@@ -126,11 +126,11 @@ export class Instances {
         return position === null ? null : this.requests.at(position);
     }
 
-    register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, result: TypeId,
+    register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span): Instance {
         const position = this.requests.count();
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const row = new Instance(position + 1, declaration, receiver, signature, result, enclosing, environment, site);
+        const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site);
         this.argumentsCount += row.argumentsList()?.count() ?? 0;
         this.requests.append(row);
         return row;

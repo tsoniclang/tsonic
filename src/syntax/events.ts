@@ -6,11 +6,12 @@ import { List } from "../platform/list.js";
 
 export type BuiltinForm = "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
 export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
-export type ExpressionForm = "Arrow" | "Construct" | "Call" | "Index" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
+export type ExpressionForm = "Await" | "Arrow" | "Construct" | "Call" | "Index" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LeafForm = "IntegerArgument" | "Magnitude" | "TrueArgument" | "FalseArgument" | "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "ArrowParameter" | "NegativeArgument" | "ModuleConstant" | "While" | "For" | "ForUpdate" | "Break" | "Continue" | "OperatorKey" | "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
-    | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
+type EnclosingForm = "Try" | "Catch" | "Finally" | "CatchParameter" | "Using" | "Throw" | "Yield"
+    | "ArrowParameter" | "NegativeArgument" | "ModuleConstant" | "While" | "For" | "ForUpdate" | "Break" | "Continue" | "OperatorKey" | "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "ExternalFunction" | "Parameter" | "GroupedType" | "UnionType"
+    | "OriginMap" | "OriginField" | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
 type NameForm = "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
 
@@ -84,7 +85,8 @@ export class Completions {
 
     close(this: mut<Completions>, form: EnclosingForm, span: Span, first: uint32): void {
         const end = this.count();
-        if (first > end || (first === end && form !== "Return" && form !== "Break" && form !== "Continue" && form !== "Block")) throw new Error("Missing child");
+        if (first > end || (first === end && form !== "Return" && form !== "Break" && form !== "Continue"
+            && form !== "Block" && form !== "OriginMap")) throw new Error("Missing child");
         let literalOnly = numericSyntax(form);
         let cursor = end;
         while (literalOnly && cursor > first) {

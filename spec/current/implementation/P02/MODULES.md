@@ -128,7 +128,7 @@ closed set of declarations, not a public list of assignable roles.
 Source and package data cannot supply, replace or remove a compiler row.
 Reject attempts to remap a reserved standard module at the input boundary
 (IN08). No global checker state. Resolve an explicit import from
-`"tsonic/core"` or `"tsonic/collections"` through that catalog, with the usual occurrence, work and
+`"tsonic/core"`, `"tsonic/collections"` or `"tsonic/resources"` through that catalog, with the usual occurrence, work and
 alias handling but no fabricated source file, dependency component, body
 or startup entry. Unknown members are LINK03. Only an unbound name in an
 enabled namespace can consult the core declarations implicitly. Collections are explicit imports only. A failed
@@ -214,7 +214,7 @@ Do not use resource refusal as an unknown result.
 
 Publish the definition's `ModuleConstant` use and each `ConstantRead`
 with the exact declaration and static type. Keep the selected scalar
-alternative in `constantKind()` even for a wider declared union. Numeric
+alternative in `constant().kind()` even for a wider declared union. Numeric
 payloads are high and low words, not a host float. A constant declaration
 consumes no instance budget. Check its binding, annotations, initializer
 uses and coverage in the same publication pass as callable declarations.

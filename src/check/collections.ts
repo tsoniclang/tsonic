@@ -44,7 +44,7 @@ export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyB
     const inputs = new TypeList();
     inputs.append(element);
     inputs.append(extent);
-    const type = types.collection("FixedArray", inputs);
+    const type = types.library("FixedArray", inputs);
     builder.decide(name, new CollectionHead("ArrayName", type, collection));
     builder.decide(target, new CollectionHead("ArrayTarget", type, collection));
     return new ArrayBuild(type, collection, required);
@@ -100,7 +100,7 @@ export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<Body
     const args = new TypeList();
     args.append(extent);
     const cases = new TypeList();
-    cases.append(types.collection("Fin", args));
+    cases.append(types.library("Fin", args));
     cases.append(types.primitive("Absence"));
     const result = types.union(cases, reports, syntax.span(call));
     if (result === null) return null;

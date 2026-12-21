@@ -36,18 +36,18 @@ const chosen = maybe ?? negative;`);
     const constant = (position: number) => use(item(position));
     const number = (position: number) => {
         const value = constant(position);
-        return [value.constantKind(), value.constantHigh(), value.constantLow()];
+        return [value.constant().kind(), value.constant().high(), value.constant().low()];
     };
     assert.deepEqual(number(0), ["UInt64", 0xffff_ffff, 0xffff_ffff]);
     assert.deepEqual(number(1), ["Int32", 0, 0x8000_0000]);
     assert.deepEqual(number(2), ["Float32", 0, 1]);
     assert.deepEqual(number(3), ["Float64", 0x8000_0000, 0]);
-    assert.equal(constant(4).constantText(), "ab");
-    assert.equal(constant(4).constantKind(), "String");
-    assert.equal(constant(5).constantKind(), "Absence");
+    assert.equal(constant(4).constant().text(), "ab");
+    assert.equal(constant(4).constant().kind(), "String");
+    assert.equal(constant(5).constant().kind(), "Absence");
     assert.deepEqual(number(6), ["UInt64", 0, 0]);
-    assert.equal(constant(7).constantBoolean(), true);
-    assert.equal(constant(7).constantKind(), "Boolean");
+    assert.equal(constant(7).constant().boolean(), true);
+    assert.equal(constant(7).constant().kind(), "Boolean");
     assert.deepEqual(number(8), ["Int8", 0, 1]);
     assert.equal(program.type(constant(8).type()).value().kind(), "Union");
     assert.deepEqual(number(9), ["Int8", 0, 128]);
@@ -62,14 +62,14 @@ const chosen = maybe ?? negative;`);
     assert.equal(constant(0).kind(), "ModuleConstant");
     assert.throws(() => constant(0).entry());
     assert.throws(() => constant(0).literalLow());
-    assert.throws(() => constant(5).constantBoolean());
-    assert.throws(() => constant(0).constantText());
-    assert.throws(() => constant(7).constantLow());
+    assert.throws(() => constant(5).constant().boolean());
+    assert.throws(() => constant(0).constant().text());
+    assert.throws(() => constant(7).constant().low());
     const input = use(child(child(item(6), 1), 0));
     assert.equal(input.kind(), "ConstantRead");
     assert.equal(input.declaration().same(constant(0).declaration()), true);
     assert.equal(input.type().same(constant(0).type()), true);
-    assert.throws(() => input.constantHigh());
+    assert.throws(() => input.constant().high());
 });
 
 test("constant binding is independent of order and shadowed reads keep their source owner", () => {
@@ -89,7 +89,7 @@ function fourth():int32{if(certainty)return answer;}`);
     assert.equal(expression(0, 0).declaration().same(use(item(3)).declaration()), true);
     assert.equal(expression(1, 0).kind(), "ParameterCopy");
     assert.equal(expression(2, 1).kind(), "LocalCopy");
-    assert.equal(use(item(3)).constantLow(), 42);
+    assert.equal(use(item(3)).constant().low(), 42);
     denied("const x=1; function change():void{x=1;}", "LOCAL02");
     denied("const x=1; function change():void{x+=1;}", "LOCAL02");
     denied("const x=1;function edit(v:mut<int32>):void{}function change():void{edit(x);}", "ACCESS01");
@@ -129,7 +129,7 @@ test("re-exporting a constant in a module cycle keeps both immediate source and 
         assert.equal(declaration.name(), "length");
         assert.equal(program.source(declaration.module()).value().key().module(), "sizes");
         assert.equal(use(child(child(item(2), 1), 0)).declaration().same(original), true);
-        assert.equal(use(item(2)).constantLow(), 42);
+        assert.equal(use(item(2)).constant().low(), 42);
     }
 });
 
@@ -176,11 +176,11 @@ const tail:boolean = false && tail;
 const choice:int32 = true ? 5 : choice;
 const safe = false ? 1 / 0 : 42;
 const lazy=true || helper();function helper():boolean{return false;}`));
-    assert.equal(use(item(1)).constantBoolean(), true);
-    assert.equal(use(item(2)).constantBoolean(), false);
-    assert.equal(use(item(3)).constantLow(), 5);
-    assert.equal(use(item(4)).constantLow(), 42);
-    assert.equal(use(item(5)).constantBoolean(), true);
+    assert.equal(use(item(1)).constant().boolean(), true);
+    assert.equal(use(item(2)).constant().boolean(), false);
+    assert.equal(use(item(3)).constant().low(), 5);
+    assert.equal(use(item(4)).constant().low(), 42);
+    assert.equal(use(item(5)).constant().boolean(), true);
     for (const [annotation, code] of [["", "CONST01"], [":boolean", "CONST02"]] as const) {
         const text = "const first" + annotation + "=second;const second" + annotation + "=third;const third" + annotation + "=first;";
         const reports = denied(text, code);
@@ -222,13 +222,18 @@ test("module constants participate in the same static shift rule as immutable lo
         "const count:uint32=32;function demo(n:int32):int32{return n<<count;}",
         "const shifted = 1 << amount;const amount:uint32 = 16+16;",
         "const test = false ? 1 << count : 0;const count:uint32 = 32;",
-        "const test = 1 << (true ? uint32(32):other());function other():uint32{return 0;}",
+        "const test = 1 << (true ? uint32(32):uint32(0));",
     ]) {
         const errors = denied(text, "NUM04");
         assert.equal(errors.count(), 1);
         assert.equal(errors.at(0).actual(), 32);
     }
     accepted("const n:uint32=31; const shifted=1<<n;");
+    for (const count of ["other()", "(true ? uint32(32):other())"]) {
+        const errors = denied("const test = 1 << " + count + ";function other():uint32{return 32;}", "CONST04");
+        assert.equal(errors.count(), 1);
+        assert.equal(errors.at(0).actual(), "ShiftRange");
+    }
 });
 
 test("the declaration context never spends an instance and constant evaluation observes exact work and diagnostic cuts", () => {
@@ -263,5 +268,5 @@ test("the declaration context never spends an instance and constant evaluation o
 test("a deep forward chain shares actual initializer values and uses no native recursion", () => {
     const chain = Array.from({length: 5000}, (_, index) => "const item" + index + "=item" + (index + 1) + "+1;");
     const { item, use } = observe(accepted(chain.join("") + "const item5000=1;"));
-    assert.equal(use(item(0)).constantLow(), 5001);
+    assert.equal(use(item(0)).constant().low(), 5001);
 });

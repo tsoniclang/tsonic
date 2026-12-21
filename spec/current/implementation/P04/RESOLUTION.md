@@ -14,7 +14,12 @@ selection phase.
   An operator visits both outer nominal owners under the canonical slot
   key and takes their union by declaration. Never reverse the operands.
   A compound update must use the already selected result for its one
-  writeback. No selection on result type, initializer expectations,
+  writeback. The call result has the selected signature's result type,
+  not the assignment's void type. Save the left place before evaluating
+  the second operand. A read result requires the same approved implicit
+  copy as any other value destination, before replacing the old left
+  value. An unavailable transfer fails without another candidate.
+  No selection on result type, initializer expectations,
   permissions or the existence of a convenient implementation.
 - A formal slot is an ordinary type, an unrestricted type constructor of
   fixed positive arity, or a particular static domain. A unary constructor

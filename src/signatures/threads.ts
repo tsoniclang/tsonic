@@ -1,0 +1,154 @@
+import type { ThreadCapability } from "../model/core.js";
+import type { DeclarationId, TypeId } from "../model/ids.js";
+import type { Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
+import type { Annotations } from "./annotations.js";
+import { conventionRoot } from "./origins.js";
+
+class Input {
+    readonly position: uint32;
+    readonly capability: ThreadCapability;
+
+    constructor(position: uint32, capability: ThreadCapability) {
+        this.position = position;
+        this.capability = capability;
+    }
+}
+
+class Requirements {
+    readonly declaration: DeclarationId | null;
+    readonly callers = new List<Demand>();
+    readonly inputs = new List<Input>();
+    readonly required = new PairIndex();
+    readonly visited = new PairIndex();
+
+    constructor(declaration: DeclarationId | null) { this.declaration = declaration; }
+}
+
+class Demand {
+    readonly receiver: mut<Requirements>;
+    readonly type: TypeId;
+    readonly capability: ThreadCapability;
+
+    constructor(receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability) {
+        this.receiver = receiver;
+        this.type = type;
+        this.capability = capability;
+    }
+}
+
+function key(capability: ThreadCapability): uint32 {
+    return capability === "Sendable" ? 0 : 1;
+}
+
+class Derivation {
+    private readonly known = new PairIndex();
+    private readonly classes = new List<Requirements>();
+    private readonly pending = new List<Demand>();
+
+    private demand(this: mut<Derivation>, receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability): void {
+        if (receiver.visited.insert(type.index(), key(capability), 0) === null) {
+            this.pending.append(new Demand(receiver, type, capability));
+        }
+    }
+
+    private supply(this: mut<Derivation>, types: Types, caller: Demand, input: Input): void {
+        this.demand(caller.receiver, types.argument(caller.type, input.position), input.capability);
+    }
+
+    private project(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, demand: Demand,
+        reports: mut<Reports>, site: Span): boolean {
+        const target = types.nominalOwner(demand.type);
+        const slot = this.classes.count();
+        const previous = this.known.insert(target.index(), key(demand.capability), slot);
+        if (previous === null) {
+            const next = new Requirements(target);
+            this.classes.append(next);
+            for (let member = target.index() + 1; member < syntax.definitionCount()
+                && syntax.containingDeclaration(member) === target.index(); member += 1) {
+                if (!reports.admitWork("relation", 1, site)) return false;
+                const field = syntax.definition(member);
+                if (syntax.kind(field) !== "Field") continue;
+                const type = annotations.get(field);
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
+                this.demand(next, type, demand.capability);
+            }
+        }
+        const schema = this.classes.at(previous ?? slot);
+        if (!reports.admitWork("relation", schema.inputs.count(), site)) return false;
+        schema.callers.append(demand);
+        for (let index: uint32 = 0; index < schema.inputs.count(); index += 1) {
+            this.supply(types, demand, schema.inputs.at(index));
+        }
+        return true;
+    }
+
+    private need(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
+        const owner = demand.receiver;
+        const variable = types.variable(demand.type);
+        if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
+            return types.threadBound(variable.declaration, variable.position, demand.capability);
+        }
+        if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
+        if (!reports.admitWork("relation", owner.callers.count(), site)) return false;
+        const input = new Input(variable.position, demand.capability);
+        owner.inputs.append(input);
+        for (let index: uint32 = 0; index < owner.callers.count(); index += 1) {
+            this.supply(types, owner.callers.at(index), input);
+        }
+        return true;
+    }
+
+    derive(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, root: TypeId,
+        requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
+        this.demand(new Requirements(null), root, requirement);
+        while (this.pending.count() !== 0) {
+            if (!reports.admitWork("relation", 1, site)) return false;
+            const demand = this.pending.pop();
+            const type = demand.type;
+            const receiver = demand.receiver;
+            const capability = demand.capability;
+            switch (types.kind(type)) {
+                case "Nominal":
+                    if (!this.project(syntax, types, annotations, demand, reports, site)) return false;
+                    break;
+                case "Variable":
+                    if (!this.need(types, demand, reports, site)) return false;
+                    break;
+                case "Union": {
+                    const count = types.alternativeCount(type);
+                    if (!reports.admitWork("relation", count, site)) return false;
+                    for (let index: uint32 = 0; index < count; index += 1) {
+                        this.demand(receiver, types.alternative(type, index), capability);
+                    }
+                    break;
+                }
+                case "FixedArray":
+                    if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
+                    break;
+                case "Shared": case "Weak":
+                    this.demand(receiver, types.argument(type, 0), "Sendable");
+                    this.demand(receiver, types.argument(type, 0), "Shareable");
+                    break;
+                case "Mutex": this.demand(receiver, types.argument(type, 0), "Sendable"); break;
+                case "Sequence": case "Task":
+                    if (capability === "Shareable") return false;
+                    if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
+                    break;
+                case "Guard": case "Callable": case "Self": case "Wildcard": case "StaticValue":
+                case "TypeConstructor": case "Application": case "Void": return false;
+            }
+        }
+        return true;
+    }
+}
+
+export function supportsThread(syntax: Syntax, types: Types, annotations: Annotations, type: TypeId,
+    requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
+    return new Derivation().derive(syntax, types, annotations, type, requirement, reports, site);
+}

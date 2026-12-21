@@ -13,10 +13,10 @@ test("transparent union aliases select a unique fitting or default arm independe
     for (const pair of ["int8 | uint8", "uint8 | int8"]) {
         const prefix = "type Choice=" + pair + ";type Value=Choice;";
         const { use, item } = accepted(prefix + "const positive:Value=200;const negative:Value=-1;");
-        assert.equal(use(item(2)).constantKind(), "UInt8");
-        assert.equal(use(item(2)).constantLow(), 200);
-        assert.equal(use(item(3)).constantKind(), "Int8");
-        assert.equal(use(item(3)).constantLow(), 255);
+        assert.equal(use(item(2)).constant().kind(), "UInt8");
+        assert.equal(use(item(2)).constant().low(), 200);
+        assert.equal(use(item(3)).constant().kind(), "Int8");
+        assert.equal(use(item(3)).constant().low(), 255);
         const ambiguous = check(prefix + "const value:Value=3;" + good);
         assert.equal(ambiguous.kind(), Rejected);
         assert.equal(ambiguous.diagnostics().count(), 1);
@@ -30,9 +30,9 @@ function real(value:Choice):boolean {return is<float64>(value);}
 const whole=real(identity<Choice>(3));
 const fractional=real(identity<Choice>(3.0));
 const selected=real(identity<Choice>(float64(3)));`);
-        assert.equal(use(item(3)).constantBoolean(), false);
-        assert.equal(use(item(4)).constantBoolean(), true);
-        assert.equal(use(item(5)).constantBoolean(), true);
+        assert.equal(use(item(3)).constant().boolean(), false);
+        assert.equal(use(item(4)).constant().boolean(), true);
+        assert.equal(use(item(5)).constant().boolean(), true);
     }
 });
 
@@ -49,7 +49,7 @@ function run():int32 {
 }
 const observed = run();`);
         const result = use(item(2));
-        assert.equal(result.constantKind(), "Int32");
-        assert.equal(result.constantLow(), target === "int32" ? 1 : 0xffff_ffff);
+        assert.equal(result.constant().kind(), "Int32");
+        assert.equal(result.constant().low(), target === "int32" ? 1 : 0xffff_ffff);
     }
 });

@@ -32,8 +32,8 @@ test("static selection chooses the correct namespace even with a same-named type
     assert.equal(named.kind(), "StaticArgument");
     assert.equal(named.declaration().same(use(item(1)).declaration()), true);
     assert.throws(() => named.local());
-    assert.equal(use(item(2)).constantBoolean(), true);
-    assert.equal(use(item(3)).constantLow(), 3);
+    assert.equal(use(item(2)).constant().boolean(), true);
+    assert.equal(use(item(3)).constant().low(), 3);
     accept("interface size{}const size:uint32=4;const out=width<size>();");
     accept("type size<T extends Copyable>=T;const size:uint32=4;const out=width<size>();");
     const overload = "function width<T>():uint32{return uint32(1);}";
@@ -48,7 +48,7 @@ test("immutable local inputs retain lexical identity and require constant consti
         "function read():uint32{const extent=uint32(1);const total=extent+2;return width<total>();}";
     const program = accept(text);
     const { use, item, child } = observe(program);
-    assert.equal(use(item(1)).constantLow(), 3);
+    assert.equal(use(item(1)).constant().low(), 3);
     const body = program.entry(use(item(2)).entry()).value().body();
     const call = child(child(body, 2), 0);
     const argument = use(child(child(call, 1), 0));
@@ -59,15 +59,15 @@ test("immutable local inputs retain lexical identity and require constant consti
     assert.equal(program.type(argument.type()).value().staticLow(), 3);
     const request = "const value=read();function read():uint32{const extent=comptime(width<8>());return width<extent>();}";
     const checked = observe(accept(request));
-    assert.equal(checked.use(checked.item(0)).constantLow(), 8);
+    assert.equal(checked.use(checked.item(0)).constant().low(), 8);
     refuse(request.replace("comptime(width<8>())", "width<8>()"), "KIND03");
     refuse(text.replace("const extent=uint32(1)", "let extent=uint32(1)"), "KIND03");
     refuse("const extent:uint32=9;function f(extent:uint32):uint32{return width<extent>();}", "KIND03");
     refuse("function f(arg:uint32):uint32{const size=true?uint32(4):arg;return width<size>();}", "KIND03");
     const template = "function read<N extends comptime<uint32>>():uint32{const alias=N;return width<alias>();}";
     const forward = observe(accept("const left=read<3>();const right=read<8>();" + template));
-    assert.equal(forward.use(forward.item(0)).constantLow(), 3);
-    assert.equal(forward.use(forward.item(1)).constantLow(), 8);
+    assert.equal(forward.use(forward.item(0)).constant().low(), 3);
+    assert.equal(forward.use(forward.item(1)).constant().low(), 8);
 });
 
 test("type and value dependencies report only genuine request sites and preserve unrelated producer errors", () => {
@@ -85,10 +85,10 @@ test("type and value dependencies report only genuine request sites and preserve
     assert.equal(trace.at(2).span().start(), nested.lastIndexOf("out"));
     const supplied = "const out:uint32=width<x>();const x:uint32=true?3:out;";
     const lazy = observe(accept(supplied));
-    assert.equal(lazy.use(lazy.item(0)).constantLow(), 3);
+    assert.equal(lazy.use(lazy.item(0)).constant().low(), 3);
     const delayed = "const out:uint32=helper();function helper():uint32{const slot:uint32=true?uint32(3):out;return width<slot>();}";
     const selected = observe(accept(delayed));
-    assert.equal(selected.use(selected.item(0)).constantLow(), 3);
+    assert.equal(selected.use(selected.item(0)).constant().low(), 3);
     refuse(delayed.replace("true?", "false?"), "CONST02");
     refuse("const out=width<slot>();const slot=side();function side():uint32{const result=width<out>();return uint32(3);}", "CONST02");
     refuse("const out:uint32=helper(false);function helper(flag:boolean):uint32{if(flag)return width<out>();return uint32(1);}", "CONST02");
@@ -104,7 +104,7 @@ test("an initializer can wait for a value which needs a body which needs another
     const result = run(282, 17, 7, 960);
     assert.equal(result.kind(), Accepted);
     const view = observe(result.program());
-    assert.equal(view.use(view.item(0)).constantLow(), 5);
+    assert.equal(view.use(view.item(0)).constant().low(), 5);
     assert.equal(result.program().entries().count(), 3);
     for (const [name, limit] of [["work", 282], ["evaluationSteps", 17], ["evaluationFrames", 7], ["evaluationBytes", 960]] as const) {
         for (let cut = 0; cut < limit; cut += 1) {
@@ -123,6 +123,6 @@ test("deep forward named input chains do not grow the host call stack", () => {
     const links = Array.from({ length: count }, (_, index) => `const n${index}=width<n${index + 1}>();`);
     const program = accept(links.join("") + `const n${count}=uint32(3);`);
     const { use, item } = observe(program);
-    assert.equal(use(item(0)).constantLow(), 3);
+    assert.equal(use(item(0)).constant().low(), 3);
     assert.equal(program.entries().count(), 2);
 });

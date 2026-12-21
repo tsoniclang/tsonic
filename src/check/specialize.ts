@@ -31,7 +31,7 @@ function request(headers: Headers, builder: mut<BodyBuilder>, declaration: Decla
     if (receiver !== null && owner === null) return null;
     const environment = actuals === null ? owner : builder.substitutions.bind(types, declaration, actuals, reports, site);
     if (environment === null) return null;
-    const instance = instances.register(declaration, key, receiver, signature, types.resultType(signature),
+    const instance = instances.register(declaration, key, receiver, signature, headers.bodyResult(declaration, signature),
         actuals === null ? null : owner, environment, site);
     return new Destination(declaration, instance);
 }
@@ -111,9 +111,7 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
 export function applicationInstance(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
     application: Application, reports: mut<Reports>): Instance | null {
     if (application.instance !== null) return application.instance;
-    const target = application.action.target;
-    if (target.actuals === null) throw new Error("Missing callable arguments");
-    return request(headers, builder, target.declaration, null, target.actuals, target.type,
+    return request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
         reports, syntax.span(application.site))?.instance ?? null;
 }
 
@@ -140,6 +138,9 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         const signature = selectedSignature(action);
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         switch (action.kind) {
+            case "ExternalCall":
+                if (action.contract.unsafe()) expansion.counts.append(node);
+                break;
             case "FixedArrayZero": case "FixedArrayElements":
                 if (types.open(types.extent(action.type)) && !checkArrayShape(types, types.extent(instance.type(types, action.type)),
                     action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
@@ -158,6 +159,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
                 break;
             case "LocalRead": case "LocalCopy": case "LocalPlace":
+            case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace":
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
                 if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;

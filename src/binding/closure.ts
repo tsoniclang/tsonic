@@ -69,7 +69,7 @@ class Discovery {
                     edges.append(null);
                     continue;
                 }
-                if (destination === "Core" || destination === "Collections") {
+                if (destination === "Core" || destination === "Collections" || destination === "Resources") {
                     edges.append(destination);
                     continue;
                 }
@@ -101,7 +101,7 @@ class Discovery {
             const row = edges.at(position);
             for (let slot: uint32 = 0; slot < row.count(); slot += 1) {
                 const target = row.at(slot);
-                if (target !== null && target !== "Core" && target !== "Collections") row.replace(slot, this.order.at(target) - 1);
+                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") row.replace(slot, this.order.at(target) - 1);
             }
         }
         return new Closure(new Syntax(files), positions, edges, this.input.core);

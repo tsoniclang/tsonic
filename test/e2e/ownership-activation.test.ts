@@ -11,7 +11,7 @@ function accepted(text: string) {
 
 function constant(text: string) {
     const { use, item } = observe(accepted(text));
-    return use(item(0)).constantLow();
+    return use(item(0)).constant().low();
 }
 
 test("comptime moves a scalar local across loop rounds and returns it", () => {
@@ -36,7 +36,7 @@ test("scalar moves and reinstalls honor exact evaluation and access work", () =>
         check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, new EvaluationLimits(steps, frames, bytes)));
     const program = run(161, 15, 7, 928).program();
     const reader = observe(program);
-    assert.equal(reader.use(reader.item(0)).constantLow(), 2);
+    assert.equal(reader.use(reader.item(0)).constant().low(), 2);
     const limits = [["work", 161], ["evaluationSteps", 15], ["evaluationFrames", 7], ["evaluationBytes", 928]] as const;
     for (const [name, limit] of limits) {
         for (let cut = 0; cut < limit; cut += 1) {

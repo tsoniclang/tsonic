@@ -167,6 +167,39 @@ comparing printed text.
 
 ### Decisions shared by subsystems
 
+- The source of a decision is unique. Binding records the free lexical
+  occurrence, its declaration and any nested creation through which it
+  passes. Only the selected body fixes the projection. Capture formation
+  applies the plan in the creator before its next operand. No move in a
+  private trial, no deferred creation after a later argument. A constant
+  initializer may contain a block-bodied arrow; use those real scope
+  ranges without manufacturing an entry for the constant.
+- Borrowing a call result and consuming an independent copy are distinct.
+  Record the latter once on the selected call. The evaluator follows
+  the actual caller location for a loan and detaches only a selected
+  copy, never because the host representation happens to alias. The same
+  rule holds when a destination is selected after checking the operand.
+- A contract-only declaration is not an executable entry. The literal
+  arrow in the resolved unsafe operation is an inline acknowledgement,
+  not a closure or control-flow boundary. Use the ordinary selected call
+  and its grants; bind the permission only to that occurrence. See
+  [external calls](implementation/P08/EXTERNAL.md).
+- An intrinsic payload has no fabricated source field. Its projection
+  is a child of the actual owner's place. A protected payload additionally
+  depends on its exact using binding through every derived loan. See
+  [standard resources](implementation/P08/LIBRARY.md).
+- A function's declared result and its body's return destination are
+  different for suspension. Retain both at their owners, not as an
+  erased task or an invented generator invocation. The source modifier,
+  not the return type alone, governs the body and failure timing.
+  [Suspension](implementation/P08/SUSPENSION.md) shares the ordinary
+  initialization joins, call grants, storage and exit machinery. The
+  provider owns the machine, scheduling and close synchronization.
+- Thread transfer and concurrent access are independent structural
+  requirements. Neither is a level in the copyability hierarchy.
+  A read-result operator used for compound assignment must deliver an
+  independent value to the saved place. Use the selected signature's
+  result, not the statement's void type, for that decision.
 - Syntax retains the written head and argument positions. Only binding of
   the head selects a core convention. The same rule applies to renamed
   collections, access modes and origin annotations. In an origin position
@@ -199,6 +232,17 @@ comparing printed text.
   is distinct from the declared result union. Read numeric words as such,
   a bounded index with its extent, and aggregate children in source order
   without projecting a runtime storage representation.
+- Evaluating an eligible body obeys the same protected control and
+  finally continuations as its ordinary execution. A language fault
+  escaping the required request is a request failure. A handler cannot
+  intercept a type error, invalid static count, refused budget, missing
+  authority or forbidden execution. In particular, a nonconstant shift
+  operand reached during evaluation does not turn into a static count.
+- The source modifier on a named function, not a result called Task,
+  determines when its body can run. Preserve the distinction at direct
+  calls and on actual callable values. A nested ordinary arrow never
+  inherits suspension authority. An ownership handoff before a delayed
+  body starts already entails a close obligation.
 
 ## 5. Read surface
 

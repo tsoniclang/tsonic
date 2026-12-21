@@ -80,6 +80,11 @@ export class Kinds {
                     }
                     const previous = this.first.insert(binder.index(), role.position, head.index());
                     if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new NodeId(previous))))) return false;
+                    if (role.name === "Sendable" || role.name === "Shareable") {
+                        this.constrained.insert(owner.index(), 0, 0);
+                        types.declareThread(owner, position, role.name);
+                        continue;
+                    }
                     if (!grantsTransfer(transfer, role.name)) transfer = role.name;
                 }
                 if (transfer !== null) {

@@ -27,7 +27,7 @@ test("classes are nominal declarations; normalized arguments retain their order 
     const declaration = program.declaration(pair.declaration()).value();
     assert.equal(declaration.name(), "Pair");
     assert.equal(declaration.exported(), false);
-    assert.equal(declaration.referenceDecorator(), null);
+    assert.equal(declaration.decorator(), null);
     assert.equal(declaration.typeParameterCount(), 2);
     const template = program.type(pair.type()).value();
     assert.equal(template.kind(), "Nominal");
@@ -78,7 +78,7 @@ test("a renamed core decorator and a class both survive remote links, including 
     assert.throws(() => mixed.valueAt(1), RangeError);
     for (const index of [2, 3]) {
         const declaration = program.declaration(use(item(index)).declaration()).value();
-        const decorator = declaration.referenceDecorator();
+        const decorator = declaration.decorator();
         assert.ok(decorator);
         assert.equal(declaration.exported(), true);
         assert.equal(unit.node(declaration.nameNode()).value().name(), index === 2 ? "Box" : "Other");

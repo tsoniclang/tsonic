@@ -46,13 +46,13 @@ test("the bound names a compiler declaration; an open read has a domain and a bi
     assert.equal(read.kind(), "StaticRead");
     assert.equal(read.type().same(domain), true);
     assert.equal(read.staticParameter().same(use(parameter).type()), true);
-    assert.throws(() => read.constantLow());
+    assert.throws(() => read.constant().low());
     assert.throws(() => variable.staticLow());
     assert.equal(program.entries().count(), 1);
     refuse("type comptime<T>=T;" + width, "KIND01");
     const alias = "type uint32=boolean;" + width;
     const alternate = observe(accept(alias + "const flag=width<true>();"));
-    assert.equal(alternate.use(alternate.item(2)).constantBoolean(), true);
+    assert.equal(alternate.use(alternate.item(2)).constant().boolean(), true);
     refuse(alias + "const number=width<1>();", "KIND03");
     refuse("type uint32=string;" + width, "KIND01");
 });
@@ -69,7 +69,7 @@ test("equal normalized statics share an entry, while different values retain dif
         const entry = program.entry(selected.entry()).value();
         const term = selected.typeArgument(0);
         const value = program.type(term).value();
-        assert.equal(use(item(index)).constantLow(), expected);
+        assert.equal(use(item(index)).constant().low(), expected);
         assert.equal(selected.argumentCount(), 0);
         assert.equal(selected.typeArgumentCount(), 1);
         assert.equal(selected.entry().same(first.entry()), expected === 4);
@@ -84,8 +84,8 @@ test("equal normalized statics share an entry, while different values retain dif
         assert.throws(() => value.staticBoolean());
         const site = child(child(entry.body(), 0), 0);
         const read = program.use(site, entry.context()).value();
-        assert.equal(read.constantKind(), "UInt32");
-        assert.equal(read.constantLow(), expected);
+        assert.equal(read.constant().kind(), "UInt32");
+        assert.equal(read.constant().low(), expected);
         assert.equal(program.type(read.staticParameter()).value().variableOwner().same(entry.declaration()), true);
     }
 });
@@ -104,8 +104,8 @@ test("literal fitting is exact for signed and unsigned integer domains, includin
                 const bits = BigInt.asUintN(size, sample);
                 assert.equal(concrete.staticHigh(), Number(bits >> 32n));
                 assert.equal(concrete.staticLow(), Number(bits & 0xffffffffn));
-                assert.equal(use(item(0)).constantLow(), concrete.staticLow());
-                assert.equal(use(item(0)).constantHigh(), concrete.staticHigh());
+                assert.equal(use(item(0)).constant().low(), concrete.staticLow());
+                assert.equal(use(item(0)).constant().high(), concrete.staticHigh());
                 assert.equal(concrete.staticDomain()?.same(use(item(0)).type()), true);
             }
             for (const sample of [lower - 1n, stop]) {
@@ -118,7 +118,7 @@ test("literal fitting is exact for signed and unsigned integer domains, includin
     }
     const signed = "function pick<N extends comptime<int32>>():int32{return N;}";
     const normalized = observe(accept("const value=pick<- /* comment */ 0x10>();" + signed));
-    assert.equal(normalized.use(normalized.item(0)).constantLow(), 0xffff_fff0);
+    assert.equal(normalized.use(normalized.item(0)).constant().low(), 0xffff_fff0);
 });
 
 test("static kind participates in selection; a boolean never denotes an integer or an ordinary type", () => {
@@ -128,9 +128,9 @@ test("static kind participates in selection; a boolean never denotes an integer 
         const program = accept("const a=pick<false>();const b=pick<0>();const c=pick<true>();" + order);
         const { child, use, item } = observe(program);
         const term = (index: number) => use(child(item(index), 1)).typeArgument(0);
-        assert.equal(use(item(0)).constantBoolean(), true);
-        assert.equal(use(item(1)).constantLow(), 0);
-        assert.equal(use(item(2)).constantBoolean(), false);
+        assert.equal(use(item(0)).constant().boolean(), true);
+        assert.equal(use(item(1)).constant().low(), 0);
+        assert.equal(use(item(2)).constant().boolean(), false);
         const flag = program.type(term(0)).value();
         assert.equal(flag.staticBoolean(), false);
         assert.throws(() => flag.staticHigh());
@@ -169,7 +169,7 @@ test("the same static term flows through aliases, inferred shapes, member receiv
     const call = view.use(view.child(view.child(read.body(), 0), 0));
     const method = receiver.entry(call.entry()).value();
     const node = view.child(view.child(method.body(), 0), 0);
-    assert.equal(receiver.use(node, method.context()).value().constantLow(), 255);
+    assert.equal(receiver.use(node, method.context()).value().constant().low(), 255);
     refuse("class Cell<N extends comptime<int8>>{static width():int8{return N;}}", "BIND04");
 });
 
@@ -206,7 +206,7 @@ test("closed shifts and reusable runtime calls consult static slots but not runt
         check(text, new ProjectLimits(1, text.length, 1000, 50, 100, work, instances, evaluation));
     const result = run(5000, 3).program();
     const view = observe(result);
-    assert.equal(view.use(view.item(0)).constantLow(), 30);
+    assert.equal(view.use(view.item(0)).constant().low(), 30);
     assert.equal(result.entries().count(), 3);
     assert.equal(run(5000, 2).limit().dimension(), "instances");
     for (let cut = 0; cut < 5000; cut += 1) {

@@ -2,15 +2,36 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 
-export type StandardModule = "Core" | "Collections";
+export type StandardModule = "Core" | "Collections" | "Resources";
 
 export function standardModule(specifier: string): StandardModule | null {
     if (specifier === "tsonic/core") return "Core";
+    if (specifier === "tsonic/resources") return "Resources";
     if (specifier === "tsonic/collections") return "Collections";
     return null;
 }
 
 export type CollectionKind = "FixedArray" | "Fin";
+
+export type ResourceKind = "Shared" | "Weak" | "Atomic" | "Mutex" | "Error" | "Task" | "Sequence";
+export type LibraryKind = CollectionKind | ResourceKind | "Guard";
+
+export function libraryArity(kind: LibraryKind): uint32 {
+    return kind === "FixedArray" ? 2 : kind === "Error" ? 0 : 1;
+}
+
+export class Resource {
+    readonly kind: "Resource" = "Resource";
+    readonly name: ResourceKind;
+    readonly position: uint32;
+
+    constructor(position: uint32, name: ResourceKind) {
+        this.name = name;
+        this.position = position;
+    }
+
+    arity(): uint32 { return libraryArity(this.name); }
+}
 
 export class Collection {
     readonly kind: "Collection" = "Collection";
@@ -22,7 +43,7 @@ export class Collection {
         this.position = position;
     }
 
-    arity(): uint32 { return this.name === "FixedArray" ? 2 : 1; }
+    arity(): uint32 { return libraryArity(this.name); }
 }
 
 export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64"
@@ -31,7 +52,7 @@ export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt
 export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
 
 export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
-export type NonVoidKind = AtomKind | CollectionKind | "Callable" | "Union" | "Variable" | "Nominal"
+export type NonVoidKind = AtomKind | LibraryKind | "Callable" | "Union" | "Variable" | "Nominal"
     | "StaticValue" | "Self" | "TypeConstructor" | "Application" | "Wildcard";
 
 export function floating(kind: NumericKind): boolean {
@@ -73,17 +94,37 @@ export class OverflowScope {
     constructor(position: uint32) { this.position = position; }
 }
 
-export class ReferenceDecorator {
-    readonly kind: "ReferenceDecorator" = "ReferenceDecorator";
-    readonly name = "reference";
+export class CoreDecorator {
+    readonly kind: "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
+    readonly name: "reference" | "drop" | "finish";
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32, name: "reference" | "drop" | "finish") {
+        this.position = position;
+        this.name = name;
+        this.kind = name === "reference" ? "ReferenceDecorator" : name === "drop" ? "DropDecorator" : "FinishDecorator";
+    }
 }
 
 export class MutableAccess {
     readonly kind: "MutableAccess" = "MutableAccess";
     readonly name = "mut";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class OriginContract {
+    readonly kind: "OriginContract" = "OriginContract";
+    readonly name = "origins";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class BorrowAccess {
+    readonly kind: "BorrowAccess" = "BorrowAccess";
+    readonly name = "borrow";
     readonly position: uint32;
 
     constructor(position: uint32) { this.position = position; }
@@ -97,6 +138,7 @@ export class OwnedAccess {
     constructor(position: uint32) { this.position = position; }
 }
 
+export type ThreadCapability = "Sendable" | "Shareable";
 export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
@@ -105,10 +147,10 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
 
 export class Capability {
     readonly kind: "Capability" = "Capability";
-    readonly name: TransferCapability;
+    readonly name: TransferCapability | ThreadCapability;
     readonly position: uint32;
 
-    constructor(position: uint32, name: TransferCapability) {
+    constructor(position: uint32, name: TransferCapability | ThreadCapability) {
         this.position = position;
         this.name = name;
     }
@@ -138,6 +180,14 @@ export class PatternOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
+export class UnsafeOperation {
+    readonly kind: "UnsafeOperation" = "UnsafeOperation";
+    readonly name = "unsafe";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class MoveOperation {
     readonly kind: "MoveOperation" = "MoveOperation";
     readonly name = "move";
@@ -154,21 +204,23 @@ export class CopyOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | OwnedAccess | Capability;
+export type CoreType = Resource | Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | OwnedAccess | BorrowAccess | OriginContract | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = Resource | Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | UnsafeOperation | Scalar | OverflowScope | CoreDecorator;
 
 export function definingModule(binding: CoreDeclaration): StandardModule {
+    if (binding.kind === "Resource") return "Resources";
     return binding.kind === "Collection" ? "Collections" : "Core";
 }
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
-    return binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "OwnedAccess" || binding.kind === "Capability" ? binding : null;
+    return binding.kind === "Resource" || binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "OwnedAccess" || binding.kind === "BorrowAccess" || binding.kind === "OriginContract" || binding.kind === "Capability" ? binding : null;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
-    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "OwnedAccess" || binding?.kind === "Capability" ? null : binding;
+    if (binding?.kind === "Resource" && (binding.name === "Task" || binding.name === "Sequence" || binding.name === "Weak")) return null;
+    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "OwnedAccess" || binding?.kind === "BorrowAccess" || binding?.kind === "OriginContract" || binding?.kind === "Capability" ? null : binding;
 }
 
 export class CoreCatalog {
@@ -189,7 +241,9 @@ export class CoreCatalog {
         this.scalar("float32", "Float32");
         this.scalar("float64", "Float64");
         this.declare(new OverflowScope(this.declarations.count()));
-        this.declare(new ReferenceDecorator(this.declarations.count()));
+        this.declare(new CoreDecorator(this.declarations.count(), "reference"));
+        this.declare(new CoreDecorator(this.declarations.count(), "drop"));
+        this.declare(new CoreDecorator(this.declarations.count(), "finish"));
         this.declare(new MutableAccess(this.declarations.count()));
         this.declare(new Capability(this.declarations.count(), "Movable"));
         this.declare(new Capability(this.declarations.count(), "Copyable"));
@@ -203,6 +257,22 @@ export class CoreCatalog {
         this.declare(new Collection(this.declarations.count(), "FixedArray"));
         this.declare(new Collection(this.declarations.count(), "Fin"));
         this.declare(new OwnedAccess(this.declarations.count()));
+        this.declare(new BorrowAccess(this.declarations.count()));
+        this.declare(new OriginContract(this.declarations.count()));
+        this.declare(new UnsafeOperation(this.declarations.count()));
+        this.resource("Shared");
+        this.resource("Weak");
+        this.resource("Mutex");
+        this.resource("Atomic");
+        this.resource("Task");
+        this.resource("Sequence");
+        this.resource("Error");
+        this.declare(new Capability(this.declarations.count(), "Sendable"));
+        this.declare(new Capability(this.declarations.count(), "Shareable"));
+    }
+
+    private resource(this: mut<CoreCatalog>, name: ResourceKind): void {
+        this.declare(new Resource(this.declarations.count(), name));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
