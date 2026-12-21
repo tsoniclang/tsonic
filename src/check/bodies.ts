@@ -1,3 +1,5 @@
+import { checkConstants } from "./module-constants.js";
+import type { DeclarationId } from "../model/ids.js";
 import { specialize } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -19,12 +21,17 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
     const builder = new BodyBuilder(syntax.count());
+    const constants = new List<DeclarationId>();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.index());
         const kind = syntax.kind(definition);
-        const constructor = kind === "Constructor";
+        if (kind === "ModuleConstant") {
+            builder.constant(syntax, id, definition, bindings.extent(id));
+            constants.append(id);
+            continue;
+        }
         if (kind === "Class" && bindings.initializer(id) === null) {
             new Initialization(id, syntax).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
@@ -33,14 +40,20 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
         }
-        const annotation = constructor ? null : headers.annotation(id);
+        const annotation = kind === "Constructor" ? null : headers.annotation(id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
-        if (!headers.resolved(id)) {
-            builder.complete(id, null);
-            continue;
-        }
+    }
+    if (constants.count() !== 0 && !checkConstants(syntax, bindings, headers, builder, constants, reports)) return null;
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+        const id = bindings.declarationAt(position);
+        if (!builder.needsBody(id) || !headers.resolved(id)) continue;
+        const definition = bindings.definition(id);
+        const constructor = syntax.kind(definition) === "Constructor";
+        const annotation = constructor ? null : headers.annotation(id);
+        const scope = bindings.blockScope(id);
+        const block = bindings.blockNode(scope);
         const parent = bindings.parent(id);
         const writes = new Initialization(constructor ? parent : null, syntax);
         const result = headers.resultType(id);
@@ -153,9 +166,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), resultKind))) return null;
             valid = false;
         }
-        if (valid && !syntax.isTemplate(position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return null;
-        builder.complete(id, valid ? new CheckedBody(id, definition, scope,
-            headers.callableType(id), result, ranges) : null);
+        if (!valid) continue;
+        const executable = !syntax.isTemplate(id.index());
+        if (executable && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return null;
+        builder.complete(id, new CheckedBody(id, definition, scope, headers.callableType(id), result, ranges), executable);
     }
     if (!headers.finishDomains(reports)) return null;
     if (!reports.hasErrors() && !specialize(syntax, bindings, headers, builder, reports)) {

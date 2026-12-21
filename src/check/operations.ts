@@ -1,3 +1,4 @@
+import type { ScalarValue } from "../evaluate/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
@@ -22,9 +23,12 @@ type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = JumpKind | "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | Projection | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
-export type Action = Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
+    | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
+    | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
+    | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -80,6 +84,30 @@ export class Branch {
         this.refinement = refinement;
         this.type = type;
         this.outcome = outcome;
+    }
+}
+
+export class ModuleConstant {
+    readonly kind: "ModuleConstant" = "ModuleConstant";
+    readonly type: TypeId;
+    readonly value: ScalarValue;
+
+    constructor(type: TypeId, value: ScalarValue) {
+        this.type = type;
+        this.value = value;
+    }
+}
+
+export class ConstantRead {
+    readonly kind: "ConstantRead" = "ConstantRead";
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+    readonly definition: NodeId;
+
+    constructor(type: TypeId, declaration: DeclarationId, definition: NodeId) {
+        this.type = type;
+        this.declaration = declaration;
+        this.definition = definition;
     }
 }
 

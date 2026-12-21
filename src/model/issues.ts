@@ -1,3 +1,4 @@
+import type { NumericFault } from "./operators.js";
 import type { NonVoidKind } from "./core.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -8,25 +9,25 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-export type Actual = TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
+export type Actual = NumericFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
     readonly span: Span;
     readonly related: Span | null;
-    readonly refinement: Span | null;
+    readonly trail: List<Span> | null;
     readonly expected: Expected | null;
     readonly actual: Actual | null;
     readonly production: Production | null;
     readonly spelling: string | null;
 
     private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
-        actual: Actual | null, production: Production | null, spelling: string | null, refinement: Span | null = null) {
+        actual: Actual | null, production: Production | null, spelling: string | null, trail: List<Span> | null = null) {
         this.code = code;
         this.span = span;
         this.related = related;
-        this.refinement = refinement;
+        this.trail = trail;
         this.expected = expected;
         this.actual = actual;
         this.production = production;
@@ -34,7 +35,14 @@ export class Finding {
     }
 
     static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
-        return new Finding("LOOP02", call, dependency, null, null, null, null, test);
+        const trail = new List<Span>();
+        trail.append(test);
+        return new Finding("LOOP02", call, dependency, null, null, null, null, trail);
+    }
+
+    static constant(code: "CONST01" | "CONST02" | "CONST03" | "CONST04", request: Span,
+        origin: Span, trail: List<Span>, fault: NumericFault | null = null): Finding {
+        return new Finding(code, request, origin, null, fault, null, null, trail);
     }
 
     static simple(code: "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
@@ -190,22 +198,20 @@ export interface LineIndex {
 }
 
 export class RelatedSites {
-    readonly #site: Location | null;
+    readonly #items = new List<Location>();
 
-    readonly #refinement: Location | null;
-
-    constructor(site: Location | null, refinement: Location | null) {
-        this.#site = site;
-        this.#refinement = refinement;
+    constructor(finding: Finding, lines: SourceIndex) {
+        if (finding.related !== null) this.#items.append(new Location(finding.related, lines));
+        const trail = finding.trail;
+        if (trail !== null) {
+            for (let index: uint32 = 0; index < trail.count(); index += 1) {
+                this.#items.append(new Location(trail.at(index), lines));
+            }
+        }
     }
 
-    count(): uint32 { return this.#site === null ? 0 : this.#refinement === null ? 1 : 2; }
-
-    at(position: uint32): Location {
-        if (position === 1 && this.#refinement !== null) return this.#refinement;
-        if (position !== 0 || this.#site === null) throw new RangeError("Invalid related site");
-        return this.#site;
-    }
+    count(): uint32 { return this.#items.count(); }
+    at(position: uint32): Location { return this.#items.at(position); }
 }
 
 export class Diagnostic {
@@ -216,8 +222,7 @@ export class Diagnostic {
     constructor(finding: Finding, lines: SourceIndex) {
         this.#finding = finding;
         this.#primary = new Location(finding.span, lines);
-        this.#related = new RelatedSites(finding.related === null ? null : new Location(finding.related, lines),
-            finding.refinement === null ? null : new Location(finding.refinement, lines));
+        this.#related = new RelatedSites(finding, lines);
     }
 
     code(): SourceCode { return this.#finding.code; }
@@ -324,6 +329,10 @@ function rank(code: SourceCode): uint32 {
         case "CALL06": return 74;
         case "LOOP01": return 75;
         case "LOOP02": return 76;
+        case "CONST01": return 77;
+        case "CONST02": return 78;
+        case "CONST03": return 79;
+        case "CONST04": return 80;
     }
 }
 

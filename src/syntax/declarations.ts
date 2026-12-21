@@ -7,7 +7,7 @@ import { binding, failure, keyword, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
-import { readBlock } from "./statements.js";
+import { readBlock, readConstant } from "./statements.js";
 import { type ParsedFile, SyntaxBuilder } from "./tree.js";
 
 class Parser {
@@ -262,6 +262,10 @@ class Parser {
         if (keyword(this.scanner, "interface") || keyword(this.scanner, "class") || this.scanner.kind() === "At") {
             return this.aggregate(start, exported, reports);
         }
+        if (keyword(this.scanner, "const")) {
+            const events = new Completions();
+            return readConstant(this.scanner, events, start, reports) && this.builder.appendItem(exported, events, reports);
+        }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
         if (exported && this.scanner.kind() === "LBrace") {
@@ -284,7 +288,7 @@ class Parser {
         while (true) {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;
-            if (depth === 0 && (kind === "Export" || kind === "Function" || keyword(this.scanner, "type")
+            if (depth === 0 && (keyword(this.scanner, "const") || kind === "Export" || kind === "Function" || keyword(this.scanner, "type")
                 || keyword(this.scanner, "import") || keyword(this.scanner, "class") || keyword(this.scanner, "interface"))) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
             if (kind === "LBrace") depth += 1;

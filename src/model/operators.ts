@@ -5,6 +5,7 @@ export type SlotOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remaind
 export type BinaryOperator = SlotOperator
     | "BitAnd" | "BitOr" | "BitXor" | "ShiftLeft" | "ShiftRight" | OrderedOperator;
 export type NumericOperator = BinaryOperator | "Positive" | "Negate" | "Complement";
+export type NumericFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange";
 export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
 
 export function overloadable(operator: NumericOperator): operator is SlotOperator {

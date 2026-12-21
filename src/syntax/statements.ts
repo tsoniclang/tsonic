@@ -12,26 +12,46 @@ type Container = "Block" | "If" | "For" | "While";
 type Part = "Statement" | "Initializer" | "Update";
 type Form = "Break" | "Continue" | "ForUpdate" | "Return" | "ExpressionStatement" | "Let" | "Const" | "UninitializedLet";
 
+function declaration(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, constant: boolean,
+    reports: mut<Reports>): "Const" | "Let" | "UninitializedLet" | null {
+    const site = scanner.span();
+    if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return null;
+    if (!binding(scanner, events, reports)) return null;
+    const annotated = scanner.kind() === "Colon";
+    if (annotated) {
+        if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return null;
+        if (!readType(scanner, events, reports, "Local", depth)) return null;
+    }
+    if (scanner.kind() === "Assign") {
+        if (!scanner.scan(reports) || !readExpression(scanner, events, depth, reports)) return null;
+        return constant ? "Const" : "Let";
+    } else {
+        if (constant || !annotated) {
+            failure(scanner, reports, "Assign", "Local", false);
+            return null;
+        }
+        return "UninitializedLet";
+    }
+}
+
+export function readConstant(scanner: mut<Scanner>, events: mut<Completions>, start: uint32, reports: mut<Reports>): boolean {
+    if (declaration(scanner, events, 0, true, reports) === null) return false;
+    const terminated = scanner.kind() === "Semicolon";
+    if (!terminated && scanner.kind() !== "End" && !scanner.lineBefore()) return failure(scanner, reports, "Semicolon", "Local", false);
+    const end = terminated ? scanner.end() : events.at(events.count() - 1).span.end();
+    events.close("ModuleConstant", scanner.range(start, end), 0);
+    return !terminated || scanner.scan(reports);
+}
+
 function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, part: Part, reports: mut<Reports>): boolean {
     const site = scanner.span();
     const first = events.count();
     const constant = keyword(scanner, "const");
     let form: Form;
     if (part !== "Update" && (constant || keyword(scanner, "let"))) {
-        if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return false;
-        if (!binding(scanner, events, reports)) return false;
-        const annotated = scanner.kind() === "Colon";
-        if (annotated) {
-            if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return false;
-            if (!readType(scanner, events, reports, "Local", depth)) return false;
-        }
-        if (scanner.kind() === "Assign") {
-            if (!scanner.scan(reports) || !readExpression(scanner, events, depth, reports)) return false;
-            form = constant ? "Const" : "Let";
-        } else {
-            if (constant || !annotated) return failure(scanner, reports, "Assign", "Local", false);
-            form = "UninitializedLet";
-        }
+        const local = declaration(scanner, events, depth, constant, reports);
+        if (local === null) return false;
+        form = local;
     } else if (part === "Statement" && (keyword(scanner, "break") || keyword(scanner, "continue"))) {
         form = keyword(scanner, "break") ? "Break" : "Continue";
         if (!reports.admitNodes("statement", 1, site) || !scanner.scan(reports)) return false;

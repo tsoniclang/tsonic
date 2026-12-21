@@ -1,5 +1,5 @@
 import { floating, type NumericKind } from "../model/core.js";
-import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
+import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/operators.js";
 import type { float64, mut } from "../platform/core.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import { Wide } from "../platform/wide.js";
@@ -8,8 +8,6 @@ import { encodeLiteral, NumericBits, signedInteger, widthOf } from "./numbers.js
 
 const zero = Wide.of(0);
 const one = Wide.of(1);
-
-export type NumericFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange";
 
 function integer(bits: NumericBits, domain: NumericKind): Wide {
     const value = Wide.words(bits.high, bits.low);

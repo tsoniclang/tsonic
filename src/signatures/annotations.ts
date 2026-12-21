@@ -287,15 +287,71 @@ export class SignatureFormation {
         return argumentsList;
     }
 
+    private bodyAnnotations(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
+        types: mut<Types>, self: TypeId | null, start: uint32, reports: mut<Reports>): boolean {
+        const limit = bindings.extent(id);
+        let pattern: NodeId | null = null;
+        for (let position = start; position < limit; position += 1) {
+            const target = new NodeId(position);
+            const form = syntax.kind(target);
+            if (form === "Call" && syntax.typeArguments(target) !== null) {
+                const name = syntax.ungroup(syntax.child(target, 0));
+                if (syntax.kind(name) === "ValueName") {
+                    const value = bindings.callTarget(id, target);
+                    if (value !== "Absence" && value?.kind === "PatternOperation") pattern = syntax.typeArguments(target);
+                }
+            }
+            if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+                const annotation = syntax.localType(target);
+                if (annotation === null) continue;
+                const after = syntax.subtreeEnd(annotation);
+                if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports, null)) return false;
+                const type = this.annotations.get(annotation);
+                if (type !== null) {
+                    this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation));
+                    if (reports.stopped()) return false;
+                }
+                position = after - 1;
+                continue;
+            }
+            if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
+            if (form === "ConstructorTarget") {
+                const value = bindings.expressionValue(syntax, id, syntax.child(target, 0));
+                if (value !== "Absence" && value?.kind === "Constructor"
+                    && !this.kinds.expect(syntax, types, target, value.owner, reports)) return false;
+            }
+            const first = form === "TypeArguments" ? 0 : 1;
+            for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
+                const argument = syntax.child(target, slot);
+                let direct = argument;
+                while (syntax.kind(direct) === "GroupedType") direct = syntax.child(direct, 0);
+                const after = syntax.subtreeEnd(argument);
+                if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
+                    form === "TypeArguments" && pattern?.index() !== target.index() ? direct : null)) return false;
+                if (pattern?.index() === target.index()) {
+                    const term = this.annotations.get(argument);
+                    if (term !== null && types.kind(term) === "Variable") {
+                        this.requirements.value(types, term, "SIG01", reports, syntax.span(argument));
+                    }
+                }
+                position = after - 1;
+            }
+        }
+        return true;
+    }
+
     header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
         const parent = bindings.parent(id);
         const self = parent === null || kind === "StaticMethod" ? null : this.annotations.get(bindings.definition(parent));
-        if (kind === "Field") {
-            const annotation = syntax.fieldType(definition);
-            if (!this.resolveRange(syntax, bindings, types, annotation.index(), bindings.extent(id), self, reports, null)) return null;
+        if (kind === "Field" || kind === "ModuleConstant") {
+            const constant = kind === "ModuleConstant";
+            const end = constant ? syntax.constantValue(definition).index() : bindings.extent(id);
+            if (constant && !this.bodyAnnotations(syntax, bindings, id, types, null, end, reports)) return null;
+            const annotation = constant ? syntax.localType(definition) : syntax.fieldType(definition);
+            if (annotation === null || !this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null)) return null;
             const type = this.annotations.get(annotation);
             if (type === null || !this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
@@ -311,56 +367,7 @@ export class SignatureFormation {
         const bodyless = alias || kind === "Requirement";
         const end = bodyless ? bindings.extent(id) : syntax.body(definition).index();
         if (!this.resolveRange(syntax, bindings, types, start, end, self, reports, null)) return null;
-        if (!bodyless) {
-            const limit = bindings.extent(id);
-            let pattern: NodeId | null = null;
-            for (let position = end + 1; position < limit; position += 1) {
-                const target = new NodeId(position);
-                const form = syntax.kind(target);
-                if (form === "Call" && syntax.typeArguments(target) !== null) {
-                    const name = syntax.ungroup(syntax.child(target, 0));
-                    if (syntax.kind(name) === "ValueName") {
-                        const value = bindings.callTarget(id, target);
-                        if (value !== "Absence" && value?.kind === "PatternOperation") pattern = syntax.typeArguments(target);
-                    }
-                }
-                if (form === "Let" || form === "Const" || form === "UninitializedLet") {
-                    const annotation = syntax.localType(target);
-                    if (annotation === null) continue;
-                    const after = syntax.subtreeEnd(annotation);
-                    if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports, null)) return null;
-                    const type = this.annotations.get(annotation);
-                    if (type !== null) {
-                        this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation));
-                        if (reports.stopped()) return null;
-                    }
-                    position = after - 1;
-                    continue;
-                }
-                if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
-                if (form === "ConstructorTarget") {
-                    const value = bindings.value(syntax, bindings.blockScope(id), syntax.child(target, 0));
-                    if (value !== "Absence" && value?.kind === "Constructor"
-                        && !this.kinds.expect(syntax, types, target, value.owner, reports)) return null;
-                }
-                const first = form === "TypeArguments" ? 0 : 1;
-                for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
-                    const argument = syntax.child(target, slot);
-                    let direct = argument;
-                    while (syntax.kind(direct) === "GroupedType") direct = syntax.child(direct, 0);
-                    const after = syntax.subtreeEnd(argument);
-                    if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
-                        form === "TypeArguments" && pattern?.index() !== target.index() ? direct : null)) return null;
-                    if (pattern?.index() === target.index()) {
-                        const term = this.annotations.get(argument);
-                        if (term !== null && types.kind(term) === "Variable") {
-                            this.requirements.value(types, term, "SIG01", reports, syntax.span(argument));
-                        }
-                    }
-                    position = after - 1;
-                }
-            }
-        }
+        if (!bodyless && !this.bodyAnnotations(syntax, bindings, id, types, self, end + 1, reports)) return null;
         if (receiver !== null) {
             if (parent === null) throw new Error("Missing method owner");
             const actual = this.annotations.get(receiver);

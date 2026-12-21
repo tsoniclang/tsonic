@@ -275,7 +275,6 @@ export class BodyBuilder {
     readonly instances = new Instances();
     readonly roots = new List<NodeId>();
     private definitions: List<Definition | null> | null = new List<Definition | null>();
-    private template = false;
     private declarations: Uint32Vector;
     private sites: Sites;
 
@@ -312,7 +311,7 @@ export class BodyBuilder {
     }
 
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        kind: DeclarationUse): void {
+        kind: DeclarationUse | null): void {
         this.associate(definition, kind, declaration, null);
         const annotation = syntax.decorator(definition);
         if (annotation !== null) {
@@ -398,12 +397,23 @@ export class BodyBuilder {
         if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
+    constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Constant outside declaration order");
+        this.definitions.append(new Definition(declaration, null, false));
+        this.head(syntax, declaration, definition, null);
+        const start = syntax.constantValue(definition).index();
+        const annotation = syntax.localType(definition);
+        if (annotation !== null) this.annotation(syntax, annotation, start, declaration, null);
+        this.expressions(syntax, declaration, start, end);
+    }
+
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (this.definitions.count() !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.isTemplate(declaration.index());
-        this.template = template;
+        this.definitions.append(null);
         const form = syntax.kind(definition);
         const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
             : form === "Method" ? template ? "MethodTemplate" : "Method"
@@ -412,7 +422,11 @@ export class BodyBuilder {
         this.head(syntax, declaration, definition, kind);
         this.signature(syntax, declaration, definition, annotation, block.index());
         this.associate(block, "Block", declaration, null);
-        let position = block.index() + 1;
+        this.expressions(syntax, declaration, block.index() + 1, extent);
+    }
+
+    private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
+        let position = start;
         while (position < extent) {
             const node = new NodeId(position);
             const form = syntax.kind(node);
@@ -448,9 +462,11 @@ export class BodyBuilder {
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
     }
 
-    demand(this: mut<BodyBuilder>, node: NodeId): void {
+    demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
-        if (!this.template) this.roots.append(node);
+        const owner = this.declarations.at(node.index());
+        if (owner === 0) throw new Error("Demand outside declaration");
+        if (!syntax.isTemplate(owner - 1)) this.roots.append(node);
     }
 
     decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
@@ -465,10 +481,15 @@ export class BodyBuilder {
         this.payloads.append(argument);
     }
 
-    complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody | null): void {
+    needsBody(declaration: DeclarationId): boolean {
         if (this.definitions === null) throw new Error("Closed bodies");
-        if (this.definitions.count() !== declaration.index()) throw new Error("Body outside declaration order");
-        this.definitions.append(body === null ? null : new Definition(declaration, body, !this.template));
+        return this.definitions.at(declaration.index()) === null;
+    }
+
+    complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody, executable: boolean): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.at(declaration.index()) !== null) throw new Error("Already completed body");
+        this.definitions.replace(declaration.index(), new Definition(declaration, body, executable));
     }
 
     finish(this: mut<BodyBuilder>): Bodies {

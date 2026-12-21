@@ -65,17 +65,20 @@ export class Constructor {
     readonly owner: DeclarationId;
 
     constructor(owner: DeclarationId) { this.owner = owner; }
-
-    visible(syntax: Syntax): Constructor | null {
-        return syntax.isExported(syntax.definition(this.owner.index())) ? this : null;
-    }
 }
 
-type SourceValue = Family | Constructor;
+export class Constant {
+    readonly kind: "Constant" = "Constant";
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
+}
+
+type SourceValue = Family | Constructor | Constant;
 export type ModuleValue = SourceValue | CoreValue;
 
 function firstSource(value: ModuleValue | null): DeclarationId | null {
-    if (value?.kind === "Constructor") return value.owner;
+    if (value?.kind === "Constructor" || value?.kind === "Constant") return value.owner;
     return value?.kind === "Family" ? value.at(0) : null;
 }
 
@@ -127,13 +130,14 @@ export class Heads {
 
     declare(this: mut<Heads>, name: NameId, id: DeclarationId): DeclarationId | null {
         const row = this.values.at(name.index());
-        const construct = this.syntax.kind(this.syntax.definition(id.index())) === "Class";
+        const head = this.syntax.kind(this.syntax.definition(id.index()));
         if (row === 0) {
-            this.sourceValues.append(construct ? new Constructor(id) : new Family(id));
+            this.sourceValues.append(head === "Class" ? new Constructor(id)
+                : head === "ModuleConstant" ? new Constant(id) : new Family(id));
             this.values.replace(name.index(), this.sourceValues.count());
         } else {
             const prior = this.sourceValues.at(row - 1);
-            if (construct || prior.kind === "Constructor") return firstSource(prior);
+            if (head !== "Function" || prior.kind !== "Family") return firstSource(prior);
             prior.append(id, this.syntax.definitionCount());
         }
         return null;
@@ -141,7 +145,9 @@ export class Heads {
 
     close(this: mut<Heads>): void {
         for (let row: uint32 = 0; row < this.sourceValues.count(); row += 1) {
-            this.published.append(this.sourceValues.at(row).visible(this.syntax));
+            const value = this.sourceValues.at(row);
+            this.published.append(value.kind === "Family" ? value.visible(this.syntax)
+                : this.syntax.isExported(this.syntax.definition(value.owner.index())) ? value : null);
         }
     }
 
@@ -344,9 +350,9 @@ export class Links {
         }
         if (edge.typeOnly && available.type === 0) {
             group.failed = true;
-            const original = available.value?.kind === "Family" ? syntax.definition(available.value.at(0).index()) : null;
+            const original = firstSource(available.value);
             return reports.report(Finding.link("LINK05", syntax.span(edge.requested), syntax.spelling(edge.requested),
-                original === null ? null : syntax.span(syntax.definitionName(original))));
+                original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.index())))));
         }
         const type = available.type;
         const value = edge.typeOnly ? null : available.value;

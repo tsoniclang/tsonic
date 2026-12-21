@@ -58,7 +58,7 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
     const signature = winner.signature;
     const types = headers.types();
     if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
-    if (winner.actuals !== null) builder.demand(node);
+    if (winner.actuals !== null) builder.demand(syntax, node);
     const result = types.resultType(signature);
     if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
     const first = syntax.child(node, 0);
@@ -128,7 +128,7 @@ export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, f
         throw new Error("Expected a uint32 count");
     }
     const width = widthOf(action.domain);
-    if (value.low < width) return true;
-    reports.report(Finding.mismatch("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.low));
+    if (value.bits.low < width) return true;
+    reports.report(Finding.mismatch("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));
     return false;
 }

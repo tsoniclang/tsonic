@@ -88,7 +88,7 @@ export class SyntaxBuilder {
             if (!reports.admitNodes(root.form === "Class" ? "class" : "interface", 2, root.span)) return false;
         } else if (root.form === "TypeAlias") {
             if (!reports.admitNodes("alias", 3, root.span)) return false;
-        } else if (root.form !== "Import" && root.form !== "TypeImport" && root.form !== "ExportList"
+        } else if (root.form !== "ModuleConstant" && root.form !== "Import" && root.form !== "TypeImport" && root.form !== "ExportList"
             && root.form !== "TypeExport") throw new Error("Unexpected module item");
         rows.items.append(rows.kinds.count());
         this.pending.append(last);
@@ -217,7 +217,7 @@ export class Syntax {
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
                 const form = file.rows.kinds.at(local);
-                if (form !== "Class" && form !== "Interface" && form !== "TypeAlias" && form !== "Function") continue;
+                if (form !== "Class" && form !== "Interface" && form !== "TypeAlias" && form !== "ModuleConstant" && form !== "Function") continue;
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
                 this.parents.append(0);
@@ -336,8 +336,13 @@ export class Syntax {
 
     localType(node: NodeId): NodeId | null {
         const kind = this.kind(node);
-        if (kind !== "UninitializedLet" && kind !== "Let" && kind !== "Const") throw new Error("Expected local binding");
+        if (kind !== "ModuleConstant" && kind !== "UninitializedLet" && kind !== "Let" && kind !== "Const") throw new Error("Expected local binding");
         return kind === "UninitializedLet" || this.childCount(node) === 3 ? this.child(node, 1) : null;
+    }
+
+    constantValue(definition: NodeId): NodeId {
+        if (this.kind(definition) !== "ModuleConstant") throw new Error("Not a module constant");
+        return this.child(definition, this.childCount(definition) - 1);
     }
 
     loopBody(loop: NodeId): NodeId {
@@ -500,7 +505,7 @@ export class Syntax {
     isExported(node: NodeId): boolean {
         const form = this.kind(node);
         if (form === "Requirement" || form === "Field" || form === "Constructor" || form === "Method" || form === "StaticMethod") return false;
-        if (form !== "Function" && form !== "TypeAlias" && form !== "Class" && form !== "Interface") throw new Error("Expected declaration");
+        if (form !== "Function" && form !== "ModuleConstant" && form !== "TypeAlias" && form !== "Class" && form !== "Interface") throw new Error("Expected declaration");
         const file = this.fileOf(node);
         return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
     }

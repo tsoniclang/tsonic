@@ -1,3 +1,5 @@
+import type { ScalarValue } from "../evaluate/value.js";
+import type { NumericBits } from "../types/numbers.js";
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext } from "../check/contexts.js";
 import { selectedSignature, type BranchOutcome, type UseKind } from "../check/operations.js";
@@ -66,7 +68,7 @@ export class CheckedLink {
 
     valueCore(): CoreRef | null {
         const binding = this.#binding.value;
-        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" ? null : this.#data.refs.issue("core", binding.position);
+        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" || binding.kind === "Constant" ? null : this.#data.refs.issue("core", binding.position);
     }
 
     typeDeclaration(): DeclarationRef | null {
@@ -76,12 +78,12 @@ export class CheckedLink {
 
     valueCount(): uint32 {
         const binding = this.#binding.value;
-        return binding?.kind === "Constructor" ? 1 : binding?.kind === "Family" ? binding.count() : 0;
+        return binding?.kind === "Constructor" || binding?.kind === "Constant" ? 1 : binding?.kind === "Family" ? binding.count() : 0;
     }
 
     valueAt(position: uint32): DeclarationRef {
         const family = this.#binding.value;
-        if (family?.kind === "Constructor" && position === 0) return this.#data.refs.issue("declaration", family.owner.index());
+        if ((family?.kind === "Constructor" || family?.kind === "Constant") && position === 0) return this.#data.refs.issue("declaration", family.owner.index());
         if (family?.kind !== "Family") throw new RangeError("Not a source family");
         return this.#data.refs.issue("declaration", family.at(position).index());
     }
@@ -360,6 +362,40 @@ export class CheckedUse {
         return action.policy;
     }
 
+    #constant(): ScalarValue {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "ModuleConstant") throw new Error("Not a module constant");
+        return action.value;
+    }
+
+    constantKind(): NumericKind | "String" | "Boolean" | "Absence" {
+        const value = this.#constant();
+        if (value === "Absence") return value;
+        if (value === true || value === false) return "Boolean";
+        return value.kind === "Text" ? "String" : value.domain;
+    }
+
+    constantText(): string {
+        const value = this.#constant();
+        if (value === "Absence" || value === true || value === false || value.kind !== "Text") throw new Error("Not a string constant");
+        return value.value;
+    }
+
+    constantBoolean(): boolean {
+        const value = this.#constant();
+        if (value !== true && value !== false) throw new Error("Not a boolean constant");
+        return value;
+    }
+
+    #constantBits(): NumericBits {
+        const value = this.#constant();
+        if (value === "Absence" || value === true || value === false || value.kind !== "Number") throw new Error("Not a numeric constant");
+        return value.bits;
+    }
+
+    constantHigh(): uint32 { return this.#constantBits().high; }
+    constantLow(): uint32 { return this.#constantBits().low; }
+
     literalHigh(): uint32 {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "Numeric") throw new Error("Not a numeric literal");
@@ -475,7 +511,7 @@ export class CheckedUse {
 
     declaration(): DeclarationRef {
         const decision = this.#data.bodies.actionAt(this.#node);
-        if (decision?.kind === "OperatorCall" || decision?.kind === "OperatorUpdate") {
+        if (decision?.kind === "ConstantRead" || decision?.kind === "OperatorCall" || decision?.kind === "OperatorUpdate") {
             return this.#data.refs.issue("declaration", decision.declaration.index());
         }
         if (decision?.kind === "FieldName" || decision?.kind === "FieldRead" || decision?.kind === "FieldCopy"
@@ -500,7 +536,7 @@ export class CheckedUse {
             if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Requirement" && this.#role !== "Interface"
+        if (this.#role !== "ModuleConstant" && this.#role !== "Requirement" && this.#role !== "Interface"
             && this.#role !== "Method" && this.#role !== "StaticMethod" && this.#role !== "MethodTemplate"
             && this.#role !== "StaticMethodTemplate" && this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
             && this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"

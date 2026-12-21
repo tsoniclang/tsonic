@@ -84,6 +84,15 @@ never changes the amount of syntax actually traversed. A budget error
 identifies the refusing operation and its span; do not publish an earlier
 partial diagnostic set.
 
+## Module constants
+
+Read `const` with the same binding, optional annotation and initializer
+production as a local constant. Pay the same two rows at `const`, start
+at `export` if present and include an explicit terminator. End immediately
+after the expression at automatic termination. A `ModuleConstant` owns
+the binding, optional annotation and required expression, in that order.
+It has a declaration extent, not a block, call signature or activation.
+
 ## Lexical blocks and local declarations
 
 The body block belongs to the function admission. Each additional

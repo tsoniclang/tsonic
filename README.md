@@ -14,6 +14,14 @@ paths and explicit package mappings, never physical file locations. Private
 helpers are checked in every reached module. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
+Module constants such as `export const width:uint32 = base * 2;` can
+refer to other constants, even across files. They expose a checked value,
+not a module startup function. The scalar evaluator handles strings,
+booleans, absence, exact numeric operations and conditional evaluation.
+Required calls and aggregate materialization are separate work; an
+unsupported operation on the executed path rejects rather than running
+at import time.
+
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,
 `type Twice<F extends typefn<1>,T> = F<F<T>>` turns

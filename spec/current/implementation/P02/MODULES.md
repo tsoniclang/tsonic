@@ -159,3 +159,52 @@ giving an ordinary alias the conversion role. Check all scalar pairs,
 both prelude settings, a local value shadowing just the conversion, a
 source package named like the core, a failed import, crossed references,
 and the actual resolution and selection limits.
+
+## Constant identity and demand
+
+A module constant is one value binding, not an overload family and
+not its own type. Retain the declaration behind re-exports. A type-only
+request cannot see a value alone. A coincident type name does not
+authorize construction. In an initializer resolve each name in its own
+module. In a body, locals and parameters still take precedence.
+
+Reserve declaration contexts in source order. Resolve annotated types
+before initializer checking. An inferred type needs the types of names in
+its expression, even in an unchosen arm. Walk these dependencies using
+explicit frames, one work unit per inspected syntax site. A declaration
+already typed breaks that dependency. On completion use the established
+expression type for both the declaration and its name. Check each
+initializer with the ordinary expression owner; in particular a constant
+reference is not a flexible literal. Never manufacture an executable
+entry, block or writable location for a constant.
+
+Keep value requests distinct from type requests. Use the
+[mandatory evaluation rules](../../GENERICS.md#mandatory-evaluation).
+For example, `const left:boolean = true || right; const right = left;`
+does not need right to compute left. Use a demand stack and memoize
+by initializer identity, not spelling. Debit before opening each
+operation or following an input, including a reference to another
+initializer. Do not evaluate an unchosen arm. Still check its static
+shift obligations once all constant values are available. Preserve
+runtime faults outside mandatory evaluation. For an ordinary operation
+requiring a statically known scalar, require the entire expression to
+qualify; a module constant is known by its already computed result.
+
+| Cause | Primary and ordered related locations |
+| --- | --- |
+| CONST01 | Inference request; unresolved type dependency reads through the closing edge |
+| CONST02 | Required value request; executed reads through the closing edge |
+| CONST03 | Required value request; executed reads and a non-evaluable operation or non-materializable result |
+| CONST04 | Required value request; executed reads, failing operation and exact numeric cause |
+
+Charge the request trail before building its related sites. Keep NUM04
+for a statically invalid shift count. Do not repeat a failed dependency
+diagnostic in every reader. Unrelated requests must still be checked.
+Do not use resource refusal as an unknown result.
+
+Publish the definition's `ModuleConstant` use and each `ConstantRead`
+with the exact declaration and static type. Keep the selected scalar
+alternative in `constantKind()` even for a wider declared union. Numeric
+payloads are high and low words, not a host float. A constant declaration
+consumes no instance budget. Check its binding, annotations, initializer
+uses and coverage in the same publication pass as callable declarations.

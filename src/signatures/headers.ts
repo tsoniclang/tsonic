@@ -67,6 +67,14 @@ export class Headers {
         return type;
     }
 
+    inferConstant(this: mut<Headers>, id: DeclarationId, type: TypeId): void {
+        const node = this.syntax.definition(id.index());
+        if (this.pendingValues === null || this.syntax.kind(node) !== "ModuleConstant" || this.syntax.localType(node) !== null
+            || this.resolved(id)) throw new Error("Not an inferred constant header");
+        this.annotations.assign(node, type);
+        this.annotations.assign(this.syntax.definitionName(node), type);
+    }
+
     callableType(id: DeclarationId): TypeId {
         const kind = this.syntax.kind(this.syntax.definition(id.index()));
         if (kind !== "Requirement" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
@@ -136,7 +144,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         domains.append(position);
         const kind = syntax.kind(definition);
         const operator = kind === "StaticMethod" ? bindings.operatorMethod(id) : null;
-        if (kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method"
+        if (kind === "ModuleConstant" || kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method"
             || (kind === "StaticMethod" && operator === null)) {
             formation.header(syntax, bindings, id, types, reports);
             if (reports.stopped()) return null;

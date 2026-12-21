@@ -20,7 +20,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, Branch, ClassQualifier, Coalesce, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import { type Action, Branch, ClassQualifier, Coalesce, ConstantRead, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -174,12 +174,27 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     builder: BodyBuilder, visit: Visit, locals: LocalFlow, reports: mut<Reports>): Action | null {
     const types = headers.types();
     const node = visit.node;
-    const target = bindings.value(syntax, bindings.blockScope(owner), node);
+    const target = bindings.expressionValue(syntax, owner, node);
     if (target === null) return bindings.missingValue(node, reports);
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Local") {
         return locals.access(syntax, types, builder, node, target.declaration,
             visit.destination(), visit.resultPosition, reports);
+    }
+    if (target.kind === "Constant") {
+        if (!headers.resolved(target.owner)) return null;
+        const origin = bindings.nameNode(target.owner);
+        const type = headers.declaredType(target.owner);
+        if (visit.destination() !== null) {
+            reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
+            return null;
+        }
+        if (visit.resultPosition && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+            if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
+                syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
+            return null;
+        }
+        return new ConstantRead(type, target.owner, bindings.definition(target.owner));
     }
     if (target.kind === "Constructor" && visit.position === "Receiver") {
         return new ClassQualifier(types.primitive("Void"), target.owner);
@@ -420,9 +435,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
     const definition = bindings.definition(owner);
     let checkPlaces = false;
     const form = syntax.kind(root);
-    const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
+    const initializer = syntax.kind(definition) === "ModuleConstant";
+    const annotation = initializer ? syntax.localType(definition) : form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = form === "Return" ? headers.resultType(owner) : annotation === null ? null : headers.typeAt(annotation);
-    pending.append(new Visit(syntax, bindings, owner, root, false, destination, false, "Value", headers, builder, reports));
+    pending.append(new Visit(syntax, bindings, owner, root, initializer, destination, false, "Value", headers, builder, reports));
     while (pending.count() !== 0) {
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
@@ -456,18 +472,20 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const literal = prepareLiteral(syntax, node, kind, reports);
             if (reports.stopped()) return null;
-            if (literal !== null) pending.at(pending.count() - 1).defer(literal);
+            if (literal === null) {
+                if (pending.count() === 0) return null;
+                continue;
+            }
+            if (pending.count() === 0) return literal.commit(syntax, builder, headers.types(), node, destination, reports) ? "Normal" : null;
+            pending.at(pending.count() - 1).defer(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
             const first = visit.literals.at(0);
-            if (first !== null && kind === "GroupedExpression") {
-                pending.at(pending.count() - 1).defer(first);
-                continue;
-            }
-            if (first !== null && first.sign === null && (kind === "UnaryMinus" || kind === "UnaryPlus")) {
-                const signed = new PendingLiteral(first.value, kind === "UnaryMinus" ? "Minus" : "Plus");
-                pending.at(pending.count() - 1).defer(signed);
+            if (first !== null && (kind === "GroupedExpression" || (first.sign === null && (kind === "UnaryMinus" || kind === "UnaryPlus")))) {
+                const value = kind === "GroupedExpression" ? first : new PendingLiteral(first.value, kind === "UnaryMinus" ? "Minus" : "Plus");
+                if (pending.count() === 0) return value.commit(syntax, builder, headers.types(), node, destination, reports) ? "Normal" : null;
+                pending.at(pending.count() - 1).defer(value);
                 continue;
             }
             if (visit.operator === null) {
@@ -478,7 +496,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         }
         const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
         let action = decision?.kind === "Methods" ? null : decision;
-        if ((action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
+        if (!initializer && (action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
         if (reports.stopped()) return null;

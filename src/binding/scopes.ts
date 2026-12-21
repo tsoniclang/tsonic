@@ -203,7 +203,17 @@ export class Bindings {
     callTarget(owner: DeclarationId, call: NodeId): ValueBinding | null {
         const syntax = this.rows.syntax;
         const name = syntax.ungroup(syntax.child(call, 0));
-        return syntax.kind(name) === "ValueName" ? this.value(syntax, this.blockScope(owner), name) : null;
+        return syntax.kind(name) === "ValueName" ? this.expressionValue(syntax, owner, name) : null;
+    }
+
+    expressionValue(syntax: Syntax, owner: DeclarationId, node: NodeId): ValueBinding | null {
+        const definition = this.definition(owner);
+        if (syntax.kind(definition) !== "ModuleConstant") return this.value(syntax, this.blockScope(owner), node);
+        if (syntax !== this.rows.syntax || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
+            || node.index() < syntax.constantValue(definition).index() || node.index() >= this.extent(owner)) {
+            throw new Error("Expected value in this initializer");
+        }
+        return this.moduleValue(node);
     }
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -312,7 +322,7 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
         return !reports.stopped();
     }
     if (table === "Absence" || table.kind !== "OperatorTable") {
-        const original = table === "Absence" ? null : table.kind === "Constructor" ? bindings.nameNode(table.owner)
+        const original = table === "Absence" ? null : table.kind === "Constructor" || table.kind === "Constant" ? bindings.nameNode(table.owner)
             : table.kind === "Family" ? bindings.nameNode(table.at(0)) : null;
         return reports.report(Finding.operator("OP01", syntax.span(base), original === null ? null : syntax.span(original)));
     }
@@ -366,7 +376,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 rows.decorators.insert(next - 1, 0, value.position);
             } else if (!bindings.broken(name, false)) {
                 const origin = value === "Absence" ? null : value?.kind === "Family" ? bindings.nameNode(value.at(0))
-                    : value?.kind === "Constructor" ? bindings.nameNode(value.owner) : symbols.importedType(name);
+                    : value?.kind === "Constructor" || value?.kind === "Constant" ? bindings.nameNode(value.owner) : symbols.importedType(name);
                 if (!reports.report(Finding.invalidDecorator(syntax.span(node), syntax.spelling(node),
                     origin === null ? null : syntax.span(origin)))) return null;
             }

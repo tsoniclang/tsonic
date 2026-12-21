@@ -20,11 +20,11 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
-    const scope = bindings.blockScope(owner);
-    const value = bindings.value(syntax, scope, name);
+    const value = bindings.expressionValue(syntax, owner, name);
     if (value === null) return bindings.missingValue(name, reports);
     if (value === "Absence" || value.kind !== "Constructor") {
         const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
+            : value.kind === "Constant" ? bindings.nameNode(value.owner)
             : value.kind === "Local" ? syntax.child(value.declaration, 0)
             : value.kind === "Parameter" ? syntax.child(syntax.parameter(bindings.definition(owner), value.slot), 0) : null;
         reports.report(Finding.notConstructible(syntax.span(name), original === null ? null : syntax.span(original),
@@ -92,7 +92,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
         return null;
     }
     if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
-    if (syntax.isTemplate(target.initializer.declaration.index())) builder.demand(node);
+    if (syntax.isTemplate(target.initializer.declaration.index())) builder.demand(syntax, node);
     return target;
 }
 
@@ -100,7 +100,7 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     reports: mut<Reports>): NamedCallee | null {
     const binding = bindings.callTarget(owner, call);
     if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "Local"
-        || binding.kind === "Constructor" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
+        || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
 }
@@ -262,7 +262,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         const declaration = named.at(winner.position);
         const signature = winner.signature;
         if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
-        if (syntax.isTemplate(declaration.index())) builder.demand(call);
+        if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
         if (named.kind === "Methods") {
             const method = named.method(winner.position);
             const target = winner.actuals === null ? method : new MethodSelection("MethodTarget", signature, declaration,
