@@ -265,7 +265,7 @@ export class Frame {
             || (value.kind !== "Callable" && value.kind !== "Interface" && aggregate(value) === null)) return false;
         if (this.cleanupStart !== null && this.demand.owning()) return false;
         const release = builder.releaseAt(this.node, this.specialization);
-        return release !== null && release.role === "Temporary";
+        return release !== null && release.role.temporary();
     }
 
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, action: Action, required: boolean, initializers: boolean): NodeId | null {
@@ -398,7 +398,7 @@ export class Frame {
         if (this.cell !== null) {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
                 ? builder.releaseAt(this.node, this.specialization) : null;
-            const install = release !== null && release.role === "Installation";
+            const install = release !== null && release.role.installation();
             calls.write(this.cell, this.referent ?? value, install);
             return null;
         }

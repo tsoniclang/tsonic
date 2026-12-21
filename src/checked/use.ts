@@ -6,7 +6,8 @@ import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Suspension } from "../check/continuations.js";
 import type { Capture } from "../check/environment.js";
-import type { ReleaseKind, ReleaseRole, ReleaseSlot } from "../check/release.js";
+import type { ReleaseSlot } from "../check/release.js";
+import { type ReleaseKind, releaseName } from "./exits.js";
 import { type Closure, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
@@ -139,6 +140,8 @@ function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeI
     const type = data.bodies.projectType(types, key, receiver.type);
     return types.kind(type) === "Interface" ? type : null;
 }
+
+type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
 
 function requireRelease(data: ProgramData, owner: CheckedContext, node: NodeId): ReleaseSlot {
     const slot = data.bodies.contextRelease(owner, node);
@@ -697,10 +700,17 @@ export class CheckedUse {
 
     releaseKind(): ReleaseKind | null {
         const slot = this.#data.bodies.contextRelease(this.#owner, this.#node);
-        return slot === null ? null : slot.kind;
+        return slot === null ? null : releaseName(slot);
     }
 
-    releaseRole(): ReleaseRole { return requireRelease(this.#data, this.#owner, this.#node).role; }
+    releaseRole(): ReleaseRole {
+        const role = requireRelease(this.#data, this.#owner, this.#node).role;
+        if (role.binding()) return "Binding";
+        if (role.temporary()) return "Temporary";
+        if (role.installation()) return "Installation";
+        if (role.overwrite()) return "Overwrite";
+        throw new Error("Unknown cleanup role");
+    }
 
     releaseStorage(): TypeRef {
         const slot = requireRelease(this.#data, this.#owner, this.#node);

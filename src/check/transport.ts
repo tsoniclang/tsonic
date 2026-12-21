@@ -231,7 +231,7 @@ class Affinity {
     cleanup(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
         const slot = builder.releaseAt(source, instance);
-        if (slot === null || slot.kind === "GuardRelease") return true;
+        if (slot === null || slot.duty.guard()) return true;
         if (!this.storage(syntax, bindings, headers, builder, source, slot.storage, instance, reports)) return false;
         while (rowCount(this.owned) !== 0) {
             const capture = popRow(this.owned);

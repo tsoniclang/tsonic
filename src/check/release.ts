@@ -20,22 +20,54 @@ import type { Place } from "./places.js";
 import { bindInput } from "./inputs.js";
 import { checkTransfer } from "./transport.js";
 
-type Duty = "Trivial" | "Release" | "MustFinish";
-export type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
-export type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
+class ReleaseRole implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Unknown cleanup role");
+        this.code = code;
+    }
+
+    binding(): boolean { return this.code === 0; }
+    temporary(): boolean { return this.code === 1; }
+    installation(): boolean { return this.code === 2; }
+    overwrite(): boolean { return this.code === 3; }
+}
+
+export const bindingRelease = new ReleaseRole(0);
+const temporaryRelease = new ReleaseRole(1);
+const installationRelease = new ReleaseRole(2);
+const overwriteRelease = new ReleaseRole(3);
+
+class ReleaseDuty implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown cleanup duty");
+        this.code = code;
+    }
+
+    automatic(): boolean { return this.code === 0; }
+    guard(): boolean { return this.code === 1; }
+    completion(): boolean { return this.code === 2; }
+}
+
+const automaticRelease = new ReleaseDuty(0);
+const guardRelease = new ReleaseDuty(1);
+const requiredCompletion = new ReleaseDuty(2);
 
 export class ReleaseSlot implements ImplicitlyCopyable {
     readonly source: NodeId;
     readonly storage: TypeId;
     readonly role: ReleaseRole;
-    readonly kind: ReleaseKind;
+    readonly duty: ReleaseDuty;
     readonly region: NodeId;
 
-    constructor(source: NodeId, storage: TypeId, role: ReleaseRole, kind: ReleaseKind, region: NodeId) {
+    constructor(source: NodeId, storage: TypeId, role: ReleaseRole, duty: ReleaseDuty, region: NodeId) {
         this.source = source;
         this.storage = storage;
         this.role = role;
-        this.kind = kind;
+        this.duty = duty;
         this.region = region;
     }
 }
@@ -95,13 +127,13 @@ class HookTable {
 }
 
 class StorageProfile implements ImplicitlyCopyable {
-    readonly duty: Duty;
+    readonly duty: ReleaseDuty | null;
     readonly mandatory: boolean;
     readonly borrows: boolean;
     private readonly possible: boolean;
     readonly usesLoans: boolean;
 
-    constructor(duty: Duty, mandatory: boolean, borrows: boolean, possible: boolean, usesLoans: boolean) {
+    constructor(duty: ReleaseDuty | null, mandatory: boolean, borrows: boolean, possible: boolean, usesLoans: boolean) {
         this.duty = duty;
         this.mandatory = mandatory;
         this.borrows = borrows;
@@ -109,6 +141,7 @@ class StorageProfile implements ImplicitlyCopyable {
         this.usesLoans = usesLoans;
     }
 
+    needsFinish(): boolean { return this.duty !== null && this.duty.completion(); }
     canCarry(): boolean { return this.borrows || this.possible; }
 }
 
@@ -139,7 +172,7 @@ export class Releases {
     constructor() {
         this.positions = new PairIndex();
         this.profiles = createList<StorageProfile>();
-        this.scalar = new StorageProfile("Trivial", false, false, false, false);
+        this.scalar = new StorageProfile(null, false, false, false, false);
         this.hooks = null;
         this.effectsByType = createList<ReleaseEffects>();
     }
@@ -157,7 +190,7 @@ export class Releases {
         let conditional: StorageWork | null = null;
         let contingent = false;
         work.inline.append(root);
-        let duty: Duty = "Trivial";
+        let duty: ReleaseDuty | null = null;
         let mandatory = false;
         let borrows = false;
         let possible = false;
@@ -192,14 +225,14 @@ export class Releases {
                 const owner = headers.types().nominalOwner(type);
                 const hook = headers.dropHook(owner);
                 const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
-                if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
+                if ((reference || hook !== null) && duty === null) duty = automaticRelease;
                 if (hook !== null) {
                     if (!detached) usesLoans = true;
                     if (discover) this.hookTable().add(new DropSite(type, hook));
                 }
                 if (headers.requiresFinish(owner)) {
                     if (!contingent) mandatory = true;
-                    duty = "MustFinish";
+                    duty = requiredCompletion;
                 }
                 const end = bindings.count();
                 for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
@@ -221,7 +254,7 @@ export class Releases {
                 }
             } else if (kind === "Variable" || kind === "Application") {
                 if (!detached) {
-                    duty = "MustFinish";
+                    duty = requiredCompletion;
                     possible = true;
                 }
             } else if (kind === "Guard") {
@@ -233,7 +266,7 @@ export class Releases {
                 || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
                 if (!detached && (kind === "Callable" || kind === "Interface")) possible = true;
                 if (!detached && kind === "Interface") usesLoans = true;
-                if (duty === "Trivial") duty = "Release";
+                if (duty === null) duty = automaticRelease;
                 if (discover) {
                     if (kind === "Interface" || kind === "Callable") this.hookTable().opaquePayload = true;
                     if (kind === "Shared" || kind === "Mutex") work.persistent.append(headers.types().argument(type, 0));
@@ -272,16 +305,10 @@ export class Releases {
         }
         // An open owner may become trivial. A known completion duty cannot
         // be discharged by any instruction in a body that never starts.
-        if (profile.mandatory || (profile.duty === "MustFinish" && !headers.types().open(storage))) {
+        if (profile.mandatory || (profile.needsFinish() && !headers.types().open(storage))) {
             return abandon(site, syntax.span(source), reports);
         }
         return true;
-    }
-
-    duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
-        storage: TypeId, site: NodeId, reports: mut<Reports>): Duty | null {
-        const profile = this.profile(syntax, bindings, headers, substitutions, storage, site, reports);
-        return profile === null ? null : profile.duty;
     }
 
     profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
@@ -361,7 +388,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     const checked = retained ? headers.types().argument(storage, 0) : storage;
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, checked, site, reports);
     if (profile === null) return false;
-    if (!profile.mandatory && (headers.types().open(checked) || profile.duty !== "MustFinish")) return true;
+    if (!profile.mandatory && (headers.types().open(checked) || !profile.needsFinish())) return true;
     if (!retained && kind === "Nominal" && headers.requiresFinish(headers.types().nominalOwner(storage))) return true;
     const origin = headers.types().kind(checked) === "Nominal" ? bindings.nameNode(headers.types().nominalOwner(checked)) : site;
     return abandon(syntax.span(site), syntax.span(origin), reports);
@@ -377,12 +404,12 @@ function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId)
 
 function mustFinish(inventory: CheckedScopes, node: NodeId): boolean {
     const slot = inventory.releaseAtSource(node);
-    return slot !== null && slot.kind === "MustFinish";
+    return slot !== null && slot.duty.completion();
 }
 
 export function producesObligation(inventory: CheckedScopes, node: NodeId): boolean {
     const slot = inventory.releaseAtSource(node);
-    return slot !== null && slot.role === "Temporary" && slot.kind === "MustFinish";
+    return slot !== null && slot.role.temporary() && slot.duty.completion();
 }
 
 export class Resources {
@@ -418,9 +445,9 @@ export class Resources {
             if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const arm = headers.types().alternative(storage, index);
-                const duty = builder.releases.duty(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
-                if (duty === null) return false;
-                this.cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
+                const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
+                if (profile === null) return false;
+                this.cases.insert(arm.index(), 1, profile.needsFinish() ? 1 : 0);
             }
         }
         writes.trackCases(place, headers.editTypes(), actual);
@@ -450,17 +477,17 @@ export class Resources {
         const guard = syntax.kind(source) === "Using";
         const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
         if (!guard && profile === null) return false;
-        const duty = profile === null ? "GuardRelease" : profile.duty;
+        const duty = profile === null ? guardRelease : profile.duty;
         const usesLoans = profile !== null && profile.usesLoans;
-        if (duty === "Trivial") return true;
+        if (duty === null) return true;
         if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
         const slot = new ReleaseSlot(source, storage, role, duty, region);
         builder.editScopes().recordRelease(slot);
-        if (role === "Binding") {
+        if (role.binding()) {
             appendRow(this.slots, slot);
             if (usesLoans) this.interested.insert(source.index(), 0, 0);
         }
-        if (role === "Overwrite" && duty === "MustFinish") return abandon(syntax.span(source), syntax.span(region), reports);
+        if (role.overwrite() && duty.completion()) return abandon(syntax.span(source), syntax.span(region), reports);
         return true;
     }
 
@@ -479,7 +506,7 @@ export class Resources {
                 this.constructorOwner = headers.requiresFinish(parent);
             } else if (bindings.hasDecorator(owner, "FinishDecorator")) {
                 if (!reports.admitWork("flow", 1, syntax.span(this.root))) return false;
-                const slot = new ReleaseSlot(this.root, receiver, "Binding", "Release", this.root);
+                const slot = new ReleaseSlot(this.root, receiver, bindingRelease, automaticRelease, this.root);
                 builder.editScopes().recordRelease(slot);
                 appendRow(this.slots, slot);
                 const root = writes.places().root(this.root, receiver);
@@ -490,9 +517,9 @@ export class Resources {
                     if (syntax.kind(field) !== "Field" || headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") continue;
                     const storage = headers.typeAt(field);
                     if (storage === null) return false;
-                    const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, storage, field, reports);
-                    if (duty === null) return false;
-                    if (duty === "MustFinish") {
+                    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, field, reports);
+                    if (profile === null) return false;
+                    if (profile.needsFinish()) {
                         const place = writes.places().project(root, bindings.declarationAt(index), storage);
                         this.mandatory.insert(place.id.index(), 0, rowCount(this.children));
                         appendRow(this.children, place);
@@ -500,7 +527,7 @@ export class Resources {
                     }
                 }
             } else if (!this.register(syntax, bindings, headers, builder, this.root, receiver,
-                "Binding", this.root, reports)) return false;
+                bindingRelease, this.root, reports)) return false;
         }
         const count = headers.types().parameterCount(signature);
         const modifier = syntax.functionModifier(this.root);
@@ -509,7 +536,7 @@ export class Resources {
             const source = syntax.parameter(this.root, slot);
             const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
-                || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
+                || !this.register(syntax, bindings, headers, builder, source, storage, bindingRelease, this.root, reports)) return false;
             if (headers.types().kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
                 const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
@@ -524,7 +551,7 @@ export class Resources {
         writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (action.access !== "Value") return true;
-            if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
+            if (!this.register(syntax, bindings, headers, builder, node, action.storage, bindingRelease, region, reports)) return false;
             if (headers.types().kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
             const actual = action.kind === "DeclareLocal" ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
             const place = writes.places().root(node, action.storage);
@@ -539,7 +566,7 @@ export class Resources {
                 ? null : writes.locate(syntax, definition, target);
             const previous = place === null ? target.type : writes.installedCases(place);
             if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
-                && !this.register(syntax, bindings, headers, builder, node, previous, "Overwrite", region, reports)) return false;
+                && !this.register(syntax, bindings, headers, builder, node, previous, overwriteRelease, region, reports)) return false;
             if (place !== null) writes.installCases(place, installedType(syntax, builder, node));
             return true;
         }
@@ -557,7 +584,7 @@ export class Resources {
                 && this.cases !== null && headers.types().kind(left.type) === "Union" ? left.place : null;
             const previous = field === null ? left.type : writes.installedCases(field);
             if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
-                installation ? "Installation" : "Overwrite", region, reports)) return false;
+                installation ? installationRelease : overwriteRelease, region, reports)) return false;
             if (installation && mustFinish(builder.activeScopes(), node)) {
                 if (action.kind === "ConditionalFieldWrite" && this.owes(headers.types(), left.type, previous, syntax.span(node), reports)) {
                     return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
@@ -580,7 +607,7 @@ export class Resources {
             if (action.moving || action.captures === null) return true;
         } else if (action.kind !== "ExplicitMove" && action.kind !== "MoveClosure" && action.kind !== "ExplicitCopy"
             && action.kind !== "ResourceCall" && action.kind !== "Await") return true;
-        return this.register(syntax, bindings, headers, builder, node, action.type, "Temporary", region, reports);
+        return this.register(syntax, bindings, headers, builder, node, action.type, temporaryRelease, region, reports);
     }
 
     leave(this: mut<Resources>, boundary: NodeId): NodeList | null {
@@ -637,7 +664,7 @@ export class Resources {
             if (slot.source.index() < boundary.index()) break;
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
-            if (slot.kind === "MustFinish" && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
+            if (slot.duty.completion() && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
                 if (!failing) return abandon(span, syntax.span(slot.source), reports);
                 return failures.protect(syntax, site, syntax.span(slot.source), disposalRisk, reports);
             }

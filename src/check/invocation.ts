@@ -12,7 +12,7 @@ import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
-import { releaseFailure, Resources } from "./release.js";
+import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import type { Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
@@ -161,7 +161,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
             && locals.resources !== null) {
             const error = headers.editTypes().errorType();
             if (!locals.resources.register(syntax, bindings, headers, builder,
-                caught, error, "Binding", scan.control.handler().body, reports)) return false;
+                caught, error, bindingRelease, scan.control.handler().body, reports)) return false;
         }
         return true;
     }

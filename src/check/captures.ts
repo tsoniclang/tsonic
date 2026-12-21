@@ -272,9 +272,9 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
         }
         if (locals.writes.live() && !locals.writes.available(place, false, site, reports)) return false;
         if (closure.moving) {
-            const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
-            if (duty === null) return false;
-            if (duty === "MustFinish" || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
+            if (profile === null) return false;
+            if (profile.needsFinish() || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
                 return invalid(syntax, capture.site, capture.root, reports);
             }
             if (place.depth === 0) {

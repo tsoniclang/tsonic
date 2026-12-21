@@ -236,17 +236,20 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
         if (instance !== null && !instance.prepare(headers.editTypes(), builder.substitutions, slot.storage, reports, site)) return false;
         const actual = instance === null ? slot.storage : instance.type(headers.types(), slot.storage);
         if (instance !== null && headers.types().open(slot.storage)) {
-            if (slot.role === "Binding" && syntax.kind(slot.source) === "Parameter"
+            if (slot.role.binding() && syntax.kind(slot.source) === "Parameter"
                 && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
                 && bindings.hasDecorator(declaration, "FinishDecorator");
-            const duty = terminal || slot.kind === "GuardRelease" ? slot.kind
-                : builder.releases.duty(syntax, bindings, headers, builder.substitutions, actual, slot.source, reports);
-            if (duty === null) return false;
-            const closed = duty === "Trivial" ? null : new ReleaseSlot(slot.source, actual, slot.role, duty, slot.region);
+            let closed: ReleaseSlot | null;
+            if (terminal || slot.duty.guard()) closed = new ReleaseSlot(slot.source, actual, slot.role, slot.duty, slot.region);
+            else {
+                const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, actual, slot.source, reports);
+                if (profile === null) return false;
+                closed = profile.duty === null ? null : new ReleaseSlot(slot.source, actual, slot.role, profile.duty, slot.region);
+            }
             instance.recordRelease(slot.source, closed);
-            if (closed === null && slot.role === "Binding") bindingsChanged = true;
+            if (closed === null && slot.role.binding()) bindingsChanged = true;
             if (closed === null) continue;
         }
         if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, specialization, reports)) return false;

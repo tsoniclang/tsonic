@@ -4,7 +4,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedScopes, Completion, ScopeTableId } from "../check/contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
-import type { ReleaseKind } from "../check/release.js";
+import type { ReleaseSlot } from "../check/release.js";
 import type { ExitKind } from "../check/operations.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -12,6 +12,15 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import type { ContextRef, NodeRef, ScopeRef } from "./references.js";
+
+export type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
+
+export function releaseName(slot: ReleaseSlot): ReleaseKind {
+    if (slot.duty.automatic()) return "Release";
+    if (slot.duty.guard()) return "GuardRelease";
+    if (slot.duty.completion()) return "MustFinish";
+    throw new Error("Unknown cleanup duty");
+}
 
 class LoopRange {
     readonly outer: uint32;
@@ -285,8 +294,8 @@ export class ExitRange {
     cleanupKind(index: uint32): ReleaseKind {
         const site = this.#data.bodies.cleanupSource(this.#inventory, this.#slot, this.#specialization, index);
         const slot = this.#data.bodies.releaseAt(this.#inventory, site, this.#specialization);
-        if (slot === null || slot.role !== "Binding") throw new Error("Missing cleanup binding");
-        return slot.kind;
+        if (slot === null || !slot.role.binding()) throw new Error("Missing cleanup binding");
+        return releaseName(slot);
     }
 
     count(): uint32 { return this.#data.bodies.scopes(this.#inventory).rangeAt(this.#slot).exitCount(); }

@@ -593,8 +593,8 @@ export class ScalarFacts {
             if (frame.replacement()) {
                 if (value === null) throw new Error("Missing replacement value");
                 const slot = builder.releaseAt(frame.node, frame.specialization);
-                if (slot !== null && (slot.role === "Overwrite" || slot.role === "Installation")) {
-                    if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
+                if (slot !== null && (slot.role.overwrite() || slot.role.installation())) {
+                    if (slot.role.installation() && !reports.admitEvaluationBytes(frame.site, 4)) return null;
                     const old = frame.prior(run.calls, syntax, builder);
                     if (old !== null) {
                         const child = release(syntax, run.calls, old, slot.source, frame.site, frame.active, reports);

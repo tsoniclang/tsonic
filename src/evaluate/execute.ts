@@ -273,7 +273,7 @@ export class Activation {
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
                 const release = builder.releaseAt(parameter, storage.specialization);
-                if (release === null || release.role !== "Binding") continue;
+                if (release === null || !release.role.binding()) continue;
                 this.withdraw(storage, syntax, builder, parameter);
                 if (this.release !== null) return null;
             }

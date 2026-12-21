@@ -179,6 +179,14 @@ is reclassified as a new obligation to finish the whole receiver.
 The template retains the symbolic obligation. An unknown T may not
 be discarded merely because one concrete caller supplies int32.
 
+A missing storage profile stops the check. A successful profile can
+have no cleanup duty. Otherwise retain automatic release or required
+completion, with completion taking precedence during traversal. Keep
+the independent fact that completion is already unconditional. Guard
+release is selected by the acquisition itself. Record the selected
+duty and the slot's role as separate closed values. Translate these
+to the published names at the checked reader, including for scope exits.
+
 For a union owner with a mandatory alternative, keep the occupied
 alternatives separately from readability in the same flow journal.
 Refinement restricts them. A move contributes no value to the join.
