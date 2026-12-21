@@ -9,7 +9,7 @@ import { editLast } from "../platform/stack.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, summarizeCaptures } from "./captures.js";
-import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./contexts.js";
+import { type BodyBuilder, type CheckedScopes, Completion, type ExitStreamId } from "./contexts.js";
 import { Control } from "./control.js";
 import { Handler, abandoned, intercept } from "./handlers.js";
 import { releaseFailure, Resources } from "./release.js";
@@ -24,14 +24,14 @@ class BlockScan {
     readonly control: Control;
     loops: List<Repetition>;
     branches: List<Split>;
-    exits: List<Completion>;
+    exits: ExitStreamId;
     retry: Repetition | null;
     valid: boolean;
 
-    constructor(syntax: Syntax, root: NodeId) {
+    constructor(syntax: Syntax, root: NodeId, exits: ExitStreamId) {
         this.loops = createList<Repetition>();
         this.branches = createList<Split>();
-        this.exits = createList<Completion>();
+        this.exits = exits;
         this.retry = null;
         this.valid = true;
         this.control = new Control(syntax, root);
@@ -51,10 +51,10 @@ class Invocation {
     readonly scan: BlockScan | null;
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
-        owner: DeclarationId, root: NodeId, site: NodeId | null, creator: Initialization | null) {
+        owner: DeclarationId, root: NodeId, site: NodeId | null, creator: Initialization | null, scopes: mut<CheckedScopes>) {
         this.cursor = new Statement();
         this.root = root;
-        this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
+        this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root, scopes.openStream()) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
         const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, site, creator);
         if (site === null) this.locals = new LocalFlow(flow, null);
@@ -67,10 +67,10 @@ class Invocation {
 }
 
 export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, root: NodeId, site: NodeId | null, scopes: mut<CheckedScopes> | null,
+    owner: DeclarationId, root: NodeId, site: NodeId | null, scopes: mut<CheckedScopes>,
     requests: mut<NodeList> | null, reports: mut<Reports>): boolean {
     let creators = createList<Invocation>();
-    let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site, null);
+    let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site, null, scopes);
     const definition = bindings.definition(owner);
     if (site === null && syntax.functionModifier(definition) !== null) {
         const count = syntax.parameterCount(definition);
@@ -79,7 +79,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     }
     while (true) {
         const arrow = frame.locals.arrow;
-        if (scopes !== null && !builder.preparation.trial() && frame.locals.resources === null) {
+        if (!builder.preparation.trial() && frame.locals.resources === null) {
             const resources = new Resources(scopes, arrow === null ? definition : arrow.site, headers.types());
             if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
             frame.locals.resources = resources;
@@ -102,7 +102,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         const next = frame.cursor.suspended;
         if (next !== null) {
             appendRow(creators, frame);
-            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next, frame.locals.writes);
+            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next, frame.locals.writes, scopes);
             continue;
         }
         if (rowCount(creators) === 0) return valid;
@@ -150,7 +150,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
 }
 
 function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
-    scan: mut<BlockScan>, definition: NodeId, reports: mut<Reports>): boolean {
+    scan: mut<BlockScan>, ranges: mut<CheckedScopes>, definition: NodeId, reports: mut<Reports>): boolean {
     const handler = locals.handler;
     if (handler === null) throw new Error("Missing handler");
     const previous = scan.control.handler().body;
@@ -164,6 +164,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
         return true;
     }
     locals.handler = handler.parent;
+    const inner = scan.exits;
     scan.exits = handler.outer;
     if (handler.resumes()) {
         if (!reports.admitWork("flow", rowCount(handler.transfers), syntax.span(handler.site))) return false;
@@ -176,18 +177,18 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
     }
     const protectedExit = syntax.catchBody(handler.site) === null ? null : syntax.tryBody(handler.site);
     const finalizer = syntax.finallyBody(handler.site);
-    if (!reports.admitWork("flow", rowCount(handler.exits), syntax.span(handler.site))) return false;
-    for (let index: uint32 = 0; index < rowCount(handler.exits); index += 1) {
-        const exit = rowAt(handler.exits, index);
+    if (!reports.admitWork("flow", ranges.terminalCount(inner), syntax.span(handler.site))) return false;
+    for (let index: uint32 = 0; index < ranges.terminalCount(inner); index += 1) {
+        const exit = ranges.terminal(inner, index);
         if (exit.kind === "Throw" && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
         if (exit.kind !== "NoReturn" && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
-        appendRow(scan.exits, exit);
+        ranges.record(scan.exits, exit);
     }
     return handler.finish(syntax, headers, builder, locals, scan.control, reports);
 }
 
 function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, id: DeclarationId,
-    frame: mut<Invocation>, scan: mut<BlockScan>, ranges: mut<CheckedScopes> | null, reports: mut<Reports>): boolean {
+    frame: mut<Invocation>, scan: mut<BlockScan>, ranges: mut<CheckedScopes>, reports: mut<Reports>): boolean {
     const block = frame.root;
     const locals = frame.locals;
     const cursor = frame.cursor;
@@ -203,16 +204,16 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (point === "Protect") {
             const handler = new Handler(syntax, control.statement(), locals, scan.exits);
             locals.handler = handler;
-            scan.exits = handler.exits;
+            scan.exits = ranges.openStream();
             control.protect();
             continue;
         }
         if (point === "Handler") {
-            if (!handle(syntax, bindings, headers, builder, locals, scan, definition, reports)) return false;
+            if (!handle(syntax, bindings, headers, builder, locals, scan, ranges, definition, reports)) return false;
             continue;
         }
         if (point === "Open") {
-            const loop: Repetition = scan.retry ?? new Repetition(control.statement(), scan.exits);
+            const loop: Repetition = scan.retry ?? new Repetition(control.statement(), scan.exits, ranges.openStream());
             scan.retry = loop;
             if (!loop.start(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports)) return false;
             scan.retry = null;
@@ -221,16 +222,16 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             continue;
         }
         if (point === "Back") {
-            let loop = popRow(loops);
-            const outcome = loop.finish(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports);
+            const outcome = editLast(loops).finish(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports);
             if (outcome === null) return false;
+            const loop = popRow(loops);
             scan.exits = loop.previous;
             if (outcome === "Repeat") scan.retry = loop;
             else if (!loop.valid) scan.reject();
             continue;
         }
         if (point === "Enter") {
-            control.enter(rowCount(scan.exits));
+            control.enter(ranges.terminalCount(scan.exits));
             continue;
         }
         if (point === "Leave") {
@@ -249,8 +250,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 if (reports.stopped()) return false;
                 scan.reject();
             }
-            if (ranges === null) throw new Error("Missing lexical ranges");
-            ranges.store(bindings.scopeOf(closed.node), new ScopeExits(closed.node, closed.first, scan.exits, control.live(), cleanup));
+            ranges.store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, control.live(), cleanup);
             continue;
         }
         if (point === "Alternate") {
@@ -278,7 +278,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
                 if (control.live()) {
                     const jump = new Completion(form, statement, null);
-                    appendRow(scan.exits, jump);
+                    ranges.record(scan.exits, jump);
                     if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, jump, reports)) return false;
                 }
             }
@@ -293,7 +293,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (control.live() && terminator !== "Normal") {
             const exit = new Completion(terminator, statement, cursor.returned);
             if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
-            appendRow(scan.exits, exit);
+            ranges.record(scan.exits, exit);
         }
         if (!accepted) scan.reject();
         if (form === "If") {

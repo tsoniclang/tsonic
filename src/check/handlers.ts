@@ -4,7 +4,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { BodyBuilder, Completion } from "./contexts.js";
+import type { BodyBuilder, Completion, ExitStreamId } from "./contexts.js";
 import type { Control } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
 import type { OperandExit } from "./operand-exits.js";
@@ -26,9 +26,8 @@ export class Transfer {
 export class Handler {
     readonly parent: Handler | null;
     readonly site: NodeId;
-    readonly outer: List<Completion>;
+    readonly outer: ExitStreamId;
     readonly split: Split;
-    exits: List<Completion>;
     transfers: List<Transfer>;
     readonly normal: Incoming;
     private readonly combined: Incoming;
@@ -41,8 +40,7 @@ export class Handler {
     private closing: boolean;
     private pendingOwner: NodeId | null;
 
-    constructor(syntax: Syntax, site: NodeId, locals: mut<LocalFlow>, outer: List<Completion>) {
-        this.exits = createList<Completion>();
+    constructor(syntax: Syntax, site: NodeId, locals: mut<LocalFlow>, outer: ExitStreamId) {
         this.transfers = createList<Transfer>();
         this.normal = new Incoming();
         this.combined = new Incoming();

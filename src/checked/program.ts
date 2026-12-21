@@ -100,8 +100,9 @@ export class CheckedProgram {
         const owner = validate(this.#data.refs.context, context, this.#data.bodies.contextCount());
         if (!owner.ok()) return Read.failure<ExitRange>(owner.issue());
         const key = new ContextId(owner.value());
-        const record = this.#data.bodies.exitOf(new ScopeId(position.value()), key);
+        const selected = this.#data.bodies.context(key);
+        const record = selected.scopes === null ? null : selected.scopes.exits(new ScopeId(position.value()));
         if (record === null) return Read.crossed<ExitRange>();
-        return Read.success(new ExitRange(this.#data, record, scope, context, this.#data.bodies.context(key)));
+        return Read.success(new ExitRange(this.#data, record, scope, context, selected));
     }
 }

@@ -270,7 +270,8 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         appendRow(frames, new TrialFrame(parent, trial, builder, headers, reports));
         preparation.arrows = trial;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
-        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, null, null, reports);
+        let trialScopes = new CheckedScopes(id, null);
+        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, trialScopes, null, reports);
         if (reports.stopped()) return false;
         if (trial.waiting !== null) {
             trial = null;

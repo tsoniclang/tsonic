@@ -154,21 +154,32 @@ export class Completion implements ImplicitlyCopyable {
     }
 }
 
+export class ExitStreamId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) {
+        this.position = position;
+    }
+
+    index(): uint32 { return this.position; }
+}
+
 export class ScopeExits {
     readonly block: NodeId;
     readonly first: uint32;
     readonly after: uint32;
     readonly normal: boolean;
-    private readonly terminals: List<Completion>;
+    readonly stream: ExitStreamId;
     private readonly cleanups: List<ReleaseSlot> | null;
 
-    constructor(block: NodeId, first: uint32, terminals: List<Completion>, normal: boolean, cleanups: List<ReleaseSlot> | null) {
+    constructor(block: NodeId, first: uint32, after: uint32, stream: ExitStreamId, normal: boolean, cleanups: List<ReleaseSlot> | null) {
+        if (first > after) throw new Error("Inverted scope exit range");
         this.cleanups = cleanups;
         this.block = block;
         this.first = first;
-        this.after = rowCount(terminals);
+        this.after = after;
         this.normal = normal;
-        this.terminals = terminals;
+        this.stream = stream;
     }
 
     cleanup(instance: Instance | null): List<ReleaseSlot> | null {
@@ -176,12 +187,6 @@ export class ScopeExits {
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
-
-    exit(position: uint32): Completion {
-        if (!isUint32(position) || position >= this.exitCount()) throw new RangeError("Invalid exit");
-        const index = this.first + position;
-        return index === this.after ? new Completion("Normal", this.block, null) : rowAt(this.terminals, index);
-    }
 }
 
 export class CheckedScopes {
@@ -189,12 +194,14 @@ export class CheckedScopes {
     readonly declaration: DeclarationId;
     private readonly firstScope: ScopeId | null;
     private ranges: List<ScopeExits | null>;
+    private streams: List<List<Completion>>;
     private releases: List<ReleaseSlot> | null;
     private bySite: PairIndex | null;
 
     constructor(declaration: DeclarationId, first: ScopeId | null) {
         this.kind = "Scopes";
         this.ranges = createList<ScopeExits | null>();
+        this.streams = createList<List<Completion>>();
         this.releases = null;
         this.bySite = null;
         this.declaration = declaration;
@@ -243,12 +250,44 @@ export class CheckedScopes {
         return true;
     }
 
-    store(this: mut<CheckedScopes>, scope: ScopeId, exits: ScopeExits): void {
+    openStream(this: mut<CheckedScopes>): ExitStreamId {
+        const stream = new ExitStreamId(rowCount(this.streams));
+        appendRow(this.streams, createList<Completion>());
+        return stream;
+    }
+
+    streamCount(): uint32 { return rowCount(this.streams); }
+
+    restart(this: mut<CheckedScopes>, loop: ExitStreamId, mark: uint32): void {
+        if (loop.index() >= mark || mark > rowCount(this.streams)) throw new Error("Crossed loop stream");
+        while (rowCount(this.streams) > mark) popRow(this.streams);
+        replaceRow(this.streams, loop.index(), createList<Completion>());
+    }
+
+    record(this: mut<CheckedScopes>, stream: ExitStreamId, exit: Completion): void {
+        appendRow(editRow(this.streams, stream.index()), exit);
+    }
+
+    terminalCount(stream: ExitStreamId): uint32 { return rowCount(rowAt(this.streams, stream.index())); }
+
+    terminal(stream: ExitStreamId, position: uint32): Completion {
+        return rowAt(rowAt(this.streams, stream.index()), position);
+    }
+
+    exit(range: ScopeExits, position: uint32): Completion {
+        if (!isUint32(position) || position >= range.exitCount()) throw new RangeError("Invalid exit");
+        const index = range.first + position;
+        return index === range.after ? new Completion("Normal", range.block, null) : this.terminal(range.stream, index);
+    }
+
+    store(this: mut<CheckedScopes>, scope: ScopeId, block: NodeId, first: uint32, stream: ExitStreamId,
+        normal: boolean, cleanups: List<ReleaseSlot> | null): void {
         if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
         const slot = scope.index() - this.first().index();
         while (rowCount(this.ranges) <= slot) appendRow(this.ranges, null);
         if (rowAt(this.ranges, slot) !== null) throw new Error("Repeated scope completion");
-        replaceRow(this.ranges, slot, exits);
+        const after = this.terminalCount(stream);
+        replaceRow(this.ranges, slot, new ScopeExits(block, first, after, stream, normal, cleanups));
     }
 
     rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
@@ -334,6 +373,17 @@ export class CheckedContext {
         this.declaration = definition.declaration;
         this.body = body;
         this.entry = entry;
+    }
+
+    hasRoot(scope: ScopeId, block: NodeId): boolean {
+        if (this.scopes === null || this.body === null || this.scopes.declaration.index() !== this.declaration.index()
+            || this.body.declaration().index() !== this.declaration.index() || this.scopes.first().index() !== scope.index()
+            || this.body.scopes.first().index() !== scope.index()) return false;
+        const range = this.scopes.exits(scope);
+        const root = this.body.root();
+        return range !== null && range.block.index() === block.index() && root.block.index() === block.index()
+            && range.stream.index() === root.stream.index() && range.first === root.first && range.after === root.after
+            && range.normal === root.normal;
     }
 }
 
@@ -432,11 +482,6 @@ export class Bodies {
         if (role === "StaticMethodTemplate") return "StaticMethod";
         if (role === "FunctionTemplate") return "Function";
         return role;
-    }
-
-    exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {
-        const scopes = this.context(context).scopes;
-        return scopes === null ? null : scopes.exits(scope);
     }
 }
 

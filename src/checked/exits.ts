@@ -82,7 +82,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const last = finalizer !== null && frame.body.index() === finalizer.index();
             if (!last && control.live()) region.normal = true;
             for (let position: uint32 = 0; position < next; position += 1) {
-                const exit = root.exit(position);
+                const exit = ranges.exit(root, position);
                 if (first && caught !== null && exit.kind === "Throw") continue;
                 appendRow(region.pending, exit);
             }
@@ -110,7 +110,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                     if (exit.kind === "Break") editLast(loops).breaks += 1;
                     continue;
                 }
-                const observed = outer.exit(next);
+                const observed = ranges.exit(outer, next);
                 if (exit.source.index() !== observed.source.index() || exit.kind !== observed.kind) throw new Error("Crossed handler exit");
                 next += 1;
             }
@@ -128,16 +128,16 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             appendRow(loops, new LoopRange(stream, next));
             stream = 0;
             const initial = syntax.loopInitializer(node);
-            const stop = initial !== null && next < root.exitCount() && root.exit(next).source.index() === initial.index();
+            const stop = initial !== null && next < root.exitCount() && ranges.exit(root, next).source.index() === initial.index();
             if (stop) {
-                if (!control.live() || root.exit(next).kind !== "NoReturn") throw new Error("Invalid initializer exit");
+                if (!control.live() || ranges.exit(root, next).kind !== "NoReturn") throw new Error("Invalid initializer exit");
                 stream += 1;
                 next += 1;
             }
             const action = bodies.actionAt(node);
             if (action === null || action.kind !== "Branch") throw new Error("Unclosed loop");
             if (!stop && control.live() && action.outcome === "Neither") {
-                const exit = root.exit(next);
+                const exit = ranges.exit(root, next);
                 if (exit.kind !== "NoReturn" || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
                 stream += 1;
                 next += 1;
@@ -150,8 +150,8 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (node === null) throw new Error("Missing loop");
             const range = popRow(loops);
             const step = syntax.loopStep(node);
-            if (step !== null && next < root.exitCount() && root.exit(next).source.index() === step.index()) {
-                if (!control.stepLive() || root.exit(next).kind !== "NoReturn") throw new Error("Invalid loop update exit");
+            if (step !== null && next < root.exitCount() && ranges.exit(root, next).source.index() === step.index()) {
+                if (!control.stepLive() || ranges.exit(root, next).kind !== "NoReturn") throw new Error("Invalid loop update exit");
                 next += 1;
             }
             const terminals = next - range.first;
@@ -200,7 +200,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (control.live()) {
                 stream += 1;
                 if (region !== null && region.loops === rowCount(loops)) {
-                    const jump = root.exit(next);
+                    const jump = ranges.exit(root, next);
                     if (jump.source.index() !== statement.index() || jump.kind !== kind) throw new Error("Crossed protected jump");
                     next += 1;
                 } else {
@@ -211,7 +211,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             control.advance(true, null, false);
             continue;
         }
-        const exit = next < root.exitCount() ? root.exit(next) : null;
+        const exit = next < root.exitCount() ? ranges.exit(root, next) : null;
         const terminal = exit !== null && exit.source.index() === statement.index();
         if (terminal) {
             if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")
@@ -228,7 +228,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     }
     if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");
     if (control.live()) {
-        const exit = entry.exit(next);
+        const exit = ranges.exit(entry, next);
         if (exit.kind !== "Normal" || exit.source.index() !== entry.block.index()) throw new Error("Missing fallthrough");
         next += 1;
     }
@@ -261,12 +261,15 @@ export class CheckedExit {
 export class ExitRange {
     readonly #data: ProgramData;
     readonly #body: ScopeExits;
+    readonly #scopes: CheckedScopes;
     readonly #cleanups: List<ReleaseSlot> | null;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
     constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
         this.#data = data;
+        if (owner.scopes === null) throw new Error("Missing exit owner");
+        this.#scopes = owner.scopes;
         this.#body = body;
         this.#cleanups = body.cleanup(owner.instance);
         this.#scope = scope;
@@ -291,7 +294,7 @@ export class ExitRange {
     count(): uint32 { return this.#body.exitCount(); }
 
     at(position: uint32): CheckedExit {
-        const exit = this.#body.exit(position);
+        const exit = this.#scopes.exit(this.#body, position);
         const source = issueCredential(this.#data.refs.node, exit.source.index());
         const block = issueCredential(this.#data.refs.node, this.#body.block.index());
         return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);

@@ -73,6 +73,17 @@ infer either from a target exception table.
   surviving transfers leave the construct; a caught throw is not a failed
   invocation. Qualified checked observations use source identities from
   the same context. Closure creation does not count as executing its body.
+  The declaration's scope table owns the terminal streams. A block
+  snapshots a stream identifier and its half-open interval. Ordinary
+  nested blocks share a stream. A loop or protected construct collects
+  its own terminals before forwarding surviving transfers. Keep the
+  lexical `for` range including breaks and excluding continues. On a
+  retry, clear the loop stream and retire streams opened since the
+  iteration mark. Preserve nested bodies checked in the initializer
+  before that mark. Keep the active loop and its stream on the stack
+  when checking the update expression pauses to check an arrow body.
+  Pop only after the back edge settles. A speculative invocation
+  publishes no streams.
 
 ## Owner inventory
 

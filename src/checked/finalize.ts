@@ -271,7 +271,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
                     || concrete.body === null || concrete.instance.signature.index() !== concrete.body.callableType().index()
                     || concrete.body.resultType().index() !== headers.bodyResult(declaration, concrete.instance.signature).index()
-                    || headers.types().open(concrete.instance.signature) || concrete.body.root() !== body.root()) {
+                    || headers.types().open(concrete.instance.signature) || !concrete.hasRoot(scope, block)) {
                     throw new Error("Unclosed template instance");
                 }
                 entries += 1;
@@ -279,14 +279,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         if (bindings.blockNode(scope).index() !== block.index()
             || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
-            || body.declaration().index() !== declaration.index()
             || body.functionNode().index() !== definition.index()
-            || body.scopes.first().index() !== scope.index() || body.body().index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
             || body.resultType().index() !== headers.bodyResult(declaration, headers.callableType(declaration)).index()
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block"
-            || bodies.exitOf(scope, context) !== body.root()) {
+            || !bodies.context(context).hasRoot(scope, block)) {
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
