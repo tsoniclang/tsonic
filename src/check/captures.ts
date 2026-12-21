@@ -257,11 +257,12 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
     if (closure === null || closure.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {
         throw new Error("Missing committed capture plan");
     }
-    const captures = closure.captures;
+    const count = closure.captures.count();
+    const moving = closure.moving;
     const site = syntax.span(arrow);
-    if (!reports.admitWork("access", captures.count(), site)) return false;
-    for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
-        const capture = captures.at(slot);
+    if (!reports.admitWork("access", count, site)) return false;
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const capture = builder.captureAt(arrow, slot);
         const place = capturePlace(syntax, builder, locals.writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
         const origin = syntax.span(capture.root);
@@ -271,7 +272,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
             return false;
         }
         if (locals.writes.live() && !locals.writes.available(place, false, site, reports)) return false;
-        if (closure.moving) {
+        if (moving) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
             if (profile === null) return false;
             if (profile.needsFinish() || !movable(syntax, bindings, headers, builder, owner, capture, place)) {

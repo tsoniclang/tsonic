@@ -2,6 +2,7 @@ import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { Calls } from "./slots.js";
+import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, ActionKind, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
@@ -271,7 +272,7 @@ export class Frame {
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, action: Action, required: boolean, initializers: boolean): NodeId | null {
         if (this.captured !== null || action.kind === "FunctionValue") return null;
         if (action.kind === "Closure") {
-            const plan = action.captures;
+            const plan: borrow<CapturePlan | null> = action.captures;
             return this.environment === null && plan !== null && this.next < plan.count() ? plan.at(this.next).site : null;
         }
         if (action.kind === "MethodCall" && this.next === 0) return action.target.base;

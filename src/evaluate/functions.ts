@@ -185,7 +185,7 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     if (calls.captures === null) throw new Error("Missing capture storage");
     const action = decision(builder, frame.node);
     if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
-    const plan = action.captures;
+    const plan: borrow<CapturePlan> = action.captures;
     if (frame.next !== 0) {
         if (action.moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
         calls.captures.acquire(key, false, frame.takeCapture());

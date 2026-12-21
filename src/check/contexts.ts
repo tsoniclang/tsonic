@@ -6,7 +6,7 @@ import { InterfaceSupply, type Interfaces } from "./interfaces.js";
 import { Continuations } from "./continuations.js";
 import { Retention } from "./retention.js";
 import { Releases, type ReleaseSlot } from "./release.js";
-import type { CapturePlan } from "./environment.js";
+import type { Capture, CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Replacements } from "./receiver.js";
@@ -978,6 +978,12 @@ export class BodyBuilder {
         let call = this.sites.edit(node);
         if (call.kind !== "ValueCall") throw new Error("Missing callable value invocation");
         if (supplier !== null) call.requireExclusive(supplier);
+    }
+
+    captureAt(arrow: NodeId, slot: uint32): Capture {
+        const closure = this.action(arrow);
+        if (closure === null || closure.kind !== "Closure" || closure.captures === null) throw new Error("Missing capture plan");
+        return closure.captures.at(slot);
     }
 
     recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: owned<CapturePlan>): void {

@@ -33,7 +33,10 @@ value and separately to the callable's eventual result.
 5. Keep one capture plan on the selected Closure. Movement belongs to
    the closure. A slot records its root, site, projection depth and
    whether the body can write through it. These small facts can be
-   copied to a cleanup work list. A moving closure owns every slot,
+   copied to a cleanup work list. During body construction, retain the
+   arrow and ordinal across updates, read the slot before each update
+   and keep the plan in its original closure. Inspection alone may use
+   a read loan to the plan. A moving closure owns every slot,
    even for a read-only use. Otherwise a writing slot gets exclusive
    access and the others get shared access. Derive the public grant
    from those same facts. At creation, reopen

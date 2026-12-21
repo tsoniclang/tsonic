@@ -411,7 +411,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (cursor.prepared !== null && !visit.blocked
                 && !cursor.prepared.handoff(syntax, headers, node, action, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
-                && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
+                && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && (action.kind === "Yield" || action.kind === "Await") && locals.resources !== null) {
                 const held = cursor.prepared === null ? null : cursor.prepared.first();

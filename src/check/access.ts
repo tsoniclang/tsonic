@@ -24,7 +24,7 @@ import { type Access, addressAccess, evaluateAccess, invokeAccess, moveAccess, m
     storeAccess, transferAccess, acquireResult, acquireSelection, changeArm, completeExit, deliverGrants, joinArms,
     openArms, recordTransfer, releaseGrants, retainOperand, Delivery, Handoff, Operand, ProjectionId, Release, Result,
     Schedule, Selection } from "./operands.js";
-import { type Action, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
+import { type Action, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
 
 class Projection implements ImplicitlyCopyable {
     readonly field: DeclarationId | null;
@@ -286,24 +286,29 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
 }
 
 function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>, held: mut<Grants>,
-    task: Operand, arrow: NodeId, closure: Closure, region: uint32 | null, reports: mut<Reports>): boolean {
-    const plan = closure.captures;
-    if (plan === null) return true;
+    task: Operand, arrow: NodeId, region: uint32 | null, reports: mut<Reports>): boolean {
+    const closure = builder.action(arrow);
+    if (closure === null || closure.kind !== "Closure") throw new Error("Missing selected closure");
+    if (closure.captures === null) return true;
+    const count = closure.captures.count();
+    const writing = closure.captures.writes;
+    const moving = closure.moving;
+    const type = closure.type;
     const site = syntax.span(arrow);
-    if (plan.writes && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
+    if (writing && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
         reports.report(Finding.access("ARROW02", site, task.origin === null ? null : syntax.span(task.origin)));
         return false;
     }
-    if (!reports.admitWork("access", plan.count(), site)) return false;
+    if (!reports.admitWork("access", count, site)) return false;
     let sources = createList<Support>();
-    for (let index: uint32 = 0; index < plan.count(); index += 1) {
-        const capture = plan.at(index);
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const capture = builder.captureAt(arrow, index);
         const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
-        const access = closure.moving ? moveAccess : capture.writes ? mutAccess : readAccess;
+        const access = moving ? moveAccess : capture.writes ? mutAccess : readAccess;
         const demand = new Operand(arrow, access, null, null, task.delivery, null, false);
         if (!held.acquire(syntax, writes, demand, place, region, reports)) return false;
-        if (!closure.moving) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
+        if (!moving) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
         else {
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, capture.site, reports);
             if (profile === null || reports.stopped()) return false;
@@ -332,10 +337,10 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     }
     if (region === null && writes.live() && rowCount(sources) !== 0) {
         let loans = writes.ensureLoans();
-        loans.bind(writes, arrow, plan.writes, sources, arrow);
-        if (closure.moving && !task.access.same(evaluateAccess)) {
+        loans.bind(writes, arrow, writing, sources, arrow);
+        if (moving && !task.access.same(evaluateAccess)) {
             const prepared = new Operand(arrow, transferAccess, null, null, task.delivery, null, false);
-            const environment = writes.places().root(arrow, closure.type);
+            const environment = writes.places().root(arrow, type);
             if (!held.acquire(syntax, writes, prepared, environment, region, reports)) return false;
         }
     }
@@ -484,7 +489,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             }
         }
         if (action.kind === "Closure") {
-            if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node, action,
+            if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node,
                 inactive === null ? null : inactive.lookup(node.index(), 0), reports)) return false;
             continue;
         }

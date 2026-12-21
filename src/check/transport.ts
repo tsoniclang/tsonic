@@ -8,14 +8,13 @@ import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Support } from "./loans.js";
-import type { Capture } from "./environment.js";
+import type { Capture, CapturePlan } from "./environment.js";
 import { callableSource, type InvocationTarget, invokedDefinition } from "./failures.js";
 import type { Handlers } from "./handlers.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import type { Action } from "./operations.js";
 
 function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): InvocationTarget | null {
     const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
@@ -47,7 +46,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         if (kind !== "Arrow") continue;
         const action = builder.action(initializer);
         if (action === null || action.kind !== "Closure") throw new Error("Missing closure action");
-        const captures = action.captures;
+        const captures: borrow<CapturePlan | null> = action.captures;
         if (captures === null) continue;
         if (!reports.admitWork("access", captures.count(), site)) return false;
         for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
@@ -145,7 +144,9 @@ function carried(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, buil
 }
 
 export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
+    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
+    const action = builder.action(node);
+    if (action === null) throw new Error("Missing continuation operation");
     if (action.kind === "Await" || action.kind === "Yield") {
         const guard = writes.lastGuard();
         if (guard !== null) {
@@ -178,11 +179,11 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
         return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
     }
     if (action.kind === "Closure") {
-        const captures = action.captures;
-        if (captures === null) return true;
-        if (!reports.admitWork("access", captures.count(), syntax.span(node))) return false;
-        for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
-            const root = captures.at(slot).root;
+        if (action.captures === null) return true;
+        const count = action.captures.count();
+        if (!reports.admitWork("access", count, syntax.span(node))) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const root = builder.captureAt(node, slot).root;
             if (writes.crossings(root) === null) continue;
             const binding = builder.action(root);
             const storage = binding !== null && (binding.kind === "BindLocal" || binding.kind === "DeclareLocal")
@@ -258,7 +259,7 @@ class Affinity {
             if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.key(), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
-            const captures = closure.captures;
+            const captures: borrow<CapturePlan | null> = closure.captures;
             if (captures === null) return true;
             if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
             if (!closure.moving) return true;
