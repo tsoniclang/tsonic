@@ -1,7 +1,7 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { Fact } from "../evaluate/frame.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -9,7 +9,6 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Instance } from "./instances.js";
 import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";
 import { IndexSelection } from "./operations.js";
@@ -30,7 +29,7 @@ function within(syntax: Syntax, types: Types, node: NodeId, extent: TypeId, valu
 }
 
 export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, facts: mut<ScalarFacts>, node: NodeId,
-    instance: mut<Instance> | null, reports: mut<Reports>): boolean {
+    instance: InstanceId | null, reports: mut<Reports>): boolean {
     const source = builder.actionType(syntax.child(node, 0));
     const action = builder.action(node);
     if (source === null || action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")
@@ -38,7 +37,7 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Typ
     if (instance === null && (action.kind === "IndexPlace" || action.place !== null || !action.dynamic())) {
         throw new Error("Invalid deferred module read");
     }
-    const base = instance === null ? source : instance.type(types, source);
+    const base = instance === null ? source : builder.instances.request(instance).type(types, source);
     const extent = types.extent(base);
     if (action.index !== null) return within(syntax, types, node, extent, action.index, reports);
     const fact = facts.query(syntax, builder, types, syntax.child(node, 1), reports, "Operand");
@@ -47,7 +46,7 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Typ
     if (value === null) return true;
     if (!within(syntax, types, node, extent, value, reports)) return false;
     if (instance === null) builder.settleIndex(node, value);
-    else instance.recordIndex(node, value);
+    else builder.instances.edit(instance).recordIndex(node, value);
     return true;
 }
 

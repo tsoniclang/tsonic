@@ -38,6 +38,8 @@ the decision, header and diagnostic marks. The active trial owns its
 local answers. On a nested answer, roll back the enclosing attempt
 and retry it with that answer. Keep a single independent answer table
 for the current body attempt, keyed by arrow site and exact signature.
+Consume the waiting expectation once. A local result stays on its trial.
+Return the key of an independent result to the body attempt for recording.
 Share an answer between enclosing candidates only after checking
 independence from captures, receiver, static inputs, member lookup and
 generic context. Discard both answer domains when the body finishes or

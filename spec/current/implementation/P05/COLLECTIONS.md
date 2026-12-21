@@ -128,7 +128,9 @@ unresolved. Once mandatory requests settle, validate the subscript and
 store 2 on that same module use. A value of 4 fails instead. A dynamic
 call without the request remains dynamic; a Fin remains bounded. An
 instance-specific proof belongs on the instance and must never modify
-the template. When the index is already known but the extent was open,
+the template. Keep the instance key across evaluation. Read the closed
+extent before querying the fact, then reopen the instance only to store
+an established ordinal. When the index is already known but the extent was open,
 check that index against the closed extent without duplicating it. Only
 a module read or copy without a place may settle on the original use;
 never revise a place, refinement or access grant after selection.

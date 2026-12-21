@@ -204,15 +204,14 @@ export class ArrowTrials {
         return null;
     }
 
-    answer(this: mut<ArrowTrials>, valid: boolean, independent: mut<PairIndex> | null): void {
+    answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): ArrowExpectation | null {
         const expectation = this.waiting;
         if (expectation === null) throw new Error("Missing arrow trial");
-        if (independent !== null) independent.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
-        else {
-            if (this.answers === null) this.answers = new PairIndex();
-            this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
-        }
         this.waiting = null;
+        if (independent) return expectation;
+        if (this.answers === null) this.answers = new PairIndex();
+        this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        return null;
     }
 }
 
@@ -280,8 +279,10 @@ export class Preparation {
 
     answerArrow(this: mut<Preparation>, parent: owned<ArrowTrials>, valid: boolean, independent: boolean): void {
         this.arrows = parent;
-        if (independent && this.independent === null) this.independent = new PairIndex();
-        this.arrows.answer(valid, independent ? this.independent : null);
+        const shared = this.arrows.answer(valid, independent);
+        if (shared === null) return;
+        if (this.independent === null) this.independent = new PairIndex();
+        this.independent.insert(shared.site.index(), shared.signature.index(), valid ? 1 : 0);
     }
 
     clearArrows(this: mut<Preparation>): void {

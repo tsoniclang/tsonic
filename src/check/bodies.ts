@@ -208,7 +208,7 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers, facts, site, action, reports)
             : action.kind === "Compound" || action.kind === "Arithmetic"
             ? checkCount(syntax, builder, headers.types(), facts, site, action, reports)
-            : checkIndex(syntax, builder, headers.types(), facts, site, builder.instances.edit(expansion.specialization), reports);
+            : checkIndex(syntax, builder, headers.types(), facts, site, expansion.specialization, reports);
         if (!valid) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;

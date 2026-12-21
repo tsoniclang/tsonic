@@ -42,7 +42,9 @@ A held continuation carries an optional suspension history key. An
 empty history is the identity for joining histories. Only backing
 support may treat absence as no demand at a storage join. Select
 observations by their typed payload and compare their facts by value.
-A join across domains is an internal error.
+A join across domains is an internal error. Lend the flow's nullable
+dependency and history slots directly during the join. Neither needs a
+table when no fact depends on it.
 
 Use the same sparse undo log as [branches](EXPRESSIONS.md). Mark the
 header after the initializer. Snapshot changes on the false edge and on

@@ -140,7 +140,7 @@ export class Split {
     }
 }
 
-function mergeFact(dependencies: mut<Dependencies> | null, history: mut<Crossings> | null, cell: Cell, left: Fact, right: Fact,
+function mergeFact(dependencies: mut<Dependencies | null>, history: mut<Crossings | null>, cell: Cell, left: Fact, right: Fact,
     types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
     if (sameFact(left, right, true)) return left;
     if (left.storage !== null && right.storage !== null) {
@@ -169,7 +169,7 @@ function mergeFact(dependencies: mut<Dependencies> | null, history: mut<Crossing
     return Fact.refined(type, first.inputs !== null ? first.test : second.test ?? first.test, inputs);
 }
 
-function contribution(dependencies: mut<Dependencies> | null, storage: View | null, before: Fact, after: Fact,
+function contribution(dependencies: mut<Dependencies | null>, storage: View | null, before: Fact, after: Fact,
     reach: InputId | null, types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
     const initial = before.view;
     const result = after.view;
