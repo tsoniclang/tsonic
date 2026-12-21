@@ -211,6 +211,10 @@ validity through every parent. An invalidation alone is not an error.
 This allows an owner access after last use, without guessing a last token
 offset, rechecking the body or maintaining a second graph. A branch joins
 validity over normal incoming paths, not unconditionally across siblings.
+For an expression conditional, check the test once, fork grant validity
+on entry to its arms and join only the arms that deliver. A failure in
+an arm sees the grant state reached within that arm. Collected argument
+grants still become active together after the choice.
 Back edges include the step and continue destination; break reaches only
 its selected exit. Iterate changed loop inputs to stability. Preserve distinct handler, pending
 return and finally continuations. Owing cleanup that reads a loan is a use;

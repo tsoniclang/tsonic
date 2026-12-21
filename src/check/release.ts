@@ -11,6 +11,7 @@ import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
 import { type Action, selectedSignature } from "./operations.js";
+import { cleanupConflict, type OperandExit } from "./operand-exits.js";
 import type { Place } from "./places.js";
 import { checkTransfer } from "./transport.js";
 
@@ -264,6 +265,8 @@ export class Resources {
         this.root = root;
     }
 
+    hasBindings(): boolean { return this.slots.count() !== 0; }
+
     terminal(place: Place): boolean {
         return this.mandatory.lookup(place.ordinal, 0) !== null;
     }
@@ -400,7 +403,7 @@ export class Resources {
     }
 
     check(syntax: Syntax, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,
-        failure: mut<BodyBuilder> | null): boolean {
+        failure: mut<BodyBuilder> | null, operand: mut<OperandExit> | null = null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.index() === this.root.index();
         if (leaving && failure !== null) {
@@ -433,12 +436,15 @@ export class Resources {
             }
             if (writes.loans === null) continue;
             const need = this.interested.lookup(slot.source.index(), 0) === null ? "Cleanup" : "Value";
+            if (!writes.loans.required(slot.source, need)) continue;
+            if (operand !== null) {
+                operand.retain(slot.source, need);
+                continue;
+            }
             const invalid = writes.loans.invalid(writes, slot.source, null, span, reports, need);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
-            if (failure !== null) return failure.failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
-            reports.report(Finding.access("LOAN02", span, syntax.span(invalid)));
-            return false;
+            return cleanupConflict(syntax, site, invalid, failure, reports);
         }
         return true;
     }
@@ -457,10 +463,10 @@ export class Resources {
 }
 
 export function releaseFailure(syntax: Syntax, builder: mut<BodyBuilder>, locals: LocalFlow, site: NodeId,
-    boundary: NodeId, reports: mut<Reports>): boolean {
+    boundary: NodeId, reports: mut<Reports>, operand: mut<OperandExit> | null = null): boolean {
     const resources = locals.resources;
     const hole = locals.writes.holes.outstanding(boundary, syntax.span(site), reports);
     if (reports.stopped()) return false;
     if (hole !== null) return builder.failures.protect(syntax, site, hole, "Hole", reports);
-    return resources === null || resources.check(syntax, locals.writes, boundary, site, reports, builder);
+    return resources === null || resources.check(syntax, locals.writes, boundary, site, reports, builder, operand);
 }

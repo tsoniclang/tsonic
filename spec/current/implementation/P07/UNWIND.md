@@ -24,6 +24,13 @@ infer either from a target exception table.
   operation, after completed operands and handoffs. Calls and scalar faults
   take their failure classification from the shared checked effect owner.
   Unreached operands still check, but do not contribute a transfer.
+  Complete that same edge during ordered access checking. Save changed
+  outer loan cells after the evaluated operands and before delivery of
+  any result. At a dynamic subscript, the bounds fault precedes access
+  to the selected element. Use the owners still present at that operation
+  for cleanup demands. Neither a later operand nor a sibling conditional
+  arm may contribute a conflict to this edge. A suspension can have
+  separate close and failure continuations at the same source occurrence.
   Keep one sparse contribution per pending continuation. Combine caught
   failures at catch entry and the remaining transfers at finally entry,
   not during a provisional loop iteration. A loop round marks the pending

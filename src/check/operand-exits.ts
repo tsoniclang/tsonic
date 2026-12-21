@@ -1,0 +1,83 @@
+import type { NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { BodyBuilder } from "./contexts.js";
+import type { Incoming, Initialization } from "./initialization.js";
+
+export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failure: mut<BodyBuilder> | null,
+    reports: mut<Reports>): boolean {
+    if (failure !== null) return failure.failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
+    reports.report(Finding.access("LOAN02", syntax.span(site), syntax.span(invalid)));
+    return false;
+}
+
+class Cleanup {
+    readonly source: NodeId;
+    readonly need: "Value" | "Cleanup";
+
+    constructor(source: NodeId, need: "Value" | "Cleanup") {
+        this.source = source;
+        this.need = need;
+    }
+}
+
+// Selection knows which owners are present. Ordered access knows which
+// of their loans have expired at this exact operation. Both contribute
+// to the same transfer before its handler can resume it.
+export class OperandExit {
+    readonly kind: "OperandExit" = "OperandExit";
+    readonly node: NodeId;
+    private readonly boundary: NodeId;
+    private readonly close: boolean;
+    private cleanup: List<Cleanup> | null = null;
+    state: Incoming | null = null;
+
+    constructor(node: NodeId, boundary: NodeId, close: boolean) {
+        this.node = node;
+        this.boundary = boundary;
+        this.close = close;
+    }
+
+    retain(this: mut<OperandExit>, source: NodeId, need: "Value" | "Cleanup"): void {
+        (this.cleanup ??= new List<Cleanup>()).append(new Cleanup(source, need));
+    }
+
+    complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, mark: uint32, reports: mut<Reports>): boolean {
+        const site = syntax.span(this.node);
+        if (this.state !== null && !writes.collectSupports(mark, this.boundary, this.state, site, reports)) return false;
+        if (this.cleanup === null) return true;
+        const loans = writes.loans;
+        if (loans === null) throw new Error("Missing operand loans");
+        if (!reports.admitWork("flow", this.cleanup.count(), site)) return false;
+        for (let index: uint32 = 0; index < this.cleanup.count(); index += 1) {
+            const slot = this.cleanup.at(index);
+            const invalid = loans.invalid(writes, slot.source, null, site, reports, slot.need);
+            if (reports.stopped()) return false;
+            if (invalid === null) continue;
+            return cleanupConflict(syntax, this.node, invalid, this.close ? null : builder, reports);
+        }
+        return true;
+    }
+}
+
+export class OperandExits {
+    private readonly positions = new PairIndex();
+    private readonly entries = new List<OperandExit>();
+
+    record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): mut<OperandExit> {
+        const edge = new OperandExit(node, boundary, close);
+        if (this.positions.insert(node.index(), close ? 1 : 0, this.entries.count()) !== null) {
+            throw new Error("Duplicate operand exit");
+        }
+        this.entries.append(edge);
+        return edge;
+    }
+
+    at(node: NodeId, close: boolean): OperandExit | null {
+        const slot = this.positions.lookup(node.index(), close ? 1 : 0);
+        return slot === null ? null : this.entries.at(slot);
+    }
+}

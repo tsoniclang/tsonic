@@ -200,6 +200,11 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
 
+    required(local: NodeId, need: "Cleanup" | "Value"): boolean {
+        const loan = this.lookup(local)?.binding;
+        return loan != null && (need === "Value" || loan.cleanup);
+    }
+
     carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null): List<Support> | null {
         const loan = this.lookup(root)?.binding;
         if (loan == null) return null;

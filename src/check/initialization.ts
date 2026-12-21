@@ -711,6 +711,20 @@ export class Initialization {
         return true;
     }
 
+    collectSupports(mark: uint32, boundary: NodeId, incoming: mut<Incoming>, site: Span, reports: mut<Reports>): boolean {
+        if (incoming.paths !== 1) throw new Error("Expected a single operand exit");
+        if (!reports.admitWork("flow", this.changes.count() - mark, site)) return false;
+        for (let index = mark; index < this.changes.count(); index += 1) {
+            const change = this.changes.at(index);
+            const cell = this.cells.at(change.slot);
+            if (!cell.support || cell.local === null || cell.local >= boundary.index()) continue;
+            const prior = incoming.positions.insert(change.slot, 0, incoming.rows.count());
+            if (prior === null) incoming.rows.append(new Arrival(change.slot, change.before, 1, cell.state));
+            else incoming.rows.at(prior).value = cell.state;
+        }
+        return true;
+    }
+
     include(this: mut<Initialization>, incoming: mut<Incoming>, path: Incoming, types: mut<Types>, site: Span,
         reports: mut<Reports>): boolean {
         if (path.paths !== 1) throw new Error("Expected one handler continuation");

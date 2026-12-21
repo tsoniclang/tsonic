@@ -14,8 +14,9 @@ import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
 import { writable } from "./members.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Initialization } from "./initialization.js";
-import { type Action, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
+import type { Initialization, Split } from "./initialization.js";
+import type { OperandExit, OperandExits } from "./operand-exits.js";
+import { type Action, type BranchOutcome, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
 
 type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "MoveCallable" | "Address" | "Store";
 
@@ -106,6 +107,7 @@ class Grant {
 }
 
 class Grants {
+    branch: Arms | null = null;
     private active = new List<Grant>();
     private firstExclusive: uint32 | null = null;
     private readonly writes: mut<Initialization>;
@@ -234,7 +236,25 @@ class Prepared {
     constructor(node: NodeId) { this.node = node; }
 }
 
-type Task = Operand | Release | Delivery | Selection | Result | Handoff | Prepared;
+class Arms {
+    readonly kind: "Arms" = "Arms";
+    readonly node: NodeId;
+    readonly outcome: BranchOutcome;
+    readonly left: Operand;
+    readonly right: Operand;
+    split: Split | null = null;
+    outer: Arms | null = null;
+    second = false;
+
+    constructor(node: NodeId, outcome: BranchOutcome, left: Operand, right: Operand) {
+        this.node = node;
+        this.outcome = outcome;
+        this.left = left;
+        this.right = right;
+    }
+}
+
+type Task = Operand | Release | Delivery | Selection | Result | Handoff | Prepared | Arms | OperandExit;
 
 function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pending: mut<List<Task>>,
     node: NodeId, action: Action, signature: TypeId, suspension: boolean): void {
@@ -329,13 +349,54 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>, suspension: boolean): boolean {
+    reports: mut<Reports>, suspension: boolean, exits: OperandExits | null = null): boolean {
     const held = new Grants(writes, suspension);
+    const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, root, inactive, reports, held, exits);
+    if (!valid) {
+        while (held.branch !== null && held.branch.split !== null) {
+            const split = held.branch.split;
+            writes.restoreBoundary(split);
+            if (!reports.stopped() && !writes.rewind(split.mark, syntax.span(root), reports)) return false;
+            held.branch = held.branch.outer;
+        }
+    }
+    return valid;
+}
+
+function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+    builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
+    reports: mut<Reports>, held: mut<Grants>, exits: OperandExits | null): boolean {
+    const mark = writes.mark();
+    const suspension = held.prepared !== null;
     const definition = bindings.definition(owner);
     const pending = new List<Task>();
     pending.append(new Operand(root, "Evaluate", null, null));
     while (pending.count() !== 0) {
         let task = pending.pop();
+        if (task.kind === "OperandExit") {
+            if (!task.complete(syntax, builder, writes, mark, reports)) return false;
+            continue;
+        }
+        if (task.kind === "Arms") {
+            const left = task.outcome === "Then" || task.outcome === "Either";
+            const right = task.outcome === "Else" || task.outcome === "Either";
+            if (task.split === null) {
+                task.split = writes.split(task.node);
+                task.outer = held.branch;
+                held.branch = task;
+                pending.append(task);
+                pending.append(task.left);
+            } else if (!task.second) {
+                if (!writes.alternate(task.split, left, syntax.span(task.node), reports)) return false;
+                task.second = true;
+                pending.append(task);
+                pending.append(task.right);
+            } else {
+                if (!writes.join(task.split, left, right, headers.types(), syntax.span(task.node), reports)) return false;
+                held.branch = task.outer;
+            }
+            continue;
+        }
         if (task.kind === "Prepared") {
             if (inactive === null || inactive.lookup(task.node.index(), 0) === null) held.prepared?.append(task.node);
             continue;
@@ -509,6 +570,8 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             if (!reports.admitWork("access", 1, site)) return false;
             let protect: Delivery | null = null;
             if (syntax.kind(node) === "Index") {
+                const fault = exits?.at(node, false) ?? null;
+                if (fault !== null) pending.append(fault);
                 if (place === null && guards === null) {
                     guards = new Delivery(task.site);
                     protect = guards;
@@ -535,15 +598,29 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         const count = syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
+        const fault = exits?.at(node, false) ?? null;
+        if (fault !== null && signature === null) pending.append(fault);
+        if (exits !== null && (action.kind === "Await" || action.kind === "Yield")) {
+            const close = exits.at(node, true);
+            if (close !== null) pending.append(close);
+        }
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
-            const start = count - 2;
-            const copy = task.access === "Owned" && suffix === null;
-            for (let index = count; index > start; index -= 1) {
-                const presentOnly = task.presentOnly || (action.kind === "Coalesce" && index === 1);
-                pending.append(new Operand(syntax.child(node, index - 1), copy ? "Owned" : delivery !== null ? "Read" : "Evaluate",
-                    null, null, delivery, suffix, presentOnly));
+            const access = task.access === "Owned" && suffix === null ? "Owned" : delivery !== null ? "Read" : "Evaluate";
+            // Captures created in either arm are alternatives, including
+            // when the callable itself is supplied by value.
+            if (delivery === null && headers.types().kind(action.type) === "Callable") {
+                delivery = new Delivery(task.site);
+                pending.append(delivery);
             }
-            if (start === 1) pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
+            const left = new Operand(syntax.child(node, count - 2), access, null, null, delivery, suffix,
+                task.presentOnly || action.kind === "Coalesce");
+            const right = new Operand(syntax.child(node, count - 1), access, null, null, delivery, suffix, task.presentOnly);
+            if (action.kind === "Conditional" && writes.loans !== null) pending.append(new Arms(node, action.outcome, left, right));
+            else {
+                pending.append(right);
+                pending.append(left);
+            }
+            if (action.kind === "Conditional") pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
         } else if (action.kind === "ExplicitMove") {
             if (action.live) pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
         } else if (signature !== null) {
@@ -556,6 +633,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
                 pending.append(new Result(node, action, access, delivery, suffix));
             }
             pending.append(held.untilReturn());
+            if (fault !== null) pending.append(fault);
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.access === "Owned"))) {
                 pending.append(new Handoff(node, action, signature));

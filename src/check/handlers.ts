@@ -7,6 +7,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder, Completion } from "./contexts.js";
 import type { Control } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
+import type { OperandExit } from "./operand-exits.js";
 import type { LocalFlow } from "./locals.js";
 import { EvaluationAction, LocalAction, Protection } from "./operations.js";
 
@@ -53,11 +54,12 @@ export class Handler {
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
-        reports: mut<Reports>): boolean {
+        reports: mut<Reports>, operand: mut<OperandExit> | null = null): boolean {
         if (this.phase === "Finally") throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
         const transfer = new Transfer(exit);
         this.transfers.append(transfer);
+        if (operand !== null) operand.state = transfer.state;
         return writes.collect(this.split.mark, this.site.index(), transfer.state, headers.types(), syntax.span(exit.source), reports);
     }
 

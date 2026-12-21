@@ -1,3 +1,4 @@
+import { OperandExits, type OperandExit } from "./operand-exits.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, releaseFailure } from "./release.js";
 import { continuation } from "./transport.js";
@@ -34,6 +35,7 @@ export class Statement {
     checkPlaces = false;
     awaits = false;
     prepared: PreparedInputs | null = null;
+    exits: OperandExits | null = null;
     returned: NodeId | null = null;
     contract: ResultBinding | null = null;
     inactive: PairIndex | null = null;
@@ -89,6 +91,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         cursor.checkPlaces = false;
         cursor.awaits = false;
         cursor.prepared = null;
+        cursor.exits = null;
         cursor.returned = null;
         cursor.inactive = null;
         if (builder.preparation.trial()) locals.beginTest();
@@ -356,9 +359,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = intercept(locals.handler, null);
                 const boundary = target?.site ?? definition;
+                const close = locals.writes.loans === null || (target === null && !locals.resources.hasBindings())
+                    ? null : (cursor.exits ??= new OperandExits()).record(node, boundary, true);
                 if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
-                    || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null)) return null;
-                if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node), reports)) return null;
+                    || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null, close)) return null;
+                if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node), reports, close)) return null;
             }
             if (!trial && visit.inactiveRoot !== null && (action.kind === "Closure" || action.kind === "Await"
                 || action.kind === "Yield" || selectedSignature(action) !== null
@@ -366,11 +371,18 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (cursor.inactive === null) cursor.inactive = new PairIndex();
                 cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
             }
-            if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && action.kind !== "Throw" && failureEdge(syntax, action)) {
+            const failing = !trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+                && action.kind !== "Throw" && failureEdge(syntax, action);
+            const handler = failing ? intercept(locals.handler, null) : null;
+            let failure: OperandExit | null = null;
+            if (failing) {
                 const pendingOwner = cursor.prepared?.first() ?? abandoned(locals.handler, null);
                 if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), "Disposal", reports)) return null;
-                if (!releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
+                const boundary = handler?.site ?? locals.arrow?.site ?? definition;
+                if (locals.writes.loans !== null && (handler !== null || locals.resources?.hasBindings())) {
+                    failure = (cursor.exits ??= new OperandExits()).record(node, boundary, false);
+                }
+                if (!releaseFailure(syntax, builder, locals, node, boundary, reports, failure)) return null;
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && headers.protectsReceivers() && !builder.replacements.observe(syntax, headers, owner, node, action, reports)) return null;
@@ -383,13 +395,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             locals.writes.observe(syntax, definition, node, action, reports);
             if (reports.stopped()) return null;
-            const handler = locals.handler !== null && action.kind !== "Throw" && visit.runtime && !visit.blocked
-                && locals.writes.live() && failureEdge(syntax, action) ? intercept(locals.handler, null) : null;
             if (handler !== null && action.kind === "ExternalCall") {
                 const writes = locals.writes;
                 const mark = writes.mark();
                 if (!forgetReplacements(syntax, headers, builder, definition, writes, node, action, reports, true)
-                    || !handler.route(syntax, headers, writes, new Completion("Throw", node), reports)
+                    || !handler.route(syntax, headers, writes, new Completion("Throw", node), reports, failure)
                     || !writes.rewind(mark, syntax.span(node), reports)) return null;
             }
             const alternatives = visit.alternatives?.viable ?? null;
@@ -405,7 +415,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, node, action, root, reports)) return null;
             if (handler !== null && action.kind !== "ExternalCall"
-                && !handler.route(syntax, headers, locals.writes, new Completion("Throw", node), reports)) return null;
+                && !handler.route(syntax, headers, locals.writes, new Completion("Throw", node), reports, failure)) return null;
         }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const producedType = action === null ? null : action.kind === "OperatorUpdate"
@@ -421,8 +431,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         if (pending.count() === 0) {
             if (action === null) return null;
-            if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)
-                && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive, reports, cursor.awaits)) return null;
+            if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)) {
+                // A never-returning operand may have disabled subsequent
+                // visits. Start ordered access at the statement's entry.
+                const continues = locals.writes.live();
+                locals.writes.enter(visit.inactiveRoot === null);
+                const valid = checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive,
+                    reports, cursor.awaits, cursor.exits);
+                locals.writes.enter(continues);
+                if (!valid) return null;
+            }
             if (!trial) {
                 // Expression statements and loop updates discard a value, not
                 // the assignment's installation or constructor loan obligations.
