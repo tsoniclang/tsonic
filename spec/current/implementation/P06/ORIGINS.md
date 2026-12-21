@@ -75,6 +75,15 @@ are independent storage; they cannot declare a loan. Resolve an explicit
 field-map entry against the corresponding nominal owner, including across
 files. Consume every entry once by identity; omit only inferable paths.
 
+Walk field and application paths depth first. A pending field keeps
+its parent's field count and its own declaration. Restore that prefix
+on entry and append the field only for a selectable path. Application
+rows identify the declaring owner, application and outer scope by
+position. Save the active row count separately from the scope being
+looked up. An actual can refer to an outer scope while an unvisited
+sibling still needs the inner substitution. Reuse rows after that
+branch ends. Only completed paths retain an ordered field sequence.
+
 Record whether each path denotes a loan leaf, an intact abstract
 subtree or a common bound. For an owned forwarding input, compose the
 actual paths inside out. For example, installing a pair with two loan

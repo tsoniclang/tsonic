@@ -2,66 +2,126 @@ import { DeclarationList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { OriginShape, ResultAccess } from "../types/origins.js";
 
-class Path {
-    readonly parent: Path | null;
-    readonly field: DeclarationId;
-    readonly depth: uint32;
-
-    constructor(parent: Path | null, field: DeclarationId) {
-        this.parent = parent;
-        this.field = field;
-        this.depth = (parent === null ? 0 : parent.depth) + 1;
-    }
-}
-
-class Arguments {
+class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly application: NodeId;
-    readonly outer: Arguments | null;
+    readonly outer: uint32 | null;
 
-    constructor(owner: DeclarationId, application: NodeId, outer: Arguments | null) {
+    constructor(owner: DeclarationId, application: NodeId, outer: uint32 | null) {
         this.owner = owner;
         this.application = application;
         this.outer = outer;
     }
 }
 
-class Cursor {
+class Cursor implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly path: Path | null;
-    readonly actuals: Arguments | null;
+    readonly depth: uint32;
+    readonly field: DeclarationId | null;
+    readonly actuals: uint32 | null;
+    readonly scopeCount: uint32;
     readonly opaque: boolean;
 
-    constructor(node: NodeId, path: Path | null, actuals: Arguments | null, opaque: boolean) {
+    constructor(node: NodeId, depth: uint32, field: DeclarationId | null, actuals: uint32 | null,
+        scopeCount: uint32, opaque: boolean) {
         this.node = node;
-        this.path = path;
+        this.depth = depth;
+        this.field = field;
         this.actuals = actuals;
+        this.scopeCount = scopeCount;
         this.opaque = opaque;
     }
 }
 
-export class LoanPath {
-    fields: DeclarationList;
-    readonly access: ResultAccess;
+class Traversal {
+    private pending: List<Cursor>;
+    private scopes: List<Arguments> | null;
+    private scopeCount: uint32;
+    private fields: DeclarationList | null;
 
-    readonly shape: OriginShape;
+    constructor() {
+        this.pending = createList<Cursor>();
+        this.scopes = null;
+        this.scopeCount = 0;
+        this.fields = null;
+    }
 
-    constructor(path: Path | null, access: ResultAccess, shape: OriginShape) {
-        this.shape = shape;
-        this.access = access;
-        this.fields = new DeclarationList();
-        for (let step = path; step !== null; step = step.parent) this.fields.append(step.field);
-        this.fields.reverse();
+    visit(this: mut<Traversal>, node: NodeId, field: DeclarationId | null, actuals: uint32 | null, opaque: boolean): void {
+        appendRow(this.pending, new Cursor(node, this.depth(), opaque ? null : field, actuals, this.scopeCount, opaque));
+    }
+
+    depth(): uint32 { return this.fields === null ? 0 : this.fields.count(); }
+
+    field(index: uint32): DeclarationId {
+        if (this.fields === null) throw new Error("Missing origin path");
+        return this.fields.at(index);
+    }
+
+    more(): boolean { return rowCount(this.pending) !== 0; }
+
+    next(this: mut<Traversal>): Cursor {
+        const cursor = popRow(this.pending);
+        if (this.fields !== null) this.fields.truncate(cursor.depth);
+        if (cursor.field !== null) {
+            if (this.fields === null) this.fields = new DeclarationList();
+            this.fields.append(cursor.field);
+        }
+        this.scopeCount = cursor.scopeCount;
+        return cursor;
+    }
+
+    // An actual may use an outer scope while siblings still need the inner rows.
+    enter(this: mut<Traversal>, owner: DeclarationId, application: NodeId, outer: uint32 | null): uint32 {
+        if (this.scopes === null) this.scopes = createList<Arguments>();
+        const index = this.scopeCount;
+        const scope = new Arguments(owner, application, outer);
+        if (index === rowCount(this.scopes)) appendRow(this.scopes, scope);
+        else replaceRow(this.scopes, index, scope);
+        this.scopeCount += 1;
+        return index;
+    }
+
+    scope(index: uint32 | null): Arguments | null {
+        if (index === null) return null;
+        if (this.scopes === null || index >= this.scopeCount) throw new Error("Missing origin application");
+        return rowAt(this.scopes, index);
     }
 }
 
-function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actuals: Arguments | null,
-    path: Path | null, opaque: boolean, pending: mut<List<Cursor>>, reports: mut<Reports>): boolean {
+export class LoanPath {
+    readonly fields: DeclarationList;
+    access: ResultAccess;
+    shape: OriginShape;
+
+    constructor(walk: Traversal, access: ResultAccess, shape: OriginShape) {
+        this.shape = shape;
+        this.access = access;
+        let path = new DeclarationList();
+        for (let i: uint32 = 0; i < walk.depth(); i += 1) path.append(walk.field(i));
+        this.fields = path;
+    }
+
+    merge(this: mut<LoanPath>, walk: Traversal, access: ResultAccess): boolean {
+        if (this.fields.count() !== walk.depth()) return false;
+        for (let i: uint32 = 0; i < walk.depth(); i += 1) {
+            if (this.fields.at(i).index() !== walk.field(i).index()) return false;
+        }
+        if (access === "Mut" || (access === "Read" && this.access === "Value")) {
+            this.access = access;
+            this.shape = "Common";
+        }
+        return true;
+    }
+}
+
+function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actuals: uint32 | null,
+    opaque: boolean, walk: mut<Traversal>, reports: mut<Reports>): boolean {
     if (bindings.hasDecorator(owner, "ReferenceDecorator")) return true;
     const root = bindings.definition(owner);
     const limit = bindings.count();
@@ -75,7 +135,7 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
         const field = bindings.declarationAt(--end);
         const definition = bindings.definition(field);
         if (syntax.kind(definition) !== "Field") continue;
-        appendRow(pending, new Cursor(syntax.fieldType(definition), opaque ? path : new Path(path, field), actuals, opaque));
+        walk.visit(syntax.fieldType(definition), field, actuals, opaque);
     }
     return true;
 }
@@ -83,25 +143,24 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
 export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, constructing: DeclarationId | null,
     reports: mut<Reports>): List<LoanPath> | null {
     let result = createList<LoanPath>();
-    let pending = createList<Cursor>();
-    if (constructing === null) appendRow(pending, new Cursor(annotation, null, null, false));
-    else if (!descend(syntax, bindings, constructing, null, null, false, pending, reports)) return null;
+    let walk = new Traversal();
+    if (constructing === null) walk.visit(annotation, null, null, false);
+    else if (!descend(syntax, bindings, constructing, null, false, walk, reports)) return null;
     const site = syntax.span(annotation);
-    while (rowCount(pending) !== 0) {
+    while (walk.more()) {
         if (!reports.admitWork("headers", 1, site)) return null;
-        const cursor = popRow(pending);
+        const cursor = walk.next();
         const node = cursor.node;
         const kind = syntax.kind(node);
-        const path = cursor.path;
         const actuals = cursor.actuals;
         if (kind === "GroupedType") {
-            appendRow(pending, new Cursor(syntax.child(node, 0), path, actuals, cursor.opaque));
+            walk.visit(syntax.child(node, 0), null, actuals, cursor.opaque);
             continue;
         }
         if (kind === "UnionType") {
             const count = syntax.childCount(node);
             if (!reports.admitWork("headers", count, site)) return null;
-            for (let index = count; index > 0; index -= 1) appendRow(pending, new Cursor(syntax.child(node, index - 1), path, actuals, true));
+            for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
         let access: ResultAccess = "Value";
@@ -112,18 +171,18 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             if (target !== null && target.kind === "Source") {
                 if (target.position !== null) {
                     generic = true;
-                    let scope = actuals;
+                    let scope = walk.scope(actuals);
                     while (scope !== null && scope.owner.index() !== target.owner.index()) {
                         if (!reports.admitWork("headers", 1, site)) return null;
-                        scope = scope.outer;
+                        scope = walk.scope(scope.outer);
                     }
                     if (scope !== null && kind === "TypeName" && syntax.childCount(scope.application) > target.position + 1) {
-                        appendRow(pending, new Cursor(syntax.child(scope.application, target.position + 1), path, scope.outer, cursor.opaque));
+                        walk.visit(syntax.child(scope.application, target.position + 1), null, scope.outer, cursor.opaque);
                         continue;
                     }
                 } else if (syntax.kind(target.site) !== "Interface") {
                     let recursive = false;
-                    for (let scope = actuals; scope !== null; scope = scope.outer) {
+                    for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
                         if (!reports.admitWork("headers", 1, site)) return null;
                         if (scope.owner.index() === target.owner.index()) {
                             recursive = true;
@@ -131,10 +190,10 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                         }
                     }
                     if (recursive) continue;
-                    const scope = new Arguments(target.owner, node, actuals);
+                    const scope = walk.enter(target.owner, node, actuals);
                     if (syntax.kind(target.site) === "TypeAlias") {
-                        appendRow(pending, new Cursor(syntax.aliasTarget(target.site), path, scope, cursor.opaque));
-                    } else if (!descend(syntax, bindings, target.owner, scope, path, cursor.opaque, pending, reports)) return null;
+                        walk.visit(syntax.aliasTarget(target.site), null, scope, cursor.opaque);
+                    } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
             } else if (target !== null && (target.kind === "BorrowAccess" || target.kind === "MutableAccess")) {
@@ -142,28 +201,15 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             } else if (target !== null && (target.kind === "OriginContract" || target.kind === "OwnedAccess")
                 || (target !== null && target.kind === "Collection" && target.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
-                    appendRow(pending, new Cursor(syntax.child(node, 1), path, actuals, cursor.opaque || target.kind === "Collection"));
+                    walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || target.kind === "Collection");
                 }
                 continue;
             } else continue;
         } else if (kind !== "FunctionType") continue;
-        if (!reports.admitWork("headers", path === null ? 0 : path.depth, site)) return null;
-        const previous = rowCount(result) === 0 ? null : rowAt(result, rowCount(result) - 1);
-        if (cursor.opaque && previous !== null && previous.fields.count() === (path === null ? 0 : path.depth)) {
-            let same = true;
-            for (let step = path; step !== null; step = step.parent) {
-                if (step.field.index() !== previous.fields.at(step.depth - 1).index()) same = false;
-            }
-            if (same) {
-                if (access === "Mut" || (access === "Read" && previous.access === "Value")) {
-                    const last = rowCount(result) - 1;
-                    replaceRow(result, last, new LoanPath(path, access, "Common"));
-                }
-                continue;
-            }
-        }
+        if (!reports.admitWork("headers", walk.depth(), site)) return null;
+        if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(walk, access)) continue;
         const shape = cursor.opaque ? "Common" : generic ? "Subtree" : access === "Value" ? "Common" : "Leaf";
-        appendRow(result, new LoanPath(path, access, shape));
+        appendRow(result, new LoanPath(walk, access, shape));
     }
     return result;
 }
