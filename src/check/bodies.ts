@@ -25,7 +25,7 @@ import { type Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
-    let builder = new BodyBuilder(syntax.count(), bindings, headers);
+    let builder = new BodyBuilder(syntax.count(), bindings);
     let constants = new DeclarationList();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
@@ -94,12 +94,12 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (reports.stopped()) return null;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
                     if (current.header !== null) headers.inputs.edit(current.header).failed = true;
-                    else return builder.finish(reports);
+                    else return builder.finish(headers.types(), reports);
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
             } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
-                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(reports);
+                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.types(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
                 if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
@@ -177,7 +177,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
     }
     builder.outsideDeclarations(syntax.count());
-    return builder.finish(reports);
+    return builder.finish(headers.types(), reports);
 }
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,

@@ -171,7 +171,7 @@ class Solutions {
 
     progress(): uint32 { return this.solved; }
 
-    matchInput(this: mut<Solutions>, syntax: Syntax, headers: Headers, formal: TypeId, argument: Action | PendingArrow,
+    matchInput(this: mut<Solutions>, syntax: Syntax, builder: BodyBuilder, headers: Headers, formal: TypeId, argument: Action | PendingArrow,
         site: Span, reports: mut<Reports>, scan: mut<Match>): boolean {
         const types = headers.types();
         if (argument.kind !== "Arrow") return this.match(types, formal, argument.type, site, reports, scan);
@@ -181,7 +181,7 @@ class Solutions {
         if (count !== types.parameterCount(formal)) return true;
         if (!reports.admitWork("candidate", count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
-            const shape = argument.shape(syntax, formal, reports);
+            const shape = argument.shape(syntax, builder.bindings, headers, formal, reports);
             if (shape === null || types.resultBindingId(formal).index() !== types.resultBindingId(shape).index()) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (types.parameterAccess(formal, slot) !== types.parameterAccess(shape, slot)) return false;
@@ -283,15 +283,16 @@ class Solutions {
     }
 }
 
-function fixedArmMatches(syntax: Syntax, types: Types, fixed: TypeId, argument: Action | PendingArrow,
+function fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: Headers, fixed: TypeId, argument: Action | PendingArrow,
     arity: uint32, site: Span, reports: mut<Reports>): boolean {
+    const types = headers.types();
     const union = types.kind(fixed) === "Union";
     const count = union ? types.alternativeCount(fixed) : 1;
     if (!reports.admitWork("candidate", count, site)) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(fixed, index) : fixed;
         if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== arity) continue;
-        const shape = argument.kind === "Arrow" ? argument.shape(syntax, arm, reports) : argument.type;
+        const shape = argument.kind === "Arrow" ? argument.shape(syntax, builder.bindings, headers, arm, reports) : argument.type;
         if (reports.stopped()) return false;
         if (shape !== null && shape.index() === arm.index()) return true;
     }
@@ -322,14 +323,14 @@ class CallableEquation {
             const kind = types.kind(arm);
             if (kind === "Variable") {
                 const fixed = solution.fixed(types, arm);
-                if (fixed === null || fixedArmMatches(syntax, types, fixed, argument, arity, this.site, reports)
+                if (fixed === null || fixedArmMatches(syntax, builder, headers, fixed, argument, arity, this.site, reports)
                     || reports.stopped()) return null;
                 continue;
             }
             if (kind === "Application") return null;
             if (kind !== "Callable" || types.parameterCount(arm) !== arity) continue;
             let scan = new Match(true);
-            if (!solution.matchInput(syntax, headers, arm, argument, this.site, reports, scan)) {
+            if (!solution.matchInput(syntax, builder, headers, arm, argument, this.site, reports, scan)) {
                 if (reports.stopped()) return null;
                 continue;
             }
@@ -460,7 +461,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
                 appendRow(deferred, new CallableEquation(formal, argument, syntax.span(node)));
                 continue;
             }
-            if (!solution.matchInput(syntax, headers, formal, argument, syntax.span(node), reports, direct)) {
+            if (!solution.matchInput(syntax, builder, headers, formal, argument, syntax.span(node), reports, direct)) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }

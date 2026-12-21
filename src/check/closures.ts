@@ -103,28 +103,24 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
 export class PendingArrow {
     readonly kind: "Arrow";
     readonly site: NodeId;
-    private readonly bindings: Bindings;
-    private readonly headers: Headers;
     readonly movement: MoveOperation | null;
 
-    constructor(site: NodeId, bindings: Bindings, headers: Headers, movement: MoveOperation | null) {
+    constructor(site: NodeId, movement: MoveOperation | null) {
         this.kind = "Arrow";
         this.movement = movement;
         this.site = site;
-        this.bindings = bindings;
-        this.headers = headers;
     }
 
-    context(syntax: Syntax, expected: TypeId, reports: mut<Reports>): TypeId | null {
-        return selectContext(syntax, this.bindings, this.headers, this.site, expected, reports);
+    context(syntax: Syntax, bindings: Bindings, headers: Headers, expected: TypeId, reports: mut<Reports>): TypeId | null {
+        return selectContext(syntax, bindings, headers, this.site, expected, reports);
     }
 
-    shape(syntax: Syntax, arm: TypeId, reports: mut<Reports>): TypeId | null {
-        return trialSignature(syntax, this.bindings, this.headers, this.site, arm, reports);
+    shape(syntax: Syntax, bindings: Bindings, headers: Headers, arm: TypeId, reports: mut<Reports>): TypeId | null {
+        return trialSignature(syntax, bindings, headers, this.site, arm, reports);
     }
 
-    selected(syntax: Syntax, formal: TypeId, reports: mut<Reports>): TypeId | null {
-        return this.headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, formal, reports);
+    selected(syntax: Syntax, bindings: Bindings, headers: Headers, formal: TypeId, reports: mut<Reports>): TypeId | null {
+        return headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, bindings, headers, formal, reports);
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, node: NodeId, type: TypeId): void {
@@ -140,8 +136,7 @@ export class PendingArrow {
     }
 }
 
-export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId,
-    headers: Headers): PendingArrow | null {
+export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId): PendingArrow | null {
     let site = syntax.ungroup(node);
     let movement: MoveOperation | null = null;
     if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
@@ -151,5 +146,5 @@ export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: Decla
         site = syntax.ungroup(syntax.argument(site, 0));
     }
     return syntax.kind(site) === "Arrow" && needsContext(syntax, site)
-        ? new PendingArrow(site, bindings, headers, movement) : null;
+        ? new PendingArrow(site, movement) : null;
 }

@@ -1,3 +1,4 @@
+import type { Headers } from "../signatures/headers.js";
 import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -173,8 +174,9 @@ export class ChoiceArms implements ImplicitlyCopyable {
         appendRow(pending, this.left);
     }
 
-    mismatch(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, formal: TypeId, site: Span,
+    mismatch(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
+        const types = headers.types();
         if (!reports.admitWork("candidate", 1, site)) return null;
         let pending = createList<ChoiceArm | PendingChoice>();
         this.queue(pending);
@@ -185,7 +187,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
                 arm.arms(builder).queue(pending);
                 continue;
             }
-            if (builder.fit(syntax, arm.site, formal, arm.type, null, reports)) continue;
+            if (builder.fit(syntax, headers, arm.site, formal, arm.type, null, reports)) continue;
             if (reports.stopped() || builder.preparation.pending()) return null;
             const joined = ChoiceArms.joined(syntax, builder, types, arm.site, arm.type, formal);
             if (joined === null) return arm;

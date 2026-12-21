@@ -362,22 +362,24 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
     return new EvaluationAction(operation, types.primitive("Boolean"));
 }
 
-function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId,
+function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, node: NodeId,
     first: NodeId, left: TypeId, second: NodeId, right: TypeId, expected: TypeId | null, reports: mut<Reports>): TypeId | null {
+    const types = headers.types();
     const site = syntax.span(node);
     if (accepts(types, left, right, reports, site)) return left;
     if (reports.stopped()) return null;
     if (accepts(types, right, left, reports, site)) return right;
     if (reports.stopped()) return null;
     if (expected !== null && (types.kind(expected) === "Interface" || types.kind(expected) === "Union")
-        && builder.fit(syntax, first, expected, left, null, reports)
-        && builder.fit(syntax, second, expected, right, null, reports)) return expected;
+        && builder.fit(syntax, headers, first, expected, left, null, reports)
+        && builder.fit(syntax, headers, second, expected, right, null, reports)) return expected;
     if (reports.stopped() || builder.preparation.pending()) return null;
     return joinAbsence(types, left, right, reports, site);
 }
 
-function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
+function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, visit: Visit,
     reports: mut<Reports>): Coalesce | PendingChoice | null {
+    const types = headers.types();
     const node = visit.node;
     const first = syntax.child(node, 0);
     const second = syntax.child(node, 1);
@@ -391,7 +393,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
         return null;
     }
     const present = visit.present ?? left.type;
-    const result = kind === "Never" ? left.type : joinChoice(syntax, builder, types, node, first, present, second, right.type, visit.expected, reports);
+    const result = kind === "Never" ? left.type : joinChoice(syntax, builder, headers, node, first, present, second, right.type, visit.expected, reports);
     if (result === null) {
         if (visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
@@ -401,8 +403,9 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
     return new Coalesce(result, present, visit.delivery());
 }
 
-function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
+function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, visit: Visit,
     reports: mut<Reports>): Conditional | PendingChoice | null {
+    const types = headers.types();
     const node = visit.node;
     const expected = visit.expected;
     const valid = condition(syntax, builder, types, syntax.child(node, 0), reports);
@@ -412,7 +415,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
     const left = builder.action(first);
     const right = builder.action(second);
     if (left === null || right === null) return valid && visit.deferJoin ? PendingChoice.from(syntax, builder, node, visit.present, visit.literals) : null;
-    const type = joinChoice(syntax, builder, types, node, first, left.type, second, right.type, expected, reports);
+    const type = joinChoice(syntax, builder, headers, node, first, left.type, second, right.type, expected, reports);
     if (type === null) {
         if (valid && visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
         if (!reports.stopped()) {
@@ -424,14 +427,15 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
     return valid ? new Conditional("Conditional", type, visit.delivery()) : null;
 }
 
-export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, annotation: NodeId, node: NodeId,
+export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, annotation: NodeId, node: NodeId,
     expected: TypeId, reports: mut<Reports>, access: ResultAccess): boolean {
+    const types = headers.types();
     const statement = syntax.kind(node) === "Return" || syntax.kind(node) === "Yield";
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
     const actual = bare ? types.primitive("Void") : builder.actionType(value);
     if (actual === null) return false;
-    if (!builder.fit(syntax, value, expected, actual, access, reports)) {
+    if (!builder.fit(syntax, headers, value, expected, actual, access, reports)) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY02", syntax.span(value), syntax.span(annotation),
                 types.kind(expected), types.kind(actual)));
@@ -466,7 +470,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "FalseLiteral") return new EvaluationAction("False", types.primitive("Boolean"));
     if (kind === "StringLiteral") return new EvaluationAction("String", types.primitive("String"));
     if (kind === "NullLiteral") return new EvaluationAction("Absence", types.primitive("Absence"));
-    if (kind === "Construct") return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
+    if (kind === "Construct") return checkConstruction(syntax, bindings, headers, node, builder, visit.construction, visit.literals, reports);
     if (kind === "Arrow") return formClosure(syntax, bindings, headers, builder, node, visit.expected, visit.moving, reports);
     if (kind === "This") {
         return receiver(syntax, bindings, owner, headers, node, visit.position,
@@ -489,7 +493,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const right = syntax.child(node, 1);
             const source = builder.action(right);
             if (source === null) return null;
-            if (!builder.fit(syntax, right, place.type, source.type, "Owned", reports)) {
+            if (!builder.fit(syntax, headers, right, place.type, source.type, "Owned", reports)) {
                 const formal = syntax.parameter(bindings.definition(owner), place.parameter);
                 if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
                     syntax.span(formal), types.kind(place.type), types.kind(source.type)));
@@ -503,7 +507,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (!locals.writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
             return new ParameterAccess(action, types.primitive("Void"), place.parameter, place.storage);
         }
-        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
+        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, headers, builder, node, place, reports)
             : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
@@ -516,8 +520,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     }
     if (kind === "LogicalNot" || kind === "LogicalAnd" || kind === "LogicalOr") return logical(syntax, builder, types, visit, reports);
     if (kind === "StrictEqual" || kind === "StrictNotEqual") return equality(syntax, bindings, builder, types, node, reports);
-    if (kind === "Coalesce") return coalesce(syntax, builder, types, visit, reports);
-    if (kind === "Conditional") return conditional(syntax, builder, types, visit, reports);
+    if (kind === "Coalesce") return coalesce(syntax, builder, headers, visit, reports);
+    if (kind === "Conditional") return conditional(syntax, builder, headers, visit, reports);
     if (kind === "Call") {
         if ((visit.callee !== null && (visit.callee.kind === "Family" || visit.callee.kind === "Methods")) && visit.callee.count() > 1
             && locals.writes.live() && locals.writes.openChoice(node) && visit.alternatives === null) {
@@ -531,7 +535,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     }
     if (kind === "Throw") {
         const operand = syntax.child(node, 0);
-        return checkResult(syntax, builder, types, node, operand, types.errorType(), reports, "Value")
+        return checkResult(syntax, builder, headers, node, operand, types.errorType(), reports, "Value")
             ? new EvaluationAction("Throw", types.primitive("Never")) : null;
     }
     if (kind === "Yield" || kind === "Await") {
@@ -543,7 +547,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         if (kind === "Yield") {
             const element = types.argument(headers.resultType(owner), 0);
-            return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports, "Value")
+            return checkResult(syntax, builder, headers, headers.annotation(owner), node, element, reports, "Value")
                 ? new Suspension("Yield", types.primitive("Void")) : null;
         }
         const child = syntax.child(node, 0);

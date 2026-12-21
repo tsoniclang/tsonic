@@ -558,14 +558,14 @@ export class BodyMark implements ImplicitlyCopyable {
 export class BodyBuilder {
     preparation: Preparation;
     failures: FailureChecks;
-    readonly retention: Retention;
+    retention: Retention;
     replacements: Replacements;
     continuations: Continuations;
-    readonly releases: Releases;
+    releases: Releases;
     private checking: CheckedScopes | null;
     releaseRoots: DeclarationList | null;
     private payloads: NodeList;
-    readonly substitutions: Substitutions;
+    substitutions: Substitutions;
     instances: Instances;
     roots: NodeList;
     moduleRequests: NodeList;
@@ -574,11 +574,9 @@ export class BodyBuilder {
     private inventories: List<CheckedScopes>;
     private declarations: Uint32Vector;
     private sites: Sites;
-    readonly bindings: Bindings;
+    readonly bindings: borrow<Bindings>;
 
-    private readonly headers: Headers;
-
-    constructor(nodes: uint32, bindings: Bindings, headers: Headers) {
+    constructor(nodes: uint32, bindings: Bindings) {
         this.preparation = new Preparation();
         this.failures = new FailureChecks();
         this.retention = new Retention();
@@ -591,7 +589,6 @@ export class BodyBuilder {
         this.instances = new Instances();
         this.definitions = createList<Definition | null>();
         this.inventories = createList<CheckedScopes>();
-        this.headers = headers;
         this.bindings = bindings;
         this.payloads = new NodeList();
         this.roots = new NodeList();
@@ -819,10 +816,10 @@ export class BodyBuilder {
         this.payloads.truncate(mark.payloads);
     }
 
-    fit(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, destination: TypeId, source: TypeId,
+    fit(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, node: NodeId, destination: TypeId, source: TypeId,
         access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
-        const types = this.headers.types();
-        if (!this.fitSource(syntax, node, destination, source, access, reports)) return false;
+        const types = headers.types();
+        if (!this.fitSource(syntax, headers, node, destination, source, access, reports)) return false;
         if (access === null || this.preparation.trial()) return true;
         const kind = types.kind(source);
         if (kind !== "Interface" && kind !== "Union") return true;
@@ -843,7 +840,7 @@ export class BodyBuilder {
                 const value = this.action(operand);
                 if (value === null) return false;
                 const actual = slot === start && action.kind === "Coalesce" ? action.present : value.type;
-                if (!this.fitSource(syntax, operand, action.type, actual, access, reports)) return false;
+                if (!this.fitSource(syntax, headers, operand, action.type, actual, access, reports)) return false;
                 const child = this.delivered(syntax, operand);
                 if (syntax.kind(child) === "Conditional" || syntax.kind(child) === "Coalesce") pending.append(child);
             }
@@ -851,9 +848,9 @@ export class BodyBuilder {
         return true;
     }
 
-    private fitSource(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, destination: TypeId, source: TypeId,
+    private fitSource(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, node: NodeId, destination: TypeId, source: TypeId,
         access: ReceiverAccess | "Value" | null, reports: mut<Reports>): boolean {
-        const types = this.headers.types();
+        const types = headers.types();
         const site = syntax.span(node);
         if (accepts(types, destination, source, reports, site)) return true;
         const kind = types.kind(source);
@@ -861,9 +858,9 @@ export class BodyBuilder {
         const union = types.kind(destination) === "Union";
         if (!union && types.kind(destination) !== "Interface") return false;
         const owner = kind === "Nominal" ? types.nominalOwner(source) : null;
-        if (owner !== null && !this.preparation.requireHeader(syntax, this.headers.inputs, owner, node, reports)) return false;
-        const receiver = owner === null ? source : this.headers.declaredType(owner);
-        const claims = this.headers.contracts;
+        if (owner !== null && !this.preparation.requireHeader(syntax, headers.inputs, owner, node, reports)) return false;
+        const receiver = owner === null ? source : headers.declaredType(owner);
+        const claims = headers.contracts;
         const count = union ? types.alternativeCount(destination) : 1;
         if (!reports.admitWork("conformance", count, site)) return false;
         let head: NodeId | null = null;
@@ -1066,13 +1063,12 @@ export class BodyBuilder {
         replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
-    finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
+    finish(this: mut<BodyBuilder>, types: mut<Types>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
         if (!reports.hasErrors()) this.sites.publish(this.continuations);
         this.definitions = null;
         let instances = reports.hasErrors() ? new Instances() : this.instances;
-        const types = this.headers.types();
         types.closeEnvironments();
         if (!instances.seal(types, reports)) return null;
         for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {

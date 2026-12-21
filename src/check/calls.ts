@@ -91,30 +91,30 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     return signature === null ? null : new Construction(type, new Initializer(initializer, signature));
 }
 
-export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId, builder: mut<BodyBuilder>,
+export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: mut<BodyBuilder>,
     target: Construction | ArrayBuild | ResourceBuild | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
     if (target !== null && target.kind === "ResourceBuild") {
         if (!argumentsReady(syntax, node, builder, literals)) return null;
-        const wrong = mismatch(syntax, node, builder, types, target.signature, null, literals, reports, null);
+        const wrong = mismatch(syntax, node, builder, headers, target.signature, null, literals, reports, null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
             reports.report(wrong);
             return null;
         }
-        return commitArguments(syntax, node, builder, types, target.signature, literals, reports) ? target : null;
+        return commitArguments(syntax, node, builder, headers, target.signature, literals, reports) ? target : null;
     }
-    if (target !== null && target.kind !== "Construct") return checkArray(syntax, types, builder, node, target, literals, reports);
+    if (target !== null && target.kind !== "Construct") return checkArray(syntax, headers, builder, node, target, literals, reports);
     if (target === null || target.initializer === null) return target;
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const signature = target.initializer.signature;
     const definition = bindings.definition(target.initializer.declaration);
-    const wrong = mismatch(syntax, node, builder, types, signature, definition, literals, reports, null);
+    const wrong = mismatch(syntax, node, builder, headers, signature, definition, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
         reports.report(wrong);
         return null;
     }
-    if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
+    if (!commitArguments(syntax, node, builder, headers, signature, literals, reports)) return null;
     if (syntax.isTemplate(target.initializer.declaration.index())) builder.demand(syntax, node);
     return target;
 }
@@ -161,8 +161,9 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
     return types.parameterType(signature, child - syntax.firstArgument(call));
 }
 
-function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types,
+function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers,
     literals: PendingOperands | null, reports: mut<Reports>): ValueCall | null {
+    const types = headers.types();
     const callee = syntax.child(call, 0);
     const value = builder.action(callee);
     if (value === null) return null;
@@ -177,7 +178,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
         reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), count, supplied));
         return null;
     }
-    const wrong = mismatch(syntax, call, builder, types, value.type, null, literals, reports, null);
+    const wrong = mismatch(syntax, call, builder, headers, value.type, null, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
         reports.report(wrong);
@@ -305,8 +306,8 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         return null;
     }
     if (named === null) {
-        const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
-        if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.signature, literals, reports)) return null;
+        const value = checkValue(syntax, call, builder, headers, literals, reports);
+        if (value === null || !commitArguments(syntax, call, builder, headers, value.signature, literals, reports)) return null;
         const target = builder.action(syntax.ungroup(syntax.child(call, 0)));
         return target !== null && target.kind === "ResourceTarget" ? new ResourceCall(value.type, target) : value;
     }
@@ -371,7 +372,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         if (winner === null) return null;
         const declaration = candidateAt(builder.bindings, named, winner.position);
         const signature = winner.signature;
-        if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
+        if (!commitArguments(syntax, call, builder, headers, signature, literals, reports)) return null;
         const supplied = syntax.typeArguments(call);
         if (supplied !== null && winner.actuals !== null) {
             for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {

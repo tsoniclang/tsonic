@@ -51,8 +51,9 @@ export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyB
     return new ArrayBuild(type, collection, required);
 }
 
-function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuilder>, node: NodeId,
+function checkOperands(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
     required: TypeId, literals: PendingOperands | null, reports: mut<Reports>): boolean {
+    const types = headers.types();
     const count = syntax.argumentCount(node);
     if (!reports.admitWork("candidate", count, syntax.span(node))) return false;
     const first = syntax.firstArgument(node);
@@ -65,7 +66,7 @@ function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuild
         }
         const actual = builder.action(operand);
         if (actual === null) return false;
-        if (!builder.fit(syntax, operand, required, actual.type, "Owned", reports)) {
+        if (!builder.fit(syntax, headers, operand, required, actual.type, "Owned", reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
                 syntax.span(syntax.child(node, 0)), types.kind(required), types.kind(actual.type)));
             return false;
@@ -74,9 +75,10 @@ function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuild
     return true;
 }
 
-export function checkArray(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuilder>, node: NodeId,
+export function checkArray(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
     target: ArrayBuild, literals: PendingOperands | null, reports: mut<Reports>): ArrayBuild | null {
-    return checkOperands(syntax, types, builder, node, types.argument(target.type, 0), literals, reports) ? target : null;
+    const types = headers.types();
+    return checkOperands(syntax, headers, builder, node, types.argument(target.type, 0), literals, reports) ? target : null;
 }
 
 export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
@@ -97,7 +99,7 @@ export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<Body
     if (extent === null) return null;
     const types = headers.types();
     const input = types.primitive("UInt32");
-    if (!checkOperands(syntax, types, builder, call, input, literals, reports)) return null;
+    if (!checkOperands(syntax, headers, builder, call, input, literals, reports)) return null;
     let args = new TypeList();
     args.append(extent);
     let cases = new TypeList();

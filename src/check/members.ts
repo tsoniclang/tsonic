@@ -219,7 +219,7 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: He
     if (value === null) return null;
     const types = headers.types();
     const access = place.kind === "FieldPlace" ? place.installation : "Value";
-    if (!builder.fit(syntax, right, place.type, value.type, access, reports)) {
+    if (!builder.fit(syntax, headers, right, place.type, value.type, access, reports)) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY02", syntax.span(right), related, types.kind(place.type), types.kind(value.type)));
         }

@@ -243,7 +243,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             let deferJoin = current.deferJoin && (kind === "GroupedExpression"
                 || ((kind === "Conditional" || kind === "Coalesce") && current.next > 1));
             if (expected === null && (current.callee !== null && (current.callee.kind === "Family" || current.callee.kind === "Methods"))) {
-                const arrow = contextualArrow(syntax, bindings, owner, child, headers);
+                const arrow = contextualArrow(syntax, bindings, owner, child);
                 const expression = syntax.kind(syntax.ungroup(child));
                 const choice = expression === "Conditional" || expression === "Coalesce";
                 if (arrow !== null || choice) {
@@ -316,7 +316,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 && target.kind !== "FieldPlace" && target.kind !== "IndexPlace") {
                 const right = syntax.child(node, 1);
                 const value = builder.action(right);
-                if (value === null || !builder.fit(syntax, right, target.type, value.type, null, reports)) return null;
+                if (value === null || !builder.fit(syntax, headers, right, target.type, value.type, null, reports)) return null;
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
@@ -479,7 +479,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
                     : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
                 const access = headers.types().bindings.at(cursor.contract).access;
-                if (!checkResult(syntax, builder, headers.types(), result, root, destination, reports, access)) return null;
+                if (!checkResult(syntax, builder, headers, result, root, destination, reports, access)) return null;
             }
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)) {
                 // A never-returning operand may have disabled subsequent

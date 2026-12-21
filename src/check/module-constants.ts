@@ -30,7 +30,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
         return true;
     }
     const destination = headers.declaredType(owner);
-    if (builder.fit(syntax, root, destination, action.type, "Owned", reports)) return true;
+    if (builder.fit(syntax, headers, root, destination, action.type, "Owned", reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
         syntax.span(annotation), types.kind(destination), types.kind(action.type)));
     return false;

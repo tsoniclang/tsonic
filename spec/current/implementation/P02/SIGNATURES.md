@@ -183,6 +183,15 @@ interning the vector and one per request before lookup. On a miss charge
 each reached structural edge before descent. Rebuilding unions also pays
 their usual normalization costs.
 
+Keep the live header inventory with the session. The body builder
+borrows the completed lexical bindings. It receives the current headers
+when fitting an expression, including candidate checks, committed
+arguments, initializers and each arm of a choice. A pending arrow keeps
+its source site and movement operation. Supply the active bindings and
+headers during inference, ranking and commitment. Do not retain another
+header inventory across retries. At body closure supply the session
+type table to seal the selected environments.
+
 Assign environment identities in the session type table. Header formation
 and body checking can keep distinct image caches, but must address a
 given environment by the same key. In particular a bound method may
