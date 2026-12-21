@@ -45,6 +45,12 @@ callable; do not invert it. A nested union cannot supply equations; compare
 its normalized type where closed. Treat an established callable and the
 written positions of a partly annotated literal alike.
 
+Ordinary equations share one pending stack and visited set for the
+candidate. Each arm search has its own stack, visited set and proposals.
+Keep only the proposed bindings and deferred union checks from a
+successful search. Preserve source order when compacting unresolved
+callable equations, moving whole rows after their reads end.
+
 Commit proposals only for a single compatible arm. Retry outstanding
 sites while the number of solved binders grows. Each round pays its
 actual sites and arm walks; each solved binder is written once. At a
