@@ -1,8 +1,7 @@
-import { sameDeclarationId, type ScopeId } from "../model/ids.js";
+import { type InstanceId, type NodeId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
-import type { ReleaseSlot } from "../check/release.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
@@ -264,7 +263,7 @@ export class ExitRange {
     readonly #data: ProgramData;
     readonly #body: ScopeExits;
     readonly #scopes: CheckedScopes;
-    readonly #cleanups: List<ReleaseSlot> | null;
+    readonly #specialization: InstanceId | null;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
@@ -272,24 +271,30 @@ export class ExitRange {
         this.#data = data;
         this.#scopes = scopes;
         this.#body = body;
-        this.#cleanups = body.cleanup(data.bodies.instance(owner.specialization));
+        this.#specialization = owner.specialization;
         this.#scope = scope;
         this.#context = context;
     }
 
-    cleanupCount(): uint32 { return this.#cleanups === null ? 0 : rowCount(this.#cleanups); }
+    cleanupCount(): uint32 {
+        const order = this.#body.cleanup(this.#data.bodies.instance(this.#specialization));
+        return order === null ? 0 : order.count();
+    }
 
-    #cleanup(index: uint32): ReleaseSlot {
-        if (this.#cleanups === null) invalidRange("Invalid cleanup");
-        return rowAt(this.#cleanups, index);
+    #cleanup(index: uint32): NodeId {
+        const order = this.#body.cleanup(this.#data.bodies.instance(this.#specialization));
+        if (order === null) invalidRange("Invalid cleanup");
+        return order.at(index);
     }
 
     cleanupSource(index: uint32): NodeRef {
-        return issueCredential(this.#data.refs.node, this.#cleanup(index).source.index());
+        return issueCredential(this.#data.refs.node, this.#cleanup(index).index());
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
-        return this.#cleanup(index).kind;
+        const slot = this.#scopes.releaseAtSource(this.#cleanup(index), this.#data.bodies.instance(this.#specialization));
+        if (slot === null || slot.role !== "Binding") throw new Error("Missing cleanup binding");
+        return slot.kind;
     }
 
     count(): uint32 { return this.#body.exitCount(); }

@@ -674,7 +674,7 @@ export class CheckedUse {
         return slot === null ? null : slot.kind;
     }
 
-    #release(): borrow<ReleaseSlot> {
+    #release(): ReleaseSlot {
         const scopes = this.#data.bodies.scopes(this.#owner);
         const slot = scopes === null ? null : scopes.releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
         if (slot === null) throw new Error("Not a release site");

@@ -162,8 +162,12 @@ rollback of the new payload.
 
 Prepare the image of open slots in the same traversal that links drop
 hooks. Key a changed slot by source in that instance, including a known
-absence for a trivial image. Only changed lexical ranges need an ordered
-projection. Use the same closed slots for evaluation and publication;
+absence for a trivial image. Store lexical order as the ordered binding
+source keys. Only a removed binding changes that order. Reuse the base
+sequence when a binding changes storage or duty and remains present.
+Keep a projected empty order distinct from an unprojected one. Resolve
+each duty through its source in that same instance.
+Use the same closed slots for evaluation and publication;
 never substitute types or allocate a cleanup list in a reader. A generic
 body has to be checked before any such instance exists, so its own
 symbolic check never reads these projections.

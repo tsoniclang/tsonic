@@ -170,9 +170,9 @@ export class ScopeExits {
     readonly after: uint32;
     readonly normal: boolean;
     readonly stream: ExitStreamId;
-    private readonly cleanups: List<ReleaseSlot> | null;
+    private readonly cleanups: NodeList | null;
 
-    constructor(block: NodeId, first: uint32, after: uint32, stream: ExitStreamId, normal: boolean, cleanups: List<ReleaseSlot> | null) {
+    constructor(block: NodeId, first: uint32, after: uint32, stream: ExitStreamId, normal: boolean, cleanups: owned<NodeList | null>) {
         if (first > after) throw new Error("Inverted scope exit range");
         this.cleanups = cleanups;
         this.block = block;
@@ -182,8 +182,8 @@ export class ScopeExits {
         this.stream = stream;
     }
 
-    cleanup(instance: Instance | null): List<ReleaseSlot> | null {
-        return instance === null || this.cleanups === null ? this.cleanups : instance.cleanup(this.block, this.cleanups);
+    cleanup(instance: Instance | null): borrow<NodeList | null> {
+        return instance === null ? this.cleanups : instance.cleanup(this.block, this.cleanups);
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
@@ -242,7 +242,7 @@ export class CheckedScopes {
             if (exits === null) continue;
             const slots = exits.cleanup(null);
             if (slots === null) continue;
-            if (!reports.admitWork("specialization", rowCount(slots), syntax.span(exits.block))) return false;
+            if (!reports.admitWork("specialization", slots.count(), syntax.span(exits.block))) return false;
             instance.projectOrder(exits.block, slots);
         }
         return true;
@@ -279,7 +279,7 @@ export class CheckedScopes {
     }
 
     store(this: mut<CheckedScopes>, scope: ScopeId, block: NodeId, first: uint32, stream: ExitStreamId,
-        normal: boolean, cleanups: List<ReleaseSlot> | null): void {
+        normal: boolean, cleanups: owned<NodeList | null>): void {
         if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
         const slot = scope.index() - this.first().index();
         while (rowCount(this.ranges) <= slot) appendRow(this.ranges, null);
@@ -955,11 +955,13 @@ export class BodyBuilder {
         return instance === null ? count !== 0 : instance.hasReleases(count);
     }
 
-    cleanup(scope: NodeId, instance: Instance | null): List<ReleaseSlot> | null {
+    cleanupSource(scope: NodeId, instance: Instance | null, position: uint32): NodeId | null {
         const scopes = this.scopesAt(scope);
         if (scopes === null) return null;
         const exits = scopes.exits(this.bindings.scopeOf(scope));
-        return exits === null ? null : exits.cleanup(instance);
+        if (exits === null) return null;
+        const order = exits.cleanup(instance);
+        return order === null || position === order.count() ? null : order.at(position);
     }
 
     formalSlot(source: NodeId): uint32 | null {

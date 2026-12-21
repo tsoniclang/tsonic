@@ -1,4 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
+import { NodeList } from "../model/id-lists.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -575,11 +576,11 @@ export class Resources {
         return this.register(syntax, bindings, headers, builder, node, action.type, "Temporary", region, reports);
     }
 
-    leave(this: mut<Resources>, boundary: NodeId): List<ReleaseSlot> | null {
-        let result: List<ReleaseSlot> | null = null;
+    leave(this: mut<Resources>, boundary: NodeId): NodeList | null {
+        let result: NodeList | null = null;
         while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.index() >= boundary.index()) {
-            if (result === null) result = createList<ReleaseSlot>();
-            appendRow(result, popRow(this.slots));
+            if (result === null) result = new NodeList();
+            result.append(popRow(this.slots).source);
         }
         return result;
     }

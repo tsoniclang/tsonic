@@ -365,18 +365,15 @@ export class Activation implements SlotOwner {
         const site = rowAt(this.control, rowCount(this.control) - 1).site;
         const kind = syntax.kind(site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
-            const scope = builder.cleanup(site, builder.instances.resolve(this.specialization));
-            if (scope !== null) {
-                const count = rowCount(scope);
-                while (true) {
-                    let cursor = editLast(this.control);
-                    if (cursor.released === count) break;
-                    if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
-                    const source = rowAt(scope, cursor.released).source;
-                    cursor.released += 1;
-                    this.withdraw(syntax, builder, source);
-                    if (this.release !== null) return false;
-                }
+            const instance = builder.instances.resolve(this.specialization);
+            while (true) {
+                let cursor = editLast(this.control);
+                const source = builder.cleanupSource(site, instance, cursor.released);
+                if (source === null) break;
+                if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
+                cursor.released += 1;
+                this.withdraw(syntax, builder, source);
+                if (this.release !== null) return false;
             }
         }
         popRow(this.control);

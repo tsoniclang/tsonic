@@ -1,3 +1,4 @@
+import { NodeList } from "../model/id-lists.js";
 import { Interfaces } from "./interfaces.js";
 import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -24,7 +25,7 @@ export class Instance {
     private tests: PairIndex;
     private partitions: List<Partition>;
     private releases: List<ReleaseSlot | null> | null;
-    private orders: List<List<ReleaseSlot> | null> | null;
+    private orders: List<NodeList | null> | null;
     private trivial: uint32;
     private published: EntryId | null;
     private progress: "Cold" | "Checking" | "Ready" | "Failed";
@@ -85,6 +86,7 @@ export class Instance {
     constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
 
     recordRelease(this: mut<Instance>, source: NodeId, slot: ReleaseSlot | null): void {
+        if (slot !== null && slot.source.index() !== source.index()) throw new Error("Crossed release image");
         if (this.releases === null) this.releases = createList<ReleaseSlot | null>();
         if (this.images.insert(source.index(), 2, rowCount(this.releases)) !== null) throw new Error("Repeated release image");
         if (slot === null) this.trivial += 1;
@@ -99,25 +101,26 @@ export class Instance {
 
     hasReleases(total: uint32): boolean { return total > this.trivial; }
 
-    projectOrder(this: mut<Instance>, block: NodeId, slots: List<ReleaseSlot>): void {
-        let closed: List<ReleaseSlot> | null = null;
-        for (let index: uint32 = 0; index < rowCount(slots); index += 1) {
-            const slot = rowAt(slots, index);
-            const actual = this.release(slot);
-            if (closed === null) {
-                if (actual === slot) continue;
-                closed = createList<ReleaseSlot>();
-                for (let prior: uint32 = 0; prior < index; prior += 1) appendRow(closed, rowAt(slots, prior));
-            }
-            if (actual !== null) appendRow(closed, actual);
+    projectOrder(this: mut<Instance>, block: NodeId, slots: NodeList): void {
+        if (this.releases === null) throw new Error("Missing release images");
+        let closed: NodeList | null = null;
+        for (let index: uint32 = 0; index < slots.count(); index += 1) {
+            const source = slots.at(index);
+            const row = this.images.lookup(source.index(), 2);
+            if (row !== null && rowAt(this.releases, row) === null) {
+                if (closed === null) {
+                    closed = new NodeList();
+                    for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
+                }
+            } else if (closed !== null) closed.append(source);
         }
         if (closed === null) return;
-        if (this.orders === null) this.orders = createList<List<ReleaseSlot> | null>();
+        if (this.orders === null) this.orders = createList<NodeList | null>();
         if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
-        appendRow(this.orders, rowCount(closed) === 0 ? null : closed);
+        appendRow(this.orders, closed.count() === 0 ? null : closed);
     }
 
-    cleanup(block: NodeId, slots: List<ReleaseSlot>): List<ReleaseSlot> | null {
+    cleanup(block: owned<NodeId>, slots: NodeList | null): borrow<NodeList | null> {
         if (this.orders === null) return slots;
         const row = this.images.lookup(block.index(), 3);
         return row === null ? slots : rowAt(this.orders, row);

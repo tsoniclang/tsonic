@@ -247,7 +247,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
             if (duty === null) return false;
             const closed = duty === "Trivial" ? null : new ReleaseSlot(slot.source, actual, slot.role, duty, slot.region);
             instance.recordRelease(slot.source, closed);
-            if (slot.role === "Binding") bindingsChanged = true;
+            if (closed === null && slot.role === "Binding") bindingsChanged = true;
             if (closed === null) continue;
         }
         if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, specialization, reports)) return false;
