@@ -281,7 +281,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || concrete.entry === null || concrete.entry.index() !== entries || instance.entry().index() !== entries
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
                     || concrete.body === null || instance.signature.index() !== concrete.body.callableType().index()
-                    || concrete.body.resultType().index() !== headers.bodyResult(declaration, instance.signature).index()
+                    || !headers.matchesBodyResult(declaration, instance.signature, concrete.body.resultType())
                     || headers.types().open(instance.signature) || concrete.inventory === null
                     || concrete.inventory.index() !== unit.inventory.index() || concrete.body.declaration().index() !== position
                     || concrete.body.functionNode().index() !== definition.index() || concrete.body.body().index() !== block.index()) {
@@ -296,7 +296,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || body.body().index() !== block.index() || ranges.declaration.index() !== position || ranges.first().index() !== scope.index()
             || exits.block.index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
-            || body.resultType().index() !== headers.bodyResult(declaration, headers.callableType(declaration)).index()
+            || !headers.matchesBodyResult(declaration, headers.callableType(declaration), body.resultType())
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block") {
             throw new Error("Inconsistent checked entry");

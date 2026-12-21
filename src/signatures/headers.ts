@@ -266,13 +266,22 @@ export class Headers {
         return supportsThread(this.syntax, this.table, this.decisions(), type, requirement, this.threadUses, reports, site);
     }
 
-    bodyResult(id: DeclarationId, signature: TypeId): TypeId {
+    private signatureResult(id: DeclarationId, signature: TypeId): TypeId | null {
         const result = this.table.resultType(signature);
         const kind = this.syntax.functionKind(this.syntax.definition(id.index()));
         if (kind === "Async") return this.table.argument(result, 0);
-        if (kind === "Generator") return this.table.primitive("Void");
+        if (kind === "Generator") return null;
         if (kind === "Ordinary") return result;
         return unreachable(kind);
+    }
+
+    bodyResult(this: mut<Headers>, id: DeclarationId, signature: TypeId): TypeId {
+        return this.signatureResult(id, signature) ?? this.table.primitive("Void");
+    }
+
+    matchesBodyResult(id: DeclarationId, signature: TypeId, actual: TypeId): boolean {
+        const result = this.signatureResult(id, signature);
+        return result === null ? this.table.kind(actual) === "Void" : result.index() === actual.index();
     }
 
     annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }
@@ -281,7 +290,14 @@ export class Headers {
         return this.domains.at(left.index()) === this.domains.at(right.index());
     }
 
-    inputDomain(input: StaticInput): TypeId | null { return this.decisions().inputDomain(this.table, input); }
+    inputDomain(this: mut<Headers>, input: StaticInput): TypeId | null {
+        return this.decisions().inputDomain(this.table, input);
+    }
+
+    matchesInputDomain(input: StaticInput, domain: TypeId): boolean {
+        return this.decisions().matchesInputDomain(this.table, input, domain);
+    }
+
     arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
         return resultBinding(this.syntax, bindings, this.table, this.decisions().loans, arrow, null, parameters, result, null, reports);
     }

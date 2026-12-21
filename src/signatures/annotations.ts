@@ -43,10 +43,17 @@ export class Annotations {
         this.rows.replace(node.index(), type.index() + 1);
     }
 
-    inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
-        if (input.binder === null) return types.primitive("UInt32");
-        const formal = this.get(input.binder);
+    private binderDomain(types: Types, binder: NodeId): TypeId | null {
+        const formal = this.get(binder);
         return formal === null ? null : types.staticDomain(formal);
+    }
+
+    inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
+        return input.binder === null ? types.primitive("UInt32") : this.binderDomain(types, input.binder);
+    }
+
+    matchesInputDomain(types: Types, input: StaticInput, domain: TypeId): boolean {
+        return input.binder === null ? types.kind(domain) === "UInt32" : sameTypeId(this.binderDomain(types, input.binder), domain);
     }
 
     forget(this: mut<Annotations>, start: uint32, end: uint32): void {

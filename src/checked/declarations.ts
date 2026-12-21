@@ -29,7 +29,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 const domain = headers.types().staticDomain(term);
                 const binder = bindings.staticInput(site);
                 if (origin === null || domain === null || binder === null
-                    || !sameTypeId(headers.inputDomain(binder), domain)
+                    || !headers.matchesInputDomain(binder, domain)
                     || !sameTypeId(bodies.actionTypeAt(origin), domain)) throw new Error("Wrong static annotation input");
             }
             continue;

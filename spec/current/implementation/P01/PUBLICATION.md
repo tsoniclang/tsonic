@@ -125,6 +125,13 @@ scope against the binding and its range against the block. A concrete
 instance selects its own release image within that inventory. Never
 copy lexical terminal streams or cleanup lists into specialized bodies.
 
+Validate body results and static inputs without interning
+types. Compare a generator's body result against the existing Void
+domain and an extent against the existing unsigned 32-bit domain.
+For ordinary and async bodies and declared static parameters, use the
+same signature and binder projections as formation. A missing decision
+cannot be repaired during publication.
+
 ## 3. References and ranges
 
 `checked/references` defines distinct nominal `CoreRef`, `ModuleRef`, `NodeRef`,
