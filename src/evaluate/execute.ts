@@ -1,3 +1,4 @@
+import type { Instance } from "../check/instances.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -30,6 +31,7 @@ class Cursor {
 type Awaiting = "Statement" | "Test" | "Return";
 
 export class Activation {
+    instance: Instance | null = null;
     private readonly control = new List<Cursor>();
     private readonly argumentsList = new List<ScalarValue | Location>();
     private slots: PairIndex | null = null;

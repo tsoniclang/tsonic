@@ -21,8 +21,11 @@ booleans, absence, exact numeric operations and conditional evaluation.
 An explicit `comptime(1 + 2)` also publishes a typed value inside a
 function. Immutable scalar locals can supply its inputs; runtime parameters
 and mutable storage cannot. Required evaluation can call selected
-non-generic functions and static methods with scalar arguments. This
-includes type tests, loops, recursion and writable arguments referring
+functions and static methods with scalar arguments, including concrete
+generic calls. Each specialization resolves its own static requests:
+for `function test<T>():boolean{return comptime(is<T>(1));}`,
+`test<int32>()` returns true and `test<string>()` returns false.
+Evaluation supports loops, recursion and writable arguments referring
 to the evaluator's own locals. For example, `const width = comptime(square(8));`
 can use a later `function square(n:int32):int32{return n*n;}`. Ordinary
 calls outside that request stay ordinary. Aggregate materialization and

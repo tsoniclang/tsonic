@@ -129,6 +129,7 @@ export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, f
     }
     const width = widthOf(action.domain);
     if (value.bits.low < width) return true;
-    reports.report(Finding.mismatch("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));
+    reports.report(Finding.shift(syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low,
+        facts.specialization()));
     return false;
 }

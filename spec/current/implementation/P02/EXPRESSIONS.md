@@ -475,7 +475,13 @@ through to a literal without changing an already typed operand. Retain
 the exact core declaration on the `ComptimeTarget` and the target on
 `Comptime`. The latter has the input's type, not a callable signature.
 Read its value through the same constant readers as a module definition.
-Publication requires that value; no runtime call or writable place exists.
+Every executable context requires that value; no runtime call or writable place exists.
+An open definition checks the operation and records the request without
+inventing a value. Use the [actual instance](SIGNATURES.md#required-values-in-selected-instances)
+of the enclosing declaration for both the operand and its answer.
+For `comptime(is<T>(1))`, equal callable signatures alone cannot identify
+the answer. A failure dependent on a concrete argument includes the selecting
+site after the operation's ordinary related locations.
 
 Record initializer requests in selection order. Complete module types
 before following values. A reached request can supply an enclosing value;

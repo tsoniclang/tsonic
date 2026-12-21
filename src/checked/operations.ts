@@ -231,7 +231,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             throw new Error("Crossed comptime intrinsic");
         }
         if (operation.kind === "Comptime") {
-            if (form !== "Call" || syntax.childCount(site) !== 2 || operation.ready() === null
+            if (form !== "Call" || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
+                || operation.resolvedCount() !== (template ? bodies.width(context) - 1 : 1)
                 || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target
                 || bodies.actionAt(syntax.argument(site, 0))?.type.index() !== operation.type.index()) {
                 throw new Error("Unresolved comptime expression");

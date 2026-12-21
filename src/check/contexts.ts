@@ -1,3 +1,4 @@
+import type { Reports } from "../model/issues.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
@@ -499,10 +500,12 @@ export class BodyBuilder {
         this.definitions.replace(declaration.index(), new Definition(declaration, body, executable));
     }
 
-    finish(this: mut<BodyBuilder>): Bodies {
+    finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
         this.definitions = null;
+        const instances = reports.hasErrors() ? new Instances() : this.instances;
+        if (!instances.seal(reports)) return null;
         for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
             this.sites.takePayload(this.payloads.at(index));
         }
@@ -520,8 +523,8 @@ export class BodyBuilder {
             const id = row.executable ? new EntryId(entries.count()) : null;
             if (id !== null) entries.append(contexts.count());
             contexts.append(new CheckedContext(row.declaration, row.body, id, null));
-            while (next < this.instances.count()) {
-                const instance = this.instances.ordered(next);
+            while (next < instances.count()) {
+                const instance = instances.ordered(next);
                 if (instance.declaration.index() !== position) break;
                 if (row.body === null || row.executable) throw new Error("Expected body template");
                 const entry = new EntryId(entries.count());
@@ -532,7 +535,7 @@ export class BodyBuilder {
                 next += 1;
             }
         }
-        if (next !== this.instances.count()) throw new Error("Unpublished instances");
-        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, this.instances);
+        if (next !== instances.count()) throw new Error("Unpublished instances");
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances);
     }
 }

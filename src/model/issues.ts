@@ -150,7 +150,13 @@ export class Finding {
         return new Finding("CALL04", span, declaration, null, null, null, null);
     }
 
-    static mismatch(code: "NUM04" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
+    static shift(count: Span, operand: Span, maximum: uint32, actual: uint32, instance: Span | null): Finding {
+        const trail = new List<Span>();
+        if (instance !== null) trail.append(instance);
+        return new Finding("NUM04", count, operand, maximum, actual, null, null, trail);
+    }
+
+    static mismatch(code: "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(code, span, origin, expected, actual, null, null);
     }

@@ -506,7 +506,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             builder.decide(node, action);
             if (action.kind === "Comptime") {
                 if (requests !== null) requests.append(node);
-                else if (!locals.constants().request(syntax, builder, headers.types(), node, reports)) return null;
+                else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers.types(), node, reports)) return null;
             }
             locals.writes.observe(syntax, definition, node, action, reports);
             if (reports.stopped()) return null;

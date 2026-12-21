@@ -1,3 +1,6 @@
+import type { ScalarFacts } from "../evaluate/constants.js";
+import type { Instance } from "./instances.js";
+import type { MethodCall, SourceCall } from "./operations.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -7,6 +10,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class Demand {
+    readonly kind: "Demand" = "Demand";
     readonly declaration: DeclarationId;
     readonly source: NodeId;
 
@@ -16,10 +20,40 @@ export class Demand {
     }
 }
 
+export class Expansion {
+    readonly kind: "Expansion" = "Expansion";
+    readonly instance: Instance;
+    readonly source: NodeId;
+    readonly requests = new List<NodeId>();
+    readonly counts = new List<NodeId>();
+    facts: ScalarFacts | null = null;
+    next: uint32 = 0;
+    countIndex: uint32 = 0;
+    valid = true;
+
+    constructor(instance: Instance, source: NodeId) {
+        this.instance = instance;
+        this.source = source;
+    }
+}
+
+export class Application {
+    readonly action: MethodCall | SourceCall;
+    readonly site: NodeId;
+    readonly instance: Instance | null;
+
+    constructor(action: MethodCall | SourceCall, site: NodeId, instance: Instance | null) {
+        this.action = action;
+        this.site = site;
+        this.instance = instance;
+    }
+}
+
 export class Preparation {
-    private readonly stack = new List<Demand>();
+    private readonly stack = new List<Demand | Expansion>();
     private readonly states = new PairIndex();
     private waiting: Demand | null = null;
+    private application: Application | null = null;
 
     settled(declaration: DeclarationId): boolean {
         return this.states.lookup(declaration.index(), 1) !== null;
@@ -27,7 +61,7 @@ export class Preparation {
 
     follow(this: mut<Preparation>, declaration: DeclarationId): void {
         const root = this.current();
-        if (root !== null) this.states.insert(declaration.index(), 2, root.index());
+        if (root?.kind === "Demand") this.states.insert(declaration.index(), 2, root.declaration.index());
     }
 
     answered(this: mut<Preparation>, declaration: DeclarationId): void {
@@ -42,10 +76,23 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    pending(): boolean { return this.waiting !== null; }
+    pending(): boolean { return this.waiting !== null || this.application !== null; }
 
-    current(): DeclarationId | null {
-        return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1).declaration;
+    requireApplication(this: mut<Preparation>, application: Application): void {
+        if (this.pending()) throw new Error("Unprocessed application demand");
+        this.application = application;
+    }
+
+    takeApplication(this: mut<Preparation>): Application | null {
+        const task = this.application;
+        this.application = null;
+        return task;
+    }
+
+    expand(this: mut<Preparation>, expansion: Expansion): void { this.stack.append(expansion); }
+
+    current(): Demand | Expansion | null {
+        return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1);
     }
 
     begin(this: mut<Preparation>, request: Demand): void {
@@ -77,9 +124,11 @@ export class Preparation {
     }
 
     advance(this: mut<Preparation>): void {
+        if (this.application !== null) return;
         if (this.waiting === null) {
             const finished = this.stack.pop();
-            this.states.insert(finished.declaration.index(), 1, 0);
+            if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), 1, 0);
+            else finished.instance.finish(finished.valid);
         } else {
             this.begin(this.waiting);
             this.waiting = null;

@@ -1,3 +1,5 @@
+import { type Application, Expansion } from "./preparation.js";
+import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -102,8 +104,32 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
     return true;
 }
 
-function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    instance: mut<Instance>, reports: mut<Reports>): boolean {
+export function applicationInstance(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
+    application: Application, reports: mut<Reports>): Instance | null {
+    if (application.instance !== null) return application.instance;
+    const target = application.action.target;
+    if (target.actuals === null) throw new Error("Missing callable arguments");
+    return request(headers, builder, target.declaration, null, target.actuals, target.type,
+        reports, syntax.span(application.site))?.instance ?? null;
+}
+
+export function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    instance: mut<Instance>, source: NodeId, reports: mut<Reports>): boolean {
+    instance.start();
+    const expansion = new Expansion(instance, source);
+    if (prepare(syntax, bindings, headers, builder, expansion, reports)) {
+        builder.preparation.expand(expansion);
+    } else {
+        if (reports.stopped()) return false;
+        if (!reports.hasErrors()) throw new Error("Unresolved instance");
+        instance.finish(false);
+    }
+    return true;
+}
+
+function prepare(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    expansion: mut<Expansion>, reports: mut<Reports>): boolean {
+    const instance = expansion.instance;
     const declaration = instance.declaration;
     const definition = bindings.definition(declaration);
     const end = bindings.extent(declaration);
@@ -120,6 +146,12 @@ function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
         const signature = selectedSignature(action);
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         switch (action.kind) {
+            case "Comptime":
+                expansion.requests.append(node);
+                break;
+            case "Arithmetic": case "Compound":
+                if (shift(action.operator)) expansion.counts.append(node);
+                break;
             case "LocalRead": case "LocalCopy": case "LocalPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace":
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
@@ -147,7 +179,7 @@ function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
     return true;
 }
 
-export function specialize(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function linkRoots(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);
@@ -155,9 +187,5 @@ export function specialize(syntax: Syntax, bindings: Bindings, headers: Headers,
         if (action === null) throw new Error("Missing root invocation");
         if (!link(syntax, headers, builder, null, node, action, reports)) return false;
     }
-    const instances = builder.instances;
-    for (let position: uint32 = 0; position < instances.count(); position += 1) {
-        if (!expand(syntax, bindings, headers, builder, instances.request(position), reports)) return false;
-    }
-    return instances.seal(reports);
+    return true;
 }

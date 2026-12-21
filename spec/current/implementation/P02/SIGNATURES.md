@@ -504,6 +504,27 @@ and `Cell<int32>` do not make these the same key.
    Query its original syntax with that entry's context. Reject an unrelated
    context, including a different declaration with an identical signature.
 
+## Required values in selected instances
+
+A required call can demand its key before every other definition has
+finished. Reuse the same declaration, argument order, instance table
+and final ordering as ordinary calls. Admit the non-template executable
+headers in source order before any initializer can open a concrete key.
+When a generic call is inside another instance, follow its already resolved
+edge. In particular a free type variable in an argument list is not a
+new argument for lookup. This applies even when no variable survives
+in the resulting signature.
+
+Register a fresh key, prepare its type images, partitions and destinations,
+then discharge its explicit requests before checking its dependent shift
+counts. The body driver can wait for a declaration or a different instance
+on its existing stack. Preserve a suspended request's actual operand frames,
+local storage and consumed budgets. A runtime edge to a registered key
+needs no execution; a mandatory value cannot use its own pending result.
+After the static obligations close, recursive executions use fresh arguments
+and local slots. A failed expansion must not publish an entry. Recovered
+definitions used for diagnostics are not an executable closure.
+
 ## Explicit class capabilities
 
 Place one Implements list after any class type parameters and before

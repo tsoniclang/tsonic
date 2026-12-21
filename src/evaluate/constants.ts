@@ -1,3 +1,5 @@
+import { Application } from "../check/preparation.js";
+import type { Instance } from "../check/instances.js";
 import { Activation } from "./execute.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
@@ -76,6 +78,7 @@ class Frame {
     readonly enabled: boolean;
     readonly staticInput: boolean;
     readonly active: uint32;
+    readonly instance: Instance | null;
     readonly environment: Activation | null;
     readonly invocation: Activation | null;
     running = false;
@@ -84,7 +87,8 @@ class Frame {
     last: Fact | null = null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
-        active: uint32, environment: Activation | null) {
+        active: uint32, environment: Activation | null, instance: Instance | null) {
+        this.instance = instance;
         this.active = active;
         this.environment = environment;
         this.invocation = action.kind === "SourceCall" || action.kind === "MethodCall" ? new Activation() : null;
@@ -108,7 +112,7 @@ class Frame {
         if ((this.invocation !== null || this.action.kind === "TypeTest") && this.next === 1) this.next = syntax.firstArgument(this.node);
         if (this.action.kind === "DeclareLocal") return null;
         if (this.action.kind === "BindLocal" && this.next === 0) this.next = syntax.childCount(this.node) - 1;
-        if (this.action.kind === "Comptime" && (!required || this.action.ready() !== null)) return null;
+        if (this.action.kind === "Comptime" && (!required || this.action.ready(this.instance?.ordinal ?? 0) !== null)) return null;
         if (this.action.kind === "ConstantRead") {
             const definition = this.action.definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
@@ -155,7 +159,7 @@ class Frame {
         switch (action.kind) {
             case "TypeTest":
                 if (right === null) throw new Error("Missing type test operand");
-                return matches(types, action.partition.matched, right, this.site, reports);
+                return matches(types, (this.instance?.partition(this.node) ?? action.partition).matched, right, this.site, reports);
             case "MethodCall":
             case "SourceCall": return this.invocation?.output() ?? null;
             case "Discard": return null;
@@ -178,7 +182,7 @@ class Frame {
                 if (this.environment === null) throw new Error("Missing parameter activation");
                 return this.environment.parameter(action.parameter);
             }
-            case "Comptime": return action.ready() ?? right ?? "Dynamic";
+            case "Comptime": return action.ready(this.instance?.ordinal ?? 0) ?? right ?? "Dynamic";
             case "Numeric": return result(types, action, action.bits);
             case "ConstantRead": {
                 if (right !== null) return right;
@@ -233,11 +237,12 @@ class Frame {
     }
 }
 
-function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean): boolean {
-    if (action.kind === "TypeTest") return !types.open(action.target.pattern) && !types.open(action.partition.matched);
+function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instance: Instance | null): boolean {
+    if (action.kind === "TypeTest") {
+        return instance !== null || (!types.open(action.target.pattern) && !types.open(action.partition.matched));
+    }
     if (action.kind === "SourceCall" || action.kind === "MethodCall") {
-        return required && (action.kind === "SourceCall" || action.target.access === "Static")
-            && !syntax.isTemplate(action.target.declaration.index());
+        return required && (action.kind === "SourceCall" || action.target.access === "Static");
     }
     if (executing) {
         switch (action.kind) {
@@ -261,7 +266,7 @@ function eligible(syntax: Syntax, types: Types, action: Action, required: boolea
         case "LocalRead":
         case "LocalCopy": {
             if (syntax.kind(action.local) !== "Const") return false;
-            const kind = types.kind(action.storage);
+            const kind = types.kind(instance === null ? action.storage : instance.type(types, action.storage));
             return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
         }
         case "Comptime":
@@ -301,6 +306,8 @@ function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: List<Fram
         else trail.append(syntax.span(frame.node));
     }
     if (first !== null) trail.append(syntax.span(site));
+    const instance = stack.count() === 0 ? null : stack.at(0).instance;
+    if (instance !== null) trail.append(instance.site);
     reports.report(Finding.constant(cause, primary, first ?? syntax.span(site), trail, fault));
     return null;
 }
@@ -317,9 +324,14 @@ export class ScalarFacts {
     private readonly initializers: boolean;
     private readonly suspended = new List<List<Frame>>();
 
-    constructor(phase: "Initializers" | "Body") {
+    private readonly owner: Instance | null;
+
+    constructor(phase: "Initializers" | "Body", owner: Instance | null = null) {
+        this.owner = owner;
         this.initializers = phase === "Initializers";
     }
+
+    specialization(): Span | null { return this.owner?.site ?? null; }
 
     private remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
         if (fact === null) {
@@ -356,11 +368,20 @@ export class ScalarFacts {
             this.index.insert(root.index(), requester, request.index());
             if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
         }
-        if (!eligible(syntax, types, initial, request !== null, false)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
+        if (!eligible(syntax, types, initial, request !== null, false, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        stack.append(new Frame(root, initial, true, site, false, 1, null));
+        stack.append(new Frame(root, initial, true, site, false, 1, null, this.owner));
         return this.execute(syntax, builder, types, stack, reports, request, truth);
+    }
+
+    private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: List<Frame>, active: uint32,
+        reports: mut<Reports>): null {
+        if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
+            reports.suspendEvaluation(active);
+            this.suspended.append(stack);
+        }
+        return null;
     }
 
     private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: mut<List<Frame>>,
@@ -387,11 +408,27 @@ export class ScalarFacts {
                     const body = builder.checkedBody(target);
                     if (body === null) {
                         builder.preparation.need(syntax, target, frame.node, reports);
-                        if (this.initializers && builder.preparation.pending()) {
-                            reports.suspendEvaluation(frame.active);
-                            this.suspended.append(stack);
+                        return this.suspend(builder, stack, frame.active, reports);
+                    }
+                    if (!frame.running && syntax.isTemplate(target.index())) {
+                        const actuals = frame.action.target.actuals;
+                        if (actuals === null) throw new Error("Missing generic call inputs");
+                        if (!reports.admitWork("specialization", actuals.count() + 1, syntax.span(frame.node))) return null;
+                        let instance: Instance | null;
+                        if (frame.instance === null) {
+                            instance = builder.instances.find(target, types.sequence(actuals));
+                        } else {
+                            const linked = builder.instances.target(frame.instance, frame.node);
+                            if (linked === null || linked.instance === null) throw new Error("Missing generic destination");
+                            instance = linked.instance;
                         }
-                        return null;
+                        if (instance === null || instance.phase() === "Cold") {
+                            builder.preparation.requireApplication(new Application(frame.action, frame.node, instance));
+                            return this.suspend(builder, stack, frame.active, reports);
+                        }
+                        if (instance.phase() === "Checking") return failure(syntax, request, frame.node, stack, "CONST02", reports);
+                        if (instance.phase() === "Failed") return null;
+                        frame.invocation.instance = instance;
                     }
                     frame.running = true;
                     child = frame.invocation.next(syntax, builder, body.body(), frame.site, frame.active, reports);
@@ -430,22 +467,23 @@ export class ScalarFacts {
                     builder.preparation.follow(frame.action.declaration);
                 }
                 const action = decision(builder, child);
-                if (request !== null && action.kind === "Comptime" && action.ready() === null) {
+                const instance = environment === null ? this.owner : environment.instance;
+                if (request !== null && action.kind === "Comptime" && action.ready(instance?.ordinal ?? 0) === null) {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
-                if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null)) {
+                if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, instance)) {
                     return request === null ? this.dynamic(stack) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
                 const active = frame.active + (frame.invocation?.depth() ?? 0);
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
-                stack.append(new Frame(child, action, enabled, input, staticInput, active + 1, environment));
+                stack.append(new Frame(child, action, enabled, input, staticInput, active + 1, environment, instance));
                 continue;
             }
             if (frame.enabled && frame.action.kind === "ConstantRead" && !this.initializers
                 && builder.preparation.current() !== null && builder.action(frame.action.definition) === null) {
                 if (truth && builder.preparation.active(frame.action.declaration)) return "Dynamic";
                 builder.preparation.need(syntax, frame.action.declaration, frame.node, reports);
-                return null;
+                return this.suspend(builder, stack, frame.active, reports);
             }
             if ((frame.action.kind === "BindLocal" || frame.action.kind === "DeclareLocal")
                 && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
@@ -471,10 +509,10 @@ export class ScalarFacts {
             if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
             if (value === "Dynamic") return request === null ? this.dynamic(stack)
                 : failure(syntax, request, frame.node, stack, "CONST03", reports);
-            if (frame.action.kind === "Comptime" && frame.action.ready() === null && value !== null) {
+            if (frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                frame.action.resolve(value);
+                frame.action.resolve(frame.instance?.ordinal ?? 0, value);
             }
             stack.pop();
             if (stack.count() === 0) return value;
@@ -496,7 +534,7 @@ export class ScalarFacts {
         if (!reports.admitOperation(site)) return false;
         const action = builder.action(node);
         if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
-        if (action.ready() !== null) return true;
+        if (action.ready(this.owner?.ordinal ?? 0) !== null) return true;
         if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
         return this.read(syntax, builder, types, node, reports, node, site) !== null;
     }

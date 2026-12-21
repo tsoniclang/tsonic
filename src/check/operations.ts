@@ -1,3 +1,5 @@
+import { PairIndex } from "../platform/pair-index.js";
+import { List } from "../platform/list.js";
 import type { ScalarValue } from "../evaluate/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
@@ -102,18 +104,24 @@ export class Comptime {
     readonly kind: "Comptime" = "Comptime";
     readonly target: ComptimeTarget;
     readonly type: TypeId;
-    private result: ScalarValue | null = null;
+    private readonly contexts = new PairIndex();
+    private readonly values = new List<ScalarValue>();
 
     constructor(target: ComptimeTarget) {
         this.target = target;
         this.type = target.type;
     }
 
-    ready(): ScalarValue | null { return this.result; }
+    resolvedCount(): uint32 { return this.values.count(); }
 
-    resolve(this: mut<Comptime>, value: ScalarValue): void {
-        if (this.result !== null) throw new Error("Repeated static evaluation");
-        this.result = value;
+    ready(ordinal: uint32): ScalarValue | null {
+        const slot = this.contexts.lookup(ordinal, 0);
+        return slot === null ? null : this.values.at(slot);
+    }
+
+    resolve(this: mut<Comptime>, ordinal: uint32, value: ScalarValue): void {
+        if (this.contexts.insert(ordinal, 0, this.values.count()) !== null) throw new Error("Repeated static evaluation");
+        this.values.append(value);
     }
 }
 

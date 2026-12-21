@@ -351,6 +351,16 @@ export class Types {
         return prefix;
     }
 
+    sequence(items: TypeList): uint32 {
+        let prefix: uint32 = 0;
+        for (let position: uint32 = 0; position < items.count(); position += 1) {
+            const key = this.prefixes.lookup(prefix, items.at(position).index());
+            if (key === null) throw new Error("Unbound argument sequence");
+            prefix = key;
+        }
+        return prefix;
+    }
+
     extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
         this.kind(type);
         const next = this.prefixes.count() + 1;

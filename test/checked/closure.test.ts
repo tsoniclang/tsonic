@@ -10,8 +10,8 @@ import { resolved } from "../fixtures/declarations.ts";
 test("a body builder transfers its stores only once and cannot append after closure", () => {
     const { syntax, bindings, headers, reports } = resolved("export function main(): void {}");
     const builder = new BodyBuilder(syntax.count());
-    const closed = builder.finish();
-    assert.throws(() => builder.finish(), /Closed bodies/);
+    const closed = builder.finish(reports);
+    assert.throws(() => builder.finish(reports), /Closed bodies/);
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) assert.fail("Unexpected body limit");
     const main = bindings.declarationAt(0);
@@ -20,6 +20,7 @@ test("a body builder transfers its stores only once and cannot append after clos
     const body = bodies.entry(selected);
     assert.throws(() => builder.begin(syntax, main, body.functionNode(),
         headers.annotation(main), body.body(), syntax.count()), /Closed bodies/);
+    assert.ok(closed);
     assert.equal(closed.count(), 0);
 });
 

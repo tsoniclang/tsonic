@@ -365,7 +365,7 @@ export class CheckedUse {
 
     #constant(): ScalarValue {
         const action = this.#data.bodies.actionAt(this.#node);
-        const value = action?.kind === "Comptime" ? action.ready()
+        const value = action?.kind === "Comptime" ? action.ready(this.#owner.instance?.ordinal ?? 0)
             : action?.kind === "ModuleConstant" ? action.value : null;
         if (value === null) throw new Error("Not a materialized constant");
         return value;

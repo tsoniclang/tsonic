@@ -22,6 +22,7 @@ export class Instance {
     private tests = new PairIndex();
     private partitions = new List<Partition>();
     private published: EntryId | null = null;
+    private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
 
     constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, result: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span) {
@@ -69,8 +70,20 @@ export class Instance {
         return this.partitions.at(slot);
     }
 
+    phase(): "Cold" | "Checking" | "Ready" | "Failed" { return this.progress; }
+
+    start(this: mut<Instance>): void {
+        if (this.progress !== "Cold") throw new Error("Repeated instance expansion");
+        this.progress = "Checking";
+    }
+
+    finish(this: mut<Instance>, success: boolean): void {
+        if (this.progress !== "Checking") throw new Error("Missing instance expansion");
+        this.progress = success ? "Ready" : "Failed";
+    }
+
     publish(this: mut<Instance>, entry: EntryId): void {
-        if (this.published !== null) throw new Error("Repeated instance");
+        if (this.progress !== "Ready" || this.published !== null) throw new Error("Invalid instance publication");
         this.published = entry;
     }
 
