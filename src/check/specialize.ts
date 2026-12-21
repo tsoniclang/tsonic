@@ -225,12 +225,13 @@ function closeSupply(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
 
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     declaration: DeclarationId, specialization: InstanceId | null, reports: mut<Reports>): boolean {
-    const scopes = builder.checkedScopes(declaration);
-    if (scopes === null) return true;
+    const inventory = builder.checkedInventory(declaration);
+    if (inventory === null) return true;
+    const count = builder.scopes(inventory).releaseCount();
     const types = headers.types();
     let bindingsChanged = false;
-    for (let index: uint32 = 0; index < scopes.releaseCount(); index += 1) {
-        const slot = scopes.releaseAt(index);
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const slot = builder.scopes(inventory).releaseAt(index);
         const site = syntax.span(slot.source);
         if (!reports.admitWork("specialization", 1, site)) return false;
         let instance = specialization === null ? null : builder.instances.edit(specialization);
@@ -253,7 +254,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
         if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, specialization, reports)) return false;
     }
     return !bindingsChanged || specialization === null
-        || scopes.projectOrders(builder.instances.edit(specialization), syntax, reports);
+        || builder.projectOrders(inventory, specialization, syntax, reports);
 }
 
 export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,

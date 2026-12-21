@@ -1,11 +1,11 @@
 import { type InstanceId, type NodeId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
+import type { Bodies, CheckedScopes, Completion, ScopeExits, ScopeTableId } from "../check/contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
-import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -42,14 +42,8 @@ class ProtectedRange {
     }
 }
 
-function scopeRange(ranges: CheckedScopes, scope: owned<ScopeId>): borrow<ScopeExits> {
-    const range = ranges.exits(scope);
-    if (range === null) throw new Error("Missing scope exits");
-    return range;
-}
-
 export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, initial: ScopeId): uint32 {
-    const entry = scopeRange(ranges, initial);
+    const entry = ranges.exits(initial);
     let active = initial;
     let control = new Control(syntax, entry.block);
     let count: uint32 = 0;
@@ -60,7 +54,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     while (true) {
         const point = control.point(syntax);
         if (point.same(endBody)) break;
-        const root = scopeRange(ranges, active);
+        const root = ranges.exits(active);
         let region = rowCount(protectedRanges) === 0 ? null : editLast(protectedRanges);
         if (point.same(startTry)) {
             const statement = control.statement();
@@ -99,7 +93,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const parent = rowCount(protectedRanges) === 0 ? null : rowAt(protectedRanges, rowCount(protectedRanges) - 1);
             next = completed.next;
             active = completed.outer;
-            const outer = scopeRange(ranges, active);
+            const outer = ranges.exits(active);
             stream = completed.stream;
             for (let index: uint32 = 0; index < rowCount(completed.pending); index += 1) {
                 const exit = rowAt(completed.pending, index);
@@ -157,7 +151,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const terminals = next - range.first;
             if (syntax.kind(node) === "For") {
                 const scope = ranges.exits(bindings.scopeOf(node));
-                if (scope === null || scope.block.index() !== node.index() || scope.first !== 0
+                if (scope.block.index() !== node.index() || scope.first !== 0
                     || scope.after !== terminals + range.breaks || scope.normal !== control.skips()) throw new Error("Crossed loop exits");
             }
             stream = range.outer + terminals;
@@ -176,7 +170,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (point.same(leaveBlock)) {
             const closed = control.leave();
             const exits = ranges.exits(bindings.scopeOf(closed.node));
-            if (exits === null || exits.block.index() !== closed.node.index()
+            if (exits.block.index() !== closed.node.index()
                 || exits.first !== closed.first || exits.after !== stream || exits.normal !== control.live()) {
                 throw new Error("Crossed scope exits");
             }
@@ -261,28 +255,32 @@ export class CheckedExit {
 
 export class ExitRange {
     readonly #data: ProgramData;
-    readonly #body: ScopeExits;
-    readonly #scopes: CheckedScopes;
+    readonly #inventory: ScopeTableId;
+    readonly #slot: uint32;
     readonly #specialization: InstanceId | null;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
-    constructor(data: ProgramData, scopes: CheckedScopes, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
+    constructor(data: ProgramData, inventory: ScopeTableId, slot: uint32, scope: ScopeRef, context: ContextRef, specialization: InstanceId | null) {
         this.#data = data;
-        this.#scopes = scopes;
-        this.#body = body;
-        this.#specialization = owner.specialization;
+        this.#inventory = inventory;
+        this.#slot = slot;
+        this.#specialization = specialization;
         this.#scope = scope;
         this.#context = context;
     }
 
+    #scopes(): borrow<CheckedScopes> { return this.#data.bodies.scopes(this.#inventory); }
+
+    #body(): borrow<ScopeExits> { return this.#scopes().rangeAt(this.#slot); }
+
     cleanupCount(): uint32 {
-        const order = this.#body.cleanup(this.#data.bodies.instance(this.#specialization));
+        const order = this.#body().cleanup(this.#data.bodies.instance(this.#specialization));
         return order === null ? 0 : order.count();
     }
 
     #cleanup(index: uint32): NodeId {
-        const order = this.#body.cleanup(this.#data.bodies.instance(this.#specialization));
+        const order = this.#body().cleanup(this.#data.bodies.instance(this.#specialization));
         if (order === null) invalidRange("Invalid cleanup");
         return order.at(index);
     }
@@ -292,17 +290,19 @@ export class ExitRange {
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
-        const slot = this.#scopes.releaseAtSource(this.#cleanup(index), this.#data.bodies.instance(this.#specialization));
+        const slot = this.#scopes().releaseAtSource(this.#cleanup(index), this.#data.bodies.instance(this.#specialization));
         if (slot === null || slot.role !== "Binding") throw new Error("Missing cleanup binding");
         return slot.kind;
     }
 
-    count(): uint32 { return this.#body.exitCount(); }
+    count(): uint32 { return this.#body().exitCount(); }
 
     at(position: uint32): CheckedExit {
-        const exit = this.#scopes.exit(this.#body, position);
+        const scopes = this.#scopes();
+        const body = scopes.rangeAt(this.#slot);
+        const exit = scopes.exit(body, position);
         const source = issueCredential(this.#data.refs.node, exit.source.index());
-        const block = issueCredential(this.#data.refs.node, this.#body.block.index());
+        const block = issueCredential(this.#data.refs.node, body.block.index());
         return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }

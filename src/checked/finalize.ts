@@ -182,8 +182,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
             const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, root.index(), bindings.extent(declaration));
-            const ranges = bodies.scopes(unit);
-            if (ranges === null || nested !== ranges.count() || ranges.declaration.index() !== position) {
+            if (unit.inventory === null) throw new Error("Missing initializer scopes");
+            const ranges = bodies.scopes(unit.inventory);
+            if (nested !== ranges.count() || ranges.declaration.index() !== position) {
                 throw new Error("Unconsumed initializer scope");
             }
             scopes += nested;
@@ -255,8 +256,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        const ranges = bodies.scopes(unit);
-        if (body === null || ranges === null || unit.inventory === null) throw new Error("Missing checked body");
+        if (body === null || unit.inventory === null) throw new Error("Missing checked body");
+        const ranges = bodies.scopes(unit.inventory);
         const exits = ranges.exits(scope);
         scopes += ranges.count();
         const template = syntax.isTemplate(position);
@@ -292,7 +293,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
             || body.declaration().index() !== position || body.functionNode().index() !== definition.index()
             || body.body().index() !== block.index() || ranges.declaration.index() !== position || ranges.first().index() !== scope.index()
-            || exits === null || exits.block.index() !== block.index()
+            || exits.block.index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
             || body.resultType().index() !== headers.bodyResult(declaration, headers.callableType(declaration)).index()
             || bodies.useAt(definition, context) !== expectedRole

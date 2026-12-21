@@ -305,10 +305,22 @@ export class CheckedScopes {
         }
     }
 
-    exits(scope: ScopeId): ScopeExits | null {
+    exitPosition(scope: ScopeId): uint32 | null {
         if (this.firstScope === null || scope.index() < this.firstScope.index()) return null;
         const slot = scope.index() - this.firstScope.index();
-        return slot < rowCount(this.ranges) ? rowAt(this.ranges, slot) : null;
+        return slot < rowCount(this.ranges) && rowAt(this.ranges, slot) !== null ? slot : null;
+    }
+
+    rangeAt(position: uint32): borrow<ScopeExits> {
+        const range = rowAt(this.ranges, position);
+        if (range === null) throw new Error("Missing scope exits");
+        return range;
+    }
+
+    exits(scope: owned<ScopeId>): borrow<ScopeExits> {
+        const position = this.exitPosition(scope);
+        if (position === null) throw new Error("Missing scope");
+        return this.rangeAt(position);
     }
 }
 
@@ -338,17 +350,24 @@ export class CheckedBody implements ImplicitlyCopyable {
     }
 }
 
-class ScopeTableId implements ImplicitlyCopyable {
-    private readonly position: uint32;
+export class ScopeTableId implements ImplicitlyCopyable {
+    private readonly position: uint32 | null;
 
-    constructor(position: uint32) {
+    constructor(position: uint32 | null) {
         this.position = position;
     }
 
-    index(): uint32 { return this.position; }
+    current(): boolean { return this.position === null; }
+
+    index(): uint32 {
+        if (this.position === null) throw new Error("Unpublished scope inventory");
+        return this.position;
+    }
 }
 
-class Definition {
+const currentInventory = new ScopeTableId(null);
+
+class Definition implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly body: CheckedBody | null;
     readonly executable: boolean;
@@ -419,8 +438,8 @@ export class Bodies {
         return row;
     }
 
-    scopes(context: CheckedContext): CheckedScopes | null {
-        return context.inventory === null ? null : rowAt(this.inventories, context.inventory.index());
+    scopes(id: owned<ScopeTableId>): borrow<CheckedScopes> {
+        return rowAt(this.inventories, id.index());
     }
 
     contextOf(entry: EntryId): ContextId {
@@ -930,37 +949,46 @@ export class BodyBuilder {
         return scopes;
     }
 
-    checkedScopes(declaration: DeclarationId): borrow<CheckedScopes> | null {
+    checkedInventory(declaration: DeclarationId): ScopeTableId | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const definition = rowAt(this.definitions, declaration.index());
-        return definition === null || definition.inventory === null ? null : rowAt(this.inventories, definition.inventory.index());
+        return definition === null ? null : definition.inventory;
     }
 
-    private scopesAt(site: NodeId): borrow<CheckedScopes> | null {
+    scopes(id: owned<ScopeTableId>): borrow<CheckedScopes> {
+        return id.current() ? this.activeScopes() : rowAt(this.inventories, id.index());
+    }
+
+    projectOrders(this: mut<BodyBuilder>, id: ScopeTableId, instance: InstanceId, syntax: Syntax, reports: mut<Reports>): boolean {
+        return rowAt(this.inventories, id.index()).projectOrders(this.instances.edit(instance), syntax, reports);
+    }
+
+    private inventoryAt(site: NodeId): ScopeTableId | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
         if (this.checking !== null && !this.preparation.checkingArrow()
-            && this.checking.declaration.index() + 1 === owner) return this.checking;
-        return owner === 0 ? null : this.checkedScopes(new DeclarationId(owner - 1));
+            && this.checking.declaration.index() + 1 === owner) return currentInventory;
+        return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
     }
 
     releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
-        const scopes = this.scopesAt(site);
-        return scopes === null ? null : scopes.releaseAtSource(site, instance);
+        const id = this.inventoryAt(site);
+        return id === null ? null : this.scopes(id).releaseAtSource(site, instance);
     }
 
     hasReleases(body: NodeId, instance: Instance | null): boolean {
-        const scopes = this.scopesAt(body);
-        const count = scopes === null ? 0 : scopes.releaseCount();
+        const id = this.inventoryAt(body);
+        const count = id === null ? 0 : this.scopes(id).releaseCount();
         return instance === null ? count !== 0 : instance.hasReleases(count);
     }
 
     cleanupSource(scope: NodeId, instance: Instance | null, position: uint32): NodeId | null {
-        const scopes = this.scopesAt(scope);
-        if (scopes === null) return null;
-        const exits = scopes.exits(this.bindings.scopeOf(scope));
-        if (exits === null) return null;
-        const order = exits.cleanup(instance);
+        const id = this.inventoryAt(scope);
+        if (id === null) return null;
+        const scopes = this.scopes(id);
+        const slot = scopes.exitPosition(this.bindings.scopeOf(scope));
+        if (slot === null) return null;
+        const order = scopes.rangeAt(slot).cleanup(instance);
         return order === null || position === order.count() ? null : order.at(position);
     }
 

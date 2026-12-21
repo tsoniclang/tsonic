@@ -181,7 +181,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
     const template = syntax.isTemplate(declaration.index());
     const unit = bodies.context(context);
     const body = unit.body;
-    const scopes = bodies.scopes(unit);
+    const inventory = unit.inventory;
     let arrows: NodeList | null = null;
     let moving: NodeId | null = null;
     let nested: uint32 = 0;
@@ -191,7 +191,9 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
         if (syntax.kind(site) === "Block" || syntax.kind(site) === "For") {
-            if (scopes === null || bindings.scopeOf(site).index() !== scopes.first().index() + ordinal) throw new Error("Wrong lexical scope");
+            if (inventory === null || bindings.scopeOf(site).index() !== bodies.scopes(inventory).first().index() + ordinal) {
+                throw new Error("Wrong lexical scope");
+            }
             ordinal += 1;
         }
         if (syntax.kind(site) === "Block") {
@@ -285,10 +287,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             checkEnvironment(syntax, bindings, bodies, site);
             const root = syntax.arrowBody(site);
             if (syntax.kind(root) === "Block") {
-                if (scopes === null) throw new Error("Missing arrow scope");
+                if (inventory === null) throw new Error("Missing arrow scope");
+                const scopes = bodies.scopes(inventory);
                 const scope = bindings.scopeOf(root);
                 const exits = scopes.exits(scope);
-                if (exits === null || exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
+                if (exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
                 nested += checkExits(syntax, bindings, bodies, scopes, scope);
             }
             if (arrows === null) arrows = new NodeList();

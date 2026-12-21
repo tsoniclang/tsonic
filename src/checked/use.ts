@@ -668,15 +668,18 @@ export class CheckedUse {
     liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
 
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        const scopes = this.#data.bodies.scopes(this.#owner);
-        if (scopes === null) return null;
-        const slot = scopes.releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
+        const slot = this.#releaseAtSource();
         return slot === null ? null : slot.kind;
     }
 
+    #releaseAtSource(): ReleaseSlot | null {
+        const id = this.#owner.inventory;
+        if (id === null) return null;
+        return this.#data.bodies.scopes(id).releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
+    }
+
     #release(): ReleaseSlot {
-        const scopes = this.#data.bodies.scopes(this.#owner);
-        const slot = scopes === null ? null : scopes.releaseAtSource(this.#node, this.#data.bodies.instance(this.#owner.specialization));
+        const slot = this.#releaseAtSource();
         if (slot === null) throw new Error("Not a release site");
         return slot;
     }

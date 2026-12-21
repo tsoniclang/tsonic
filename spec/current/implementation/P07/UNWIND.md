@@ -117,6 +117,12 @@ publication or discard. A detached arrow trial has its own temporary
 inventory, invisible to evaluator queries. An argument preview in an
 actual body leaves that body's current inventory available.
 
+Choose the current or completed inventory before lending a row. Only a
+completed inventory can appear in a checked context. Validate the scope
+against that inventory when opening an exit range. Keep the inventory
+key, lexical position and specialization with the range. Resolve exits
+and projected cleanup against those same keys for every read.
+
 The exit range provides lexical cleanup order, once per scope, not an
 empty or duplicated list on each exit. Each checked use with a release
 exposes the slot's kind, role (binding, temporary, installation or
