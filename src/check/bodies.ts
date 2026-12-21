@@ -1,4 +1,5 @@
 import { DeclarationList } from "../model/id-lists.js";
+import { closeFailures } from "./failures.js";
 import { checkAffinity } from "./transport.js";
 import { checkConditions } from "./external.js";
 import { checkIndex } from "./indexing.js";
@@ -133,7 +134,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             constant += 1;
             if (!builder.preparation.settled(id)) builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
         } else if (request < builder.moduleRequests.count()) {
-            values.request(syntax, headers, builder, builder.moduleRequests.at(request), reports);
+            const site = builder.moduleRequests.at(request);
+            values.request(syntax, headers, builder, site, reports);
             if (builder.preparation.pending()) builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
             else request += 1;
         } else if (declaration < bindings.count()) {
@@ -168,7 +170,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const firstFailure = builder.failures.first();
     if (firstFailure !== null && !reports.hasErrors()) {
         skipped = builder.failures.inactive(syntax.span(firstFailure), reports);
-        if (skipped === null || !builder.failures.close(syntax, builder, headers, skipped, reports)) return null;
+        if (skipped === null || !closeFailures(syntax, builder, headers, skipped, reports)) return null;
     }
     let independent = new PairIndex();
     if (!builder.retention.close(syntax, independent, reports)) return null;
@@ -215,10 +217,14 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         const site = expansion.counts.at(expansion.countIndex);
         const action = builder.action(site);
         if (action === null) throw new Error("Missing bound operation");
-        const valid = action.kind === "ExternalCall" ? checkConditions(syntax, builder, headers, expansion.facts, site, action, reports)
-            : action.kind === "Compound" || action.kind === "Arithmetic"
-            ? checkCount(syntax, builder, headers, expansion.facts, site, action, reports)
-            : checkIndex(syntax, builder, headers, expansion.facts, site, expansion.specialization, reports);
+        let valid: boolean;
+        if (action.kind === "ExternalCall") {
+            const target = action.target;
+            valid = checkConditions(syntax, builder, headers, expansion.facts, site, target, reports);
+        } else if (action.kind === "Compound" || action.kind === "Arithmetic") {
+            const domain = action.domain;
+            valid = checkCount(syntax, builder, headers, expansion.facts, site, domain, reports);
+        } else valid = checkIndex(syntax, builder, headers, expansion.facts, site, expansion.specialization, reports);
         if (!valid) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;
@@ -281,7 +287,8 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         appendRow(frames, new TrialFrame(parent, builder, headers, reports));
         builder.preparation.resumeArrows(trial ?? new ArrowTrials(true));
         trial = null;
-        builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
+        const closure = closureAction(syntax, builder, headers.types(), site, context.signature, context.moving);
+        builder.decide(site, closure);
         builder.openScopes(id, null);
         const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, reports);
         builder.takeScopes();

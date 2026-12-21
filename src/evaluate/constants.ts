@@ -131,7 +131,7 @@ export class ScalarFacts {
         return count !== 0 && rowAt(rowAt(this.suspended, count - 1).stack, 0).node.index() === root.index();
     }
 
-    private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, root: NodeId,
+    private read(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, root: NodeId,
         reports: mut<Reports>, request: NodeId | null, site: EvaluationSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
@@ -161,7 +161,7 @@ export class ScalarFacts {
         return null;
     }
 
-    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, stack: owned<List<Step>>,
+    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, stack: owned<List<Step>>,
         calls: owned<Calls>, temporaries: owned<List<Temporary> | null>, reports: mut<Reports>, request: NodeId | null, truth: boolean): Fact | null {
         while (rowCount(stack) !== 0) {
             let frame = editLast(stack);
@@ -487,7 +487,7 @@ export class ScalarFacts {
                     return failure(syntax, request, frame.node, stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                frame.action.resolve(frame.specialization === null ? 0 : frame.specialization.key(), value);
+                builder.resolveComptime(frame.node, frame.specialization, value);
             }
             if (request !== null && value !== null && value !== "Fault" && frame.copies()) {
                 value = transfer(value, true, frame.site, frame.active, reports);
@@ -534,7 +534,7 @@ export class ScalarFacts {
         throw new Error("Empty scalar request");
     }
 
-    private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder, reports: mut<Reports>,
+    private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, reports: mut<Reports>,
         stack: mut<List<Step>>, calls: mut<Calls>, temporaries: mut<List<Temporary> | null>, value: Fact | null,
         request: NodeId | null): Fact | "Continue" | null {
         const depth = rowCount(stack);
@@ -586,7 +586,7 @@ export class ScalarFacts {
         this.index.insert(node.index(), requester, node.index());
     }
 
-    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
+    request(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): boolean {
         const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(syntax.child(node, 0)), 0));
         if (!reports.admitOperation(site)) return false;
@@ -597,7 +597,7 @@ export class ScalarFacts {
         return this.read(syntax, builder, headers, node, reports, node, site, false) !== null;
     }
 
-    require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, definition: NodeId,
+    require(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, definition: NodeId,
         reports: mut<Reports>): ConstantValue | null {
         const node = syntax.constantValue(definition);
         const request = syntax.definitionName(definition);
@@ -614,19 +614,19 @@ export class ScalarFacts {
         return result;
     }
 
-    truth(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
+    truth(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): BranchOutcome | null {
         const answer = this.query(syntax, builder, headers, node, reports, true);
         if (answer === null) return null;
         return answer.value === true ? "Then" : answer.value === false ? "Else" : "Either";
     }
 
-    operand(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
+    operand(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>): Operand | null {
         return this.query(syntax, builder, headers, node, reports, false);
     }
 
-    private query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
+    private query(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
         reports: mut<Reports>, truth: boolean): Operand | null {
         const site = new EvaluationSite(syntax.span(node), 0);
         if (!reports.admitOperation(site)) return null;

@@ -8,7 +8,7 @@ import type { Headers } from "../signatures/headers.js";
 import { numeric } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { ExternalCall } from "./operations.js";
+import type { NamedFunction } from "./operations.js";
 
 export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     if (syntax.argumentCount(call) !== 1 || syntax.typeArguments(call) !== null) return null;
@@ -18,27 +18,27 @@ export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     return syntax.kind(syntax.ungroup(body)) === "Call" ? body : null;
 }
 
-export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, facts: mut<ScalarFacts>,
-    site: NodeId, action: ExternalCall, reports: mut<Reports>): boolean {
-    const contract = headers.external.selected(syntax, action.target.declaration);
+export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>,
+    site: NodeId, target: NamedFunction, reports: mut<Reports>): boolean {
+    const contract = headers.external.selected(syntax, target.declaration);
     if (!contract.unsafe()) return true;
     const count = contract.parameterCount();
     if (!reports.admitWork("candidate", count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (contract.parameter(index).condition() !== "ExcludeSignedMinimum") continue;
+        if (headers.external.selected(syntax, target.declaration).parameter(index).condition() !== "ExcludeSignedMinimum") continue;
         const input = syntax.argument(site, index);
         const fact = facts.operand(syntax, builder, headers, input, reports);
         if (fact === null) return false;
         const operand = fact.number();
         if (operand === null) continue;
-        const domain = numeric(headers.types().kind(headers.types().parameterType(action.target.type, index)));
+        const domain = numeric(headers.types().kind(headers.types().parameterType(target.type, index)));
         if (domain === null) {
             throw new Error("Expected signed input");
         }
         const width = widthOf(domain);
         const actual = signedWide(wideInteger(operand.bits), width);
         if (compareWide(actual, negateWide(shiftLeftWide(wideWord(1), width - 1))) === 0) {
-            const definition = syntax.definition(action.target.declaration.index());
+            const definition = syntax.definition(target.declaration.index());
             reports.report(Finding.external("UNSAFE03", syntax.span(input), syntax.span(syntax.parameter(definition, index))));
             return false;
         }

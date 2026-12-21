@@ -76,7 +76,7 @@ export class Release {
         this.order = order;
     }
 
-    next(this: mut<Release>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, headers: Headers,
+    next(this: mut<Release>, calls: mut<Calls>, syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers,
         reports: mut<Reports>): NodeId | "Cycle" | "Failed" | null {
         const value = this.owner;
         if (this.called || value.kind !== "Nominal" || !value.complete()) return null;

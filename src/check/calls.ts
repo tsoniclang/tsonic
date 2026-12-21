@@ -418,5 +418,6 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,
     target: UnsafeAction | CollectionHead | ComptimeTarget | MethodSelection | PatternTarget | CopyTarget | MoveTarget | ConversionTarget | NamedFunction | OverflowAction): void {
-    builder.decide(builder.groups(syntax, syntax.child(call, 0), target.type), target);
+    const site = builder.groups(syntax, syntax.child(call, 0), target.type);
+    builder.decide(site, target);
 }

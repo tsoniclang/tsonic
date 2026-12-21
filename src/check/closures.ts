@@ -126,12 +126,14 @@ export class PendingArrow {
         let leaf = builder.groups(syntax, node, type);
         if (this.movement !== null) {
             const target = new MoveTarget(type, this.movement);
-            builder.decide(builder.groups(syntax, syntax.child(leaf, 0), type), target);
+            const site = builder.groups(syntax, syntax.child(leaf, 0), type);
+            builder.decide(site, target);
             builder.decide(leaf, new MoveClosure(target));
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }
         if (leaf.index() !== this.site.index()) throw new Error("Crossed arrow literal");
-        builder.decide(this.site, closureAction(syntax, builder, types, this.site, type, this.movement !== null));
+        const closure = closureAction(syntax, builder, types, this.site, type, this.movement !== null);
+        builder.decide(this.site, closure);
     }
 }
 

@@ -9,6 +9,7 @@ import type { CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Replacements } from "./receiver.js";
+import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
@@ -912,6 +913,13 @@ export class BodyBuilder {
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
+
+    resolveComptime(this: mut<BodyBuilder>, node: NodeId, instance: InstanceId | null, value: ConstantValue): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        let action = this.sites.edit(node);
+        if (action.kind !== "Comptime") throw new Error("Missing compile-time operation");
+        action.resolve(instance === null ? 0 : instance.key(), value);
+    }
 
     reachSuspension(this: mut<BodyBuilder>, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");

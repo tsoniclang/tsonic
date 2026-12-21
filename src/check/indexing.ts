@@ -52,22 +52,22 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
 }
 
 export function selectIndex(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>, node: NodeId,
-    builder: BodyBuilder, locals: mut<LocalFlow>, position: ExpressionPosition, owned: boolean,
+    builder: mut<BodyBuilder>, locals: mut<LocalFlow>, position: ExpressionPosition, owned: boolean,
     reports: mut<Reports>): IndexSelection | null {
     const base = syntax.child(node, 0);
     const subscript = syntax.child(node, 1);
     const receiver = builder.delivered(syntax, base);
-    const array = builder.action(receiver);
-    const input = builder.action(subscript);
-    if (array === null || input === null) return null;
-    const kind = headers.types().kind(array.type);
+    const storage = builder.actionType(receiver);
+    const input = builder.actionType(subscript);
+    if (storage === null || input === null) return null;
+    const kind = headers.types().kind(storage);
     if (kind !== "FixedArray") {
         reports.report(Finding.mismatch("INDEX02", syntax.span(base), null, "FixedArray", kind));
         return null;
     }
-    const extent = headers.types().extent(array.type);
-    const domain = headers.types().kind(input.type);
-    const bounded = domain === "Fin" && headers.types().extent(input.type).index() === extent.index();
+    const extent = headers.types().extent(storage);
+    const domain = headers.types().kind(input);
+    const bounded = domain === "Fin" && headers.types().extent(input).index() === extent.index();
     let index: uint32 | null = null;
     if (domain === "UInt32" || domain === "Never") {
         const fact = locals.constants().operand(syntax, builder, headers, subscript, reports);
@@ -78,7 +78,9 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", domain));
         return null;
     }
-    const element = headers.types().argument(array.type, 0);
+    const array = builder.action(receiver);
+    if (array === null) throw new Error("Missing checked array");
+    const element = headers.types().argument(storage, 0);
     const root = locals.writes.projectionBase(syntax, bindings.definition(owner), headers.types(), receiver, array);
     const place = root === null ? null : locals.writes.places().element(root, index, element);
     const view = place === null || position.write() ? element : locals.writes.view(place);

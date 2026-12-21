@@ -154,7 +154,7 @@ export class Visit {
         this.literals.add(this.slot(this.next - 1), operand);
     }
 
-    beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: mut<Headers>,
+    beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
         locals: mut<LocalFlow>, reports: mut<Reports>): void {
         if (this.next === 2 && this.choice !== null && this.choice.order.conditional()) {
             this.choice.alternate(locals.writes, headers.types(), reports);
@@ -181,7 +181,7 @@ export class Visit {
         this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, headers.types(), reports);
     }
 
-    finishArms(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: mut<Headers>,
+    finishArms(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
         locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
         if (this.choice === null) return true;
         if (!this.choice.finish(syntax, builder, owner, locals, headers, this.node, this.edges, reports)) return false;

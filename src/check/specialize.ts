@@ -211,7 +211,7 @@ function automaticPayload(syntax: Syntax, headers: mut<Headers>, builder: mut<Bo
     return false;
 }
 
-function closeSupply(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, caller: InstanceId | null,
+function closeSupply(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, caller: InstanceId | null,
     supply: InterfaceSupply, reports: mut<Reports>): boolean {
     if (!linkInterface(syntax, headers, builder, caller, supply, reports)) return false;
     const witness = builder.instances.interfaces.witness(caller, supply.site);
@@ -219,7 +219,7 @@ function closeSupply(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBui
     const source = builder.instances.interfaces.table(witness).source;
     const head = builder.instances.interfaces.table(witness).head;
     return automaticPayload(syntax, headers, builder, supply.site, source, head, reports)
-        && linkHooks(syntax, builder.bindings, headers, builder, source, supply.site, caller, reports);
+        && linkHooks(syntax, bindings, headers, builder, source, supply.site, caller, reports);
 }
 
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -274,7 +274,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         if (type !== null && !builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, type, reports, site)) return false;
         if (action === null) continue;
         const supply = builder.instances.interfaces.supply(node);
-        if (supply !== null && !closeSupply(syntax, headers, builder, id, supply, reports)) {
+        if (supply !== null && !closeSupply(syntax, bindings, headers, builder, id, supply, reports)) {
             if (builder.preparation.pending()) expansion.cursor = node.index();
             return false;
         }
@@ -341,7 +341,7 @@ export function linkRoots(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         if (builder.templateSite(syntax, supply.site)) {
             if (supply.access === "Owned" && !automaticPayload(syntax, headers, builder, supply.site,
                 supply.source, supply.head, reports)) return false;
-        } else if (!closeSupply(syntax, headers, builder, null, supply, reports)) return false;
+        } else if (!closeSupply(syntax, bindings, headers, builder, null, supply, reports)) return false;
     }
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);

@@ -77,7 +77,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
 }
 
-export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: mut<Headers>, test: NodeId,
+export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,
     composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
     const action = builder.action(test);
     if (action === null || headers.types().kind(action.type) !== "Boolean") return null;
@@ -238,7 +238,7 @@ export class ExpressionChoice {
         return applyEdge(writes, types, this.test, !this.order.firstWhenTrue(), this.site, reports);
     }
 
-    finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
+    finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, locals: mut<LocalFlow>,
         headers: mut<Headers>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
         if (this.order.logical()) {
             const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);

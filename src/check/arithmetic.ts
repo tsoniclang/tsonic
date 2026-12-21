@@ -5,7 +5,7 @@ import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
 import { type Alternatives, argumentsReady, candidateAt, commitArguments, JointFamily, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import { floating } from "../model/core.js";
+import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator } from "../model/operators.js";
@@ -119,15 +119,15 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, headers.editTypes().primitive(result), checked);
 }
 
-export function checkCount(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, facts: mut<ScalarFacts>, site: NodeId,
-    action: Arithmetic, reports: mut<Reports>): boolean {
+export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>, site: NodeId,
+    domain: NumericKind, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);
     const fact = facts.operand(syntax, builder, headers, count, reports);
     if (fact === null) return false;
     const value = fact.number();
     if (value === null) return true;
     if (value.domain !== "UInt32") throw new Error("Expected a uint32 count");
-    const width = widthOf(action.domain);
+    const width = widthOf(domain);
     if (value.bits.low < width) return true;
     reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));
     return false;

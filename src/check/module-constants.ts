@@ -81,7 +81,7 @@ export class ModuleValues {
         if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
     }
 
-    request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder, site: NodeId,
+    request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, site: NodeId,
         reports: mut<Reports>): void {
         this.facts.request(syntax, builder, headers, site, reports);
     }
@@ -95,8 +95,10 @@ export class ModuleValues {
                 if (!checkIndex(syntax, builder, headers, this.facts, site, null, reports) && reports.stopped()) return false;
                 continue;
             }
-            if (action.kind === "Arithmetic" && shift(action.operator)
-                && !checkCount(syntax, builder, headers, this.facts, site, action, reports) && reports.stopped()) return false;
+            if (action.kind === "Arithmetic" && shift(action.operator)) {
+                const domain = action.domain;
+                if (!checkCount(syntax, builder, headers, this.facts, site, domain, reports) && reports.stopped()) return false;
+            }
         }
         return true;
     }

@@ -564,7 +564,8 @@ export class Resources {
                 }
                 if (reports.stopped()) return false;
                 if (this.installations.insert(left.field.index(), 0, 0) === null) appendRow(this.fields, left.place);
-                if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
+                const installed = installedType(syntax, builder, node);
+                if (!this.track(syntax, headers, builder, writes, left.place, installed, reports)) return false;
             } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
             return true;
         }

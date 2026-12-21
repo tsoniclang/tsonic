@@ -354,9 +354,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers, syntax.argument(node, 0), cursor.inactive, reports,
                 null)) action = null;
         if (!trial && !initializer && action !== null && action.kind === "ExternalCall"
-            && !checkConditions(syntax, builder, headers, locals.constants(), node, action, reports)) action = null;
+            && !checkConditions(syntax, builder, headers, locals.constants(), node, action.target, reports)) action = null;
         if (!initializer && (action !== null && (action.kind === "Arithmetic" || action.kind === "Compound")) && shift(action.operator)) {
-            if (!checkCount(syntax, builder, headers, locals.constants(), node, action, reports)) action = null;
+            if (!checkCount(syntax, builder, headers, locals.constants(), node, action.domain, reports)) action = null;
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (action !== null) {

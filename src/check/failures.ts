@@ -215,8 +215,10 @@ class FailureGraph {
         this.failures.append(position);
     }
 
-    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, node: NodeId,
-        action: Action, reports: mut<Reports>): FailureTarget | null {
+    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
+        reports: mut<Reports>): FailureTarget | null {
+        const action = builder.action(node);
+        if (action === null) throw new Error("Missing selected boundary");
         const target = effect(syntax, headers, action);
         if (target === null) return null;
         if (target.direct()) return directFailure;
@@ -242,39 +244,41 @@ class FailureGraph {
                 : signedInteger(to) && widthOf(from) < widthOf(to)) return null;
         }
         if (action.kind === "Arithmetic" || action.kind === "Compound") {
-            if (shift(action.operator) || action.operator === "Divide" || action.operator === "Remainder") {
+            const operator = action.operator;
+            const domain = action.domain;
+            const policy = action.policy;
+            const compound = action.kind === "Compound";
+            if (shift(operator) || operator === "Divide" || operator === "Remainder") {
                 const fact = this.facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
                 if (fact === null) return null;
                 const operand = fact.number();
                 if (operand === null) return directFailure;
                 const zero = operand.bits.low === 0 && operand.bits.high === 0;
-                if (shift(action.operator)) {
-                    if (action.operator === "ShiftRight" || action.policy !== "Checked" || zero) return null;
+                if (shift(operator)) {
+                    if (operator === "ShiftRight" || policy !== "Checked" || zero) return null;
                 } else {
                     if (zero) return directFailure;
-                    if (action.operator === "Remainder" || action.policy !== "Checked" || !signedInteger(action.domain)) return null;
-                    const divisor = signedWide(wideInteger(operand.bits), widthOf(action.domain));
+                    if (operator === "Remainder" || policy !== "Checked" || !signedInteger(domain)) return null;
+                    const divisor = signedWide(wideInteger(operand.bits), widthOf(domain));
                     if (compareWide(divisor, negateWide(wideWord(1))) !== 0) return null;
                 }
             }
-            if (action.kind === "Compound") return directFailure;
+            if (compound) return directFailure;
         }
         const result = this.facts.operand(syntax, builder, headers, node, reports);
         return result !== null && result.value === null ? directFailure : null;
     }
 
-    solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, obligations: List<Boundary>,
+    solve(this: mut<FailureGraph>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>,
         skipped: PairIndex, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < rowCount(obligations); index += 1) {
-            const boundary = rowAt(obligations, index);
+        for (let index: uint32 = 0; index < builder.failures.count(); index += 1) {
+            const boundary = builder.failures.at(index);
             if (boundary.reason.wholeBody()) {
                 const target = this.summary(boundary.node);
                 appendRow(this.pending, new Pending(index, target));
                 continue;
             }
-            const action = builder.action(boundary.node);
-            if (action === null) throw new Error("Missing selected boundary");
-            const target = this.resolve(syntax, builder, headers, boundary.node, action, reports);
+            const target = this.resolve(syntax, builder, headers, boundary.node, reports);
             if (reports.stopped()) return false;
             if (target !== null) appendRow(this.pending, new Pending(index, target));
         }
@@ -297,7 +301,7 @@ class FailureGraph {
                     continue;
                 }
                 if (action === null || skipped.lookup(position, 0) !== null) continue;
-                const target = this.resolve(syntax, builder, headers, node, action, reports);
+                const target = this.resolve(syntax, builder, headers, node, reports);
                 if (reports.stopped()) return false;
                 if (target === null) continue;
                 if (target.position === null) {
@@ -321,7 +325,7 @@ class FailureGraph {
             const item = rowAt(this.pending, index);
             const target = item.target.position;
             if (target !== null && !rowAt(this.reached, target).failing) continue;
-            const boundary = rowAt(obligations, item.boundary);
+            const boundary = builder.failures.at(item.boundary);
             const site = syntax.span(boundary.node);
             if (!reports.report(boundary.reason.finding(site, boundary.origin))) return false;
         }
@@ -370,8 +374,11 @@ export class FailureChecks {
         if (action.kind === "SourceCall" || action.kind === "ExternalCall" || effect(syntax, headers, action) !== null) this.excluded.append(node);
     }
 
-    close(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, skipped: PairIndex, reports: mut<Reports>): boolean {
-        let graph = new FailureGraph(syntax.count());
-        return graph.solve(syntax, builder, headers, this.obligations, skipped, reports);
-    }
+    at(index: uint32): Boundary { return rowAt(this.obligations, index); }
+}
+
+export function closeFailures(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, skipped: PairIndex,
+    reports: mut<Reports>): boolean {
+    let graph = new FailureGraph(syntax.count());
+    return graph.solve(syntax, builder, headers, skipped, reports);
 }
