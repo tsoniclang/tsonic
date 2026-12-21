@@ -12,11 +12,11 @@ import { conventionRoot } from "./origins.js";
 
 export class ThreadUse {
     readonly site: Span;
-    readonly body: NodeId;
+    readonly definition: NodeId;
 
-    constructor(site: Span, body: NodeId) {
+    constructor(site: Span, definition: NodeId) {
         this.site = site;
-        this.body = body;
+        this.definition = definition;
     }
 }
 
@@ -89,7 +89,7 @@ class Derivation {
                 const field = syntax.definition(member);
                 if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
                     || annotations.receiverAccess(syntax, field) === "Read")) {
-                    this.uses.append(new ThreadUse(site, syntax.body(field)));
+                    this.uses.append(new ThreadUse(site, field));
                 }
                 if (syntax.kind(field) !== "Field") continue;
                 const type = annotations.get(field);

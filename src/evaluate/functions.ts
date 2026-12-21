@@ -1,6 +1,7 @@
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Capture } from "../check/environment.js";
 import type { Action } from "../check/operations.js";
+import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -25,10 +26,10 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
     const skip = inherited === null || outer === null ? 0 : outer.plan.at(inherited).depth;
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
     let place = inherited === null || outer === null ? owner.address(decision(builder, node)) : outer.address(inherited);
-    while (path.count() > skip) {
+    for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
         const value = place.read();
-        const step = path.pop();
+        const step = path.at(rest - 1);
         if (value === null || !aggregate(value)) throw new Error("Missing capture owner");
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
             if (value.fields === null) throw new Error("Missing captured field");
@@ -46,7 +47,7 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
 export class Functions {
     private instances: List<Captures> | null = null;
 
-    create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
+    private create(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
         frame: Frame, reports: mut<Reports>): Callable | null {
         const action = frame.action;
         const type = frame.instance === null ? action.type : frame.instance.type(types, action.type);
@@ -57,10 +58,10 @@ export class Functions {
         if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
         if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
         const environment = new Captures(action.captures);
-        for (let slot: uint32 = 0; slot < action.captures.count(); slot += 1) {
+        const owner = frame.environment;
+        for (let slot: uint32 = 0; owner !== null && slot < action.captures.count(); slot += 1) {
             if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return null;
-            if (frame.environment === null) return null;
-            const place = root(syntax, builder, action.captures.at(slot), frame.environment, frame.site, reports);
+            const place = root(syntax, builder, action.captures.at(slot), owner, frame.site, reports);
             if (place === null) return null;
             environment.acquire(place);
         }
@@ -68,6 +69,29 @@ export class Functions {
         const key = this.instances.count();
         this.instances.append(environment);
         return new Callable(type, frame.node, creator, key);
+    }
+
+    next(this: mut<Functions>, syntax: Syntax, builder: BodyBuilder, types: Types,
+        frame: mut<Frame>, reports: mut<Reports>): NodeId | "Invalid" | null {
+        if (frame.callable === null) {
+            frame.callable = this.create(syntax, builder, types, frame, reports);
+            if (frame.callable === null) return "Invalid";
+        }
+        if (frame.environment !== null) return null;
+        const captures = this.environment(frame.callable.environment);
+        if (captures === null) return null;
+        if (frame.next !== 0) {
+            const input = frame.last;
+            if (input === null || input === "Fault" || input === "Dynamic") throw new Error("Missing static capture");
+            captures.acquire(input);
+        }
+        if (frame.next === captures.plan.count()) return null;
+        if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return "Invalid";
+        const capture = captures.plan.at(frame.next);
+        if (capture.grant !== "Read" || capture.depth !== 0) return "Invalid";
+        const use = decision(builder, capture.site);
+        if (use.kind !== "LocalRead" && use.kind !== "LocalCopy") return "Invalid";
+        return capture.site;
     }
 
     environment(position: uint32 | null): Captures | null {

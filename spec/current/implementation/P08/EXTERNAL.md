@@ -104,6 +104,24 @@ the storage of a formal from forwarding loans already carried by its value.
 The former cannot escape; the latter imposes an independence requirement
 on that formal, checked at each actual.
 
+For a write follow the actual stored projections back to their owner,
+including fixed elements and protected payloads. A field inside a value
+inside a reference object is still persistent. In `holder.row.cb = f`
+it is not enough to ask whether Row itself is a reference. In
+`guard.value.callbacks[i] = f` the lifetime of the lock does not bound
+the lifetime of the callback. Check f's actual environment as for the
+initial installation; writing an unrelated local row is not an escape.
+Check a loan-bearing mutable argument separately for preservation of
+the original backing on both success and failure. An unscoped write
+through open storage retains its source obligation for substitution;
+never classify an unknown element as detached by default.
+
+At the generic definition record independence for the incoming value
+according to the selected path. At closure prepare the actual destination
+storage and reject a structurally borrowed payload (including a nonempty
+array of views) at that same unscoped boundary. Do not treat all callable
+values as borrowed: a closed function with no environment can be stored.
+
 Retain sparse edges from a receiving formal to its actual lifetime roots
 only for values that carry obligations. Seed demands at unscoped uses,
 propagate to callers once per formal identity, and stop at a real local

@@ -92,8 +92,12 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         if (creators.count() === 0) return valid;
         frame = creators.pop();
         if (arrow === null || frame.cursor.suspended?.index() !== arrow.site.index()) throw new Error("Missing creator");
-        frame.cursor.failed = !valid || !summarizeCaptures(syntax, bindings, headers, builder, owner, arrow.site, reports)
-            || !applyCaptures(syntax, bindings, headers, builder, owner, arrow.site, frame.locals, reports);
+        frame.cursor.failed = !valid;
+        if (valid && !builder.preparation.trial() && bindings.captureCount(arrow.site) !== 0) {
+            frame.cursor.checkPlaces = true;
+            frame.cursor.failed = !summarizeCaptures(syntax, bindings, headers, builder, owner, arrow.site, reports)
+                || !applyCaptures(syntax, bindings, headers, builder, owner, arrow.site, frame.locals, reports);
+        }
         if (reports.stopped() || builder.preparation.pending()) return false;
     }
 }

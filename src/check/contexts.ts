@@ -4,6 +4,7 @@ import { Releases, type ReleaseSlot } from "./release.js";
 import type { CapturePlan } from "./environment.js";
 import type { Bindings, InputSource } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
+import { Replacements } from "./receiver.js";
 import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
@@ -31,13 +32,10 @@ class Sites {
         this.details.append(slot === null ? 0 : slot + 1);
     }
 
-    mark(): uint32 { return this.actions.count(); }
-
-    rewind(this: mut<Sites>, mark: uint32, first: uint32, end: uint32): void {
-        for (let index = first; index < end; index += 1) {
-            if (this.headers.at(index) === null && this.details.at(index) > mark) this.details.replace(index, 0);
-        }
-        while (this.actions.count() > mark) this.actions.pop();
+    discard(this: mut<Sites>, index: uint32): void {
+        if (this.details.at(index) !== this.actions.count()) throw new Error("Crossed body decision");
+        this.details.replace(index, 0);
+        this.actions.pop();
     }
 
     decide(this: mut<Sites>, node: NodeId, action: Action): void {
@@ -398,18 +396,18 @@ export class BodyMark {
     readonly sites: uint32;
     readonly roots: uint32;
     readonly payloads: uint32;
-    readonly arrows: uint32;
 
     readonly skips: uint32;
     readonly checks: uint32;
     readonly retention: uint32;
+    readonly replacements: uint32;
     readonly holdings: uint32;
 
-    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32, retention: uint32,
-        holdings: uint32) {
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, retention: uint32,
+        holdings: uint32, replacements: uint32) {
+        this.replacements = replacements;
         this.holdings = holdings;
         this.retention = retention;
-        this.arrows = arrows;
         this.skips = failures.skips();
         this.checks = failures.count();
         this.sites = sites;
@@ -422,6 +420,7 @@ export class BodyBuilder {
     readonly preparation = new Preparation();
     readonly failures = new FailureChecks();
     readonly retention = new Retention();
+    readonly replacements = new Replacements();
     readonly continuations = new Continuations();
     readonly releases = new Releases();
     checking: CheckedScopes | null = null;
@@ -430,7 +429,7 @@ export class BodyBuilder {
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
     readonly roots = new List<NodeId>();
-    readonly arrows = new List<NodeId>();
+    private readonly decided: Uint32Vector;
     private definitions: List<Definition | null> | null = new List<Definition | null>();
     private declarations: Uint32Vector;
     private sites: Sites;
@@ -438,6 +437,7 @@ export class BodyBuilder {
 
     constructor(nodes: uint32, bindings: Bindings) {
         this.bindings = bindings;
+        this.decided = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
         this.sites = new Sites(nodes);
     }
@@ -635,19 +635,26 @@ export class BodyBuilder {
         }
     }
 
-    mark(): BodyMark {
-        return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures,
-            this.arrows.count(), this.retention.mark(), this.continuations.mark());
+    beginAttempt(this: mut<BodyBuilder>): BodyMark {
+        this.decided.clear();
+        return this.mark();
     }
 
-    rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
-        this.sites.rewind(mark.sites, first, end);
+    mark(): BodyMark {
+        return new BodyMark(this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
+            this.retention.mark(), this.continuations.mark(), this.replacements.mark());
+    }
+
+    since(mark: BodyMark): uint32 { return this.decided.count() - mark.sites; }
+
+    rewind(this: mut<BodyBuilder>, mark: BodyMark): void {
+        while (this.decided.count() > mark.sites) this.sites.discard(this.decided.pop());
         this.failures.rewind(mark.skips, mark.checks);
         this.retention.rewind(mark.retention);
+        this.replacements.rewind(mark.replacements);
         this.continuations.rewind(mark.holdings);
         while (this.roots.count() > mark.roots) this.roots.pop();
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
-        while (this.arrows.count() > mark.arrows) this.arrows.pop();
     }
 
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
@@ -670,7 +677,7 @@ export class BodyBuilder {
     decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.decide(node, action);
-        if (action.kind === "Closure") this.arrows.append(node);
+        this.decided.append(node.index());
     }
 
     action(node: NodeId): Action | null { return this.sites.action(node); }

@@ -5,7 +5,8 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
-import { callableSource, selectedInvocation } from "./failures.js";
+import { callableSource, invokedDefinition } from "./failures.js";
+import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -19,13 +20,10 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
     if (initializer === null || initializer === "Dynamic") return false;
     const site = syntax.span(source);
     if (syntax.kind(initializer) === "ExternalFunction") return headers.external.at(syntax, initializer)?.affinity() === "Independent";
-    if (syntax.kind(initializer) !== "Arrow") {
-        headers.threadUses.append(new ThreadUse(site, syntax.body(initializer)));
-        return true;
-    }
+    headers.threadUses.append(new ThreadUse(site, initializer));
+    if (syntax.kind(initializer) !== "Arrow") return true;
     const action = builder.action(initializer);
     if (action?.kind !== "Closure") throw new Error("Missing closure action");
-    headers.threadUses.append(new ThreadUse(site, syntax.arrowBody(initializer)));
     const captures = action.captures;
     if (captures === null) return true;
     if (!reports.admitWork("access", captures.count(), site)) return false;
@@ -119,20 +117,68 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
     }
 }
 
-export function checkAffinity(syntax: Syntax, headers: Headers, builder: BodyBuilder,
+class Invocation {
+    readonly definition: NodeId;
+    readonly instance: Instance | null;
+
+    constructor(definition: NodeId, instance: Instance | null) {
+        this.definition = definition;
+        this.instance = instance;
+    }
+}
+
+class Affinity {
+    readonly pending = new List<Invocation>();
+    private readonly visited = new PairIndex();
+    private readonly released = new PairIndex();
+
+    call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
+        if (this.visited.insert(definition.index(), instance?.ordinal ?? 0, 0) === null) {
+            this.pending.append(new Invocation(definition, instance));
+        }
+    }
+
+    cleanup(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        source: NodeId, instance: Instance | null, reports: mut<Reports>): boolean {
+        const slot = builder.releaseAt(source, instance);
+        if (slot === null || slot.kind === "GuardRelease") return true;
+        if (this.released.insert(slot.storage.index(), 0, 0) !== null) return true;
+        const hooks = builder.releases.hooks(syntax, bindings, headers, builder, slot.storage, source, reports);
+        if (hooks === null || !reports.admitWork("flow", hooks.count(), syntax.span(source))) return false;
+        const types = headers.types();
+        for (let index: uint32 = 0; index < hooks.count(); index += 1) {
+            const hook = hooks.at(index);
+            const key = types.sequence(null, hook.receiver);
+            this.call(bindings.definition(hook.hook), key === null ? null : builder.instances.find(hook.hook, key));
+        }
+        return true;
+    }
+}
+
+export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
     const roots = headers.threadUses;
     if (roots.count() === 0 || reports.hasErrors()) return true;
     const skipped = builder.failures.inactive(roots.at(0).site, reports);
     if (skipped === null) return false;
-    const seen = new PairIndex();
-    const pending = new List<NodeId>();
+    const graph = new Affinity();
     for (let index: uint32 = 0; index < roots.count(); index += 1) {
         const root = roots.at(index);
-        pending.append(root.body);
-        while (pending.count() !== 0) {
-            const body = pending.pop();
-            if (seen.insert(body.index(), 0, 0) !== null) continue;
+        graph.call(root.definition, null);
+        while (graph.pending.count() !== 0) {
+            const invocation = graph.pending.pop();
+            const source = invocation.definition;
+            const instance = invocation.instance;
+            const body = syntax.kind(source) === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
+            const cleanup = builder.hasReleases(body, instance);
+            if (cleanup) {
+                const count = syntax.parameterCount(source);
+                if (!reports.admitWork("flow", count, root.site)
+                    || !graph.cleanup(syntax, bindings, headers, builder, source, instance, reports)) return false;
+                for (let slot: uint32 = 0; slot < count; slot += 1) {
+                    if (!graph.cleanup(syntax, bindings, headers, builder, syntax.parameter(source, slot), instance, reports)) return false;
+                }
+            }
             const end = syntax.subtreeEnd(body);
             if (!reports.admitWork("flow", end - body.index(), root.site)) return false;
             for (let position = body.index(); position < end; position += 1) {
@@ -144,11 +190,20 @@ export function checkAffinity(syntax: Syntax, headers: Headers, builder: BodyBui
                     continue;
                 }
                 if (skipped.lookup(position, 0) !== null) continue;
-                const target = selectedInvocation(syntax, builder, node, action, reports);
+                if (cleanup && !graph.cleanup(syntax, bindings, headers, builder, node, instance, reports)) return false;
+                if (action.kind === "SourceCall" || action.kind === "Construct" || action.kind === "MethodCall"
+                    || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
+                    const linked = builder.instances.target(instance, node);
+                    if (linked !== null) {
+                        graph.call(bindings.definition(linked.declaration), linked.instance);
+                        continue;
+                    }
+                }
+                const target = invokedDefinition(syntax, builder, node, action, reports);
                 if (reports.stopped()) return false;
                 if (target === null) continue;
                 if (target !== "Dynamic" && syntax.kind(target) !== "ExternalFunction") {
-                    pending.append(target);
+                    graph.call(target, syntax.kind(target) === "Arrow" ? instance : null);
                     continue;
                 }
                 if (target !== "Dynamic" && headers.external.at(syntax, target)?.affinity() === "Independent") continue;

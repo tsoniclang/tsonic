@@ -152,8 +152,9 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     }
     if (reports.stopped()) return null;
     if (!headers.finishStorage(bindings, reports)) return null;
-    if (!builder.failures.close(syntax, builder, headers.types(), reports)) return null;
-    if (!builder.retention.close(syntax, reports) || !checkAffinity(syntax, headers, builder, reports)) return null;
+    if (!builder.replacements.close(syntax, bindings, headers, builder, reports)
+        || !builder.failures.close(syntax, builder, headers, reports)) return null;
+    if (!builder.retention.close(syntax, reports) || !checkAffinity(syntax, bindings, headers, builder, reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish(reports);
 }
@@ -266,7 +267,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         frames.append(frame);
         preparation.arrows = trial;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
-        const valid = checkArrows(syntax, bindings, headers, builder, id, frame.decisions.arrows, null, reports);
+        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, null, null, reports);
         if (reports.stopped()) return false;
         if (trial.waiting !== null) {
             trial = null;
@@ -274,7 +275,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         if (preparation.pending()) return true;
         frames.pop();
-        builder.rewind(frame.decisions, site.index(), end);
+        builder.rewind(frame.decisions);
         headers.rewind(frame.requirements);
         const clean = reports.discardTrial(frame.findings);
         const independent = parent.subject !== null && independentArrow(syntax, bindings, id, site, reports);
@@ -283,9 +284,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         preparation.arrows = parent;
         if (frames.count() === 0) return true;
         const enclosing = frames.pop();
-        const outer = enclosing.trial.subject;
-        if (outer === null) throw new Error("Missing enclosing arrow");
-        builder.rewind(enclosing.decisions, outer.site.index(), syntax.subtreeEnd(outer.site));
+        builder.rewind(enclosing.decisions);
         headers.rewind(enclosing.requirements);
         reports.discardTrial(enclosing.findings);
         trial = enclosing.trial;
@@ -298,7 +297,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const definition = bindings.definition(id);
     const root = initializer === null ? syntax.body(definition) : syntax.constantValue(definition);
     const first = initializer === null ? root : initializer.firstBlock;
-    const mark = builder.mark();
+    const mark = builder.beginAttempt();
     const requests = values.requests.count();
     const requirements = headers.mark();
     const preparation = builder.preparation;
@@ -306,9 +305,8 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const findings = reports.bodyCheckpoint();
         const scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
         builder.checking = scopes;
-        const valid = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
+        const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
-        const complete = checkArrows(syntax, bindings, headers, builder, id, mark.arrows, scopes, reports) && valid;
         builder.checking = null;
         if (reports.stopped()) return false;
         if (!preparation.pending()) {
@@ -324,7 +322,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (preparation.arrows?.waiting && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
         if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
-        builder.rewind(mark, root.index(), end);
+        builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);
         while (values.requests.count() > requests) values.requests.pop();
@@ -333,16 +331,4 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             return true;
         }
     }
-}
-
-function checkArrows(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    id: DeclarationId, start: uint32, ranges: mut<CheckedScopes> | null, reports: mut<Reports>): boolean {
-    let valid = true;
-    for (let index = start; index < builder.arrows.count(); index += 1) {
-        if (builder.preparation.pending() || reports.stopped()) return false;
-        const site = builder.arrows.at(index);
-        if (!checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, ranges, null, reports)) valid = false;
-    }
-    while (builder.arrows.count() > start) builder.arrows.pop();
-    return valid;
 }

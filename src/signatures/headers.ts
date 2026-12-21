@@ -47,6 +47,9 @@ export class Headers {
     private claims: List<Claim> | null = null;
     private readonly domains: Uint32Vector;
     private readonly hooks = new PairIndex();
+    private hasHooks = false;
+
+    protectsReceivers(): boolean { return this.hasHooks; }
 
     dropHook(classId: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(classId.index(), 0);
@@ -132,6 +135,7 @@ export class Headers {
         if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
+            if (this.syntax.kind(bindings.definition(id)) === "Method" && bindings.decorator(id) !== null) this.hasHooks = true;
             if (this.inputs.pending(id) === null && !this.contracts(bindings, id, reports)) return false;
         }
         return true;

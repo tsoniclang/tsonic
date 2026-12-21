@@ -111,6 +111,24 @@ an invocation; skip its body in its creator. An unknown provider or a
 reached calling-thread-only operation cannot establish independence. A
 catch can absorb a failure, not a thread restriction.
 
+Releasing a local may invoke source code without a written call. For
+example, an otherwise independent read method which constructs a local
+lease whose drop calls a thread-affine provider is itself thread-affine.
+Follow possible hooks of actual owned storage from the same inventory
+used by release linking, including temporaries, but not bodies of nested
+uninvoked arrows. A borrowed input alone does not invoke its referent's
+drop. Check the selected hook body, not all methods on that local type.
+
+Use the declaration (or literal) plus the known closed instance as the
+invocation identity. Inspect the receiver and owned formals even though
+their syntax precedes the body, then the reached operations inside it.
+Follow an actual linked call before considering a symbolic requirement.
+An invoked literal uses the enclosing instance. Its body is not an
+operation of the creator. Consult the same per-storage hook list as
+specialization; do not issue demands, allocate entries or infer targets
+from return types during this check. Re-entering a known invocation
+does not start another traversal.
+
 At a cut, parameters and locals are not the only roots. For example in
 `combine(build(), await move(task))` the completed first argument belongs
 to the pending call even though no source variable names it. For statements

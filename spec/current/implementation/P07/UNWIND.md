@@ -114,6 +114,24 @@ block; this analysis step is not runtime release and cannot replace the
 cleanup of an early exit. If a captured guard payload escapes that scope
 reject the reference; holding a mutex handle cannot extend that permission.
 
+### Protecting the active receiver
+
+Failure propagation and whole-place replacement have different stopping
+rules. A catch can absorb a failure, never a write. In the selected body
+record whole replacements through mutable parameters, receiver and
+their actual aliases. Propagate those effects through exact argument
+and receiver positions, including callbacks and recursive calls, to a
+fixed point. Use the existing selected invocation and origin relations;
+rewind speculative edges with the decisions that created them. Do not
+add a second call resolver. Opaque writes require an explicit guarantee
+excluding whole replacement. Check the protected receiver at its own
+hook boundary, not at every use of the receiver type.
+
+If `reset(p)` assigns p itself, `reset(this)` in a drop hook is illegal
+even inside a catch-all. A helper updating only `p.count` does not replace
+p. Nor is a disjoint owner of the same type the active receiver. A field
+hook starts its own protection. No runtime reentry flag is involved.
+
 Class hooks use exact decorator bindings. A drop requires an exclusive
 receiver, no additional inputs and void result, cannot escape failure or
 suspend and cannot recursively replace the receiver. It precedes reverse

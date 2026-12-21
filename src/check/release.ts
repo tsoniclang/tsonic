@@ -116,16 +116,22 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     return result;
 }
 
-export function walkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, type: TypeId,
-    site: NodeId, reports: mut<Reports>): List<DropSite> | null {
-    const drops = new List<DropSite>();
-    return classify(syntax, bindings, headers, builder, type, site, drops, reports) === null ? null : drops;
-}
-
 export class Releases {
     private readonly positions = new PairIndex();
     private readonly profiles = new List<StorageProfile>();
     private readonly scalar = new StorageProfile();
+    private readonly hooksByType = new List<List<DropSite>>();
+
+    hooks(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        type: TypeId, site: NodeId, reports: mut<Reports>): List<DropSite> | null {
+        const existing = this.positions.lookup(type.index(), 1);
+        if (existing !== null) return this.hooksByType.at(existing);
+        const hooks = new List<DropSite>();
+        if (classify(syntax, bindings, headers, builder, type, site, hooks, reports) === null) return null;
+        this.positions.insert(type.index(), 1, this.hooksByType.count());
+        this.hooksByType.append(hooks);
+        return hooks;
+    }
 
     duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): Duty | null {

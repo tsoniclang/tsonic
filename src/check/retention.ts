@@ -7,7 +7,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
-import { callableSource } from "./failures.js";
+import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import { canCarry, carriedOrigins } from "./loans.js";
@@ -82,17 +82,10 @@ export class Retention {
     }
 }
 
-function destination(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, node: NodeId,
-    action: Action, reports: mut<Reports>): NodeId | "Dynamic" | null {
-    switch (action.kind) {
-        case "ResourceBuild":
-            return action.resource.name === "Shared" || action.resource.name === "Mutex" ? "Dynamic" : null;
-        case "SourceCall": case "ExternalCall": return bindings.definition(action.target.declaration);
-        case "MethodCall": return action.target.bound === null ? bindings.definition(action.target.declaration) : "Dynamic";
-        case "Construct": return action.initializer === null ? null : bindings.definition(action.initializer.declaration);
-        case "ValueCall": return callableSource(syntax, builder, syntax.child(node, 0), reports);
-        default: return null;
-    }
+function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
+    reports: mut<Reports>): NodeId | "Dynamic" | null {
+    if (action.kind === "ResourceBuild") return action.resource.name === "Shared" || action.resource.name === "Mutex" ? "Dynamic" : null;
+    return invokedDefinition(syntax, builder, node, action, reports);
 }
 
 function detached(syntax: Syntax, headers: Headers, target: NodeId | "Dynamic", slot: uint32): boolean {
@@ -116,7 +109,7 @@ function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mu
 export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, signature: TypeId,
     reports: mut<Reports>): boolean {
-    const target = destination(syntax, bindings, builder, node, action, reports);
+    const target = destination(syntax, builder, node, action, reports);
     if (target === null) return !reports.stopped();
     const types = headers.types();
     if (action.kind === "MethodCall" && action.target.access === "Owned") {
@@ -136,32 +129,62 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Heade
     return true;
 }
 
-export function persistentField(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+function persistentStorage(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, node: NodeId,
+    action: Action, reports: mut<Reports>): TypeId | null {
+    if (action.kind !== "ReplaceField" && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite"
+        && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload") return null;
+    let site = syntax.ungroup(syntax.child(node, 0));
+    const target = builder.action(site);
+    if (target?.kind !== "FieldPlace" && target?.kind !== "IndexPlace" && target?.kind !== "PayloadPlace") {
+        throw new Error("Missing storage projection");
+    }
+    while (true) {
+        const current = builder.action(site);
+        if (current === null) throw new Error("Missing storage owner");
+        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return target.storage;
+        const field = current.kind === "FieldPlace" || current.kind === "FieldRead";
+        if (!field && current.kind !== "IndexPlace" && current.kind !== "IndexRead") return null;
+        if (current !== target && !reports.admitWork("access", 1, syntax.span(site))) return null;
+        if (field) {
+            const parent = bindings.parent(current.field);
+            if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return target.storage;
+        }
+        site = syntax.ungroup(syntax.child(site, 0));
+    }
+}
+
+export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    if (action.kind !== "ReplaceField" && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite") return true;
-    const parent = bindings.parent(action.field);
-    if (parent === null || bindings.decorator(parent)?.kind !== "ReferenceDecorator") return true;
-    const field = builder.action(syntax.ungroup(syntax.child(node, 0)));
-    if (field?.kind !== "FieldPlace") throw new Error("Missing reference field");
-    return store(syntax, bindings, headers, builder, owner, writes, syntax.child(node, 1), null, field.storage, reports);
+    const storage = persistentStorage(syntax, bindings, builder, node, action, reports);
+    return storage === null ? !reports.stopped()
+        : store(syntax, bindings, headers, builder, owner, writes, syntax.child(node, 1), null, storage, reports);
+}
+
+function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, source: NodeId,
+    storage: TypeId, instance: Instance, reports: mut<Reports>): boolean {
+    if (!canCarry(syntax, bindings, headers, builder, storage, source, reports, "BorrowedStorage")) return !reports.stopped();
+    if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(source), instance.site));
+    return false;
 }
 
 export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    instance: Instance, node: NodeId, action: Action, signature: TypeId, reports: mut<Reports>): boolean {
+    instance: mut<Instance>, node: NodeId, action: Action, signature: TypeId | null, reports: mut<Reports>): boolean {
     const types = headers.types();
+    if (signature === null) {
+        const storage = persistentStorage(syntax, bindings, builder, node, action, reports);
+        if (storage === null || !types.open(storage)) return !reports.stopped();
+        if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;
+        return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);
+    }
     if (!types.open(signature) || !types.hasNonReadInput(signature)) return true;
-    const target = destination(syntax, bindings, builder, node, action, reports);
+    const target = destination(syntax, builder, node, action, reports);
     if (target === null) return !reports.stopped();
     const closed = instance.type(types, signature);
     for (let slot: uint32 = 0; slot < types.parameterCount(closed); slot += 1) {
         if (types.parameterAccess(closed, slot) !== "OwnedArgument"
             || !types.open(types.parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
-        const source = syntax.argument(node, slot);
-        if (canCarry(syntax, bindings, headers, builder, types.parameterType(closed, slot), source, reports, "BorrowedStorage")) {
-            reports.report(Finding.access("ORIGIN02", syntax.span(source), instance.site));
-            return false;
-        }
-        if (reports.stopped()) return false;
+        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot),
+            types.parameterType(closed, slot), instance, reports)) return false;
     }
     return true;
 }

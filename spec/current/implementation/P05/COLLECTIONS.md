@@ -122,8 +122,13 @@ unresolved. Once mandatory requests settle, validate the subscript and
 store 2 on that same module use. A value of 4 fails instead. A dynamic
 call without the request remains dynamic; a Fin remains bounded. An
 instance-specific proof belongs on the instance and must never modify
-the template. The checked mode and constant index read the same fact;
-neither the reader nor a backend evaluates a source expression.
+the template. When the index is already known but the extent was open,
+check that index against the closed extent without duplicating it. Only
+a module read or copy without a place may settle on the original use;
+never revise a place, refinement or access grant after selection.
+`constantIndex()` returns the exact uint32 (including zero) only for
+Constant mode. It rejects Dynamic, Bounded and non-index uses. Both
+readers consume the same fact; neither evaluates a source expression.
 
 Intern a constant element by base, index and element type. Identical
 source subscripts after different union tests can designate different

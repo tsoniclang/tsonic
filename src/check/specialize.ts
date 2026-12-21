@@ -15,7 +15,7 @@ import type { BodyBuilder } from "./contexts.js";
 import { Destination, type Instance } from "./instances.js";
 import { checkArrayShape } from "./collections.js";
 import { type Action, selectedSignature } from "./operations.js";
-import { checkConstruction, ReleaseSlot, walkReleases } from "./release.js";
+import { checkConstruction, ReleaseSlot } from "./release.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
     actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span): Destination | null {
@@ -140,7 +140,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
             if (slot.role === "Binding") bindingsChanged = true;
             if (closed === null) continue;
         }
-        const releases = walkReleases(syntax, bindings, headers, builder, actual, slot.source, reports);
+        const releases = builder.releases.hooks(syntax, bindings, headers, builder, actual, slot.source, reports);
         if (releases === null) return false;
         for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
             const drop = releases.at(hook);
@@ -177,8 +177,8 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
             || action.kind === "FixedArrayElements") && types.open(action.type)
             && !checkConstruction(syntax, bindings, headers, builder, instance.type(types, action.type), node, reports)) return false;
         const signature = selectedSignature(action);
-        if (signature !== null && (!instance.prepare(types, substitutions, signature, reports, site)
-            || !checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports))) return false;
+        if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
+        if (!checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports)) return false;
         switch (action.kind) {
             case "ExternalCall":
                 if (action.contract.unsafe()) expansion.counts.append(node);

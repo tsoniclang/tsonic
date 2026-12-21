@@ -1,5 +1,6 @@
 import { ScalarFacts } from "../evaluate/constants.js";
-import { NodeId, type DeclarationId } from "../model/ids.js";
+import { NodeId } from "../model/ids.js";
+import type { Headers } from "../signatures/headers.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
@@ -8,7 +9,7 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Wide } from "../platform/wide.js";
-import { numeric, type Types } from "../types/formation.js";
+import { numeric } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./operations.js";
@@ -39,34 +40,27 @@ function effect(syntax: Syntax, action: Action): Effect {
     }
 }
 
-function executable(builder: BodyBuilder, declaration: DeclarationId): NodeId {
-    const body = builder.checkedBody(declaration);
-    if (body === null) throw new Error("Missing selected callee");
-    return body.body();
-}
-
-export function selectedInvocation(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
+export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
     reports: mut<Reports>): NodeId | "Dynamic" | null {
     switch (action.kind) {
-        case "Construct": return action.initializer === null ? null : executable(builder, action.initializer.declaration);
+        case "Construct": return action.initializer === null ? null : syntax.definition(action.initializer.declaration.index());
         case "OperatorCall":
-        case "OperatorUpdate": return executable(builder, action.declaration);
-        case "MethodCall": return action.target.bound === null ? executable(builder, action.target.declaration) : "Dynamic";
-        case "ExternalCall": return syntax.definition(action.target.declaration.index());
-        case "SourceCall": return executable(builder, action.target.declaration);
-        case "ValueCall": return provider(syntax, builder, call, false, reports);
+        case "OperatorUpdate": return syntax.definition(action.declaration.index());
+        case "MethodCall": return action.target.bound === null ? syntax.definition(action.target.declaration.index()) : "Dynamic";
+        case "ExternalCall":
+        case "SourceCall": return syntax.definition(action.target.declaration.index());
+        case "ValueCall": return callableSource(syntax, builder, syntax.child(call, 0), reports);
         default: return null;
     }
 }
 
-function provider(syntax: Syntax, builder: BodyBuilder, call: NodeId, synchronous: boolean,
+export function selectedInvocation(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
     reports: mut<Reports>): NodeId | "Dynamic" | null {
-    const source = callableSource(syntax, builder, syntax.child(call, 0), reports);
+    const source = invokedDefinition(syntax, builder, call, action, reports);
     if (source === null || source === "Dynamic") return source;
     const kind = syntax.kind(source);
     if (kind === "ExternalFunction") return source;
-    if (kind === "Arrow") return syntax.arrowBody(source);
-    return !synchronous || syntax.functionKind(source) === "Ordinary" ? syntax.body(source) : null;
+    return kind === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
 }
 
 export function callableSource(syntax: Syntax, builder: BodyBuilder, expression: NodeId,
@@ -139,17 +133,20 @@ class FailureGraph {
         this.failures.append(summary);
     }
 
-    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+    private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
         action: Action, reports: mut<Reports>): Summary | "Failure" | null {
         const target = effect(syntax, action);
         if (target === null || target === "Failure") return target;
         if (target === "Invocation") {
-            const body = action.kind === "ValueCall" ? provider(syntax, builder, node, true, reports)
-                : selectedInvocation(syntax, builder, node, action, reports);
-            if (body === null) return null;
-            if (body === "Dynamic" || syntax.kind(body) === "ExternalFunction") return "Failure";
-            return this.summary(body);
+            const source = invokedDefinition(syntax, builder, node, action, reports);
+            if (source === null) return null;
+            if (source === "Dynamic") return "Failure";
+            const kind = syntax.kind(source);
+            if (kind === "ExternalFunction") return headers.external.at(syntax, source)?.failure() === "Never" ? null : "Failure";
+            if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
+            return syntax.functionKind(source) === "Ordinary" ? this.summary(syntax.body(source)) : null;
         }
+        const types = headers.types();
         if (action.kind === "Convert" && action.policy === "Checked") {
             const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
@@ -181,7 +178,7 @@ class FailureGraph {
         return result === "Dynamic" || result === "Fault" ? "Failure" : null;
     }
 
-    solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, types: Types, obligations: List<Boundary>,
+    solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, obligations: List<Boundary>,
         skipped: PairIndex, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < obligations.count(); index += 1) {
             const boundary = obligations.at(index);
@@ -191,7 +188,7 @@ class FailureGraph {
             }
             const action = builder.action(boundary.node);
             if (action === null) throw new Error("Missing selected boundary");
-            const target = this.resolve(syntax, builder, types, boundary.node, action, reports);
+            const target = this.resolve(syntax, builder, headers, boundary.node, action, reports);
             if (reports.stopped()) return false;
             if (target !== null) this.pending.append(new Pending(boundary, target === "Failure" ? null : target));
         }
@@ -206,7 +203,8 @@ class FailureGraph {
                 if (action?.kind === "Try") {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
                     const finalizer = syntax.finallyBody(node);
-                    if (finalizer !== null && !action.finalizes) position = syntax.subtreeEnd(node) - 1;
+                    if (finalizer !== null && !action.resumes) position = action.finalizes
+                        ? finalizer.index() - 1 : syntax.subtreeEnd(node) - 1;
                     continue;
                 }
                 if (action?.kind === "Closure") {
@@ -214,7 +212,7 @@ class FailureGraph {
                     continue;
                 }
                 if (action === null || skipped.lookup(position, 0) !== null) continue;
-                const target = this.resolve(syntax, builder, types, node, action, reports);
+                const target = this.resolve(syntax, builder, headers, node, action, reports);
                 if (reports.stopped()) return false;
                 if (target === "Failure") {
                     this.fail(caller);
@@ -286,9 +284,9 @@ export class FailureChecks {
         return true;
     }
 
-    close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, types: Types, reports: mut<Reports>): boolean {
+    close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {
         if (this.count() === 0 || reports.hasErrors()) return true;
         const skipped = this.inactive(syntax.span(this.obligations.at(0).node), reports);
-        return skipped !== null && new FailureGraph().solve(syntax, builder, types, this.obligations, skipped, reports);
+        return skipped !== null && new FailureGraph().solve(syntax, builder, headers, this.obligations, skipped, reports);
     }
 }

@@ -135,7 +135,7 @@ export class Handler {
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
-        builder.decide(this.site, new Protection(headers.types().primitive("Void"), this.catches, this.finalizes, live));
+        builder.decide(this.site, new Protection(headers.types().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
         control.section(null, live);
         return true;
     }

@@ -135,7 +135,7 @@ export class Repetition {
         if (status === "Repeat") {
             const end = syntax.subtreeEnd(this.node);
             if (!reports.admitWork("flow", end - this.node.index(), site)) return null;
-            builder.rewind(round.decisions, this.node.index(), end);
+            builder.rewind(round.decisions);
             headers.rewind(round.obligations);
             locals.forgetConstants();
             ranges?.rewind(syntax, bindings, this.node, round.releases);

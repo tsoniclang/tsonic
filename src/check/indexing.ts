@@ -14,17 +14,21 @@ import { writable } from "./members.js";
 import { IndexSelection } from "./operations.js";
 
 function within(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, node: NodeId,
-    extent: TypeId, reports: mut<Reports>): uint32 | "Dynamic" | null {
+    extent: TypeId, known: uint32 | "Dynamic", reports: mut<Reports>): uint32 | "Dynamic" | null {
     const input = syntax.child(node, 1);
-    const fact = facts.query(syntax, builder, types, input, reports, "Operand");
-    if (fact === null) return null;
-    if (fact === "Dynamic" || fact === "Fault") return "Dynamic";
-    if (fact === true || fact === false || fact === "Absence" || fact.kind !== "Number" || fact.domain !== "UInt32") {
-        throw new Error("Expected a uint32 index");
+    let value = known;
+    if (value === "Dynamic") {
+        const fact = facts.query(syntax, builder, types, input, reports, "Operand");
+        if (fact === null) return null;
+        if (fact === "Dynamic" || fact === "Fault") return "Dynamic";
+        if (fact === true || fact === false || fact === "Absence" || fact.kind !== "Number" || fact.domain !== "UInt32") {
+            throw new Error("Expected a uint32 index");
+        }
+        value = fact.bits.low;
     }
     const size = types.size(extent);
-    if (size === null || fact.bits.low < size) return fact.bits.low;
-    reports.report(Finding.bound("INDEX01", syntax.span(input), syntax.span(syntax.child(node, 0)), size, fact.bits.low,
+    if (size === null || value < size) return value;
+    reports.report(Finding.bound("INDEX01", syntax.span(input), syntax.span(syntax.child(node, 0)), size, value,
         facts.specialization()));
     return null;
 }
@@ -32,11 +36,18 @@ function within(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<S
 export function checkIndex(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, node: NodeId,
     instance: mut<Instance> | null, reports: mut<Reports>): boolean {
     const source = builder.action(syntax.child(node, 0));
-    if (source === null) throw new Error("Missing array source");
+    const action = builder.action(node);
+    if (source === null || (action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace")
+        || action.index === "Bounded") throw new Error("Invalid deferred index");
+    if (instance === null && (action.kind === "IndexPlace" || action.place !== null || action.index !== "Dynamic")) {
+        throw new Error("Invalid deferred module read");
+    }
     const base = instance === null ? source.type : instance.type(types, source.type);
-    const value = within(syntax, builder, types, facts, node, types.extent(base), reports);
+    const value = within(syntax, builder, types, facts, node, types.extent(base), action.index, reports);
     if (value === null) return false;
-    if (instance !== null && value !== "Dynamic") instance.recordIndex(node, value);
+    if (value === "Dynamic" || action.index !== "Dynamic") return true;
+    if (instance === null) action.index = value;
+    else instance.recordIndex(node, value);
     return true;
 }
 
@@ -59,7 +70,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     let index: uint32 | "Dynamic" | "Bounded" | null;
     if (domain === "Fin" && types.extent(input.type).index() === extent.index()) index = "Bounded";
     else if (domain === "UInt32" || domain === "Never") {
-        index = within(syntax, builder, types, locals.constants(), node, extent, reports);
+        index = within(syntax, builder, types, locals.constants(), node, extent, "Dynamic", reports);
         if (index === null) return null;
     } else {
         reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", domain));

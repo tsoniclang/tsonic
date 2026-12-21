@@ -102,9 +102,11 @@ export class Protection {
     readonly type: TypeId;
     readonly catches: boolean;
     readonly finalizes: boolean;
+    readonly resumes: boolean;
     readonly continues: boolean;
 
-    constructor(type: TypeId, catches: boolean, finalizes: boolean, continues: boolean) {
+    constructor(type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean) {
+        this.resumes = resumes;
         this.type = type;
         this.catches = catches;
         this.finalizes = finalizes;
@@ -283,7 +285,7 @@ export class IndexSelection {
     readonly type: TypeId;
     readonly storage: TypeId;
     readonly place: Place | null;
-    readonly index: uint32 | "Dynamic" | "Bounded";
+    index: uint32 | "Dynamic" | "Bounded";
 
     constructor(kind: "IndexRead" | "IndexCopy" | "IndexPlace", type: TypeId, storage: TypeId, place: Place | null,
         index: uint32 | "Dynamic" | "Bounded") {

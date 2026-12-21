@@ -117,7 +117,7 @@ export class Frame {
     private referent: Location | null = null;
     cell: Location | null = null;
     captured: Location | null = null;
-    indirect: Callable | null = null;
+    callable: Callable | null = null;
     demand: Demand = "Value";
     running = false;
     next: uint32;
@@ -261,7 +261,7 @@ export class Frame {
                 if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Callable") {
                     throw new Error("Missing callable value");
                 }
-                this.indirect = value;
+                this.callable = value;
             }
             else if (this.action.kind === "MethodCall" && this.next === 1) {
                 if (value === null || !aggregate(value)) throw new Error("Missing instance receiver");
@@ -360,7 +360,7 @@ export class Frame {
         }
         switch (action.kind) {
             case "Closure":
-            case "FunctionValue": return left;
+            case "FunctionValue": return this.callable;
             case "MoveClosure": return right;
             case "ResourceBuild":
                 if (right === null || right === true || right === false || right === "Absence" || right.kind !== "Text") {

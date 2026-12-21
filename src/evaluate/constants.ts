@@ -208,8 +208,9 @@ export class ScalarFacts {
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
                 this.functions ??= new Functions();
-                frame.first = this.functions.create(syntax, builder, types, frame, reports);
-                if (frame.first === null) return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                const input = this.functions.next(syntax, builder, types, frame, reports);
+                if (input === "Invalid") return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                child = input;
             }
             if (action.kind === "Construct" && frame.first === null) {
                 if (demand === null) throw new Error("Construction outside required evaluation");
@@ -246,12 +247,12 @@ export class ScalarFacts {
                     else if (passing === null && action.kind === "MethodCall" && action.target.access !== "Owned"
                         && (action.target.access === "Mut" || binding.count() !== 0)) frame.borrowing = "Read";
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                } else if (frame.indirect !== null && syntax.kind(frame.indirect.site) === "Arrow") {
-                    const arrow = frame.indirect.site;
+                } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
+                    const arrow = frame.callable.site;
                     if (!frame.running) {
                         if (this.functions === null) throw new Error("Missing arrow environment");
-                        const closure = this.functions.environment(frame.indirect.environment);
-                        const creator = frame.indirect.creator;
+                        const closure = this.functions.environment(frame.callable.environment);
+                        const creator = frame.callable.creator;
                         frame.invocation.instance = creator === null ? null : builder.instances.request(creator - 1);
                         if (!frame.invocation.enterArrow(syntax, arrow, closure, frame.site, reports)) return null;
                         if (!frame.commit(reports)) return null;
@@ -261,7 +262,7 @@ export class ScalarFacts {
                     if (reports.stopped()) return null;
                 } else {
                     const linked = builder.instances.target(frame.instance, frame.node);
-                    const indirect = frame.indirect === null ? null : decision(builder, frame.indirect.site);
+                    const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
                     const method = action.kind === "MethodCall" ? action.target : null;
                     const call = action.kind === "OperatorCall" || action.kind === "OperatorUpdate" ? action
                         : action.kind === "SourceCall" ? action.target : indirect?.kind === "FunctionValue" ? indirect : method;

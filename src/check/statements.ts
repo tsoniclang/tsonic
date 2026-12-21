@@ -1,4 +1,4 @@
-import { persistentField } from "./retention.js";
+import { recordWrite } from "./retention.js";
 import { PreparedInputs, releaseFailure } from "./release.js";
 import { continuation } from "./transport.js";
 import { acquireGuard } from "./guards.js";
@@ -47,9 +47,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     builder: mut<BodyBuilder>, call: mut<Visit>, locals: LocalFlow, reports: mut<Reports>): boolean {
     const root = call.node;
     const site = syntax.span(root);
-    const first = syntax.child(root, call.next);
-    const end = syntax.subtreeEnd(root);
-    if (!reports.admitWork("candidate", end - first.index() + call.next, site)) return false;
+    if (!reports.admitWork("candidate", call.next, site)) return false;
     const flow = locals.writes.preview(syntax, site, reports);
     if (flow === null) return false;
     const mark = builder.mark();
@@ -69,8 +67,8 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     const result = walk(syntax, bindings, headers, owner, builder, root, new LocalFlow(flow, locals.arrow), inquiry, null, reports);
     builder.preparation.inspectingArguments = false;
     if (reports.stopped() || builder.preparation.pending()) return false;
-    if (!reports.admitWork("candidate", end - first.index(), site)) return false;
-    builder.rewind(mark, first.index(), end);
+    if (!reports.admitWork("candidate", builder.since(mark), site)) return false;
+    builder.rewind(mark);
     headers.rewind(obligations);
     if (!reports.settleFlow(findings, result === null) || result === null) return false;
     if (suffix.alternatives.selected === null) throw new Error("Missing contextual signature");
@@ -165,12 +163,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
     const initializer = requests !== null;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
     const trial = builder.preparation.trial();
+    const inspecting = builder.preparation.inspectingArguments;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = pending.at(0).expected;
     while (pending.count() !== 0) {
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
+        if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
         if (kind === "Call" && visit.next === 1) {
             if (visit.callee?.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
@@ -225,7 +225,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                     const winner = visit.alternatives?.selected ?? null;
                     if (winner !== null) {
                         expected = headers.types().parameterType(winner.signature, visit.next - 1 - syntax.firstArgument(node));
-                    } else if (!trial && bindings.captureCount(arrow.site) !== 0) {
+                    } else if (!inspecting) {
                         visit.next -= 1;
                         cursor.inspect = visit;
                         return null;
@@ -286,7 +286,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
-        if (builder.preparation.inspectingArguments && pending.count() === 0) {
+        if (inspecting && pending.count() === 0) {
             if ((visit.callee?.kind !== "Family" && visit.callee?.kind !== "Methods") || visit.alternatives === null) {
                 throw new Error("Missing previewed call");
             }
@@ -320,10 +320,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 action.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
                 && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index(), reports)) return null;
             if (!resumed) builder.decide(node, action);
-            if (!trial && !resumed && action.kind === "Closure" && bindings.captureCount(node) !== 0) {
-                if (builder.arrows.pop().index() !== node.index()) throw new Error("Crossed closure schedule");
+            if (!inspecting && !resumed && action.kind === "Closure") {
                 cursor.suspended = node;
-                cursor.checkPlaces = true;
                 pending.append(visit);
                 return null;
             }
@@ -363,6 +361,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (pendingOwner !== null && !builder.failures.protect(syntax, node, pendingOwner, "Disposal", reports)) return null;
                 if (!releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
             }
+            if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+                && headers.protectsReceivers() && !builder.replacements.observe(syntax, headers, owner, node, action, reports)) return null;
             if (!trial && !builder.failures.observe(syntax, node, action,
                 visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live(), locals.writes.holes.outstanding(syntax.span(node), reports), reports)) return null;
             if (!trial && action.kind === "Comptime") {
@@ -412,7 +412,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)
                 && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive, reports, cursor.awaits)) return null;
             if (!trial && locals.writes.live()
-                && !persistentField(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
+                && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
             if (!trial && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, root, action,
                 cursor.contract, locals.arrow?.site ?? definition, reports)) return null;
             if (!trial && form === "Using" && !blocked

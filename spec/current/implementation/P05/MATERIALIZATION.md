@@ -196,6 +196,17 @@ even if its body has no reached suspension. An ordinary function is not
 classified as suspended by its result type.
 
 Use the [checked capture plan](../P06/CAPTURES.md), not a lexical search.
+If the outer closure already selected `p.x` and the inner one needs
+`p.x.y`, consume x from the root end of the path; only y remains.
+An explicit request in a function has no running caller frame. A read
+capture of an immutable scalar owner may still use the ordinary proven
+constant input, just as a direct read can. For example, given a constant
+uint32 n = 2, `comptime(apply(x => x + n, 3))` may observe 5. Resolve n
+by the same closed scalar rule, not by executing an arbitrary initializer.
+Use a read-only input in the evaluation environment, never a synthetic
+caller activation. A parameter, mutable local, loan, exclusive grant or
+move from outside the request cannot supply this evidence. This does
+not restrict local ownership or mutation inside an actual activation.
 For each capture in order, start at the enclosing activation or its
 already-selected capture. Follow only the fixed prefix beyond that
 capture. Read and write grants keep that storage; an owning capture

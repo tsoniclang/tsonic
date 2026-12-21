@@ -92,8 +92,8 @@ an unsafe operation is evidence for or against either candidate.
 
 Use the declaration preparation work stack, never recursive overload
 invocation on the machine stack. Each trial gets its own invocation flow and
-temporary decisions in the same builder, with rollback of the trial range,
-queued work and speculative findings. Retain only applicability for that
+temporary decisions in the same builder, with rollback of the trial
+decisions, demands and speculative findings. Retain only applicability for that
 occurrence, callable and enclosing trial, not inferred effects. Read outer
 lexical types only from the actual checked binding in that invocation.
 Charge each attempt, signature walk and retry. A resource stop is terminal
@@ -135,24 +135,34 @@ the remaining nonlocal dependencies under the normal work account.
 Check the winner once on the ordinary path, retaining the original
 group and parameter identities and all its actual obligations.
 
-## A later operand supplies the type of a captured environment
+## A later operand supplies the type of a literal
 
 For `run(move(x => x + held), int32(2))`, the second argument may
 determine the first argument's type, but the second argument must not
-observe the old owner. At the first unresolved capturing argument, use
+observe the old owner. Even with no captures, the selected body must
+be checked before the enclosing expression can evaluate a call through
+it. At the first unresolved arrow argument, use
 the same expression cursor, selection algorithm and typed prefix to
 inspect the remaining argument suffix in trial mode. Borrow only
 established type refinements, with private changes. No caller grants,
 moves, failure checks, source execution or publication. Charge the
-inspection, including literal and type work. Rewind all provisional
-actions and obligations before actual operand delivery. A required
+inspection, including the copied prefix, visited suffix steps, literal
+and type work. An inspection can form a nested literal's signature but
+does not check it as an invocation. A distinct-signature applicability
+trial enters its subject and its own selected children on the ordinary
+[invocation stack](CLOSURES.md), still without activation or execution.
+Rewind the actual provisional actions and obligations before operand
+delivery, without scanning unopened bodies. Pair each new decision with
+its source ordinal in declaration-local scratch. An inner rollback pops
+only that suffix; prior actions, including prefix operands, stay intact.
+Reuse scratch at the next declaration and never publish it. A required
 dependency suspends rather than rejecting the candidate.
 
 The resulting winner supplies callable contexts, never permission.
 Use it at the original argument positions. Verify actual inputs against
-that signature; a lost permission does not re-rank. A fixed contextual
-input, ordinary literal or closure without a free root does not itself
-require lookahead. Preserve body diagnostics for a unique winner,
+that signature; a lost permission does not re-rank. An already fixed
+context, a fully annotated arrow or an ordinary numeric literal does not
+itself require lookahead. Preserve body diagnostics for a unique winner,
 real ambiguity for a tie, and terminal limits even in a losing trial.
 
 ## Required opposites

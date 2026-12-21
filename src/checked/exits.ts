@@ -83,7 +83,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 continue;
             }
             const resumes = !last || control.live();
-            if (action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
+            if (action.resumes !== resumes || action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
             protectedRanges.pop();
             const parent = protectedRanges.count() === 0 ? null : protectedRanges.at(protectedRanges.count() - 1);
             next = region.next;

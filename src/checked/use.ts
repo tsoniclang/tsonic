@@ -184,14 +184,25 @@ export class CheckedUse {
         return this.#data.refs.issue("node", action.local.index());
     }
 
-    indexMode(): "Constant" | "Bounded" | "Dynamic" {
+    #index(): uint32 | "Bounded" | "Dynamic" {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace") {
             throw new Error("Not an element selection");
         }
-        if (action.index === "Bounded") return "Bounded";
-        const actual = this.#owner.instance?.constantIndex(this.#node) ?? null;
-        return action.index === "Dynamic" && actual === null ? "Dynamic" : "Constant";
+        const instance = this.#owner.instance;
+        if (action.index !== "Dynamic" || instance === null) return action.index;
+        return instance.constantIndex(this.#node) ?? "Dynamic";
+    }
+
+    indexMode(): "Constant" | "Bounded" | "Dynamic" {
+        const index = this.#index();
+        return typeof index === "number" ? "Constant" : index;
+    }
+
+    constantIndex(): uint32 {
+        const index = this.#index();
+        if (typeof index !== "number") throw new Error("Not a constant index");
+        return index;
     }
 
     storageType(): TypeRef {

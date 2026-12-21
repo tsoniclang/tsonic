@@ -19,9 +19,12 @@ export class Captures implements SlotOwner {
 
     constructor(plan: CapturePlan) { this.plan = plan; }
 
-    acquire(this: mut<Captures>, source: Location): void {
+    acquire(this: mut<Captures>, source: Location | RuntimeValue): void {
         const capture = this.plan.at(this.slots.count());
-        if (capture.grant === "Owned") {
+        if (!location(source)) {
+            if (capture.grant !== "Read") throw new Error("Non-reading static capture");
+            this.slots.append(source);
+        } else if (capture.grant === "Owned") {
             const value = source.read();
             if (value === null) throw new Error("Missing moved capture");
             source.write(null, false);
@@ -48,7 +51,7 @@ export class Captures implements SlotOwner {
     }
 
     write(this: mut<Captures>, slot: uint32, value: Stored, retain: boolean): void {
-        if (retain || location(value)) throw new Error("Field initialization in capture");
+        if (this.plan.at(slot).grant !== "Owned" || retain || location(value)) throw new Error("Invalid capture write");
         this.slots.replace(slot, value);
     }
 }
