@@ -2,8 +2,14 @@ import { invalidRange, isUint32, type mut, type uint32 } from "./core.js";
 
 export type Words = Uint32Array;
 
-export function emptyWords(): Words {
-    return new Uint32Array(0);
+export function allocateWords(capacity: uint32): Words {
+    if (!isUint32(capacity)) invalidRange("Invalid packed buffer capacity");
+    return new Uint32Array(capacity);
+}
+
+export function hashPair(left: uint32, right: uint32): uint32 {
+    const mixed = Math.imul(left, 0x9e3779b1) ^ Math.imul(right, 0x85ebca77);
+    return (mixed ^ (mixed >>> 16)) >>> 0;
 }
 
 export function growWords(source: Words, used: uint32, capacity: uint32): Words {

@@ -43,14 +43,15 @@ export function wordBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32, mut } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'
         + 'export @reference class Words { private constructor() {} }\n');
-    library.operation("export declare function emptyWords(): Words;", [], "MayFail");
+    library.operation("export declare function allocateWords(capacity: uint32): Words;", [read], "MayFail");
+    library.operation("export declare function hashPair(left: uint32, right: uint32): uint32;", [read, read], "Never");
     library.operation("export declare function growWords(source: Words, used: uint32, capacity: uint32): Words;",
         [read, read, read], "MayFail");
     library.operation("export declare function wordCapacity(source: Words): uint32;", [read], "Never");
     library.operation("export declare function readWord(source: Words, index: uint32): uint32;", [read, read], "MayFail");
     library.operation("export declare function writeWord(target: mut<Words>, index: uint32, value: uint32): void;",
         [write, read, read], "MayFail");
-    return library.input(packageInstance, "platform/words.ts", "platform-words-1");
+    return library.input(packageInstance, "platform/words.ts", "platform-words-2");
 }
 
 export function stringBinding(packageInstance: string): SourceInput {

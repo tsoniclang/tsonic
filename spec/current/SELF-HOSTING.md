@@ -200,7 +200,8 @@ Pass `wordBinding(packageInstance)` for the host storage used by
 `platform/uint32-vector.ts`. The provider owns the representation of
 `Words`, a single-owner reference with private construction. The seed
 stores the actual Uint32Array. There is no ordinal-to-buffer table.
-The empty buffer has capacity zero. Growth reads the old buffer and
+Allocation returns exactly the requested capacity, zero filled. This
+includes capacity zero. Growth reads the old buffer and
 returns a fresh one, with the requested capacity and the first used
 words preserved. The original remains intact on failure. A store needs
 exclusive access, changes only the addressed word, and leaves the
@@ -208,6 +209,15 @@ buffer unchanged on failure. Loads, capacity and stores never retain
 the buffer or invoke a callback. The portable vector owns all decisions
 about the live range and when to grow. Its public positions remain
 checked against that range even with extra reserved storage.
+
+The same word library supplies a fixed unsigned hash for a pair of
+uint32 inputs. XOR the low 32-bit products by 0x9e3779b1 and 0x85ebca77
+respectively. XOR the result with its logical right shift by 16.
+`platform/pair-index.ts` chooses the bucket using a power-of-two capacity
+no greater than 2^31. Equality always compares both original words.
+Rebuild chains in insertion order so the last inserted row remains its
+bucket head and can be rolled back. Only links use ordinal plus one.
+Zero is an ordinary key and payload.
 
 Use `stringBinding(packageInstance)` for the string primitives. Offsets
 and lengths count UTF-16 units. A scalar read at the end, beyond it or

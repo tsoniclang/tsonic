@@ -1,5 +1,5 @@
 import { Error, invalidRange, isUint32, type mut, type uint32 } from "./core.js";
-import { emptyWords, growWords, readWord, wordCapacity, type Words, writeWord } from "./words.js";
+import { allocateWords, growWords, readWord, wordCapacity, type Words, writeWord } from "./words.js";
 
 export class Uint32Vector {
     private storage: Words;
@@ -9,7 +9,7 @@ export class Uint32Vector {
     constructor(limit: uint32) {
         if (!isUint32(limit)) invalidRange("Invalid vector limit");
         this.limit = limit;
-        this.storage = emptyWords();
+        this.storage = allocateWords(0);
         this.used = 0;
     }
 
