@@ -23,7 +23,7 @@ export class FunctionModifier {
     }
 }
 
-const firstModifier = 2;
+const firstModifier: uint32 = 2;
 
 class TreeRows {
     readonly source: UnitSource;

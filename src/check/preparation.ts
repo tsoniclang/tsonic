@@ -115,12 +115,12 @@ export class Application {
     }
 }
 
-const entered = 0;
-const settled = 1;
-const followedBy = 2;
-const answered = 3;
-const typing = 4;
-const typed = 5;
+const entered: uint32 = 0;
+const settled: uint32 = 1;
+const followedBy: uint32 = 2;
+const answered: uint32 = 3;
+const typing: uint32 = 4;
+const typed: uint32 = 5;
 
 type Request = Demand | Initializer | Header | Witness;
 

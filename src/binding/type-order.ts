@@ -47,9 +47,9 @@ class Expansion {
     }
 }
 
-const unseen = 0;
-const active = 1;
-const finished = 2;
+const unseen: uint32 = 0;
+const active: uint32 = 1;
+const finished: uint32 = 2;
 
 function needed(syntax: Syntax, definition: NodeId): boolean {
     return syntax.kind(definition) === "TypeAlias" || syntax.typeParameters(definition) !== null;
