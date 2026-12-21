@@ -244,7 +244,12 @@ move from outside the request cannot supply this evidence. This does
 not restrict local ownership or mutation inside an actual activation.
 For each capture in order, start at the enclosing activation or its
 already-selected capture. Follow only the fixed prefix beyond that
-capture. Read and write grants keep that storage; an owning capture
+capture. Retain syntax positions for the walk and read the selected
+operations at those positions. Do not retain table rows as scratch.
+For a capture with no projection, go directly to its selected storage.
+The frame requests each static capture in plan order. A resource
+refusal while preparing one ends evaluation before reporting any
+eligibility failure. Read and write grants keep that storage; an owning capture
 moves it once. Preserve independent siblings. At a use, resolve the
 original occurrence to its capture ordinal and consume exactly the
 retained depth of field and constant index selections. Groups do not

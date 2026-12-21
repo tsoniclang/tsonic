@@ -272,9 +272,10 @@ export class ScalarFacts {
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
                 if (this.functions === null) this.functions = new Functions();
-                const input = this.functions.next(syntax, builder, types, frame, reports);
-                if (input === "Invalid") return failure(syntax, request, frame.node, stack, "CONST03", reports);
-                child = input;
+                if (!this.functions.prepare(syntax, builder, types, frame, reports)) {
+                    if (reports.stopped()) return null;
+                    return failure(syntax, request, frame.node, stack, "CONST03", reports);
+                }
             }
             if (action.kind === "Construct" && frame.first === null) {
                 if (demand === null) throw new Error("Construction outside required evaluation");

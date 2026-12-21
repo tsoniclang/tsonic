@@ -232,7 +232,11 @@ export class Frame {
     }
 
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, required: boolean, initializers: boolean): NodeId | null {
-        if (this.captured !== null || this.action.kind === "Closure" || this.action.kind === "FunctionValue") return null;
+        if (this.captured !== null || this.action.kind === "FunctionValue") return null;
+        if (this.action.kind === "Closure") {
+            const plan = this.action.captures;
+            return this.environment === null && plan !== null && this.next < plan.count() ? plan.at(this.next).site : null;
+        }
         if (this.action.kind === "MethodCall" && this.next === 0) return this.action.target.base;
         if ((this.action.kind === "SourceCall" || this.action.kind === "MethodCall" || this.action.kind === "TypeTest" || this.action.kind === "FinFrom")
             && this.next === 1) this.next = syntax.firstArgument(this.node);
