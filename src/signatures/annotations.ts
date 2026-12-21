@@ -193,7 +193,7 @@ const localRole = new AnnotationRole(0);
 const patternRole = new AnnotationRole(1);
 const argumentRole = new AnnotationRole(2);
 
-class BodyAnnotation implements ImplicitlyCopyable {
+export class BodyAnnotation implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly root: NodeId;
     readonly end: uint32;

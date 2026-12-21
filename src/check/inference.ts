@@ -108,7 +108,7 @@ class Arm {
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
             const fixed = row === null ? solution.at(slot) : rowAt(this.inferred, row).type;
-            if (fixed !== null && types.kind(fixed) === "Void" && headers.requirements().get(solution.owner, slot) !== null) return false;
+            if (fixed !== null && types.kind(fixed) === "Void" && headers.requirement(solution.owner, slot) !== null) return false;
             actuals.append(fixed ?? types.parameter(solution.owner, slot));
         }
         const context = builder.substitutions.bind(types, solution.owner, actuals, reports, site);
@@ -428,7 +428,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             if (arity !== expected) {
                 return chooseRight<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
             }
-            const reason = headers.requirements().get(declaration, slot);
+            const reason = headers.requirement(declaration, slot);
             if (reason !== null && types.kind(actual) === "Void") return chooseRight<Candidate, Finding>(reason.missing(syntax.span(node)));
             if (arity > 0) hasConstructor = true;
             solution.assign(new Solution(slot, actual, syntax.span(node), false));
@@ -487,7 +487,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         if (!sameTypeId(types.staticDomain(actual), types.binderDomain(declaration, slot))) {
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
-        const reason = headers.requirements().get(declaration, slot);
+        const reason = headers.requirement(declaration, slot);
         if (types.kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
         argumentsList.append(actual);
     }

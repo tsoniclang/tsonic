@@ -9,7 +9,6 @@ import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
 import { type DeclarationId, InstanceId, NodeId } from "../model/ids.js";
-import { checkMember } from "../signatures/interfaces.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../model/issues.js";
@@ -193,7 +192,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const target = bindings.instanceMember(owner, bindings.nameNode(member));
         if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs, target, source, reports)) return false;
     }
-    if (!checkMember(syntax, bindings, types, headers.formation(), headers.contracts, claim, member, headers.conformance, reports)) return false;
+    if (!headers.checkWitness(bindings, claim, member, reports)) return false;
     const answers = nominal ? headers.conformance.implementations : headers.conformance.requirements;
     return answers.lookup(claim.head.index(), member.index()) !== null;
 }

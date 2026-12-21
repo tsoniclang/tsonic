@@ -266,7 +266,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         const supplied = syntax.typeArguments(call);
         for (let slot: uint32 = 0; slot < winner.actuals.count; slot += 1) {
             const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : syntax.span(call);
-            headers.requirements().forward(types, owner, slot, types.substitutionArgument(winner.actuals, slot), where);
+            headers.forwardRequirement(owner, slot, types.substitutionArgument(winner.actuals, slot), where);
         }
     }
     return winner;

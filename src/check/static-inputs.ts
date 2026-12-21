@@ -45,7 +45,7 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
                 reports.report(Finding.staticArgument(syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
                 return false;
             }
-            headers.formation().annotations.assign(site, term);
+            headers.editFormation().annotations.assign(site, term);
         }
         headers.inputs.edit(key).next += 1;
     }
@@ -79,14 +79,12 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
 
 function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     root: NodeId, reports: mut<Reports>): boolean {
-    const formation = headers.formation();
-    const range = formation.deferred(root);
+    const range = headers.formation().deferred(root);
     if (range === null) return true;
     if (!reports.admitWork("headers", range.end - root.index(), syntax.span(root))) return false;
-    formation.open(range);
-    const types = headers.types();
+    headers.editFormation().open(range);
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
-        const input = formation.input(range, slot);
+        const input = headers.formation().input(range, slot);
         const targetInput = bindings.staticInput(input);
         if (targetInput === null) throw new Error("Missing declared input");
         const domain = headers.inputDomain(targetInput);
@@ -103,9 +101,9 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
             reports.report(Finding.staticArgument(syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
             return false;
         }
-        formation.annotations.assign(input, term);
+        headers.editFormation().annotations.assign(input, term);
     }
-    return formation.resume(syntax, bindings, types, range, reports);
+    return headers.resumeAnnotation(bindings, range, reports);
 }
 
 export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,

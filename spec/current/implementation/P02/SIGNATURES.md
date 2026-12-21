@@ -192,6 +192,13 @@ headers during inference, ranking and commitment. Do not retain another
 header inventory across retries. At body closure supply the session
 type table to seal the selected environments.
 
+Inspect the active formation through a read loan. Save a delayed range
+by value. End each lookup before evaluating its input or recording the
+term. Resume that range against the same type table. The header owner
+also supplies disjoint tables to the member check. A query of a formal
+value requirement returns its reason. Only a selected handoff adds a
+forwarding edge, subject to rollback at the enclosing attempt.
+
 Assign environment identities in the session type table. Header formation
 and body checking can keep distinct image caches, but must address a
 given environment by the same key. In particular a bound method may

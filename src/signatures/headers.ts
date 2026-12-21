@@ -14,13 +14,13 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } from "../types/formation.js";
-import type { SubstitutionMark, ValueRequirements } from "../types/substitution.js";
+import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
-import { checkInterfaces, Conformance } from "./interfaces.js";
-import { checkApplications, Contracts } from "./contracts.js";
+import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
+import { checkApplications, type Contract, Contracts } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
-import { type Annotations, SignatureFormation } from "./annotations.js";
+import { type Annotations, type BodyAnnotation, SignatureFormation } from "./annotations.js";
 
 export class HeaderMark implements ImplicitlyCopyable {
     readonly obligations: SubstitutionMark;
@@ -106,19 +106,47 @@ export class Headers {
         return this.closed;
     }
 
-    formation(): SignatureFormation {
+    formation(): borrow<SignatureFormation> {
         if (this.pending === null) throw new Error("Signature formation already closed");
         return this.pending;
     }
 
-    requirements(): ValueRequirements { return this.formation().substitutions.requirements(); }
+    editFormation(this: mut<Headers>): mut<SignatureFormation> {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending;
+    }
+
+    resumeAnnotation(this: mut<Headers>, bindings: Bindings, range: BodyAnnotation, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending.resume(this.syntax, bindings, this.table, range, reports);
+    }
+
+    checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return checkMember(this.syntax, bindings, this.table, this.pending, this.contracts, claim, member, this.conformance, reports);
+    }
+
+    requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
+        return this.formation().substitutions.requirement(owner, slot);
+    }
+
+    requireInput(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
+    }
+
+    forwardRequirement(this: mut<Headers>, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        this.pending.substitutions.requirements().forward(this.table, owner, slot, actual, site);
+    }
 
     mark(): HeaderMark { return new HeaderMark(this.formation(), rowCount(this.threadUses)); }
 
     rewind(this: mut<Headers>, mark: HeaderMark): void {
         while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);
-        this.formation().substitutions.rewind(mark.obligations);
-        this.formation().rewind(mark.annotations);
+        let formation = this.editFormation();
+        formation.substitutions.rewind(mark.obligations);
+        formation.rewind(mark.annotations);
     }
 
     declare(this: mut<Headers>, bindings: Bindings, order: Uint32Vector, reports: mut<Reports>): boolean {
@@ -159,7 +187,8 @@ export class Headers {
     private form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const kind = this.syntax.kind(bindings.definition(id));
         if (kind !== "Class" && kind !== "Interface") {
-            const signature = this.formation().header(this.syntax, bindings, id, this.table, reports);
+            if (this.pending === null) throw new Error("Signature formation already closed");
+            const signature = this.pending.header(this.syntax, bindings, id, this.table, reports);
             if (signature !== null && kind === "Method" && !this.hook(bindings, id, reports)) return false;
             if (signature !== null && kind === "ExternalFunction") {
                 const definition = bindings.definition(id);
@@ -174,13 +203,15 @@ export class Headers {
     }
 
     private collectContracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.contracts.collect(this.syntax, bindings, this.table, this.formation(), id.index(), reports);
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.contracts.collect(this.syntax, bindings, this.table, this.pending, id.index(), reports);
     }
 
     resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const task = this.inputs.task(key);
         const id = task.declaration;
-        if (task.domain) return this.formation().declareKinds(this.syntax, bindings, id, this.table, reports);
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        if (task.domain) return this.pending.declareKinds(this.syntax, bindings, id, this.table, reports);
         return this.form(bindings, id, reports) && this.collectContracts(bindings, id, reports);
     }
 
@@ -222,7 +253,7 @@ export class Headers {
 
     finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.pendingStorage === null) throw new Error("Storage already closed");
-        const storage = this.pendingStorage;
+        let storage = this.pendingStorage;
         this.pendingStorage = null;
         return storage.close(this.syntax, bindings, this.table, this.decisions(), reports);
     }

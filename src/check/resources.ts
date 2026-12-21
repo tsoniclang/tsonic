@@ -7,7 +7,6 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { atomicDomain, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { inputPosition } from "../types/substitution.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation, ResourceTarget } from "./operations.js";
@@ -33,7 +32,7 @@ export function constructResource(syntax: Syntax, headers: Headers, builder: mut
     } else {
         const argument = syntax.child(target, 1);
         const payload = headers.typeAt(argument);
-        if (payload === null || !headers.requirements().value(types, payload, inputPosition, reports, syntax.span(argument))) return null;
+        if (payload === null || !headers.requireInput(payload, reports, syntax.span(argument))) return null;
         if (resource.name === "Atomic" && !atomicDomain(types.kind(payload))) {
             reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(name)));
             return null;

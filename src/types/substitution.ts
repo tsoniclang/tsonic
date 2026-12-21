@@ -21,6 +21,8 @@ class ValuePosition implements ImplicitlyCopyable {
     }
 }
 
+export type { ValuePosition };
+
 export const inputPosition = new ValuePosition(0);
 export const armPosition = new ValuePosition(1);
 export const storagePosition = new ValuePosition(2);
@@ -243,6 +245,11 @@ export class Substitutions {
         this.cache = new PairIndex();
         this.items = new TypeList();
         this.obligations = obligations;
+    }
+
+    requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
+        if (this.obligations === null) throw new Error("Missing signature obligations");
+        return this.obligations.get(owner, slot);
     }
 
     requirements(this: mut<Substitutions>): mut<ValueRequirements> {

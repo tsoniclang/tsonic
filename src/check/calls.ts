@@ -71,12 +71,12 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
             if (headers.types().constructorArity(argument) !== headers.types().binderArity(value.owner, index)) return null;
-            const reason = headers.requirements().get(value.owner, index);
+            const reason = headers.requirement(value.owner, index);
             if (reason !== null && headers.types().kind(argument) === "Void") {
                 reports.report(reason.missing(syntax.span(syntax.child(target, index + 1))));
                 return null;
             }
-            headers.requirements().forward(headers.types(), value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
+            headers.forwardRequirement(value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
             argumentsList.append(argument);
         }
         type = headers.types().nominal(value.owner, argumentsList, "Nominal");
