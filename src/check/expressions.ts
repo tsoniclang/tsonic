@@ -13,7 +13,7 @@ import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
-import { absentEdges, Edges, ExpressionChoice, testEdges } from "./refinement.js";
+import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, type Candidates, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, type Methods } from "./selection.js";
 import type { ResultAccess } from "../types/origins.js";
@@ -156,16 +156,17 @@ export class Visit {
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
         locals: mut<LocalFlow>, reports: mut<Reports>): void {
-        if (this.next === 2 && this.choice !== null && this.choice.kind === "Conditional") {
+        if (this.next === 2 && this.choice !== null && this.choice.order.conditional()) {
             this.choice.alternate(locals.writes, types, reports);
             return;
         }
-        const kind = syntax.kind(this.node);
-        if (this.next !== 1 || (kind !== "Conditional" && kind !== "Coalesce" && kind !== "LogicalAnd" && kind !== "LogicalOr")) return;
+        if (this.next !== 1) return;
+        const order = armOrder(syntax.kind(this.node));
+        if (order === null) return;
         const test = syntax.child(this.node, 0);
         const site = syntax.span(this.node);
         let decision: Edges | null;
-        if (kind === "Coalesce") {
+        if (order.coalescing()) {
             const subject = builder.action(test);
             const cases = subject === null ? null : partition(types, subject.type, types.primitive("Absence"), reports, site);
             if (reports.stopped()) return;
@@ -177,7 +178,7 @@ export class Visit {
         }
         if (this.blocked) decision = new Edges("Neither", null);
         this.edges = null;
-        this.choice = new ExpressionChoice(kind, this.node, site, decision, locals.writes, types, reports);
+        this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, types, reports);
     }
 
     finishArms(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,

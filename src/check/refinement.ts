@@ -3,8 +3,8 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Error, type mut } from "../platform/core.js";
-import type { Syntax } from "../syntax/tree.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { NodeKind, Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
@@ -91,7 +91,32 @@ export function applyEdge(writes: mut<Initialization>, types: Types, refinement:
     return true;
 }
 
-type ChoiceKind = "Conditional" | "LogicalAnd" | "LogicalOr" | "Coalesce";
+export class ArmOrder implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Unknown arm order");
+        this.code = code;
+    }
+
+    conditional(): boolean { return this.code === 0; }
+    coalescing(): boolean { return this.code === 1; }
+    logical(): boolean { return this.code === 2 || this.code === 3; }
+    firstWhenTrue(): boolean { return this.code !== 3; }
+}
+
+const conditional = new ArmOrder(0);
+const coalescing = new ArmOrder(1);
+const conjunction = new ArmOrder(2);
+const disjunction = new ArmOrder(3);
+
+export function armOrder(kind: NodeKind): ArmOrder | null {
+    if (kind === "Conditional") return conditional;
+    if (kind === "Coalesce") return coalescing;
+    if (kind === "LogicalAnd") return conjunction;
+    if (kind === "LogicalOr") return disjunction;
+    return null;
+}
 
 function allows(outcome: BranchOutcome, truth: boolean): boolean {
     return outcome === "Either" || outcome === (truth ? "Then" : "Else");
@@ -141,31 +166,30 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
 export class ExpressionChoice {
     private readonly live: boolean;
     private readonly split: Split;
-    private readonly taken: boolean;
     private readonly runs: boolean;
     private readonly test: Refinement | null;
     private readonly site: Span;
-    readonly kind: ChoiceKind;
+    readonly order: ArmOrder;
     private first: boolean;
     private second: boolean;
     private inSecond: boolean;
     result: Edges | null;
 
-    constructor(kind: ChoiceKind, node: NodeId, site: Span, decision: Edges | null, writes: mut<Initialization>,
+    constructor(order: ArmOrder, node: NodeId, site: Span, decision: Edges | null, writes: mut<Initialization>,
         types: Types, reports: mut<Reports>) {
         this.inSecond = false;
         this.result = null;
-        this.kind = kind;
+        this.order = order;
         this.site = site;
         this.live = writes.live();
         this.split = writes.split(node);
-        this.taken = kind !== "LogicalOr";
+        const taken = order.firstWhenTrue();
         this.test = decision === null ? null : decision.refinement;
-        this.first = allows(decision === null ? "Either" : decision.outcome, this.taken);
+        this.first = allows(decision === null ? "Either" : decision.outcome, taken);
         this.runs = this.first;
-        this.second = allows(decision === null ? "Either" : decision.outcome, !this.taken);
+        this.second = allows(decision === null ? "Either" : decision.outcome, !taken);
         writes.enter(this.live && this.first);
-        applyEdge(writes, types, this.test, this.taken, site, reports);
+        applyEdge(writes, types, this.test, taken, site, reports);
     }
 
     stop(this: mut<ExpressionChoice>): void {
@@ -180,8 +204,8 @@ export class ExpressionChoice {
     delivery(): BranchOutcome {
         // Binary choices visit the right operand on the first edge.
         // The second edge already has the value from the left.
-        const left = this.kind === "Conditional" ? this.first : this.second;
-        const right = this.kind === "Conditional" ? this.second : this.first;
+        const left = this.order.conditional() ? this.first : this.second;
+        const right = this.order.conditional() ? this.second : this.first;
         return left ? right ? "Either" : "Then" : right ? "Else" : "Neither";
     }
 
@@ -189,22 +213,22 @@ export class ExpressionChoice {
         if (!writes.alternate(this.split, this.first, this.site, reports)) return false;
         this.inSecond = true;
         writes.enter(this.live && this.second);
-        if (!this.runs && (this.kind === "LogicalOr" || this.kind === "LogicalAnd")) return true;
-        return applyEdge(writes, types, this.test, !this.taken, this.site, reports);
+        if (!this.runs && this.order.logical()) return true;
+        return applyEdge(writes, types, this.test, !this.order.firstWhenTrue(), this.site, reports);
     }
 
     finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
         types: mut<Types>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
         const writes = locals.writes;
-        if (this.kind === "LogicalAnd" || this.kind === "LogicalOr") {
+        if (this.order.logical()) {
             const right = testEdges(syntax, builder, owner, types, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
             const facts = evaluated(this.test, right === null ? null : right.refinement, writes, this.site, reports);
             if (reports.stopped() || !this.alternate(writes, types, reports)) return false;
-            this.result = logicalResult(types, writes, this.kind === "LogicalAnd", facts, right === null ? "Either" : right.outcome,
+            this.result = logicalResult(types, writes, this.order.firstWhenTrue(), facts, right === null ? "Either" : right.outcome,
                 this.first, this.second, this.site, reports);
             if (this.result === null) return false;
-        } else if (this.kind === "Coalesce" && !this.alternate(writes, types, reports)) return false;
+        } else if (this.order.coalescing() && !this.alternate(writes, types, reports)) return false;
         writes.enter(this.live);
         return writes.join(this.split, this.first, this.second, types, this.site, reports);
     }

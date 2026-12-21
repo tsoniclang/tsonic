@@ -587,6 +587,13 @@ physical copy. The target must demonstrate independent mutation.
 
 ## Selections and normal joins
 
+Choose the order of arms once after visiting the discriminator. For a
+conditional, the first split edge is the first result arm. For a binary
+choice the first edge evaluates the right operand and the second returns
+the left. Logical OR takes the first edge on false, AND on true and
+coalescing on absence. Use this same order to compose logical facts, to
+switch arms and to report normal delivery in source operand order.
+
 Use one source cursor for body checking and exit validation. A Branch
 decision checks its discriminator once; its children after the test are
 statement edges, never extra arguments to that test. On an established
