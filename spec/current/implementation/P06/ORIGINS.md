@@ -45,6 +45,15 @@ Inspect the record by borrowing it during lookup. No row loan survives
 further interning. Substitution preserves the ID when it changes types
 without changing the signature's origin terms.
 
+The proposed binding owns a packed sequence of field declarations.
+Append the fields for a selected path once, on its first provider.
+Each provider at that path records the same range. An empty path needs
+no field storage. Discard traversal storage after selection. Access a
+field through the binding and the provider position, checking the depth
+within that path before indexing the sequence. Intern by field identity
+in order, independent of range offsets. Charge the path copy once and
+the field walk for each provider before interning.
+
 An origin leaf identifies a formal position or the receiver. Represent
 every bound at a result path as a unique ordered set, receiver first then
 numbered parameters. The empty path means the entire result. A field

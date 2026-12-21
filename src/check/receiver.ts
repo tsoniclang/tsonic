@@ -8,7 +8,7 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } fr
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Origin } from "../types/origins.js";
+import type { ResultBinding } from "../types/origins.js";
 import type { Initialization } from "./initialization.js";
 import type { Support } from "./loans.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -166,12 +166,13 @@ class ReplacementGraph {
         return this.paths.rightAt(key - 2);
     }
 
-    private remaining(path: Path, origin: Origin): Path | null {
+    private remaining(path: Path, binding: ResultBinding, slot: uint32): Path | null {
+        const origin = binding.at(slot);
         if (origin.fieldCount() === 0) return path;
         let key = path.key;
         for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
             if (key === carried.key) return carried;
-            const next = this.step(key, origin.field(step));
+            const next = this.step(key, binding.field(slot, step));
             if (next === null) return null;
             key = next;
         }
@@ -360,7 +361,7 @@ class ReplacementGraph {
             for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
                 const origin = result.at(slot);
                 if (!reports.admitWork("flow", origin.fieldCount(), syntax.span(site))) return false;
-                const selected = this.remaining(path, origin);
+                const selected = this.remaining(path, result, slot);
                 if (selected === null) continue;
                 let rest: Path = origin.shape === "Common" ? carried : selected;
                 if (origin.carried) {
@@ -368,7 +369,7 @@ class ReplacementGraph {
                     if (depth === null) rest = carried;
                     else {
                         const first = origin.fieldCount() - depth;
-                        for (let end = origin.fieldCount(); end > first; end -= 1) rest = this.field(origin.field(end - 1), rest);
+                        for (let end = origin.fieldCount(); end > first; end -= 1) rest = this.field(result.field(slot, end - 1), rest);
                     }
                 } else if (rest.carried()) {
                     if (origin.access !== "Mut") continue;

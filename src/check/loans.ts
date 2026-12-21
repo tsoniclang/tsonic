@@ -10,7 +10,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Types } from "../types/formation.js";
-import type { Origin, ResultAccess, ResultBinding, ResultBindingId } from "../types/origins.js";
+import type { ResultAccess, ResultBinding, ResultBindingId } from "../types/origins.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
@@ -60,18 +60,20 @@ function installed(places: mut<Places>, source: Support, into: Place): Support {
     return projected(source, path.fieldCount() === 0 ? null : path);
 }
 
-function matchesPath(places: Places, expected: Origin, first: uint32, path: SupportPath | null): boolean {
+function matchesPath(places: Places, binding: ResultBinding, slot: uint32, first: uint32, path: SupportPath | null): boolean {
     if (path === null) return true;
-    const count = expected.fieldCount() - first;
+    const count = binding.at(slot).fieldCount() - first;
     for (let index: uint32 = 0; index < count && index < path.fieldCount(); index += 1) {
-        if (expected.field(first + index).index() !== places.supportField(path, index).index()) return false;
+        if (binding.field(slot, first + index).index() !== places.supportField(path, index).index()) return false;
     }
     return true;
 }
 
-function commonPrefix(left: Origin, right: Origin): boolean {
-    for (let index: uint32 = 0; index < left.fieldCount() && index < right.fieldCount(); index += 1) {
-        if (left.field(index).index() !== right.field(index).index()) return false;
+function samePath(binding: ResultBinding, left: uint32, right: uint32): boolean {
+    const width = binding.at(left).fieldCount();
+    if (width !== binding.at(right).fieldCount()) return false;
+    for (let index: uint32 = 0; index < width; index += 1) {
+        if (binding.field(left, index).index() !== binding.field(right, index).index()) return false;
     }
     return true;
 }
@@ -421,23 +423,23 @@ export class Loans {
                 // must remain protected even after that local disappears.
                 destination.protect(current);
                 const incoming = current.carried ? incomingPath(writes.places(), current.place) : null;
-                let previous: Origin | null = null;
+                let previous: uint32 | null = null;
                 let permitted = false;
                 for (let position: uint32 = 0; position < contract.count(); position += 1) {
                     const expected = contract.at(position);
                     if (!reports.admitWork("access", expected.fieldCount() * 2, site)) return false;
-                    if (!matchesPath(writes.placeTable(), expected, 0, resultPath)) continue;
-                    if (previous !== null && (previous.fieldCount() !== expected.fieldCount() || !commonPrefix(previous, expected))) {
+                    if (!matchesPath(writes.placeTable(), contract, position, 0, resultPath)) continue;
+                    if (previous !== null && !samePath(contract, previous, position)) {
                         if (!permitted) break;
                         permitted = false;
                     }
-                    previous = expected;
+                    previous = position;
                     const parameter = expected.parameter;
                     const input = parameter === null ? owner : syntax.parameter(owner, parameter);
                     if (input.index() !== root.index()) continue;
                     const depth = expected.inputDepth;
                     if (!expected.carried || (current.carried && (depth === null
-                        || matchesPath(writes.placeTable(), expected, expected.fieldCount() - depth, incoming)))) permitted = true;
+                        || matchesPath(writes.placeTable(), contract, position, expected.fieldCount() - depth, incoming)))) permitted = true;
                 }
                 if (permitted) continue;
                 const binding = this.position(root);
@@ -462,12 +464,14 @@ export class Loans {
     }
 }
 
-function selects(target: Origin, path: Origin): boolean {
+function selects(outer: ResultBinding, selected: uint32, inner: ResultBinding, slot: uint32): boolean {
+    const target = outer.at(selected);
+    const path = inner.at(slot);
     const depth = target.inputDepth;
     if (depth === null) return true;
     const start = target.fieldCount() - depth;
     for (let index: uint32 = 0; index < depth && index < path.fieldCount(); index += 1) {
-        if (target.field(start + index).index() !== path.field(index).index()) return false;
+        if (outer.field(selected, start + index).index() !== inner.field(slot, index).index()) return false;
     }
     return true;
 }
@@ -479,7 +483,7 @@ class TransferId implements ImplicitlyCopyable {
 
 class Transfer implements ImplicitlyCopyable {
     private readonly binding: ResultBindingId | null;
-    private readonly slot: uint32;
+    readonly slot: uint32;
     readonly outer: TransferId | null;
 
     constructor(binding: ResultBindingId | null, slot: uint32, outer: TransferId | null) {
@@ -490,9 +494,9 @@ class Transfer implements ImplicitlyCopyable {
 
     grouped(): boolean { return this.binding === null; }
 
-    origin(types: Types): borrow<Origin> {
+    contract(types: Types): borrow<ResultBinding> {
         if (this.binding === null) throw new Error("Grouped payload has no declared origin");
-        return types.binding(this.binding).at(this.slot);
+        return types.binding(this.binding);
     }
 }
 
@@ -577,7 +581,7 @@ export class Requirements {
             // the same pair must not multiply the two choices at every call.
             if (filter !== null && !filter.grouped()) {
                 if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-                if (!selects(filter.origin(types), origin)) continue;
+                if (!selects(filter.contract(types), filter.slot, contract, next - 1)) continue;
             }
             const transfer = this.push(new Transfer(binding, next - 1, outer));
             const exclusive = origin.access === "Mut" && !origin.carried;
@@ -608,14 +612,15 @@ export class Requirements {
                 path = null;
                 continue;
             }
-            const target = step.origin(types);
+            const binding = step.contract(types);
+            const target = binding.at(step.slot);
             if (!reports.admitWork("access", 1 + length + target.fieldCount(), site)) return false;
             const depth = target.inputDepth;
-            if (depth !== null && !matchesPath(places, target, target.fieldCount() - depth, path)) return true;
+            if (depth !== null && !matchesPath(places, binding, step.slot, target.fieldCount() - depth, path)) return true;
             if (target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
-                path = places.mappedPath(target, null);
+                path = places.mappedPath(binding, step.slot, null);
             } else if (target.fieldCount() !== 0) {
-                path = places.mappedPath(target, path);
+                path = places.mappedPath(binding, step.slot, path);
             }
         }
         appendRow(sources, path === null && source.path === null ? source : projected(source, path));

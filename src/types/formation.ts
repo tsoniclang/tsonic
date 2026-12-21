@@ -1,4 +1,4 @@
-import { type Origin, type ResultAccess, type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
+import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
@@ -407,8 +407,8 @@ export class Types {
     binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
     ownedBinding(): ResultBindingId { return this.bindings.owned; }
 
-    internBinding(this: mut<Types>, access: ResultAccess, origins: owned<List<Origin>>): ResultBindingId {
-        return this.bindings.intern(access, origins);
+    internBinding(this: mut<Types>, binding: owned<ResultBinding>): ResultBindingId {
+        return this.bindings.intern(binding);
     }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }

@@ -4,11 +4,11 @@ import { loanPaths, type LoanPath } from "./origin-paths.js";
 import { type DeclarationId, NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ParameterList, ReceiverAccess, Types } from "../types/formation.js";
-import { Origin, type ResultAccess, type ResultBindingId } from "../types/origins.js";
+import { type ResultAccess, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
@@ -144,7 +144,7 @@ function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | 
 function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: DeclarationId | null,
     signature: NodeId, annotation: NodeId, path: LoanPath,
     term: NodeId | null, receiver: ReceiverAccess | null, parameters: ParameterList, transferable: PairIndex,
-    origins: mut<List<Origin>>, reports: mut<Reports>): boolean {
+    origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
     const count = parameters.types().count();
     if (!reports.admitWork("headers", count + 1, syntax.span(annotation))) return false;
     let chosen = new PairIndex();
@@ -164,16 +164,21 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
             }
         }
     }
-    const first = rowCount(origins);
+    const first = origins.count();
     for (let slot: uint32 = 0; slot <= count; slot += 1) {
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
             const carried = transferable.lookup(slot, 0) !== null;
             if (carried && !reports.admitWork("headers", path.fields.count(), syntax.span(annotation))) return false;
             const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types().at(slot - 1)) : null;
-            appendRow(origins, new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth));
+            const width = path.fields.count();
+            if (width !== 0) {
+                if (first === origins.count() && !reports.admitWork("headers", width, syntax.span(annotation))) return false;
+                if (!reports.admitWork("headers", width, syntax.span(annotation))) return false;
+            }
+            origins.append(first, path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth);
         }
     }
-    const added = rowCount(origins) - first;
+    const added = origins.count() - first;
     if (term === null && added === 0 && path.access === "Value") return true;
     if (added !== 0 && (term !== null || added === 1)) return true;
     invalid(syntax, annotation, reports);
@@ -219,7 +224,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (reports.stopped()) return null;
     }
     let maps = new OriginMaps();
-    let origins = createList<Origin>();
+    let origins = new ResultBinding(access);
     for (let index: uint32 = 0; index < rowCount(paths); index += 1) {
         const path = rowAt(paths, index);
         const source = constructing ? syntax.fieldType(bindings.definition(path.fields.at(0))) : annotation;
@@ -233,5 +238,5 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (!choose(syntax, bindings, types, owner, signature, source, path, selected, receiver, parameters, transferable, origins, reports)) return null;
     }
     if (!maps.complete(syntax, reports)) return null;
-    return types.internBinding(access, origins);
+    return types.internBinding(origins);
 }

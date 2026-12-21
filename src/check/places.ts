@@ -1,6 +1,6 @@
 import { DeclarationList } from "../model/id-lists.js";
 import type { Types } from "../types/formation.js";
-import type { Origin, ResultBindingId } from "../types/origins.js";
+import type { ResultBinding, ResultBindingId } from "../types/origins.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -105,9 +105,10 @@ class SupportPaths {
         return this.finish(first, path === null || path.common);
     }
 
-    map(this: mut<SupportPaths>, origin: Origin, path: SupportPath | null): SupportPath {
+    map(this: mut<SupportPaths>, binding: ResultBinding, slot: uint32, path: SupportPath | null): SupportPath {
         const first = this.fields.count();
-        for (let index: uint32 = 0; index < origin.fieldCount(); index += 1) this.fields.append(origin.field(index));
+        const origin = binding.at(slot);
+        for (let index: uint32 = 0; index < origin.fieldCount(); index += 1) this.fields.append(binding.field(slot, index));
         if (path === null) return this.finish(first, origin.shape === "Common");
         if (origin.inputDepth === null) throw new Error("Missing selected input path");
         this.append(path, origin.inputDepth);
@@ -152,9 +153,9 @@ export class Places {
         return this.supports.install(this.records, into, path);
     }
 
-    mappedPath(this: mut<Places>, origin: Origin, path: SupportPath | null): SupportPath {
+    mappedPath(this: mut<Places>, binding: ResultBinding, slot: uint32, path: SupportPath | null): SupportPath {
         if (this.supports === null) this.supports = new SupportPaths();
-        return this.supports.map(origin, path);
+        return this.supports.map(binding, slot, path);
     }
 
     at(id: PlaceId): Place { return rowAt(this.records, id.index()); }

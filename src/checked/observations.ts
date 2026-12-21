@@ -309,8 +309,8 @@ export class CheckedType {
     }
 
     originField(position: uint32, depth: uint32): DeclarationRef {
-        const origin = this.#data.headers.types().resultBinding(this.#id).at(position);
-        return issueCredential(this.#data.refs.declaration, origin.field(depth).index());
+        const binding = this.#data.headers.types().resultBinding(this.#id);
+        return issueCredential(this.#data.refs.declaration, binding.field(position, depth).index());
     }
 
     resultType(): TypeRef {
