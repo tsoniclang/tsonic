@@ -599,11 +599,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         }
         if (operation.kind === "Await" || operation.kind === "Yield") {
-            const expected = operation.kind === "Await" ? "Async" : "Generator";
+            const modifier = syntax.functionModifier(bindings.definition(declaration));
             const operand = bodies.actionAt(syntax.child(site, 0));
             const types = headers.types();
             if (form !== operation.kind || arrow !== null || body === null || operand === null
-                || syntax.functionKind(bindings.definition(declaration)) !== expected) throw new Error("Crossed suspension");
+                || modifier === null || !modifier.permits(form)) throw new Error("Crossed suspension");
             if (operation.reached() && types.kind(operand.type) === "Never") throw new Error("Unreachable suspension");
             for (let index: uint32 = 0; index < operation.count(); index += 1) {
                 const holding = operation.at(index);

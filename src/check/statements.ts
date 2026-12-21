@@ -137,7 +137,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(syntax, owner));
         const destination = form === "Throw" ? headers.editTypes().errorType()
             : form === "Return" || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
-            : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
+            : form === "Yield" && locals.arrow === null && syntax.isGenerator(bindings.definition(owner))
                 ? headers.types().argument(headers.resultType(syntax, owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
         const value = cursor.initializer || (expressionBody && cursor.returnsValue(headers));

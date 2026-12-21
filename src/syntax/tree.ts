@@ -12,18 +12,26 @@ import { type Completions, type NodeKind, numericSyntax } from "./events.js";
 
 export type { NodeKind } from "./events.js";
 
-type ModifierKind = "Async" | "Generator";
-
 export class FunctionModifier implements ImplicitlyCopyable {
-    readonly kind: ModifierKind;
+    readonly generator: boolean;
     readonly span: Span;
     readonly exported: boolean;
 
-    constructor(kind: ModifierKind, span: Span, exported: boolean) {
-        this.kind = kind;
+    private constructor(generator: boolean, span: Span, exported: boolean) {
+        this.generator = generator;
         this.span = span;
         this.exported = exported;
     }
+
+    static asynchronous(span: Span, exported: boolean): FunctionModifier {
+        return new FunctionModifier(false, span, exported);
+    }
+
+    static starred(span: Span, exported: boolean): FunctionModifier {
+        return new FunctionModifier(true, span, exported);
+    }
+
+    permits(form: NodeKind): boolean { return this.generator ? form === "Yield" : form === "Await"; }
 }
 
 const firstModifier: uint32 = 2;
@@ -602,9 +610,14 @@ export class Syntax implements SourceIndex {
         return payload < firstModifier ? null : rowAt(file.parsed.rows.modifiers, payload - firstModifier);
     }
 
-    functionKind(definition: NodeId): "Ordinary" | ModifierKind {
+    isGenerator(definition: NodeId): boolean {
         const modifier = this.functionModifier(definition);
-        return modifier === null ? "Ordinary" : modifier.kind;
+        return modifier !== null && modifier.generator;
+    }
+
+    isAsync(definition: NodeId): boolean {
+        const modifier = this.functionModifier(definition);
+        return modifier !== null && !modifier.generator;
     }
 
     isExported(node: NodeId): boolean {

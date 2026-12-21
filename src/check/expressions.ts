@@ -540,7 +540,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind === "Yield" || kind === "Await") {
         const definition = bindings.definition(owner);
         const modifier = syntax.functionModifier(definition);
-        if (locals.arrow !== null || (modifier === null || modifier.kind !== (kind === "Yield" ? "Generator" : "Async"))) {
+        if (locals.arrow !== null || modifier === null || !modifier.permits(kind)) {
             reports.report(Finding.suspension("SUSPEND02", syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));
             return null;
         }

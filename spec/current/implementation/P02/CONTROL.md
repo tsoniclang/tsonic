@@ -24,8 +24,11 @@ or delegation. Await binds like a unary operator: `await f(x).reading + y`
 adds y to the awaited result of the projected call. Only ordinary
 `async function` without a line break between words and `function*`
 declarations introduce suspension. Keep the normal Function and its exact
-signature offsets. Retain the actual modifier and span separately;
-`Syntax.functionKind` returns Ordinary, Async or Generator. No async
+signature offsets. An ordinary declaration has no suspension modifier.
+For a modified declaration retain its span, export bit and whether the
+modifier is the generator star. The modifier admits Yield for a star and
+Await for async. Use this same decision at checking and publication.
+The checked declaration reports Ordinary, Async or Generator. No async
 generators, suspended methods or async arrows. An ordinary nested arrow
 does not inherit suspension permission.
 

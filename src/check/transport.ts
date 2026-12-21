@@ -81,7 +81,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
             return false;
         }
     }
-    if (syntax.kind(source) === "Parameter" && syntax.functionKind(bindings.definition(owner)) === "Async"
+    if (syntax.kind(source) === "Parameter" && syntax.isAsync(bindings.definition(owner))
         && headers.parameterAccess(syntax, source) !== "OwnedArgument") {
         reports.report(Finding.suspension("SUSPEND03", at, origin));
         return false;

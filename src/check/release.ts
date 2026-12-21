@@ -514,7 +514,7 @@ export class Resources {
                 const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
             }
-            if (modifier !== null && modifier.kind === "Generator"
+            if (modifier !== null && modifier.generator
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, storage, source, modifier.span, reports)) return false;
         }
         return true;

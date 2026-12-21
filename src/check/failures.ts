@@ -40,7 +40,7 @@ function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null
     if (action.kind === "ExternalCall") return headers.external.selected(syntax, action.target.declaration).failure() === "Never" ? null : directEffect;
     if (action.kind === "Await") return directEffect;
     if (action.kind === "SourceCall") {
-        return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
+        return syntax.functionModifier(syntax.definition(action.target.declaration.index())) === null
             ? invocationEffect : null;
     }
     if (action.kind === "MethodCall") return invocationEffect;
@@ -233,7 +233,7 @@ class FailureGraph {
                 return position !== null && headers.external.at(syntax, source, position).failure() === "Never" ? null : directFailure;
             }
             if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
-            return syntax.functionKind(source) === "Ordinary" ? this.summary(syntax.body(source)) : null;
+            return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
         }
         const types = headers.types();
         if (action.kind === "Convert" && action.policy === "Checked") {

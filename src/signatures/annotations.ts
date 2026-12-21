@@ -123,12 +123,12 @@ function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<T
     if (binding === null) return null;
     const modifier = syntax.functionModifier(node);
     if (modifier !== null) {
-        const expected = modifier.kind === "Async" ? "Task" : "Sequence";
+        const expected = !modifier.generator ? "Task" : "Sequence";
         if (types.kind(result) !== expected || binding.index() !== types.ownedBinding().index()) {
             reports.report(Finding.suspension("SUSPEND01", syntax.span(syntax.result(node)), modifier.span));
             return null;
         }
-        if (modifier.kind === "Generator") {
+        if (modifier.generator) {
             for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
                 const input = syntax.parameter(node, slot);
                 if (annotations.access(syntax, input) !== "OwnedArgument") {

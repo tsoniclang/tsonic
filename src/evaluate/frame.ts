@@ -604,7 +604,7 @@ export function eligible(syntax: Syntax, types: Types, action: Action, required:
     }
     if (action.kind === "SourceCall" || action.kind === "FunctionValue") {
         const target = action.kind === "SourceCall" ? action.target : action;
-        return required && syntax.functionKind(syntax.definition(target.declaration.index())) === "Ordinary";
+        return required && syntax.functionModifier(syntax.definition(target.declaration.index())) === null;
     }
     if (action.kind === "Closure" || action.kind === "MoveClosure" || action.kind === "ValueCall"
         || action.kind === "MethodCall" || action.kind === "OperatorCall"

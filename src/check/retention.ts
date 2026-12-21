@@ -98,7 +98,7 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot:
         if (position === null) throw new Error("Missing external retention contract");
         return headers.external.at(syntax, target, position).parameter(slot).retained();
     }
-    return syntax.functionKind(target) === "Generator";
+    return syntax.isGenerator(target);
 }
 
 function store(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,

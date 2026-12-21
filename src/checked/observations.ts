@@ -113,7 +113,8 @@ export class CheckedDeclaration {
     }
     definition(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.definition(this.#id).index()); }
     functionKind(): "Ordinary" | "Async" | "Generator" {
-        return this.#data.bindings.syntax().functionKind(this.#data.bindings.definition(this.#id));
+        const modifier = this.#data.bindings.syntax().functionModifier(this.#data.bindings.definition(this.#id));
+        return modifier === null ? "Ordinary" : modifier.generator ? "Generator" : "Async";
     }
     external(): ExternalContract | null {
         const definition = this.#data.bindings.definition(this.#id);

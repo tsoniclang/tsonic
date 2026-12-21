@@ -323,7 +323,7 @@ class Parser {
         const external = keyword(this.scanner, "declare");
         let modifier: FunctionModifier | null = null;
         if (external || keyword(this.scanner, "async")) {
-            if (!external) modifier = new FunctionModifier("Async", this.scanner.span(), exported);
+            if (!external) modifier = FunctionModifier.asynchronous(this.scanner.span(), exported);
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration", false);
         }
@@ -332,7 +332,7 @@ class Parser {
         }
         if (!this.scanner.scan(reports)) return false;
         if (!external && this.scanner.kind() === "Star" && modifier === null) {
-            modifier = new FunctionModifier("Generator", this.scanner.span(), exported);
+            modifier = FunctionModifier.starred(this.scanner.span(), exported);
             if (!this.scanner.scan(reports)) return false;
         }
         let events = new Completions();

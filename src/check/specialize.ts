@@ -237,7 +237,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
         const actual = instance === null ? slot.storage : instance.type(headers.types(), slot.storage);
         if (instance !== null && headers.types().open(slot.storage)) {
             if (slot.role === "Binding" && syntax.kind(slot.source) === "Parameter"
-                && syntax.functionKind(slot.region) === "Generator"
+                && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
                 && bindings.hasDecorator(declaration, "FinishDecorator");
