@@ -55,8 +55,8 @@ export class ResultBinding {
 }
 
 export class ResultBindings {
-    private readonly prefixes: PairIndex;
-    private readonly terminals: PairIndex;
+    private prefixes: PairIndex;
+    private terminals: PairIndex;
     private records: List<ResultBinding>;
     readonly owned: ResultBindingId;
 

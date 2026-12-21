@@ -21,7 +21,7 @@ export function lookupModule(input: AdmittedProject, root: ModuleKey): ModuleId 
 
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null {
     if (issues.stopped()) return null;
-    const seen = new Uint32Vector(input.count());
+    let seen = new Uint32Vector(input.count());
     for (let position: uint32 = 0; position < input.count(); position += 1) seen.append(0);
     for (let position: uint32 = 0; position < input.rootCount(); position += 1) {
         const key = input.rootAt(position);

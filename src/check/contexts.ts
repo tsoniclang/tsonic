@@ -87,7 +87,7 @@ class Sites {
     publish(this: mut<Sites>, continuations: mut<Continuations>): void {
         const count = continuations.mark();
         if (count === 0) return;
-        const seen = new PairIndex();
+        let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const item = continuations.at(index);
             if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
@@ -569,7 +569,7 @@ export class BodyBuilder {
     instances: Instances;
     roots: NodeList;
     moduleRequests: NodeList;
-    private readonly decided: Uint32Vector;
+    private decided: Uint32Vector;
     private definitions: List<Definition | null> | null;
     private inventories: List<CheckedScopes>;
     private declarations: Uint32Vector;
@@ -1078,8 +1078,8 @@ export class BodyBuilder {
         for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
             this.sites.takePayload(this.payloads.at(index));
         }
-        const entries = new Uint32Vector(0xffff_ffff);
-        const offsets = new Uint32Vector(rowCount(definitions));
+        let entries = new Uint32Vector(0xffff_ffff);
+        let offsets = new Uint32Vector(rowCount(definitions));
         let contexts = createList<CheckedContext | null>();
         let next: uint32 = 0;
         for (let position: uint32 = 0; position < rowCount(definitions); position += 1) {

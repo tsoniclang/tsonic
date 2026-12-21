@@ -103,7 +103,7 @@ function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<T
     reports: mut<Reports>, owner: DeclarationId | null): TypeId | null {
     const result = syntax.kind(node) === "Constructor" ? types.primitive("Void") : annotations.get(syntax.result(node));
     if (result === null) return null;
-    const items = new ParameterList();
+    let items = new ParameterList();
     for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
         const parameter = syntax.parameter(node, slot);
         const type = annotations.get(parameter);

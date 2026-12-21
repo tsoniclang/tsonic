@@ -57,8 +57,8 @@ function needed(syntax: Syntax, definition: NodeId): boolean {
 
 export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Uint32Vector | null {
     if (reports.stopped()) return null;
-    const order = new Uint32Vector(bindings.count());
-    const state = new Uint32Vector(bindings.count());
+    let order = new Uint32Vector(bindings.count());
+    let state = new Uint32Vector(bindings.count());
     let path = createList<Expansion>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) state.append(unseen);
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
@@ -68,7 +68,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
         state.replace(index, active);
         appendRow(path, new Expansion(id, bindings, syntax));
         while (rowCount(path) !== 0) {
-            const frame = popRow(path);
+            let frame = popRow(path);
             const site = frame.next(syntax, bindings);
             if (site === null) {
                 order.append(frame.id.index());

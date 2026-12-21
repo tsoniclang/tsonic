@@ -38,11 +38,11 @@ function lower(visit: mut<Visit>, candidate: uint32): void {
 export function components(closure: Closure): Components {
     const count = closure.syntax.fileCount();
     let visits = createList<Visit>();
-    const pending = new Uint32Vector(count);
-    const discovered = new Uint32Vector(count);
-    const finished = new Uint32Vector(count);
-    const files = new Uint32Vector(count);
-    const limits = new Uint32Vector(count);
+    let pending = new Uint32Vector(count);
+    let discovered = new Uint32Vector(count);
+    let finished = new Uint32Vector(count);
+    let files = new Uint32Vector(count);
+    let limits = new Uint32Vector(count);
     for (let index: uint32 = 0; index < count; index += 1) {
         discovered.append(0);
         finished.append(0);

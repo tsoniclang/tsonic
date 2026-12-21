@@ -214,7 +214,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     items.clear();
     const width = children(types, type);
     if (types.kind(type) === "Callable") {
-        const parameters = new ParameterList();
+        let parameters = new ParameterList();
         for (let slot: uint32 = 0; slot < width; slot += 1) {
             const original = types.parameterType(type, slot);
             parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
@@ -279,12 +279,12 @@ export class Substitutions {
         const count = types.parameterCount(signature);
         if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
         if (!reports.admitWork("substitution", arity, site)) return null;
-        const variables = new TypeList();
+        let variables = new TypeList();
         for (let position: uint32 = 0; position < arity; position += 1) {
             variables.append(types.parameter(representative, position));
         }
         const environment = types.environment(owner, variables, null);
-        const parameters = new TypeList();
+        let parameters = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const template = types.parameterType(signature, slot);
             const type = this.project(types, environment, template, reports, site);
@@ -346,7 +346,7 @@ export class Substitutions {
     private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
         pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
         const head = mapped(this.cache, context.scope, types.applicationHead(type));
-        const argumentsList = new TypeList();
+        let argumentsList = new TypeList();
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }

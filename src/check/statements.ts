@@ -130,7 +130,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
-        const statement = new Visit(syntax, bindings, owner, root, cursor.initializer || (expressionBody && cursor.returnsValue(headers)),
+        let statement = new Visit(syntax, bindings, owner, root, cursor.initializer || (expressionBody && cursor.returnsValue(headers)),
             destination, false, valuePosition, headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
@@ -263,7 +263,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             if (current.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
-            const operand = new Visit(syntax, bindings, owner, child, result, expected,
+            let operand = new Visit(syntax, bindings, owner, child, result, expected,
                 current.checked || current.callee !== null && current.callee.kind === "OverflowScope", position, headers, builder, reports);
             operand.deferJoin = deferJoin;
             operand.moving = current.callee !== null && current.callee.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);

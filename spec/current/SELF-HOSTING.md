@@ -122,6 +122,12 @@ if its actual execution would differ. In particular:
   between two value bindings. Transfer large owned state once or mutate its
   actual storage under exclusive access. Keep mutation local enough to
   audit in both executions.
+- Bind a fresh owner with `let` when it needs exclusive access, even
+  when its binding is never replaced. Use writable private fields for
+  the owned tables a constructor or mutable method fills. A read-only
+  binding or field cannot supply a mutable receiver. When a consuming
+  pop hands back a value that must be edited, bind that value before
+  obtaining the exclusive grant.
 - Select decisions by their closed operation role and typed fields. No
   runtime generic reflection. Public alternatives may use named result
   classes and typed accessors. Do not assume the seed can observe an

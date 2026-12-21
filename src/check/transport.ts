@@ -30,7 +30,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
     let pending = new NodeList();
-    const seen = new PairIndex();
+    let seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {
         const selected = provider(syntax, builder, pending.pop(), reports);
@@ -207,9 +207,9 @@ class Invocation {
 
 class Affinity {
     pending: List<Invocation>;
-    private readonly visited: PairIndex;
-    private readonly released: PairIndex;
-    private readonly environments: PairIndex;
+    private visited: PairIndex;
+    private released: PairIndex;
+    private environments: PairIndex;
     private owned: List<Capture>;
     unproven: NodeId | null;
 

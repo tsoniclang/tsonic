@@ -71,7 +71,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (arity === 0) return signature.index() === actual.index();
     const site = syntax.span(syntax.definitionName(method));
     if (!reports.admitWork("conformance", arity, site)) return false;
-    const argumentsList = new TypeList();
+    let argumentsList = new TypeList();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
         const expected = types.transferBound(required, slot);
         const added = types.transferBound(candidate, slot);

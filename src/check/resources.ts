@@ -26,8 +26,8 @@ export function constructResource(syntax: Syntax, headers: Headers, builder: mut
         return null;
     }
     const types = headers.types();
-    const inputs = new TypeList();
-    const parameters = new ParameterList();
+    let inputs = new TypeList();
+    let parameters = new ParameterList();
     if (resource.name === "Error") {
         parameters.append(types.primitive("String"), "OwnedArgument");
     } else {
@@ -94,14 +94,14 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
         return null;
     }
     const input = types.argument(base.type, 0);
-    const parameters = new ParameterList();
+    let parameters = new ParameterList();
     let result: TypeId;
     if (operation === "Load") result = input;
     else if (operation === "Store") {
         parameters.append(input, "ReadArgument");
         result = types.primitive("Void");
     } else {
-        const inputs = new TypeList();
+        let inputs = new TypeList();
         inputs.append(input);
         result = types.library(operation === "Weaken" ? "Weak" : operation === "Lock" ? "Guard" : "Shared", inputs);
         if (operation === "Upgrade") {

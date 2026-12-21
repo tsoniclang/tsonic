@@ -56,7 +56,7 @@ export class Retention {
     close(this: mut<Retention>, syntax: Syntax, reports: mut<Reports>): boolean {
         if (rowCount(this.edges) === 0 || reports.hasErrors()) return true;
         let pending = createList<Edge>();
-        const positions = new PairIndex();
+        let positions = new PairIndex();
         let actuals = createList<List<Edge>>();
         for (let index: uint32 = 0; index < rowCount(this.edges); index += 1) {
             const edge = rowAt(this.edges, index);

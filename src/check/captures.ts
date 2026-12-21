@@ -34,7 +34,7 @@ function mark(uses: mut<PairIndex>, syntax: Syntax, site: NodeId, transfer: bool
 }
 
 function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow: NodeId, reports: mut<Reports>): PairIndex | null {
-    const uses = new PairIndex();
+    let uses = new PairIndex();
     const types = headers.types();
     const body = syntax.arrowBody(arrow);
     const end = syntax.subtreeEnd(body);

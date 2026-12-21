@@ -351,7 +351,7 @@ export class Loans {
         const position = this.roots.lookup(root.index(), 0);
         if (position === null || (cleanupOnly && !rowAt(this.bindings, position).cleanup)) return null;
         let pending = createList<Demand>();
-        const seen = new PairIndex();
+        let seen = new PairIndex();
         appendRow(pending, new Demand(position, part));
         while (rowCount(pending) !== 0) {
             const demand = popRow(pending);
@@ -813,7 +813,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
     if (rowCount(sources) === 0) return roots;
-    const seen = new PairIndex();
+    let seen = new PairIndex();
     if (!reports.admitWork("access", rowCount(sources), syntax.span(source))) return null;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const current = rowAt(sources, index);

@@ -57,7 +57,7 @@ class Discovery {
 
     close(this: mut<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,
         edges: mut<List<List<ModuleTarget>>>): Uint32Vector {
-        const positions = new Uint32Vector(rootCount);
+        let positions = new Uint32Vector(rootCount);
         for (let index: uint32 = 0; index < rootCount; index += 1) positions.append(0);
         let next: uint32 = 0;
         for (let index: uint32 = 0; index < this.order.count(); index += 1) {

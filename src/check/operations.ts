@@ -181,7 +181,7 @@ export class Comptime {
     readonly kind: "Comptime";
     readonly target: ComptimeTarget;
     readonly type: TypeId;
-    private readonly contexts: PairIndex;
+    private contexts: PairIndex;
     private values: List<ConstantValue>;
 
     constructor(target: ComptimeTarget) {

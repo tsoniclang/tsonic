@@ -214,10 +214,10 @@ export class SyntaxFile {
 
 export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
-    private readonly units: Uint32Vector;
-    private readonly definitions: Uint32Vector;
-    private readonly ends: Uint32Vector;
-    private readonly parents: Uint32Vector;
+    private units: Uint32Vector;
+    private definitions: Uint32Vector;
+    private ends: Uint32Vector;
+    private parents: Uint32Vector;
     private readonly names: uint32;
 
     constructor(sources: owned<List<ParsedFile>>) {

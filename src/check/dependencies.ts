@@ -78,7 +78,7 @@ class Pending {
 }
 
 export class Dependencies {
-    private readonly settled: PairIndex;
+    private settled: PairIndex;
     private waiting: List<Pending>;
     private inputs: List<Inputs>;
 

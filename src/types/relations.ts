@@ -28,7 +28,7 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     if (reports.stopped()) return null;
     if (reports.stopped() || types.kind(left) === "Void" || types.kind(right) === "Void") return null;
     if (types.kind(left) !== "Absence" && types.kind(right) !== "Absence") return null;
-    const pair = new TypeList();
+    let pair = new TypeList();
     pair.append(left);
     pair.append(right);
     return types.union(pair, reports, site);

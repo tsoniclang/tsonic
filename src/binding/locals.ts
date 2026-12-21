@@ -21,7 +21,7 @@ export class CaptureUse {
 }
 
 export class Captures {
-    private readonly slots: PairIndex;
+    private slots: PairIndex;
     private rows: List<List<CaptureUse>>;
 
     constructor() {

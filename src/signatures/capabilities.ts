@@ -23,7 +23,7 @@ export class Claim {
 }
 
 export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
-    const first = new PairIndex();
+    let first = new PairIndex();
     let claims = createList<Claim>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         const owner = bindings.declarationAt(index);

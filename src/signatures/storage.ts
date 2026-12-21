@@ -93,7 +93,7 @@ export class Storage {
             if (previous !== null) return rowAt(this.schemas, previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork("storage", width, syntax.span(definition))) return null;
-            const argumentsList = new TypeList();
+            let argumentsList = new TypeList();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));

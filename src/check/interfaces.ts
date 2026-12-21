@@ -60,11 +60,11 @@ export class Witness {
 }
 
 export class Interfaces {
-    private readonly positions: PairIndex;
+    private positions: PairIndex;
     private supplies: List<InterfaceSupply>;
-    private readonly keys: PairIndex;
+    private keys: PairIndex;
     private witnesses: List<Witness>;
-    private readonly links: PairIndex;
+    private links: PairIndex;
 
     constructor() {
         this.positions = new PairIndex();

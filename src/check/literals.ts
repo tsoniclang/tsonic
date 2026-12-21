@@ -217,7 +217,7 @@ export class PendingOperands {
     hasArrows(): boolean { return this.contextual; }
 
     prefix(): PendingOperands {
-        const copy = new PendingOperands();
+        let copy = new PendingOperands();
         for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) {
             const value = rowAt(this.values, slot);
             if (value !== null) copy.add(slot, value);

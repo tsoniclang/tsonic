@@ -185,7 +185,7 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
 
 export class ExpressionChoice {
     private readonly live: boolean;
-    private readonly split: Split;
+    private split: Split;
     private readonly runs: boolean;
     private readonly test: Refinements | null;
     private readonly site: Span;

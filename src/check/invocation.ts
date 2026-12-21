@@ -260,7 +260,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             continue;
         }
         if (point.same(joinBranch)) {
-            if (!locals.writes.join(popRow(scan.branches), scan.control.thenContinues(), scan.control.live(), headers.types(), syntax.span(scan.control.selection()), reports)) return false;
+            let branch = popRow(scan.branches);
+            if (!locals.writes.join(branch, scan.control.thenContinues(), scan.control.live(), headers.types(), syntax.span(scan.control.selection()), reports)) return false;
             scan.control.join();
             continue;
         }

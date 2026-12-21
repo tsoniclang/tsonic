@@ -17,7 +17,7 @@ export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
 }
 
 export class LoanPositions {
-    private readonly positions: PairIndex;
+    private positions: PairIndex;
 
     constructor() {
         this.positions = new PairIndex();
@@ -57,9 +57,9 @@ function invalid(syntax: Syntax, site: NodeId, reports: mut<Reports>): null {
 }
 
 class OriginMaps {
-    private readonly matched: PairIndex;
-    private readonly terms: PairIndex;
-    private readonly maps: PairIndex;
+    private matched: PairIndex;
+    private terms: PairIndex;
+    private maps: PairIndex;
     private entries: NodeList;
 
     constructor() {
@@ -147,7 +147,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
     origins: mut<List<Origin>>, reports: mut<Reports>): boolean {
     const count = parameters.types.count();
     if (!reports.admitWork("headers", count + 1, syntax.span(annotation))) return false;
-    const chosen = new PairIndex();
+    let chosen = new PairIndex();
     if (term !== null) {
         const end = syntax.subtreeEnd(term);
         if (!reports.admitWork("headers", end - term.index(), syntax.span(term))) return false;
@@ -203,7 +203,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, reports);
     if (paths === null) return null;
     if (rowCount(paths) === 0) return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
-    const transferable = new PairIndex();
+    let transferable = new PairIndex();
     const count = parameters.types.count();
     if (!reports.admitWork("headers", count, syntax.span(annotation))) return null;
     if (receiver === "Owned" && owner !== null) {
@@ -218,7 +218,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         }
         if (reports.stopped()) return null;
     }
-    const maps = new OriginMaps();
+    let maps = new OriginMaps();
     let origins = createList<Origin>();
     for (let index: uint32 = 0; index < rowCount(paths); index += 1) {
         const path = rowAt(paths, index);

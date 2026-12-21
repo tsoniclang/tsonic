@@ -62,7 +62,7 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, si
     const count = syntax.parameterCount(site);
     const context = expected !== null && types.kind(expected) === "Callable"
         && types.parameterCount(expected) === count ? expected : null;
-    const inputs = new ParameterList();
+    let inputs = new ParameterList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = syntax.parameter(site, slot);
         if (syntax.localType(parameter) !== null) {

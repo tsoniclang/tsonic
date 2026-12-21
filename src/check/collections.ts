@@ -42,7 +42,7 @@ export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyB
         || accepts(types, element, types.primitive("Absence"), reports, syntax.span(node)));
     const required = implicit ? null : count;
     if (reports.stopped() || !checkArrayShape(types, extent, required, syntax.span(node), syntax.span(target), reports)) return null;
-    const inputs = new TypeList();
+    let inputs = new TypeList();
     inputs.append(element);
     inputs.append(extent);
     const type = types.library("FixedArray", inputs);
@@ -98,14 +98,14 @@ export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<Body
     const types = headers.types();
     const input = types.primitive("UInt32");
     if (!checkOperands(syntax, types, builder, call, input, literals, reports)) return null;
-    const args = new TypeList();
+    let args = new TypeList();
     args.append(extent);
-    const cases = new TypeList();
+    let cases = new TypeList();
     cases.append(types.library("Fin", args));
     cases.append(types.primitive("Absence"));
     const result = types.union(cases, reports, syntax.span(call));
     if (result === null) return null;
-    const parameters = new ParameterList();
+    let parameters = new ParameterList();
     parameters.append(input, "ReadArgument");
     const binding = types.bindings.owned;
     const signature = types.callable(parameters, result, binding);

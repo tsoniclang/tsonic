@@ -478,7 +478,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
                 && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
         }
     }
-    const argumentsList = new TypeList();
+    let argumentsList = new TypeList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));

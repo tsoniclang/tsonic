@@ -66,7 +66,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     let type = headers.declaredType(value.owner);
     if (supplied !== 0) {
         if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
-        const argumentsList = new TypeList();
+        let argumentsList = new TypeList();
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
@@ -202,7 +202,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
     const argument = argumentType(builder, node);
-    const parameters = new ParameterList();
+    let parameters = new ParameterList();
     parameters.append(argument, "ReadArgument");
     if (operation.kind === "CopyOperation") {
         if (!builder.preparation.trial() && !supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
@@ -255,7 +255,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
         reports.report(Finding.mismatch("CALL03", syntax.span(node), callee, "Value", "Void"));
         return null;
     }
-    const parameters = new ParameterList();
+    let parameters = new ParameterList();
     parameters.append(subject, "ReadArgument");
     const result = types.primitive("Boolean");
     const cases = partition(types, subject, pattern, reports, syntax.span(annotation));

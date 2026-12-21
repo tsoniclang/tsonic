@@ -45,7 +45,7 @@ export class Layouts {
         // Each new identity is covered by the preceding 16-byte debit.
         const identity = layout.reference ? this.nextIdentity : null;
         if (layout.reference) this.nextIdentity += 1;
-        const value = new Aggregate(type, layout.count(), null, layout, identity);
+        let value = new Aggregate(type, layout.count(), null, layout, identity);
         value.begin();
         for (let index: uint32 = 0; index < layout.count(); index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;

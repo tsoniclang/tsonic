@@ -631,7 +631,7 @@ export class Initialization {
         if (this.vacant === null) this.vacant = types.primitive("Never");
         const next = rowCount(this.cells);
         if (this.occupied.insert(place.id.index(), 0, next) === null) {
-            const cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));
+            let cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = Fact.refined(this.vacant, null, null);
             appendRow(this.cells, cell);

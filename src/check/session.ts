@@ -20,21 +20,21 @@ function failedInput(problems: Problems): Outcome {
 }
 
 export function checkSource(project: SourceProject): Outcome {
-    const problems = new Problems();
+    let problems = new Problems();
     const input = admit(project, problems);
     if (input === null) return failedInput(problems);
     const roots = selectRoots(input, problems);
     if (roots === null) return failedInput(problems);
     const paths = ModulePaths.create(input, problems);
     if (paths === null) return failedInput(problems);
-    const reports = new Reports(input.limits(), problems.takeWork());
+    let reports = new Reports(input.limits(), problems.takeWork());
     const closure = discover(input, roots, paths, reports);
     if (closure === null) return Outcome.limited(reports.limit());
     const syntax = closure.syntax;
     const positions = closure.roots;
     const bindings = bindProject(closure, reports);
     if (bindings === null) return Outcome.limited(reports.limit());
-    const headers = resolveHeaders(syntax, bindings, reports);
+    let headers = resolveHeaders(syntax, bindings, reports);
     if (headers === null) return Outcome.limited(reports.limit());
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) return Outcome.limited(reports.limit());

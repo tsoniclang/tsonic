@@ -223,7 +223,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork("conformance", count, syntax.span(target))) return false;
-        const actuals = new TypeList();
+        let actuals = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const actual = formation.annotations.get(syntax.child(target, slot + 1));
             if (actual === null) break;

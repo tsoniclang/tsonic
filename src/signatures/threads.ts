@@ -72,7 +72,7 @@ class Derivation {
         this.uses = uses;
     }
 
-    private readonly known: PairIndex;
+    private known: PairIndex;
     private classes: List<Requirements>;
     private pending: List<Demand>;
 
@@ -92,7 +92,7 @@ class Derivation {
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.index(), key(demand.capability), slot);
         if (previous === null) {
-            const next = new Requirements(target);
+            let next = new Requirements(target);
             appendRow(this.classes, next);
             for (let member = target.index() + 1; member < syntax.definitionCount()
                 && syntax.containingDeclaration(member) === target.index(); member += 1) {
