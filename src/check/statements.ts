@@ -528,11 +528,12 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 const effect = action.kind === "Discard" ? syntax.child(root, 0) : root;
                 const operation = builder.action(effect);
                 if (operation === null) return null;
+                const effectKind = operation.kind;
                 if (!blocked && locals.writes.live()
-                    && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
-                const contract = cursor.contract === null ? null : headers.types().binding(cursor.contract);
-                if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
-                    contract, destination, locals.arrow === null ? definition : locals.arrow.site, locals.handlers.count() !== 0, reports)) return null;
+                    && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, effectKind, reports)) return null;
+                if ((effectKind === "BindLocal" || cursor.contract !== null)
+                    && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, cursor.contract, destination,
+                        locals.arrow === null ? definition : locals.arrow.site, locals.handlers.count() !== 0, reports)) return null;
             }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;

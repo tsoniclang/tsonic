@@ -850,23 +850,33 @@ export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, 
 }
 
 export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null,
+    writes: mut<Initialization>, node: NodeId, contract: ResultBindingId | null,
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
-    if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
-    if (action.kind !== "BindLocal" && contract === null) return true;
-    const access: ResultMode = action.kind === "BindLocal" ? action.access : contract === null ? valueMode : contract.access;
-    const operand = action.kind === "Return" || action.kind === "BindLocal"
-        ? syntax.child(node, syntax.childCount(node) - 1) : node;
-    const sourceAction = builder.action(syntax.ungroup(operand));
+    const action = builder.action(node);
+    if (action === null) throw new Error("Missing binding operation");
+    const returning = action.kind === "Return";
+    if (returning && syntax.childCount(node) === 0) return true;
+    const local = action.kind === "BindLocal";
+    let access: ResultMode;
+    let storage: TypeId | null;
+    if (action.kind === "BindLocal") {
+        access = action.access;
+        storage = action.storage;
+    } else {
+        if (contract === null) throw new Error("Missing result contract");
+        access = headers.types().binding(contract).access;
+        storage = destination;
+    }
+    const operand = returning || local ? syntax.child(node, syntax.childCount(node) - 1) : node;
     if (reports.stopped()) return false;
     const environment = access.value();
     if (environment) {
-        if (sourceAction === null) return true;
-        const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, sourceAction.type, operand, reports);
+        const type = builder.actionType(syntax.ungroup(operand));
+        if (type === null) return true;
+        const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, operand, reports);
         if (profile === null) return false;
         if (!profile.canCarry()) return true;
     }
-    const storage = action.kind === "BindLocal" ? action.storage : destination;
     if (storage === null) throw new Error("Missing loan destination");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, storage, reports, Requirements.storage(access));
     if (sources === null) return false;
@@ -874,15 +884,16 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     writes.ensureLoans();
     let protection: List<Support> | null = null;
     if (contract !== null) {
-        let result = ResultDestination.returning(intercepted && action.kind === "Return");
-        if (!Loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports, result)) return false;
+        let result = ResultDestination.returning(intercepted && returning);
+        if (!Loans.within(syntax, builder, headers, writes, scope, headers.types().binding(contract),
+            sources, syntax.span(operand), reports, result)) return false;
         protection = result.takeProtection();
     }
-    const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
+    const mutableCallback = local && syntax.kind(node) === "Let" && headers.types().kind(storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
-    if (action.kind === "BindLocal") Loans.bind(writes, node, access.mutable(), sources, node);
-    else if (action.kind === "Return" && contract !== null) Loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
+    if (local) Loans.bind(writes, node, access.mutable(), sources, node);
+    else if (returning && contract !== null) Loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
     return true;
 }

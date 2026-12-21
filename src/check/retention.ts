@@ -13,7 +13,7 @@ import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failur
 import type { Initialization } from "./initialization.js";
 import type { Place } from "./places.js";
 import { Loans, carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
-import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
+import type { Action, ActionKind, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly formal: NodeId | null;
@@ -139,12 +139,12 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
 
 type WriteTarget = FieldSelection | IndexSelection | LocalAction | ParameterAccess | PayloadSelection;
 
-function writeSite(syntax: Syntax, node: NodeId, action: Action): NodeId | null {
-    if (action.kind !== "ReplaceParameter" && action.kind !== "ConditionalParameterWrite"
-        && action.kind !== "InitializeParameter" && action.kind !== "ReplaceLocal"
-        && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal"
-        && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite" && action.kind !== "ReplaceField"
-        && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload" && action.kind !== "OperatorUpdate") return null;
+function writeSite(syntax: Syntax, node: NodeId, kind: ActionKind): NodeId | null {
+    if (kind !== "ReplaceParameter" && kind !== "ConditionalParameterWrite"
+        && kind !== "InitializeParameter" && kind !== "ReplaceLocal"
+        && kind !== "ConditionalLocalWrite" && kind !== "InitializeLocal"
+        && kind !== "InitializeField" && kind !== "ConditionalFieldWrite" && kind !== "ReplaceField"
+        && kind !== "ReplaceIndex" && kind !== "ReplacePayload" && kind !== "OperatorUpdate") return null;
     return syntax.ungroup(syntax.child(node, 0));
 }
 
@@ -224,14 +224,15 @@ function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings,
 }
 
 export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    const site = writeSite(syntax, node, action);
+    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, operation: ActionKind, reports: mut<Reports>): boolean {
+    const site = writeSite(syntax, node, operation);
     if (site === null) return true;
     const target = writeTarget(builder, site);
-    const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
+    const storage = target.storage;
+    const value = operation === "OperatorUpdate" ? node : syntax.child(node, 1);
     const access = target.kind === "FieldPlace" ? target.installation : valueMode;
     const stored = access.value()
-        ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, target.storage, value, reports) : null;
+        ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, value, reports) : null;
     if (reports.stopped() || (access.value() && stored === null)) return false;
     const carries = stored === null || stored.canCarry();
     if (!carries && writes.loans === null) return true;
@@ -242,18 +243,18 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
     if (lifetime === null) return false;
     const owned = lifetime.canInstall(writes, place.root);
-    if (tracked && writes.loans !== null && action.kind !== "OperatorUpdate") {
-        const initializing = action.kind === "InitializeLocal" || action.kind === "InitializeParameter" || action.kind === "InitializeField";
+    if (tracked && writes.loans !== null && operation !== "OperatorUpdate") {
+        const initializing = operation === "InitializeLocal" || operation === "InitializeParameter" || operation === "InitializeField";
         if (!initializing) {
-            const profile = stored ?? builder.releases.profile(syntax, bindings, headers, builder.substitutions, target.storage, node, reports);
+            const profile = stored ?? builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, node, reports);
             if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
                 owned && !profile.usesLoans)) return false;
         }
     }
     if (!carries) return true;
-    if (lifetime.persistent()) return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
+    if (lifetime.persistent()) return store(syntax, bindings, headers, builder, owner, writes, value, null, storage, reports);
     if (owned) {
-        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports,
+        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, storage, reports,
             Requirements.storage(access));
         if (incoming === null) return false;
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
@@ -265,12 +266,12 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         }
         const kind = syntax.kind(place.root);
         const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")
-            && headers.types().kind(target.storage) === "Callable";
+            && headers.types().kind(storage) === "Callable";
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
         return Loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
             && Loans.install(writes, place, incoming, syntax.span(node), reports);
     }
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports, Requirements.replace(place.root));
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, storage, reports, Requirements.replace(place.root));
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
         || !reports.admitWork("access", rowCount(sources), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
@@ -296,7 +297,7 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     const action = builder.action(node);
     if (action === null) throw new Error("Missing specialized operation");
     if (signature === null || action.kind === "OperatorUpdate") {
-        const site = writeSite(syntax, node, action);
+        const site = writeSite(syntax, node, action.kind);
         if (site === null) return !reports.stopped();
         const storage = writeTarget(builder, site).storage;
         if (!headers.types().open(storage)) return !reports.stopped();
