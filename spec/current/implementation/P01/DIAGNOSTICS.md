@@ -158,6 +158,9 @@ initializer was already evaluated by another constant. Popping releases
 active depth only. Thus `const sum=1+2;` needs 3 steps, 2 simultaneous
 frames and 336 bytes: three frames, one scratch reservation and one result.
 With 319 bytes the request for 128 at 192 fails before the addition.
+An explicit `comptime(1+2)` in a return statement uses four frames
+in total (three simultaneous) and one result, hence four steps and
+400 bytes. Its target names the operation; it is not another operand.
 
 ## Control flow
 

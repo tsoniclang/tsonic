@@ -45,7 +45,7 @@ export class LocalFlow {
     forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
-        if (this.facts === null) this.facts = new ScalarFacts();
+        if (this.facts === null) this.facts = new ScalarFacts("Body");
         return this.facts;
     }
 

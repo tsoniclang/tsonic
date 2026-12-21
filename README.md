@@ -18,9 +18,11 @@ Module constants such as `export const width:uint32 = base * 2;` can
 refer to other constants, even across files. They expose a checked value,
 not a module startup function. The scalar evaluator handles strings,
 booleans, absence, exact numeric operations and conditional evaluation.
-Required calls and aggregate materialization are separate work; an
-unsupported operation on the executed path rejects rather than running
-at import time.
+An explicit `comptime(1 + 2)` also publishes a typed value inside a
+function. Immutable scalar locals can supply its inputs; runtime parameters
+and mutable storage cannot. Required source calls and aggregate
+materialization are separate work; an unsupported operation on the executed
+path rejects rather than running at import time.
 
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,

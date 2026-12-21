@@ -36,6 +36,14 @@ export class Scalar {
     }
 }
 
+export class ComptimeOperation {
+    readonly kind: "ComptimeOperation" = "ComptimeOperation";
+    readonly name = "comptime";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class OverflowScope {
     readonly kind: "OverflowScope" = "OverflowScope";
     readonly name = "checked";
@@ -111,7 +119,7 @@ export class CopyOperation {
 
 export type CoreType = ConstructorBound | Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = OperatorTable | PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
@@ -149,6 +157,7 @@ export class CoreCatalog {
         this.declare(new PatternOperation(this.declarations.count()));
         this.declare(new ConstructorBound(this.declarations.count()));
         this.declare(new OperatorTable(this.declarations.count()));
+        this.declare(new ComptimeOperation(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

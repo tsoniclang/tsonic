@@ -2,10 +2,10 @@ import type { ScalarValue } from "../evaluate/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
-import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { ComptimeOperation, PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
-import type { uint32 } from "../platform/core.js";
+import type { mut, uint32 } from "../platform/core.js";
 import type { NumericBits } from "../types/numbers.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
@@ -25,7 +25,7 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplacePar
 type NamedUse = "FunctionValue" | "FunctionTarget";
 export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
-export type Action = ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
+export type Action = ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
     | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
     | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
     | SourceCall | ValueCall | ConversionTarget | Conversion;
@@ -84,6 +84,36 @@ export class Branch {
         this.refinement = refinement;
         this.type = type;
         this.outcome = outcome;
+    }
+}
+
+export class ComptimeTarget {
+    readonly kind: "ComptimeTarget" = "ComptimeTarget";
+    readonly operation: ComptimeOperation;
+    readonly type: TypeId;
+
+    constructor(operation: ComptimeOperation, type: TypeId) {
+        this.operation = operation;
+        this.type = type;
+    }
+}
+
+export class Comptime {
+    readonly kind: "Comptime" = "Comptime";
+    readonly target: ComptimeTarget;
+    readonly type: TypeId;
+    private result: ScalarValue | null = null;
+
+    constructor(target: ComptimeTarget) {
+        this.target = target;
+        this.type = target.type;
+    }
+
+    ready(): ScalarValue | null { return this.result; }
+
+    resolve(this: mut<Comptime>, value: ScalarValue): void {
+        if (this.result !== null) throw new Error("Repeated static evaluation");
+        this.result = value;
     }
 }
 

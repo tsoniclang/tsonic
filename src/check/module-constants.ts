@@ -40,13 +40,13 @@ function cycle(syntax: Syntax, bindings: Bindings, stack: List<Demand>, reports:
 }
 
 function initializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, reports: mut<Reports>): boolean {
+    owner: DeclarationId, requests: mut<List<NodeId>>, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
     const annotation = syntax.localType(definition);
     if (annotation !== null && !headers.resolved(owner)) return false;
     const root = syntax.constantValue(definition);
     const locals = new LocalFlow(new Initialization(null, syntax));
-    if (checkStatement(syntax, bindings, headers, owner, builder, root, locals, reports) === null) return false;
+    if (checkStatement(syntax, bindings, headers, owner, builder, root, locals, reports, requests) === null) return false;
     const action = builder.action(root);
     if (action === null) throw new Error("Missing constant initializer");
     const types = headers.types();
@@ -66,7 +66,7 @@ function initializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
 }
 
 function checkTypes(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    constants: List<DeclarationId>, facts: mut<ScalarFacts>, counts: mut<List<NodeId>>, reports: mut<Reports>): boolean {
+    constants: List<DeclarationId>, facts: mut<ScalarFacts>, counts: mut<List<NodeId>>, requests: mut<List<NodeId>>, reports: mut<Reports>): boolean {
     const stack = new List<Demand>();
     const seen = new PairIndex();
     for (let position: uint32 = 0; position < constants.count(); position += 1) {
@@ -76,7 +76,7 @@ function checkTypes(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         while (stack.count() !== 0) {
             const frame = stack.at(stack.count() - 1);
             if (frame.next === frame.end) {
-                if (!initializer(syntax, bindings, headers, builder, frame.owner, reports)) {
+                if (!initializer(syntax, bindings, headers, builder, frame.owner, requests, reports)) {
                     if (reports.stopped()) return false;
                     facts.unavailable(syntax.constantValue(bindings.definition(frame.owner)));
                 }
@@ -109,14 +109,19 @@ function checkTypes(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
 export function checkConstants(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     constants: List<DeclarationId>, reports: mut<Reports>): boolean {
     const counts = new List<NodeId>();
-    const facts = new ScalarFacts();
-    if (!checkTypes(syntax, bindings, headers, builder, constants, facts, counts, reports)) return false;
+    const requests = new List<NodeId>();
+    const facts = new ScalarFacts("Initializers");
+    if (!checkTypes(syntax, bindings, headers, builder, constants, facts, counts, requests, reports)) return false;
     for (let position: uint32 = 0; position < constants.count(); position += 1) {
         const owner = constants.at(position);
         const definition = bindings.definition(owner);
         const value = facts.require(syntax, builder, headers.types(), definition, reports);
         if (reports.stopped()) return false;
         if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
+    }
+    for (let position: uint32 = 0; position < requests.count(); position += 1) {
+        const site = requests.at(position);
+        if (!facts.request(syntax, builder, headers.types(), site, reports) && reports.stopped()) return false;
     }
     for (let position: uint32 = 0; position < counts.count(); position += 1) {
         const site = counts.at(position);

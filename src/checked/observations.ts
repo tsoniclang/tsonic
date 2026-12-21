@@ -302,7 +302,8 @@ export class CheckedUse {
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
-        if (action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
+        if (action?.kind === "ComptimeTarget") return this.#data.refs.issue("core", action.operation.position);
+        if (action?.kind === "Comptime" || action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
         if (action?.kind === "PatternTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "ExplicitCopy") return this.#data.refs.issue("core", action.target.operation.position);
         if (action?.kind === "CopyTarget") return this.#data.refs.issue("core", action.operation.position);
@@ -364,8 +365,10 @@ export class CheckedUse {
 
     #constant(): ScalarValue {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "ModuleConstant") throw new Error("Not a module constant");
-        return action.value;
+        const value = action?.kind === "Comptime" ? action.ready()
+            : action?.kind === "ModuleConstant" ? action.value : null;
+        if (value === null) throw new Error("Not a materialized constant");
+        return value;
     }
 
     constantKind(): NumericKind | "String" | "Boolean" | "Absence" {

@@ -84,7 +84,7 @@ class Visit {
         const kind = syntax.kind(this.node);
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
-            || this.callee?.kind === "OverflowScope") return this.expected;
+            || this.callee?.kind === "OverflowScope" || this.callee?.kind === "ComptimeOperation") return this.expected;
         if (this.operator !== null && overloadable(this.operator)) {
             if (this.dependent === null) return syntax.literalOnly(this.node) ? this.expected : null;
             if (this.next === 0) return null;
@@ -417,7 +417,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
                 && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives = new Alternatives();
             return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
-                visit.checked, visit.protectedOperation, visit.alternatives, reports);
+                visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, reports);
         case "ForUpdate":
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
@@ -430,12 +430,12 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
-    reports: mut<Reports>): ExitKind | null {
+    reports: mut<Reports>, requests: mut<List<NodeId>> | null = null): ExitKind | null {
     const pending = new List<Visit>();
     const definition = bindings.definition(owner);
     let checkPlaces = false;
     const form = syntax.kind(root);
-    const initializer = syntax.kind(definition) === "ModuleConstant";
+    const initializer = requests !== null;
     const annotation = initializer ? syntax.localType(definition) : form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = form === "Return" ? headers.resultType(owner) : annotation === null ? null : headers.typeAt(annotation);
     pending.append(new Visit(syntax, bindings, owner, root, initializer, destination, false, "Value", headers, builder, reports));
@@ -502,6 +502,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (reports.stopped()) return null;
         if (action !== null) {
             builder.decide(node, action);
+            if (action.kind === "Comptime") {
+                if (requests !== null) requests.append(node);
+                else if (!locals.constants().request(syntax, builder, headers.types(), node, reports)) return null;
+            }
             locals.writes.observe(syntax, definition, node, action, reports);
             if (reports.stopped()) return null;
             const alternatives = visit.alternatives?.viable ?? null;

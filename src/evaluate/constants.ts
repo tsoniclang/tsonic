@@ -62,16 +62,18 @@ class Frame {
     readonly node: NodeId;
     readonly action: Action;
     readonly enabled: boolean;
+    readonly staticInput: boolean;
     next: uint32;
     first: Fact | null = null;
     last: Fact | null = null;
 
-    constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite) {
+    constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean) {
         this.site = site;
         this.node = node;
         this.action = action;
         this.enabled = enabled;
-        this.next = action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "CheckOverflow" ? 1 : 0;
+        this.staticInput = staticInput;
+        this.next = action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
     request(): ChargeSite | null {
@@ -79,10 +81,11 @@ class Frame {
             ? this.site : this.site.request();
     }
 
-    input(syntax: Syntax, builder: BodyBuilder, required: boolean): NodeId | null {
+    input(syntax: Syntax, builder: BodyBuilder, required: boolean, initializers: boolean): NodeId | null {
+        if (this.action.kind === "Comptime" && (!required || this.action.ready() !== null)) return null;
         if (this.action.kind === "ConstantRead") {
             const definition = this.action.definition;
-            return required && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
+            return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
         }
         if (this.action.kind === "LocalRead" || this.action.kind === "LocalCopy") {
             const local = this.action.local;
@@ -116,6 +119,7 @@ class Frame {
         if (left === "Dynamic" || right === "Dynamic") throw new Error("Dynamic subexpression in constant");
         if (left === "Fault" || right === "Fault") return "Fault";
         switch (action.kind) {
+            case "Comptime": return action.ready() ?? right ?? "Dynamic";
             case "Numeric": return result(types, action, action.bits);
             case "ConstantRead": {
                 if (right !== null) return right;
@@ -168,6 +172,7 @@ function eligible(syntax: Syntax, types: Types, action: Action): boolean {
             const kind = types.kind(action.storage);
             return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
         }
+        case "Comptime":
         case "ConstantRead":
         case "Numeric":
         case "True":
@@ -211,11 +216,17 @@ function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: List<Fram
 const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;
 const requester: uint32 = 2;
+const attempted: uint32 = 3;
 
 export class ScalarFacts {
     private index = new PairIndex();
     private values = new List<Fact>();
     private codec = new FloatCodec();
+    private readonly initializers: boolean;
+
+    constructor(phase: "Initializers" | "Body") {
+        this.initializers = phase === "Initializers";
+    }
 
     private remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
         if (fact === null) {
@@ -238,23 +249,30 @@ export class ScalarFacts {
         reports: mut<Reports>, request: NodeId | null, site: ChargeSite): Fact | null {
         const stack = new List<Frame>();
         const initial = decision(builder, root);
-        if (request !== null) this.index.insert(root.index(), requester, request.index());
+        if (request !== null) {
+            this.index.insert(root.index(), requester, request.index());
+            if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
+        }
         if (!eligible(syntax, types, initial)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        stack.append(new Frame(root, initial, true, site));
+        stack.append(new Frame(root, initial, true, site, false));
         while (stack.count() !== 0) {
             const frame = stack.at(stack.count() - 1);
-            const child = frame.input(syntax, builder, request !== null);
+            const child = frame.input(syntax, builder, request !== null, this.initializers);
             if (child !== null) {
                 const input = at(syntax, child, frame.request());
                 if (!reports.admitOperation(input)) return null;
                 const enabled = frame.executeNext();
                 frame.next += 1;
-                if (request !== null && !enabled) continue;
+                const staticInput = frame.staticInput || frame.action.kind === "LocalRead" || frame.action.kind === "LocalCopy";
+                if (request !== null && !enabled && !staticInput) continue;
                 const slot = this.index.lookup(child.index(), answer);
                 if (slot !== null) {
                     const fact = this.values.at(slot);
+                    if (request !== null && (fact === "Dynamic" || (enabled && fact === "Fault"))) {
+                        return failure(syntax, request, child, stack, "CONST03", reports);
+                    }
                     if (fact === "Dynamic") return this.dynamic(stack);
                     frame.take(enabled ? fact : null);
                     continue;
@@ -267,11 +285,14 @@ export class ScalarFacts {
                     }
                 }
                 const action = decision(builder, child);
+                if (request !== null && action.kind === "Comptime" && action.ready() === null) {
+                    if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
+                }
                 if (!eligible(syntax, types, action)) {
                     return request === null ? this.dynamic(stack) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluation(input, stack.count(), enabled, frameBytes)) return null;
-                stack.append(new Frame(child, action, enabled, input));
+                stack.append(new Frame(child, action, enabled, input, staticInput));
                 continue;
             }
             if (frame.enabled && (frame.action.kind === "Convert" || frame.action.kind === "Arithmetic")
@@ -279,6 +300,7 @@ export class ScalarFacts {
             let value = frame.complete(syntax, builder, types, this.codec);
             if (value === "ShiftRange" || value === "Overflow" || value === "ZeroDivisor" || value === "ConversionRange") {
                 if (request !== null) {
+                    if (frame.staticInput) return failure(syntax, request, frame.node, stack, "CONST03", reports);
                     if (value === "ShiftRange") {
                         if (frame.last === null) throw new Error("Missing selected shift count");
                         this.remember(syntax.child(frame.node, 1), frame.last);
@@ -288,7 +310,14 @@ export class ScalarFacts {
                 }
                 value = "Fault";
             }
-            if (value === "Dynamic") return this.dynamic(stack);
+            if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
+            if (value === "Dynamic") return request === null ? this.dynamic(stack)
+                : failure(syntax, request, frame.node, stack, "CONST03", reports);
+            if (frame.action.kind === "Comptime" && frame.action.ready() === null && value !== null) {
+                if (value === "Fault") throw new Error("Fault cannot be materialized");
+                if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+                frame.action.resolve(value);
+            }
             stack.pop();
             if (stack.count() === 0) return value;
             const parent = stack.at(stack.count() - 1);
@@ -300,6 +329,17 @@ export class ScalarFacts {
 
     unavailable(this: mut<ScalarFacts>, node: NodeId): void {
         this.index.insert(node.index(), requester, node.index());
+    }
+
+    request(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+        reports: mut<Reports>): boolean {
+        const site = at(syntax, node, at(syntax, syntax.child(node, 0), null));
+        if (!reports.admitOperation(site)) return false;
+        const action = builder.action(node);
+        if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
+        if (action.ready() !== null) return true;
+        if (this.index.lookup(node.index(), attempted) !== null) return false;
+        return this.read(syntax, builder, types, node, reports, node, site) !== null;
     }
 
     require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, definition: NodeId,

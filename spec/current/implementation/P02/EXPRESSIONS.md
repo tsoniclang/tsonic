@@ -466,6 +466,28 @@ distinct from an evaluated value. A use reached later must still obtain
 the value. Do not expand a shared initializer tree per path or issue a
 fixed count for mutable storage, a runtime call or a fault.
 
+## Explicit constant requests
+
+Resolve the ordinary value binding before interpreting `comptime`.
+A user function of that name is an ordinary function. The core operation
+takes one expression and no type arguments. Pass the contextual type
+through to a literal without changing an already typed operand. Retain
+the exact core declaration on the `ComptimeTarget` and the target on
+`Comptime`. The latter has the input's type, not a callable signature.
+Read its value through the same constant readers as a module definition.
+Publication requires that value; no runtime call or writable place exists.
+
+Record initializer requests in selection order. Complete module types
+before following values. A reached request can supply an enclosing value;
+an independently written request in an unchosen arm must also complete.
+For example `true || comptime(1 / 0 === 0)` fails but
+`comptime(true || 1 / 0 === 0)` succeeds. Check all syntax in both.
+In a function use only completed module constants. Never restart a failed
+module initializer. An immutable local input requires the whole initializer
+to meet the static expression rule, including the constituents that need
+not execute. A cached failure or dynamic result cannot supply that input.
+Keep ordinary calls outside the required evaluation boundary at runtime.
+
 ## Copy requests
 
 An ordinary owned destination checks the capability of its actual source,

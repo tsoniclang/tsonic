@@ -227,6 +227,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Wrong source endpoint");
             }
         }
+        if (operation.kind === "ComptimeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+            throw new Error("Crossed comptime intrinsic");
+        }
+        if (operation.kind === "Comptime") {
+            if (form !== "Call" || syntax.childCount(site) !== 2 || operation.ready() === null
+                || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target
+                || bodies.actionAt(syntax.argument(site, 0))?.type.index() !== operation.type.index()) {
+                throw new Error("Unresolved comptime expression");
+            }
+        }
         if (operation.kind === "OverflowTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.scope) {
             throw new Error("Crossed overflow intrinsic");
         }

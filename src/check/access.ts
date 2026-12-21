@@ -205,7 +205,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             pending.append(held.untilReturn());
             pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
             pending.append(new Operand(syntax.child(node, 0), action.kind === "Compound" || action.kind === "OperatorUpdate" ? "Mut" : "Address", null, null));
-        } else if (action.kind !== "DeclareLocal" && action.kind !== "Construct") {
+        } else if (action.kind !== "DeclareLocal" && action.kind !== "Construct" && action.kind !== "Comptime") {
             const start = action.kind === "BindLocal" ? count - 1
                 : action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceLocal" || action.kind === "ReplaceParameter" || action.kind === "InitializeLocal"
                     || action.kind === "CheckOverflow" ? 1 : 0;
