@@ -9,7 +9,7 @@ import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -309,9 +309,11 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports, "Potential")) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder, place.storage, capture.site, reports);
             if (profile === null) return false;
-            const retained = writes.loans === null ? null : writes.loans.carried(writes, place.root, site, reports, place);
-            if (reports.stopped()) return false;
-            if (retained !== null) {
+            const loan = writes.loans === null ? null : writes.loans.binding(place.root);
+            if (loan !== null) {
+                const selected = loan.filtered(writes, place, site, reports);
+                if (reports.stopped()) return false;
+                const retained: borrow<List<Support>> = selected ?? loan.sources;
                 if (!reports.admitWork("access", rowCount(retained), site)) return false;
                 for (let position: uint32 = 0; position < rowCount(retained); position += 1) {
                     const support = rowAt(retained, position);

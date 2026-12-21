@@ -2,11 +2,12 @@ import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
+import type { Support } from "./loans.js";
 import type { Capture } from "./environment.js";
 import { callableSource, invokedDefinition } from "./failures.js";
 import type { Handlers } from "./handlers.js";
@@ -65,9 +66,11 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
-    const retained = writes.loans === null ? null : writes.loans.carried(writes, source, at, reports, null);
-    if (reports.stopped()) return false;
-    if (retained !== null) {
+    const loan = writes.loans === null ? null : writes.loans.binding(source);
+    if (loan !== null) {
+        const selected = loan.filtered(writes, null, at, reports);
+        if (reports.stopped()) return false;
+        const retained: borrow<List<Support>> = selected ?? loan.sources;
         if (!reports.admitWork("access", rowCount(retained), at)) return false;
         for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
             // A symbolic owned input still gets the structural transfer

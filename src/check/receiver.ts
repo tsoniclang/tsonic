@@ -3,7 +3,7 @@ import type { Span } from "../model/span.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -404,7 +404,9 @@ export class Replacements {
         if (writes.loans === null && !writes.captured(root)) return true;
         const scope = writes.loanScope(root, site, reports);
         if (scope === null || scope.loans === null) return !reports.stopped();
-        const revision = scope.loans.stableRevision(root);
+        const loan = scope.loans.binding(root);
+        if (loan === null) throw new Error("Missing replacement binding");
+        const revision = loan.stableRevision();
         if (revision !== null && this.stable !== null) {
             const prior = this.stable.lookup(root.index(), revision);
             if (prior !== null) {
@@ -413,8 +415,9 @@ export class Replacements {
                 return true;
             }
         }
-        const sources = scope.loans.carried(scope, root, site, reports, null);
-        if (sources === null || !reports.admitWork("flow", 1, site)) return false;
+        const selected = loan.filtered(scope, null, site, reports);
+        if (reports.stopped() || !reports.admitWork("flow", 1, site)) return false;
+        const sources: borrow<List<Support>> = selected ?? loan.sources;
         let saved = new Backings(revision !== null);
         if (!saved.record(scope, sources, site, reports)) return false;
         if (revision !== null) {

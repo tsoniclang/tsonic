@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -112,6 +112,29 @@ class Loan {
         this.exclusive = exclusive;
         this.sources = sources;
     }
+
+    stableRevision(): uint32 | null { return this.positions === null ? this.revision : null; }
+
+    // Null means the reader can use the original list. An empty projection
+    // has its own list, even when no stored support overlaps the selection.
+    filtered(writes: Initialization, part: Place | null, site: Span, reports: mut<Reports>): List<Support> | null {
+        if (this.positions === null && (part === null || part.depth === 0)) return null;
+        if (!reports.admitWork("access", rowCount(this.sources), site)) return null;
+        let active = createList<Support>();
+        for (let index: uint32 = 0; index < rowCount(this.sources); index += 1) {
+            if (!writes.holds(this.local, index)) continue;
+            const source = rowAt(this.sources, index);
+            if (part === null || part.depth === 0) appendRow(active, source);
+            else {
+                if (!reports.admitWork("access", part.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return null;
+                if (projects(writes.placeTable(), source.path, part)) {
+                    const path = source.path;
+                    appendRow(active, path === null ? source : projected(source, path.suffix(part.depth)));
+                }
+            }
+        }
+        return active;
+    }
 }
 
 class Child {
@@ -196,7 +219,7 @@ export class Loans {
         this.children = createList<List<Child>>();
     }
 
-    private binding(root: NodeId): Loan | null {
+    binding(root: owned<NodeId>): borrow<Loan> | null {
         const position = this.roots.lookup(root.index(), 0);
         return position === null ? null : rowAt(this.bindings, position);
     }
@@ -220,35 +243,9 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.binding(local) !== null; }
 
-    stableRevision(local: NodeId): uint32 | null {
-        const loan = this.binding(local);
-        return loan === null || loan.positions !== null ? null : loan.revision;
-    }
-
     required(local: NodeId, need: "Cleanup" | "Value"): boolean {
         const loan = this.binding(local);
         return loan !== null && (need === "Value" || loan.cleanup);
-    }
-
-    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null): List<Support> | null {
-        const loan = this.binding(root);
-        if (loan === null) return null;
-        if (loan.positions === null && (part === null || part.depth === 0)) return loan.sources;
-        if (!reports.admitWork("access", rowCount(loan.sources), site)) return null;
-        let active = createList<Support>();
-        for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
-            if (!writes.holds(root, index)) continue;
-            const source = rowAt(loan.sources, index);
-            if (part === null || part.depth === 0) appendRow(active, source);
-            else {
-                if (!reports.admitWork("access", part.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return null;
-                if (projects(writes.placeTable(), source.path, part)) {
-                    const path = source.path;
-                    appendRow(active, path === null ? source : projected(source, path.suffix(part.depth)));
-                }
-            }
-        }
-        return active;
     }
 
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
@@ -660,9 +657,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
             if (action.kind === "Closure") {
-                const captures = writes.loans === null ? null : writes.loans.carried(writes, node, site, reports, null);
-                if (reports.stopped()) return null;
-                if (captures !== null) {
+                const loan = writes.loans === null ? null : writes.loans.binding(node);
+                if (loan !== null) {
+                    const selected = loan.filtered(writes, null, site, reports);
+                    if (reports.stopped()) return null;
+                    const captures: borrow<List<Support>> = selected ?? loan.sources;
                     if (!reports.admitWork("access", rowCount(captures), site)) return null;
                     const environment = pending.group(demand.transfer);
                     for (let index: uint32 = 0; index < rowCount(captures); index += 1) {
@@ -722,9 +721,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!pending.forward(types, writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const retained = writes.loans === null ? null : writes.loans.carried(writes, place.root, site, reports, place);
-                if (reports.stopped()) return null;
-                if (retained !== null) {
+                const loan = writes.loans === null ? null : writes.loans.binding(place.root);
+                if (loan !== null) {
+                    const selected = loan.filtered(writes, place, site, reports);
+                    if (reports.stopped()) return null;
+                    const retained: borrow<List<Support>> = selected ?? loan.sources;
                     if (!reports.admitWork("access", rowCount(retained), site)) return null;
                     for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
                         if (!pending.forward(types, writes.places(), sources, rowAt(retained, index), demand.transfer, site, reports)) return null;

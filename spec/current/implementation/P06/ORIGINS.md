@@ -336,7 +336,11 @@ local advances its revision once per admitted visit. Skip retired
 revisions before reading any slot, including when a new list reuses
 that slot number. Charge the complete reverse scan in insertion order.
 Only the current binding owns its source list and determines exclusivity,
-the overlapping place and pending-return protection.
+the overlapping place and pending-return protection. Observe a stable
+whole binding through a read loan. A projection or a binding with
+installations can produce a separate list of the active supports. Even
+an empty filtered list is the complete answer. A missing binding is a
+different result. Read any reuse revision from the same binding.
 
 During construction, an empty loan field takes a location, not an owned
 value. A ready mutable field receives a value through that location.
