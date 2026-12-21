@@ -4,16 +4,15 @@ import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { View } from "./dependencies.js";
-import type { Candidate } from "./inference.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 import type { Place } from "./places.js";
-import type { Methods } from "./selection.js";
+import type { Methods, ViableCandidates } from "./selection.js";
 
 type Write = "Read" | "Payload" | "Whole";
 
@@ -74,7 +73,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
 }
 
 export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: NodeId, writes: mut<Initialization>,
-    node: NodeId, action: Action, family: Methods | Family | null, candidates: List<Candidate>, headers: Headers,
+    node: NodeId, action: Action, family: Methods | Family | null, candidates: ViableCandidates, headers: Headers,
     reports: mut<Reports>): "Known" | "PendingWrite" | "PendingExit" | null {
     const types = headers.types();
     if (family === null) throw new Error("Missing overload family");
@@ -83,11 +82,11 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     const site = syntax.span(node);
     let inputs = createList<View>();
     let effects = createList<Effects>();
-    if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
+    if (!reports.admitWork("flow", candidates.count(), site)) return null;
     let stops = false;
     let continues = false;
-    for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
-        if (types.kind(types.resultType(rowAt(candidates, index).signature)) === "Never") stops = true;
+    for (let index: uint32 = 0; index < candidates.count(); index += 1) {
+        if (types.kind(types.resultType(candidates.signature(index))) === "Never") stops = true;
         else continues = true;
     }
     if (!continues) return "Known";
@@ -96,10 +95,10 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
         if (receiver !== null) {
             const effect = new Effects(receiver);
-            if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
-            for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
-                if (types.kind(types.resultType(rowAt(candidates, index).signature)) === "Never") continue;
-                const method = family.method(rowAt(candidates, index).position);
+            if (!reports.admitWork("flow", candidates.count(), site)) return null;
+            for (let index: uint32 = 0; index < candidates.count(); index += 1) {
+                if (types.kind(types.resultType(candidates.signature(index))) === "Never") continue;
+                const method = family.method(candidates.position(index));
                 effect.include(method.access === "Mut" ? "Payload" : "Read");
             }
             varies = effect.common !== effect.possible;
@@ -107,19 +106,19 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         }
     }
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
-        if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
+        if (!reports.admitWork("flow", candidates.count(), site)) return null;
         const argument = syntax.ungroup(syntax.argument(node, slot));
         const place = writes.locate(syntax, owner, builder.action(argument));
         if (place === null) continue;
         const effect = new Effects(place);
-        const domain = types.parameterType(rowAt(candidates, 0).signature, slot);
+        const domain = types.parameterType(candidates.signature(0), slot);
         let distinct = false;
-        for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
-            const signature = rowAt(candidates, index).signature;
+        for (let index: uint32 = 0; index < candidates.count(); index += 1) {
+            const signature = candidates.signature(index);
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
             if (types.kind(types.resultType(signature)) === "Never") continue;
-            const contract = headers.external.contract(syntax, family.at(rowAt(candidates, index).position));
+            const contract = headers.external.contract(syntax, family.at(candidates.position(index)));
             effect.include(mutation(types, signature, slot, place, contract, false));
         }
         if (distinct) {

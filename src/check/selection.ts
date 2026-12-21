@@ -1,7 +1,8 @@
-import { isLeft, leftValue, rightValue } from "../platform/choice.js";
+import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
@@ -14,13 +15,38 @@ import { TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { PendingChoice, type PendingOperands } from "./literals.js";
 
+export class ViableCandidates {
+    private positions: Uint32Vector;
+    private signatures: TypeList;
+
+    constructor(count: uint32) {
+        this.positions = new Uint32Vector(count);
+        this.signatures = new TypeList();
+    }
+
+    append(this: mut<ViableCandidates>, candidate: Candidate): void {
+        this.positions.append(candidate.position);
+        this.signatures.append(candidate.signature);
+    }
+
+    count(): uint32 { return this.positions.count(); }
+    position(index: uint32): uint32 { return this.positions.at(index); }
+    signature(index: uint32): TypeId { return this.signatures.at(index); }
+}
+
 export class Alternatives {
-    viable: List<Candidate> | null;
+    viable: ViableCandidates | null;
     selected: Candidate | null;
 
     constructor() {
         this.viable = null;
         this.selected = null;
+    }
+
+    takeSelected(this: mut<Alternatives>): Candidate | null {
+        const selected = this.selected;
+        this.selected = null;
+        return selected;
     }
 }
 
@@ -169,7 +195,8 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         if (arrow === null) continue;
         const site = syntax.span(arrow.site);
         if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
-        const first = rowAt(candidates, 0);
+        const firstPosition = rowAt(candidates, 0).position;
+        const firstSignature = rowAt(candidates, 0).signature;
         let expectations = new TypeList();
         let same = true;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
@@ -182,16 +209,15 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
         let retained: uint32 = 0;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
-            const candidate = rowAt(candidates, index);
             const matches = builder.preparation.checkArrow(arrow.site, expectations.at(index), arrow.movement !== null);
             if (matches === null) return false;
             if (!matches) continue;
-            replaceRow(candidates, retained, candidate);
+            if (retained !== index) swapRows(candidates, retained, index);
             retained += 1;
         }
         if (retained === 0) {
-            const definition = syntax.definition(family.at(first.position).index());
-            reports.report(wrongArgument(syntax, call, builder, types, first.signature, slot, definition, operands));
+            const definition = syntax.definition(family.at(firstPosition).index());
+            reports.report(wrongArgument(syntax, call, builder, types, firstSignature, slot, definition, operands));
             return false;
         }
         while (rowCount(candidates) > retained) popRow(candidates);
@@ -201,13 +227,14 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives> | null, locals: mut<LocalFlow> | null, reports: mut<Reports>): Candidate | null {
-    const selected = alternatives === null ? null : alternatives.selected;
-    const winner = selected ?? rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
+    const previewed = alternatives !== null && alternatives.selected !== null;
+    const winner = previewed ? alternatives.takeSelected()
+        : rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const types = headers.types();
     const owner = family.at(winner.position);
-    if (selected !== null) {
-        const wrong = mismatch(syntax, call, builder, types, selected.signature, syntax.definition(owner.index()), literals, reports,
+    if (previewed) {
+        const wrong = mismatch(syntax, call, builder, types, winner.signature, syntax.definition(owner.index()), literals, reports,
             null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
@@ -235,7 +262,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     const types = headers.types();
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);
-    let winner: Candidate | null = null;
+    let single: Candidate | null = null;
     let applicable: List<Candidate> | null = null;
     let rejected: Finding | null = null;
     let inference: Finding | null = null;
@@ -255,10 +282,10 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, locals, reports);
             if (trial === null) return null;
             if (!isLeft(trial)) {
-                inference ??= rightValue(trial);
+                if (inference === null) inference = takeRight(trial);
                 continue;
             }
-            candidate = leftValue(trial);
+            candidate = takeLeft(trial);
         }
         const signature = candidate.signature;
         const wrong = mismatch(syntax, call, builder, types, signature, definition, literals, reports, rejected);
@@ -271,46 +298,51 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             fulfilled ??= new PairIndex();
             if (fulfilled.insert(declaration.index(), template.index(), 0) !== null) continue;
         }
-        if (winner === null) {
-            winner = candidate;
-            continue;
-        }
         if (applicable === null) {
+            if (single === null) {
+                single = candidate;
+                continue;
+            }
             applicable = createList<Candidate>();
-            appendRow(applicable, winner);
+            appendRow(applicable, single);
+            single = null;
         }
         appendRow(applicable, candidate);
     }
-    if (winner === null) {
+    if (applicable === null) {
+        if (single !== null) return single;
         const first = syntax.definition(family.at(0).index());
         reports.report(rejected ?? inference ?? Finding.callArity(site, syntax.span(syntax.definitionName(first)),
             syntax.parameterCount(first), count));
         return null;
     }
-    if (applicable !== null && literals !== null && literals.hasArrows()) {
-        if (!checkContexts(syntax, call, builder, types, literals, applicable, family, reports)) return null;
-        winner = rowAt(applicable, 0);
-        if (rowCount(applicable) === 1) applicable = null;
+    if (literals !== null && literals.hasArrows()
+        && !checkContexts(syntax, call, builder, types, literals, applicable, family, reports)) return null;
+    const width = rowCount(applicable);
+    if (width === 1) return popRow(applicable);
+    let best: uint32 = 0;
+    for (let index: uint32 = 1; index < width; index += 1) {
+        const other = rowAt(applicable, index).signature;
+        const current = rowAt(applicable, best).signature;
+        if (dominates(syntax, call, builder, types, other, current, literals, reports)) best = index;
+        if (reports.stopped()) return null;
     }
-    if (applicable !== null) {
-        for (let index: uint32 = 1; index < rowCount(applicable); index += 1) {
-            const other = rowAt(applicable, index);
-            if (dominates(syntax, call, builder, types, other.signature, winner.signature, literals, reports)) winner = other;
-            if (reports.stopped()) return null;
+    const signature = rowAt(applicable, best).signature;
+    let viable = alternatives === null ? null : new ViableCandidates(width);
+    for (let index: uint32 = 0; index < width; index += 1) {
+        const other = rowAt(applicable, index);
+        if (viable !== null) viable.append(other);
+        if (index === best) continue;
+        if (dominates(syntax, call, builder, types, signature, other.signature, literals, reports)) continue;
+        if (!reports.stopped()) {
+            const name = syntax.definitionName(syntax.definition(family.at(other.position).index()));
+            reports.report(Finding.ambiguousCall(site, syntax.span(name)));
         }
-        for (let index: uint32 = 0; index < rowCount(applicable); index += 1) {
-            const other = rowAt(applicable, index);
-            if (other.position === winner.position) continue;
-            if (dominates(syntax, call, builder, types, winner.signature, other.signature, literals, reports)) continue;
-            if (!reports.stopped()) {
-                const name = syntax.definitionName(syntax.definition(family.at(other.position).index()));
-                reports.report(Finding.ambiguousCall(site, syntax.span(name)));
-            }
-            return null;
-        }
+        return null;
     }
-    if (alternatives !== null) alternatives.viable = applicable;
-    return winner;
+    if (alternatives !== null) alternatives.viable = viable;
+    if (best !== width - 1) swapRows(applicable, best, width - 1);
+    return popRow(applicable);
 }
 
 export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, signature: TypeId,

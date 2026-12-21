@@ -294,7 +294,9 @@ The ordinary `platform/stack.ts` helper checks the count before asking
 for exclusive access to the last element. It adds no storage or new
 host service.
 An append or replacement takes one independent owner. On success the
-list retains it. Replacement releases the displaced item. A pop removes
+list retains it. Replacement releases the displaced item. Swapping two
+rows checks both indices before exchanging the owners under a single
+exclusive grant. Equal in-range indices leave the row in place. A pop removes
 the last live element and transfers it to the caller. Reject an empty
 pop, an out-of-range access or growth past uint32 capacity before
 changing the live rows. Distinguish a stored absence from a missing
@@ -361,8 +363,11 @@ cell types keep the cases disjoint even when instantiated with the same
 payload type. The declarations describe the actual owned payloads, so
 storage, release and origin analysis can follow them. Each constructor
 takes one owner. Observing the arm never accesses a payload. Each
-projection lends the matching value for the lifetime of the result
-and rejects the wrong arm. The seed stores the same sum using a private
+read projection lends the matching value for the lifetime of the result
+and rejects the wrong arm. A consuming projection takes the whole choice
+and transfers its active payload. It also checks the arm. The seed clears
+the consumed cell and rejects further observations through a stale alias.
+The seed stores the same sum using a private
 discriminated cell. Only the result owner interprets the arm as a
 specific kind of success or failure.
 

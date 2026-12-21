@@ -2,7 +2,7 @@ import type { ThreadCapability } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -10,7 +10,7 @@ import type { Types } from "../types/formation.js";
 import type { Annotations } from "./annotations.js";
 import { conventionRoot } from "./origins.js";
 
-export class ThreadUse {
+export class ThreadUse implements ImplicitlyCopyable {
     readonly site: Span;
     readonly definition: NodeId;
 

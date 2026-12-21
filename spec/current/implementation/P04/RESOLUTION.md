@@ -122,6 +122,12 @@ the implementation is proved** from **where a method is called**.
    A `Shape | null` parameter can also take those two arms individually.
    A stored `Tile | null` has no such arm expressions to contextualize.
    Check the actual argument under the winner after rewinding the trial.
+   Keep the preview result outside the temporary operand stack. Filter
+   candidate owners in source order, preserving the first diagnostic
+   site and signature even if an entire context fails. Only the winner
+   transfers its inferred arguments and thread obligations. When loop
+   analysis needs the other viable choices, retain their family positions
+   and substituted signatures in order, including the winner's.
    Read the committed delivery at its original occurrence, including
    any surrounding group, when recording the installed alternative.
 3. **Linking.** A bound supplier in a template retains the proof

@@ -80,19 +80,19 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     suffix.next = call.next;
     suffix.blocked = call.blocked;
     suffix.literals = call.literals === null ? null : call.literals.prefix();
-    suffix.alternatives = new Alternatives();
+    const preview = new Alternatives();
     appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
-    const result = walk(syntax, bindings, headers, owner, builder, root, new LocalFlow(flow, locals.arrow), inquiry, null, reports);
+    const result = walk(syntax, bindings, headers, owner, builder, root, new LocalFlow(flow, locals.arrow), inquiry, null, preview, reports);
     builder.preparation.inspectingArguments = false;
     if (reports.stopped() || builder.preparation.pending()) return false;
     if (!reports.admitWork("candidate", builder.since(mark), site)) return false;
     builder.rewind(mark);
     headers.rewind(obligations);
     if (!reports.settleFlow(findings, result === null) || result === null) return false;
-    if (suffix.alternatives.selected === null) throw new Error("Missing contextual signature");
-    if (!locals.writes.live() || !locals.writes.openChoice(root)) suffix.alternatives.viable = null;
-    call.alternatives = suffix.alternatives;
+    if (preview.selected === null) throw new Error("Missing contextual signature");
+    if (!locals.writes.live() || !locals.writes.openChoice(root)) preview.viable = null;
+    call.alternatives = preview;
     return true;
 }
 
@@ -132,7 +132,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         appendRow(cursor.pending, statement);
     }
     while (true) {
-        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, reports);
+        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, null, reports);
         if (cursor.suspended !== null) return null;
         if (!cursor.inspect) {
             if (result === null) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
@@ -177,12 +177,12 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
 
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
-    reports: mut<Reports>): ExitKind | null {
+    preview: mut<Alternatives> | null, reports: mut<Reports>): ExitKind | null {
     const definition = bindings.definition(owner);
     const initializer = requests !== null;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
     const trial = builder.preparation.trial();
-    const inspecting = builder.preparation.inspectingArguments;
+    const inspecting = preview !== null;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
@@ -317,14 +317,15 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
-        if (inspecting && rowCount(cursor.pending) === 0) {
-            if ((visit.callee === null || (visit.callee.kind !== "Family" && visit.callee.kind !== "Methods")) || visit.alternatives === null) {
+        if (preview !== null && rowCount(cursor.pending) === 0) {
+            if (visit.callee === null || (visit.callee.kind !== "Family" && visit.callee.kind !== "Methods")) {
                 throw new Error("Missing previewed call");
             }
             if (!argumentsReady(syntax, node, builder, visit.literals)) return null;
-            visit.alternatives.selected = rankCandidates(syntax, node, builder, headers, visit.callee, visit.literals,
-                visit.alternatives, locals, reports);
-            return visit.alternatives.selected === null ? null : "Normal";
+            const selected = rankCandidates(syntax, node, builder, headers, visit.callee, visit.literals, preview, locals, reports);
+            if (selected === null) return null;
+            preview.selected = selected;
+            return "Normal";
         }
         const resumed = cursor.suspended !== null;
         const decision = resumed ? builder.action(node) : decide(syntax, bindings, headers, owner, builder, visit, locals, reports);

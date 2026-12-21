@@ -83,7 +83,11 @@ export function choiceBinding(packageInstance: string): SourceInput {
         [read], "MayFail");
     library.operation("export declare function rightValue<Left, Right>(choice: Choice<Left, Right>): borrow<Right>;",
         [read], "MayFail");
-    return library.input(packageInstance, "platform/choice.ts", "platform-choice-1");
+    library.operation("export declare function takeLeft<Left, Right>(choice: owned<Choice<Left, Right>>): Left;",
+        [read], "MayFail");
+    library.operation("export declare function takeRight<Left, Right>(choice: owned<Choice<Left, Right>>): Right;",
+        [read], "MayFail");
+    return library.input(packageInstance, "platform/choice.ts", "platform-choice-2");
 }
 
 export function listBinding(packageInstance: string): SourceInput {
@@ -101,8 +105,10 @@ export function listBinding(packageInstance: string): SourceInput {
         [write, take], "MayFail");
     library.operation("export declare function replaceRow<Value>(rows: mut<List<Value>>, position: uint32, item: owned<Value>): void;",
         [write, read, take], "MayFail");
+    library.operation("export declare function swapRows<Value>(rows: mut<List<Value>>, first: uint32, second: uint32): void;",
+        [write, read, read], "MayFail");
     library.operation("export declare function popRow<Value>(rows: mut<List<Value>>): Value;", [write], "MayFail");
-    return library.input(packageInstance, "platform/list.ts", "platform-list-1");
+    return library.input(packageInstance, "platform/list.ts", "platform-list-2");
 }
 
 export function wideBinding(packageInstance: string): SourceInput {
