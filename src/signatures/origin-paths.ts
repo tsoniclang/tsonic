@@ -132,7 +132,8 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
         end += 1;
     }
     while (end > first) {
-        const field = bindings.declarationAt(--end);
+        end -= 1;
+        const field = bindings.declarationAt(end);
         const definition = bindings.definition(field);
         if (syntax.kind(definition) !== "Field") continue;
         walk.visit(syntax.fieldType(definition), field, actuals, opaque);

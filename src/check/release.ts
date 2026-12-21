@@ -306,7 +306,7 @@ function unspent(syntax: Syntax, writes: Initialization, slot: ReleaseSlot): boo
     return !writes.ownerState(slot.source, syntax.kind(slot.source) !== "UninitializedLet").empty();
 }
 
-function abandon(site: Span, source: Span, reports: mut<Reports>): false {
+function abandon(site: Span, source: Span, reports: mut<Reports>): boolean {
     reports.report(Finding.release("FINISH02", site, source));
     return false;
 }

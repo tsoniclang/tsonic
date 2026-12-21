@@ -24,7 +24,7 @@ class Demand {
     }
 }
 
-function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Reports>): false {
+function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Reports>): boolean {
     reports.report(Finding.access("ARROW02", syntax.span(site), syntax.span(origin)));
     return false;
 }

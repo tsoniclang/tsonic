@@ -94,6 +94,11 @@ if its actual execution would differ. In particular:
   exclusive. A total decision may pass only the remaining `never` case
   to an unreachable arm. Partial decisions specify their own outcome
   for the other cases.
+- Use `while` or `for` in portable loops. For a mandatory first pass,
+  place the termination check after the work in a `while (true)` body.
+  Keep an ordinal update separate from the use of its new value. A
+  diagnostic helper that reports and returns false to its caller has
+  result type `boolean`.
 - For the internal control cursor, use a closed set of module constants
   of one nominal, implicitly copyable type. Compare their values inside
   that type. Each represents a single small ordinal, with no allocation

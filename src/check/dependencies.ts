@@ -172,12 +172,12 @@ export class Dependencies {
             index = edge.cause;
         }
         const first = index;
-        do {
+        while (true) {
             const edge = rowAt(this.waiting, index);
             if (edge.test === null || edge.cause === null) throw new Error("Broken selection cycle");
             if (!reports.report(Finding.selectionCycle(edge.site, rowAt(this.waiting, edge.cause).site, edge.test))) return false;
             index = edge.cause;
-        } while (index !== first);
-        return true;
+            if (index === first) return true;
+        }
     }
 }

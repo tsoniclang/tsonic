@@ -235,14 +235,15 @@ class Parser {
         const first = events.count();
         const start = this.scanner.start();
         if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
-        do {
+        while (true) {
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.kind() !== "Word" || reserved(this.scanner) || builtin(this.scanner) !== null) {
                 return failure(this.scanner, reports, "Type", "Class", false);
             }
             if (!reports.admitNodes("type", 1, this.scanner.span())) return false;
             if (!readType(this.scanner, events, reports, "Constraint", 0)) return false;
-        } while (this.scanner.kind() === "Comma");
+            if (this.scanner.kind() !== "Comma") break;
+        }
         events.close("Implements", this.scanner.range(start, events.at(events.count() - 1).span.end()), first);
         return true;
     }

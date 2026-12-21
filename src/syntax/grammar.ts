@@ -91,7 +91,7 @@ export function memberName(scanner: mut<Scanner>, events: mut<Completions>, repo
 }
 
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production,
-    unsupported: boolean): false {
+    unsupported: boolean): boolean {
     const kind = scanner.kind();
     if (kind !== "Error") {
         const finding = unsupported || kind === "Other"
