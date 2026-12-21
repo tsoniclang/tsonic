@@ -155,7 +155,7 @@ export class PendingChoice {
     mismatch(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
         let pending = createList<ChoiceArm | PendingChoice>();
-        appendRow(pending, this);
+        appendRow<ChoiceArm | PendingChoice>(pending, this);
         while (rowCount(pending) !== 0) {
             if (!reports.admitWork("candidate", 1, site)) return null;
             const arm = popRow(pending);
@@ -164,7 +164,7 @@ export class PendingChoice {
                 if (reports.stopped() || builder.preparation.pending()) return null;
                 const joined = PendingChoice.joined(syntax, builder, types, arm.site, arm.type, formal);
                 if (joined === null) return arm;
-                appendRow(pending, joined);
+                appendRow<ChoiceArm | PendingChoice>(pending, joined);
             } else {
                 appendRow(pending, arm.right);
                 appendRow(pending, arm.left);
@@ -187,8 +187,8 @@ export class PendingOperands {
 
     add(this: mut<PendingOperands>, slot: uint32, operand: PendingOperand): void {
         if (slot < rowCount(this.values)) throw new Error("Repeated pending argument");
-        while (slot > rowCount(this.values)) appendRow(this.values, null);
-        appendRow(this.values, operand);
+        while (slot > rowCount(this.values)) appendRow<PendingOperand | null>(this.values, null);
+        appendRow<PendingOperand | null>(this.values, operand);
         if (operand.kind === "Arrow") this.contextual = true;
     }
 

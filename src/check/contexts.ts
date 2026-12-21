@@ -94,31 +94,31 @@ class Sites {
         const slot = this.details.at(node.index()) - 1;
         if (rowAt(this.actions, slot) !== read) throw new Error("Crossed owned input");
         if (read.kind === "ConstantRead") {
-            replaceRow(this.actions, slot, new ConstantRead(read.type, read.declaration, read.definition, true));
+            replaceRow<Action>(this.actions, slot, new ConstantRead(read.type, read.declaration, read.definition, true));
             return;
         }
         if (read.kind === "LocalRead") {
-            replaceRow(this.actions, slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
+            replaceRow<Action>(this.actions, slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
             return;
         }
         if (read.kind === "PayloadRead") {
-            replaceRow(this.actions, slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
+            replaceRow<Action>(this.actions, slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
             return;
         }
         if (read.kind === "IndexRead") {
-            replaceRow(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded));
+            replaceRow<Action>(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded));
             return;
         }
         if (read.kind === "FieldRead") {
-            replaceRow(this.actions, slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
+            replaceRow<Action>(this.actions, slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
             return;
         }
         if (read.kind === "ParameterRead") {
-            replaceRow(this.actions, slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
+            replaceRow<Action>(this.actions, slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
             return;
         }
         if (read.kind === "Receiver") {
-            replaceRow(this.actions, slot, new EvaluationAction("ReceiverCopy", read.type));
+            replaceRow<Action>(this.actions, slot, new EvaluationAction("ReceiverCopy", read.type));
             return;
         }
         throw new Error("Expected a place read");
@@ -282,10 +282,10 @@ export class CheckedScopes {
         normal: boolean, cleanups: owned<NodeList | null>): void {
         if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
         const slot = scope.index() - this.first().index();
-        while (rowCount(this.ranges) <= slot) appendRow(this.ranges, null);
+        while (rowCount(this.ranges) <= slot) appendRow<ScopeExits | null>(this.ranges, null);
         if (rowAt(this.ranges, slot) !== null) throw new Error("Repeated scope completion");
         const after = this.terminalCount(stream);
-        replaceRow(this.ranges, slot, new ScopeExits(block, first, after, stream, normal, cleanups));
+        replaceRow<ScopeExits | null>(this.ranges, slot, new ScopeExits(block, first, after, stream, normal, cleanups));
     }
 
     rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
@@ -301,7 +301,7 @@ export class CheckedScopes {
             const kind = syntax.kind(node);
             if (kind !== "Block" && kind !== "For") continue;
             const slot = bindings.scopeOf(node).index() - this.first().index();
-            if (slot < rowCount(this.ranges)) replaceRow(this.ranges, slot, null);
+            if (slot < rowCount(this.ranges)) replaceRow<ScopeExits | null>(this.ranges, slot, null);
         }
     }
 
@@ -714,7 +714,7 @@ export class BodyBuilder {
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Constant outside declaration order");
-        appendRow(this.definitions, null);
+        appendRow<Definition | null>(this.definitions, null);
         this.head(syntax, declaration, definition, null);
         const start = syntax.constantValue(definition).index();
         const annotation = syntax.localType(definition);
@@ -727,7 +727,7 @@ export class BodyBuilder {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.isTemplate(declaration.index());
-        appendRow(this.definitions, null);
+        appendRow<Definition | null>(this.definitions, null);
         const form = syntax.kind(definition);
         const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
             : form === "Method" ? template ? "MethodTemplate" : "Method"
@@ -1033,7 +1033,7 @@ export class BodyBuilder {
         }
         const inventory = new ScopeTableId(rowCount(this.inventories));
         appendRow(this.inventories, scopes);
-        replaceRow(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
+        replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
     finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
@@ -1056,12 +1056,12 @@ export class BodyBuilder {
             const row = rowAt(definitions, position);
             offsets.append(rowCount(contexts));
             if (row === null) {
-                appendRow(contexts, null);
+                appendRow<CheckedContext | null>(contexts, null);
                 continue;
             }
             const id = row.executable ? new EntryId(entries.count()) : null;
             if (id !== null) entries.append(rowCount(contexts));
-            appendRow(contexts, new CheckedContext(row, row.body, id, null));
+            appendRow<CheckedContext | null>(contexts, new CheckedContext(row, row.body, id, null));
             while (next < instances.count()) {
                 let instance = instances.ordered(next);
                 if (instance.declaration.index() !== position) break;
@@ -1070,7 +1070,7 @@ export class BodyBuilder {
                 instance.publish(entry);
                 entries.append(rowCount(contexts));
                 const body = row.body.specialize(instance);
-                appendRow(contexts, new CheckedContext(row, body, entry, instance.id));
+                appendRow<CheckedContext | null>(contexts, new CheckedContext(row, body, entry, instance.id));
                 next += 1;
             }
         }

@@ -383,7 +383,7 @@ export class Types {
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
         const type = new TypeId(rowCount(this.rows));
-        appendRow(this.rows, new Self(contract));
+        appendRow<TypeRow>(this.rows, new Self(contract));
         return type;
     }
 
@@ -440,7 +440,7 @@ export class Types {
         const known = this.knownPrimitive(slot);
         if (known !== null) return known;
         const id = new TypeId(this.count());
-        appendRow(this.rows, new Primitive(kind));
+        appendRow<TypeRow>(this.rows, new Primitive(kind));
         writeWord(this.primitives, slot, this.count());
         return id;
     }
@@ -482,14 +482,14 @@ export class Types {
         const index = this.count();
         const prior = this.constants.insert(domain.index(), key, index);
         if (prior !== null) return new TypeId(prior);
-        appendRow(this.rows, new StaticValue(domain, value));
+        appendRow<TypeRow>(this.rows, new StaticValue(domain, value));
         return new TypeId(index);
     }
 
     wildcard(this: mut<Types>): TypeId {
         if (this.hole === null) {
             this.hole = new TypeId(this.count());
-            appendRow(this.rows, new Wildcard());
+            appendRow<TypeRow>(this.rows, new Wildcard());
         }
         return this.hole;
     }
@@ -532,7 +532,7 @@ export class Types {
         const next = this.count();
         const known = this.constructors.insert(owner.index(), 0, next);
         if (known !== null) return new TypeId(known);
-        appendRow(this.rows, new ConstructorType(owner, arity, template));
+        appendRow<TypeRow>(this.rows, new ConstructorType(owner, arity, template));
         return new TypeId(next);
     }
 
@@ -549,7 +549,7 @@ export class Types {
         const next = this.count();
         const known = this.applications.insert(head.index(), domain, next);
         if (known !== null) return new TypeId(known);
-        appendRow(this.rows, new Application(head, this.retain(domain, argumentsList)));
+        appendRow<TypeRow>(this.rows, new Application(head, this.retain(domain, argumentsList)));
         return new TypeId(next);
     }
 
@@ -563,7 +563,7 @@ export class Types {
         const index = this.count();
         const known = this.variables.insert(declaration.index(), position, index);
         if (known !== null) return new TypeId(known);
-        appendRow(this.rows, new Variable(declaration, position));
+        appendRow<TypeRow>(this.rows, new Variable(declaration, position));
         return new TypeId(index);
     }
 
@@ -664,7 +664,7 @@ export class Types {
         for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
             this.modes.append(encodeMode(parameters.access(slot)));
         }
-        appendRow(this.rows, new Signature(this.retain(domain, parameters.types), start, mask, result, binding, this.open(result), this.patterned(result)));
+        appendRow<TypeRow>(this.rows, new Signature(this.retain(domain, parameters.types), start, mask, result, binding, this.open(result), this.patterned(result)));
         return new TypeId(index);
     }
 
@@ -686,7 +686,7 @@ export class Types {
         const index = this.count();
         const prior = this.libraries.insert(libraryTag(kind), domain, index);
         if (prior !== null) return new TypeId(prior);
-        appendRow(this.rows, new LibraryType(kind, this.retain(domain, actuals)));
+        appendRow<TypeRow>(this.rows, new LibraryType(kind, this.retain(domain, actuals)));
         return new TypeId(index);
     }
 
@@ -727,7 +727,7 @@ export class Types {
                 }
             }
         }
-        appendRow(this.rows, new Nominal(kind, declaration, range, fixed));
+        appendRow<TypeRow>(this.rows, new Nominal(kind, declaration, range, fixed));
         return type;
     }
 
@@ -872,7 +872,7 @@ export class Types {
         const index = this.count();
         const known = this.unions.insert(domain, unique.count(), index);
         if (known !== null) return new TypeId(known);
-        appendRow(this.rows, new Union(this.retain(domain, unique)));
+        appendRow<TypeRow>(this.rows, new Union(this.retain(domain, unique)));
         return new TypeId(index);
     }
 }

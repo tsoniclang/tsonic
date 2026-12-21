@@ -154,7 +154,7 @@ export class ScalarFacts {
         if (!eligible(syntax, types, initial, request !== null, false, builder.instances, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
+        appendRow<Step>(stack, new Frame(root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
         return this.execute(syntax, builder, types, stack, null, reports, demand, truth);
     }
 
@@ -182,7 +182,7 @@ export class ScalarFacts {
                 if (call !== null && call.release !== null) {
                     const task = leave(syntax, this.functions, frame, reports);
                     if (reports.stopped()) return null;
-                    if (task !== null) appendRow(stack, task);
+                    if (task !== null) appendRow<Step>(stack, task);
                 } else if (child !== null) {
                     if (call === null) throw new Error("Missing release invocation");
                     const site = at(syntax, child, frame.site);
@@ -193,7 +193,7 @@ export class ScalarFacts {
                     }
                     const active = frame.active + 1 + call.depth();
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
-                    appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput,
+                    appendRow<Step>(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput,
                         temporaryCount(temporaries)));
                 } else {
                     const error = call === null ? null : call.takeFailure();
@@ -204,7 +204,7 @@ export class ScalarFacts {
                         const task = frame.descend(syntax, this.functions, reports);
                         if (reports.stopped()) return null;
                         if (task === null) popRow(stack);
-                        else appendRow(stack, task);
+                        else appendRow<Step>(stack, task);
                     }
                 }
                 continue;
@@ -220,14 +220,14 @@ export class ScalarFacts {
                         const child = release(syntax, this.functions, receiver, frame.node, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
-                            appendRow(stack, child);
+                            appendRow<Step>(stack, child);
                             continue;
                         }
                     }
                     const task = drain(syntax, this.functions, temporaries, frame, reports);
                     if (reports.stopped()) return null;
                     if (task !== null) {
-                        appendRow(stack, task);
+                        appendRow<Step>(stack, task);
                         continue;
                     }
                     const completed = popRow(stack);
@@ -374,7 +374,7 @@ export class ScalarFacts {
                     if (frame.invocation.release !== null) {
                         const task = leave(syntax, this.functions, frame, reports);
                         if (reports.stopped()) return null;
-                        if (task !== null) appendRow(stack, task);
+                        if (task !== null) appendRow<Step>(stack, task);
                         continue;
                     }
                     const escaped = frame.invocation.takeFailure();
@@ -438,7 +438,7 @@ export class ScalarFacts {
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
                 const start = frame.running || frame.action.kind === "ConstantRead" || frame.action.kind === "Comptime"
                     ? temporaryCount(temporaries) : null;
-                appendRow(stack, new Frame(child, action, enabled, input, staticInput, active + 1, environment,
+                appendRow<Step>(stack, new Frame(child, action, enabled, input, staticInput, active + 1, environment,
                     specialization, mode, start));
                 if (environment !== null && environment.captures !== null
                     && !captured(syntax, builder, this.functions, stack, reports)) return null;
@@ -517,7 +517,7 @@ export class ScalarFacts {
                         if (child !== null) {
                             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                             frame.pending = new Delivery(value, true);
-                            appendRow(stack, child);
+                            appendRow<Step>(stack, child);
                             continue;
                         }
                     }
@@ -550,7 +550,7 @@ export class ScalarFacts {
             if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             frame.pending = new Delivery(value, false);
-            appendRow(stack, task);
+            appendRow<Step>(stack, task);
             return "Continue";
         }
         if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.action.kind !== "Comptime"

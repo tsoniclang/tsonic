@@ -101,7 +101,7 @@ export class Heads {
         this.published = createList<SourceValue | null>();
         this.syntax = syntax;
         this.core = core;
-        for (let index: uint32 = 0; index < core.count(); index += 1) appendRow(this.types, core.at(index));
+        for (let index: uint32 = 0; index < core.count(); index += 1) appendRow<TypeBinding | CoreDeclaration>(this.types, core.at(index));
         this.typeNames = new Uint32Vector(syntax.nameCount());
         this.values = new Uint32Vector(syntax.nameCount());
         for (let position: uint32 = 0; position < syntax.nameCount(); position += 1) {
@@ -121,7 +121,7 @@ export class Heads {
     }
 
     declareType(this: mut<Heads>, value: TypeBinding): uint32 {
-        appendRow(this.types, value);
+        appendRow<TypeBinding | CoreDeclaration>(this.types, value);
         return rowCount(this.types);
     }
 
@@ -156,7 +156,7 @@ export class Heads {
             const prior = rowAt(this.sourceValues, row - 1);
             if ((head !== "Function" && head !== "ExternalFunction") || prior.kind !== "Family") return firstSource(prior);
             const extended = this.extend(prior, id);
-            replaceRow(this.sourceValues, row - 1, extended);
+            replaceRow<SourceValue>(this.sourceValues, row - 1, extended);
         }
         return null;
     }

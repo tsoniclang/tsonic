@@ -322,6 +322,13 @@ ordinals across structural changes and reacquire the element afterward.
 The ordinary `platform/stack.ts` helper checks the count before asking
 for exclusive access to the last element. It adds no storage or new
 host service.
+For a write of one arm to a list of alternatives, supply the full list
+element type as the operation's type argument. For example, use
+`appendRow<Step>(stack, frame)` when a frame is one kind of step.
+This fixes the destination before checking inclusion. Inferring the
+same parameter from the full list and a single arm would produce
+different equations.
+
 An append or replacement takes one independent owner. On success the
 list retains it. Replacement releases the displaced item. An exchange
 installs the incoming owner and transfers the displaced one to the

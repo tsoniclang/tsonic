@@ -156,7 +156,7 @@ export class Aggregate implements SlotOwner {
 
     takeForRelease(this: mut<Aggregate>, slot: uint32): RuntimeValue | null {
         const position = this.installed === null ? slot : this.installed.at(slot);
-        return releaseStored(exchangeRow(this.values, position, null));
+        return releaseStored(exchangeRow<Stored>(this.values, position, null));
     }
 
     private slot(position: uint32): Stored {
@@ -177,7 +177,7 @@ export class Aggregate implements SlotOwner {
 
     take(this: mut<Aggregate>, position: uint32): RuntimeValue | null {
         if (this.fields === null) throw new Error("Cannot move an indexed place");
-        return takeStored(exchangeRow(this.values, position, null));
+        return takeStored(exchangeRow<Stored>(this.values, position, null));
     }
 
     write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {

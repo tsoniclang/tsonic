@@ -103,7 +103,7 @@ export class OperandExits {
             throw new Error("Duplicate operand exit");
         }
         if (close) this.cuts = true;
-        appendRow(this.entries, new OperandExit(node, boundary, close));
+        appendRow<OperandExit | null>(this.entries, new OperandExit(node, boundary, close));
         return position;
     }
 
@@ -118,7 +118,7 @@ export class OperandExits {
     take(this: mut<OperandExits>, node: NodeId, close: boolean): OperandExit | null {
         const slot = this.positions.lookup(node.index(), close ? 1 : 0);
         if (slot === null) return null;
-        const exit = exchangeRow(this.entries, slot, null);
+        const exit = exchangeRow<OperandExit | null>(this.entries, slot, null);
         if (exit === null) throw new Error("Operand exit already taken");
         return exit;
     }

@@ -106,7 +106,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             }
             return place;
         }
-        appendRow(steps, action);
+        appendRow<Action>(steps, action);
         cursor = syntax.ungroup(syntax.child(cursor, 0));
     }
 }

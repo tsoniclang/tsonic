@@ -141,11 +141,11 @@ class Solutions {
         this.solved = 0;
         this.owner = owner;
         this.explicit = explicit;
-        for (let slot: uint32 = 0; slot < count; slot += 1) appendRow(this.values, null);
+        for (let slot: uint32 = 0; slot < count; slot += 1) appendRow<Solution | null>(this.values, null);
     }
 
     assign(this: mut<Solutions>, row: Solution): void {
-        replaceRow(this.values, row.position, row);
+        replaceRow<Solution | null>(this.values, row.position, row);
         this.solved += 1;
     }
 

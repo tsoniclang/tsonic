@@ -80,7 +80,7 @@ class Discovery {
             let row = editRow(edges, position);
             for (let slot: uint32 = 0; slot < rowCount(row); slot += 1) {
                 const target = rowAt(row, slot);
-                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") replaceRow(row, slot, this.order.at(target) - 1);
+                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") replaceRow<ModuleTarget>(row, slot, this.order.at(target) - 1);
             }
         }
         return positions;
@@ -104,15 +104,15 @@ export function discover(input: AdmittedProject, roots: Uint32Vector, paths: Mod
             const text = file.pathText(slot);
             const standard = standardModule(text);
             if (standard !== null) {
-                appendRow(row, standard);
+                appendRow<ModuleTarget>(row, standard);
                 continue;
             }
             const destination = paths.resolveSource(source, text, site, reports);
             if (destination === null) {
                 if (reports.stopped()) return null;
-                appendRow(row, null);
+                appendRow<ModuleTarget>(row, null);
             } else {
-                appendRow(row, destination.index());
+                appendRow<ModuleTarget>(row, destination.index());
                 discovery.enqueue(destination);
             }
         }

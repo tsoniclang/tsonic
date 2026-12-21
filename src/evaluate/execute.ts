@@ -139,7 +139,7 @@ export class Activation implements SlotOwner {
 
     installReceiver(this: mut<Activation>, receiver: Aggregate | Location): void {
         if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");
-        appendRow(this.slots, receiver);
+        appendRow<Stored>(this.slots, receiver);
         this.firstParameter = 1;
     }
 
@@ -150,7 +150,7 @@ export class Activation implements SlotOwner {
     }
 
     argument(this: mut<Activation>, value: RuntimeValue | Location): void {
-        appendRow(this.slots, value);
+        appendRow<Stored>(this.slots, value);
     }
 
     enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: CaptureId | null,
@@ -188,7 +188,7 @@ export class Activation implements SlotOwner {
     }
 
     take(this: mut<Activation>, slot: uint32): RuntimeValue | null {
-        return takeStored(exchangeRow(this.slots, slot, null));
+        return takeStored(exchangeRow<Stored>(this.slots, slot, null));
     }
 
     address(action: Action): Location {
