@@ -2,6 +2,11 @@
 
 [Execution](../../GENERICS.md#mandatory-evaluation) and the
 [checker budget](../../CHECKER.md) own eligibility. Check source once.
+Supply the session headers once to evaluation, including a resume.
+Keep the requesting node separate. A scalar inquiry has no requester.
+Obtain the current type table at the operation that uses it. Do not
+save a second inventory with a request or a suspended cursor.
+
 Ordinary operand facts use only the closed scalar forms. An
 unselected candidate, an index query or a truth query cannot start a
 source function or publish a value. An explicit request or module demand

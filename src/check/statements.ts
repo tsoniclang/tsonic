@@ -218,7 +218,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
-                current.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
+                current.beforeArm(syntax, builder, definition, headers, locals, reports);
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
             const child = current.callee !== null && current.callee.kind === "UnsafeOperation"
@@ -276,7 +276,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             continue;
         }
         let visit = popRow(cursor.pending);
-        if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports) || builder.preparation.pending()) return null;
+        if (!visit.finishArms(syntax, builder, definition, headers, locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
@@ -356,7 +356,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         if (!trial && !initializer && action !== null && action.kind === "ExternalCall"
             && !checkConditions(syntax, builder, headers, locals.constants(), node, action, reports)) action = null;
         if (!initializer && (action !== null && (action.kind === "Arithmetic" || action.kind === "Compound")) && shift(action.operator)) {
-            if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
+            if (!checkCount(syntax, builder, headers, locals.constants(), node, action, reports)) action = null;
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (action !== null) {

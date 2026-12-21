@@ -154,8 +154,9 @@ export class Visit {
         this.literals.add(this.slot(this.next - 1), operand);
     }
 
-    beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
+    beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: Headers,
         locals: mut<LocalFlow>, reports: mut<Reports>): void {
+        const types = headers.types();
         if (this.next === 2 && this.choice !== null && this.choice.order.conditional()) {
             this.choice.alternate(locals.writes, types, reports);
             return;
@@ -173,7 +174,7 @@ export class Visit {
             this.present = cases === null ? null : cases.remaining;
             decision = absentEdges(syntax, builder, owner, types, test, cases, locals.writes);
         } else {
-            decision = testEdges(syntax, builder, owner, types, test, this.edges, locals, reports);
+            decision = testEdges(syntax, builder, owner, headers, test, this.edges, locals, reports);
             if (reports.stopped()) return;
         }
         if (this.blocked) decision = new Edges("Neither", null);
@@ -181,10 +182,10 @@ export class Visit {
         this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, types, reports);
     }
 
-    finishArms(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
+    finishArms(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: Headers,
         locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
         if (this.choice === null) return true;
-        if (!this.choice.finish(syntax, builder, owner, locals, types, this.node, this.edges, reports)) return false;
+        if (!this.choice.finish(syntax, builder, owner, locals, headers, this.node, this.edges, reports)) return false;
         this.blocked = this.blocked || !this.choice.continues();
         this.edges = this.choice.result;
         return true;
@@ -462,7 +463,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         if (test === null) return new Branch(result, "Then", null);
         if (!condition(syntax, builder, types, test, reports)) return null;
         if (visit.blocked) return new Branch(result, "Neither", null);
-        const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
+        const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, visit.edges, locals, reports);
         if (reports.stopped()) return null;
         return new Branch(result, edges === null ? "Either" : edges.outcome, edges === null ? null : edges.refinement);
     }

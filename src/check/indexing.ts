@@ -29,8 +29,9 @@ function within(syntax: Syntax, types: Types, node: NodeId, extent: TypeId, valu
     return false;
 }
 
-export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, facts: mut<ScalarFacts>, node: NodeId,
+export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers, facts: mut<ScalarFacts>, node: NodeId,
     instance: InstanceId | null, reports: mut<Reports>): boolean {
+    const types = headers.types();
     const source = builder.actionType(syntax.child(node, 0));
     const action = builder.action(node);
     if (source === null || action === null || (action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace")
@@ -41,7 +42,7 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Typ
     const base = instance === null ? source : builder.instances.request(instance).type(types, source);
     const extent = types.extent(base);
     if (action.index !== null) return within(syntax, types, node, extent, action.index, reports);
-    const fact = facts.operand(syntax, builder, types, syntax.child(node, 1), reports);
+    const fact = facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
     if (fact === null) return false;
     const value = ordinal(fact.number());
     if (value === null) return true;
@@ -71,7 +72,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const bounded = domain === "Fin" && types.extent(input.type).index() === extent.index();
     let index: uint32 | null = null;
     if (domain === "UInt32" || domain === "Never") {
-        const fact = locals.constants().operand(syntax, builder, types, subscript, reports);
+        const fact = locals.constants().operand(syntax, builder, headers, subscript, reports);
         if (fact === null) return null;
         index = ordinal(fact.number());
         if (index !== null && !within(syntax, types, node, extent, index, reports)) return null;

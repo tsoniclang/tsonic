@@ -243,7 +243,7 @@ class FailureGraph {
         }
         if (action.kind === "Arithmetic" || action.kind === "Compound") {
             if (shift(action.operator) || action.operator === "Divide" || action.operator === "Remainder") {
-                const fact = this.facts.operand(syntax, builder, types, syntax.child(node, 1), reports);
+                const fact = this.facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
                 if (fact === null) return null;
                 const operand = fact.number();
                 if (operand === null) return directFailure;
@@ -259,7 +259,7 @@ class FailureGraph {
             }
             if (action.kind === "Compound") return directFailure;
         }
-        const result = this.facts.operand(syntax, builder, types, node, reports);
+        const result = this.facts.operand(syntax, builder, headers, node, reports);
         return result !== null && result.value === null ? directFailure : null;
     }
 

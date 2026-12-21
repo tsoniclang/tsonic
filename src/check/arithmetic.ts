@@ -121,10 +121,10 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
     return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, types.primitive(result), checked);
 }
 
-export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
+export function checkCount(syntax: Syntax, builder: BodyBuilder, headers: Headers, facts: mut<ScalarFacts>, site: NodeId,
     action: Arithmetic, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);
-    const fact = facts.operand(syntax, builder, types, count, reports);
+    const fact = facts.operand(syntax, builder, headers, count, reports);
     if (fact === null) return false;
     const value = fact.number();
     if (value === null) return true;

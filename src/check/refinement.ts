@@ -1,3 +1,4 @@
+import type { Headers } from "../signatures/headers.js";
 import { partition } from "../types/patterns.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -76,13 +77,14 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
 }
 
-export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
+export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, headers: Headers, test: NodeId,
     composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
+    const types = headers.types();
     const action = builder.action(test);
     if (action === null || types.kind(action.type) !== "Boolean") return null;
     const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
     if (result !== null || reports.stopped() || !locals.writes.live()) return result;
-    const truth = locals.constants().truth(syntax, builder, types, test, reports);
+    const truth = locals.constants().truth(syntax, builder, headers, test, reports);
     if (truth === null) return null;
     return new Edges(truth, null);
 }
@@ -238,10 +240,11 @@ export class ExpressionChoice {
     }
 
     finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
-        types: mut<Types>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
+        headers: Headers, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
+        const types = headers.types();
         const writes = locals.writes;
         if (this.order.logical()) {
-            const right = testEdges(syntax, builder, owner, types, syntax.child(node, 1), composed, locals, reports);
+            const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
             const facts = right === null ? null : right.refinement;
             const additions = evaluatedLeft(this.test, facts, writes, this.site, reports);

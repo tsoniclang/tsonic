@@ -93,11 +93,11 @@ export class ModuleValues {
             const action = builder.action(site);
             if (action === null) continue;
             if ((action.kind === "IndexRead" || action.kind === "IndexCopy") && action.dynamic()) {
-                if (!checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
+                if (!checkIndex(syntax, builder, headers, this.facts, site, null, reports) && reports.stopped()) return false;
                 continue;
             }
             if (action.kind === "Arithmetic" && shift(action.operator)
-                && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
+                && !checkCount(syntax, builder, headers, this.facts, site, action, reports) && reports.stopped()) return false;
         }
         return true;
     }
