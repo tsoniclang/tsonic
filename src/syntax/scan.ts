@@ -1,4 +1,4 @@
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
@@ -12,6 +12,25 @@ import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { punctuation } from "./punctuation.js";
+
+class ArrowHead implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Unknown arrow head");
+        this.code = code;
+    }
+
+    open(): boolean { return this.code === 0; }
+    single(): boolean { return this.code === 1; }
+    inputs(): boolean { return this.code === 2; }
+    beforeBody(): boolean { return this.code === 3; }
+}
+
+const openHead = new ArrowHead(0);
+const singleHead = new ArrowHead(1);
+const inputHead = new ArrowHead(2);
+const otherHead = new ArrowHead(3);
 
 export class Scanner {
     private readonly key: ModuleKey;
@@ -151,18 +170,18 @@ export class Scanner {
         let comma = false;
         let questions: uint32 = 0;
         let body = false;
-        let head: "Open" | "Single" | "Inputs" | "Other" = "Other";
+        let head = otherHead;
         while (this.readToken() === null) {
             const kind = this.kind();
             if (kind === "End") return false;
-            if (depth === 1 && head === "Open") {
-                if (kind === "RParen") head = "Inputs";
-                else head = kind === "BooleanType" || (kind === "Word" && !this.wordIs("null")) ? "Single" : "Other";
-            } else if (depth === 1 && head === "Single" && kind !== "RParen") {
-                head = kind === "Colon" || kind === "Comma" ? "Inputs" : "Other";
+            if (depth === 1 && head.open()) {
+                if (kind === "RParen") head = inputHead;
+                else head = kind === "BooleanType" || (kind === "Word" && !this.wordIs("null")) ? singleHead : otherHead;
+            } else if (depth === 1 && head.single() && kind !== "RParen") {
+                head = kind === "Colon" || kind === "Comma" ? inputHead : otherHead;
             }
             if (kind === "LParen" || kind === "LBracket" || kind === "LBrace") {
-                if (depth === 0) head = kind === "LParen" ? "Open" : "Other";
+                if (depth === 0) head = kind === "LParen" ? openHead : otherHead;
                 depth += 1;
             } else if (kind === "RParen" || kind === "RBracket" || kind === "RBrace") {
                 if (depth === 0) return false;
@@ -170,20 +189,20 @@ export class Scanner {
             } else if (depth === 0) {
                 if (kind === "Semicolon" || (kind === "Comma" && angles === 0)) return false;
                 if (kind === "Comma") comma = true;
-                if (kind === "Colon" && (comma || (!body && head === "Inputs"))) return false;
+                if (kind === "Colon" && (comma || (!body && head.inputs()))) return false;
                 if (!body && kind === "Question") return false;
                 if (kind === "Less") angles += 1;
                 if (kind === "Greater" && angles !== 0) {
                     angles -= 1;
                     if (angles === 0) comma = false;
                 }
-                if (kind === "Arrow" && head === "Other" && angles === 0) body = true;
+                if (kind === "Arrow" && head.beforeBody() && angles === 0) body = true;
                 if (kind === "Question") questions += 1;
-                if (kind === "Colon" && head !== "Inputs") {
+                if (kind === "Colon" && !head.inputs()) {
                     if (questions === 0) return body;
                     questions -= 1;
                 }
-                head = "Other";
+                head = otherHead;
             }
         }
         return false;

@@ -27,6 +27,14 @@ For `!a === b || c && d ? e : f ? g : h`, the test is the disjunction of
 is a second conditional. Preserve string token ranges *and* the decoded
 text; no consumer parses escapes again.
 
+When a grouped name in a consequent is followed by a colon, distinguish
+the alternative from an arrow result annotation under the scanner mark.
+Remember an opening parenthesis, a possible single parameter, a known
+input list or another form. An arrow introducing a function type in
+the annotation does not start the expression body. Ignore punctuation
+inside nested delimiters and pair nested conditional colons before
+choosing the outer alternative. Restore the original scanner position.
+
 ## Literal selection
 
 IntegerLiteral and FloatLiteral retain only their exact source range in
