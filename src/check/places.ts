@@ -1,5 +1,6 @@
 import { DeclarationList } from "../model/id-lists.js";
-import type { Origin } from "../types/origins.js";
+import type { Types } from "../types/formation.js";
+import type { Origin, ResultBindingId } from "../types/origins.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -23,10 +24,10 @@ export class Place implements ImplicitlyCopyable {
     readonly indexed: boolean;
     readonly element: uint32 | null;
     readonly dynamicElement: boolean;
-    readonly grant: "Mut" | "Read" | null;
+    readonly grant: ResultBindingId | null;
 
     constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | null,
-        dynamicElement: boolean, field: DeclarationId | null, grant: "Mut" | "Read" | null) {
+        dynamicElement: boolean, field: DeclarationId | null, grant: ResultBindingId | null) {
         this.grant = parent === null ? grant : parent.grant;
         this.field = field;
         this.id = new PlaceId(ordinal);
@@ -117,6 +118,7 @@ class SupportPaths {
 export class Places {
     private supports: SupportPaths | null;
     private roots: PairIndex;
+    private returns: PairIndex | null;
     private steps: uint32;
     private fields: PairIndex;
     private elements: PairIndex | null;
@@ -129,6 +131,7 @@ export class Places {
     constructor() {
         this.supports = null;
         this.roots = new PairIndex();
+        this.returns = null;
         this.steps = 0;
         this.fields = new PairIndex();
         this.elements = null;
@@ -182,11 +185,21 @@ export class Places {
         return slot === null ? null : rowAt(this.records, slot);
     }
 
-    root(this: mut<Places>, binding: NodeId, storage: TypeId, grant: "Mut" | "Read" | null): Place {
+    root(this: mut<Places>, binding: NodeId, storage: TypeId): Place {
         const position = rowCount(this.records);
         const previous = this.roots.insert(binding.index(), storage.index(), position);
         if (previous !== null) return rowAt(this.records, previous);
-        const place = new Place(position, binding, storage, null, null, false, null, grant);
+        const place = new Place(position, binding, storage, null, null, false, null, null);
+        appendRow(this.records, place);
+        return place;
+    }
+
+    returned(this: mut<Places>, node: NodeId, types: Types, signature: TypeId): Place {
+        if (this.returns === null) this.returns = new PairIndex();
+        const position = rowCount(this.records);
+        const previous = this.returns.insert(node.index(), signature.index(), position);
+        if (previous !== null) return rowAt(this.records, previous);
+        const place = new Place(position, node, types.resultType(signature), null, null, false, null, types.resultBindingId(signature));
         appendRow(this.records, place);
         return place;
     }

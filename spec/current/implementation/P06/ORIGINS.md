@@ -259,7 +259,13 @@ result's grants to its guards. Resolve projection steps by position
 even when both arms use the same suffix.
 
 For a field or element of a borrowed call result, root the projection at
-the selected grant occurrence, with its declared referent type. This
+the selected grant occurrence, with its declared referent type. Index
+these roots separately on first use by call site and callable signature.
+That signature includes the result type and its origin binding. A preview
+and replay selecting the same signature share a position. A different
+selection cannot inherit the earlier permission, even with the same
+referent type. Carry the result binding position through projections and
+obtain the required access from that binding when tracing support. This
 records where to project the location returned at execution. It does not
 identify an independent owner for alias analysis. Substitute the grant's
 declared supports before the first subscript, keep them through the last

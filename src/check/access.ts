@@ -335,7 +335,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         loans.bind(writes, arrow, plan.writes, sources, arrow);
         if (closure.moving && !task.access.same(evaluateAccess)) {
             const prepared = new Operand(arrow, transferAccess, null, null, task.delivery, null, false);
-            const environment = writes.places().root(arrow, closure.type, null);
+            const environment = writes.places().root(arrow, closure.type);
             if (!held.acquire(syntax, writes, prepared, environment, region, reports)) return false;
         }
     }

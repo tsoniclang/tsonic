@@ -92,7 +92,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
         if (action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "FieldPlace"
             && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
             && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
-            let place = places.root(root, captureStorage(action), null);
+            let place = places.root(root, captureStorage(action));
             while (rowCount(steps) !== 0) {
                 const step = popRow(steps);
                 if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {

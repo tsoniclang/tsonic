@@ -497,7 +497,7 @@ export class Initialization {
 
     availableRoot(this: mut<Initialization>, root: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable || this.holes.first() === null) return true;
-        const place = this.places().root(root, storage, null);
+        const place = this.places().root(root, storage);
         return this.available(place, false, site, reports);
     }
 
@@ -513,12 +513,12 @@ export class Initialization {
     locate(this: mut<Initialization>, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
         if (action === null) return null;
         if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace") {
-            return this.places().root(action.local, action.storage, null);
+            return this.places().root(action.local, action.storage);
         }
         if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-            return this.places().root(syntax.parameter(owner, action.parameter), action.storage, null);
+            return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
         }
-        if (action.kind === "Receiver" || action.kind === "ReceiverCopy") return this.places().root(owner, action.type, null);
+        if (action.kind === "Receiver" || action.kind === "ReceiverCopy") return this.places().root(owner, action.type);
         if (action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
             || action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace"
             || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace") {
@@ -531,7 +531,7 @@ export class Initialization {
         const signature = selectedSignature(action);
         if (signature === null) return this.locate(syntax, owner, action);
         const access = types.resultBinding(signature).access;
-        return access === "Value" ? null : this.places().root(node, action.type, access);
+        return access === "Value" ? null : this.places().returned(node, types, signature);
     }
 
     rootView(binding: NodeId, storage: TypeId): TypeId {

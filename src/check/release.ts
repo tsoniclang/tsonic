@@ -485,7 +485,7 @@ export class Resources {
                 const slot = new ReleaseSlot(this.root, receiver, "Binding", "Release", this.root);
                 builder.editScopes().recordRelease(slot);
                 appendRow(this.slots, slot);
-                const root = writes.places().root(this.root, receiver, null);
+                const root = writes.places().root(this.root, receiver);
                 const end = bindings.count();
                 for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
                     if (!reports.admitWork("storage", 1, syntax.span(this.root))) return false;
@@ -515,7 +515,7 @@ export class Resources {
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
             if (types.kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
-                const place = writes.places().root(source, storage, null);
+                const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
             }
             if (modifier !== null && modifier.kind === "Generator"
@@ -532,7 +532,7 @@ export class Resources {
             if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
             if (types.kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
             const actual = action.kind === "DeclareLocal" ? types.primitive("Never") : installedType(syntax, builder, node);
-            const place = writes.places().root(node, action.storage, null);
+            const place = writes.places().root(node, action.storage);
             return this.track(syntax, headers, builder, writes, place, actual, reports);
         }
         if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"

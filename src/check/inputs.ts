@@ -22,7 +22,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
     let places = writes.places();
     let pending = createList<Place>();
     let origins = createList<Support>();
-    appendRow(pending, places.root(source, storage, null));
+    appendRow(pending, places.root(source, storage));
     while (rowCount(pending) !== 0) {
         const place = popRow(pending);
         if (!reports.admitWork("access", 1, site)) return false;

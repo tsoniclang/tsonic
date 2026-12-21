@@ -711,7 +711,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
                 if (action.captures !== null && action.captures.writes) {
-                    const root = writes.places().root(node, action.type, null);
+                    const root = writes.places().root(node, action.type);
                     const writer = new Support(root, node, true, true, null, false);
                     if (!pending.forward(types, writes.places(), sources, writer, demand.transfer, site, reports)) return null;
                 }
@@ -751,7 +751,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                pending.add(new Requirement(place.root, place.grant === "Mut", null, demand.transfer));
+                pending.add(new Requirement(place.root, types.bindings.at(place.grant).access === "Mut", null, demand.transfer));
                 continue;
             }
             if (carrying) {
@@ -789,7 +789,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
         if (pending.immediate && !carrying && !demand.exclusive && (signature === null || types.resultBinding(signature).access === "Value")) {
-            const temporary = new Support(writes.places().root(node, delivered, null), node, false, false, null, false);
+            const temporary = new Support(writes.places().root(node, delivered), node, false, false, null, false);
             if (!pending.forward(types, writes.places(), sources, temporary, demand.transfer, site, reports)) return null;
             const transfer = demand.transfer ?? pending.group(null);
             pending.add(new Requirement(node, false, delivered, transfer));
