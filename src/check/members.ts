@@ -1,4 +1,3 @@
-import { rowAt, rowCount } from "../platform/list.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, TypeId } from "../model/ids.js";
@@ -70,23 +69,23 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
 
 function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId,
     type: TypeId, builder: mut<BodyBuilder>, reports: mut<Reports>): Methods | null {
-    const group = headers.conformance.contracts.forType(type);
+    const group = headers.contracts.forType(type);
     if (group === null) return null;
     const name = syntax.child(node, 1);
     const site = syntax.span(name);
-    if (!reports.admitWork("candidate", rowCount(group), site)) return null;
+    if (!reports.admitWork("candidate", group.count(), site)) return null;
     let fixed: PairIndex | null = null;
     let methods: Methods | null = null;
-    for (let index: uint32 = 0; index < rowCount(group); index += 1) {
-        const claim = rowAt(group, index);
+    for (let index: uint32 = 0; index < group.count(); index += 1) {
+        const claim = headers.contracts.inGroup(group, index);
         const member = bindings.member(claim.environment.owner, name, "Instance");
         if (member === null) continue;
         const signature = headers.conformance.requirements.lookup(claim.head.index(), member.index());
         if (signature === null) {
-            builder.preparation.requireWitness(claim, member, name);
+            builder.preparation.requireWitness(claim.head, member, name);
             return null;
         }
-        if (rowCount(group) > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
+        if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
             if (fixed === null) fixed = new PairIndex();
             if (fixed.insert(member.index(), signature, 0) !== null) continue;
         }

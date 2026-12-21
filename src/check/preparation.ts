@@ -8,7 +8,6 @@ import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Contract } from "../signatures/contracts.js";
 import type { HeaderId, HeaderInputs, HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -26,13 +25,13 @@ export class Demand {
 
 export class Witness {
     readonly kind: "Witness";
-    readonly contract: Contract;
+    readonly head: NodeId;
     readonly required: DeclarationId;
     readonly source: NodeId;
 
-    constructor(contract: Contract, required: DeclarationId, source: NodeId) {
+    constructor(head: NodeId, required: DeclarationId, source: NodeId) {
         this.kind = "Witness";
-        this.contract = contract;
+        this.head = head;
         this.required = required;
         this.source = source;
     }
@@ -262,8 +261,8 @@ export class Preparation {
         return rowCount(this.stack) === 0 ? null : rowAt(this.stack, rowCount(this.stack) - 1);
     }
 
-    requireWitness(this: mut<Preparation>, contract: Contract, required: DeclarationId, source: NodeId): void {
-        if (!this.pending()) this.waiting = new Witness(contract, required, source);
+    requireWitness(this: mut<Preparation>, head: NodeId, required: DeclarationId, source: NodeId): void {
+        if (!this.pending()) this.waiting = new Witness(head, required, source);
     }
 
     requireHeader(this: mut<Preparation>, syntax: Syntax, task: HeaderTask | null, site: NodeId, reports: mut<Reports>): boolean {

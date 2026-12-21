@@ -186,7 +186,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         const supply = bodies.interfaces().supply(site);
         if (supply !== null) {
             const types = headers.types();
-            const claim = headers.conformance.contracts.atHead(supply.head);
+            const claim = headers.contracts.atHead(supply.head);
             const sourceType = operation.kind === "OperatorUpdate" ? types.resultType(operation.signature) : operation.type;
             if (types.kind(supply.destination) !== "Interface" || supply.access === "Mut"
                 || claim.environment.owner.index() !== types.nominalOwner(supply.destination).index()
@@ -360,7 +360,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (base === null || member === null || member.kind !== "MethodName" || owner === null
                     || (member.bound === null ? null : member.bound.index()) !== (bound === null ? null : bound.index())
                     || (bound !== null && (contract === null || contract.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
-                        || headers.conformance.contracts.atHead(bound).receiver.index() !== base.type.index()
+                        || headers.contracts.atHead(bound).receiver.index() !== base.type.index()
                         || (operation.actuals === null && headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index())))
                     || operation.actuals !== member.actuals
                     || (operation.actuals === null ? 0 : operation.actuals.count()) !== syntax.typeParameterCount(bindings.definition(operation.declaration))

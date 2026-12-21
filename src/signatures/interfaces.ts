@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
 import type { SignatureFormation } from "./annotations.js";
-import { acceptsRestrictions, type Contract, Contracts } from "./contracts.js";
+import { acceptsRestrictions, type Contract, type Contracts } from "./contracts.js";
 
 class MethodPair {
     readonly required: DeclarationId;
@@ -22,13 +22,11 @@ class MethodPair {
 }
 
 export class Conformance {
-    readonly contracts: Contracts;
-    readonly implementations: PairIndex;
-    readonly requirements: PairIndex;
+    implementations: PairIndex;
+    requirements: PairIndex;
     private pending: List<MethodPair>;
 
     constructor() {
-        this.contracts = new Contracts();
         this.implementations = new PairIndex();
         this.requirements = new PairIndex();
         this.pending = createList<MethodPair>();
@@ -39,7 +37,8 @@ export class Conformance {
         if (generic) appendRow(this.pending, new MethodPair(required, candidate));
     }
 
-    checkDomains(this: mut<Conformance>, syntax: Syntax, types: mut<Types>, values: ValueRequirements, reports: mut<Reports>): boolean {
+    checkDomains(this: mut<Conformance>, syntax: Syntax, types: mut<Types>, values: ValueRequirements, contracts: Contracts,
+        reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const pair = rowAt(this.pending, index);
             const definition = syntax.definition(pair.required.index());
@@ -49,7 +48,7 @@ export class Conformance {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
-                    || this.contracts.forType(types.parameter(pair.required, slot)) !== null) continue;
+                    || contracts.forType(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.member("IMPL02", site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
             }
@@ -92,7 +91,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
 }
 
 export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-    contract: Contract, required: DeclarationId, results: mut<Conformance>, reports: mut<Reports>): boolean {
+    contracts: Contracts, contract: Contract, required: DeclarationId, results: mut<Conformance>, reports: mut<Reports>): boolean {
     const site = syntax.span(contract.site);
     const head = contract.head;
     const index = required.index();
@@ -114,7 +113,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const member = bindings.definition(candidate);
     if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) return true;
     if (bindings.hasDecorator(candidate, "DropDecorator")
-        || !matches(syntax, types, formation, required, signature, candidate, results.contracts, contract, reports)) {
+        || !matches(syntax, types, formation, required, signature, candidate, contracts, contract, reports)) {
         return !reports.stopped() && reports.report(Finding.member("IMPL02",
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
     }
@@ -123,16 +122,15 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
 }
 
 export function checkInterfaces(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-    results: mut<Conformance>, reports: mut<Reports>): boolean {
-    const contracts = results.contracts;
+    contracts: Contracts, results: mut<Conformance>, reports: mut<Reports>): boolean {
     for (let index: uint32 = 0; index < contracts.groupCount(); index += 1) {
         const group = contracts.group(index);
-        for (let slot: uint32 = 0; slot < rowCount(group); slot += 1) {
-            const contract = rowAt(group, slot);
+        for (let slot: uint32 = 0; slot < group.count(); slot += 1) {
+            const contract = contracts.inGroup(group, slot);
             const parent = contract.environment.owner.index();
             for (let member = parent + 1; member < bindings.count() && syntax.containingDeclaration(member) === parent; member += 1) {
                 const required = bindings.declarationAt(member);
-                if (!checkMember(syntax, bindings, types, formation, contract, required, results, reports)) return false;
+                if (!checkMember(syntax, bindings, types, formation, contracts, contract, required, results, reports)) return false;
             }
         }
     }

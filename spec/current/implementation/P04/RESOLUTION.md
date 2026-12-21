@@ -101,6 +101,13 @@ Use [interface values](../../GENERICS.md#interface-values) and the
 [invocation contract](../../LLD.md#5-read-surface). Distinguish **where
 the implementation is proved** from **where a method is called**.
 
+Store the argument environment once per claim, indexed by its source
+head. Group claim positions by receiver in source order. Keep the first
+position directly and allocate additional positions only for multiple
+claims. A match and a suspended witness request identify their selected
+head. Resume against that exact claim. Read the claim table separately
+from updating requirement signatures and implementation answers.
+
 1. **Signatures.** For each eligible applied interface, a slot is the
    exact requirement declaration in that application. Enumerate in
    declaration order. Use the existing conformance relation

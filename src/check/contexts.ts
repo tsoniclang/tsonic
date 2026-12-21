@@ -816,7 +816,7 @@ export class BodyBuilder {
         const owner = kind === "Nominal" ? types.nominalOwner(source) : null;
         if (owner !== null && !this.preparation.requireHeader(syntax, this.headers.inputs.pending(owner), node, reports)) return false;
         const receiver = owner === null ? source : this.headers.declaredType(owner);
-        const claims = this.headers.conformance.contracts;
+        const claims = this.headers.contracts;
         const count = union ? types.alternativeCount(destination) : 1;
         if (!reports.admitWork("conformance", count, site)) return false;
         let head: NodeId | null = null;
@@ -833,7 +833,7 @@ export class BodyBuilder {
             if (reports.stopped()) return false;
             if (claim === null) continue;
             if (head !== null) return false;
-            head = claim.head;
+            head = claim;
             selected = arm;
         }
         if (head === null || selected === null) return false;

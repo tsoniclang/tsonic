@@ -367,7 +367,7 @@ function settleCallables(syntax: Syntax, headers: Headers, builder: mut<BodyBuil
 }
 
 function outerContext(headers: Headers, builder: mut<BodyBuilder>, method: MethodSelection, reports: mut<Reports>, site: Span): Environment | null {
-    if (method.bound !== null) return headers.conformance.contracts.atHead(method.bound).environment;
+    if (method.bound !== null) return headers.contracts.atHead(method.bound).environment;
     const receiver = builder.action(method.base);
     if (receiver === null) throw new Error("Missing member receiver");
     return builder.substitutions.receiver(headers.types(), receiver.type, reports, site);
@@ -485,7 +485,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     }
     const context = substitutions.bind(types, declaration, argumentsList, reports, site);
     if (context === null) return null;
-    const claims = headers.conformance.contracts;
+    const claims = headers.contracts;
     let enclosing: Environment | null = null;
     let uses: List<ThreadUse> | null = null;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -507,8 +507,8 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const nominal = types.kind(actual) === "Nominal" ? types.nominalOwner(actual) : null;
         if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs.pending(nominal), call, reports)) return null;
         const receiver = nominal === null ? actual : headers.declaredType(nominal);
-        for (let index: uint32 = 0; index < rowCount(requirements); index += 1) {
-            const required = rowAt(requirements, index);
+        for (let index: uint32 = 0; index < requirements.count(); index += 1) {
+            const required = claims.inGroup(requirements, index);
             if (!reports.admitWork("conformance", 1, origin)) return null;
             if (findClaim(types, substitutions, claims, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;

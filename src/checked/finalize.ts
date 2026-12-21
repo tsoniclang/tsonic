@@ -34,7 +34,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     for (let position: uint32 = 0; position < interfaces.tableCount(); position += 1) {
         const witness = interfaces.table(position);
         const owner = witness.owner.index();
-        const claim = headers.conformance.contracts.atHead(witness.head);
+        const claim = headers.contracts.atHead(witness.head);
         const receiver = types.nominalOwner(witness.source);
         if (!witness.ready || types.kind(witness.source) !== "Nominal" || types.kind(witness.destination) !== "Interface"
             || types.open(witness.source) || types.open(witness.destination) || types.nominalOwner(witness.destination).index() !== owner

@@ -43,11 +43,11 @@ function implementation(headers: Headers, builder: mut<BodyBuilder>, caller: Ins
     requirement: DeclarationId, receiver: TypeId, reports: mut<Reports>, site: Span, node: NodeId): DeclarationId | null {
     const types = headers.types();
     const template = headers.declaredType(types.nominalOwner(receiver));
-    const claims = headers.conformance.contracts;
+    const claims = headers.contracts;
     const offered = findClaim(types, builder.substitutions, claims, template, receiver, claims.atHead(bound),
         caller.enclosing, caller.environment, reports, site);
     if (offered === null) return null;
-    const chosen = headers.implementation(offered.head, requirement);
+    const chosen = headers.implementation(offered, requirement);
     if (chosen === null) {
         builder.preparation.requireWitness(offered, requirement, node);
         return null;
@@ -163,17 +163,17 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
     if (source.index() === destination.index()) return true;
     if (types.kind(source) !== "Nominal" || types.open(source) || types.open(destination)) throw new Error("Invalid interface source");
     const owner = types.nominalOwner(destination);
-    const claims = headers.conformance.contracts;
-    const proof = claims.atHead(supply.head);
+    const claims = headers.contracts;
     const concrete = types.nominalOwner(source);
     if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(concrete), node, reports)) return false;
-    const claim = caller !== null && types.kind(supply.source) === "Variable"
+    const head = caller !== null && types.kind(supply.source) === "Variable"
         ? findClaim(types, builder.substitutions, claims, headers.declaredType(concrete), source,
-            proof, caller.enclosing, caller.environment, reports, site) : proof;
-    if (claim === null) {
+            claims.atHead(supply.head), caller.enclosing, caller.environment, reports, site) : supply.head;
+    if (head === null) {
         if (!reports.stopped()) reports.report(Finding.member("BOUND01", site, syntax.span(supply.head)));
         return false;
     }
+    const claim = claims.atHead(head);
     if (claim.environment.owner.index() !== owner.index() || types.nominalOwner(claim.receiver).index() !== concrete.index()) {
         throw new Error("Crossed witness claim");
     }
@@ -184,7 +184,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
         const requirement = new DeclarationId(next);
         const selected = headers.implementation(claim.head, requirement);
         if (selected === null) {
-            builder.preparation.requireWitness(claim, requirement, node);
+            builder.preparation.requireWitness(head, requirement, node);
             return false;
         }
         const declaration = new DeclarationId(selected);

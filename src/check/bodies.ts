@@ -167,7 +167,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     request: Witness, reports: mut<Reports>): boolean {
-    const claim = request.contract;
+    const claim = headers.contracts.atHead(request.head);
     const member = request.required;
     const types = headers.types();
     const source = request.source;
@@ -178,9 +178,8 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const target = bindings.member(owner, bindings.nameNode(member), "Instance");
         if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs.pending(target), source, reports)) return false;
     }
-    const results = headers.conformance;
-    if (!checkMember(syntax, bindings, types, headers.formation(), claim, member, results, reports)) return false;
-    const answers = nominal ? results.implementations : results.requirements;
+    if (!checkMember(syntax, bindings, types, headers.formation(), headers.contracts, claim, member, headers.conformance, reports)) return false;
+    const answers = nominal ? headers.conformance.implementations : headers.conformance.requirements;
     return answers.lookup(claim.head.index(), member.index()) !== null;
 }
 

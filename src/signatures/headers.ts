@@ -17,7 +17,7 @@ import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } f
 import type { ValueRequirements } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, Conformance } from "./interfaces.js";
-import { checkApplications } from "./contracts.js";
+import { checkApplications, Contracts } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
@@ -40,7 +40,8 @@ export class Headers {
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
-    readonly conformance: Conformance;
+    contracts: Contracts;
+    conformance: Conformance;
     inputs: HeaderInputs;
     threadUses: List<ThreadUse>;
     readonly external: ExternalBindings;
@@ -82,6 +83,7 @@ export class Headers {
     private pending: SignatureFormation | null;
 
     constructor(types: Types, syntax: Syntax, formation: SignatureFormation) {
+        this.contracts = new Contracts();
         this.conformance = new Conformance();
         this.inputs = new HeaderInputs();
         this.threadUses = createList<ThreadUse>();
@@ -127,15 +129,15 @@ export class Headers {
         return !reports.stopped();
     }
 
-    private contracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.conformance.contracts.collect(this.syntax, bindings, this.table, this.formation(), id.index(), reports);
+    private collectContracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        return this.contracts.collect(this.syntax, bindings, this.table, this.formation(), id.index(), reports);
     }
 
     resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const task = this.inputs.task(key);
         const id = task.declaration;
         if (task.domain) return this.formation().declareKinds(this.syntax, bindings, id, this.table, reports);
-        return this.form(bindings, id, reports) && this.contracts(bindings, id, reports);
+        return this.form(bindings, id, reports) && this.collectContracts(bindings, id, reports);
     }
 
     collect(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -144,7 +146,7 @@ export class Headers {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             if (this.syntax.kind(bindings.definition(id)) === "Method" && bindings.decorator(id) !== null) this.hasHooks = true;
-            if (this.inputs.pending(id) === null && !this.contracts(bindings, id, reports)) return false;
+            if (this.inputs.pending(id) === null && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
     }
@@ -155,7 +157,7 @@ export class Headers {
         this.claims = null;
         const formation = this.formation();
         return checkOverloads(this.syntax, bindings, this, reports)
-            && checkInterfaces(this.syntax, bindings, this.table, formation, this.conformance, reports)
+            && checkInterfaces(this.syntax, bindings, this.table, formation, this.contracts, this.conformance, reports)
             && this.pendingStorage.declare(this.syntax, bindings, this.table, this.annotations, reports)
             && checkCapabilities(this.syntax, bindings, this.table, this.annotations, claims, reports)
             && formation.requirements.finishRequirements(this.table, reports);
@@ -166,9 +168,9 @@ export class Headers {
         const values = formation.requirements;
         this.pending = null;
         this.inputs.finish();
-        if (!checkApplications(this.syntax, this.table, formation, this.conformance.contracts, this.threadUses, reports)) return false;
+        if (!checkApplications(this.syntax, this.table, formation, this.contracts, this.threadUses, reports)) return false;
         return values.finishRequirements(this.table, reports)
-            && this.conformance.checkDomains(this.syntax, this.table, values, reports);
+            && this.conformance.checkDomains(this.syntax, this.table, values, this.contracts, reports);
     }
 
     finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
