@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
@@ -364,7 +364,7 @@ export class Scanner {
         return "Word";
     }
 
-    finish(this: mut<Scanner>): SourceCursor {
+    finish(this: owned<Scanner>): SourceCursor {
         while (this.cursor.read() !== null) continue;
         return this.cursor;
     }

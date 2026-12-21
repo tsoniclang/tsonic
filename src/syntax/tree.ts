@@ -3,7 +3,7 @@ import type { Reports } from "../model/issues.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
-import { Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -11,7 +11,7 @@ import { type Completions, type Form, numericSyntax } from "./events.js";
 
 export type NodeKind = "Module" | Form;
 
-export class FunctionModifier {
+export class FunctionModifier implements ImplicitlyCopyable {
     readonly kind: "Async" | "Generator";
     readonly span: Span;
     readonly exported: boolean;
@@ -96,7 +96,7 @@ export class SyntaxBuilder {
 
     appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>,
         modifier: FunctionModifier | null): boolean {
-        const rows = this.rows;
+        let rows: mut<TreeRows | null> = this.rows;
         if (rows === null) throw new Error("Closed syntax");
         const last = events.count() - 1;
         const root = events.at(last);
@@ -149,7 +149,7 @@ export class SyntaxBuilder {
         return true;
     }
 
-    finish(this: mut<SyntaxBuilder>, cursor: SourceCursor, complete: boolean): ParsedFile {
+    finish(this: owned<SyntaxBuilder>, cursor: owned<SourceCursor>, complete: boolean): ParsedFile {
         const rows = this.rows;
         if (rows === null || cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
         this.rows = null;
@@ -162,7 +162,7 @@ export class ParsedFile {
     private readonly cursor: SourceCursor;
     private readonly intact: boolean;
 
-    constructor(rows: TreeRows, cursor: SourceCursor, complete: boolean) {
+    constructor(rows: owned<TreeRows>, cursor: owned<SourceCursor>, complete: boolean) {
         this.rows = rows;
         this.cursor = cursor;
         this.intact = complete;

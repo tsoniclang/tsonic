@@ -1,7 +1,7 @@
 import { Finding, type Reports } from "../model/issues.js";
 import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { mut, owned, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
@@ -29,7 +29,7 @@ class Parser {
         this.builder = new SyntaxBuilder(unit);
     }
 
-    parse(this: mut<Parser>, reports: mut<Reports>): ParsedFile | null {
+    parse(this: owned<Parser>, reports: mut<Reports>): ParsedFile | null {
         if (!this.scanner.scan(reports)) return null;
         while (this.scanner.kind() !== "End") {
             this.depth = 0;
@@ -80,7 +80,7 @@ class Parser {
     }
 
     private alias(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
-        const events = new Completions();
+        let events = new Completions();
         if (!this.typeHead(events, reports)) return false;
         if (this.scanner.kind() !== "Assign") return failure(this.scanner, reports, "Assign", "TypeAlias", false);
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) return false;
@@ -256,7 +256,7 @@ class Parser {
 
     private aggregate(this: mut<Parser>, start: uint32, leadingExport: boolean, reports: mut<Reports>): boolean {
         let exported = leadingExport;
-        const events = new Completions();
+        let events = new Completions();
         const contract = keyword(this.scanner, "interface");
         const form = contract ? "Interface" : "Class";
         if (this.scanner.kind() === "At") {
@@ -305,7 +305,7 @@ class Parser {
             return this.aggregate(start, exported, reports);
         }
         if (keyword(this.scanner, "const")) {
-            const events = new Completions();
+            let events = new Completions();
             const unmatched = readConstant(this.scanner, events, start, reports);
             if (unmatched === null) return this.builder.appendItem(exported, events, reports, null);
             this.depth = unmatched;
@@ -335,7 +335,7 @@ class Parser {
             modifier = new FunctionModifier("Generator", this.scanner.span(), exported);
             if (!this.scanner.scan(reports)) return false;
         }
-        const events = new Completions();
+        let events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
         if (!this.callable(external ? "ExternalFunction" : "Function", start, 0, name, events, reports)) return false;

@@ -77,7 +77,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     if (scanner.kind() !== "LBrace") return failure(scanner, reports, "LBrace", "ModuleList", true);
     if (!reports.admitNodes("link", 1, scanner.range(start, scanner.end()))) return false;
     if (!scanner.scan(reports)) return false;
-    const events = new Completions();
+    let events = new Completions();
     while (true) {
         if (!item(scanner, events, importing, allTypes, reports)) return false;
         if (scanner.kind() !== "Comma") break;

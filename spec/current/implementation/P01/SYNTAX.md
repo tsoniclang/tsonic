@@ -123,6 +123,12 @@ var void while with yield
    the tree for read-only coordinate lookup. After a limit, do not finish
    or advance.
 
+The parser owns its scanner and syntax builder. Parsing consumes the
+parser. Each declaration uses a writable completion buffer and appends
+through exclusive access to the open rows. Closing consumes both
+components. The parsed file owns the completed cursor and the tree rows,
+with no live mutable builder published alongside them.
+
 **Recovery order.** First propagate a limit. An Error token already owns its
 diagnostic. Otherwise recognize SYN04, SYN05 and an explicit SYN06 case before
 SYN03. Use SYN06 for Other and unimplemented top-level forms; use SYN03 for
