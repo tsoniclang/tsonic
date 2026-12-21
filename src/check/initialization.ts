@@ -446,7 +446,7 @@ export class Initialization {
         return creators;
     }
 
-    restoreCreators(this: mut<Initialization>, creators: List<Invocation>): void {
+    restoreCreators(this: mut<Initialization>, creators: owned<List<Invocation>>): void {
         if (this.creators !== null) throw new Error("Invocation already has a creator stack");
         this.creators = creators;
     }
@@ -545,23 +545,27 @@ export class Initialization {
         return slot;
     }
 
-    preview(this: mut<Initialization>, syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
-        if (!reports.admitWork("candidate", rowCount(this.refined), site)) return null;
-        let flow = new Initialization(null, syntax, this.arrow);
-        flow.reachable = this.reachable;
-        flow.paths = this.paths;
+    private takePlaces(this: mut<Initialization>): Places | null {
+        const places = this.paths;
         this.paths = null;
+        return places;
+    }
+
+    preview(this: mut<Initialization>, flow: mut<Initialization>, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork("candidate", rowCount(this.refined), site)) return false;
+        if (flow.paths !== null || rowCount(flow.refined) !== 0) throw new Error("Reused preview journal");
+        flow.reachable = this.reachable;
+        flow.paths = this.takePlaces();
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const view = rowAt(this.cells, this.refinedSlot(index)).state.view;
             if (view !== null && view.test !== null) flow.refine(rowAt(this.refined, index), view.type, view.test, site);
         }
-        return flow;
+        return true;
     }
 
     restorePlaces(this: mut<Initialization>, preview: mut<Initialization>): void {
-        if (this.paths !== null) throw new Error("Concurrent preview places");
-        this.paths = preview.paths;
-        preview.paths = null;
+        if (this.paths !== null || !preview.hasPlaces()) throw new Error("Missing preview handoff");
+        this.paths = preview.takePlaces();
     }
 
     view(place: Place): TypeId {

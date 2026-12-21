@@ -4,14 +4,14 @@ import { OperandExits } from "./operand-exits.js";
 import { Handlers } from "./handlers.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import type { Initialization } from "./initialization.js";
+import { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import { LocalAction, selectedSignature } from "./operations.js";
 
@@ -66,12 +66,12 @@ export class LocalFlow {
     writes: Initialization;
     private facts: ScalarFacts | null;
 
-    constructor(writes: Initialization, arrow: ArrowBody | null) {
+    constructor(syntax: Syntax, owner: DeclarationId | null, arrow: ArrowBody | null) {
         this.handlers = new Handlers();
         this.exits = null;
         this.resources = null;
         this.facts = null;
-        this.writes = writes;
+        this.writes = new Initialization(owner, syntax, arrow === null ? null : arrow.site);
         this.arrow = arrow;
     }
 

@@ -449,6 +449,13 @@ only while the root is captured. Stop at the first carrying journal
 or the defining invocation. Admit one access step per inspected
 journal. A preview or detached trial starts with no enclosing stack.
 
+Construct each initialization journal in its own local flow. For an
+argument preview, admit the refinement walk and copy just the active
+refinements and reachability. Hand the established place table to the
+preview by emptying its previous slot. Return it before handling any
+preview outcome, including interruption. If the preview was the first
+to need places, its table ends with that trial.
+
 A stored callback needs exclusive invocation if any reaching environment
 writes. Replacing the callback retires that requirement along with its
 previous supports. An exclusive callback parameter can supply a writer.

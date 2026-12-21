@@ -75,8 +75,8 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     const protectedOperation = call.protectedOperation;
     const prefix = call.literals === null ? null : call.literals.mark();
     const established = locals.writes.hasPlaces();
-    const flow = locals.writes.preview(syntax, site, reports);
-    if (flow === null) return false;
+    let trial = new LocalFlow(syntax, null, locals.arrow);
+    if (!locals.writes.preview(trial.writes, site, reports)) return false;
     const mark = builder.mark();
     const obligations = headers.mark();
     const findings = reports.beginFlow();
@@ -84,7 +84,6 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     inquiry.preview = new Alternatives();
     appendRow(inquiry.pending, call);
     builder.preparation.beginArguments();
-    let trial = new LocalFlow(flow, locals.arrow);
     const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
     if (established) locals.writes.restorePlaces(trial.writes);
     builder.preparation.endArguments();

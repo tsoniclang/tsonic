@@ -13,7 +13,7 @@ import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
 import { releaseFailure, Resources } from "./release.js";
-import { Initialization, type Split } from "./initialization.js";
+import type { Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
 import { Jump } from "./operations.js";
@@ -54,13 +54,13 @@ export class Invocation {
         this.root = root;
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
-        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, site);
-        if (site === null) this.locals = new LocalFlow(flow, null);
-        else {
+        let arrow: ArrowBody | null = null;
+        if (site !== null) {
             const closure = builder.action(site);
             if (closure === null || closure.kind !== "Closure") throw new Error("Missing closure");
-            this.locals = new LocalFlow(flow, new ArrowBody(site, headers.types().resultType(closure.type)));
+            arrow = new ArrowBody(site, headers.types().resultType(closure.type));
         }
+        this.locals = new LocalFlow(syntax, constructor ? bindings.parent(owner) : null, arrow);
     }
 }
 
@@ -76,9 +76,8 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     while (true) {
         const arrow = frame.locals.arrow === null ? null : frame.locals.arrow.site;
         if (!builder.preparation.trial() && frame.locals.resources === null) {
-            let resources = new Resources(arrow ?? definition);
-            if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
-            frame.locals.resources = resources;
+            frame.locals.resources = new Resources(arrow ?? definition);
+            if (!frame.locals.resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
             if (arrow === null && bindings.hasDecorator(owner, "DropDecorator")
                 && !builder.failures.protect(syntax, root, syntax.span(definition), dropRisk, reports)) return false;
         }
