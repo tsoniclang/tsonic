@@ -451,7 +451,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || !sameMethod(member, operation)
                     || (bound !== null && (contract === null || contract.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
                         || headers.contracts.atHead(bound).receiver.index() !== base.type.index()
-                        || (operation.actuals === null && headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index())))
+                        || (operation.actuals === null && !sameTypeId(headers.requirementType(bound, operation.declaration), operation.type))))
                     || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                     || operation.base.index() !== syntax.child(site, 0).index()
                     || (base.kind === "ClassQualifier") !== (operation.access === "Static")

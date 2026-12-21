@@ -1,7 +1,7 @@
 import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, sameDeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Methods } from "./selection.js";
@@ -82,16 +82,16 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
         const claim = headers.contracts.inGroup(group, index);
         const member = bindings.instanceMember(claim.environment.owner, name);
         if (member === null) continue;
-        const signature = headers.conformance.requirements.lookup(claim.head.index(), member.index());
+        const signature = headers.requirementType(claim.head, member);
         if (signature === null) {
             builder.preparation.requireWitness(claim.head, member, name);
             return null;
         }
         if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
             if (fixed === null) fixed = new PairIndex();
-            if (fixed.insert(member.index(), signature, 0) !== null) continue;
+            if (fixed.insert(member.index(), signature.index(), 0) !== null) continue;
         }
-        const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
+        const selection = new MethodSelection("MethodTarget", signature, member,
             syntax.child(node, 0), headers.receiverAccess(syntax, member), claim.head, null);
         if (methods === null) methods = new Methods(selection);
         else methods.append(selection);
@@ -102,7 +102,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: mut<Headers>,
     node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, position: ExpressionPosition,
     owned: boolean, reports: mut<Reports>): FieldSelection | Methods | ResourceTarget | PayloadSelection | null {
-    const initialization = writes.owner === null ? null : writes;
+    const constructing = writes.owner !== null;
     const subject = builder.delivered(syntax, syntax.child(node, 0));
     const base = builder.action(subject);
     if (base === null) return null;
@@ -151,7 +151,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.unselected(syntax.span(name), related));
             return null;
         }
-        if (base.kind === "Receiver" && initialization !== null && !initialization.readableReceiver()) {
+        if (base.kind === "Receiver" && constructing && !writes.readableReceiver()) {
             reports.report(Finding.member("FIELD03", syntax.span(node), related));
             return null;
         }
@@ -170,14 +170,14 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const view = place === null || position.write() ? type : writes.view(place);
     let installation: ResultAccess = "Value";
     if (position.destination()) {
-        const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : null;
+        const state = base.kind === "Receiver" && constructing ? writes.field(member) : null;
         const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
         if (position.write() && state !== null && state.empty()) installation = access;
         if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && access !== "Value") {
             reports.report(Finding.access("LOAN01", syntax.span(node), related));
             return null;
         }
-        if (base.kind === "Receiver" && initialization !== null && position.update() && !initialization.readableField(member)) {
+        if (base.kind === "Receiver" && constructing && position.update() && !writes.readableField(member)) {
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
@@ -187,7 +187,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }
-    } else if (base.kind === "Receiver" && initialization !== null && !initialization.readableField(member)) {
+    } else if (base.kind === "Receiver" && constructing && !writes.readableField(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
     } else if (!builder.preparation.trial() && owned && !supportsCopy(headers.types(), view, "ImplicitlyCopyable", reports, syntax.span(node))) {

@@ -72,7 +72,7 @@ export class Headers {
     private table: Types;
     private signatures: SignatureState;
     contracts: Contracts;
-    conformance: Conformance;
+    private conformance: Conformance;
     inputs: HeaderInputs;
     threadUses: List<ThreadUse>;
     external: ExternalBindings;
@@ -136,7 +136,8 @@ export class Headers {
     }
 
     checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
-        return checkMember(bindings.syntax(), bindings, this.table, this.signatures.edit(), this.contracts, claim, member, this.conformance, reports);
+        return checkMember(bindings.syntax(), bindings, this.table, this.signatures.edit(), this.contracts, claim, member, this.conformance, reports)
+            && this.conformance.answered(claim.head, member, this.table.kind(claim.receiver) === "Nominal");
     }
 
     resolveClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, required: Contract,
@@ -281,8 +282,12 @@ export class Headers {
     editTypes(this: mut<Headers>): mut<Types> { return this.table; }
     resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.decisions().get(syntax.definition(id.index())) !== null; }
 
-    implementation(head: NodeId, requirement: DeclarationId): uint32 | null {
-        return this.conformance.implementations.lookup(head.index(), requirement.index());
+    implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
+        return this.conformance.implementation(head, requirement);
+    }
+
+    requirementType(head: NodeId, member: DeclarationId): TypeId | null {
+        return this.conformance.requirement(head, member);
     }
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {

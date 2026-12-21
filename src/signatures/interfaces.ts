@@ -1,6 +1,6 @@
 import { grantsTransfer } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
+import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -22,8 +22,8 @@ class MethodPair {
 }
 
 export class Conformance {
-    implementations: PairIndex;
-    requirements: PairIndex;
+    private implementations: PairIndex;
+    private requirements: PairIndex;
     private pending: List<MethodPair>;
 
     constructor() {
@@ -32,8 +32,27 @@ export class Conformance {
         this.pending = createList<MethodPair>();
     }
 
-    implement(this: mut<Conformance>, head: uint32, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
-        this.implementations.insert(head, required.index(), candidate.index());
+    answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+        return concrete ? this.implementations.lookup(head.index(), required.index()) !== null
+            : this.requirements.lookup(head.index(), required.index()) !== null;
+    }
+
+    implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
+        const id = this.implementations.lookup(head.index(), required.index());
+        return id === null ? null : new DeclarationId(id);
+    }
+
+    requirement(head: NodeId, required: DeclarationId): TypeId | null {
+        const id = this.requirements.lookup(head.index(), required.index());
+        return id === null ? null : new TypeId(id);
+    }
+
+    recordRequirement(this: mut<Conformance>, head: NodeId, required: DeclarationId, signature: TypeId): void {
+        this.requirements.insert(head.index(), required.index(), signature.index());
+    }
+
+    implement(this: mut<Conformance>, head: NodeId, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
+        this.implementations.insert(head.index(), required.index(), candidate.index());
         if (generic) appendRow(this.pending, new MethodPair(required, candidate));
     }
 
@@ -94,10 +113,8 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     contracts: Contracts, contract: Contract, required: DeclarationId, results: mut<Conformance>, reports: mut<Reports>): boolean {
     const site = syntax.span(contract.site);
     const head = contract.head;
-    const index = required.index();
     const owner = types.kind(contract.receiver) === "Nominal" ? types.nominalOwner(contract.receiver) : null;
-    const answers = owner === null ? results.requirements : results.implementations;
-    if (answers.lookup(head.index(), index) !== null) return true;
+    if (results.answered(head, required, owner !== null)) return true;
     if (!reports.admitWork("conformance", 1, site)) return false;
     const name = bindings.nameNode(required);
     const expected = formation.annotations.get(bindings.definition(required));
@@ -105,7 +122,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
     if (signature === null) return !reports.stopped();
     if (owner === null) {
-        results.requirements.insert(head.index(), index, signature.index());
+        results.recordRequirement(head, required, signature);
         return true;
     }
     const candidate = bindings.instanceMember(owner, name);
@@ -117,7 +134,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
         return !reports.stopped() && reports.report(Finding.member("IMPL02",
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
     }
-    results.implement(head.index(), required, candidate, syntax.typeParameterCount(member) !== 0);
+    results.implement(head, required, candidate, syntax.typeParameterCount(member) !== 0);
     return true;
 }
 

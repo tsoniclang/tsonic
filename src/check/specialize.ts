@@ -52,7 +52,7 @@ function implementation(headers: mut<Headers>, builder: mut<BodyBuilder>, caller
         builder.preparation.requireWitness(offered, requirement, node);
         return null;
     }
-    return new DeclarationId(chosen);
+    return chosen;
 }
 
 function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, specialization: InstanceId | null, node: NodeId,
@@ -183,16 +183,15 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     for (let next = first; next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
         if (!reports.admitWork("conformance", 1, site)) return false;
         const requirement = new DeclarationId(next);
-        const selected = headers.implementation(claim.head, requirement);
-        if (selected === null) {
+        const declaration = headers.implementation(claim.head, requirement);
+        if (declaration === null) {
             builder.preparation.requireWitness(head, requirement, node);
             return false;
         }
-        const declaration = new DeclarationId(selected);
         const declared = headers.callableType(syntax, requirement);
         const signature = builder.substitutions.member(headers.editTypes(), destination, declared, reports, site);
         if (signature === null) return false;
-        const target = syntax.isTemplate(selected)
+        const target = syntax.isTemplate(declaration.index())
             ? request(headers, builder, declaration, source, null, signature, reports, site, specialization)
             : new Destination(declaration, null);
         if (target === null) return false;

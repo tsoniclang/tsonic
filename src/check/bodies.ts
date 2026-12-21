@@ -196,9 +196,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const target = bindings.instanceMember(owner, bindings.nameNode(member));
         if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs, target, source, reports)) return false;
     }
-    if (!headers.checkWitness(bindings, claim, member, reports)) return false;
-    const answers = nominal ? headers.conformance.implementations : headers.conformance.requirements;
-    return answers.lookup(claim.head.index(), member.index()) !== null;
+    return headers.checkWitness(bindings, claim, member, reports);
 }
 
 function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, expansion: mut<Expansion>,

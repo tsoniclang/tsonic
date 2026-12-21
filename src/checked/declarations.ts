@@ -1,6 +1,6 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
-import { type ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -116,8 +116,8 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
             const method = headers.implementation(head, requirement);
             const name = bindings.nameNode(requirement);
             const member = method === null ? null : bindings.instanceMember(declaration, name);
-            if (method === null || member === null || member.index() !== method
-                || syntax.kind(syntax.definition(method)) !== "Method" || syntax.restricted(syntax.definition(method))) {
+            if (method === null || !sameDeclarationId(member, method)
+                || syntax.kind(bindings.definition(method)) !== "Method" || syntax.restricted(bindings.definition(method))) {
                 throw new Error("Crossed implementation");
             }
         }

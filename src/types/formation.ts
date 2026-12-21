@@ -781,8 +781,8 @@ export class Types {
     }
 
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        const bounds = requirement === "Sendable" ? this.sends : this.shares;
-        return bounds !== null && bounds.lookup(owner.index(), slot) !== null;
+        if (requirement === "Sendable") return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
+        return this.shares !== null && this.shares.lookup(owner.index(), slot) !== null;
     }
 
     threadConstrained(owner: DeclarationId, slot: uint32): boolean {

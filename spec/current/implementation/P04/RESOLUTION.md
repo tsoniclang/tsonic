@@ -123,6 +123,11 @@ position directly and allocate additional positions only for multiple
 claims. A match and a suspended witness request identify their selected
 head. Resume against that exact claim. Read the claim table separately
 from updating requirement signatures and implementation answers.
+Keep both indexes private to conformance. A generic receiver's answer
+is a signature type ID. A concrete claim's answer is a method declaration
+ID. Test readiness against the matching index for the same head and
+requirement after resuming a request. A check that continued after a
+diagnostic or a missing annotation can still have no answer.
 
 1. **Signatures.** For each eligible applied interface, a slot is the
    exact requirement declaration in that application. Enumerate in

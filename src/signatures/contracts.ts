@@ -1,3 +1,4 @@
+import type { Application } from "./kinds.js";
 import type { TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
@@ -214,7 +215,7 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
 
 export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
     claims: Contracts, uses: mut<List<ThreadUse>>, reports: mut<Reports>): boolean {
-    const applications = formation.kinds.applications;
+    const applications: borrow<List<Application>> = formation.kinds.applications;
     for (let index: uint32 = 0; index < rowCount(applications); index += 1) {
         const application = rowAt(applications, index);
         const target = application.target;

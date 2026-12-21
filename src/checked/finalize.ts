@@ -46,7 +46,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
-                || headers.implementation(claim.head, slot.requirement) !== target.declaration.index()
+                || !sameDeclarationId(headers.implementation(claim.head, slot.requirement), target.declaration)
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
@@ -125,7 +125,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                             const head = syntax.constraintHead(bound);
                             for (let member = owner.index() + 1; member < bindings.count()
                                 && syntax.containingDeclaration(member) === owner.index(); member += 1) {
-                                if (headers.conformance.requirements.lookup(head.index(), member) === null) {
+                                if (headers.requirementType(head, bindings.declarationAt(member)) === null) {
                                     throw new Error("Missing applied requirement");
                                 }
                             }

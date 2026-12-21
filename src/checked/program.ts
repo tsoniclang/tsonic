@@ -57,7 +57,7 @@ export class CheckedProgram {
         if (!member.ok()) return Read.failure<DeclarationRef>(member.issue());
         const method = this.#data.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));
         if (method === null) return Read.crossed<DeclarationRef>();
-        return Read.success(issueCredential(this.#data.refs.declaration, method));
+        return Read.success(issueCredential(this.#data.refs.declaration, method.index()));
     }
 
     type(reference: TypeRef): Read<CheckedType> {
