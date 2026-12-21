@@ -257,7 +257,7 @@ export class Frame {
         }
     }
 
-    take(this: mut<Frame>, value: Fact | null, cell: Location | null = null): void {
+    take(this: mut<Frame>, value: Fact | null, cell: Location | null): void {
         if (this.borrowing === "Bind") {
             if (cell === null || this.action.kind !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;

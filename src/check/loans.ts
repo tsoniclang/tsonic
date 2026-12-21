@@ -22,7 +22,7 @@ type Permission = "Read" | "Mut";
 type Need = "Value" | "Cleanup" | NodeId;
 
 export function canCarry(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    storage: TypeId, site: NodeId, reports: mut<Reports>, mode: "Potential" | "BorrowedStorage" = "Potential"): boolean {
+    storage: TypeId, site: NodeId, reports: mut<Reports>, mode: "Potential" | "BorrowedStorage"): boolean {
     const profile = builder.releases.profile(syntax, bindings, headers, builder, storage, site, reports);
     return profile === null || profile.borrows || (mode === "Potential" && profile.possible);
 }
@@ -36,7 +36,7 @@ export class Support {
     readonly path: Origin | null;
     readonly cleanup: boolean;
 
-    constructor(place: Place, site: NodeId, carried: boolean, exclusive: boolean, path: Origin | null = null, cleanup: boolean = false) {
+    constructor(place: Place, site: NodeId, carried: boolean, exclusive: boolean, path: Origin | null, cleanup: boolean) {
         this.cleanup = cleanup;
         this.path = path;
         this.place = place;
@@ -224,7 +224,7 @@ export class Loans {
         return loan != null && (need === "Value" || loan.cleanup);
     }
 
-    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null): List<Support> | null {
+    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null): List<Support> | null {
         const loan = this.lookup(root)?.binding;
         if (loan == null) return null;
         if (loan.positions === null && (part === null || part.depth === 0)) return loan.sources;
@@ -255,13 +255,13 @@ export class Loans {
     }
 
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
-        need: Need = "Value"): boolean {
+        need: Need): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
             if (source.carried) continue;
             if (!this.touch(syntax, writes, source.place, source.exclusive ? "Mut" : "Read", site, reports, need)) return false;
-            if (source.exclusive && !writes.invalidate(source.place, true, site, reports)) return false;
+            if (source.exclusive && !writes.invalidate(source.place, true, site, reports, null)) return false;
         }
         return true;
     }
@@ -300,19 +300,19 @@ export class Loans {
     }
 
     bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, mode: Permission, sources: List<Support>,
-        lifetime: NodeId = local): void {
+        lifetime: NodeId): void {
         const loan = new Loan(local, mode, sources);
         this.family(local).binding = loan;
         for (let slot: uint32 = 0; slot < rowCount(sources); slot += 1) {
             const source = rowAt(sources, slot);
             if (source.cleanup) loan.cleanup = true;
             if (!source.carried) appendRow(this.family(source.place.root).children, new Child(loan, source.place, source.exclusive, slot));
-            writes.grant(local, slot, lifetime);
+            writes.grant(local, slot, lifetime, null);
         }
     }
 
-    require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null,
-        need: Need = "Value"): boolean {
+    require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,
+        need: Need): boolean {
         const invalid = this.invalid(writes, root, part, site, reports, need);
         if (invalid === null) return !reports.stopped();
         const self = need !== "Value" && need !== "Cleanup" && need.index() === invalid.index();
@@ -321,7 +321,7 @@ export class Loans {
     }
 
     invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>,
-        need: Need = "Value"): NodeId | null {
+        need: Need): NodeId | null {
         const destination = need === "Value" || need === "Cleanup" ? null : need.index();
         if (root.index() === destination) return root;
         const cleanupOnly = need === "Cleanup";
@@ -351,7 +351,7 @@ export class Loans {
     }
 
     touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Permission | "Store", site: Span, reports: mut<Reports>,
-        need: Need = "Value"): boolean {
+        need: Need): boolean {
         // A store displaces children here. The write checks whether the
         // location or its cleanup actually needs the previous backing.
         if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place, need)) return false;
@@ -374,8 +374,8 @@ export class Loans {
     }
 
     within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: Initialization, owner: NodeId, contract: ResultBinding,
-        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null = null,
-        returning: mut<List<Support>> | null = null): boolean {
+        sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null,
+        returning: mut<List<Support>> | null): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
         let pending = createList<Support>();
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
@@ -483,7 +483,7 @@ class Requirement {
     readonly required: TypeId | null;
     readonly transfer: Transfer | null;
 
-    constructor(node: NodeId, mode: Permission, required: TypeId | null, transfer: Transfer | null = null) {
+    constructor(node: NodeId, mode: Permission, required: TypeId | null, transfer: Transfer | null) {
         this.transfer = transfer;
         this.node = node;
         this.mode = mode;
@@ -549,7 +549,7 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
 
 export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>,
-    purpose: "Referent" | "Environment" | "Guard" | "Immediate" | "Prepared" | NodeId = "Referent"): List<Support> | null {
+    purpose: "Referent" | "Environment" | "Guard" | "Immediate" | "Prepared" | NodeId): List<Support> | null {
     const definition = bindings.definition(owner);
     const types = headers.types();
     const immediate = purpose === "Immediate" || purpose === "Prepared";
@@ -580,14 +580,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         }
         const carrying = (environment || demand.transfer !== null) && demand.required !== null;
         if (carrying) {
-            if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports)) continue;
+            if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports, "Potential")) continue;
             if (reports.stopped()) return null;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
                 appendRow(pending, new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind === "Closure") {
-                const captures = writes.loans?.carried(writes, node, site, reports) ?? null;
+                const captures = writes.loans?.carried(writes, node, site, reports, null) ?? null;
                 if (reports.stopped()) return null;
                 if (captures !== null) {
                     if (!reports.admitWork("access", rowCount(captures), site)) return null;
@@ -599,7 +599,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
                 if (action.captures?.writes && !forward(sources,
-                    new Support(writes.places().root(node, action.type), node, true, true),
+                    new Support(writes.places().root(node, action.type, null), node, true, true, null, false),
                     demand.transfer, site, reports)) return null;
                 continue;
             }
@@ -644,7 +644,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
                 if (place.root.index() === replacement?.index()) {
-                    if (!forward(sources, new Support(place, node, true, false), demand.transfer, site, reports)) return null;
+                    if (!forward(sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
                 const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
@@ -661,7 +661,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     && kind !== "Method" && kind !== "Using") continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
-            if (!forward(sources, new Support(place, node, carrying, demand.mode === "Mut"), demand.transfer, site, reports)) return null;
+            if (!forward(sources, new Support(place, node, carrying, demand.mode === "Mut", null, false), demand.transfer, site, reports)) return null;
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
@@ -672,7 +672,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
         if (immediate && !carrying && demand.mode === "Read" && (signature === null || types.resultBinding(signature).access === "Value")) {
-            const temporary = new Support(writes.places().root(node, delivered), node, false, false);
+            const temporary = new Support(writes.places().root(node, delivered, null), node, false, false, null, false);
             if (!forward(sources, temporary, demand.transfer, site, reports)) return null;
             appendRow(pending, new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
             continue;
@@ -734,7 +734,8 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const operand = action.kind === "Return" || action.kind === "BindLocal"
         ? syntax.child(node, syntax.childCount(node) - 1) : node;
     const sourceAction = builder.action(syntax.ungroup(operand));
-    const environment = access === "Value" && sourceAction !== null && canCarry(syntax, bindings, headers, builder, sourceAction.type, operand, reports);
+    const environment = access === "Value" && sourceAction !== null && canCarry(syntax, bindings, headers, builder, sourceAction.type, operand, reports,
+        "Potential");
     if (reports.stopped()) return false;
     if (access === "Value" && !environment) return true;
     const storage = action.kind === "BindLocal" ? action.storage : destination;
@@ -751,8 +752,8 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
-    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports)) return false;
-    if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);
+    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, "Value")) return false;
+    if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources, node);
     else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, mode, returning ?? sources, scope);
     return true;
 }

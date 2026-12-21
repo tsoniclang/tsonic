@@ -44,7 +44,7 @@ export class ModuleValues {
     constructor() {
         this.requests = new NodeList();
         this.counts = new NodeList();
-        this.facts = new ScalarFacts("Initializers");
+        this.facts = new ScalarFacts("Initializers", null);
     }
 
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -68,7 +68,7 @@ export class ModuleValues {
             const target = bindings.expressionValue(syntax, owner, site);
             if (target === "Absence" || target?.kind !== "Constant" || headers.resolved(target.owner)) continue;
             if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
-            preparation.needType(syntax, target.owner, site, reports);
+            preparation.needType(syntax, target.owner, site, reports, null);
             if (reports.stopped() || preparation.pending()) return !reports.stopped();
         }
         return true;

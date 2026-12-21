@@ -129,7 +129,7 @@ export class ChargeSite {
         key: ModuleKey | null,
         span: Span | null,
         operation: Operation,
-        request: ChargeSite | null = null,
+        request: ChargeSite | null,
     ) {
         if (operation === "inventory") {
             if (key !== null || span !== null) throw new RangeError("Inventory charge site requires no key or span");

@@ -90,7 +90,7 @@ class Parser {
         }
         const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
         events.close("TypeAlias", this.scanner.range(start, end), 0);
-        if (!this.builder.appendItem(exported, events, reports)) return false;
+        if (!this.builder.appendItem(exported, events, reports, null)) return false;
         return !terminated || this.scanner.scan(reports);
     }
 
@@ -287,7 +287,7 @@ class Parser {
             } else if (!this.member(events, reports)) return false;
         }
         events.close(form, this.scanner.range(start, this.scanner.end()), 0);
-        return this.builder.appendItem(exported, events, reports) && this.scanner.scan(reports);
+        return this.builder.appendItem(exported, events, reports, null) && this.scanner.scan(reports);
     }
 
     private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
@@ -306,7 +306,7 @@ class Parser {
         if (keyword(this.scanner, "const")) {
             const events = new Completions();
             const unmatched = readConstant(this.scanner, events, start, reports);
-            if (unmatched === null) return this.builder.appendItem(exported, events, reports);
+            if (unmatched === null) return this.builder.appendItem(exported, events, reports, null);
             this.depth = unmatched;
             return false;
         }

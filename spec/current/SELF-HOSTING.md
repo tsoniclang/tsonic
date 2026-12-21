@@ -84,7 +84,11 @@ if its actual execution would differ. In particular:
 - Declare each instance field with its storage type and install it
   explicitly in the constructor. Keep dependencies in initialization
   order, including members built from an earlier field. Do not depend on
-  seed-only field initializers or automatic default values.
+  seed-only field initializers or automatic default values. Give
+  internal operations fixed arity. Pass optional data as a typed
+  alternative and pass access, lifetime and result conventions from
+  the decision that chose them. The documented seed project input
+  defaults remain part of its public admission interface.
 - Use published scalar operations or prove the range of the actual update.
   If an ordinal is below an admitted length, increment only when the next
   value is representable. Do not assume that every JS `+` wraps. Numeric

@@ -77,7 +77,7 @@ export class Operator {
 
     readonly underQuestion: boolean;
 
-    constructor(form: Pending, first: uint32, start: uint32, underQuestion = false) {
+    constructor(form: Pending, first: uint32, start: uint32, underQuestion: boolean) {
         this.underQuestion = underQuestion;
         this.form = form;
         this.first = first;
@@ -185,7 +185,7 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     }
     events.close("ConstructorTarget", scanner.range(name.start(), end), first);
     if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", "Expression", false);
-    appendRow(pending, new Operator("Construct", first, start));
+    appendRow(pending, new Operator("Construct", first, start, false));
     return scanner.scan(reports);
 }
 
@@ -249,7 +249,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                     if (!arrowInputs(scanner, events, outer + rowCount(pending), reports)) return false;
                     if (scanner.kind() === "LBrace") return "Block";
                 } else {
-                    appendRow(pending, new Operator(form, events.count(), scanner.start()));
+                    appendRow(pending, new Operator(form, events.count(), scanner.start(), false));
                     if (!scanner.scan(reports)) return false;
                 }
                 continue;
@@ -287,7 +287,8 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!blockEnd && (token === "LParen" || token === "LBracket" || applied)) {
             if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
             const base = events.at(end - 1);
-            appendRow(pending, new Operator(token === "LBracket" ? "Index" : "Call", end - base.width, base.span.start()));
+            appendRow(pending, new Operator(token === "LBracket" ? "Index" : "Call", end - base.width, base.span.start(),
+                false));
             if (!scanner.scan(reports)) return false;
             needOperand = true;
             continue;
@@ -317,7 +318,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!blockEnd && (infix !== null || token === "Question")) {
             if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
             const left = events.at(events.count() - 1);
-            appendRow(pending, new Operator(infix ?? "Consequent", events.count() - left.width, left.span.start()));
+            appendRow(pending, new Operator(infix ?? "Consequent", events.count() - left.width, left.span.start(), false));
             if (!scanner.scan(reports)) return false;
             needOperand = true;
             continue;

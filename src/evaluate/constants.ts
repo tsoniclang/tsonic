@@ -52,7 +52,7 @@ export class ScalarFacts {
 
     private readonly owner: Instance | null;
 
-    constructor(phase: "Initializers" | "Body", owner: Instance | null = null) {
+    constructor(phase: "Initializers" | "Body", owner: Instance | null) {
         this.functions = null;
         this.pendingTest = false;
         this.layouts = null;
@@ -76,7 +76,7 @@ export class ScalarFacts {
         if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) appendRow(this.values, fact);
     }
 
-    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, trial: boolean, pending: boolean = false): Fact {
+    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Step>>, trial: boolean, pending: boolean): Fact {
         while (rowCount(stack) > 1) {
             const input = popRow(stack);
             const parent = rowAt(stack, rowCount(stack) - 1);
@@ -102,7 +102,7 @@ export class ScalarFacts {
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
-        reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth = false): Fact | null {
+        reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
             reports.resumeEvaluation(rowAt(saved, rowCount(saved) - 1).active);
@@ -286,7 +286,7 @@ export class ScalarFacts {
                     if (target === undefined) throw new Error("Missing call destination");
                     const body = builder.checkedBody(target);
                     if (body === null) {
-                        builder.preparation.need(syntax, target, frame.node, reports);
+                        builder.preparation.need(syntax, target, frame.node, reports, null);
                         return this.suspend(builder, stack, frame.active, reports);
                     }
                     if (!frame.running && syntax.isTemplate(target.index())) {
@@ -350,7 +350,7 @@ export class ScalarFacts {
                     }
                     if (fact === "Dynamic") return this.dynamic(stack, builder.preparation.trial(),
                         this.index.lookup(child.index(), deferred) !== null);
-                    frame.take(enabled ? fact : null);
+                    frame.take(enabled ? fact : null, null);
                     continue;
                 }
                 if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
@@ -373,7 +373,7 @@ export class ScalarFacts {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
                 if (!eligible(syntax, types, action, request !== null && !staticInput, environment !== null, instance)) {
-                    return request === null ? this.dynamic(stack, builder.preparation.trial()) : failure(syntax, request, child, stack, "CONST03", reports);
+                    return request === null ? this.dynamic(stack, builder.preparation.trial(), false) : failure(syntax, request, child, stack, "CONST03", reports);
                 }
                 const active = frame.active + (frame.invocation?.depth() ?? 0);
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
@@ -389,7 +389,7 @@ export class ScalarFacts {
             if (frame.enabled && frame.action.kind === "ConstantRead" && !this.initializers
                 && builder.preparation.current() !== null && builder.action(frame.action.definition) === null) {
                 if (truth && builder.preparation.active(frame.action.declaration)) return "Dynamic";
-                builder.preparation.need(syntax, frame.action.declaration, frame.node, reports);
+                builder.preparation.need(syntax, frame.action.declaration, frame.node, reports, null);
                 return this.suspend(builder, stack, frame.active, reports);
             }
             if ((frame.action.kind === "BindLocal" || frame.action.kind === "DeclareLocal")
@@ -423,7 +423,7 @@ export class ScalarFacts {
                 return failure(syntax, request, frame.node, stack, "CONST03", reports);
             }
             if (value === "Dynamic" && request !== null && frame.action.kind === "ConstantRead") return null;
-            if (value === "Dynamic") return request === null ? this.dynamic(stack, builder.preparation.trial())
+            if (value === "Dynamic") return request === null ? this.dynamic(stack, builder.preparation.trial(), false)
                 : failure(syntax, request, frame.node, stack, "CONST03", reports);
             if (request !== null && frame.action.kind === "Comptime" && frame.action.ready(frame.instance?.ordinal ?? 0) === null && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
@@ -524,7 +524,7 @@ export class ScalarFacts {
         if (action?.kind !== "Comptime") throw new Error("Expected explicit request");
         if (action.ready(this.owner?.ordinal ?? 0) !== null) return true;
         if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
-        return this.read(syntax, builder, headers.types(), node, reports, new Demand(node, headers), site) !== null;
+        return this.read(syntax, builder, headers.types(), node, reports, new Demand(node, headers), site, false) !== null;
     }
 
     require(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, headers: Headers, definition: NodeId,
@@ -535,7 +535,8 @@ export class ScalarFacts {
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
-        const value = prior === null ? this.read(syntax, builder, headers.types(), node, reports, new Demand(request, headers), site)
+        const value = prior === null ? this.read(syntax, builder, headers.types(), node, reports, new Demand(request, headers), site,
+            false)
             : rowAt(this.values, prior);
         if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
         if (value === null || !isConstant(value) || !reports.admitEvaluationBytes(site, scalarBytes)) return null;

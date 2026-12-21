@@ -26,7 +26,7 @@ export class Candidate {
 
     readonly threadUses: List<ThreadUse> | null;
 
-    constructor(position: uint32, signature: TypeId, actuals: TypeList | null, uses: List<ThreadUse> | null = null) {
+    constructor(position: uint32, signature: TypeId, actuals: TypeList | null, uses: List<ThreadUse> | null) {
         this.threadUses = uses;
         this.position = position;
         this.signature = signature;
@@ -165,7 +165,7 @@ class Solutions {
     progress(): uint32 { return this.solved; }
 
     matchInput(this: mut<Solutions>, syntax: Syntax, headers: Headers, formal: TypeId, argument: Action | PendingArrow,
-        site: Span, reports: mut<Reports>, probe: mut<Arm> | null = null): boolean {
+        site: Span, reports: mut<Reports>, probe: mut<Arm> | null): boolean {
         const types = headers.types();
         if (argument.kind !== "Arrow") return this.match(types, formal, argument.type, site, reports, probe);
         const arrow = argument.site;
@@ -385,7 +385,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     if (supplied !== null && explicit > count) {
         return chooseRight<Candidate, Finding>(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));
     }
-    if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null));
+    if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
     if (!reports.admitWork("candidate", count, site)) return null;
     const solution = new Solutions(declaration, explicit, count);
     const parameters = new TypeList();
@@ -450,7 +450,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
                 appendRow(deferred, new CallableEquation(formal, argument, syntax.span(node)));
                 continue;
             }
-            if (!solution.matchInput(syntax, headers, formal, argument, syntax.span(node), reports)) {
+            if (!solution.matchInput(syntax, headers, formal, argument, syntax.span(node), reports, null)) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }

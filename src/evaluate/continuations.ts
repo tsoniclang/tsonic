@@ -43,7 +43,7 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Li
     cause: "CONST02" | "CONST03", reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
-    if (trace !== null) reports.report(Finding.constant(cause, primary, trace.first, trace.trail));
+    if (trace !== null) reports.report(Finding.constant(cause, primary, trace.first, trace.trail, null));
     return null;
 }
 

@@ -85,7 +85,7 @@ export class Problems {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
         const modules = new Counter("modules", limits.modules());
-        if (!modules.admit(count, new ChargeSite(null, null, "inventory"))) {
+        if (!modules.admit(count, new ChargeSite(null, null, "inventory", null))) {
             this.failure = chooseRight<InputIssue, LimitIssue>(modules.issue());
             return false;
         }
@@ -97,7 +97,7 @@ export class Problems {
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
-        if (this.work.admit(count, new ChargeSite(null, null, "inventory"))) return true;
+        if (this.work.admit(count, new ChargeSite(null, null, "inventory", null))) return true;
         this.failure = chooseRight<InputIssue, LimitIssue>(this.work.issue());
         return false;
     }
@@ -117,7 +117,7 @@ export class Problems {
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): boolean {
         if (this.stopped()) return false;
         if (this.bytes === null) throw new Error("No inventory");
-        const site = new ChargeSite(key, null, "decode");
+        const site = new ChargeSite(key, null, "decode", null);
         if (!isUint32(count)) {
             this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
                 this.bytes.used() + this.bytes.remaining(), site));
@@ -131,7 +131,7 @@ export class Problems {
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
-            this.bytes.capacity(count, new ChargeSite(key, null, "decode"));
+            this.bytes.capacity(count, new ChargeSite(key, null, "decode", null));
             this.failure = chooseRight<InputIssue, LimitIssue>(this.bytes.issue());
         }
         return null;

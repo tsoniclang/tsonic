@@ -37,7 +37,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             continue;
         }
         if (kind === "Class" && bindings.initializer(id) === null) {
-            new Initialization(id, syntax).complete(syntax, bindings, bindings.nameNode(id), reports);
+            new Initialization(id, syntax, null, null).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
         const scheduled = headers.resolved(id) || headers.inputs.pending(id) !== null;
@@ -104,7 +104,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (!preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, current, reports)) return null;
                 }
             } else if (syntax.kind(bindings.definition(current.declaration)) === "ModuleConstant") {
-                if (!preparation.typed(current.declaration)) preparation.needType(syntax, current.declaration, current.source, reports);
+                if (!preparation.typed(current.declaration)) preparation.needType(syntax, current.declaration, current.source, reports,
+                    null);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
             } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
             if (reports.stopped()) return null;
@@ -317,7 +318,8 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, id, scopes);
                 else values.unavailable(root);
             } else if (complete) {
-                builder.complete(syntax, id, new CheckedBody(scopes, definition, headers.callableType(id), headers.bodyResult(id)));
+                const signature = headers.callableType(id);
+                builder.complete(syntax, id, new CheckedBody(scopes, definition, signature, headers.bodyResult(id, signature)));
             }
             return !reports.stopped();
         }

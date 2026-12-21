@@ -135,7 +135,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 stream += 1;
                 next += 1;
             }
-            control.open(stop, action.outcome);
+            control.open(stop, action.outcome, false);
             continue;
         }
         if (point === "Back") {
@@ -199,7 +199,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                     control.jump(kind);
                 }
             }
-            control.advance(true, null);
+            control.advance(true, null, false);
             continue;
         }
         const exit = next < root.exitCount() ? root.exit(next) : null;
@@ -215,7 +215,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const action = bodies.actionAt(statement);
         if (kind === "If" && (action?.kind !== "Branch"
             || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
-        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null);
+        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null, false);
     }
     if (control.live()) {
         const exit = root.exit(next);

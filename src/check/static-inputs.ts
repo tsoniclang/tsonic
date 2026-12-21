@@ -15,7 +15,7 @@ function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
     if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return null;
     const action = builder.action(syntax.definition(owner.index()));
     if (action === null) {
-        builder.preparation.need(syntax, owner, site, reports);
+        builder.preparation.need(syntax, owner, site, reports, null);
         return "Unavailable";
     }
     if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return null;

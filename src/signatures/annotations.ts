@@ -254,7 +254,8 @@ export class SignatureFormation {
             if (bound === null) continue;
             const argument = syntax.childCount(bound) === 2 ? syntax.child(bound, 1) : null;
             if (argument !== null && !syntax.staticLiteral(argument)) {
-                if (!this.resolveRange(syntax, bindings, types, argument.index(), syntax.subtreeEnd(bound), null, reports, null)) return false;
+                if (!this.resolveRange(syntax, bindings, types, argument.index(), syntax.subtreeEnd(bound), null, reports, null,
+                    null)) return false;
                 const domain = this.annotations.get(argument);
                 if (domain !== null) {
                     const kind = types.kind(domain);
@@ -425,7 +426,7 @@ export class SignatureFormation {
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
-        role: "Local" | "Pattern" | "Argument" | null = null): boolean {
+        role: "Local" | "Pattern" | "Argument" | null): boolean {
         if (role === "Local") this.annotations.loans.authorize(syntax, bindings, new NodeId(start), false);
         let deferred: BodyAnnotation | null = null;
         for (let index = start; index < end; index += 1) {
@@ -516,7 +517,7 @@ export class SignatureFormation {
         if (contract?.kind !== "Source") throw new Error("Missing source constraint");
         if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
-        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null)) return null;
+        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null, null)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
             const actual = this.annotations.get(syntax.child(claim, slot));
             if (actual === null) return null;
@@ -599,7 +600,7 @@ export class SignatureFormation {
                 reports.report(Finding.access("ORIGIN01", syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
                 return null;
             }
-            if (!this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null)) return null;
+            if (!this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null, null)) return null;
             const type = this.annotations.get(annotation);
             if (type === null || !this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
@@ -615,7 +616,7 @@ export class SignatureFormation {
         const bodyless = alias || kind === "Requirement" || kind === "ExternalFunction";
         if (!alias && kind !== "Constructor") this.annotations.loans.authorize(syntax, bindings, syntax.result(definition), true);
         const end = bodyless ? bindings.extent(id) : syntax.body(definition).index();
-        if (!this.resolveRange(syntax, bindings, types, start, end, self, reports, null)) return null;
+        if (!this.resolveRange(syntax, bindings, types, start, end, self, reports, null, null)) return null;
         if (!bodyless && !this.bodyAnnotations(syntax, bindings, id, types, self, end + 1, reports)) return null;
         if (receiver !== null) {
             if (parent === null) throw new Error("Missing method owner");

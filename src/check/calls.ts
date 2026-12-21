@@ -95,7 +95,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
     target: Construction | ArrayBuild | ResourceBuild | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
     if (target?.kind === "ResourceBuild") {
         if (!argumentsReady(syntax, node, builder, literals)) return null;
-        const wrong = mismatch(syntax, node, builder, types, target.signature, null, literals, reports);
+        const wrong = mismatch(syntax, node, builder, types, target.signature, null, literals, reports, null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
             reports.report(wrong);
@@ -108,7 +108,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const signature = target.initializer.signature;
     const definition = bindings.definition(target.initializer.declaration);
-    const wrong = mismatch(syntax, node, builder, types, signature, definition, literals, reports);
+    const wrong = mismatch(syntax, node, builder, types, signature, definition, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
         reports.report(wrong);
@@ -172,7 +172,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
         reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), count, supplied));
         return null;
     }
-    const wrong = mismatch(syntax, call, builder, types, value.type, null, literals, reports);
+    const wrong = mismatch(syntax, call, builder, types, value.type, null, literals, reports, null);
     if (reports.stopped() || builder.preparation.pending()) return null;
     if (wrong !== null) {
         reports.report(wrong);
@@ -204,7 +204,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
         }
-        return new CopyTarget(types.callable(parameters, argument), operation);
+        return new CopyTarget(types.callable(parameters, argument, types.bindings.owned), operation);
     }
     const kind = types.kind(argument);
     const source = numeric(kind);
@@ -212,7 +212,8 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
         return null;
     }
-    const signature = types.callable(parameters, types.primitive(operation.domain));
+    const target = types.primitive(operation.domain);
+    const signature = types.callable(parameters, target, types.bindings.owned);
     return new ConversionTarget(signature, operation, conversionRule(source, operation.domain));
 }
 
@@ -252,7 +253,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     const result = types.primitive("Boolean");
     const cases = partition(types, subject, pattern, reports, syntax.span(annotation));
     if (cases === null) return null;
-    const target = new PatternTarget(types.callable(parameters, result), operation, pattern);
+    const target = new PatternTarget(types.callable(parameters, result, types.bindings.owned), operation, pattern);
     commitCallee(syntax, call, builder, target);
     return new TypeTest(result, target, cases);
 }

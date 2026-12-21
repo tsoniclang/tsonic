@@ -39,7 +39,7 @@ class Cell {
     first: Fact | null;
     second: Fact | null;
 
-    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null = null, support: boolean = false, backing: NodeId | null = null) {
+    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null, support: boolean, backing: NodeId | null) {
         this.first = null;
         this.second = null;
         this.backing = backing;
@@ -48,6 +48,10 @@ class Cell {
         this.initial = initial;
         this.local = local;
         this.state = initial;
+    }
+
+    static storage(local: uint32 | null, initial: Fact): Cell {
+        return new Cell(local, initial, null, false, null);
     }
 }
 
@@ -202,7 +206,7 @@ export class Initialization {
     private readonly creator: Initialization | null;
     private readonly arrow: NodeId | null;
 
-    constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null = null, creator: Initialization | null = null) {
+    constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null, creator: Initialization | null) {
         this.holes = new Holes();
         this.loans = null;
         this.locks = null;
@@ -240,7 +244,7 @@ export class Initialization {
         return this.arrow !== null && root.index() < this.arrow.index();
     }
 
-    field(id: DeclarationId): State { return this.at(id.index(), true); }
+    field(id: DeclarationId): State { return this.at(id.index(), true, "Empty"); }
 
     live(): boolean { return this.reachable; }
 
@@ -258,7 +262,7 @@ export class Initialization {
         const slot = rowCount(this.cells);
         const existing = this.indices.insert(source.index(), 5, slot);
         if (existing === null) {
-            appendRow(this.cells, new Cell(source.index(), "Ready"));
+            appendRow(this.cells, Cell.storage(source.index(), "Ready"));
             if (this.continuation === null) this.continuation = new Uint32Vector(0xffff_ffff);
             this.continuation.append(slot);
         } else this.transition(existing, "Ready");
@@ -286,7 +290,7 @@ export class Initialization {
         return state;
     }
 
-    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId, backing: NodeId | null = null): void {
+    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId, backing: NodeId | null): void {
         const next = rowCount(this.cells);
         const existing = this.indices.insert(local.index(), 6 + ordinal, next);
         if (existing === null) {
@@ -340,7 +344,7 @@ export class Initialization {
         if (slot !== null) editRow(this.cells, slot).state = state;
         else if (state === "Empty") {
             this.indices.insert(site.index(), 3, rowCount(this.cells));
-            appendRow(this.cells, new Cell(local.index(), state));
+            appendRow(this.cells, Cell.storage(local.index(), state));
         }
     }
 
@@ -367,7 +371,7 @@ export class Initialization {
 
     readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field) === "Ready"; }
 
-    private at(index: uint32, field: boolean, initial: State = "Empty"): State {
+    private at(index: uint32, field: boolean, initial: State): State {
         const slot = this.indices.lookup(index, field ? 1 : 0);
         const state = slot === null ? initial : rowAt(this.cells, slot).state;
         if (!isState(state)) throw new Error("Expected initialization fact");
@@ -382,10 +386,10 @@ export class Initialization {
     locate(this: mut<Initialization>, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
         switch (action?.kind) {
             case "LocalRead": case "LocalCopy": case "LocalPlace":
-                return this.places().root(action.local, action.storage);
+                return this.places().root(action.local, action.storage, null);
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
-                return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
-            case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type);
+                return this.places().root(syntax.parameter(owner, action.parameter), action.storage, null);
+            case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type, null);
             case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
             case "IndexRead": case "IndexCopy": case "IndexPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
@@ -413,7 +417,7 @@ export class Initialization {
 
     preview(syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
         if (!reports.admitWork("candidate", rowCount(this.refined), site)) return null;
-        const flow = new Initialization(null, syntax, this.arrow);
+        const flow = new Initialization(null, syntax, this.arrow, null);
         flow.reachable = this.reachable;
         flow.paths = this.paths;
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
@@ -478,7 +482,7 @@ export class Initialization {
         this.vacant ??= types.primitive("Never");
         const next = rowCount(this.cells);
         if (positions.insert(place.ordinal, 0, next) === null) {
-            const cell = new Cell(place.root.index(), new View(place.storage, null, null));
+            const cell = Cell.storage(place.root.index(), new View(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = new View(this.vacant, null, null);
             appendRow(this.cells, cell);
@@ -514,7 +518,7 @@ export class Initialization {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(place.ordinal, 2, next);
         if (previous === null) {
-            appendRow(this.cells, new Cell(place.root.index(), new View(place.storage, null, null)));
+            appendRow(this.cells, Cell.storage(place.root.index(), new View(place.storage, null, null)));
             appendRow(this.refined, place);
             this.places().track(place);
         }
@@ -546,11 +550,11 @@ export class Initialization {
         if (place === null) return true;
         // The selected assignment still needs the previous owner's cases.
         this.restoreType(place, null);
-        return this.invalidate(place, false, site, reports);
+        return this.invalidate(place, false, site, reports, null);
     }
 
     invalidate(this: mut<Initialization>, place: Place | null, whole: boolean, site: Span, reports: mut<Reports>,
-        effect: InputId | null = null): boolean {
+        effect: InputId | null): boolean {
         if (place === null) return true;
         if (place.uncertain !== null) place = place.uncertain;
         else if (whole) {
@@ -584,12 +588,13 @@ export class Initialization {
 
     extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>, terminal: boolean): boolean {
         if (!this.reachable) return true;
-        if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports)) return false;
+        if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports, null)) return false;
         const next = rowCount(this.cells);
         const prior = this.indices.insert(place.ordinal, 4, next);
         if (prior === null) {
             const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
-            appendRow(this.cells, new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal, boundary)));
+            appendRow(this.cells, new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal, boundary),
+                false, null));
         }
         this.transition(prior ?? next, "Empty");
         if (this.vacant !== null) this.installCases(place, this.vacant);
@@ -618,7 +623,7 @@ export class Initialization {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(local.index(), 0, next);
         if (previous === null) {
-            appendRow(this.cells, new Cell(local.index(), "Ready"));
+            appendRow(this.cells, Cell.storage(local.index(), "Ready"));
             if (this.captured(local)) (this.movedCaptures ??= new NodeList()).append(local);
         }
         this.transition(previous ?? next, "Empty");
@@ -643,7 +648,7 @@ export class Initialization {
     private install(this: mut<Initialization>, index: uint32, field: boolean): State {
         const next = rowCount(this.cells);
         const previous = this.indices.insert(index, field ? 1 : 0, next);
-        if (previous === null) appendRow(this.cells, new Cell(field ? null : index, "Empty"));
+        if (previous === null) appendRow(this.cells, Cell.storage(field ? null : index, "Empty"));
         const slot = previous ?? next;
         const state = rowAt(this.cells, slot).state;
         if (!isState(state)) throw new Error("Expected initialization fact");

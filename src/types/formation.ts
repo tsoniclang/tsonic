@@ -587,7 +587,7 @@ export class Types {
         return new TypeRange(domain, start, items.count(), open, patterned);
     }
 
-    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBinding = this.bindings.owned): TypeId {
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBinding): TypeId {
         this.kind(result);
         const domain = this.internSequence(parameters.types);
         let prefix: uint32 = 0;

@@ -69,10 +69,10 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Header
     if (sources === null) return false;
     const loans = writes.loans ??= new Loans();
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
-        if (!loans.touch(syntax, writes, rowAt(sources, index).place, "Read", syntax.span(receiver), reports)) return false;
+        if (!loans.touch(syntax, writes, rowAt(sources, index).place, "Read", syntax.span(receiver), reports, "Value")) return false;
     }
     const place = writes.locate(syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
-    loans.bind(writes, node, "Read", sources);
+    loans.bind(writes, node, "Read", sources, node);
     return true;
 }

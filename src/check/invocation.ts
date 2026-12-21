@@ -57,7 +57,7 @@ class Invocation {
         this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
         const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
         const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax, site, creator);
-        if (site === null) this.locals = new LocalFlow(flow);
+        if (site === null) this.locals = new LocalFlow(flow, null);
         else {
             const closure = builder.action(site);
             if (closure?.kind !== "Closure") throw new Error("Missing closure");
@@ -95,7 +95,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
                 const boundary = arrow?.site ?? definition;
                 valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)
                     && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
-                        boundary, frame.root, reports, null));
+                        boundary, frame.root, reports, null, null));
             }
         } else valid = checkBlock(syntax, bindings, headers, builder, owner, frame, frame.scan, scopes, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
@@ -134,10 +134,10 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     const boundary = recipient?.site ?? (target === null ? definition
         : exit.kind === "Break" ? target : syntax.loopBody(target));
     if (exit.kind === "Throw") {
-        if (locals.resources !== null && !releaseFailure(syntax, builder, locals, exit.source, boundary, reports)) return false;
+        if (locals.resources !== null && !releaseFailure(syntax, builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!writes.holes.complete(boundary, syntax.span(exit.source), reports)
-        || (locals.resources !== null && !locals.resources.check(syntax, writes, boundary, exit.source, reports, null))) scan.reject();
-    if (recipient !== null) return recipient.route(syntax, headers, writes, exit, reports);
+        || (locals.resources !== null && !locals.resources.check(syntax, writes, boundary, exit.source, reports, null, null))) scan.reject();
+    if (recipient !== null) return recipient.route(syntax, headers, writes, exit, reports, null);
     const site = syntax.span(exit.source);
     if (exit.kind === "Break" || exit.kind === "Continue") {
         let current = editLast(scan.loops);
@@ -145,7 +145,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
         return current.transfer(syntax, headers, locals, exit, reports);
     }
     if (exit.kind === "Return" && (!writes.complete(syntax, bindings, exit.source, reports)
-        || (writes.loans !== null && !writes.loans.require(syntax, writes, exit.source, site, reports)))) scan.reject();
+        || (writes.loans !== null && !writes.loans.require(syntax, writes, exit.source, site, reports, null, "Value")))) scan.reject();
     return !reports.stopped();
 }
 
@@ -193,7 +193,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     const cursor = frame.cursor;
     const writes = locals.writes;
     const definition = locals.arrow?.site ?? bindings.definition(id);
-    const resultKind = headers.types().kind(locals.arrow?.result ?? headers.bodyResult(id));
+    const resultKind = headers.types().kind(locals.arrow?.result ?? headers.bodyResult(id, headers.callableType(id)));
     const control = scan.control;
     const loops = scan.loops;
     const branches = scan.branches;
@@ -238,7 +238,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             if (builder.preparation.trial()) continue;
             const boundary = closed.node.index() === block.index() ? definition : locals.handler?.boundary(syntax, closed.node) ?? closed.node;
             if (control.live() && locals.resources !== null
-                && !locals.resources.check(syntax, writes, boundary, closed.node, reports, null)) scan.reject();
+                && !locals.resources.check(syntax, writes, boundary, closed.node, reports, null, null)) scan.reject();
             const cleanup = locals.resources?.leave(boundary) ?? null;
             let guard = writes.lastGuard();
             while (guard !== null && guard.index() > closed.node.index()) {
@@ -277,16 +277,16 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             } else {
                 builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
                 if (control.live()) {
-                    const jump = new Completion(form, statement);
+                    const jump = new Completion(form, statement, null);
                     appendRow(scan.exits, jump);
                     if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, jump, reports)) return false;
                 }
             }
-            control.advance(true, null);
+            control.advance(true, null, false);
             continue;
         }
         if (cursor.suspended === null) writes.enter(control.live());
-        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
+        const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports, null);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
@@ -303,7 +303,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
                 syntax.span(statement), reports)) return false;
             control.advance(terminator !== "Normal", outcome, locals.pendingTruth());
-        } else control.advance(terminator !== "Normal", null);
+        } else control.advance(terminator !== "Normal", null, false);
     }
     if (control.live()) {
         if (!writes.complete(syntax, bindings, block, reports)) scan.reject();

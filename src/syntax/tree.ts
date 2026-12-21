@@ -95,7 +95,7 @@ export class SyntaxBuilder {
     }
 
     appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>,
-        modifier: FunctionModifier | null = null): boolean {
+        modifier: FunctionModifier | null): boolean {
         const rows = this.rows;
         if (rows === null) throw new Error("Closed syntax");
         const last = events.count() - 1;

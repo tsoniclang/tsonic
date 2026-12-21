@@ -166,7 +166,7 @@ export class Control {
         return rowCount(this.loops) === 0 ? null : rowAt(this.loops, rowCount(this.loops) - 1).node;
     }
 
-    open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome, pending: boolean = false): void {
+    open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome, pending: boolean): void {
         const node = this.statement();
         const reached = this.reachable && !initialStop;
         const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"),
@@ -219,7 +219,7 @@ export class Control {
     statement(): NodeId { return new NodeId(this.index); }
     selection(): NodeId { return this.branch().node; }
 
-    advance(this: mut<Control>, terminal: boolean, outcome: BranchOutcome | null, pending: boolean = false): void {
+    advance(this: mut<Control>, terminal: boolean, outcome: BranchOutcome | null, pending: boolean): void {
         const node = this.statement();
         if (terminal) {
             this.reachable = false;

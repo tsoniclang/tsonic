@@ -64,7 +64,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
-    const retained = writes.loans?.carried(writes, source, at, reports) ?? null;
+    const retained = writes.loans?.carried(writes, source, at, reports, null) ?? null;
     if (reports.stopped()) return false;
     if (retained !== null) {
         if (!reports.admitWork("access", rowCount(retained), at)) return false;

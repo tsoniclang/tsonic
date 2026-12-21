@@ -107,7 +107,7 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | "Dynamic", 
 function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, argument: NodeId, formal: NodeId | null,
     type: TypeId, reports: mut<Reports>): boolean {
-    if (!canCarry(syntax, bindings, headers, builder, type, argument, reports)) return !reports.stopped();
+    if (!canCarry(syntax, bindings, headers, builder, type, argument, reports, "Potential")) return !reports.stopped();
     const sources = carriedOrigins(syntax, bindings, owner, headers, builder, writes, argument, reports);
     return sources !== null && builder.retention.connect(formal, sources, argument, syntax, reports);
 }
@@ -203,7 +203,8 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (target === null) return true;
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
     const access = target.kind === "FieldPlace" ? target.installation : "Value";
-    const carries = access !== "Value" || canCarry(syntax, bindings, headers, builder, target.storage, value, reports);
+    const carries = access !== "Value" || canCarry(syntax, bindings, headers, builder, target.storage, value, reports,
+        "Potential");
     if (reports.stopped()) return false;
     if (!carries && writes.loans === null) return true;
     const place = writes.locate(syntax, bindings.definition(owner), target);
@@ -231,7 +232,8 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         const loans = writes.loans ??= new Loans();
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));
-            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place)) return false;
+            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place,
+                null)) return false;
         }
         const kind = syntax.kind(place.root);
         const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")

@@ -118,7 +118,7 @@ export class UnitSource {
     private readonly contracts: List<ExternalContract> | null;
 
     constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText,
-        contracts: List<ExternalContract> | null = null) {
+        contracts: List<ExternalContract> | null) {
         this.identity = id;
         this.name = key;
         this.path = logicalPath;

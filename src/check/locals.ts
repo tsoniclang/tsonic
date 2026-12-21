@@ -65,7 +65,7 @@ export class LocalFlow {
     readonly writes: Initialization;
     private facts: ScalarFacts | null;
 
-    constructor(writes: Initialization, arrow: ArrowBody | null = null) {
+    constructor(writes: Initialization, arrow: ArrowBody | null) {
         this.handler = null;
         this.resources = null;
         this.facts = null;
@@ -79,7 +79,7 @@ export class LocalFlow {
     pendingTruth(): boolean { return this.facts?.pendingTruth() ?? false; }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
-        if (this.facts === null) this.facts = new ScalarFacts("Body");
+        if (this.facts === null) this.facts = new ScalarFacts("Body", null);
         return this.facts;
     }
 
@@ -110,7 +110,7 @@ export class LocalFlow {
             return null;
         }
         if (!selected && destination !== "Write" && this.writes.live() && this.writes.holes.first() !== null
-            && !this.writes.holes.available(this.writes.places().root(local, binding.type), false, syntax.span(node), reports)) return null;
+            && !this.writes.holes.available(this.writes.places().root(local, binding.type, null), false, syntax.span(node), reports)) return null;
         const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
         if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
@@ -132,7 +132,7 @@ export class LocalFlow {
             return null;
         }
         if (this.writes.live() && this.writes.holes.first() !== null
-            && !this.writes.holes.available(this.writes.places().root(local, place.storage), false, syntax.span(node), reports)) return null;
+            && !this.writes.holes.available(this.writes.places().root(local, place.storage, null), false, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
         const state = this.writes.installLocal(local, binding?.kind === "CatchParameter" || binding?.kind === "BindLocal" || binding?.kind === "ArrowParameter"
             || this.writes.captured(local));

@@ -94,7 +94,7 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, 
 }
 
 export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, signature: TypeId,
-    definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: Finding | null = null): Finding | null {
+    definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: Finding | null): Finding | null {
     const count = types.parameterCount(signature);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
     const first = syntax.firstArgument(call);
@@ -203,7 +203,8 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     const types = headers.types();
     const owner = family.at(winner.position);
     if (selected !== null) {
-        const wrong = mismatch(syntax, call, builder, types, selected.signature, syntax.definition(owner.index()), literals, reports);
+        const wrong = mismatch(syntax, call, builder, types, selected.signature, syntax.definition(owner.index()), literals, reports,
+            null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
             reports.report(wrong);
@@ -244,7 +245,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         const template = candidateType(headers, family, slot);
         let candidate: Candidate;
         if (syntax.typeParameterCount(definition) === 0 && syntax.typeArguments(call) === null) {
-            candidate = new Candidate(slot, template, null);
+            candidate = new Candidate(slot, template, null, null);
         } else {
             const method = family.kind === "Methods" ? family.method(slot) : null;
             const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, locals, reports);

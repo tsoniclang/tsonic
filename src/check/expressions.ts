@@ -236,7 +236,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(target.owner), node, reports)) return null;
         if (!headers.resolved(target.owner)) {
             if (syntax.localType(bindings.definition(target.owner)) === null && builder.preparation.current()?.kind !== "Initializer") {
-                builder.preparation.needType(syntax, target.owner, node, reports);
+                builder.preparation.needType(syntax, target.owner, node, reports, null);
             }
             return null;
         }
@@ -292,7 +292,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             return null;
         }
         if (visit.position !== "Receiver" && writes.live() && writes.holes.first() !== null
-            && !writes.holes.available(writes.places().root(binding, storage), false, syntax.span(node), reports)) return null;
+            && !writes.holes.available(writes.places().root(binding, storage, null), false, syntax.span(node), reports)) return null;
     }
     const type = visit.destination() === "Write" ? storage : writes.rootView(binding, storage);
     if (visit.destination() !== null) {
@@ -424,7 +424,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
 }
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, annotation: NodeId, node: NodeId,
-    expected: TypeId, reports: mut<Reports>, access: ResultAccess = "Value"): boolean {
+    expected: TypeId, reports: mut<Reports>, access: ResultAccess): boolean {
     const statement = syntax.kind(node) === "Return" || syntax.kind(node) === "Yield";
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
@@ -496,7 +496,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 const writes = locals.writes;
                 if (writes.live() && writes.holes.first() !== null
                     && types.parameterAccess(headers.callableType(owner), place.parameter) === "OwnedArgument"
-                    && !writes.holes.available(writes.places().root(binding, place.storage), false, syntax.span(node), reports)) return null;
+                    && !writes.holes.available(writes.places().root(binding, place.storage, null), false, syntax.span(node), reports)) return null;
                 const state = writes.installLocal(binding, true);
                 const action = state === "Empty" ? "InitializeParameter" : state === "Partial" ? "ConditionalParameterWrite" : "ReplaceParameter";
                 if (!writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
@@ -531,7 +531,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
         case "Throw": {
             const operand = syntax.child(node, 0);
-            return checkResult(syntax, builder, types, node, operand, types.errorType(), reports)
+            return checkResult(syntax, builder, types, node, operand, types.errorType(), reports, "Value")
                 ? new EvaluationAction("Throw", types.primitive("Never")) : null;
         }
         case "Yield":
@@ -545,7 +545,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             }
             if (form === "Yield") {
                 const element = types.argument(headers.resultType(owner), 0);
-                return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports)
+                return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports, "Value")
                     ? new Suspension("Yield", types.primitive("Void")) : null;
             }
             const child = syntax.child(node, 0);
@@ -558,7 +558,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             }
             return new Suspension("Await", types.argument(task.type, 0));
         }
-        case "Return": return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner));
+        case "Return": return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner,
+            headers.callableType(owner)));
         default: throw new Error("Unexpected body operation");
     }
 }

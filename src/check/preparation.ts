@@ -240,7 +240,7 @@ export class Preparation {
     requireHeader(this: mut<Preparation>, syntax: Syntax, task: HeaderTask | null, site: NodeId, reports: mut<Reports>): boolean {
         if (task === null || task.done) return true;
         if (this.pending()) return false;
-        if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports);
+        if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports, null);
         else this.waiting = new Header(task, site);
         return false;
     }
@@ -263,7 +263,7 @@ export class Preparation {
     }
 
     needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
-        reports: mut<Reports>, execution: List<Span> | null = null): void {
+        reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.pending() || this.typed(target)) return;
         const first = this.states.lookup(target.index(), typing);
         if (first === null) this.waiting = new Initializer(syntax, target, site);
@@ -271,7 +271,7 @@ export class Preparation {
     }
 
     need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
-        reports: mut<Reports>, execution: List<Span> | null = null): void {
+        reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.waiting !== null || this.settled(target)) return;
         const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.index(), typing));
         if (first === null) {
@@ -282,7 +282,7 @@ export class Preparation {
     }
 
     private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>,
-        execution: List<Span> | null = null): void {
+        execution: List<Span> | null): void {
         const head = rowAt(this.stack, first);
         let typeCycle = typeEdge && head.kind === "Initializer";
         const root = syntax.span(head.kind === "Initializer"
@@ -307,7 +307,7 @@ export class Preparation {
         }
         if (edge === null) edge = syntax.span(site);
         else appendRow(trail, syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail));
+        reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail, null));
     }
 
     advance(this: mut<Preparation>): void {

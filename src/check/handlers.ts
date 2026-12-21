@@ -68,7 +68,7 @@ export class Handler {
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
-        reports: mut<Reports>, operand: mut<OperandExit> | null = null): boolean {
+        reports: mut<Reports>, operand: mut<OperandExit> | null): boolean {
         if (this.phase === "Finally") throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
         const transfer = new Transfer(exit);

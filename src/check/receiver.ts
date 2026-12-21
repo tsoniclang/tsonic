@@ -318,7 +318,7 @@ export class Replacements {
         if (writes.loans === null && !writes.captured(root)) return true;
         const scope = writes.loanScope(root, site, reports);
         if (scope === null || scope.loans === null) return !reports.stopped();
-        const sources = scope.loans.carried(scope, root, site, reports);
+        const sources = scope.loans.carried(scope, root, site, reports, null);
         if (sources === null || !reports.admitWork("flow", 1, site)) return false;
         appendRow(this.operations, new Holding(node, sources));
         return true;

@@ -30,7 +30,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             return null;
         }
         if (!selected && writes.live() && writes.holes.first() !== null
-            && !writes.holes.available(writes.places().root(definition, type), false, syntax.span(node), reports)) return null;
+            && !writes.holes.available(writes.places().root(definition, type, null), false, syntax.span(node), reports)) return null;
     }
     if (!trial && owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),

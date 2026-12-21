@@ -93,7 +93,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
         if (action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "FieldPlace"
             && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
             && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
-            let place = places.root(root, captureStorage(action));
+            let place = places.root(root, captureStorage(action), null);
             while (rowCount(steps) !== 0) {
                 const step = popRow(steps);
                 if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {
@@ -275,7 +275,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
             if (place.depth === 0) {
                 if (!writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
             } else if (!writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
-        } else if (capture.grant === "Mut" && !writes.invalidate(place, true, site, reports)) return false;
+        } else if (capture.grant === "Mut" && !writes.invalidate(place, true, site, reports, null)) return false;
     }
     return true;
 }

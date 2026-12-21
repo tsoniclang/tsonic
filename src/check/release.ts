@@ -412,7 +412,7 @@ export class Resources {
                 const slot = new ReleaseSlot(this.root, receiver, "Binding", "Release", this.root);
                 this.inventory.recordRelease(slot);
                 appendRow(this.slots, slot);
-                const root = writes.places().root(this.root, receiver);
+                const root = writes.places().root(this.root, receiver, null);
                 const end = bindings.count();
                 for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
                     if (!reports.admitWork("storage", 1, syntax.span(this.root))) return false;
@@ -442,7 +442,7 @@ export class Resources {
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
             if (types.kind(storage) === "Union" && this.inventory.releaseAtSource(source, null)?.kind === "MustFinish"
-                && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage), storage, reports)) return false;
+                && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage, null), storage, reports)) return false;
             if (modifier?.kind === "Generator"
                 && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
         }
@@ -463,7 +463,7 @@ export class Resources {
                 if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
                 if (this.types.kind(action.storage) !== "Union" || this.inventory.releaseAtSource(node, null)?.kind !== "MustFinish") return true;
                 const actual = action.kind === "DeclareLocal" ? this.types.primitive("Never") : installedType(syntax, builder, node);
-                return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage), actual, reports);
+                return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage, null), actual, reports);
             }
             case "ReplaceLocal": case "ConditionalLocalWrite": case "InitializeLocal":
             case "ReplaceParameter": case "ConditionalParameterWrite": case "InitializeParameter": {
@@ -530,7 +530,7 @@ export class Resources {
     }
 
     check(syntax: Syntax, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,
-        failure: mut<BodyBuilder> | null, operand: mut<OperandExit> | null = null): boolean {
+        failure: mut<BodyBuilder> | null, operand: mut<OperandExit> | null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.index() === this.root.index();
         if (leaving && syntax.kind(this.root) === "Arrow") {
@@ -608,7 +608,7 @@ export class Resources {
 }
 
 export function releaseFailure(syntax: Syntax, builder: mut<BodyBuilder>, locals: LocalFlow, site: NodeId,
-    boundary: NodeId, reports: mut<Reports>, operand: mut<OperandExit> | null = null): boolean {
+    boundary: NodeId, reports: mut<Reports>, operand: mut<OperandExit> | null): boolean {
     const resources = locals.resources;
     const hole = locals.writes.holes.outstanding(boundary, syntax.span(site), reports);
     if (reports.stopped()) return false;

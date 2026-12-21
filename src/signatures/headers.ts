@@ -216,7 +216,7 @@ export class Headers {
         return supportsThread(this.syntax, this.table, this.annotations, type, requirement, this.threadUses, reports, site);
     }
 
-    bodyResult(id: DeclarationId, signature: TypeId = this.callableType(id)): TypeId {
+    bodyResult(id: DeclarationId, signature: TypeId): TypeId {
         const result = this.table.resultType(signature);
         switch (this.syntax.functionKind(this.syntax.definition(id.index()))) {
             case "Async": return this.table.argument(result, 0);

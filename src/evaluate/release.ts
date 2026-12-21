@@ -75,7 +75,7 @@ export class Release {
         if (hook === null || hook === undefined) return null;
         const body = builder.checkedBody(hook);
         if (body === null) {
-            builder.preparation.need(syntax, hook, this.node, reports);
+            builder.preparation.need(syntax, hook, this.node, reports, null);
             return builder.preparation.pending() ? null : "Failed";
         }
         if (this.invocation === null) {

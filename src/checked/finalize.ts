@@ -277,7 +277,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || body.functionNode().index() !== definition.index()
             || body.scopes.first().index() !== scope.index() || body.body().index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
-            || body.resultType().index() !== headers.bodyResult(declaration).index()
+            || body.resultType().index() !== headers.bodyResult(declaration, headers.callableType(declaration)).index()
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block"
             || bodies.exitOf(scope, context) !== body.root()) {

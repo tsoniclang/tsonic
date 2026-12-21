@@ -100,6 +100,6 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
         return failure(scanner, reports, "Semicolon", "ModuleList", false);
     }
     events.close(form, scanner.range(start, semicolon ? scanner.end() : end), 0);
-    if (!builder.appendItem(false, events, reports)) return false;
+    if (!builder.appendItem(false, events, reports, null)) return false;
     return !semicolon || scanner.scan(reports);
 }

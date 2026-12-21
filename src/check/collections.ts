@@ -106,7 +106,7 @@ export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<Body
     if (result === null) return null;
     const parameters = new ParameterList();
     parameters.append(input, "ReadArgument");
-    const signature = types.callable(parameters, result);
+    const signature = types.callable(parameters, result, types.bindings.owned);
     const target = new CollectionHead("FinFactory", signature, collection);
     if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, new EvaluationAction("StaticArgument", extent));
     return new FinFrom(result, target);

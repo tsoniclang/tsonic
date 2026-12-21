@@ -124,7 +124,7 @@ export class Completion {
 
     readonly obligation: NodeId | null;
 
-    constructor(kind: ExitKind, source: NodeId, obligation: NodeId | null = null) {
+    constructor(kind: ExitKind, source: NodeId, obligation: NodeId | null) {
         this.obligation = obligation;
         this.kind = kind;
         this.source = source;
@@ -157,7 +157,7 @@ export class ScopeExits {
     exit(position: uint32): Completion {
         if (!isUint32(position) || position >= this.exitCount()) throw new RangeError("Invalid exit");
         const index = this.first + position;
-        return index === this.after ? new Completion("Normal", this.block) : rowAt(this.terminals, index);
+        return index === this.after ? new Completion("Normal", this.block, null) : rowAt(this.terminals, index);
     }
 }
 

@@ -48,17 +48,17 @@ function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
 
 export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
     writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>,
-    failure: boolean = false): boolean {
+    failure: boolean): boolean {
     const types = headers.types();
     const signature = selectedSignature(action);
     if (action.kind === "OperatorUpdate") {
         const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports);
+        return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports, null);
     }
     if (action.kind === "MethodCall" && action.target.access === "Mut") {
         const base = builder.action(syntax.ungroup(action.target.base));
         const receiver = writes.locate(syntax, owner, base);
-        if (!writes.invalidate(receiver, false, syntax.span(node), reports)) return false;
+        if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
     if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
@@ -68,7 +68,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
         const place = writes.locate(syntax, owner, argument);
         if (place === null) continue;
         const mode = mutation(types, signature, slot, place, action.kind === "ExternalCall" ? action.contract : null, failure);
-        if (mode !== "Read" && !writes.invalidate(place, mode === "Whole", syntax.span(node), reports)) return false;
+        if (mode !== "Read" && !writes.invalidate(place, mode === "Whole", syntax.span(node), reports, null)) return false;
     }
     return true;
 }
@@ -133,7 +133,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     const source = dependencies.defer(node, site, inputs);
     for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
         const effect = rowAt(effects, index);
-        if (effect.common !== "Read" && !writes.invalidate(effect.place, effect.common === "Whole", site, reports)) return null;
+        if (effect.common !== "Read" && !writes.invalidate(effect.place, effect.common === "Whole", site, reports, null)) return null;
         if (effect.common !== effect.possible && !writes.invalidate(effect.place, effect.possible === "Whole",
             site, reports, source)) return null;
     }

@@ -15,8 +15,8 @@ export class Place {
     readonly element: uint32 | "Dynamic" | null;
     readonly grant: "Mut" | "Read" | null;
 
-    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null,
-        grant: "Mut" | "Read" | null = null) {
+    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null, field: DeclarationId | null,
+        grant: "Mut" | "Read" | null) {
         this.grant = parent === null ? grant : parent.grant;
         this.field = field;
         this.ordinal = ordinal;
@@ -71,7 +71,7 @@ export class Places {
         return slot === null ? null : rowAt(this.records, slot);
     }
 
-    root(this: mut<Places>, binding: NodeId, storage: TypeId, grant: "Mut" | "Read" | null = null): Place {
+    root(this: mut<Places>, binding: NodeId, storage: TypeId, grant: "Mut" | "Read" | null): Place {
         const position = rowCount(this.records);
         const previous = this.roots.insert(binding.index(), storage.index(), position);
         if (previous !== null) return rowAt(this.records, previous);
@@ -86,17 +86,17 @@ export class Places {
 
     payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
         this.payloads ??= new PairIndex();
-        return this.projected(parent, this.payloads, 0, storage, null);
+        return this.projected(parent, this.payloads, 0, storage, null, null);
     }
 
     element(this: mut<Places>, parent: Place, index: uint32 | "Dynamic" | "Bounded", storage: TypeId): Place {
         if (index === "Dynamic" || index === "Bounded") {
-            const place = new Place(rowCount(this.records), parent.root, storage, parent, "Dynamic");
+            const place = new Place(rowCount(this.records), parent.root, storage, parent, "Dynamic", null, null);
             appendRow(this.records, place);
             return place;
         }
         this.elements ??= new PairIndex();
-        return this.projected(parent, this.elements, index, storage, index);
+        return this.projected(parent, this.elements, index, storage, index, null);
     }
 
     append(this: mut<Places>, parent: Place, step: Place): Place {
@@ -107,13 +107,13 @@ export class Places {
     }
 
     private projected(this: mut<Places>, parent: Place, table: mut<PairIndex>, key: uint32, storage: TypeId,
-        element: uint32 | null, field: DeclarationId | null = null): Place {
+        element: uint32 | null, field: DeclarationId | null): Place {
         const step = table.insert(key, storage.index(), this.steps) ?? this.steps;
         if (step === this.steps) this.steps += 1;
         const position = rowCount(this.records);
         const previous = this.projections.insert(parent.ordinal, step, position);
         if (previous !== null) return rowAt(this.records, previous);
-        const place = new Place(position, parent.root, storage, parent, element, field);
+        const place = new Place(position, parent.root, storage, parent, element, field, null);
         appendRow(this.records, place);
         return place;
     }

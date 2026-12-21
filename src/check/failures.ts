@@ -135,7 +135,7 @@ class FailureGraph {
         this.reached = createList<Summary>();
         this.failures = createList<Summary>();
         this.pending = createList<Pending>();
-        this.facts = new ScalarFacts("Body");
+        this.facts = new ScalarFacts("Body", null);
     }
 
     private summary(this: mut<FailureGraph>, id: NodeId): mut<Summary> {
