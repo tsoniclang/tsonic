@@ -254,10 +254,10 @@ export class Syntax implements SourceIndex {
         for (let position: uint32 = 0; position < count; position += 1) {
             const start = this.units.count();
             appendRow(this.files, new SyntaxFile(popRow(sources), position, start, names));
-            const file = rowAt(this.files, position).parsed;
+            const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             names += file.rows.words.count();
             for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
-            const rows = file.rows.items;
+            const rows: borrow<Uint32Vector> = file.rows.items;
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
                 const form = rowAt(file.rows.kinds, local);
@@ -312,7 +312,7 @@ export class Syntax implements SourceIndex {
         while (start < limit) {
             const width = limit - start;
             const middle = start + (width - width % 2) / 2;
-            const file = this.file(middle).parsed;
+            const file: borrow<ParsedFile> = this.file(middle).parsed;
             const order = file.unit().key().compare(key);
             if (order === 0) return file.location(span);
             if (order < 0) start = middle + 1;
@@ -328,7 +328,7 @@ export class Syntax implements SourceIndex {
 
     span(node: NodeId): Span {
         const file = this.fileOf(node);
-        const rows = file.parsed.rows;
+        const rows: borrow<TreeRows> = file.parsed.rows;
         const index = node.index() - file.start;
         return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
@@ -366,7 +366,7 @@ export class Syntax implements SourceIndex {
 
     childCount(node: NodeId): uint32 {
         const file = this.fileOf(node);
-        const rows = file.parsed.rows;
+        const rows: borrow<TreeRows> = file.parsed.rows;
         const index = node.index() - file.start;
         if (index === 0) return rows.items.count();
         const start = rows.childStarts.at(index);
@@ -377,7 +377,7 @@ export class Syntax implements SourceIndex {
 
     child(node: NodeId, position: uint32): NodeId {
         const file = this.fileOf(node);
-        const rows = file.parsed.rows;
+        const rows: borrow<TreeRows> = file.parsed.rows;
         const index = node.index() - file.start;
         if (index === 0) return new NodeId(file.start + rows.items.at(position));
         if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
@@ -632,7 +632,7 @@ export class Syntax implements SourceIndex {
     stringValue(node: NodeId): string {
         if (this.kind(node) !== "StringLiteral" && this.kind(node) !== "ModulePath") throw new Error("Expected string literal");
         const file = this.fileOf(node);
-        const rows = file.parsed.rows;
+        const rows: borrow<TreeRows> = file.parsed.rows;
         return rowAt(rows.strings, rows.payloads.at(node.index() - file.start));
     }
 

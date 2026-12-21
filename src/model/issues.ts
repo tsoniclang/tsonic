@@ -234,7 +234,7 @@ export class RelatedSites {
     readonly #items: List<Location> | null;
 
     constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
-        const trail = finding.trail;
+        const trail: borrow<List<Span> | null> = finding.trail;
         if (finding.related === null && finding.trailCount() === 0 && requests === null) {
             this.#items = null;
         } else {

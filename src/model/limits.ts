@@ -120,7 +120,7 @@ export class ChargeSite {
 
     span(): Span | null {
         if (this.#position === this.#charge.depth) return this.#charge.span;
-        const rows = this.#charge.requests;
+        const rows: borrow<List<Span> | null> = this.#charge.requests;
         if (rows === null) invalidRange("Missing evaluation request");
         return rowAt(rows, this.#position);
     }

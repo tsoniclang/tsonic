@@ -1,7 +1,7 @@
 import { type StandardModule, CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -343,7 +343,7 @@ export class Links {
     }
 
     private collect(this: mut<Links>, closure: Closure, heads: Heads, position: uint32): void {
-        const syntax = closure.syntax;
+        const syntax: borrow<Syntax> = closure.syntax;
         const file = syntax.file(position);
         const root = file.root();
         let path: uint32 = 0;
