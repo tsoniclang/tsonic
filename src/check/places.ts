@@ -63,10 +63,23 @@ export class SupportPath implements ImplicitlyCopyable {
 class SupportPaths {
     private fields: DeclarationList;
     private prefixes: PairIndex;
+    private keys: PairIndex | null;
 
     constructor() {
         this.fields = new DeclarationList();
         this.prefixes = new PairIndex();
+        this.keys = null;
+    }
+
+    key(this: mut<SupportPaths>, path: SupportPath, flags: uint32): uint32 {
+        if (this.keys === null) this.keys = new PairIndex();
+        let key = flags;
+        for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
+            const field = this.field(path, index);
+            const next = this.keys.count() + 16;
+            key = this.keys.insert(key, field.index(), next) ?? next;
+        }
+        return key;
     }
 
     field(path: SupportPath, index: uint32): DeclarationId {
@@ -141,6 +154,14 @@ export class Places {
         this.records = createList<Place>();
         this.active = new PairIndex();
         this.children = createList<List<PlaceId>>();
+    }
+
+    supportKey(this: mut<Places>, path: SupportPath | null, cleanup: boolean, carried: boolean, exclusive: boolean): uint32 {
+        const flags: uint32 = (cleanup ? 4 : 0) + (carried ? 2 : 0) + (exclusive ? 1 : 0)
+            + (path === null || path.common ? 8 : 0);
+        if (path === null || path.fieldCount() === 0) return flags;
+        if (this.supports === null) throw new Error("Missing support paths");
+        return this.supports.key(path, flags);
     }
 
     supportField(path: SupportPath, index: uint32): DeclarationId {

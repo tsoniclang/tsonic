@@ -176,19 +176,6 @@ class Demand implements ImplicitlyCopyable {
     }
 }
 
-function supportKey(positions: mut<PairIndex>, places: Places, source: Support): uint32 {
-    let key: uint32 = (source.cleanup ? 4 : 0) + (source.carried ? 2 : 0) + (source.exclusive ? 1 : 0);
-    const path = source.path;
-    if (path === null || path.common) key += 8;
-    if (path !== null) {
-        for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
-            const next = positions.count() + 16;
-            key = positions.insert(key, places.supportField(path, index).index(), next) ?? next;
-        }
-    }
-    return key;
-}
-
 // Root key 0 selects the local binding, key 1 its dependents as backing.
 // No row in either list holds a reference into the other.
 function appendChild(roots: mut<PairIndex>, children: mut<List<List<Child>>>, backing: NodeId, child: Child): void {
@@ -226,13 +213,11 @@ export class ResultDestination {
 
 export class Loans {
     private roots: PairIndex;
-    private paths: PairIndex | null;
     private bindings: List<Loan>;
     private children: List<List<Child>>;
 
     constructor() {
         this.roots = new PairIndex();
-        this.paths = null;
         this.bindings = createList<Loan>();
         this.children = createList<List<Child>>();
     }
@@ -283,7 +268,6 @@ export class Loans {
         if (priorBinding === null) appendRow(this.bindings, new Loan(target.root, 0, false, createList<Support>(), false));
         const position = priorBinding ?? next;
         let loan = editRow(this.bindings, position);
-        if (this.paths === null) this.paths = new PairIndex();
         const first = loan.positions === null;
         if (loan.positions === null) loan.positions = new PairIndex();
         if (!reports.admitWork("access", rowCount(loan.sources) + rowCount(sources), site)) return false;
@@ -291,7 +275,10 @@ export class Loans {
             const prior = rowAt(loan.sources, index);
             const length = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork("access", target.depth + length, site)) return false;
-            if (first) loan.positions.insert(prior.place.id.index(), supportKey(this.paths, writes.placeTable(), prior), index);
+            if (first) {
+                const key = writes.places().supportKey(prior.path, prior.cleanup, prior.carried, prior.exclusive);
+                loan.positions.insert(prior.place.id.index(), key, index);
+            }
             if (target.depth <= length && projects(writes.placeTable(), prior.path, target)) writes.retire(target.root, index);
         }
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
@@ -299,7 +286,8 @@ export class Loans {
             if (!reports.admitWork("access", target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const stored = installed(writes.places(), source, target);
             const slot = rowCount(loan.sources);
-            const previous = loan.positions.insert(stored.place.id.index(), supportKey(this.paths, writes.placeTable(), stored), slot);
+            const key = writes.places().supportKey(stored.path, stored.cleanup, stored.carried, stored.exclusive);
+            const previous = loan.positions.insert(stored.place.id.index(), key, slot);
             const backing = stored.place.root;
             const borrowed = !stored.carried && backing.index() > target.root.index();
             if (previous === null) {

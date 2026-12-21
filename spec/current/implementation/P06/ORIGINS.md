@@ -142,7 +142,9 @@ whether the bound is common. Share equal sequences, including repeated
 installations. Reading a subobject can advance the start of the range.
 Installing it elsewhere attaches the new prefix once. Keep common and
 precise bounds distinct in the support key even when their fields and
-source place coincide. A later replacement through the common bound
+source place coincide. Intern that key beside the support paths, using
+the active suffix and the carried, exclusive, cleanup and common flags.
+An empty path needs only its flags. A later replacement through the common bound
 must still account for the whole value. Only the replacement summary
 that outlives this invocation needs to copy those fields.
 
