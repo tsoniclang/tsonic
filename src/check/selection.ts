@@ -12,8 +12,8 @@ import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } f
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { MethodSelection } from "./call-actions.js";
-import type { Bindings } from "../binding/scopes.js";
-import type { Family } from "../binding/links.js";
+import type { Bindings } from "../names/scopes.js";
+import type { Family } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

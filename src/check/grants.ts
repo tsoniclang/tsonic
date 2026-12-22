@@ -11,7 +11,7 @@ import { retainPrepared } from "./transport.js";
 import { capturePlace } from "./captures.js";
 import { Loans, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";

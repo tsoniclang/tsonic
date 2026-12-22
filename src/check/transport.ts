@@ -12,7 +12,7 @@ import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actCondit
     actReplaceLocal, actReplaceParameter, actSourceCall, actYield } from "./action-kinds.js";
 import { exitThrow, exitReturn } from "./control.js";
 
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { instanceKey, type InstanceId, type TypeId } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";

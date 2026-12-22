@@ -4,7 +4,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { Closure } from "../names/closure.js";
 import { ModulePaths } from "../names/paths.js";
 import { selectRoots } from "../names/modules.js";
-import { bindProject } from "../binding/scopes.js";
+import { bindProject } from "../names/scopes.js";
 import { finish } from "../checked/finalize.js";
 import { Outcome } from "../checked/outcome.js";
 import { type InputIssue } from "../diagnostics/input.js";

@@ -1,3 +1,5 @@
+import { is, Error, type uint32 } from "../platform/core.js";
+import { type LocalValue, type ConstantValue, typeSource } from "../names/symbol.js";
 import { legacyConstraintHead, legacyKind, legacyNameId, legacyParameter, legacyParameterCount,
     legacyRestricted, formInterface, formMethod } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
@@ -6,12 +8,11 @@ import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kin
 import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
     headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import { type ContextId, sameTypeId, type TypeId } from "../base/ids.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
-import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -45,7 +46,8 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             if (source === null) {
                 if (!headers.types().kind(term).same(kindStaticValue)) throw new Error("Missing literal term");
             } else {
-                const origin = source.constant === null ? source.local : bindings.definition(source.constant);
+                const origin = is<ConstantValue>(source) ? bindings.definition(source.owner)
+                    : is<LocalValue>(source) ? source.site : null;
                 const domain = headers.types().staticDomain(term);
                 const binder = bindings.staticInput(site);
                 if (origin === null || domain === null || binder === null
@@ -111,7 +113,7 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     const role = bindings.coreType(head);
     if (role !== null && role.isCapability() && head.position === claim.position) return null;
     const binding = bindings.sourceType(head);
-    if (binding === null || !legacyKind(syntax, binding.site).same(formInterface)) throw new Error("Invalid constraint");
+    if (binding === null || !legacyKind(syntax, typeSource(binding).site).same(formInterface)) throw new Error("Invalid constraint");
     if (claim.position !== head.position) {
         if (!bodies.hasHeader(claim, context, headerConstraintApplication)) throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
@@ -121,7 +123,7 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
             checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(argument), context, null, actual);
         }
     }
-    return binding.owner;
+    return typeSource(binding).owner;
 }
 
 export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,

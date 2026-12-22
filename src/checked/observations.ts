@@ -1,3 +1,5 @@
+import { type Family, firstSource, typeSource, type NamedLink } from "../names/symbol.js";
+import { type CoreDeclaration, definingModule } from "../names/core.js";
 import { scalarDomain } from "../types/domains.js";
 import { legacyDecorator, legacyFieldType, legacyFunctionModifier, legacyKind, legacyReadonlyField,
     legacyRestricted, legacySpelling, legacyTypeParameterCount, legacyTypeParameters, formField,
@@ -9,11 +11,9 @@ import { numericName, type NumericKind } from "../types/type-names.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { ExternalContract } from "../source/external.js";
-import type { NamedLink } from "../binding/links.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { CheckedBody } from "../check/body-data.js";
 import { collectionsModule, coreModule, resourcesModule, type StandardModule as Library } from "../names/standard.js";
-import { definingModule, type CoreDeclaration } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type EntryId } from "../base/ids.js";
 import { is, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
@@ -148,31 +148,31 @@ export class CheckedLink {
     valueCore(): CoreRef | null {
         const view = readRecord(this, this.slot, "CheckedLink");
         const binding = view.binding.value;
-        const position = binding === null ? null : binding.corePosition();
+        const position = is<CoreDeclaration>(binding) ? binding.id.position : null;
         return position === null ? null : issueCredential(view.data.refs.core, position);
     }
 
     typeDeclaration(): DeclarationRef | null {
         const view = readRecord(this, this.slot, "CheckedLink");
         const target = view.data.bindings.linkSource(view.binding);
-        return target === null ? null : issueCredential(view.data.refs.declaration, target.owner.position);
+        return target === null ? null : issueCredential(view.data.refs.declaration, typeSource(target).owner.position);
     }
 
     valueCount(): uint32 {
         const binding = readRecord(this, this.slot, "CheckedLink").binding.value;
         if (binding === null) return 0;
-        if (binding.family !== null) return binding.family.count();
-        return binding.firstSource() === null ? 0 : 1;
+        if (is<Family>(binding)) return binding.count();
+        return firstSource(binding) === null ? 0 : 1;
     }
 
     valueAt(position: owned<uint32>): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedLink");
         const binding = view.binding.value;
         if (binding === null) invalidRange("Missing source value");
-        if (binding.family !== null) {
-            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding.family, position).position);
+        if (is<Family>(binding)) {
+            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding, position).position);
         }
-        const first = binding.firstSource();
+        const first = firstSource(binding);
         if (first === null || position !== 0) invalidRange("Not a source declaration");
         return issueCredential(view.data.refs.declaration, first.position);
     }

@@ -1,8 +1,9 @@
+import { typeSource } from "../names/symbol.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../types/relations.js";
 import { legacyConstraintHead, legacyDecorator, legacyFieldType, legacyImplementations, legacyKind,
     formField, formInterface } from "../syntax/legacy.js";
 import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -41,8 +42,8 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             const requirement = role === null ? null : role.transferRequirement();
             if (role === null || requirement === null) {
                 const source = bindings.sourceType(name);
-                if (role === null && (source === null || legacyKind(syntax, source.site).same(formInterface))) continue;
-                const origin = source === null ? null : syntax.span(source.site);
+                if (role === null && (source === null || legacyKind(syntax, typeSource(source).site).same(formInterface))) continue;
+                const origin = source === null ? null : syntax.span(typeSource(source).site);
                 if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
             }

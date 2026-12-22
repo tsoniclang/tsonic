@@ -9,7 +9,7 @@ import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDecl
     actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
     actLocalRead, actMethodCall, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actValueCall } from "./action-kinds.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";

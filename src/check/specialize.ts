@@ -12,7 +12,7 @@ import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, act
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../syntax/operators.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type InstanceId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";

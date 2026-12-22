@@ -7,7 +7,7 @@ import { issueBODY01, issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js
 import { kindVoid } from "../types/domains.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { disposalRisk, dropRisk } from "./failures.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";

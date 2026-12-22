@@ -4,7 +4,7 @@ import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { type ExitReason, exitNormal } from "./control.js";
 import { type NodeList } from "../syntax/node.js";
 import type { ReleaseSlot } from "./release-profile.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Instances, type Instance } from "./instances.js";
 import { type DeclarationId, type ScopeId } from "../names/declaration.js";

@@ -7,7 +7,7 @@ import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { inputDepth, type LoanPath } from "../types/origin-projection.js";
 import { loanPaths } from "./origin-paths.js";
 import { type DeclarationId } from "../names/declaration.js";

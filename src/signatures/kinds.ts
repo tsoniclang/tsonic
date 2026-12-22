@@ -1,10 +1,10 @@
+import { typeSource, StaticInput } from "../names/symbol.js";
 import { legacyConstraintHead, legacyKind, legacyTypeParameters, formGroupedType, formIntegerArgument,
     formInterface, formTypeName } from "../syntax/legacy.js";
 import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeLiteral } from "../diagnostics/dimensions.js";
-import type { Bindings } from "../binding/scopes.js";
-import { StaticInput } from "../binding/binding-rows.js";
+import type { Bindings } from "../names/scopes.js";
 import { grantsTransfer } from "../types/relations.js";
 import { type TransferCapability } from "../names/standard.js";
 import { appendRow, createList, type List } from "../platform/list.js";
@@ -89,7 +89,7 @@ export class Kinds {
                     if (role === null) {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
-                        if (legacyKind(syntax, source.site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
+                        if (legacyKind(syntax, typeSource(source).site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
                         else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }

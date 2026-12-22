@@ -1,3 +1,5 @@
+import { is, Error, invalidRange, type owned, type uint32 } from "../platform/core.js";
+import { type ConstantValue, typeSource } from "../names/symbol.js";
 import { legacyArgumentCount } from "../syntax/legacy.js";
 import type { ResourceOperation, InvocationEndpoint, CallReceiver } from "../platform/vocabulary.js";
 import { actArrayName, actArrayTarget, actCheckOverflow, actClassQualifier, actComptime, actComptimeTarget,
@@ -10,7 +12,6 @@ import { actArrayName, actArrayTarget, actCheckOverflow, actClassQualifier, actC
 import { issueCredential } from "../platform/identity.js";
 import { resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore } from "../check/storage-actions.js";
 import { selectedSignature, sourceDeclaration } from "../check/call-targets.js";
-import { Error, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CoreRef, DeclarationRef, EntryRef, NodeRef, TypeRef } from "./references.js";
 import { receiverAccess, functionTarget, typeArguments, selectedMethod, projectedType, interfaceReceiver,
     type CheckedUseFields } from "./use-fields.js";
@@ -19,7 +20,7 @@ export function selectedCore(view: CheckedUseFields): CoreRef | null {
     if (view.role === "OperatorKey" || view.role === "OperatorBase") {
         const group = view.data.bindings.operatorMethod(view.owner.declaration);
         if (group === null) throw new Error("Missing operator key");
-        return issueCredential(view.data.refs.core, group.tablePosition);
+        return issueCredential(view.data.refs.core, group.table.position);
     }
     if (view.role === "Decorator" || view.role === "DecoratorName") {
         const role = view.data.bindings.decorator(view.owner.declaration);
@@ -58,7 +59,7 @@ export function selectedCore(view: CheckedUseFields): CoreRef | null {
 export function selectedDeclaration(view: CheckedUseFields): DeclarationRef {
     if (view.role === "StaticArgument") {
         const source = view.data.bindings.inputSource(view.node);
-        if (source !== null && source.constant !== null) return issueCredential(view.data.refs.declaration, source.constant.position);
+        if (is<ConstantValue>(source)) return issueCredential(view.data.refs.declaration, source.owner.position);
     }
     const decision = view.data.bodies.actionAt(view.node);
     if (decision !== null && (decision.kind.same(actConstantRead) || decision.kind.same(actOperatorCall)
@@ -90,7 +91,7 @@ export function selectedDeclaration(view: CheckedUseFields): DeclarationRef {
     if (view.role === "TypeName" || view.role === "TypeHead") {
         const type = view.data.bindings.sourceType(view.node);
         if (type === null) throw new Error("Not a source type");
-        return issueCredential(view.data.refs.declaration, type.owner.position);
+        return issueCredential(view.data.refs.declaration, typeSource(type).owner.position);
     }
     if (view.role !== "ModuleConstant" && view.role !== "ExternalFunction" && view.role !== "Requirement" && view.role !== "Interface"
         && view.role !== "Method" && view.role !== "StaticMethod" && view.role !== "MethodTemplate"

@@ -1,13 +1,14 @@
+import { is, Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type ConstantValue, type TypeBinder, typeSource } from "../names/symbol.js";
 import { legacyBody, legacyConstantValue, legacyKind, legacyTypeParameters, formConstructor, formFunction,
     formMethod, formModuleConstant, formStaticMethod, formTypeAlias, formTypeHead, formTypeName,
     formTypeParameter } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -125,13 +126,13 @@ export class HeaderInputs {
             if (!form.same(formTypeName) && !form.same(formTypeHead)) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
-                if (position < body && source !== null && source.constant !== null) this.add(id, domain, new Prerequisite(site, source.constant, null));
+                if (position < body && is<ConstantValue>(source)) this.add(id, domain, new Prerequisite(site, source.owner, null));
                 continue;
             }
             const target = bindings.sourceType(site);
-            if (target === null || target.position !== null) continue;
-            const dependency = legacyKind(syntax, target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
-                : this.lookup(target.owner, true);
+            if (target === null || is<TypeBinder>(target)) continue;
+            const dependency = legacyKind(syntax, typeSource(target).site).same(formTypeAlias) ? this.lookup(typeSource(target).owner, false)
+                : this.lookup(typeSource(target).owner, true);
             if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));
         }
         return true;

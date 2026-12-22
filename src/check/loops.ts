@@ -7,7 +7,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Feedback } from "./dependencies.js";
 import { type Control, exitBreak, exitContinue, exitNoReturn, eitherArm } from "./control.js";

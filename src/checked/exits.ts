@@ -8,7 +8,7 @@ import { type ContextId, type InstanceId } from "../base/ids.js";
 import { sameDeclarationId, type ScopeId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { issueCredential } from "../platform/identity.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import type { CheckedScopes, Completion, ScopeTableId } from "../check/scope-exits.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
@@ -140,7 +140,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (legacyKind(syntax, node).same(formFor)) {
                 const scope = bindings.scopeOf(node);
                 if (bindings.blockNode(scope).position !== node.position
-                    || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong loop binding");
+                    || !sameDeclarationId(bindings.scopeOwner(scope), ranges.declaration)) throw new Error("Wrong loop binding");
                 count += 1;
             }
             appendRow(loops, new LoopRange(stream, next));
@@ -186,7 +186,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const node = control.statement();
             const scope = bindings.scopeOf(node);
             if (bindings.blockNode(scope).position !== node.position
-                || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong block binding");
+                || !sameDeclarationId(bindings.scopeOwner(scope), ranges.declaration)) throw new Error("Wrong block binding");
             count += 1;
             control.enter(syntax, stream);
             continue;

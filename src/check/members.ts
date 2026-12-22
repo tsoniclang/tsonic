@@ -13,7 +13,7 @@ import { actArrowParameter, actClassQualifier, actConditionalFieldWrite, actFiel
 import type { Visit } from "./expressions.js";
 import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

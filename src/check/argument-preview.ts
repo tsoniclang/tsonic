@@ -1,5 +1,5 @@
 import { chargeCandidate } from "../diagnostics/dimensions.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned } from "../platform/core.js";

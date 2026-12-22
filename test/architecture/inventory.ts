@@ -10,8 +10,6 @@ export const portable = [
     "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id.ts", "base/ids.ts", "base/order.ts",
     "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts", "base/text-index.ts",
     "base/uint32-vector.ts",
-    "binding/binding-rows.ts", "binding/links.ts", "binding/locals.ts", "binding/resolve-names.ts",
-    "binding/scopes.ts", "binding/type-order.ts",
     "check/access.ts", "check/action-columns.ts", "check/action-kinds.ts", "check/application.ts",
     "check/argument-preview.ts", "check/arithmetic.ts", "check/bodies.ts", "check/body-data.ts",
     "check/body-mark.ts", "check/call-actions.ts", "check/call-targets.ts", "check/calls.ts",
@@ -47,11 +45,13 @@ export const portable = [
     "evaluate/delivery.ts", "evaluate/eligibility.ts", "evaluate/evaluation.ts", "evaluate/execute.ts",
     "evaluate/facts.ts", "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/operands.ts",
     "evaluate/release.ts", "evaluate/slots.ts", "evaluate/storage.ts",
-    "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts", "names/modules.ts",
-    "names/paths.ts", "names/relative.ts", "names/standard.ts",
+    "names/captures.ts", "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts",
+    "names/heads.ts", "names/inputs.ts", "names/links.ts", "names/locals.ts", "names/members.ts",
+    "names/modules.ts", "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
+    "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
     "platform/bits.ts", "platform/text.ts",
-    "program/boundary.ts", "program/function.ts", "program/inputs.ts", "program/layout.ts", "program/nesting.ts", "program/program.ts",
-    "program/signature.ts",
+    "program/boundary.ts", "program/function.ts", "program/inputs.ts", "program/layout.ts",
+    "program/nesting.ts", "program/program.ts", "program/signature.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts",
     "signatures/external.ts", "signatures/headers.ts", "signatures/inputs.ts", "signatures/interfaces.ts",
@@ -85,19 +85,18 @@ const layers = new Map<string, string[]>([
     ["project", ["platform", "base", "source", "diagnostics", "project"]],
     ["syntax", ["platform", "base", "source", "diagnostics", "syntax"]],
     ["names", ["platform", "base", "source", "diagnostics", "syntax", "names"]],
-    ["binding", ["platform", "base", "source", "diagnostics", "syntax", "names", "binding"]],
     ["types", ["platform", "base", "source", "diagnostics", "syntax", "names", "types"]],
-    ["signatures", ["platform", "base", "source", "diagnostics", "syntax", "names", "binding", "types", "signatures"]],
+    ["signatures", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures"]],
     ["core", ["platform", "base", "source", "syntax", "names", "types", "core"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "core", "program"]],
-    ["check", ["platform", "base", "source", "diagnostics", "syntax", "names", "binding", "types", "signatures", "check", "evaluate"]],
+    ["check", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "check", "evaluate"]],
     ["evaluate", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "evaluate"]],
-    ["checked", ["platform", "base", "source", "diagnostics", "syntax", "names", "binding", "types", "signatures", "check", "checked"]],
+    ["checked", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "check", "checked"]],
     ["index.ts", ["platform", "base", "source", "diagnostics", "project", "types", "checked"]],
 ]);
 
 const evaluationFacts = new Set([
-    "binding/scopes.ts", "check/action-columns.ts", "check/action-kinds.ts", "check/call-targets.ts",
+    "check/action-columns.ts", "check/action-kinds.ts", "check/call-targets.ts",
     "check/contexts.ts", "check/control.ts", "check/environment.ts", "check/flow-actions.ts",
     "check/instances.ts", "check/operations.ts", "check/preparation.ts", "check/storage-actions.ts",
     "check/witnesses.ts",
@@ -124,6 +123,6 @@ export function allowed(file: string, target: string, runtime: boolean): boolean
     if (from === "check" && to === "evaluate") {
         return target === "evaluate/constants.ts" || target === "evaluate/eligibility.ts";
     }
-    if (from === "evaluate" && evaluationFacts.has(target)) return to !== "binding" || !runtime;
+    if (from === "evaluate" && evaluationFacts.has(target)) return true;
     return layers.get(from)?.includes(to) ?? false;
 }

@@ -1,3 +1,5 @@
+import { is, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { type LocalValue } from "../names/symbol.js";
 import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyFirstArgument, legacyFunctionModifier,
     legacyIsGenerator, legacyIsTemplate, legacyKind, legacyLocalType, legacyLoopInitializer, legacyLoopTest,
     legacyTypeArguments, legacyUngroup, formAssign, formAwait, formCall, formCoalesce, formConditional,
@@ -20,7 +22,7 @@ import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
 import { bindLoan, resultNeedsCopy } from "./loan-sources.js";
 import type { ResultBindingId } from "../types/origins.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
@@ -28,7 +30,6 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { shift } from "../syntax/operators.js";
 import { modeChecked } from "../types/operators.js";
-import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";
 import { editLast } from "../base/stack.js";
@@ -196,8 +197,8 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
-                    if (source !== null && source.local !== null && legacyKind(syntax, source.local).same(formConst)) {
-                        locals.writes.observeInput(term, source.local);
+                    if (is<LocalValue>(source) && legacyKind(syntax, source.site).same(formConst)) {
+                        locals.writes.observeInput(term, source.site);
                     }
                 }
             }

@@ -1,14 +1,15 @@
+import { is, type mut, type uint32 } from "../platform/core.js";
+import { type Family } from "../names/symbol.js";
 import { legacyKind, legacyParameter, legacyParameterCount, legacyTypeParameters, formExternalFunction } from "../syntax/legacy.js";
 import { typeName } from "../types/type-names.js";
 import { chargeSelection } from "../diagnostics/dimensions.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
-import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { SyntaxFile } from "../syntax/file.js";
@@ -19,7 +20,8 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     if (!reports.admitWork(chargeSelection, 1, syntax.span(file.root()))) return null;
     const name = file.findName("main");
     if (name !== null && bindings.broken(name, true)) return null;
-    const exported = name === null ? null : bindings.exportedValue(name);
+    const value = name === null ? null : bindings.exportedValue(name);
+    const exported = is<Family>(value) ? value : null;
     const local = name === null ? null : bindings.family(name);
     const candidates = local ?? exported;
     const id = candidates === null ? null : candidates.first;

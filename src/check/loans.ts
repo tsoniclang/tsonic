@@ -3,7 +3,7 @@ import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueLOAN02, issueORIGIN02 } from "../diagnostics/codes.js";
 import { actBindLocal, actClosure, actFieldRead, actLocalRead, actParameterRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

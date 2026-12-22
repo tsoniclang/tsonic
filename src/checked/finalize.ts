@@ -1,3 +1,5 @@
+import { is, move, Error, type owned, type uint32 } from "../platform/core.js";
+import { type Family } from "../names/symbol.js";
 import { legacyAliasTarget, legacyBody, legacyConstantValue, legacyConstraintHead, legacyDecorator,
     legacyDefinitionName, legacyFieldType, legacyImplementations, legacyIsTemplate, legacyKind,
     legacyLocalType, legacyNamePosition, legacyOperatorKey, legacyParameterCount, legacyReceiver,
@@ -13,14 +15,13 @@ import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass,
     headerStaticBound, headerTypeAlias, headerTypeHead, headerTypeParameter, headerTypeParameterName,
     headerTypeParameters } from "../check/header-uses.js";
 import { checkOperations } from "./operations.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { sameTypeId, type ContextDomain, type WitnessDomain } from "../base/ids.js";
 import { type Node } from "../syntax/node.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
-import { move, Error, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../base/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
@@ -156,7 +157,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if ((role === null) !== (decorator === null)) throw new Error("Crossed declaration decorator");
         if (decorator !== null) {
             const site = syntax.child(decorator, 0);
-            const resolved = bindings.coreValue(bindings.moduleValue(site));
+            const resolved = bindings.coreValue(bindings.value(site));
             if (!bodies.hasHeader(decorator, context, headerDecorator) || !bodies.hasHeader(site, context, headerDecoratorName)
                 || role === null || resolved === null || !resolved.id.same(role.id)
                 || (role.isReferenceDecorator() ? !legacyKind(syntax, definition).same(formClass) : !legacyKind(syntax, definition).same(formMethod))) {
@@ -234,9 +235,9 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (key !== null) {
             const base = syntax.child(key, 0);
             const slot = bindings.operatorMethod(declaration);
-            const table = bindings.coreValue(bindings.moduleValue(base));
+            const table = bindings.coreValue(bindings.value(base));
             if (parent === null || slot === null || !bindings.hasOperator(parent, slot)
-                || table === null || !table.isOperatorTable() || table.id.position !== slot.tablePosition
+                || table === null || !table.isOperatorTable() || table.id.position !== slot.table.position
                 || !bodies.hasHeader(key, context, headerOperatorKey)
                 || !bodies.hasHeader(base, context, headerOperatorBase)) throw new Error("Invalid operator key");
         } else if ((form.same(formRequirement) || form.same(formMethod) || form.same(formStaticMethod)) && (parent === null
@@ -330,7 +331,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
     const file = syntax.file(roots.at(0));
     const name = file.findName("main");
     const family = roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
-    if (family === null || family.first.position !== selected.position) {
+    if (!is<Family>(family) || family.first.position !== selected.position) {
         throw new Error("Crossed application root");
     }
     const application = chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root));

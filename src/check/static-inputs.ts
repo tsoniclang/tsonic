@@ -1,3 +1,5 @@
+import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type LocalValue, type ConstantValue } from "../names/symbol.js";
 import { legacyArrowResult, legacyKind, legacyLocalType, legacyParameter, legacyParameterCount,
     legacyTypeArguments, legacyUngroup, formArrow, formCall, formConst, formConstruct, formLet,
     formUninitializedLet } from "../syntax/legacy.js";
@@ -6,13 +8,12 @@ import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { scalarOwner } from "../evaluate/eligibility.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { HeaderId } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -76,9 +77,9 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
     const input = builder.inputSource(site);
     if (input === null) return new InputTerm(headers.typeAt(site));
-    if (input.constant !== null) return moduleInput(syntax, headers, builder, input.constant, site, domain, reports);
-    if (input.local === null) return invalidTerm;
-    let local = input.local;
+    if (is<ConstantValue>(input)) return moduleInput(syntax, headers, builder, input.owner, site, domain, reports);
+    if (!is<LocalValue>(input)) return invalidTerm;
+    let local = input.site;
     while (true) {
         if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
         const binding = builder.action(local);
@@ -110,9 +111,9 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const domain = headers.inputDomain(targetInput);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (!builder.preparation.trial() && source !== null && source.local !== null && legacyKind(syntax, source.local).same(formConst)
-            && !locals.writes.readableLocal(source.local, true)) {
-            reports.report(Finding.plain(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
+        if (!builder.preparation.trial() && is<LocalValue>(source) && legacyKind(syntax, source.site).same(formConst)
+            && !locals.writes.readableLocal(source.site, true)) {
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.site, 0))));
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);

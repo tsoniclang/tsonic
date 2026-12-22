@@ -1,3 +1,5 @@
+import { is, Error, type uint32 } from "../platform/core.js";
+import { type Family } from "../names/symbol.js";
 import { Kind, scalarDomain, kindAbsence, kindBoolean, kindFin, kindNever, kindSequence, kindTask,
     kindUInt32, kindUnion, kindVoid } from "../types/domains.js";
 import { legacyArgument, legacyArgumentCount, legacyFunctionModifier, legacyKind, legacyTypeArguments,
@@ -8,14 +10,13 @@ import { actAwait, actBindLocal, actCatchParameter, actCheckOverflow, actComptim
     actMethodCall, actOverflowTarget, actPatternTarget, actResourceCall, actReturn, actSourceCall, actTypeTest,
     actValueCall, actYield } from "../check/action-kinds.js";
 import { headerParameter } from "../check/header-uses.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
 import type { Action } from "../check/action-columns.js";
 import { type ContextId, sameTypeId } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
-import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { sameCore, sameCallee, selectedArguments } from "./operation-targets.js";
@@ -87,7 +88,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             const list = legacyTypeArguments(syntax, site);
             const types = headers.types();
             if (list === null || syntax.childCount(list) !== 1 || !bodies.ops.finFrom.get(operation).target.kind.same(actFinFactory)
-                || !sameCore(bindings.finFactory(declaration, site), bodies.ops.finFrom.get(operation).target.collection)
+                || !sameCore(bindings.finFactory(site), bodies.ops.finFrom.get(operation).target.collection)
                 || legacyArgumentCount(syntax, site) !== 1 || !types.kind(types.parameterType(signature, 0)).same(kindUInt32)
                 || !types.kind(operation.type).same(kindUnion) || types.alternativeCount(operation.type) !== 2) {
                 throw new Error("Invalid Fin factory call");
@@ -182,7 +183,7 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         const definition = bindings.definition(bodies.ops.named.get(operation).declaration);
         const external = headers.external.lookup(definition);
         const target = bindings.expressionValue(declaration, site);
-        const family = target === null ? null : target.family;
+        const family = is<Family>(target) ? target : null;
         if (family === null || (value && (family.count() !== 1 || external !== null && syntax.external(external).effects.unsafe))
             || (external !== null) !== (operation.kind.same(actExternalValue) || operation.kind.same(actExternalTarget))
             || bindings.overload(family, bodies.ops.named.get(operation).slot).position !== bodies.ops.named.get(operation).declaration.position

@@ -1,3 +1,5 @@
+import { is, Error, type borrow, type uint32 } from "../platform/core.js";
+import { type BinderValue, type LocalValue, type ConstantValue, type ParameterValue } from "../names/symbol.js";
 import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyIsTemplate, legacyKind, legacyLocalType,
     legacyLoopTest, legacyParameter, legacyParameterCount, legacyStaticLiteral, legacyUngroup, formArrow,
     formAssign, formBlock, formCall, formCatch, formCatchParameter, formCoalesce, formConditional, formConst,
@@ -19,14 +21,13 @@ import { actAcknowledgement, actAndThen, actArrowParameter, actArrowParameterNam
 import { headerBlock, headerMagnitude, headerTypeArguments } from "../check/header-uses.js";
 import { type NodeList } from "../syntax/node.js";
 import { inlineOperand } from "../check/external.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import type { CapturePlan } from "../check/environment.js";
 import { resourceLock } from "../check/storage-actions.js";
 import { type ContextId, sameTypeId, type TypeId, type ContextDomain } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
-import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAnnotation } from "./declarations.js";
@@ -139,8 +140,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const source = bindings.inputSource(root);
                 const argument = bodies.actionIn(root, context);
                 if (source !== null && argument !== null && argument.kind.same(actStaticArgument)) {
-                    const origin = source.constant !== null ? bindings.definition(source.constant)
-                        : source.local !== null && legacyKind(syntax, source.local).same(formConst) ? source.local : null;
+                    const origin = is<ConstantValue>(source) ? bindings.definition(source.owner)
+                        : is<LocalValue>(source) && legacyKind(syntax, source.site).same(formConst) ? source.site : null;
                     const domain = headers.types().staticDomain(argument.type);
                     if (origin === null || domain === null || !sameTypeId(domain, bodies.actionTypeAt(origin))) {
                         throw new Error("Wrong static input");
@@ -299,7 +300,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind.same(actStaticRead)) {
             const value = bindings.expressionValue(declaration, site);
-            const binder = value === null ? null : value.binder();
+            const binder = is<BinderValue>(value) ? value.site : null;
             if (binder === null || !sameTypeId(headers.typeAt(binder), bodies.ops.staticRead.get(operation).variable)
                 || !sameTypeId(headers.types().staticDomain(bodies.ops.staticRead.get(operation).variable), operation.type)) {
                 throw new Error("Crossed static parameter");
@@ -307,7 +308,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind.same(actConstantRead)) {
             const binding = bindings.expressionValue(declaration, site);
-            const constant = binding === null ? null : binding.constant();
+            const constant = is<ConstantValue>(binding) ? binding.owner : null;
             if (!form.same(formValueName) || constant === null || constant.position !== bodies.ops.constantRead.get(operation).declaration.position
                 || bindings.definition(constant).position !== bodies.ops.constantRead.get(operation).definition.position
                 || headers.declaredType(syntax, constant).position !== operation.type.position) {
@@ -317,7 +318,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind.same(actLocalRead) || operation.kind.same(actLocalCopy) || operation.kind.same(actLocalPlace)) {
             const binding = bindings.expressionValue(declaration, site);
             const local = bodies.actionAt(bodies.ops.local.get(operation).local);
-            const origin = binding === null ? null : binding.local();
+            const origin = is<LocalValue>(binding) ? binding.site : null;
             if (!form.same(formValueName) || origin === null
                 || origin.position !== bodies.ops.local.get(operation).local.position || bodies.ops.local.get(operation).local.position >= index
                 || (local === null || local.type.position !== bodies.ops.local.get(operation).storage.position)
@@ -378,7 +379,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
             const expected = headers.types().parameterType(body.callableType(), bodies.ops.parameter.get(operation).parameter);
             const target = bindings.expressionValue(declaration, site);
-            const position = target === null ? null : target.slot();
+            const position = is<ParameterValue>(target) ? target.slot : null;
             if (position === null || position !== bodies.ops.parameter.get(operation).parameter
                 || expected.position !== bodies.ops.parameter.get(operation).storage.position) throw new Error("Crossed parameter access");
         }

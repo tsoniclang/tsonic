@@ -2,10 +2,10 @@
 export const modules = {
     "names/closure.ts": "Closure",
     "names/components.ts": "Components",
-    "binding/links.ts": "Family ValueBinding",
+    "names/symbol.ts": "Family ValueBinding Absence ConstantValue LocalValue ParameterValue",
     "names/modules.ts": "selectRoots",
     "names/paths.ts": "ModulePaths",
-    "binding/scopes.ts": "Bindings bindProject",
+    "names/scopes.ts": "Bindings bindProject",
     "check/action-columns.ts": "Action",
     "check/action-kinds.ts": "ActionKind actParameterCopy actReturn actString",
     "check/application.ts": "selectApplication",

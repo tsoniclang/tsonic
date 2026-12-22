@@ -10,7 +10,7 @@ import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, ac
     actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReplaceField,
     actReplaceLocal, actReplaceParameter, actSourceCall, actValueCall } from "./action-kinds.js";
 import type { Span } from "../source/span.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
