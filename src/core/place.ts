@@ -1,6 +1,6 @@
 import type { Id } from "../base/id.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import type { ConstantId } from "./constant.js";
 import type { ModuleConstantId } from "./key.js";
 import type { Run } from "./run.js";
@@ -52,6 +52,14 @@ export class PayloadStep implements ImplicitlyCopyable {
 }
 
 export type Step = FieldStep | ElementStep | ArmStep | TargetStep | PayloadStep;
+
+export function stepType(step: Step): TypeId {
+    if (is<FieldStep>(step)) return step.type;
+    if (is<ElementStep>(step)) return step.type;
+    if (is<ArmStep>(step)) return step.type;
+    return is<TargetStep>(step) ? step.type : step.type;
+}
+
 export type PlaceRoot = SlotId | ModuleConstantId;
 
 export class Place implements ImplicitlyCopyable {

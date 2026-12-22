@@ -1,5 +1,4 @@
 import { Arena } from "../base/arena.js";
-import { IdList } from "../base/id-list.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
@@ -21,7 +20,7 @@ import type { Frame } from "./frame.js";
 import { binary, unary } from "./operators.js";
 import { test, tested, widen } from "./unions.js";
 import { constant } from "./values.js";
-import { Arm, Computed, ConvertInput, Finish, Project, Selection, type Task, Visit } from "./tasks.js";
+import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
 class Expressions {
@@ -111,29 +110,8 @@ class Expressions {
         this.push(new Visit(leaf, readPassing));
     }
 
-    // A segment follows the selected branch of a choice. Schedule outer indices last.
     private prepare(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, path: Segment): void {
-        let leaves = new IdList<TypedExpression>();
-        leaves.append(path.leaf);
-        let next = path.next;
-        while (next !== null) {
-            const part = this.segments.at(next);
-            leaves.append(part.leaf);
-            next = part.next;
-        }
-        while (leaves.count() !== 0) {
-            let current = leaves.pop();
-            while (true) {
-                const op = rows.expressions.at(current).meaning;
-                if (is<Projection>(op)) current = op.base;
-                else if (is<View>(op)) current = op.base;
-                else if (is<Element>(op)) {
-                    this.push(new Snapshot(current, op));
-                    this.push(new Visit(op.index, ownedPassing));
-                    current = op.base;
-                } else break;
-            }
-        }
+        scheduleIndices(rows, this.segments, path, this.pending);
         const root = rootOf(rows, path.leaf);
         const slot = named(frame, rows, root);
         if (slot !== null) this.put(slot);
@@ -248,7 +226,11 @@ class Expressions {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
             if (is<Visit>(task)) this.visit(frame, rows, task);
-            else if (is<Snapshot>(task)) {
+            else if (is<IndexInput>(task)) {
+                const snapshot = task.begin(frame, rows, this.segments, this.values);
+                this.push(snapshot);
+                this.push(new Visit(task.element.index, ownedPassing));
+            } else if (is<Snapshot>(task)) {
                 const index = popRow(this.values);
                 if (index === null) {
                     popRow(this.values);

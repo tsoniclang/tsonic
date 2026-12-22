@@ -12,6 +12,7 @@ import { type ExpressionId, Projection } from "../typing/expressions.js";
 import { Declaration, Store, type Update } from "../typing/statements.js";
 import { destinationRoot, expression, granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
+import { pinParent, unpin } from "./pins.js";
 import { projected, through } from "./places.js";
 import { widen } from "./unions.js";
 import { read } from "./transfers.js";
@@ -32,8 +33,10 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     if (place === null) return;
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
+    const hold = pinParent(frame, rows, action.target, place, action.value);
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
+    unpin(frame, destinationRow.node, hold);
     if (value !== null) frame.emit(origin, new Write(place, value));
 }
 
