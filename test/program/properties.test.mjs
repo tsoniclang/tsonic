@@ -6,7 +6,12 @@ let read;
 before(async () => {
     const client = await compileClient("test/program/properties.ts");
     const sample = client.sample();
-    read = index => client.properties(sample, index).trim();
+    read = index => [
+        client.borrows(sample, index) && "borrow",
+        client.bitwise(sample, index) && "bits",
+        client.sendable(sample, index) && "send",
+        client.shareable(sample, index) && "share",
+    ].filter(Boolean).join(" ");
 });
 
 test("Stored loans restrict nonempty arrays, with separate read and exclusive modes", () => {
@@ -32,4 +37,8 @@ test("Cleanup, methods and each kind of handle impose independent restrictions",
 test("An unknown receiver is conservative and a missing layout is an error", () => {
     assert.equal(read(13), "borrow");
     assert.throws(() => read(14), /Missing closed properties/);
+});
+
+test("A stored loan reaches the union, array and enclosing class and returns down the recursive link", () => {
+    for (const position of [15, 16, 17, 18]) assert.equal(read(position), "borrow");
 });
