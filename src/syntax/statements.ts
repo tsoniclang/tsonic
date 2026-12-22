@@ -12,7 +12,7 @@ import { createList, rowCount } from "../platform/list.js";
 import { assignment } from "./operator-forms.js";
 import { type Completions } from "./events.js";
 import { type Operator, readExpression, startsExpression } from "./expressions.js";
-import { binding, failure, keyword, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
@@ -84,7 +84,7 @@ class Body {
         }
         const boundary = this.scanner.lineBefore() || this.scanner.kind().same(tokenEnd)
             || (!form.same(formModuleConstant) && this.scanner.kind().same(tokenRBrace));
-        if (!boundary) return failure(this.scanner, this.reports, "Semicolon", statementProduction(form), false);
+        if (!boundary) return failure(this.scanner, this.reports, "Semicolon", statementProduction(form));
         this.close(form, mark);
         return true;
     }
@@ -125,7 +125,7 @@ class Body {
             return constant ? formConst : formLet;
         }
         if (annotated && !constant) return formUninitializedLet;
-        failure(this.scanner, this.reports, "Assign", "Local", false);
+        failure(this.scanner, this.reports, "Assign", "Local");
         return null;
     }
 
@@ -137,7 +137,7 @@ class Body {
     private usingBinding(this: mut<Body>, depth: uint32): boolean {
         if (!this.reports.admitNodes(chargeStatement, 2, this.scanner.span()) || !this.next()) return false;
         if (!binding(this.scanner, this.events, this.reports)) return false;
-        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "Using", false);
+        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "Using");
         return this.next() && this.expression(depth);
     }
 
@@ -159,7 +159,7 @@ class Body {
             if (!this.returned(depth)) return false;
         } else if (form.same(formThrow) || form.same(formYield)) {
             if (this.scanner.lineBefore() || !startsExpression(this.scanner)) {
-                return failure(this.scanner, this.reports, "Expression", statementProduction(form), false);
+                return failure(this.scanner, this.reports, "Expression", statementProduction(form));
             }
             if (!this.expression(depth)) return false;
         }
@@ -179,7 +179,8 @@ class Body {
         if (keyword(this.scanner, "break")) return this.transfer(formBreak, depth);
         if (keyword(this.scanner, "continue")) return this.transfer(formContinue, depth);
         if (!startsExpression(this.scanner)) {
-            return failure(this.scanner, this.reports, "RBrace", "Block", !this.scanner.kind().same(tokenEnd));
+            if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, this.reports, "Block");
+            return failure(this.scanner, this.reports, "RBrace", "Block");
         }
         return this.update(depth, mark) && this.terminated(formExpressionStatement, mark);
     }
@@ -202,7 +203,7 @@ class Body {
 
     private protectedBlock(this: mut<Body>, depth: uint32, form: SyntaxForm): boolean {
         if (!this.scanner.kind().same(tokenLBrace)) {
-            return failure(this.scanner, this.reports, "LBrace", statementProduction(form), false);
+            return failure(this.scanner, this.reports, "LBrace", statementProduction(form));
         }
         return this.nestedBlock(depth);
     }
@@ -215,7 +216,7 @@ class Body {
             const parameter = this.scanner.span();
             if (!this.reports.admitNodes(chargeStatement, 2, parameter)
                 || !binding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Catch", false);
+            if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Catch");
             this.events.close(formCatchParameter, parameter, mark.first);
             if (!this.next()) return false;
         }
@@ -232,7 +233,7 @@ class Body {
         if (handler && !this.clause(depth + 1, formCatch)) return false;
         if (keyword(this.scanner, "finally")) {
             if (!this.clause(depth + 1, formFinally)) return false;
-        } else if (!handler) return failure(this.scanner, this.reports, "CatchOrFinally", "Try", false);
+        } else if (!handler) return failure(this.scanner, this.reports, "CatchOrFinally", "Try");
         this.close(formTry, mark);
         return true;
     }
@@ -246,21 +247,21 @@ class Body {
             if (local === null) return false;
             form = local;
         } else {
-            if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For", false);
+            if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
             if (!this.update(depth, mark)) return false;
         }
-        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For", false);
+        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
         return this.terminated(form, mark);
     }
 
     private forHeader(this: mut<Body>, depth: uint32): boolean {
         if (!this.initializer(depth)) return false;
         if (!this.scanner.kind().same(tokenSemicolon) && !this.expression(depth)) return false;
-        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For", false);
+        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
         if (!this.next()) return false;
         if (this.scanner.kind().same(tokenRParen)) return true;
         const mark = this.start();
-        if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For", false);
+        if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
         if (!this.update(depth, mark)) return false;
         this.close(formForUpdate, mark);
         return true;
@@ -269,10 +270,10 @@ class Body {
     private child(this: mut<Body>, depth: uint32, form: SyntaxForm): boolean {
         const token = this.scanner.kind();
         if (token.same(tokenRBrace) || token.same(tokenEnd) || keyword(this.scanner, "else")) {
-            return failure(this.scanner, this.reports, "Statement", statementProduction(form), false);
+            return failure(this.scanner, this.reports, "Statement", statementProduction(form));
         }
         if (keyword(this.scanner, "let") || keyword(this.scanner, "const") || usingDeclaration(this.scanner)) {
-            return failure(this.scanner, this.reports, "LBrace", statementProduction(form), false);
+            return failure(this.scanner, this.reports, "LBrace", statementProduction(form));
         }
         return this.statement(depth);
     }
@@ -281,14 +282,14 @@ class Body {
         const mark = this.start();
         if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
         if (!this.scanner.kind().same(tokenLParen)) {
-            return failure(this.scanner, this.reports, "LParen", statementProduction(form), false);
+            return failure(this.scanner, this.reports, "LParen", statementProduction(form));
         }
         if (!this.next()) return false;
         if (form.same(formFor)) {
             if (!this.forHeader(depth + 1)) return false;
         } else if (!this.expression(depth + 1)) return false;
         if (!this.scanner.kind().same(tokenRParen)) {
-            return failure(this.scanner, this.reports, "RParen", statementProduction(form), false);
+            return failure(this.scanner, this.reports, "RParen", statementProduction(form));
         }
         if (!this.next() || !this.child(depth + 1, form)) return false;
         if (form.same(formIf) && keyword(this.scanner, "else")) {

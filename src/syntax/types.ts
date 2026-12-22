@@ -13,7 +13,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { type mut, type uint32 } from "../platform/core.js";
 import type { Completions } from "./events.js";
-import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): SyntaxForm | null {
@@ -57,7 +57,7 @@ class TypeParser {
     private next(this: mut<TypeParser>): boolean { return this.scanner.scan(this.reports); }
 
     private missing(this: mut<TypeParser>, expected: Expectation): boolean {
-        return failure(this.scanner, this.reports, expected, this.production, false);
+        return failure(this.scanner, this.reports, expected, this.production);
     }
 
     private map(this: mut<TypeParser>, depth: uint32): boolean {
@@ -69,7 +69,7 @@ class TypeParser {
             const name = this.scanner.span();
             if (!this.reports.admitNodes(chargeType, 3, name)
                 || !memberBinding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "BindingName", false);
+            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "BindingName");
             if (!this.next() || !this.read(depth + 1)) return false;
             const end = this.events.lastEnd();
             this.events.close(formOriginField, this.scanner.range(name.start(), end), field);
@@ -89,16 +89,16 @@ class TypeParser {
             const name = this.scanner.span();
             if (!this.reports.admitNodes(chargeParameter, 3, name)
                 || !binding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Parameters", false);
+            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Parameters");
             if (!this.next() || !this.read(depth)) return false;
             const end = this.events.lastEnd();
             this.events.close(formSignatureInput, this.scanner.range(name.start(), end), input);
             if (!this.scanner.kind().same(tokenComma)) break;
             if (!this.next()) return false;
         }
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Parameters", false);
+        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Parameters");
         if (!this.next()) return false;
-        if (!this.scanner.kind().same(tokenArrow)) return failure(this.scanner, this.reports, "Arrow", "Result", false);
+        if (!this.scanner.kind().same(tokenArrow)) return failure(this.scanner, this.reports, "Arrow", "Result");
         if (!this.next() || !this.read(depth)) return false;
         const end = this.events.lastEnd();
         this.events.close(formFunctionType, this.scanner.range(start, end), first);
@@ -121,7 +121,7 @@ class TypeParser {
         if (!this.next()) return false;
         if (this.scanner.kind().same(tokenArrow) && this.events.count() - first === 2
             && !inside.same(formVoidType) && !inside.same(formNullType)) {
-            return failure(this.scanner, this.reports, "Colon", "Parameters", false);
+            return failure(this.scanner, this.reports, "Colon", "Parameters");
         }
         return true;
     }
@@ -162,7 +162,8 @@ class TypeParser {
         if (token.same(tokenLParen)) return this.parentheses(depth);
         if (primitive === null) {
             if (!token.same(tokenWord) || reserved(this.scanner)) {
-                return failure(this.scanner, this.reports, this.expected, this.production, word(token));
+                if (word(token)) return unsupported(this.scanner, this.reports, this.production);
+                return failure(this.scanner, this.reports, this.expected, this.production);
             }
             return this.named(formTypeName, depth);
         }
@@ -251,7 +252,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
             if (scanner.kind().same(tokenAmp) && !scanner.scan(reports)) return false;
             while (true) {
                 if (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null) {
-                    return failure(scanner, reports, "Type", "Constraint", false);
+                    return failure(scanner, reports, "Type", "Constraint");
                 }
                 if (!reports.admitNodes(chargeType, 1, scanner.span()) || !readBound(scanner, events, reports, "Bound", 1)) return false;
                 if (!scanner.kind().same(tokenAmp)) break;
@@ -264,7 +265,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!scanner.scan(reports)) return false;
         if (scanner.kind().same(tokenGreater)) break;
     }
-    if (!scanner.kind().same(tokenGreater)) return failure(scanner, reports, "Greater", "Parameters", false);
+    if (!scanner.kind().same(tokenGreater)) return failure(scanner, reports, "Greater", "Parameters");
     events.close(formTypeParameters, scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);
 }
