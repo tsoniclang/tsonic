@@ -451,10 +451,21 @@ export class Initialization {
         return slot === null || rowAt(this.cells, slot).state.readiness().ready();
     }
 
-    takeCreators(this: mut<Initialization>): List<Invocation> | null {
-        const creators = this.creators;
-        this.creators = null;
-        return creators;
+    static suspend(frame: owned<Invocation>): List<Invocation> {
+        let creators = move(frame.locals.writes.creators);
+        frame.locals.writes.creators = null;
+        if (creators === null) creators = createList<Invocation>();
+        appendRow(creators, move(frame));
+        return move(creators);
+    }
+
+    static resume(frame: owned<Invocation>): Invocation | null {
+        let creators = move(frame.locals.writes.creators);
+        frame.locals.writes.creators = null;
+        if (creators === null || rowCount(creators) === 0) return null;
+        let parent = popRow(creators);
+        parent.locals.writes.restoreCreators(move(creators));
+        return move(parent);
     }
 
     restoreCreators(this: mut<Initialization>, creators: owned<List<Invocation>>): void {

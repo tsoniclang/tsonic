@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Headers } from "../signatures/headers.js";
@@ -13,7 +13,7 @@ import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
 import { bindingRelease, releaseFailure, Resources } from "./release.js";
-import type { Split } from "./initialization.js";
+import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
 import { Jump } from "./operations.js";
@@ -95,16 +95,14 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         if (reports.stopped() || builder.preparation.pending()) return false;
         const next = frame.cursor.suspended;
         if (next !== null) {
-            let creators = frame.locals.writes.takeCreators() ?? createList<Invocation>();
-            appendRow(creators, frame);
+            const creators = Initialization.suspend(move(frame));
             frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next);
-            frame.locals.writes.restoreCreators(creators);
+            frame.locals.writes.restoreCreators(move(creators));
             continue;
         }
-        let creators = frame.locals.writes.takeCreators();
-        if (creators === null || rowCount(creators) === 0) return valid;
-        frame = popRow(creators);
-        frame.locals.writes.restoreCreators(creators);
+        const parent = Initialization.resume(move(frame));
+        if (parent === null) return valid;
+        frame = move(parent);
         if (arrow === null || frame.cursor.suspended === null || frame.cursor.suspended.index() !== arrow.index()) throw new Error("Missing creator");
         frame.cursor.failed = !valid;
         if (valid && !builder.preparation.trial() && bindings.captureCount(arrow) !== 0) {
