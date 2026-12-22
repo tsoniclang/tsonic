@@ -269,7 +269,8 @@ class Body {
 
     private handler(this: mut<Body>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.protectedStatements === null) throw new Error("Missing protected statement");
-        let frame = editLast(this.protectedStatements);
+        let frames: mut<List<Protected>> = this.protectedStatements;
+        let frame = editLast(frames);
         const end = events.lastEnd();
         if (frame.clause !== null) events.close(frame.clause, scanner.range(frame.clauseStart, end), frame.clauseFirst);
         const clause = frame.clause === null && keyword(scanner, "catch") ? formCatch
@@ -277,7 +278,7 @@ class Body {
         if (clause === null) {
             if (frame.clause === null) return failure(scanner, reports, "CatchOrFinally", "Try", false);
             events.close(formTry, scanner.range(frame.start, end), frame.first);
-            this.point = popRow(this.protectedStatements).resume;
+            this.point = popRow(frames).resume;
             return true;
         }
         frame.clause = clause;

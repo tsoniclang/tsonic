@@ -460,6 +460,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
                 builder.reachSuspension(node);
                 const close = locals.recordExit(node, boundary, true);
+                if (locals.resources === null) throw new Error("Missing suspended resources");
                 if (!locals.writes.holes().complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, headers.types(), locals.writes, boundary, node, reports,
                         builder.failures, false, locals.exits, close)) return null;

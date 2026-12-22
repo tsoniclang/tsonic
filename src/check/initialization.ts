@@ -374,9 +374,11 @@ export class Initialization {
 
     suspend(this: mut<Initialization>, cut: NodeId, site: Span, reports: mut<Reports>): boolean {
         if (this.continuation === null) return true;
-        if (!reports.admitWork(chargeFlow, this.continuation.count(), site)) return false;
+        const count = this.continuation.count();
+        if (!reports.admitWork(chargeFlow, count, site)) return false;
         if (this.history === null) this.history = new Crossings();
-        for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (this.continuation === null || this.history === null) throw new Error("Missing suspension history");
             const slot = this.continuation.at(index);
             const previous = rowAt(this.cells, slot).state.history();
             const next = this.history.extend(cut, previous);
@@ -848,8 +850,10 @@ export class Initialization {
 
     leaveScope(this: mut<Initialization>, syntax: Syntax, block: NodeId, reports: mut<Reports>): boolean {
         if (this.scoped !== null) {
-            if (!reports.admitWork(chargeFlow, this.scoped.count(), syntax.span(block))) return false;
-            for (let index: uint32 = 0; index < this.scoped.count(); index += 1) {
+            const count = this.scoped.count();
+            if (!reports.admitWork(chargeFlow, count, syntax.span(block))) return false;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                if (this.scoped === null) throw new Error("Missing scoped storage");
                 const slot = this.scoped.at(index);
                 const cell = rowAt(this.cells, slot);
                 if (cell.state.readiness().ready() && cell.backing !== null && cell.backing.index() >= block.index()
@@ -975,12 +979,17 @@ export class Initialization {
             const cell = rowAt(this.cells, slot);
             const value = cell.state.view;
             if (value === null || value.test === null) continue;
-            const inputs = this.dependencies.header(value.inputs);
+            const inputs = this.loopDependencies().header(value.inputs);
             this.transition(slot, Fact.refined(value.type, value.test, inputs));
         }
         const mark = this.mark();
         editLast(this.iterations).mark = mark;
         return true;
+    }
+
+    private loopDependencies(this: mut<Initialization>): mut<Dependencies> {
+        if (this.dependencies === null) throw new Error("Missing loop dependencies");
+        return this.dependencies;
     }
 
     private iteration(): borrow<Iteration> {
@@ -1090,13 +1099,13 @@ export class Initialization {
 
     feedback(this: mut<Initialization>, back: Incoming, types: mut<Types>, site: Span,
         reports: mut<Reports>): Feedback | null {
-        if (this.dependencies === null) throw new Error("Missing loop dependencies");
         if (!reports.admitWork(chargeFlow, rowCount(back.rows), site)) return null;
         let widened = createList<Change>();
         for (let index: uint32 = 0; index < rowCount(back.rows); index += 1) {
             const row = rowAt(back.rows, index);
             const cell = rowAt(this.cells, row.slot);
             const entry = cell.state;
+            if (this.dependencies === null) throw new Error("Missing loop dependencies");
             const merged = mergeFact(this.dependencies, this.history, cell, entry, row.value, types, site, reports);
             if (merged === null) return null;
             if (entry.view === null || merged.view === null) {
@@ -1104,10 +1113,10 @@ export class Initialization {
             } else if (entry.view.type.index() !== merged.view.type.index()) {
                 appendRow(widened, new Change(row.slot, entry, merged));
             } else if (entry.view.inputs !== null && row.value.view !== null) {
-                this.dependencies.link(entry.view.inputs, row.value.view.inputs);
+                this.loopDependencies().link(entry.view.inputs, row.value.view.inputs);
             }
         }
-        const result = rowCount(widened) !== 0 ? repeatRound : rowCount(this.iterations) === 1 ? this.dependencies.solve(reports) : stableRound;
+        const result = rowCount(widened) !== 0 ? repeatRound : rowCount(this.iterations) === 1 ? this.loopDependencies().solve(reports) : stableRound;
         if (result === null || !result.repeat()) return result;
         const base = this.iteration().base;
         if (!this.rewind(base, site, reports)) return null;
@@ -1116,7 +1125,7 @@ export class Initialization {
         const choices = loop.choices;
         const size = loop.size;
         this.reach = entry;
-        this.dependencies.rewind(choices, size);
+        this.loopDependencies().rewind(choices, size);
         for (let index: uint32 = 0; index < rowCount(widened); index += 1) {
             const change = rowAt(widened, index);
             const previous = rowAt(this.cells, change.slot).state.view;

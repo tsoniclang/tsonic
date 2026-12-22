@@ -420,10 +420,9 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             const domain = headers.types().binderDomain(declaration, slot);
             const literal = syntax.staticLiteral(node);
             const source = builder.inputSource(node);
-            const named = source !== null;
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
-            else if (named && domain !== null) {
+            else if (source !== null && domain !== null) {
                 if (!builder.preparation.trial() && source.local !== null && !locals.writes.readableInput(node)) {
                     return chooseRight<Candidate, Finding>(Finding.local(issueLOCAL01, syntax.span(node), syntax.span(syntax.child(source.local, 0))));
                 }
@@ -432,7 +431,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 actual = input.type;
             } else actual = headers.typeAt(node);
             if (reports.stopped() || builder.preparation.pending()) return null;
-            if (actual === null && !literal && !named) return null;
+            if (actual === null && !literal && source === null) return null;
             if (actual === null || !sameTypeId(headers.types().staticDomain(actual), domain)) {
                 return chooseRight<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }

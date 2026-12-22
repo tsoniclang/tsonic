@@ -150,7 +150,7 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     const commit = closer !== null && scanner.kind().same(tokenLParen);
     reports.settleSyntaxTrial(commit);
     scanner.settleAngle(commit);
-    if (commit) events.close(formTypeArguments, scanner.range(start, closer), first);
+    if (closer !== null && commit) events.close(formTypeArguments, scanner.range(start, closer), first);
     else events.discard(first, text);
     return commit;
 }

@@ -390,6 +390,7 @@ export class ScalarFacts {
                         if (!frame.commit(run.temporaries, reports)) return null;
                         frame.running = true;
                     }
+                    if (frame.invocation === null) throw new Error("Missing running invocation");
                     child = frame.invocation.next(run.calls, syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 } else {
@@ -430,15 +431,17 @@ export class ScalarFacts {
                     }
                     if (!frame.running && !frame.commit(run.temporaries, reports)) return null;
                     frame.running = true;
+                    if (frame.invocation === null) throw new Error("Missing running invocation");
                     child = frame.invocation.next(run.calls, syntax, builder, body.body(), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 }
                 if (child === null) {
+                    if (frame.invocation === null) throw new Error("Missing completed invocation");
                     if (frame.invocation.release !== null) {
                         const active = liveDepth(frame);
                         const task = leave(syntax, run.calls, frame.site, active, frame.invocation, reports);
                         if (reports.stopped()) return null;
-                        if (task !== null) run.stack.schedule(task);
+                        if (task !== null) run.stack.schedule(move(task));
                         continue;
                     }
                     const escaped = frame.invocation.takeFailure();
@@ -545,9 +548,6 @@ export class ScalarFacts {
                     return failure(syntax, request, frameNode, run.stack, issueCONST03, reports);
                 }
             }
-            const copies = request !== null && frame.copies(builder.ops, action);
-            const materialize = request !== null && action.kind.same(actComptime)
-                && builder.ops.comptime.get(action).ready(instanceKey(frame.specialization)) === null;
             if (fault !== null) {
                 if (request !== null) {
                     if (frame.staticInput) return failure(syntax, request, frameNode, run.stack, issueCONST03, reports);
@@ -580,7 +580,8 @@ export class ScalarFacts {
             if (value === null && frame.enabled && frame.environment === null && request !== null) {
                 return failure(syntax, request, frameNode, run.stack, issueCONST03, reports);
             }
-            if (materialize && value !== null) {
+            if (request !== null && value !== null && action.kind.same(actComptime)
+                && builder.ops.comptime.get(action).ready(instanceKey(frame.specialization)) === null) {
                 const published = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (published === null) {
                     return failure(syntax, request, frameNode, run.stack, issueCONST03, reports);
@@ -589,7 +590,7 @@ export class ScalarFacts {
                 builder.resolveComptime(frame.node, frame.specialization, published);
                 value = runtime(published);
             }
-            if (copies && value !== null) {
+            if (request !== null && value !== null && frame.copies(builder.ops, action)) {
                 value = duplicateValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frameNode, run.stack, issueCONST03, reports);
             }

@@ -92,14 +92,15 @@ export class Visit {
         const update = updateOperator(syntax.kind(node));
         this.update = update !== null;
         this.operator = update ?? numericOperator(syntax.kind(node));
-        this.dependent = null;
+        let dependent: uint32 | null = null;
         const form = syntax.kind(node);
         if (form.same(formStrictEqual) || form.same(formStrictNotEqual)
             || (this.operator !== null && !shift(this.operator) && syntax.childCount(node) === 2)) {
             const left = !this.update && syntax.literalOnly(syntax.child(node, 0));
             const right = syntax.literalOnly(syntax.child(node, 1));
-            if (left !== right) this.dependent = left ? 0 : 1;
+            if (left !== right) dependent = left ? 0 : 1;
         }
+        this.dependent = dependent;
         this.expected = expected;
         this.checked = checked;
         this.node = node;
@@ -497,10 +498,11 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
 export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
     visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | null {
     const node = visit.node;
-    if (visit.operator !== null) {
+    const operator = visit.operator;
+    if (operator !== null) {
         visit.prepareOperator(syntax, bindings, headers.types(), builder, reports);
         if (reports.stopped()) return null;
-        return arithmetic(syntax, builder, headers, node, visit.operator, visit.literals,
+        return arithmetic(syntax, builder, headers, node, operator, visit.literals,
             visit.expected, visit.checked, visit.update, visit.candidates, locals, reports);
     }
     const kind = syntax.kind(node);
