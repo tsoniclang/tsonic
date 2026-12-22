@@ -38,12 +38,12 @@ export function tick(pixel: mut<Pixel>): int32 {
 
 ## 2. Inspect the application
 
-Use Node 26.13.1 on Linux x64 for the compiler build. Set
-`TSONIC_BOOTSTRAP` to the [verified local archive](../guide/rebuild.md#starting-compiler).
+Use Node 26.13.1 on Linux x64 for the compiler build. The build downloads
+and verifies the [starting compiler](../guide/rebuild.md#starting-compiler).
+For offline use, set `TSONIC_BOOTSTRAP` to the downloaded file.
 The resulting package runs without the archive or any compiler dependencies.
 
 ```sh
-export TSONIC_BOOTSTRAP=/absolute/path/bootstrap-js-1.json.gz
 node scripts/build.mjs
 node docs/examples/inspect.mjs
 ```

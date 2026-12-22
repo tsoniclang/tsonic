@@ -21,13 +21,12 @@ The caller owns the pixel. The helper changes its red field in place. Follow thi
 
 ## First checked program
 
-Use Node 26.13.1 on Linux x64 for the compiler build. Set
-`TSONIC_BOOTSTRAP` to the [verified local archive](docs/guide/rebuild.md#starting-compiler).
-A fresh clone cannot build without this file. It is currently available only as a local archive.
+Use Node 26.13.1 on Linux x64 for the compiler build. The build downloads
+and verifies the [starting compiler](docs/guide/rebuild.md#starting-compiler).
+For offline use, set `TSONIC_BOOTSTRAP` to the downloaded file.
 The resulting package runs without the archive or any compiler dependencies.
 
 ```sh
-export TSONIC_BOOTSTRAP=/absolute/path/bootstrap-js-1.json.gz
 node scripts/build.mjs
 node docs/examples/inspect.mjs
 ```
@@ -72,7 +71,7 @@ node scripts/frontend-project.mjs .temp/frontend-input
 
 The exporter writes the portable source inventory, library roots and external declarations in `src/` and `project.json`, plus the typed input bridge in `input.ts`. The [compiler rebuild](docs/guide/rebuild.md) shows how to combine these inputs with the target, verify its runtime and reproduce the compiler.
 
-**JavaScript verification.** The emitted compiler reproduced all 226 files through three clean rebuilds. The seed and rebuilt compiler agreed on 98 emitted projects, 31 refusals and 125 executions. See the [52 cases and limits](docs/guide/verification.md) and [delivery plan](spec/current/PLAN.md#javascript-build-status). The historical TypeScript build supplies the independent comparison.
+**JavaScript verification.** The emitted compiler reproduced all 227 files through three clean rebuilds. See [how the compiler uses Tsonic](docs/guide/compiler-source.md). The seed and rebuilt compiler agreed on 98 emitted projects, 31 refusals and 125 executions. See the [52 cases and limits](docs/guide/verification.md) and [delivery plan](spec/current/PLAN.md#javascript-build-status). The historical TypeScript build supplies the independent comparison.
 
 ## Build and test
 

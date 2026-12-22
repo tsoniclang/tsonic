@@ -2,15 +2,16 @@
 
 [Compiler guide](../README.md) / [Rebuild commands](rebuild.md) / [Known limits](#known-limits)
 
-**22 December 2026.** All 52 cases through G05 passed within the scope
-below. The [frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52) and [JavaScript target](https://github.com/tsoniclang/tsonic-javascript/tree/ef5b8df65345deaf6440e1c672035b8addc502e4) passed their
-strict builds and 908 frontend and 115 target checks. A consumer installed
-the packed frontend and repeated 749 of the frontend checks. There were
-no skips. The 17 parts of G04 count as one case.
+**22 December 2026.** The self-hosted compiler passed all 52 cases
+through G05. The 17 parts of G04 count as one case. The frontend ran
+911 checks in the integrated run, plus a separate download refusal test.
+A separate consumer installed the packed host and repeated
+751 of them. All 116 JS checks passed. The standalone and linked
+readers traversed the same graph in both orders.
 
 ## How to read the results
 
-The **seed** is the compiler built with TypeScript. The **rebuilt compiler**
+The **seed** is the [historical compiler](rebuild.md#recover-the-archive) built with TypeScript. The **rebuilt compiler**
 is the JavaScript output of a compiler that itself ran from emitted JS.
 Both received the same recorded project bytes, limits and external contracts.
 The tables give an observation and link to representative checks. The
@@ -29,7 +30,11 @@ summaries, diagnostics and budget stops. It compared every generated file
 against the driver output before starting a client. It also checked output
 streams, exit status and recorded call counts. The seed suite separately
 tested malformed host objects, the TypeScript API and private storage.
-The evidence for F01, G01 and G03 differs between compilers as detailed below.
+The current run also compared 99 emitted projects, 31 refusals and
+126 executions between the installed and rebuilt compilers. One extra
+program exercises shared constants and changes a returned object
+from JavaScript. It accounts for the additional emission and execution.
+The frozen comparison above keeps its original inputs.
 
 [Inputs](#inputs) · [Values](#values) · [Specialization](#specialization) · [Ownership](#ownership) · [Resources](#resources) · [JavaScript](#javascript) · [Self-hosting](#self-hosting)
 
@@ -105,7 +110,7 @@ The evidence for F01, G01 and G03 differs between compilers as detailed below.
 
 | Case | Observation | Representative checks |
 | --- | --- | --- |
-| F01 | The seed client walked six endpoint families, origins, uses, exits and cleanup in both orders. The rebuilt compiler reproduced entry summaries and output. | [traversal](../../test/contracts/traversal.test.mjs) |
+| F01 | The standalone and linked readers reproduced all 9,239 bytes of the ordered graph in both directions, including all six endpoint families, origins, uses, exits and cleanup. | [traversal](../../test/contracts/traversal.test.mjs) |
 | F02 | The target consumed the public package. Fresh Node processes imported ESM without starting the app. A public callable named `then` was refused. | [isolated](../../test/contracts/isolated.test.mjs) · [loading](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/test/loading.test.mjs) |
 | F03 | The recorder reported `observe(42, 1, 5, 8)` and closed once on success and on injected failure. Removing the hook removed the close event. | [f03](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/test/f03.test.mjs) |
 | F04 | Fourteen operations agreed with handwritten controls. Median ratios ranged from 0.68× to 2.39×. Allocation and timing details follow below. | [cost](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/test/cost.test.mjs) |
@@ -115,11 +120,11 @@ The evidence for F01, G01 and G03 differs between compilers as detailed below.
 
 | Case | Observation | Representative checks |
 | --- | --- | --- |
-| G01 | Direct seed tests reversed literal candidate order and checked separate ID domains. Rebuilt evidence includes matching summaries and emission. | [literal-ranking](../../test/check/literal-ranking.test.ts) |
-| G02 | Strict packages built from clean trees. Real platform calls to `fits` returned true, true, false, false, distinguishing ordinal zero from lookup failure. | [seed](../../test/architecture/seed.test.ts) |
-| G03 | Seed checks grew 4,096 rows and rewound trials. Rebuilt evidence includes summaries, platform growth and the repeated compiler builds. | [trial-storage](../../test/check/trial-storage.test.ts) |
+| G01 | Internal Tsonic clients reversed literal candidate order. All 11 ID domains accepted their own values. All 110 crossed assignments produced `BODY02`. | [literal-ranking](../../test/check/literal-ranking.test.ts) |
+| G02 | Both offline builds verified the pinned archive. Missing and corrupt bytes stopped the build. The platform probe distinguished ordinal zero from lookup failure. | [seed](../../test/architecture/seed.test.ts) |
+| G03 | The typed storage test rejected a crossed projection at the same position and rewound 4,096 rows three times. The checked reader retained references across 4,097 bodies. | [trial-storage](../../test/check/trial-storage.test.ts) |
 | G04 | The standalone frontend accepted 202 modules. A changed return gave only `BODY02` at `model/range.ts:4:12`. The unchanged project passed again. | [self-check](../../scripts/check-portable.mjs) |
-| G05 | All 226 files matched across four generations. Three rebuilds ran without seed packages, global module lookup or TypeScript stripping. | [rebuild](rebuild.md) |
+| G05 | All 227 files matched in four successive outputs. Three isolated rebuilds ran without installed packages, global module lookup or TypeScript stripping. | [rebuild](rebuild.md) |
 
 ### Inside G04
 
@@ -128,7 +133,7 @@ covers one portable frontend. The disk driver is outside the 202 inputs.
 
 | Parts | Evidence |
 | --- | --- |
-| 01–03 | [Inventory](../../test/architecture/seed.test.ts) and [project export](../../scripts/frontend-project.mjs) classify 187 implementations and 15 host declarations with 98 operations. The common syntax passed the standalone check. |
+| 01–03 | [Inventory](../../test/architecture/seed.test.ts) and [project export](../../scripts/frontend-project.mjs) classify 187 implementations and 15 host declarations with 98 operations. The portable source uses [native Tsonic features](compiler-source.md). |
 | 04–07 | [Admission](../../test/e2e/inputs.test.ts), [diagnostics](../../test/e2e/diagnostics.test.ts), [syntax](../../test/e2e/source-surfaces.test.ts) and [binding](../../test/e2e/modules.test.ts) exercise the portable project path. |
 | 08–11 | [Generic origins](../../test/e2e/generic-origins.test.ts), [signatures](../../test/e2e/static-signatures.test.ts), [calls](../../test/e2e/calls.test.ts) and [evaluation](../../test/e2e/constant-calls.test.ts) cover both successful selections and refusals. |
 | 12–14 | The [reader](../../test/e2e/reader.test.ts), [callback conversions](../../test/e2e/callback-retention.test.ts) and [declaration consumer](../../test/contracts/declarations.test.ts) exercise identity, ownership and API privacy. |
@@ -136,7 +141,22 @@ covers one portable frontend. The disk driver is outside the 202 inputs.
 
 ## Costs
 
-The [operation report](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/test/cost/README.md) gives every timing,
+The [current measurements](https://github.com/tsoniclang/tsonic-javascript/blob/main/test/cost/README.md#self-hosted-compiler-on-22-december-2026)
+cover five alternating fresh runs per compiler on each input. On the
+same frozen source, the pinned compiler allocated 4.01 GB during checking,
+the current self-build 2.26 GB and the historical TypeScript build 1.38 GB.
+The median current self-build took 4.80 seconds on its own sources. The
+14 generated operations ran between 1.00× and 2.43× their handwritten controls.
+
+**Reader allocation remains above target.** A complete public traversal
+took 0.306 ms against 0.320 ms. Reading 4,097 bodies took 7.706 ms
+against 7.641 ms. Both timing results were within the 5% allowance,
+while allocations exceeded the historical values by 6.7% and 5.3%
+respectively. These figures use direct reader calls without test adapters.
+
+### Historical comparison
+
+The historical [operation report](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/test/cost/README.md) gives every timing,
 spread, allocation measurement and module size. A mutable field update
 took 2.39× the handwritten control, interface dispatch 2.00×, local weak
 upgrade 1.73×, checked arithmetic 1.50× and the scalar loop 1.45×.
@@ -148,8 +168,8 @@ seconds for one seed run. The separate check allocated 4.10 GB against
 
 - **Platform.** The measured system was Linux x64 with Node 26.13.1. The declared minimum Node 22.18 was untested in this run.
 - **Workers.** [Only documented handles](javascript.md#dedicated-workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
-- **Evidence.** Full typed traversal and direct storage tests for F01, G01 and G03 ran on the seed. The rebuilt compiler provided summaries, identical emission, platform observations and clean rebuilds.
+- **Build input.** The build verifies a [pinned prerelease](rebuild.md#starting-compiler). Offline builds need a local copy.
 - **Origins.** A generic [pair with ambiguous inputs](ownership.md#stored-views-and-replacement) needs explicit field origins. A returned callable or interface may retain an input. Use `owned<boolean>` for a factory flag when its result must be independent.
 - **Sequences and errors.** The [JavaScript host](javascript.md) advances and closes sequences and inspects error details. Source can catch and propagate an opaque `Error`.
 - **Fixed arrays.** Construction, move, indexing and cleanup work. The checker refuses implicit and explicit array copies.
-- **Scope.** The seed remains available pending a separate retirement decision. Dynamic `dyn` dispatch, CIL, Mojo and native compiler hosting are outside this JavaScript run.
+- **Scope.** The historical TypeScript build remains available for recovery and comparison. Dynamic `dyn` dispatch, CIL, Mojo and native compiler hosting are outside this JavaScript run.

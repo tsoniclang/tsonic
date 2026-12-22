@@ -8,16 +8,26 @@ and publishes one compiler with one set of program handles.
 
 ## Starting compiler
 
-Use Linux x64 and Node 26.13.1 for this build. The starting compiler is a
-local gzip archive. The [lock](../../bootstrap/lock.json) pins a specific
-pair of historical source commits, the runtime host and the compiler.
-Public distribution is still open. Supply the archive explicitly.
+Use Linux x64 and Node 26.13.1. With `TSONIC_BOOTSTRAP` unset, the build
+fetches the [starting compiler](https://github.com/tsoniclang/tsonic-javascript/releases/download/bootstrap-js-1/bootstrap-js-1.json.gz) from the
+[bootstrap-js-1 prerelease](https://github.com/tsoniclang/tsonic-javascript/releases/tag/bootstrap-js-1).
+The [lock](../../bootstrap/lock.json) records the URL, exact size and
+digest, source revisions and host. From the frontend checkout, run
+`node scripts/build.mjs`. It works without an npm install.
+
+For an offline build, download that file once, keep it outside the
+output directory and use an absolute path.
 
 ```sh
 export TSONIC_BOOTSTRAP=/absolute/path/bootstrap-js-1.json.gz
-node scripts/bootstrap.mjs
 node scripts/build.mjs
 ```
+
+To verify the starting compiler and runtime independently, run
+`node scripts/bootstrap.mjs`. Each invocation with the variable unset
+downloads a fresh copy. A failed download, an invalid local path or a
+digest mismatch stops the build. A supplied path always selects the
+local file. The builder stages new output only after verification.
 
 Both commands verify the archive before importing any compiler code.
 The archive SHA-256 is
@@ -63,6 +73,11 @@ cd "$current"
 node scripts/bootstrap.mjs
 ```
 
+The recovery run used both source revisions above with their original
+package locks and no starting archive. It reproduced the published
+421,446-byte file exactly. Fresh checkouts of the current pair then
+downloaded that file and produced the same compiler files as offline builds.
+
 The packer requires the locked manifest, provider identity and entire
 uncompressed index. Keep the pinned archive and original checkouts separate
 from the current build. A missing, corrupt or mismatched file stops the build.
@@ -81,13 +96,62 @@ node scripts/check-portable.mjs
 
 The standalone inventory contains 187 portable implementations and 15
 host declarations for 98 operations. The disk driver stays outside the
-project. The first and last calls checked 202 modules, 6,763 declarations and
-3,743 entries. The middle call changed one return expression in a private
+project. The first and last calls checked 202 modules, 6,837 declarations and
+3,749 entries. The middle call changed one return expression in a private
 copy of [`fits`](../../src/model/range.ts). The checker rejected the
 unsigned width where a boolean was required. The script verifies `BODY02`
 at the modified expression, that it is the only diagnostic and that the
 rejected outcome exposes no program. All three commands exit successfully
 when their assertions hold.
+
+## Build and verify the linked compiler
+
+Use a matched pair of sibling checkouts. Start in `tsonic`. To build
+offline, keep the verified `TSONIC_BOOTSTRAP` path exported in both
+checkouts. The linked build takes its
+frontend sources and build functions from the local package.
+
+```sh
+node scripts/build.mjs
+cd ../tsonic-javascript
+npm ci --ignore-scripts
+node scripts/build.mjs
+work=$(mktemp -d "$PWD/.temp/rebuild.XXXXXXXX")
+node ../tsonic/scripts/frontend-project.mjs "$work/input"
+node scripts/verify-platform.mjs "$work/input" "$work/runtime"
+node scripts/build-frontend.mjs "$work/input" "$work/runtime" "$work/one" --target
+node scripts/check-frontend.mjs "$work/input" "$work/one" --target "$work/two"
+diff -qr "$work/one" "$work/two"
+```
+
+The pinned compiler emits `dist/compiler` from the current sources.
+That compiler knows the new [constant sharing rule](compiler-source.md#when-a-constant-can-be-shared).
+When it recompiles the same sources into `one`, private literals replace
+some inline records. Compare `one` to `two` and subsequent generations.
+A successful `diff` prints nothing.
+
+For the full suites, run `npm ci --ignore-scripts` and `npm test` in a
+clean frontend checkout, then in its sibling target checkout. TypeScript
+checks client types and reads test declarations. The frontend and target
+bodies are built with the pinned compiler. Use the [pixel reader](../examples/inspect.mjs)
+to inspect one project directly.
+
+## Current compiler
+
+| Stage | Checked modules | Declarations | Entries | Emitted ESM modules |
+| --- | ---: | ---: | ---: | ---: |
+| Standalone source check | 202 | 6,837 | 3,749 | — |
+| Frontend with its public bridge | 204 | 6,888 | 3,810 | 183 |
+| Frontend and JS target | 236 | 7,377 | 4,065 | 211 |
+
+The linked compiler selects 102 provider bindings. Its 211 modules,
+manifest and 15 provider files make 227 files. In the first regeneration,
+2,127 private records replace 3,420 inline arguments across 122 modules.
+Expanding the records reproduces every original byte. After that step
+all four successive outputs agree byte for byte. The manifest SHA-256 is
+`12f3e26d0c82025f9ce25893beaa6224c9a1d2dc3245baba5eb2968042622b83`.
+The [case matrix](verification.md) separates the current source and
+target checks from the original baseline.
 
 ## Cutover checks
 
