@@ -332,7 +332,7 @@ export class CheckedUse {
     local(): NodeRef {
         if (this.#role === "StaticArgument") {
             const source = this.#data.bindings.inputSource(this.#node);
-            if (source !== null && source.kind === "Local") return issueCredential(this.#data.refs.node, source.declaration.index());
+            if (source !== null && source.local !== null) return issueCredential(this.#data.refs.node, source.local.index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "ArrowParameter" && action.kind !== "ArrowParameterName"
@@ -484,7 +484,7 @@ export class CheckedUse {
     declaration(): DeclarationRef {
         if (this.#role === "StaticArgument") {
             const source = this.#data.bindings.inputSource(this.#node);
-            if (source !== null && source.kind === "Constant") return issueCredential(this.#data.refs.declaration, source.owner.index());
+            if (source !== null && source.constant !== null) return issueCredential(this.#data.refs.declaration, source.constant.index());
         }
         const decision = this.#data.bodies.actionAt(this.#node);
         if (decision !== null && (decision.kind === "ConstantRead" || decision.kind === "OperatorCall"

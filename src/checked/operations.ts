@@ -247,8 +247,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const source = bindings.inputSource(root);
                 const argument = bodies.actionAt(root);
                 if (source !== null && argument !== null && argument.kind === "StaticArgument") {
-                    const origin = source.kind === "Constant" ? bindings.definition(source.owner)
-                        : source.kind === "Local" && syntax.kind(source.declaration) === "Const" ? source.declaration : null;
+                    const origin = source.constant !== null ? bindings.definition(source.constant)
+                        : source.local !== null && syntax.kind(source.local) === "Const" ? source.local : null;
                     const domain = headers.types().staticDomain(argument.type);
                     if (origin === null || domain === null || !sameTypeId(domain, bodies.actionTypeAt(origin))) {
                         throw new Error("Wrong static input");

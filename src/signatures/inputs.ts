@@ -119,7 +119,7 @@ export class HeaderInputs {
             if (form !== "TypeName" && form !== "TypeHead") continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
-                if (position < body && source !== null && source.kind === "Constant") this.add(id, domain, new Prerequisite(site, source.owner, null));
+                if (position < body && source !== null && source.constant !== null) this.add(id, domain, new Prerequisite(site, source.constant, null));
                 continue;
             }
             const target = bindings.sourceType(site);

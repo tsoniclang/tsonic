@@ -65,12 +65,9 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
     const input = builder.inputSource(site);
     if (input === null) return new InputTerm(headers.typeAt(site));
-    if (input.kind === "Parameter") return invalidTerm;
-    if (input.kind === "Constant") {
-        const owner = input.owner;
-        return moduleInput(syntax, headers, builder, owner, site, domain, reports);
-    }
-    let local = input.declaration;
+    if (input.constant !== null) return moduleInput(syntax, headers, builder, input.constant, site, domain, reports);
+    if (input.local === null) return invalidTerm;
+    let local = input.local;
     while (true) {
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
         const binding = builder.action(local);
@@ -102,9 +99,9 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const domain = headers.inputDomain(targetInput);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (!builder.preparation.trial() && source !== null && source.kind === "Local" && syntax.kind(source.declaration) === "Const"
-            && !locals.writes.readableLocal(source.declaration, true)) {
-            reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.declaration, 0))));
+        if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local) === "Const"
+            && !locals.writes.readableLocal(source.local, true)) {
+            reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.local, 0))));
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);

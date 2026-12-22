@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
-import { type Constant, Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
+import { Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
 import { Captures, type CaptureUse, LexicalNames } from "./locals.js";
 
 export class StaticInput implements ImplicitlyCopyable {
@@ -49,7 +49,24 @@ class StaticParameter implements ImplicitlyCopyable {
     }
 }
 
-export type InputSource = Local | Parameter | Constant;
+export class InputSource implements ImplicitlyCopyable {
+    readonly local: NodeId | null;
+    readonly constant: DeclarationId | null;
+
+    private constructor(local: NodeId | null, constant: DeclarationId | null) {
+        this.local = local;
+        this.constant = constant;
+    }
+
+    static fromLocal(site: NodeId): InputSource { return new InputSource(site, null); }
+    static fromConstant(owner: DeclarationId): InputSource { return new InputSource(null, owner); }
+
+    // A runtime parameter shadows outer constants but cannot supply a static term.
+    static parameter(): InputSource { return new InputSource(null, null); }
+}
+
+const parameterInput = InputSource.parameter();
+
 export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
 
 export function sameOperatorFamily(left: Family, right: Family): boolean {
@@ -478,8 +495,8 @@ export class Bindings {
         const local = locals.resolve(name.index());
         const slot = this.signaturePosition(owner, name);
         let source: InputSource;
-        if (local !== 0) source = new Local(new NodeId(local - 1));
-        else if (slot !== null) source = new Parameter(slot);
+        if (local !== 0) source = InputSource.fromLocal(new NodeId(local - 1));
+        else if (slot !== null) source = parameterInput;
         else {
             const variable = this.variable(owner.index(), name);
             if (variable !== null) {
@@ -489,7 +506,7 @@ export class Bindings {
             }
             const value = this.moduleValue(site);
             if (value === "Absence" || value === null || value.kind !== "Constant") return;
-            source = value;
+            source = InputSource.fromConstant(value.owner);
         }
         if (binder !== null) this.rows.inputBinders.insert(site.index(), 0, binder.index());
         this.rows.inputs.insert(site.index(), 0, rowCount(this.rows.sources));

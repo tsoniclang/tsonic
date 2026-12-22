@@ -24,8 +24,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             if (source === null) {
                 if (headers.types().kind(term) !== "StaticValue") throw new Error("Missing literal term");
             } else {
-                const origin = source.kind === "Constant" ? bindings.definition(source.owner)
-                    : source.kind === "Local" ? source.declaration : null;
+                const origin = source.constant === null ? source.local : bindings.definition(source.constant);
                 const domain = headers.types().staticDomain(term);
                 const binder = bindings.staticInput(site);
                 if (origin === null || domain === null || binder === null

@@ -219,8 +219,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
-                    if (source !== null && source.kind === "Local" && syntax.kind(source.declaration) === "Const") {
-                        locals.writes.observeInput(term, source.declaration);
+                    if (source !== null && source.local !== null && syntax.kind(source.local) === "Const") {
+                        locals.writes.observeInput(term, source.local);
                     }
                 }
             }

@@ -421,8 +421,8 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
             else if (named && domain !== null) {
-                if (!builder.preparation.trial() && source.kind === "Local" && !locals.writes.readableInput(node)) {
-                    return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
+                if (!builder.preparation.trial() && source.local !== null && !locals.writes.readableInput(node)) {
+                    return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.local, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === null) return null;
