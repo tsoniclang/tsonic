@@ -27,7 +27,8 @@ import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import type { Locals } from "./locals.js";
 import { Pattern } from "./patterns.js";
-import { Callee, declaredOwner, type Selected } from "./targets.js";
+import { Callee } from "./callee.js";
+import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 
 export class Receiver implements ImplicitlyCopyable {

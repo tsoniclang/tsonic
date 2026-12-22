@@ -1,0 +1,118 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Table } from "../base/table.js";
+import type { Body } from "../core/body.js";
+import type { Constant } from "../core/constant.js";
+import type { InstanceKey } from "../core/key.js";
+import { Run } from "../core/run.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Template } from "../instances/template.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { Error, move, type mut, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/publication.js";
+import { Handover } from "../verify/handover.js";
+import { instanceOwner, Replacements } from "../verify/replacement.js";
+import { verify } from "../verify/verify.js";
+import { Demand } from "./demand.js";
+import { Expansion } from "./instantiate.js";
+import { Pending } from "./pending.js";
+import { BodyEvidence } from "./sites.js";
+import { check, generic, type Source } from "./translation.js";
+
+// The first keys in the group are the declarations. Applications refer back to those declarations
+// for the effect scan. Only a reachable closed call can start expanding a template.
+export class Templates {
+    private definitions: PairIndex;
+    private bodies: Arena<Template>;
+    private applications: Table<InstanceKey, InstanceKey>;
+    private constants: Arena<Constant>;
+    private helpers: PairIndex;
+    private sources: Arena<Source>;
+
+    constructor() {
+        this.definitions = new PairIndex();
+        this.bodies = new Arena<Template>();
+        this.applications = new Table<InstanceKey, InstanceKey>();
+        this.constants = new Arena<Constant>();
+        this.helpers = new PairIndex();
+        this.sources = new Arena<Source>();
+    }
+
+    has(id: DeclarationId): boolean { return this.definitions.lookup(id.position, 0) !== null; }
+
+    private collect(this: mut<Templates>, headers: mut<Headers>, group: mut<Demand>, pending: mut<Pending>,
+        ranges: mut<Table<InstanceKey, Run<Constant>>>, reports: mut<Reports>): boolean {
+        const count = this.definitions.count();
+        while (pending.count() < group.count()) {
+            const i = pending.count();
+            const id = group.at(i);
+            this.applications.append(group.key(i));
+            const definition = this.definitions.lookup(id.position, 0);
+            if (definition !== null && i >= count) {
+                pending.alias(definition);
+                continue;
+            }
+            const first = this.constants.count();
+            const source = check(group.bindings, headers, id, reports);
+            if (reports.stopped()) return false;
+            const body = source === null ? null : source.translate(headers, group, this.constants, reports);
+            if (reports.stopped()) return false;
+            pending.add(move(body));
+            if (definition !== null) ranges.append(new Run<Constant>(first, this.constants.count() - first));
+            else if (source !== null) this.helpers.insert(id.position, 0, this.sources.add(move(source)).position);
+        }
+        pending.published = group.count();
+        return group.contracts(headers, reports);
+    }
+
+    prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        let group = new Demand(bindings, true);
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (headers.bodyResult(id) === null || !generic(bindings, headers, id)) continue;
+            const instance = group.reserveDefinition(headers, id, reports);
+            if (instance === null) return false;
+            this.definitions.insert(id.position, 0, instance.position);
+        }
+        if (group.count() === 0) return true;
+        let pending = new Pending();
+        let ranges = new Table<InstanceKey, Run<Constant>>();
+        if (!this.collect(headers, group, pending, ranges, reports)) return false;
+        const effects = pending.effects(bindings, headers, group, this.constants, reports);
+        if (effects === null) return false;
+        let replacements = new Replacements();
+        for (let i: uint32 = 0; i < this.definitions.count(); i += 1) {
+            const body = pending.take(i);
+            if (body === null) continue;
+            const instance = new Id<InstanceKey>(i);
+            const evidence = new BodyEvidence(bindings.syntax(), this.constants, group, headers, instance);
+            let handover = new Handover(instanceOwner(instance), replacements);
+            const verified = verify(move(body), effects, evidence, handover, reports);
+            if (reports.stopped()) return false;
+            if (verified === null || reports.hasErrors()) continue;
+            const position = this.bodies.add(new Template(move(verified), this.constants, ranges.at(instance)));
+            if (!position.same(new Id<Template>(i))) throw new Error("Missing verified template");
+        }
+        replacements.solve(reports);
+        return !reports.stopped() && !reports.hasErrors();
+    }
+
+    body(headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,
+        reports: mut<Reports>): Body | null {
+        const key = demand.key(index);
+        const id = key.declaration;
+        const definition = this.definitions.lookup(id.position, 0);
+        if (definition !== null) {
+            const site = demand.span(demand.bindings.nameNode(id));
+            const template = this.bodies.at(new Id<Template>(definition));
+            const expansion = new Expansion(template, this.applications, this.constants, site);
+            return expansion.build(headers, key, demand, output, reports);
+        }
+        const helper = this.helpers.lookup(id.position, 0);
+        if (helper !== null) return this.sources.at(new Id<Source>(helper)).translate(headers, demand, output, reports);
+        const source = check(demand.bindings, headers, id, reports);
+        return source === null ? null : source.translate(headers, demand, output, reports);
+    }
+}

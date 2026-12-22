@@ -64,9 +64,9 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
     let tasks = resolveHeaders(bindings, source.reports);
     if (tasks === null || !tasks.finishDomains(bindings.syntax(), source.reports)
         || !tasks.finishStorage(bindings, source.reports) || source.reports.hasErrors()) throw new Error("Bad contract");
-    const headers = tasks.publish(source.reports);
+    let headers = tasks.publish(source.reports);
     const id = bindings.declarationAt(bindings.count() - 1);
-    let demand = new Demand(bindings);
+    let demand = new Demand(bindings, false);
     const instance = demand.reserveDefinition(headers, id, source.reports);
     if (instance === null || !demand.contracts(headers, source.reports)) throw new Error("Missing instance");
     const constants = new Arena<Constant>();

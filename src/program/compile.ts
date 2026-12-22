@@ -1,122 +1,81 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import { issueDROP03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { lower } from "../lowering/lower.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
 import type { Headers } from "../signatures/publication.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
-import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
-import { kindNever } from "../types/domains.js";
+import { Routine } from "../syntax/declaration.js";
 import { checkConstructors } from "../typing/construction.js";
-import { checkBody } from "../typing/check.js";
-import { Context, preparePrimitives, unwritten } from "../typing/context.js";
-import { type Effects, solve, Summaries } from "../verify/effects.js";
+import { preparePrimitives } from "../typing/context.js";
+import type { Effects } from "../verify/effects.js";
 import { Handover } from "../verify/handover.js";
 import { instanceOwner, Replacements } from "../verify/replacement.js";
-import { scan } from "../verify/scan.js";
 import { verify } from "../verify/verify.js";
 import { publish } from "./declarations.js";
 import { Demand } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Program, ProgramRows } from "./program.js";
-import { ResolvedTargets } from "./targets.js";
 import { BodyEvidence, sites } from "./sites.js";
-
-function translate(context: mut<Context>, demand: mut<Demand>, constants: mut<Arena<Constant>>, reports: mut<Reports>): Body | null {
-    const node = context.bindings.definition(context.declaration);
-    const data = context.bindings.syntax().production(node);
-    if (is<Routine>(data)) {
-        const role = data.modifiers.role;
-        if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) return unwritten(node);
-        if (data.modifiers.suspension !== null || data.parameters.typeParameters !== null) return unwritten(node);
-    } else if (!is<Constructor>(data)) return unwritten(node);
-    const typed = checkBody(context, reports);
-    if (typed === null || !demand.calls(context.headers, context.declaration, typed, reports)) return null;
-    return lower(typed, new ResolvedTargets(context.headers, demand), constants, reports);
-}
+import { Pending } from "./pending.js";
+import { Templates } from "./templates.js";
 
 class Bodies {
-    private pending: List<Body | null>;
-    private privateConstants: Arena<Constant>;
-    private published: uint32;
+    private pending: Pending;
+    private templates: Templates;
 
     constructor() {
-        this.pending = createList<Body | null>();
-        this.privateConstants = new Arena<Constant>();
-        this.published = 0;
+        this.pending = new Pending();
+        this.templates = new Templates();
     }
 
-    private drain(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
-        constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
-        while (rowCount(this.pending) < demand.count()) {
-            const id = demand.at(rowCount(this.pending));
-            const result = headers.bodyResult(id);
-            if (result === null) return unwritten(bindings.definition(id));
-            let context = new Context(bindings, headers, id, result);
-            const body = translate(context, demand, constants, reports);
+    private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
+        reports: mut<Reports>): boolean {
+        while (this.pending.count() < demand.count()) {
+            const body = this.templates.body(headers, demand, this.pending.count(), constants, reports);
             if (reports.stopped()) return false;
-            appendRow(this.pending, move(body));
+            this.pending.add(move(body));
         }
         return true;
     }
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        if (!this.drain(bindings, headers, demand, rows.constants, reports)) return false;
-        this.published = demand.close();
+        if (!this.templates.prove(bindings, headers, reports)) return false;
+        if (!this.drain(headers, demand, rows.constants, reports)) return false;
+        this.pending.published = demand.close();
         demand.publish(headers, rows);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.bodyResult(id) !== null && demand.reserveDefinition(headers, id, reports) === null) return false;
+            if (headers.bodyResult(id) === null || this.templates.has(id)) continue;
+            if (demand.reserveDefinition(headers, id, reports) === null) return false;
         }
         let constants = new Arena<Constant>();
-        if (!this.drain(bindings, headers, demand, constants, reports)) return false;
-        this.privateConstants = move(constants);
+        if (!this.drain(headers, demand, constants, reports)) return false;
+        this.pending.privateConstants = move(constants);
         return true;
-    }
-
-    effects(bindings: Bindings, headers: Headers, demand: Demand, rows: ProgramRows, reports: mut<Reports>): Effects | null {
-        let summaries = new Summaries();
-        for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const type = demand.selected(i).header.bodyResult;
-            summaries.declare(!headers.types().kind(type).same(kindNever));
-        }
-        const syntax = bindings.syntax();
-        for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const body = rowAt(this.pending, i);
-            if (body === null) continue;
-            const instance = new Id<InstanceKey>(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
-                : new BodyEvidence(syntax, this.privateConstants, demand, headers, instance);
-            if (!scan(summaries, instance, body, evidence, reports)) return null;
-        }
-        return solve(move(summaries));
     }
 
     finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
-        const effects = this.effects(bindings, headers, demand, rows, reports);
+        const effects = this.pending.effects(bindings, headers, demand, rows.constants, reports);
         if (effects === null) return;
         const syntax = bindings.syntax();
         let replacements = new Replacements();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const body = exchangeRow<Body | null>(this.pending, i, null);
+            const body = this.pending.take(i);
             if (body === null) continue;
             const instance = new Id<InstanceKey>(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
-                : new BodyEvidence(syntax, this.privateConstants, demand, headers, instance);
+            const evidence = i < this.pending.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
+                : new BodyEvidence(syntax, this.pending.privateConstants, demand, headers, instance);
             let handover = new Handover(instanceOwner(instance), replacements);
             const checked = verify(move(body), effects, evidence, handover, reports);
             if (reports.stopped()) return;
-            if (checked === null || i >= this.published || reports.hasErrors()) continue;
+            if (checked === null || i >= this.pending.published || reports.hasErrors()) continue;
             publish(bindings, headers, demand.selected(i), move(checked), rows);
         }
         if (this.hooks(bindings, demand, effects, reports)) replacements.solve(reports);
@@ -140,7 +99,7 @@ class Bodies {
 
 function assemble(bindings: Bindings, headers: mut<Headers>, roots: Roots, rows: mut<ProgramRows>,
     reports: mut<Reports>): InstanceId | null {
-    let demand = new Demand(bindings);
+    let demand = new Demand(bindings, false);
     let main: InstanceId | null = null;
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));

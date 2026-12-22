@@ -33,7 +33,7 @@ import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
 import { verify } from "../../src/verify/verify.js";
 
 // Check a single body with the declared completion of its direct callees.
-function verified(context: Context, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
+function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
     const instance = demand.reserveDefinition(context.headers, context.declaration, reports);
     if (instance === null || !demand.calls(context.headers, context.declaration, body, reports) || !demand.contracts(context.headers, reports)) throw new Error("Stopped reserving a function");
     const count = demand.close();
@@ -74,7 +74,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
     if (body === null) throw new Error("Stopped during typing");
-    let demand = new Demand(bindings);
+    let demand = new Demand(bindings, false);
     if (!verified(context, body, demand, reports)) {
         if (reports.findingCount() === 2) return "two findings";
         return reports.latestCode().name;
