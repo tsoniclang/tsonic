@@ -58,6 +58,12 @@ The largest frontend test file has 361 lines. Four existing reference documents 
 
 Both strict production builds passed. The emitted compiler admitted the combined inventory. A fresh provider check and three successive output comparisons reproduced all 224 files. See the [rebuild record](../guide/rebuild.md).
 
-The suite remains deferred. The [architecture fixture](../../test/architecture/seed.test.ts) compares every source path and import against a fixed inventory. Its expected list already lagged the merged source and omits the new modules. Refresh it with independent review during the test phase. Existing private clients also need reconciliation, including the [formation client](../../test/types/formation.test.ts) that imports the old `PrimitiveKind` type. No test or fixture was edited or executed for this review.
+The later [frontend verification](../../spec/current/PLAN.md#frontend-verification-on-2026-12-22)
+restored the test clients. The [architecture fixture](../../test/architecture/seed.test.ts)
+now compares all three source roles with the actual frontend project. The
+[import rules](../../test/architecture/inventory.ts) cover static imports,
+including type-only references and re-exports. They confine Node file
+services to the disk driver. A split within a permitted layer still needs
+a human review of ownership and a new inventory entry.
 
 [Compiler guide](../README.md) · [Module contracts](../../spec/current/MODULES.md) · [Acceptance plan](../../spec/current/PLAN.md)

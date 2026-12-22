@@ -42,6 +42,24 @@ on Linux x64 with Node v26.13.1. The runtime witness includes the Node
 version and platform. The test suite and application executions were
 deferred for this run.
 
+### Frontend verification on 2026-12-22
+
+After the rebuild above, the strict build and test-client compilation
+passed on Node 26.13.1 and TypeScript 6.0.3. All 718 frontend tests passed.
+A separate consumer installed the packed frontend and passed all 565
+public contract and end-to-end tests. The 406 built JavaScript and
+declaration files matched a clean build byte for byte.
+
+The [architecture tests](../../test/architecture/seed.test.ts) reconcile
+187 portable inputs, 15 host declarations and one disk driver. They check
+the actual root order and portable bytes, forbidden imports, runtime cycles
+and the public export boundary. The [origin tests](../../test/e2e/generic-origins.test.ts)
+exercise specialization and reject escapes through generic calls.
+
+This establishes the G04.01 inventory for this revision. The remaining
+G04 checks, the complete F01 reader, the JavaScript application cases and
+a repeat of the emitted rebuild on the new inventory remain open.
+
 ## 0. Design review
 
 Use the [decision index](README.md) to trace each language decision to its
@@ -237,7 +255,7 @@ separate from frontend certification.
 
 1. Build from a clean dependency graph. Verify every source family and
    each checked variant through a separately compiled client, including
-   all five [call endpoints](LLD.md#5-read-surface), distinguishing an
+   all six [call endpoints](LLD.md#5-read-surface), distinguishing an
    open template requirement from a closed interface call. Reverse read
    order and cross modules, overloads, contexts and sessions deliberately.
 2. Run every source A–E case and F01 through normal project entry. Repeat

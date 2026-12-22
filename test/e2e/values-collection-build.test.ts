@@ -136,7 +136,9 @@ test("only length is decided at specialization; an open element supplies no copy
     }
     refused("function build<N extends comptime<uint32>>():void{new FixedArray<uint32,N>(false);}", "CALL03");
     refused("function build<T,N extends comptime<uint32>>(value:T):void{new FixedArray<T,N>(value);}", "BODY04");
-    const open = "function build<T,N extends comptime<uint32>>():void{new FixedArray<T,N>();}";
+    const drop = "function build<T,N extends comptime<uint32>>():void{new FixedArray<T,N>();}";
+    refused(drop + "function run():void{build<string,0>();}", "FINISH02");
+    const open = "function build<T,N extends comptime<uint32>>():FixedArray<T,N>{return new FixedArray<T,N>();}";
     accepted(open + "function run():void{build<string,0>();}");
     refused(open + "function run():void{build<int32,1>();}", "CALL02");
     refused(open + "function run():void{build<void,0>();}", "SIG01");
@@ -191,8 +193,8 @@ test("an enormous zero-fill is a single operation; all lower work cuts remain te
     const text = collections + "function sizes(input:uint32):void{new FixedArray<uint32,4294967295>();" +
         "new FixedArray<Fin<4>|null,2>(Fin.from<4>(input),null);}" + good;
     const run = (work: number) => check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, evaluation));
-    assert.equal(run(201).kind(), Accepted);
-    for (let work = 0; work < 201; work += 1) {
+    assert.equal(run(222).kind(), Accepted);
+    for (let work = 0; work < 222; work += 1) {
         const answer = run(work);
         assert.equal(answer.kind(), Limited);
         assert.equal(answer.limit().dimension(), "work");

@@ -101,14 +101,14 @@ test("an initializer can wait for a value which needs a body which needs another
     const text = "const out=width<extent>();const extent:uint32=helper();function helper():uint32{const result=other;return result;}const other=width<value>();const value=uint32(5);" + width + good;
     const run = (work: number, steps: number, frames: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 3, new EvaluationLimits(steps, frames, bytes)));
-    const result = run(282, 17, 7, 960);
+    const result = run(289, 17, 7, 960);
     assert.equal(result.kind(), Accepted);
     const view = observe(result.program());
     assert.equal(view.use(view.item(0)).constant().low(), 5);
     assert.equal(result.program().entries().count(), 3);
-    for (const [name, limit] of [["work", 282], ["evaluationSteps", 17], ["evaluationFrames", 7], ["evaluationBytes", 960]] as const) {
+    for (const [name, limit] of [["work", 289], ["evaluationSteps", 17], ["evaluationFrames", 7], ["evaluationBytes", 960]] as const) {
         for (let cut = 0; cut < limit; cut += 1) {
-            const outcome = run(name === "work" ? cut : 282, name === "evaluationSteps" ? cut : 17,
+            const outcome = run(name === "work" ? cut : 289, name === "evaluationSteps" ? cut : 17,
                 name === "evaluationFrames" ? cut : 7, name === "evaluationBytes" ? cut : 960);
             assert.equal(outcome.kind(), Limited, name + " " + cut);
             assert.equal(outcome.limit().dimension(), name);

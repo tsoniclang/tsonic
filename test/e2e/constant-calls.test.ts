@@ -155,12 +155,12 @@ test("call inputs and retained cursors share the one project account; a missing 
             assert.throws(() => result.program());
         }
     }
-    for (let work = 0; work < 116; work += 1) {
+    for (let work = 0; work < 120; work += 1) {
         const result = run(square, 8, 5, 592, work);
         assert.equal(result.kind(), Limited);
         assert.equal(result.limit().dimension(), "work");
     }
-    assert.equal(run(square, 8, 5, 592, 116).kind(), Accepted);
+    assert.equal(run(square, 8, 5, 592, 120).kind(), Accepted);
 });
 
 test("recursion and empty endless loops exhaust the correct resource instead of the implementation stack", () => {

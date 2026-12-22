@@ -24,8 +24,9 @@ test("only declared conformance supplies checked method witnesses; requirements 
     assert.equal(program.entries().count(), 4);
     const contract = use(item(1));
     assert.equal(contract.kind(), "Interface");
-    assert.throws(() => contract.type());
-    assert.throws(() => program.declaration(contract.declaration()).value().declaredType());
+    const declared = program.declaration(contract.declaration()).value().declaredType();
+    assert.ok(contract.type().same(declared));
+    assert.equal(program.type(declared).value().kind(), "Interface");
     const draw = use(child(item(0), 1));
     const resize = use(child(item(1), 1));
     assert.equal(resize.kind(), "Requirement");
@@ -70,8 +71,10 @@ test("matching requires public instance methods, exact access, arity, arguments 
     }
     reject(resizable + "class Dot implements Resizable{resize(size:uint32):void{}}", "IMPL02");
     reject(resizable + "class Dot implements Resizable{resize(this:mut<Dot>,size:mut<uint32>):void{}}", "IMPL02");
-    reject(drawable + "function store(x:Drawable):void{}", "CAP01");
-    reject(drawable + "type Illegal=Drawable;", "CAP01");
+    assert.equal(check(drawable + "function store(x:Drawable):void{}type Stored=Drawable;" + good).kind(), Accepted);
+    const constrained = "interface Equal{compare(other:this):boolean;}";
+    reject(constrained + "function store(x:Equal):void{}", "CAP01");
+    reject(constrained + "type Illegal=Equal;", "CAP01");
     reject("function bad():this{}", "SIG09");
     reject("interface A{run(x:int32,x:int32):void;}", "BIND01");
     reject("interface A{run():void;run():void;}", "BIND01");

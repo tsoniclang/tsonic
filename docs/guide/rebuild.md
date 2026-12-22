@@ -71,7 +71,7 @@ diff -qr rebuilt repeated
 | Target behavior | Execute application and library examples, exercise mutation and exceptional writes, validate provider refusals |
 | Runtime and cleanup | Arithmetic edge cases, capture combinations, failed construction, suspension and worker contention |
 | Reproducibility beyond these inputs | Changed-input diagnostics, accepted and rejected applications, runtime traces and cost comparisons |
-| Release | Run the deferred suite and complete independent review before retiring the seed |
+| Release | Repeat the rebuild on the [verified frontend](../../spec/current/PLAN.md#frontend-verification-on-2026-12-22) and complete independent review before retiring the seed |
 
 The current endpoint is JS emission and a reproducible compiler build. The [plan](../../spec/current/PLAN.md#javascript-build-status) tracks full G04 and G05 acceptance separately. CIL and Mojo follow later.
 

@@ -84,7 +84,7 @@ test("an open bound becomes constant only for the selected instance, with every 
     const text = library + "function at<N extends comptime<uint32>>(a:FixedArray<int32,N>):int32{return a[N-1];}function use(a:FixedArray<int32,4>,b:FixedArray<int32,8>):void{at<4>(a);at<8>(b);}" + good;
     const run = (work: number, steps: number, frames: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, new EvaluationLimits(steps, frames, bytes)));
-    const program = run(338, 8, 2, 768).program();
+    const program = run(352, 8, 2, 768).program();
     const { child, item, use } = observe(program);
     const body = program.entry(use(item(2)).entry()).value().body();
     const target = (slot: number) => program.entry(use(child(child(body, slot), 0)).entry()).value();
@@ -99,9 +99,9 @@ test("an open bound becomes constant only for the selected instance, with every 
         const type = program.type(program.use(child(selected, 0), context).value().type()).value();
         assert.equal(program.type(type.typeArgument(1)).value().staticLow(), slot === 0 ? 4 : 8);
     }
-    for (const [name, limit] of [["work", 338], ["evaluationSteps", 8], ["evaluationFrames", 2], ["evaluationBytes", 768]] as const) {
+    for (const [name, limit] of [["work", 352], ["evaluationSteps", 8], ["evaluationFrames", 2], ["evaluationBytes", 768]] as const) {
         for (let cut = 0; cut < limit; cut += 1) {
-            const result = run(name === "work" ? cut : 338, name === "evaluationSteps" ? cut : 8,
+            const result = run(name === "work" ? cut : 352, name === "evaluationSteps" ? cut : 8,
                 name === "evaluationFrames" ? cut : 2, name === "evaluationBytes" ? cut : 768);
             assert.equal(result.kind(), Limited, name + " " + cut);
             assert.equal(result.limit().dimension(), name);

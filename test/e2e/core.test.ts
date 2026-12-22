@@ -205,7 +205,7 @@ test("the canonical path consumes ordinary resolution and conversion work even w
         new ProjectLimits(1, text.length, 100, 0, 4, work, 0xffff_ffff, evaluation), false));
     const program = run(1000).program();
     const nodes = program.source(program.root().module()).value().nodes().count();
-    const exact = nodes * 4 + 3;
+    const exact = nodes * 4 + 3 + 4;
     assert.equal(run(exact).kind(), Accepted);
     const resolution = run(0).limit().site();
     assert.equal(resolution.operation(), "resolution");

@@ -96,7 +96,7 @@ test("one structural callable head exposes only written generic equations", () =
 });
 
 test("explicit, later and defaulted anchors filter union equations before contextual typing", () => {
-    const input = "((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>U)";
+    const input = "((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)";
     const families = "function direct<T,U>(fn:" + input + "):void{}" +
         "function call<T,U>(fn:" + input + ", seed:T):void{}" +
         "function reverse<T,U>(seed:T, fn:" + input + "):void{}";

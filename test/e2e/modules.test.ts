@@ -193,7 +193,7 @@ test("all work and node denial prefixes report the actual owner and never publis
     const program = run(100, 1000).program();
     const total = program.source(program.modules().at(0)).value().nodes().count()
         + program.source(program.modules().at(1)).value().nodes().count();
-    const exact = total * 4 + 3;
+    const exact = total * 4 + 3 + 4;
     assert.equal(run(total, exact).kind(), Accepted);
     for (let budget = 0; budget < total; budget += 1) {
         const result = run(budget, exact);

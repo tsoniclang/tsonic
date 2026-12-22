@@ -107,11 +107,11 @@ test("a paused generic demand retains its evaluation frames and charges each con
     const text = calls + functions + good;
     const run = (instances: number, work: number, steps: number, depth: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 200, 10, 100, work, instances, new EvaluationLimits(steps, depth, bytes)));
-    assert.equal(run(5, 393, 28, 6, 1424).kind(), Accepted);
-    for (const [name, limit] of [["instances", 5], ["work", 393], ["evaluationSteps", 28],
+    assert.equal(run(5, 403, 28, 6, 1424).kind(), Accepted);
+    for (const [name, limit] of [["instances", 5], ["work", 403], ["evaluationSteps", 28],
         ["evaluationFrames", 6], ["evaluationBytes", 1424]] as const) {
         for (let cut = 0; cut < limit; cut += 1) {
-            const result = run(name === "instances" ? cut : 5, name === "work" ? cut : 393,
+            const result = run(name === "instances" ? cut : 5, name === "work" ? cut : 403,
                 name === "evaluationSteps" ? cut : 28, name === "evaluationFrames" ? cut : 6,
                 name === "evaluationBytes" ? cut : 1424);
             assert.equal(result.kind(), Limited, name + " " + cut);

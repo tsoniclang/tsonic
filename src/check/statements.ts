@@ -5,7 +5,7 @@ import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComp
     actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
     actParameterPlace, actResourceCall, actThrow, actYield } from "./action-kinds.js";
 import { formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formConstructor,
-    formFloatLiteral, formFor, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
+    formExpressionStatement, formFloatLiteral, formFor, formForUpdate, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
     formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
     formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/forms.js";
 import { type ExitReason, exitThrow, exitClose, exitNormal, exitReturn, exitNoReturn } from "./control.js";
@@ -314,6 +314,14 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 const expected = target.type;
                 const value = builder.actionType(right);
                 if (value === null || !builder.fit(syntax, headers, right, expected, value, null, reports)) return null;
+                // A trial checks the assigned type only. Finish its statement
+                // wrapper now so it cannot consume the next statement.
+                if (rowCount(cursor.pending) !== 0) {
+                    const wrapper = syntax.kind(root);
+                    if (rowCount(cursor.pending) !== 1 || (!wrapper.same(formExpressionStatement)
+                        && !wrapper.same(formForUpdate))) return null;
+                    popRow(cursor.pending);
+                }
                 return visit.blocked ? exitNoReturn : exitNormal;
             }
         }

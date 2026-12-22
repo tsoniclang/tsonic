@@ -138,7 +138,7 @@ test("callback equations, rejected trials and generic operator slots use the sam
     assert.equal(implementation.typeArgument(0).same(op.typeArgument(0)), true);
     assert.equal(implementation.containingType(), null);
     assert.equal(implementation.functionNode().same(child(item(0), 2)), true);
-    const apply = "function apply<T>(op:(item:T)=>T,item:T):T{return op(item);}function read(item:uint32):uint32{return item;}";
+    const apply = "function apply<T>(op:(item:T)=>T,item:T):origins<T,item>{return op(item);}function read(item:uint32):uint32{return item;}";
     assert.equal(check(apply + "function test():uint32{return apply(read,1);}" + good).kind(), Accepted);
     const rejected = "function f<T extends Copyable>(item:T):void{}class Unique{}function f(item:Unique):void{}";
     assert.equal(check(rejected + "function run():void{f(new Unique());}" + good).program().entries().count(), 3);

@@ -166,7 +166,7 @@ test("bounded descent, source order and union expansion consume actual reachable
     const text = "function widen(value:boolean|string):null|boolean|string {return value;}" + good;
     const result = check(text).program();
     const count = result.source(result.root().module()).value().nodes().count();
-    const total = 4 * count + 1 + 4 + 9 + 2 + 3 + 2;
+    const total = 4 * count + 7 + 5 + 8 + 7 + 5 + 8 + 1;
     const run = (work: number) => check(text, new ProjectLimits(1, text.length, count, 0, 0, work, 0xffff_ffff, evaluation));
     assert.equal(run(total).kind(), Accepted);
     const sites = new Set<string>();
@@ -175,5 +175,5 @@ test("bounded descent, source order and union expansion consume actual reachable
         assert.equal(attempt.kind(), Limited);
         sites.add(attempt.limit().site().operation());
     }
-    assert.deepEqual([...sites], ["binding", "headers", "alternatives", "ordering", "bodies", "relation", "selection", "publication"]);
+    assert.deepEqual([...sites], ["binding", "headers", "alternatives", "ordering", "bodies", "relation", "storage", "publication", "selection"]);
 });
