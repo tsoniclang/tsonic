@@ -2,8 +2,10 @@
 
 Tsonic is a strict language with TypeScript syntax. Its frontend checks
 source in memory and exposes one read-only program to independent targets.
-It has no runtime dependencies. TypeScript builds the compiler sources and
-checks the test clients; it does not check user programs.
+It has no runtime dependencies. TypeScript builds the initial compiler and
+checks test clients. The independent [JavaScript target](https://github.com/tsoniclang/tsonic-javascript/tree/feat/javascript-emission)
+can emit the combined compiler, which then rebuilds itself with Node.
+See the [verified scope and open checks](spec/current/PLAN.md#javascript-build-status).
 
 ## First checked program
 
@@ -28,9 +30,9 @@ for `function test<T>():boolean{return comptime(is<T>(1));}`,
 Evaluation supports loops, recursion and writable arguments referring
 to the evaluator's own locals. For example, `const width = comptime(square(8));`
 can use a later `function square(n:int32):int32{return n*n;}`. Ordinary
-calls outside that request stay ordinary. Aggregate materialization and
-additional call forms remain open; a prohibited operation on the executed
-path rejects rather than running at import time.
+calls outside that request stay ordinary. The checked constant reader also
+exposes fixed arrays and nominal products. A prohibited operation on the
+executed path rejects the request.
 
 A static generic parameter fixes a typed integer or boolean, not a runtime
 operand. Its scalar domain can be a transparent alias such as
@@ -45,16 +47,20 @@ a body, a named constant can also set the shape of a local annotation,
 construction or type test, as in `new Dim<bits>()`. In declarations the same rule
 lets `type Three=Dim<bits>` and `Dim<3>` name the same type. If the initializer
 uses a checked call, the checker waits for that value before matching
-overloads or interface implementations. Fixed arrays remain a separate step.
+overloads or interface implementations. A fixed array carries its element
+type and static extent in its checked type arguments.
 
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,
 `type Twice<F extends typefn<1>,T> = F<F<T>>` turns
 `Twice<Box,int32>` into `Box<Box<int32>>`. The reader retains the
 actual supplied constructor, even for a transparent alias.
-The current implementation checks interfaces as bounds. Ordinary
-[interface values](spec/current/GENERICS.md#interface-values) are specified,
-not yet implemented. For example,
+The checker handles interface bounds and
+[interface values](spec/current/GENERICS.md#interface-values). On a use
+that delivers a concrete value to an interface, `interfaceDelivery()`
+identifies the source type, interface and access. For a closed delivery,
+`requirementAt(slot)` and `implementationAt(slot)` pair each requirement
+with the selected executable entry. For example,
 `class Pixel implements Drawable` must have a public instance method with
 the exact signature of each requirement. The reader exposes the selected
 method through `implementation(head, requirement)`. A generic body such as
@@ -153,7 +159,8 @@ an overflow fault for integer addition; the same operation outside
 `checked` wraps. An invalid known shift count is a source error.
 Omit the last `prelude` argument for the default vocabulary or pass
 `false` to require explicit imports from `"tsonic/core"`.
-This is not the full language and the frontend does not emit JavaScript.
+The frontend returns an outcome. On acceptance, `program()` provides a
+checked program that a target can consume directly.
 
 ```ts
 import { Accepted, checkSource, EvaluationLimits, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
