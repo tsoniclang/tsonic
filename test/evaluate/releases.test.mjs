@@ -146,32 +146,39 @@ test("a release by arm, by flag and in one of two orders", () => {
 });
 
 test("each edge changes its flags before its releases, and an error in a release when it takes over", () => {
-    for (const way of ["completed", "failed", "left", "thrown", "released"]) {
+    for (const kind of ["completed", "failed", "called", "left", "thrown", "released", "replaced"]) {
+        const way = { called: "failed", thrown: "left", replaced: "released" }[kind] ?? kind;
         const program = new Program(), log = new Log(program), { int32 } = program, broken = program.record("Broken", { number: int32, log: [log.type, "change"] });
         failing(program, log, broken);
-        const inner = program.code(), list = inner.input(log.type, "change"), place = [list, target(log.type)];
+        const failure = program.code();
+        failure.compute(failure.temporary(int32), "Divide", 1, 0);
+        const thrower = failure.done("thrower");
+        const inner = program.code(), previous = new Map(), list = inner.input(log.type, "change"), place = [list, target(log.type)];
         const one = inner.local(log.owner), other = inner.local(broken), exits = [[]];
         let edge;
         const outer = inner.scope(() => {
             inner.write([one], log.make(inner, place, 1));
             exits[inner.scope(() => {
                 if (way === "released") inner.write([other], log.make(inner, place, 2, broken));
-                if (way === "failed") inner.compute(inner.temporary(int32), "Divide", 1, 0);
-                else if (way === "left") inner.end();
-                else if (way === "thrown") inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));
+                if (kind === "replaced") {
+                    inner.write([other], log.make(inner, place, 3, broken));
+                    previous.set(inner.last(), [{ place: [other], type: broken }]);
+                } else if (kind === "called") inner.call(thrower, []);
+                else if (kind === "failed") inner.compute(inner.temporary(int32), "Divide", 1, 0);
+                else if (kind === "left") inner.end();
+                else if (kind === "thrown") inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));
                 else log.note(inner, place, 7);
-                edge = [inner.last(), { released: "completed", thrown: "left" }[way] ?? way];
+                edge = [inner.last(), kind === "released" ? "completed" : way];
             })] = way === "released" ? [[...edge, [{ place: [other], type: broken }]]] : [];
         });
         const flagged = [{ place: [one], type: log.owner, flag: 0 }];
-        exits[outer] = [[edge[0], way === "thrown" ? "left" : way, flagged], [inner.last() - 1, "completed", flagged]];
+        exits[outer] = [[edge[0], way, flagged], [inner.last() - 1, "completed", flagged]];
         for (let mark = 0; mark < exits.length; mark += 1) exits[mark] ??= [];
-        inner.facts({ exits, flags: [{ set: [[edge[0], way === "thrown" ? "left" : way]], clear: [] }] });
+        inner.facts({ exits, previous, flags: [{ set: [[edge[0], way]], clear: [] }] });
         const code = inner.done("inner");
-        const expected = { completed: [7], failed: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1] }[way];
-        // Nothing passes the normal edge of an operation that is the last one of a scope except its releases.
+        const expected = { completed: [7, 1], failed: [1, -1], called: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1], replaced: [2, 3, 1, -1] }[kind];
         const events = log.events((code2, at) => code2.protect(() => code2.call(code, [code2.loan(at, log.type)]), () => log.note(code2, at, -1)));
-        assert.deepEqual(events, way === "completed" ? [7, 1] : expected, way);
+        assert.deepEqual(events, expected, kind);
     }
 });
 
@@ -314,6 +321,7 @@ test("facts that do not fit the body are found when it runs", () => {
             code.callMember(0, [code.show(code.temporary(seen, "change"), program.delivery(point, seen, [callee.done("eat")]), code.loan([it], point))]);
         }],
         "texts in an order": [/order/, (code, program) => code.compare(code.temporary(program.truth), "less", { constant: program.textValue("a") }, { constant: program.textValue("b") }, "text")],
+        "a loop that is not around": [/loop/, code => code.break(7)],
         "a result that is never written": [/result/, (code, program) => {
             const callee = program.code(), out = callee.output(program.int32);
             callee.end();
