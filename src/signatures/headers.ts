@@ -15,7 +15,7 @@ import type { Span } from "../source/span.js";
 import { ThreadBounds, type ThreadUse } from "./threads.js";
 import { ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
-import { resultBinding } from "./origins.js";
+import { CallableOrigins, resultBinding } from "./origins.js";
 import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -371,7 +371,8 @@ export class Headers {
     }
 
     arrowOrigins(this: mut<Headers>, bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBindingId | null {
-        return resultBinding(bindings.syntax(), bindings, this.table, this.signatures.annotations.loans, arrow, null, parameters, result, null, reports);
+        const origins = new CallableOrigins(arrow, null, null, parameters, result);
+        return resultBinding(bindings, this.table, this.signatures.annotations.loans, origins, reports);
     }
 
     loanAccess(bindings: Bindings, annotation: NodeId): ResultMode {

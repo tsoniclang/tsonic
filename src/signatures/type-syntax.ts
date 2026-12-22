@@ -10,7 +10,7 @@ import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, re
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
-import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
+import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -129,7 +129,8 @@ export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types
     }
     const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
-    const binding = resultBinding(syntax, bindings, types, annotations.loans, node, receiver, items, result, owner, reports);
+    const origins = new CallableOrigins(node, owner, receiver, items, result);
+    const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) return null;
     const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
     if (modifier !== null && output !== null) {
