@@ -79,7 +79,7 @@ const layers = new Map<string, string[]>([
     ["verify", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "core", "flow", "verify"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "signatures", "typing", "core", "lowering", "verify", "diagnostics", "program"]],
     ["public", ["platform", "base", "source", "diagnostics", "program", "public"]],
-    ["index.ts", ["platform", "source", "program", "project", "public"]],
+    ["index.ts", ["platform", "source", "diagnostics", "program", "project", "public"]],
 ]);
 
 function layer(path: string): string {

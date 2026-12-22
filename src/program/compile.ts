@@ -117,7 +117,8 @@ function assemble(bindings: Bindings, headers: Headers, roots: Roots, rows: mut<
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));
         const entry = application(bindings, headers, file, reports);
-        if (entry !== null) main = demand.reserve(entry, reports);
+        if (entry === null) return null;
+        main = demand.reserve(entry, reports);
     } else if (!library(bindings, roots, demand, rows, reports)) return null;
     if (reports.stopped()) return null;
     let bodies = new Bodies();
