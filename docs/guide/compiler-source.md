@@ -2,7 +2,7 @@
 
 [Compiler guide](../README.md) / [Build it](rebuild.md) / [Verification by case](verification.md)
 
-The compiler checks its own source. The same [type arguments](types.md),
+The compiler checks its own source. The same [type arguments](../handbook/README.md),
 ownership checks and required cleanup that apply to an application also
 apply to the compiler. These examples follow one operation from storage
 to a public read.

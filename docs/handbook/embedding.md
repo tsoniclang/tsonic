@@ -91,9 +91,27 @@ const promise = new Promise((done, fail) => task.take(({ ok, value }) => ok ? do
 
 A `Sequence` is an iterator. `for...of` works, and closes it at the end or after a `break`.
 
+## Errors
+
+An error leaves the function as a JavaScript exception. `throw new Error("no such page")` gives an `Error` with this message. An operation of the language that fails, such as a division by zero, gives a `RangeError` with more information:
+
+| Property | Example |
+| --- | --- |
+| `category` | `ZeroDivisor` |
+| `operation` | `Divide` |
+| `source` | `lib.ts` |
+| `start`, `end` | The position of the expression in the source, counted in characters |
+
 ## Workers
 
-Output made with `--worker` runs in a Node worker. There a [`Mutex`](locks.md) can be locked. Post the `Mutex` to several workers, and they use the same value. Keep the handle that you posted until all workers have ended. Both sides need the same output of the compiler.
+Output made with `--worker` runs in a Node worker. There a [`Mutex`](locks.md) can be locked. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
+
+Handles are posted with `postMessage`.
+
+- A posted `Mutex` or `Atomic` is the same one in every worker. Keep the handle that you posted until all workers have ended.
+- Posting a `Shared` gives this owner away. To keep one, make a copy first. If posting throws, the sender still owns it.
+- A worker that ends without releasing its owner leaves the object alive forever.
+- An object with an identity, a view, a function, an interface value, a task and a sequence cannot be posted. Node does not always refuse them: it may copy the fields and lose the methods.
 
 ## Restrictions
 

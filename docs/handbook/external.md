@@ -57,8 +57,8 @@ Importing it must not do anything that can be noticed. It may prepare private da
 
 | Field | Meaning |
 | --- | --- |
-| `text` | The exact text of the source file |
-| `start` | Where the declaration starts in the text |
+| `text` | The exact text of the source file, with its line ends |
+| `start` | Where the declaration starts in the text, at `export`. The first character is 0. |
 | `failure` | `Never`, or `MayFail` if it can throw |
 | `affinity` | `Independent`, or `CallingThread` if it must stay on one thread |
 | `reentrant` | Whether it can call back into the program |
@@ -93,7 +93,9 @@ The compiler checks the contract against the type. A function that keeps its arg
 }
 ```
 
-`specifier` is seen from the generated module. `evidence` records who checked that importing the provider does nothing; `inert` is your statement that this is so. `convention` is `Locations` if the function has a `mut` parameter, and `Values` otherwise.
+`specifier` is seen from the generated module. `evidence` records who checked that importing the provider does nothing; `inert` is your statement that this is so. `profile` is `Node`, or `NodeWorker` for output made with `--worker`.
+
+`convention` is `Values` for most functions. A function with a `mut` parameter needs `Locations`: the provider then gets two arguments for it, an object and the name or index of the place in it. If the result is `mut<T>`, the provider returns the object and puts the name into an array, which is an additional last argument.
 
 ## Unsafe
 
