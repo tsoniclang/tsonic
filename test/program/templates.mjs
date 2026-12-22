@@ -211,4 +211,33 @@ export function checkTemplates(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
             [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]]);
     });
+
+    test("open Boolean evidence keeps both edges and a closed index checks its actual value", () => {
+        const files = (index) => ({ "entry.ts": `
+            import { FixedArray } from "tsonic/collections";
+            function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: FixedArray<int32, 4>): int32 {
+                return B ? a[N] : 0;
+            }
+            export function run(a: FixedArray<int32, 4>): int32 {
+                return get<true, ${index}>(a) + get<false, 0>(a);
+            }
+        ` });
+        accepted(check(files(3)));
+        const bad = files(4);
+        const text = bad["entry.ts"];
+        const result = check(bad);
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start)]),
+            [["INDEX01", text.indexOf("N]"), [text.indexOf("a[N]"), text.indexOf("get<true")]]]);
+        const open = check({ "entry.ts": `
+            function choose<B extends comptime<boolean>>(): int32 {
+                let n: int32;
+                if (B) n = 42;
+                return n;
+            }
+            export function run(): int32 { return choose<true>(); }
+        ` });
+        assert.equal(open.program, null);
+        assert.deepEqual(open.diagnostics.map(d => d.code), ["LOCAL01"]);
+    });
 }
