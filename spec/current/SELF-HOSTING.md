@@ -65,6 +65,8 @@ to an installed checker or platform loader.
 
 ## 3. Source rules for the portable implementation
 
+> These rules described what the first compiler could read. They are replaced by section 10 of the [high-level design](HLD.md). The compiler source uses the whole language.
+
 | Use | Do not rely on |
 | --- | --- |
 | Named classes with typed fields and constructors, nominal keys, closed alternatives, direct helper functions | Anonymous structural records as the semantic identity of values; intersections of object types, mapped/conditional types, open dictionaries of metadata |

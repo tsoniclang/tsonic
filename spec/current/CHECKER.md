@@ -1,5 +1,7 @@
 # Checker algorithms and invariants
 
+> This chapter describes the compiler before the redesign. The [high-level design](HLD.md) and the [low-level design](lld/README.md) apply to new code. Each section here is removed when the part that replaces it is complete.
+
 The common operation model is typed source, not a second executable
 instruction set. The checker can keep temporary execution points and
 dependencies where a tree alone cannot answer a safety question. Use the

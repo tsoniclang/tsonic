@@ -1,209 +1,254 @@
-# High-level design: one checked source, independent targets
+# High-level design of the compiler
 
-A programmer needs to know what is legal, what operation was selected
-and what it costs. A target needs to know exactly what to implement. The
-frontend answers the first two once, without choosing physical storage.
-The target answers the last under its own execution model. A backend cannot
-make illegal Tsonic legal or substitute an easier operation.
+This is the design that the compiler is built to. Code that differs from it is a defect, or the design is changed first, in a commit of its own that gives the reason. The [low-level design](lld/README.md) describes each part in detail. It is written and agreed before the part is coded.
 
-## Boundaries
+The language is described in the other chapters of this folder. The design does not change it.
 
-```text
-+-----------------------+       +------------------------------------+
-| Project adapter       |       | Core + library declarations        |
-| files, packages, CLI  |       | foreign source contracts           |
-+-----------+-----------+       +------------------+-----------------+
-            |   immutable source inventory         |
-            +--------------------+-----------------+
-                                 v
-+--------------------------------------------------------------------+
-| Handwritten Tsonic frontend in TypeScript; no platform or target IO |
-|                                                                    |
-|  +----------------+      +-------------------+      +------------+ |
-|  | Scan and parse |----->| Bind declarations |----->| Signatures | |
-|  | one syntax AST |      | modules + scopes  |      | and kinds  | |
-|  +----------------+      +-------------------+      +-----+------+ |
-|                                                           |        |
-|  +----------------------+       +-------------------------v------+ |
-|  | Eligibility, exact   |<----->| Check bodies and instances     | |
-|  | constant evaluation  |       | select calls, effects, places  | |
-|  +----------------------+       +---------------+----------------+ |
-|                                                 v                  |
-|  +----------------------+       +--------------------------------+ |
-|  | Finalize source uses |<------| Flow, loans, exits, cleanup    | |
-|  +----------+-----------+       +--------------------------------+ |
-+-------------+------------------------------------------------------+
-              | either diagnostics OR
-              v
-+--------------------------------------------------------------------+
-| Checked source: original syntax + declarations + types + decisions |
-| Per use and instance; closed operations, obligations and exits     |
-+-----------+----------------------+----------------------+----------+
-            |                      |                      |
-            v                      v                      v
-+-----------------------+  +------------------+   +------------------+
-| JavaScript project    |  | Future native    |   | Inspection and   |
-| first target          |  | targets          |   | diagnostics      |
-+-----------+-----------+  +------------------+   +------------------+
-            v
-+-----------------------+
-| Execute emitted ESM   |
-| independent observer  |
-+-----------------------+
-```
+## 1. Stages
 
-Each backend sees the **same** published source. There is no JavaScript
-phase between the frontend and a future native consumer. Target-specific
-operations, provider selection, naming constraints, lowering, cost checks,
-output AST and printing stay on the other side of the boundary. No target
-is required to implement another backend's intermediate representation.
+    source text
+      -> syntax tree        what is written
+      -> names              what each name refers to
+      -> signatures         types of declarations
+      -> typed bodies       what each expression means (exists per body, dropped after lowering)
+      -> core bodies        what happens, in order, with every ownership event
+      -> verified bodies    rules proved, every release decided
+      -> program            closed instances and constants, read by backends
 
-## Design decisions
+Each stage has one input type and one output type. An output never changes after its stage has ended. Later stages do not look back at the syntax, except for the position of a diagnostic.
 
-1. **A new language needs its own checker.** The source `small + wide` can
-   be valid under a single numeric domain and invalid here. Borrowed result
-   origins distinguish otherwise identical signatures. Retrofitting these
-   decisions after choosing an overload loses information. Own tokenization,
-   parsing of the chosen syntax, binding and semantics. Do not fork a
-   generated checker and repair answers afterward.
-2. **One tree carries the author's program.** Retain exact literals, spans,
-   symbol occurrences, arguments, grouping and evaluation boundaries.
-   A contextual fact belongs to (use, specialization), not a mutable
-   property on that tree. No bags of optional fields, open plugin metadata,
-   whole-tree copying per instantiation or global latest-answer cache.
-3. **Use internal graphs for actual analysis.** Module dependencies,
-   execution order, storage projections and possible exits are not all
-   tree edges. Represent these directly where needed. Do not publish a
-   second program of generic instructions. Checked effects describe source
-   events such as a pending return through finally; they do not prescribe
-   labels, machine registers or state machines.
-4. **The surface stays small.** Every feature in [Language](LANGUAGE.md)
-   has a source operation, rule, bad example and consumer. Implement shared
-   ownership, synchronization and collections through standard declarations
-   and precise contracts, not compiler rewrites of arbitrary library names.
-   No language switches for garbage collection, device scheduling, or
-   platform memory models.
-5. **No hidden assumptions.** A missing expected guarantee is a source,
-   input, limit or target diagnostic, never a weaker typed result. The source
-   rule for a copy is independent of whether it can be elided on one machine.
-   Keep value widths, selected operations, visibility, ownership, live grants,
-   error and cleanup order intact. Never ask users for extra annotations to
-   repair a compiler phase ordering error.
-6. **One complete program or none.** Signatures can support mutually
-   recursive calls without first completing the callee. Resolve cyclic
-   effects monotonically. Reject circular evaluation, self-dependent overload
-   choices or unresolved storage instead of letting partial observations
-   escape. Repeated checking does not extend an already published program.
-7. **Decide at the source, consume at the point of need.** An enclosing
-   body is not a prerequisite for every fact inside it. Flow owns the
-   lifetime of an acquired value; evaluation can need that lifetime while
-   checking the same expression. Distinguish a private candidate, a
-   selected use inside the current check, and a published decision.
-   Retrying a check discards its private consequences together. No
-   consumer may reconstruct a missing decision from the syntax or from
-   a target's storage conventions.
+## 2. Folders of tsonic/src
 
-### Polymorphism without class inheritance
+Imports go only to folders further up in this list. No cycles between files either. test/architecture checks both.
 
-The checker fixes **which operation** the caller means. The receiver can
-determine **which implementation** runs. These are separate decisions.
-Classes have no base classes, overrides or inherited storage. Both value
-classes and `@reference` classes can explicitly implement an interface.
-The decorator controls identity, not dispatch.
-
-| Source receiver | Meaning of `s.area()` |
-| --- | --- |
-| `s: Square` | The method on Square. Direct call. |
-| `s: T` with `T extends Shape` | Select the requirement once. For `T = Square`, link the verified Square method at specialization. |
-| `s: Shape` | Select the same requirement once. The receiver supplied to this invocation carries the implementation. Two calls to one entry can run different methods. |
-
-Use the ordinary interface name. There is no `dyn` primitive, compiler
-marker or second kind of interface declaration. A function value likewise
-supplies a callable at execution, but does not select a receiver method.
-All use the [same invocation contract](LLD.md#5-read-surface). No runtime
-overload resolution, structural object test or member-name search.
-
-The frontend proves each concrete delivery to the interface and preserves
-the actual payload's access, origins and cleanup. It does not prescribe a
-table layout, heap box or wrapper. Only a genuinely variable receiver needs
-an indirect choice. Direct calls and concrete specializations pay no
-interface cost merely because the class declared `implements`. See the
-[source example](GENERICS.md#interface-values) and
-[checked data flow](implementation/P04/RESOLUTION.md#interface-delivery-and-invocation).
-
-## Components and isolation
-
-| Owner | Sole responsibility | Independently observable example |
+| Folder | Owns | Files, by |
 | --- | --- | --- |
-| Project adapter | Read files, configuration and installed package inventory; present owned data | No parsing imports or asking a platform loader what a specifier means |
-| Syntax | Exact source, tokens, diagnostics, AST and child order | Signed minimum and separator spelling before numeric conversion |
-| Binding | Resolve specifiers and source closure, declaration identity, scopes, re-exports, intrinsic roles and visibility | Two paths to one module agree; two installed instances stay separate |
-| Types | Nominal and applied types, kind checking, signature relations, scalar operations | `Twice<Box,int32>` has two applications, not a runtime constructor |
-| Checking | Contextual expression meaning, checked endpoints, argument roles, places and control exits | A constrained call keeps one requirement and binds its verified implementation per instance |
-| Static evaluation | Demand, eligibility, exact values and deterministic limits | Same code with and without an explicit evaluation request |
-| Flow | Initialization, access conflicts, origin substitution, obligations and cleanup | Handler observes a write before a failing call; a moved argument stays consumed |
-| Publication | Validate closure and issue session-scoped read-only results | Foreign instance cannot be attached to an equal-looking occurrence |
-| JavaScript | Its own representation choice, provider admission, lowering and generated project | `int32` multiplication uses the operation selected by source checking |
-| Driver | Compose adapter, checker and one explicitly selected consumer; render diagnostics | Read checked source without generating JS or installing a backend |
+| base | Id, Arena, Table, List use, text, exact numbers | data structure |
+| source | files, spans, line positions | - |
+| diagnostics | Diagnostic union, collection, order, limits | area of the language |
+| syntax | tokens, scanner, trees, parser | grammar area |
+| names | modules, scopes, symbols, resolution | - |
+| types | type union, interning, substitution, relations, patterns, scalar rules, constant values | operation |
+| signatures | headers of functions, classes, interfaces, origins, conformance | kind of declaration |
+| flow | places and their overlap, sparse facts with branch, join, loop and exits | - |
+| typing | typed tree, expected types, inference, selection, narrowing | language feature |
+| core | core program: places, operations, regions, one walker | - |
+| lowering | typed body -> core body | language feature |
+| verify | flow driver, rules, release decisions, effect summaries | rule |
+| instances | core template -> closed core body | - |
+| evaluate | interpreter for verified closed core bodies | operation group |
+| program | the driver, the closed program, queries for tools | - |
+| project | input inventory, limits, external contracts | - |
 
-These are logical components, not ten packages, daemons or framework
-interfaces. The checker is a collection of independently callable decision
-owners, not a large checker file or one mutable object spread over many
-files. [Module contracts](MODULES.md) assign the actual decisions.
-The pure core takes data and returns a result. Nothing in it
-reads the process, filesystem, network, environment, locale, wall clock,
-module loader or target machine. IO failures are distinguished from source
-diagnostics. [Self-hosting](SELF-HOSTING.md) constrains every portable
-module starting with the first scanner token. Node is the seed host, not
-the compiler's data model. A CIL or Mojo build changes the execution
-environment and platform bindings, not the algorithms or their source.
-Until a reproducible self-build replaces the stock TS seed, the portable
-implementation uses the common strict subset. Keep TypeScript syntax,
-named exports, explicit `.js` relative imports, fixed records,
-exhaustive discriminants and typed results. No `any`, unchecked casts, dynamic
-property creation, runtime freezing or reflection as correctness mechanisms.
+`flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
 
-## The critical path, by example
+`typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `typing` declares the interface `Constants`; `program` implements it.
 
-```ts
-function advance(target: mut<int32>): void { target += 1; }
+## 3. Data
 
-function tick(pixel: mut<Pixel>): int32 {
-    advance(pixel.red);
-    return pixel.red;
-}
-```
+**Identity.** One phantom type for every id, one store for every tree:
 
-1. Parse `pixel.red` twice. The two occurrences have different identities.
-2. Resolve one local parameter, one actual declared field and one function.
-   The signature supplies exclusive access and a fixed-width scalar.
-3. Select the first field **place** as argument zero; it is not a converted
-   integer temporary. Model the loan and the write through the callee.
-4. End the call-duration loan on both exits unless a result carries it.
-   The second occurrence reads the updated field. Reject a read-only
-   `pixel` at step 3. No target may make the program succeed by cloning it.
-5. Publish original uses, binding, parameter mode, type, selected addition
-   and write. A target can substitute a native reference, direct field code
-   or another proven-equivalent realization. JS sees neither a requested CIL
-   byref nor a Rust-specific lifetime.
+    export class Id<K> implements ImplicitlyCopyable { readonly index: uint32; ... }
+    export class Arena<T> {
+        add(this: mut<Arena<T>>, row: owned<T>): Id<T>;
+        at(id: Id<T>): borrow<T, this>;
+    }
+    export class Table<K, V> { ... }   // dense facts keyed by Id<K>
 
-## Scope and repository ownership
+`Id<Expression>` cannot be used for a statement. Two million union nodes are added and scanned in 0.25 s on Node.
 
-- The Tsonic repository owns the language, frontend, platform-independent
-  API, its adapter boundary and source conformance tests. One product entry
-  and one source authority. Do not add the new checker to Microsoft source,
-  GoToTS transforms or the stock TypeScript SDK.
-- The JavaScript project owns a consumer of that API and its execution
-  tests. It is not an embedded printer inside the checker. Keep tooling
-  that builds TypeScript distinct from software which compiles Tsonic.
-- A standalone TS compiler can be useful to build the implementation, or
-  as a grammar reference during design. Neither is a runtime dependency of
-  the new checker. No preservation of accidental historical compiler
-  contracts, bootstrap behavior or stock TS acceptance is required.
-- Rust, Mojo and CIL are feasibility constraints on the **design**. The
-  present product milestone ends at executed JS. No C# source backend,
-  native binary builder, device runtime or policy change for binary delivery
-  is part of this work.
+**Closed unions.** Every kind is a class with exactly its own data; every choice is a union: Token, Expression, Statement, Declaration, TypeSyntax, Symbol, Type, Constant, TypedExpression, Operation, Diagnostic, and the JavaScript tree. Consequences:
+- no numbered kinds, no kind names as strings, no nullable field that is only valid for some kinds
+- a decision over a union tests all cases but the last and passes the last one to a function that takes exactly that class. A forgotten case is then a compile error.
+- a fact that exists only after a stage lives in that stage's output, not as null in an earlier one
 
-See [LLD](LLD.md), [Checker](CHECKER.md), [JavaScript](JAVASCRIPT.md)
-and [Plan](PLAN.md).
+Sets without data (punctuation, operators, numeric domains) are not unions of empty classes. They are one implicitly copyable class with named constants, compared with `same`, the only place that looks at the stored label. The architecture test checks that no two constants of a class have the same label. Everything whose cases carry different data is a union. Trees are stored in arenas and refer to each other by Id, so nothing is copied and no comparison allocates.
+
+**One representation.** A fact is stored once. If a tree has typed productions, there is no list of kinds beside it and no function that turns a production back into a kind. The parser completes a production with its data at the place in the grammar where it is known. Leaves that belong together form a small closed group of their own, for example modifiers or primitive types.
+
+**Fields.** Data is read through a readonly field. A method computes or checks something. No accessor throws because the caller has the wrong case: who has a `ForLoop` has its body.
+
+**Diagnostics.** The type of a code says which data a finding needs: nothing, a name, an expected and an actual value, or a fault. There is one constructor per shape and no class per area of the language.
+
+**Questions about a closed type** have one place in `types`: does it contain a borrow, can it be copied bit by bit, can it move to another thread. A copy hook does not make a type copyable bit by bit.
+
+**Phases as types.** `Body<Lowered>`, `Body<Verified>`. Only `Body<Verified>` can be evaluated, instantiated or published. The constructor of the verified form is private to verify.
+
+## 4. Typing
+
+Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expression has a type and the selected meaning: `FieldRead`, `MethodCall(target)`, `Widen(arm)`, `Convert`, `Arithmetic(domain, policy)`. Parentheses, inferred types and candidate lists are gone.
+
+- One file per feature: literals, operators, calls, members, indexing, closures, conditionals, assignment, loops, failure, suspension, construction, static.
+- **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
+- **Candidates.** An `Attempt` is an overlay: its own substitution, findings, typed nodes and fact changes, on top of the unchanged outer state. It copies nothing. The winner is appended once, the others are dropped. The work they used stays charged. Findings that explain a failed selection are part of the result of the attempt.
+- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then from the bodies of arrows whose inputs are known. A type parameter that only the result of an arrow could give is not inferred.
+- **Narrowing** is an analysis inside typing: which union arms are possible for a stable place, and whether a point can be reached. A test narrows, a possible write or exclusive use of an overlapping place widens. It knows nothing about ownership.
+- **Loops.** Each fact that enters a loop is provisional. A selection records the provisional facts it used; a widening records the call that caused it. The back edge gives a graph: fact -> call that decides it -> facts that call used. Facts outside a cycle are settled by typing the body again with the weaker fact. A cycle that contains a selection is LOOP02, with the ordered pairs of spans of the calls. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program.
+- **Known values.** Typing keeps the value of a `const` whose initializer is a closed scalar form. `const size = uint32(3); const d: Dim<size>` needs no evaluation. Proven indices use the same facts. A known value is a flow fact like an arm: `move(size)` ends it, and after a join it holds only if it holds on every path. A static input whose value has ended is not a candidate; if no other candidate remains, typing reports LOCAL01 at the input.
+- **Type errors** put `Faulty` in the typed tree. A body with a `Faulty` node is not lowered. Other bodies continue.
+- **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `Constants.value(fragment)` lowers, verifies and evaluates it. Module constants are fragments too.
+- **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
+- **Generic requests.** In a template a request with open types stays in the core body as the operation `Evaluate` and is answered in each instance. Instances are keyed by declaration, owning type and all ordered arguments, including static values.
+
+## 5. Core program
+
+A body is a tree of regions holding flat operations. Every operand is a place or a constant; every intermediate value is a temporary. So `combine(first, await second())` is: borrow first into t0; call into t1; await t1 into t2; call combine(t0, t2). That t0 is live across the await is then an ordinary fact, not a special case for pending operands.
+
+**Place** = root (parameter, local, temporary, capture, receiver, module constant) + steps (field, element, union arm, target of a borrow, resource payload).
+
+| Operation | Meaning |
+| --- | --- |
+| Constant | store a constant |
+| Move, Copy, Borrow | take from a place; Copy names the operation used, Borrow is read or mut |
+| Write | store into a place; the first store or a replacement, decided by verify |
+| Compute | arithmetic, comparison, conversion, with domain and policy |
+| Bound | check an index against a length |
+| Build | object, fixed array, closure environment, interface value, union arm |
+| Test | is a union arm active |
+| Call | target: function, method, requirement, interface slot, function value, external, built-in |
+| Suspend | await or yield |
+| Scope | region that owns places; its end, and every way out of it, releases what is still owned |
+| Choose | two regions, optional result |
+| Loop | body and step region |
+| Protect | body, handler, finalizer |
+| Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
+| Evaluate | a compile-time request that depends on open types; only in templates |
+| Complete | the fields of an object under construction become one object |
+
+**Releases.** Lowering says who owns what and until when, nothing more. Verify computes for every way out of a scope (end, return, break, continue, failure, close) an ordered `ReleasePlan`: place, hook, and always or if present. Owners are released in reverse order of acquisition. Fields under construction are separate owners until `Complete`, so a failure after `this.tx = new Tx()` sees `tx`, not the object. If two paths install fields in a different order and reach the same exit, the plan names the marker that tells them apart. Backends print the plan and compute nothing.
+
+The plan lists every owner that ends, also one without a cleanup method, and marks those as plain storage. A garbage-collected target skips them. "If present" always names what decides: the arms of a nullable place, or a flag and the operations that change it. An order marker exists only at a join of incompatible orders.
+
+**Union arms.** Moving the active arm out of a union takes the payload and leaves the place that held the union empty. Putting a value into a union is a separate `Build`. The two are never one step.
+
+**Pending exits.** A returned or thrown value lives in a place owned by the scope outside the finalizer. While the finalizer runs, it is an ordinary owner or borrow. A new Leave in the finalizer releases it first, by the same rule as any other owner. Close is its own kind of exit and does not enter a handler. The finalizer exists once; the verified Protect lists the exits that can continue after it.
+
+**Arguments.** An argument is a temporary until Call takes it. A failure before that releases it in the caller; after that the callee owns it.
+
+Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
+
+Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
+
+Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
+
+## 6. Verification
+
+    interface Rule<S> {
+        enter(body: Body<Lowered>): S;
+        apply(state: mut<S>, operation: Operation, findings: mut<Findings>): void;
+        fail(state: mut<S>, operation: Operation): void;      // state on the error edge
+        join(state: mut<S>, other: S): boolean;               // true if changed
+    }
+
+The caller owns the storage of the states, not the driver: the runner of one concrete rule makes a typed `Slots<S>`, and `Forward` borrows it. Fork writes a sibling slot, join changes the destination, undo returns to a mark. A generic body never holds an `S` of its own, so it never owes a finish for it.
+
+One driver, `Forward<S, R extends Rule<S>>`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. One `Backward` driver gives liveness. The drivers know control; the rules do not.
+
+| Rule file | Decides | Codes |
+| --- | --- | --- |
+| initialization | ready, empty, holes, constructor fields | LOCAL01, MOVE*, FIELD01 |
+| loans | overlapping access while a borrow is live | LOAN*, ACCESS* |
+| origins | what a result or stored view may refer to | ORIGIN* |
+| completion | values that must be finished | FINISH*, DROP* |
+| suspension | what may live across await and yield | SUSPEND*, LOCK* |
+| transfer | what may cross threads | SEND*, CAP* |
+| releases | the final decision for each Release | - |
+
+The low-level design of each part assigns the codes. Facts that need called functions (can fail, replaces its receiver, keeps an input, thread bound) are `effects`: one summary per function, fixed point per recursive group.
+
+**Suspension.** For every `Suspend` the verified body states which places live across it and whether each is an owner.
+
+**Closures.** For every closure the verified body states, for each captured place, whether it is read, written or owned, and whether the environment can outlive the frame that made it.
+
+**Generics.** A template is verified once with symbolic types. `instances` substitutes types and targets in the verified core body. What happens next depends on the unions in the body:
+- If the arms of every union stay distinct, the checks that depend on closed types run on the instance: storage and layout, completion and release, copy and transfer, escape and origin projection, delivery, bounds, evaluation requests, and effects whose targets became concrete.
+- If arms become equal, the body is normalized again and every rule runs on the instance. There is no list of affected rules.
+
+In both cases calls are not selected again, and an instance never excuses an error of the template.
+
+## 7. Evaluation
+
+An interpreter over verified closed core bodies, with its own frame stack, not the stack of the host. Regions, moves and releases are the same operations a backend sees, so there is no second description of control, cleanup or order. Steps, frames and bytes are charged per operation.
+
+## 8. The program that backends read
+
+`Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
+
+`CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. For the other direction typing writes `SourceFacts`, a compact table by syntax node: type, selected declaration, instance. Editors, tools and the tests of the reader use the syntax trees, declarations and `SourceFacts`. Per program they answer: `typeAt`, `definitionAt`, `selectedAt`.
+
+The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. Tests that use the reader to observe a language rule stay and ask the new queries.
+
+## 9. JavaScript backend (tsonic-javascript/src)
+
+| Folder | Owns |
+| --- | --- |
+| tree | JavaScript expressions and statements as unions |
+| printer | the only place that produces text |
+| layout | representation: numbers, unions, references, places that need an address, captures |
+| emit | core operation -> JavaScript tree, one file per operation group |
+| runtime | helpers that do not depend on a type, as real .mjs files. A program gets only the files it uses. |
+| project | options, output files, manifest, external bindings, launcher |
+
+Imports go tree <- printer, tree <- layout <- emit, and project uses all of them. The architecture test checks this. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-javascript.
+
+It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
+
+**Every backend has this shape.** A backend for another target is a repository of its own with the same six folders. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
+
+## 10. Rules for the code
+
+1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify.
+2. Functions up to about 60 lines and 5 inputs. Inputs that belong together become a class with a purpose. No class that collects "everything".
+3. No mode flags that change what a function does. Different work is a different type or function.
+4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
+5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Constants). Nowhere else.
+6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
+7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
+8. Comments say why. Names are whole words.
+
+Example of the intended style (lowering/coalesce.ts):
+
+    export function lowerCoalesce(body: mut<BodyBuilder>, node: Coalesce): Place {
+        const result = body.temporary(node.type);
+        const left = body.value(node.left);
+        const present = body.test(left, node.presentArms);
+        body.choose(node.origin, present, new KeepLeft(left, result), new UseRight(node.right, result));
+        return result;
+    }
+
+## 11. Differences from the compiler before the redesign
+
+- Generated JavaScript text changes. Behaviour does not. Size and speed of the output must not be worse on the cost tests and Tsumo.
+- A function with a type error no longer reports ownership errors at the same time.
+- Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
+- References from another program are no longer detected (REF01 to REF04).
+- A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
+- Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
+- Any other difference in acceptance, code or position is a defect until it is listed here.
+
+## 12. Order of work
+
+The reference is the compiler on main before the redesign, commit ccc5edb04, and c16e033 of tsonic-javascript. Old files leave when their replacement starts, not at the end. Parts go through all stages to running JavaScript, so that the whole-program tests measure progress from the second part on:
+
+1. base, source, diagnostics, syntax, names, types, signatures: complete
+2. functions, numbers, strings, locals, branches, loops -> running
+3. classes, fields, constructors, moves, copies, borrows, origins, releases
+4. unions, narrowing, coalescing, fixed arrays
+5. generics, interfaces, instances, overloads, operators
+6. closures, retention
+7. constants and compile-time evaluation
+8. try, throw, finally, using, finish
+9. tasks, generators, locks, thread transfer, external modules
+10. the compiler compiles itself; Tsumo; speed; specification; tests of internals rewritten
+
+The JavaScript tree, printer, runtime and project are built at the same time as parts 1 and 2. A part is tested as a whole when it is complete.
+
+## 13. Proof
+
+1. All whole-program tests of both repositories pass, with the same codes and positions, except the differences in section 11.
+2. Old and new compiler side by side: all test programs, examples, Tsumo, the compiler itself, and generated variants of each (removed statement, swapped arguments, changed type, inserted await).
+3. Every rule of the previous compiler has an owner and a test. A rule without a test gets one first, against the previous compiler.
+4. Three self-built generations are identical.
+5. Full build of the compiler not slower than the previous compiler (4.9 s) and not more memory.
+6. Architecture test: folder order, no cycles, function size and inputs, no string or numbered kinds.
+7. specification, guides, READMEs and examples describe the new structure. Implementation notes P01-P08 are replaced; the language rules in them move to the language chapters.
