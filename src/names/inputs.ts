@@ -28,6 +28,11 @@ export function typeParameters(syntax: Syntax, node: NodeId): NodeId | null {
     return null;
 }
 
+export function typeParameterCount(syntax: Syntax, node: NodeId): uint32 {
+    const list = typeParameters(syntax, node);
+    return list === null ? 0 : syntax.childCount(list);
+}
+
 export function parameters(syntax: Syntax, node: NodeId): Siblings | null {
     const data = syntax.production(node);
     if (is<Constructor>(data)) return data.parameters;
@@ -43,7 +48,7 @@ function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
     return syntax.child(binder, data.bounds.first);
 }
 
-function headOf(syntax: Syntax, bound: NodeId): NodeId {
+export function headOf(syntax: Syntax, bound: NodeId): NodeId {
     const data = syntax.production(bound);
     return is<TypeApplication>(data) ? data.head.of(bound) : bound;
 }

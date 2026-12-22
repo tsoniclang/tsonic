@@ -1,6 +1,11 @@
+import { is, Error, type mut, type uint32 } from "../platform/core.js";
+import { GroupedType } from "../syntax/type-syntax.js";
+import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../syntax/leaves.js";
+import { Identifier } from "../syntax/production.js";
+import { contractInterface } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate } from "../syntax/declaration.js";
+import { typeParameters, headOf } from "../names/inputs.js";
 import { typeSource, StaticInput } from "../names/symbol.js";
-import { legacyConstraintHead, legacyKind, legacyTypeParameters, formGroupedType, formIntegerArgument,
-    formInterface, formTypeName } from "../syntax/legacy.js";
 import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeLiteral } from "../diagnostics/dimensions.js";
@@ -12,19 +17,19 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
 function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
-    const head = legacyConstraintHead(syntax, bound);
+    const head = headOf(syntax, bound);
     const binding = bindings.coreType(head);
     if (binding === null) return 0;
     if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
-        if (legacyKind(syntax, argument).same(formIntegerArgument)) {
+        const literal = syntax.production(argument);
+        if (is<StaticAtom>(literal) && literal.same(staticIntegerArgument)) {
             const span = syntax.span(argument);
             if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return 0;
             let value = new Literal(false);
@@ -73,7 +78,7 @@ export class Kinds {
 
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
-        const parameters = legacyTypeParameters(syntax, bindings.definition(owner));
+        const parameters = typeParameters(syntax, bindings.definition(owner));
         if (parameters === null) return true;
         let shape: uint32 = 0;
         for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
@@ -84,12 +89,15 @@ export class Kinds {
                 let transfer: TransferCapability | null = null;
                 for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                     const bound = syntax.child(binder, index);
-                    const head = legacyConstraintHead(syntax, bound);
+                    const head = headOf(syntax, bound);
                     const role = bindings.coreType(head);
                     if (role === null) {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
-                        if (legacyKind(syntax, typeSource(source).site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
+                        const declaration = syntax.production(typeSource(source).site);
+                        if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) {
+                            this.constrained.insert(owner.position, 0, 0);
+                        }
                         else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
@@ -136,7 +144,7 @@ export class Kinds {
     expect(this: mut<Kinds>, syntax: Syntax, types: Types, target: NodeId, owner: DeclarationId,
         reports: mut<Reports>): boolean {
         if (this.restricted.lookup(owner.position, 0) === null) return true;
-        const parameters = legacyTypeParameters(syntax, syntax.definition(owner.position));
+        const parameters = typeParameters(syntax, syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
         if (this.constrained.lookup(owner.position, 0) !== null) appendRow(this.applications, new Application(owner, target));
@@ -149,8 +157,9 @@ export class Kinds {
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
-            while (legacyKind(syntax, site).same(formGroupedType)) site = syntax.child(site, 0);
-            if (legacyKind(syntax, site).same(formTypeName)) this.requests.insert(site.position, 0, binder.position);
+            while (is<GroupedType>(syntax.production(site))) site = syntax.child(site, 0);
+            const name = syntax.production(site);
+            if (is<Identifier>(name) && name.role.same(typeNameRole)) this.requests.insert(site.position, 0, binder.position);
             else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;

@@ -1,50 +1,75 @@
-import { sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
+import { Application, ClassType, InterfaceType, LibraryType, SelfType, Signature, UnionType, Variable,
+    type Type, type TypeRange, sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { projectedBinding, ResultProjection } from "./origin-projection.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard,
-    kindInterface, kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion,
-    kindVariable, kindWeak, kindWildcard } from "./domains.js";
+import { kindInterface, kindNominal, kindVariable, kindWildcard } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "./environments.js";
 import type { Types } from "./formation.js";
 import type { SubstitutionMark, ValuePosition, ValueRequirements } from "./requirements.js";
 
-class Step implements ImplicitlyCopyable {
-    readonly context: Environment;
-    readonly type: TypeId;
-    readonly build: boolean;
-    readonly sourceScope: uint32;
-    readonly sourceTemplate: TypeId | null;
+export class Renaming implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly representative: DeclarationId;
+    readonly arity: uint32;
 
-    private constructor(context: Environment, type: TypeId, build: boolean, sourceScope: uint32, sourceTemplate: TypeId | null) {
-        this.context = context;
-        this.type = type;
-        this.build = build;
-        this.sourceScope = sourceScope;
-        this.sourceTemplate = sourceTemplate;
-    }
-
-    static visit(context: Environment, type: TypeId): Step {
-        return new Step(context, type, false, context.scope, null);
-    }
-
-    static rebuild(context: Environment, type: TypeId): Step {
-        return new Step(context, type, true, context.scope, null);
-    }
-
-    static resume(context: Environment, type: TypeId, scope: uint32, template: TypeId): Step {
-        return new Step(context, type, false, scope, template);
+    constructor(owner: DeclarationId, representative: DeclarationId, arity: uint32) {
+        this.owner = owner;
+        this.representative = representative;
+        this.arity = arity;
     }
 }
+
+export class Implementation implements ImplicitlyCopyable {
+    readonly contract: TypeId;
+    readonly receiver: TypeId;
+
+    constructor(contract: TypeId, receiver: TypeId) {
+        this.contract = contract;
+        this.receiver = receiver;
+    }
+}
+
+class Visit implements ImplicitlyCopyable {
+    readonly context: Environment;
+    readonly type: TypeId;
+
+    constructor(context: Environment, type: TypeId) {
+        this.context = context;
+        this.type = type;
+    }
+}
+
+class Rebuild implements ImplicitlyCopyable {
+    readonly target: Visit;
+    readonly parts: TypeRange;
+
+    constructor(target: Visit, parts: TypeRange) {
+        this.target = target;
+        this.parts = parts;
+    }
+}
+
+class Resume implements ImplicitlyCopyable {
+    readonly target: Visit;
+    readonly source: Visit;
+
+    constructor(target: Visit, source: Visit) {
+        this.target = target;
+        this.source = source;
+    }
+}
+
+type Step = Visit | Rebuild | Resume;
 
 function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     const row = cache.lookup(scope, type.position);
@@ -52,55 +77,14 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     return new Id<TypeRow>(row);
 }
 
-function children(types: Types, type: TypeId): uint32 {
-    const kind = types.kind(type);
-    if (kind.same(kindCallable)) return types.parameterCount(type);
-    if (kind.same(kindUnion)) return types.alternativeCount(type);
-    if (kind.same(kindApplication) || kind.same(kindFixedArray) || kind.same(kindFin) || kind.same(kindShared) || kind.same(kindWeak)
-        || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindTask) || kind.same(kindSequence)
-        || kind.same(kindError) || kind.same(kindInterface) || kind.same(kindNominal)) {
-        return types.argumentCount(type);
-    }
-    throw new Error("Expected composite type");
-}
-
-function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
-    const kind = types.kind(type);
-    if (kind.same(kindCallable)) return types.parameterType(type, slot);
-    if (kind.same(kindUnion)) return types.alternative(type, slot);
-    if (kind.same(kindApplication) || kind.same(kindFixedArray) || kind.same(kindFin) || kind.same(kindShared) || kind.same(kindWeak)
-        || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindTask) || kind.same(kindSequence)
-        || kind.same(kindError) || kind.same(kindInterface) || kind.same(kindNominal)) {
-        return types.argument(type, slot);
-    }
-    throw new Error("Expected composite type");
-}
-
-function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairIndex, items: mut<TypeList>,
-    reports: mut<Reports>, site: Span): TypeId | null {
-    items.clear();
-    const width = children(types, type);
-    if (types.kind(type).same(kindCallable)) {
-        let parameters = new ParameterList();
-        for (let slot: uint32 = 0; slot < width; slot += 1) {
-            const original = types.parameterType(type, slot);
-            parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
-        }
-        const result = mapped(cache, scope, types.resultType(type));
-        const binding = projectedBinding(types, new ResultProjection(type, result), parameters, reports, site);
-        return binding === null ? null : types.callable(parameters, result, binding);
-    }
-    for (let index: uint32 = 0; index < width; index += 1) {
-        const child = childAt(types, type, index);
-        items.append(mapped(cache, scope, child));
-    }
-    const kind = types.kind(type);
-    if (kind.library()) return types.library(kind, items);
-    if (kind.same(kindNominal) || kind.same(kindInterface)) {
-        const owner = types.nominalOwner(type);
-        return types.nominal(owner, items, kind);
-    }
-    return types.union(items, reports, site);
+function children(shape: Type): TypeRange | null {
+    if (is<Signature>(shape)) return shape.inputs;
+    if (is<UnionType>(shape)) return shape.alternatives;
+    if (is<Application>(shape)) return shape.actuals;
+    if (is<LibraryType>(shape)) return shape.actuals;
+    if (is<InterfaceType>(shape)) return shape.actuals;
+    if (is<ClassType>(shape)) return shape.actuals;
+    return null;
 }
 
 export class Substitutions {
@@ -150,8 +134,11 @@ export class Substitutions {
         return types.receiverEnvironment(receiver);
     }
 
-    renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
-        representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
+    renamedDomain(this: mut<Substitutions>, types: mut<Types>, rename: Renaming, signature: TypeId,
+        reports: mut<Reports>, site: Span): uint32 | null {
+        const arity = rename.arity;
+        const representative = rename.representative;
+        const owner = rename.owner;
         const count = types.parameterCount(signature);
         if (arity === 0 || owner.position === representative.position || count === 0) return types.domain(signature);
         if (!reports.admitWork(chargeSubstitution, arity, site)) return null;
@@ -170,8 +157,10 @@ export class Substitutions {
         return types.internSequence(parameters);
     }
 
-    private accepts(this: mut<Substitutions>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId,
+    private accepts(this: mut<Substitutions>, types: Types, parameter: Variable, actual: TypeId,
         reports: mut<Reports>, site: Span): boolean {
+        const owner = parameter.declaration;
+        const slot = parameter.position;
         if (types.kind(actual).same(kindWildcard)) return true;
         if (types.constructorArity(actual) !== types.bounds.binderArity(owner, slot)
             || !sameTypeId(types.staticDomain(actual), types.bounds.binderDomain(owner, slot))) return false;
@@ -186,7 +175,7 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): boolean {
         if (!reports.admitWork(chargeSubstitution, actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-            if (!this.accepts(types, owner, slot, actuals.at(slot), reports, site)) return false;
+            if (!this.accepts(types, new Variable(owner, slot), actuals.at(slot), reports, site)) return false;
         }
         return true;
     }
@@ -195,16 +184,17 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): boolean {
         if (!reports.admitWork(chargeSubstitution, actuals.count, site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
-            if (!this.accepts(types, actuals.owner, slot, types.substitutionArgument(actuals, slot), reports, site)) return false;
+            const actual = types.substitutionArgument(actuals, slot);
+            if (!this.accepts(types, new Variable(actuals.owner, slot), actual, reports, site)) return false;
         }
         return true;
     }
 
-    implementation(this: mut<Substitutions>, types: mut<Types>, contract: TypeId, receiver: TypeId, argumentsList: TypeList,
+    implementation(this: mut<Substitutions>, types: mut<Types>, match: Implementation, argumentsList: TypeList,
         reports: mut<Reports>, site: Span): Environment | null {
-        const owner = types.selfOwner(contract);
+        const owner = types.selfOwner(match.contract);
         if (!this.validate(types, owner, argumentsList, reports, site)) return null;
-        return types.environment(owner, argumentsList, receiver);
+        return types.environment(owner, argumentsList, match.receiver);
     }
 
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
@@ -213,14 +203,10 @@ export class Substitutions {
         return types.environment(owner, actuals, null);
     }
 
-    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
-        actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
-        const bound = this.bind(types, owner, actuals, reports, site);
-        return bound === null ? null : this.project(types, bound, template, reports, site);
-    }
-
-    private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
+    private expand(this: mut<Substitutions>, types: mut<Types>, visit: Visit,
         pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
+        const type = visit.type;
+        const context = visit.context;
         const head = mapped(this.cache, context.scope, types.applicationHead(type));
         let argumentsList = new IdList<TypeRow>();
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
@@ -239,14 +225,70 @@ export class Substitutions {
         if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;
         if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
         const environment = types.environment(target.declaration, argumentsList, null);
-        const scope = environment.scope;
-        const prior = this.cache.lookup(scope, target.template.position);
-        if (prior !== null) {
-            this.cache.insert(context.scope, type.position, prior);
-        } else {
-            appendRow(pending, Step.resume(context, type, scope, target.template));
-            appendRow(pending, Step.visit(environment, target.template));
+        const source = new Visit(environment, target.template);
+        appendRow<Step>(pending, new Resume(visit, source));
+        appendRow<Step>(pending, source);
+        return true;
+    }
+
+    private rebuild(this: mut<Substitutions>, types: mut<Types>, step: Rebuild,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        const type = step.target.type;
+        const scope = step.target.context.scope;
+        const shape = types.at(type).shape;
+        const width = step.parts.count;
+        if (is<Signature>(shape)) {
+            let parameters = new ParameterList();
+            for (let slot: uint32 = 0; slot < width; slot += 1) {
+                const original = types.input(type, slot);
+                parameters.append(mapped(this.cache, scope, original.type), original.access);
+            }
+            const result = mapped(this.cache, scope, shape.result);
+            const output = new ResultProjection(type, result);
+            const binding = projectedBinding(types, output, parameters, reports, site);
+            return binding === null ? null : types.callable(parameters, result, binding);
         }
+        this.items.clear();
+        for (let index: uint32 = 0; index < width; index += 1) {
+            const child = types.argument(step.parts, index);
+            this.items.append(mapped(this.cache, scope, child));
+        }
+        if (is<LibraryType>(shape)) {
+            const kind = types.kind(type);
+            return types.library(kind, this.items);
+        }
+        if (is<ClassType>(shape)) return types.nominal(shape.declaration, this.items, kindNominal);
+        if (is<InterfaceType>(shape)) return types.nominal(shape.declaration, this.items, kindInterface);
+        if (is<UnionType>(shape)) return types.union(this.items, reports, site);
+        throw new Error("Unexpected substitution target");
+    }
+
+    private visit(this: mut<Substitutions>, types: Types, target: Visit, pending: mut<List<Step>>,
+        reports: mut<Reports>, site: Span): boolean {
+        const type = target.type;
+        const context = target.context;
+        const shape = types.at(type).shape;
+        const parts = children(shape);
+        if (parts !== null) {
+            if (!reports.admitWork(chargeSubstitution, parts.count, site)) return false;
+            appendRow<Step>(pending, new Rebuild(target, parts));
+            const extra = is<Signature>(shape) ? shape.result : is<Application>(shape) ? shape.head : null;
+            if (extra !== null) {
+                if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
+                appendRow<Step>(pending, new Visit(context, extra));
+            }
+            for (let end = parts.count; end > 0; end -= 1) {
+                appendRow<Step>(pending, new Visit(context, types.argument(parts, end - 1)));
+            }
+            return true;
+        }
+        let image = type;
+        if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
+            image = context.self;
+        } else if (is<Variable>(shape) && shape.declaration.same(context.owner)) {
+            image = types.substitutionArgument(context, shape.position);
+        }
+        this.cache.insert(context.scope, type.position, image.position);
         return true;
     }
 
@@ -257,48 +299,23 @@ export class Substitutions {
         const previous = this.cache.lookup(key, template.position);
         if (previous !== null) return new Id<TypeRow>(previous);
         let pending = createList<Step>();
-        appendRow(pending, Step.visit(environment, template));
+        appendRow<Step>(pending, new Visit(environment, template));
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
-            const type = step.type;
-            const context = step.context;
-            const scope = context.scope;
-            if (this.cache.lookup(scope, type.position) !== null) continue;
-            if (step.sourceTemplate !== null) {
-                const result = mapped(this.cache, step.sourceScope, step.sourceTemplate);
-                this.cache.insert(scope, type.position, result.position);
-                continue;
-            }
-            const kind = types.kind(type);
-            if (step.build) {
-                if (kind.same(kindApplication)) {
-                    if (!this.expand(types, context, type, pending, reports, site)) return null;
+            if (is<Visit>(step)) {
+                if (this.cache.lookup(step.context.scope, step.type.position) !== null) continue;
+                if (!this.visit(types, step, pending, reports, site)) return null;
+            } else if (is<Resume>(step)) {
+                const result = mapped(this.cache, step.source.context.scope, step.source.type);
+                this.cache.insert(step.target.context.scope, step.target.type.position, result.position);
+            } else if (is<Rebuild>(step)) {
+                if (is<Application>(types.at(step.target.type).shape)) {
+                    if (!this.expand(types, step.target, pending, reports, site)) return null;
                     continue;
                 }
-                const result = rebuild(types, type, step.sourceScope, this.cache, this.items, reports, site);
+                const result = this.rebuild(types, step, reports, site);
                 if (result === null) return null;
-                this.cache.insert(scope, type.position, result.position);
-            } else if (kind.same(kindCallable) || kind.same(kindUnion) || kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
-                const width = children(types, type);
-                if (!reports.admitWork(chargeSubstitution, width, site)) return null;
-                appendRow(pending, Step.rebuild(context, type));
-                if (kind.same(kindCallable) || kind.same(kindApplication)) {
-                    if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-                    const extra = kind.same(kindCallable) ? types.resultType(type) : types.applicationHead(type);
-                    appendRow(pending, Step.visit(context, extra));
-                }
-                for (let end = width; end > 0; end -= 1) {
-                    const child = childAt(types, type, end - 1);
-                    appendRow(pending, Step.visit(context, child));
-                }
-            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).position === context.owner.position) {
-                this.cache.insert(scope, type.position, context.self.position);
-            } else if (kind.same(kindVariable)) {
-                const variable = types.variable(type);
-                const image = variable.declaration.position === context.owner.position ? types.substitutionArgument(context, variable.position) : type;
-                this.cache.insert(scope, type.position, image.position);
-            } else {
-                this.cache.insert(scope, type.position, type.position);
+                this.cache.insert(step.target.context.scope, step.target.type.position, result.position);
             }
         }
         return mapped(this.cache, key, template);

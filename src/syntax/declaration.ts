@@ -49,11 +49,13 @@ export class Routine implements ImplicitlyCopyable {
 }
 
 export class ContractHeader implements ImplicitlyCopyable {
+    readonly decorator: Child | null;
     readonly name: Child;
     readonly parameters: Child | null;
     readonly implementations: Child | null;
 
-    constructor(name: Child, parameters: Child | null, implementations: Child | null) {
+    constructor(decorator: Child | null, name: Child, parameters: Child | null, implementations: Child | null) {
+        this.decorator = decorator;
         this.name = name;
         this.parameters = parameters;
         this.implementations = implementations;

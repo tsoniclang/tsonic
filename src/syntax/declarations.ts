@@ -15,6 +15,7 @@ import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Child } from "./children.js";
 import { Children, Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
@@ -103,7 +104,9 @@ class Parser {
         let events = new Completions();
         const contract = keyword(this.scanner, "interface");
         const form = contract ? "Interface" : "Class";
+        let decorator: Child | null = null;
         if (this.scanner.kind().same(tokenAt)) {
+            decorator = events.nextChild(0);
             let reader = new Members(this.scanner);
             const site = reader.decorator(events, reports);
             if (site === null) return false;
@@ -125,7 +128,7 @@ class Parser {
         if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
         const claims = !contract && keyword(this.scanner, "implements") ? events.nextChild(0) : null;
         if (claims !== null && !this.implementations(events, reports)) return false;
-        const head = new ContractHeader(name, types, claims);
+        const head = new ContractHeader(decorator, name, types, claims);
         const first = events.rootCount();
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", form);
         this.depth = 1;

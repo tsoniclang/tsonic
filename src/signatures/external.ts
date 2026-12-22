@@ -1,4 +1,5 @@
-import { legacyParameter } from "../syntax/legacy.js";
+import { is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
+import { Routine } from "../syntax/declaration.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../types/domains.js";
@@ -9,7 +10,6 @@ import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -65,6 +65,8 @@ export class ExternalBindings {
 
 export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signature: TypeId,
     contract: ExternalRules, reports: mut<Reports>): boolean {
+    const declaration = syntax.production(node);
+    if (!is<Routine>(declaration)) throw new Error("Expected external routine");
     const count = types.parameterCount(signature);
     const site = syntax.span(node);
     if (count !== contract.parameterCount()) return reports.report(Finding.plain(issueEXTERNAL02, site, null));
@@ -81,7 +83,7 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
             || (parameter.callback.retains() && !parameter.retained)
             || (parameter.excludesMinimum() && !kind.same(kindInt8) && !kind.same(kindInt16)
                 && !kind.same(kindInt32) && !kind.same(kindInt64))) {
-            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(legacyParameter(syntax, node, slot)), site))) return false;
+            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(syntax.child(node, declaration.parameters.inputs.first + slot)), site))) return false;
         }
     }
     return true;
