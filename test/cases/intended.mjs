@@ -15,6 +15,7 @@ const destination = "0.2.0 does not report the access that conflicts with the he
 const exact = "0.2.0 takes each arithmetic operation as one that can fail (high-level design, section 11).";
 const kept = "0.2.0 forgets what a finalizer changed (high-level design, section 11).";
 const dead = "0.2.0 checks paths in code that no path reaches (high-level design, section 11).";
+const arms = "0.2.0 loses the value of a releasable arm that is moved out of a union (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -43,6 +44,7 @@ export const intended = new Map([
     ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
     ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
     ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13].map(number => ["unions/moved-arms:moved-arm-keeps-its-value-" + number, arms]),
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ["arrays/build:choice-indexing-protects-possible-bases-4", second],
     ...["hook-reads-an-owner-that-ends-first", "replaced-loan-ends-first", "later-operand-meets-the-loan-of-a-temporary"]

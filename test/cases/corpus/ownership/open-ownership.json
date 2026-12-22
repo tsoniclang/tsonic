@@ -57,6 +57,25 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "a value of an open type can be handed on",
+      "cases": [
+        {
+          "name": "value-open-type-can-be-handed-on-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function pass<T>(x: owned<T>): T { return move(x); }",
+            "export function f(n: int32): int32 { const p = pass(new P(n)); return p.v + pass(n); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [4], "gives": 8 }
+          ]
+        }
+      ]
     }
   ]
 }
