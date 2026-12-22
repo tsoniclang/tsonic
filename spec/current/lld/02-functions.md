@@ -23,7 +23,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/conversions | Scalar constructor and explicit conversion rules | Implicit widening |
 | typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
-| typing/assignment (not written yet) | Destination, compound operation and result check | Write order |
+| typing/assignment | Destination, compound operation and result check | Write order |
 | typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
 | typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |

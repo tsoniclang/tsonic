@@ -42,9 +42,9 @@ export class Locals {
         return this.rows.add(local);
     }
 
-    declare(this: mut<Locals>, local: Local): LocalId {
+    declare(this: mut<Locals>, statement: NodeId, local: Local): LocalId {
         const id = this.rows.add(local);
-        if (this.declarations.insert(local.site.position, 0, id.position) !== null) {
+        if (this.declarations.insert(statement.position, 0, id.position) !== null) {
             throw new Error("Duplicate local identity");
         }
         return id;
