@@ -404,7 +404,7 @@ export class Reports {
     private trail: EvaluationTrail;
     private steps: Counter;
     private allocated: Counter;
-    private nestingFailure: LimitIssue | null;
+    private refusal: LimitIssue | null;
     private findings: List<Finding>;
     private requests: List<List<Span>> | null;
     private flowDepth: uint32;
@@ -449,7 +449,9 @@ export class Reports {
         if (this.flowDepth === 0) {
             for (let index = mark; index < rowCount(this.findings); index += 1) {
                 const finding = rowAt(this.findings, index);
-                if (!this.diagnostics.admitDiagnostic(finding.code, finding.span)) return false;
+                if (this.stopped()) return false;
+                this.refusal = this.diagnostics.admitDiagnostic(finding.code, finding.span);
+                if (this.refusal !== null) return false;
             }
         }
         return true;
@@ -459,7 +461,7 @@ export class Reports {
         this.priorNodes = null;
         this.suspended = 0;
         this.trail = new EvaluationTrail();
-        this.nestingFailure = null;
+        this.refusal = null;
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
@@ -475,9 +477,9 @@ export class Reports {
     }
 
     stopped(): boolean {
-        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped()
-            || this.instances.stopped() || this.steps.stopped() || this.allocated.stopped();
+        return this.refusal !== null;
     }
+
     hasErrors(): boolean { return rowCount(this.findings) !== 0; }
     findingCount(): uint32 { return rowCount(this.findings); }
 
@@ -512,12 +514,10 @@ export class Reports {
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
     limit(this: owned<Reports>): LimitIssue {
-        if (this.nestingFailure !== null) return this.nestingFailure;
-        if (this.work.stopped()) return this.work.issue();
-        if (this.instances.stopped()) return this.instances.issue();
-        if (this.steps.stopped()) return this.steps.issue();
-        if (this.allocated.stopped()) return this.allocated.issue();
-        return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+        const issue = move(this.refusal);
+        this.refusal = null;
+        if (issue === null) throw new Error("No reported limit");
+        return move(issue);
     }
 
     induced(this: mut<Reports>, span: Span, parent: EvaluationSite): EvaluationSite {
@@ -525,7 +525,9 @@ export class Reports {
     }
 
     admitEvaluationBytes(this: mut<Reports>, site: EvaluationSite, bytes: uint32): boolean {
-        return !this.stopped() && this.allocated.admitEvaluation(bytes, site, this.trail);
+        if (this.stopped()) return false;
+        this.refusal = this.allocated.admitEvaluation(bytes, site, this.trail);
+        return this.refusal === null;
     }
 
     suspendEvaluation(this: mut<Reports>, active: uint32): TrailMark {
@@ -542,47 +544,58 @@ export class Reports {
 
     admitEvaluation(this: mut<Reports>, site: EvaluationSite, active: uint32, enabled: boolean, bytes: uint32): boolean {
         if (this.stopped()) return false;
-        if (enabled && !this.steps.admitEvaluation(1, site, this.trail)) return false;
+        if (enabled) {
+            this.refusal = this.steps.admitEvaluation(1, site, this.trail);
+            if (this.refusal !== null) return false;
+        }
         if (active >= this.frames - this.suspended) {
-            this.nestingFailure = new LimitIssue(false, budgetEvaluationFrames, this.suspended + active, 1, this.frames,
+            this.refusal = new LimitIssue(false, budgetEvaluationFrames, this.suspended + active, 1, this.frames,
                 this.trail.refuse(site));
             return false;
         }
-        return this.allocated.admitEvaluation(bytes, site, this.trail);
+        this.refusal = this.allocated.admitEvaluation(bytes, site, this.trail);
+        return this.refusal === null;
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.instances.admitAt(1, chargeSpecialization.semantic, span);
+        this.refusal = this.instances.admitAt(1, chargeSpecialization.semantic, span);
+        return this.refusal === null;
     }
 
     admitOperation(this: mut<Reports>, site: EvaluationSite): boolean {
-        return !this.stopped() && this.work.admitEvaluation(1, site, this.trail);
+        if (this.stopped()) return false;
+        this.refusal = this.work.admitEvaluation(1, site, this.trail);
+        return this.refusal === null;
     }
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.work.admitAt(count, site.semantic, span);
+        this.refusal = this.work.admitAt(count, site.semantic, span);
+        return this.refusal === null;
     }
 
     enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         if (active >= this.depth) {
             const site = Charge.at(span.key(), span, operation.syntax, null, 0);
-            this.nestingFailure = new LimitIssue(false, budgetDepth, active, 1, this.depth, move(site));
+            this.refusal = new LimitIssue(false, budgetDepth, active, 1, this.depth, move(site));
             return false;
         }
-        return this.nodes.admitAt(1, operation.syntax, span);
+        this.refusal = this.nodes.admitAt(1, operation.syntax, span);
+        return this.refusal === null;
     }
 
     admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.admitAt(count, site.syntax, span);
+        this.refusal = this.nodes.admitAt(count, site.syntax, span);
+        return this.refusal === null;
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.capacity(1, Charge.at(span.key(), span, chargeFunction.syntax, null, 0));
+        this.refusal = this.nodes.capacity(1, Charge.at(span.key(), span, chargeFunction.syntax, null, 0));
+        return false;
     }
 
     lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
@@ -593,7 +606,10 @@ export class Reports {
     report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
-        if (this.flowDepth === 0 && !this.diagnostics.admitDiagnostic(finding.code, finding.span)) return false;
+        if (this.flowDepth === 0) {
+            this.refusal = this.diagnostics.admitDiagnostic(finding.code, finding.span);
+            if (this.refusal !== null) return false;
+        }
         appendRow(this.findings, move(finding));
         return true;
     }

@@ -399,14 +399,12 @@ export class Counter {
     private readonly dimension: Budget;
     private readonly ceiling: uint32;
     private consumed: uint32;
-    private refusal: LimitIssue | null;
 
     constructor(dimension: Budget, ceiling: uint32) {
         if (!isUint32(ceiling)) invalidRange("Invalid counter ceiling");
         this.dimension = dimension;
         this.ceiling = ceiling;
         this.consumed = 0;
-        this.refusal = null;
     }
 
     used(): uint32 {
@@ -419,19 +417,8 @@ export class Counter {
 
     rewind(this: mut<Counter>, count: uint32): void {
         if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
-            || this.stopped() || !isUint32(count) || count > this.consumed) throw new Error("Invalid trial prefix");
+            || !isUint32(count) || count > this.consumed) throw new Error("Invalid trial prefix");
         this.consumed = count;
-    }
-
-    stopped(): boolean {
-        return this.refusal !== null;
-    }
-
-    issue(this: owned<Counter>): LimitIssue {
-        const issue = move(this.refusal);
-        this.refusal = null;
-        if (issue === null) invalidRange("No limit issue recorded");
-        return move(issue);
     }
 
     private debit(this: mut<Counter>, request: uint32): boolean {
@@ -441,35 +428,28 @@ export class Counter {
         return true;
     }
 
-    private refuse(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        this.refusal = new LimitIssue(false, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
-        return false;
+    private refuse(request: uint32, site: owned<Charge>): LimitIssue {
+        return new LimitIssue(false, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
     }
 
-    admit(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        if (this.refusal !== null) return false;
-        return this.debit(request) || this.refuse(request, move(site));
+    admit(this: mut<Counter>, request: uint32, site: owned<Charge>): LimitIssue | null {
+        return this.debit(request) ? null : this.refuse(request, move(site));
     }
 
-    admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): boolean {
-        if (this.refusal !== null) return false;
-        return this.debit(request) || this.refuse(request, trail.refuse(site));
+    admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): LimitIssue | null {
+        return this.debit(request) ? null : this.refuse(request, trail.refuse(site));
     }
 
-    admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): boolean {
-        if (this.refusal !== null) return false;
-        return this.debit(1) || this.refuse(1, Charge.diagnostic(code, span));
+    admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): LimitIssue | null {
+        return this.debit(1) ? null : this.refuse(1, Charge.diagnostic(code, span));
     }
 
-    admitAt(this: mut<Counter>, request: uint32, operation: Activity, span: Span): boolean {
-        if (this.refusal !== null) return false;
-        return this.debit(request) || this.refuse(request, Charge.at(span.key(), span, operation, null, 0));
+    admitAt(this: mut<Counter>, request: uint32, operation: Activity, span: Span): LimitIssue | null {
+        return this.debit(request) ? null : this.refuse(request, Charge.at(span.key(), span, operation, null, 0));
     }
 
-    capacity(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        if (this.refusal !== null) return false;
+    capacity(request: uint32, site: owned<Charge>): LimitIssue {
         if (!isUint32(request)) invalidRange("Invalid counter request");
-        this.refusal = new LimitIssue(true, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
-        return false;
+        return new LimitIssue(true, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
     }
 }

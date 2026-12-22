@@ -96,8 +96,9 @@ export class Problems {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
         let modules = new Counter(budgetModules, limits.modules());
-        if (!modules.admit(count, Charge.at(null, null, chargeInventory, null, 0))) {
-            this.failure = chooseRight<InputIssue, LimitIssue>(move(modules).issue());
+        const issue = modules.admit(count, Charge.at(null, null, chargeInventory, null, 0));
+        if (issue !== null) {
+            this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
             return false;
         }
         this.work = new Counter(budgetWork, limits.work());
@@ -108,30 +109,22 @@ export class Problems {
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
-        if (this.work.admit(count, Charge.at(null, null, chargeInventory, null, 0))) return true;
-        const work = this.work;
-        this.work = null;
-        this.failure = chooseRight<InputIssue, LimitIssue>(work.issue());
+        const issue = this.work.admit(count, Charge.at(null, null, chargeInventory, null, 0));
+        if (issue === null) return true;
+        this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
         return false;
     }
 
-    takeWork(this: mut<Problems>): Counter {
-        if (this.stopped() || this.work === null) throw new Error("No admitted work");
-        const work = this.work;
+    takeWork(this: owned<Problems>): Counter {
+        const work = move(this.work);
         this.work = null;
-        return work;
+        if (this.stopped() || work === null) throw new Error("No admitted work");
+        return move(work);
     }
 
     remainingBytes(): uint32 {
         if (this.bytes === null) throw new Error("No inventory");
         return this.bytes.remaining();
-    }
-
-    private byteRefusal(this: mut<Problems>): void {
-        if (this.bytes === null) throw new Error("No inventory");
-        const bytes = this.bytes;
-        this.bytes = null;
-        this.failure = chooseRight<InputIssue, LimitIssue>(bytes.issue());
     }
 
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
@@ -144,22 +137,25 @@ export class Problems {
                 this.bytes.used() + this.bytes.remaining(), move(site)));
             return null;
         }
-        if (this.bytes.admit(size, move(site))) return size;
-        this.byteRefusal();
+        const issue = this.bytes.admit(size, move(site));
+        if (issue === null) return size;
+        this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
         return null;
     }
 
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
-            this.bytes.capacity(count, Charge.at(key, null, chargeDecode, null, 0));
-            this.byteRefusal();
+            const issue = this.bytes.capacity(count, Charge.at(key, null, chargeDecode, null, 0));
+            this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
         }
         return null;
     }
 
     issue(this: owned<Problems>): Choice<InputIssue, LimitIssue> {
-        if (this.failure === null) throw new Error("No project refusal");
-        return this.failure;
+        const issue = move(this.failure);
+        this.failure = null;
+        if (issue === null) throw new Error("No project refusal");
+        return move(issue);
     }
 }

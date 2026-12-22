@@ -30,7 +30,7 @@ export function checkSource(project: SourceProject): Outcome {
     if (roots === null) return failedInput(move(problems));
     const paths = ModulePaths.create(input, problems);
     if (paths === null) return failedInput(move(problems));
-    let reports = new Reports(input.limits(), problems.takeWork());
+    let reports = new Reports(input.limits(), move(problems).takeWork());
     const prelude = input.prelude;
     const application = input.isApplication();
     let closure = new Closure();
