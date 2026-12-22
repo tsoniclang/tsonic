@@ -12,8 +12,8 @@ import { issueDROP01, issueFINISH01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVoid } from "../types/domains.js";
 import type { ThreadCapability } from "../names/standard.js";
 import type { Span } from "../source/span.js";
-import { supportsThread, type ThreadUse } from "./threads.js";
-import { checkExternal, ExternalBindings } from "./external.js";
+import { ThreadBounds, type ThreadUse } from "./threads.js";
+import { ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { resultBinding } from "./origins.js";
 import type { ResultMode, ResultBindingId } from "../types/origins.js";
@@ -212,11 +212,7 @@ export class Headers {
             if (signature !== null && (is<Routine>(kind) && kind.modifiers.role.same(routineMethod)) && !this.hook(bindings, id, reports)) return false;
             if (signature !== null && (is<Routine>(kind) && kind.modifiers.role.same(routineExternalFunction))) {
                 const definition = bindings.definition(id);
-                const position = this.external.lookup(definition);
-                if (position !== null) {
-                    const contract = syntax.external(position);
-                    return checkExternal(syntax, definition, this.table, signature, contract, reports);
-                }
+                return this.external.check(syntax, definition, this.table, signature, reports);
             }
         }
         return !reports.stopped();
@@ -254,7 +250,7 @@ export class Headers {
         const valid = checkOverloads(bindings, this.table, this.signatures, this.domains, reports)
             && checkInterfaces(syntax, bindings, this.table, this.signatures, this.contracts, this.conformance, reports)
             && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
-            && checkCapabilities(syntax, bindings, this.table, this.signatures.annotations, this.claims, reports)
+            && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.editWork().substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;
@@ -330,7 +326,7 @@ export class Headers {
     resultType(syntax: Syntax, id: DeclarationId): TypeId { return this.table.resultType(this.callableType(syntax, id)); }
 
     permitsThread(this: mut<Headers>, syntax: Syntax, type: TypeId, requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
-        return supportsThread(syntax, this.table, this.signatures.annotations, type, requirement, this.threadUses, reports, site);
+        return new ThreadBounds(syntax, this.table, this.signatures.annotations).supports(type, requirement, this.threadUses, reports, site);
     }
 
     private signatureResult(syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId | null {

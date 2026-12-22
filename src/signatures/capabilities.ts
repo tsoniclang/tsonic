@@ -83,8 +83,9 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
     return move(claims);
 }
 
-export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotations: Annotations,
     claims: List<Claim>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
     for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
         const claim = rowAt(claims, index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {

@@ -1,4 +1,4 @@
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
@@ -75,6 +75,25 @@ function key(capability: ThreadCapability): uint32 {
     return capability.send ? 0 : 1;
 }
 
+export class ThreadBounds {
+    readonly syntax: borrow<Syntax, syntax>;
+    readonly types: borrow<Types, types>;
+    readonly annotations: borrow<Annotations, annotations>;
+
+    constructor(syntax: Syntax, types: Types, annotations: Annotations) {
+        this.syntax = syntax;
+        this.types = types;
+        this.annotations = annotations;
+    }
+
+    supports(type: TypeId, requirement: ThreadCapability, uses: mut<List<ThreadUse>>,
+        reports: mut<Reports>, site: Span): boolean {
+        let derivation = new Derivation();
+        const root = new Demand(new ReceiverId(0), type, requirement);
+        return derivation.derive(this, root, uses, reports, site);
+    }
+}
+
 class Derivation {
     constructor() {
         this.known = new PairIndex();
@@ -97,8 +116,11 @@ class Derivation {
         this.demand(caller.receiver, types.argument(caller.type, input.position), input.capability);
     }
 
-    private project(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, demand: Demand,
+    private project(this: mut<Derivation>, bounds: ThreadBounds, demand: Demand,
         uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+        const types: borrow<Types> = bounds.types;
+        const syntax: borrow<Syntax> = bounds.syntax;
+        const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.position, key(demand.capability), slot);
@@ -150,10 +172,11 @@ class Derivation {
         return true;
     }
 
-    derive(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, root: TypeId,
-        requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+    derive(this: mut<Derivation>, bounds: ThreadBounds, root: Demand, uses: mut<List<ThreadUse>>,
+        reports: mut<Reports>, site: Span): boolean {
+        const types: borrow<Types> = bounds.types;
         appendRow(this.classes, new Requirements(null));
-        this.demand(new ReceiverId(0), root, requirement);
+        this.demand(root.receiver, root.type, root.capability);
         while (rowCount(this.pending) !== 0) {
             if (!reports.admitWork(chargeRelation, 1, site)) return false;
             const demand = popRow(this.pending);
@@ -162,7 +185,7 @@ class Derivation {
             const capability = demand.capability;
             const kind = types.kind(type);
             if (kind.same(kindNominal)) {
-                if (!this.project(syntax, types, annotations, demand, uses, reports, site)) return false;
+                if (!this.project(bounds, demand, uses, reports, site)) return false;
             } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
             } else if (kind.same(kindUnion)) {
@@ -188,10 +211,4 @@ class Derivation {
         }
         return true;
     }
-}
-
-export function supportsThread(syntax: Syntax, types: Types, annotations: Annotations, type: TypeId,
-    requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    let derivation = new Derivation();
-    return derivation.derive(syntax, types, annotations, type, requirement, uses, reports, site);
 }

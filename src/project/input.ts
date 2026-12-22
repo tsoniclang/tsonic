@@ -9,8 +9,9 @@ import { EvaluationLimits, ProjectLimits } from "../source/limits.js";
 import { ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { move, Error, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
-import { byteWidth, holdBytes, inputAt, inputCount, inputWindow, observedAt, validInputs, type InputBytes } from "../platform/input.js";
-import { appendRow, createList, rowAt } from "../platform/list.js";
+import { byteWidth, holdBytes, inputAt, inputCount, inputWindow, observedAt, validInputs, type InputBytes,
+    type InputWindow, type InputList } from "../platform/input.js";
+import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
 import { decodeSource } from "../platform/utf8.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
@@ -29,30 +30,7 @@ class SourceDescriptor {
     }
 }
 
-export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
-    if (problems.stopped()) return null;
-    if (!SourceProject.present(project)) return problems.invalid(InputIssue.envelope("project"));
-    const root = project.root();
-    if (!ProjectRoot.present(root)) return problems.invalid(InputIssue.envelope("root"));
-    const application = root.isApplication();
-    if (!validFlag(application)) return problems.invalid(InputIssue.envelope("root"));
-    const keys = root.keys();
-    if (!validInputs(keys)) return problems.invalid(InputIssue.envelope("root"));
-    const size = inputCount(keys);
-    if (size === 0 || (application && size !== 1)) return problems.invalid(InputIssue.envelope("root"));
-    let roots = createList<ModuleKey>();
-    if (size === 1) {
-        const key = inputAt(keys, 0);
-        if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
-        appendRow(roots, key);
-    }
-    const inputs = project.inputs();
-    if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
-    const mappings = project.mappings();
-    if (!validInputs(mappings)) return problems.invalid(InputIssue.mapping(null));
-    const prelude = project.prelude();
-    if (!validFlag(prelude)) return problems.invalid(InputIssue.envelope("prelude"));
-    const limits = project.limits();
+function checkedLimits(limits: ProjectLimits, problems: mut<Problems>): ProjectLimits | null {
     if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
     if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit(budgetModules));
     if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit(budgetBytes));
@@ -66,16 +44,10 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!isUint32(evaluation.steps())) return problems.invalid(InputIssue.limit(budgetEvaluationSteps));
     if (!isUint32(evaluation.frames())) return problems.invalid(InputIssue.limit(budgetEvaluationFrames));
     if (!isUint32(evaluation.bytes())) return problems.invalid(InputIssue.limit(budgetEvaluationBytes));
-    const count = inputCount(inputs);
-    if (!problems.admitModules(limits, count)) return null;
-    if (size > 1) {
-        if (size > count) return problems.invalid(InputIssue.envelope("root"));
-        for (let position: uint32 = 0; position < size; position += 1) {
-            const key = inputAt(keys, position);
-            if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
-            appendRow(roots, key);
-        }
-    }
+    return limits;
+}
+
+function readMappings(mappings: InputList<ModuleMapping>, problems: mut<Problems>): List<Route> | null {
     const sizeOfMappings = inputCount(mappings);
     if (!problems.admitRows(sizeOfMappings)) return null;
     let routes = createList<Route>();
@@ -90,7 +62,13 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         }
         appendRow(routes, new Route(owner, specifier, destination));
     }
-    const inventory = inputWindow(inputs);
+    return move(routes);
+}
+
+// A malformed row outranks a malformed key anywhere in the input. Keep
+// checking the higher priority fields even after finding a lower priority fault.
+function descriptors(inventory: InputWindow<SourceInput>, count: uint32,
+    problems: mut<Problems>): List<SourceDescriptor> | null {
     let rows = createList<SourceDescriptor>();
     let invalid: DescriptorField | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
@@ -123,6 +101,17 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         appendRow(rows, new SourceDescriptor(key, path, display, move(bytes)));
     }
     if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
+    return move(rows);
+}
+
+function readCatalog(inventory: InputWindow<SourceInput>, count: uint32, problems: mut<Problems>): Catalog | null {
+    const rows = descriptors(inventory, count, problems);
+    if (rows === null) return null;
+    return decodeCatalog(inventory, rows, count, problems);
+}
+
+function decodeCatalog(inventory: InputWindow<SourceInput>, rows: List<SourceDescriptor>, count: uint32,
+    problems: mut<Problems>): Catalog | null {
     const order = new OrderedPositions(count, (left, right) => rowAt(rows, left).key.compare(rowAt(rows, right).key));
     for (let index: uint32 = 1; index < count; index += 1) {
         const previous = rowAt(rows, order.at(index - 1)).key;
@@ -152,6 +141,48 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const paths = new SourcePaths(descriptor.path, descriptor.display);
         catalog.add(key, paths, text, move(contracts));
     }
+    return move(catalog);
+}
+
+export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
+    if (problems.stopped()) return null;
+    if (!SourceProject.present(project)) return problems.invalid(InputIssue.envelope("project"));
+    const root = project.root();
+    if (!ProjectRoot.present(root)) return problems.invalid(InputIssue.envelope("root"));
+    const application = root.isApplication();
+    if (!validFlag(application)) return problems.invalid(InputIssue.envelope("root"));
+    const keys = root.keys();
+    if (!validInputs(keys)) return problems.invalid(InputIssue.envelope("root"));
+    const size = inputCount(keys);
+    if (size === 0 || (application && size !== 1)) return problems.invalid(InputIssue.envelope("root"));
+    let roots = createList<ModuleKey>();
+    if (size === 1) {
+        const key = inputAt(keys, 0);
+        if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+        appendRow(roots, key);
+    }
+    const inputs = project.inputs();
+    if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
+    const mappings = project.mappings();
+    if (!validInputs(mappings)) return problems.invalid(InputIssue.mapping(null));
+    const prelude = project.prelude();
+    if (!validFlag(prelude)) return problems.invalid(InputIssue.envelope("prelude"));
+    const limits = checkedLimits(project.limits(), problems);
+    if (limits === null) return null;
+    const count = inputCount(inputs);
+    if (!problems.admitModules(limits, count)) return null;
+    if (size > 1) {
+        if (size > count) return problems.invalid(InputIssue.envelope("root"));
+        for (let position: uint32 = 0; position < size; position += 1) {
+            const key = inputAt(keys, position);
+            if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+            appendRow(roots, key);
+        }
+    }
+    const routes = readMappings(mappings, problems);
+    if (routes === null) return null;
+    const catalog = readCatalog(inputWindow(inputs), count, problems);
+    if (catalog === null) return null;
     const selection = new Selection(application, prelude, move(roots));
     return new AdmittedProject(move(selection), limits, move(catalog), move(routes));
 }

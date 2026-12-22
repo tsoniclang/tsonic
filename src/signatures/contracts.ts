@@ -12,7 +12,7 @@ import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueBOUND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../types/domains.js";
 import { sendable, shareable, type TransferCapability } from "../names/standard.js";
-import { supportsThread, type ThreadUse } from "./threads.js";
+import { ThreadBounds, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -223,9 +223,9 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
 export function permitsThread(syntax: Syntax, types: Types, annotations: Annotations, owner: DeclarationId, slot: uint32,
     actual: TypeId, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
     if (types.bounds.threadBound(owner, slot, sendable)
-        && !supportsThread(syntax, types, annotations, actual, sendable, uses, reports, site)) return false;
+        && !new ThreadBounds(syntax, types, annotations).supports(actual, sendable, uses, reports, site)) return false;
     return !types.bounds.threadBound(owner, slot, shareable)
-        || supportsThread(syntax, types, annotations, actual, shareable, uses, reports, site);
+        || new ThreadBounds(syntax, types, annotations).supports(actual, shareable, uses, reports, site);
 }
 
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,

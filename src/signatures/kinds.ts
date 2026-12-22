@@ -1,3 +1,4 @@
+import type { TypeId } from "../types/type-rows.js";
 import { is, Error, type mut, type uint32 } from "../platform/core.js";
 import { GroupedType } from "../syntax/type-syntax.js";
 import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../syntax/leaves.js";
@@ -76,6 +77,13 @@ export class Kinds {
         this.statics = new PairIndex();
     }
 
+    private extend(this: mut<Kinds>, shape: uint32, arity: uint32, domain: TypeId | null): uint32 {
+        const next = this.arguments.count();
+        const input = this.arguments.insert(arity, domain === null ? 0 : domain.position + 1, next) ?? next;
+        const step = this.shapes.count() + 1;
+        return this.shapes.insert(shape, input, step) ?? step;
+    }
+
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
         const parameters = typeParameters(syntax, bindings.definition(owner));
@@ -129,11 +137,7 @@ export class Kinds {
                     types.bounds.declareTransfer(owner, position, transfer);
                 }
             }
-            const domain = types.bounds.binderDomain(owner, position);
-            const next = this.arguments.count();
-            const input = this.arguments.insert(arity, domain === null ? 0 : domain.position + 1, next) ?? next;
-            const step = this.shapes.count() + 1;
-            shape = this.shapes.insert(shape, input, step) ?? step;
+            shape = this.extend(shape, arity, types.bounds.binderDomain(owner, position));
         }
         this.declarations.insert(owner.position, 0, shape);
         return true;

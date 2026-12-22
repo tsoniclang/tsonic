@@ -3,7 +3,6 @@ import { Routine } from "../syntax/declaration.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../types/domains.js";
-import { type ExternalRules } from "../source/external.js";
 import { ExternalSlot } from "../syntax/external-slot.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
@@ -61,30 +60,31 @@ export class ExternalBindings {
         if (slot === null) throw new Error("Missing selected external contract");
         return slot;
     }
-}
-
-export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signature: TypeId,
-    contract: ExternalRules, reports: mut<Reports>): boolean {
-    const declaration = syntax.production(node);
-    if (!is<Routine>(declaration)) throw new Error("Expected external routine");
-    const count = types.parameterCount(signature);
-    const site = syntax.span(node);
-    if (count !== contract.parameterCount()) return reports.report(Finding.plain(issueEXTERNAL02, site, null));
-    if (!reports.admitWork(chargeHeaders, count, site)) return false;
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const parameter = contract.parameter(slot);
-        const access = types.parameterAccess(signature, slot);
-        const kind = types.kind(types.parameterType(signature, slot));
-        const writes = parameter.normal.changes() || parameter.failure.changes();
-        if ((writes && !access.mutable())
-            || (!contract.effects.mayFail && parameter.failure.changes())
-            || (parameter.retained && !access.owned())
-            || (parameter.callback.invokes() && !kind.same(kindCallable))
-            || (parameter.callback.retains() && !parameter.retained)
-            || (parameter.excludesMinimum() && !kind.same(kindInt8) && !kind.same(kindInt16)
-                && !kind.same(kindInt32) && !kind.same(kindInt64))) {
-            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(syntax.child(node, declaration.parameters.inputs.first + slot)), site))) return false;
+    check(syntax: Syntax, node: NodeId, types: Types, signature: TypeId, reports: mut<Reports>): boolean {
+        const position = this.lookup(node);
+        if (position === null) return !reports.stopped();
+        const contract = syntax.external(position);
+        const declaration = syntax.production(node);
+        if (!is<Routine>(declaration)) throw new Error("Expected external routine");
+        const count = types.parameterCount(signature);
+        const site = syntax.span(node);
+        if (count !== contract.parameterCount()) return reports.report(Finding.plain(issueEXTERNAL02, site, null));
+        if (!reports.admitWork(chargeHeaders, count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const parameter = contract.parameter(slot);
+            const access = types.parameterAccess(signature, slot);
+            const kind = types.kind(types.parameterType(signature, slot));
+            const writes = parameter.normal.changes() || parameter.failure.changes();
+            if ((writes && !access.mutable())
+                || (!contract.effects.mayFail && parameter.failure.changes())
+                || (parameter.retained && !access.owned())
+                || (parameter.callback.invokes() && !kind.same(kindCallable))
+                || (parameter.callback.retains() && !parameter.retained)
+                || (parameter.excludesMinimum() && !kind.same(kindInt8) && !kind.same(kindInt16)
+                    && !kind.same(kindInt32) && !kind.same(kindInt64))) {
+                if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(syntax.child(node, declaration.parameters.inputs.first + slot)), site))) return false;
+            }
         }
+        return true;
     }
-    return true;
 }
