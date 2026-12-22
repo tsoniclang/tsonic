@@ -1,10 +1,13 @@
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { contractInterface } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Routine, Field } from "../syntax/declaration.js";
-import { headOf } from "../names/inputs.js";
+import { typeParameterCount, headOf } from "../names/inputs.js";
 import { typeSource } from "../names/symbol.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../types/relations.js";
-import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
+import { issueDROP01, issueFINISH01, issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
+import { kindVoid, type Kind } from "../types/domains.js";
+import { mutablePassing, ownedPassing, type PassingMode } from "../types/type-rows.js";
+import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -95,11 +98,50 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
             const type = annotations.get(field);
             if (type === null) continue;
             const site = syntax.span(data.annotation.of(field));
-            const mode = annotations.loans.access(syntax, bindings, data.annotation.of(field));
+            const mode = annotations.loans.access(data.annotation.of(field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
                 if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
         }
     }
     return true;
+}
+
+export class ResourceMethod {
+    private readonly declaration: DeclarationId;
+    private readonly receiver: PassingMode;
+    private readonly result: Kind;
+
+    constructor(declaration: DeclarationId, receiver: PassingMode, result: Kind) {
+        this.declaration = declaration;
+        this.receiver = receiver;
+        this.result = result;
+    }
+
+    check(bindings: Bindings, hooks: mut<PairIndex>, reports: mut<Reports>): boolean {
+        const method = this.declaration;
+        const role = bindings.decorator(method);
+        if (role === null) throw new Error("Missing resource decorator");
+        const parent = bindings.parent(method);
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(method);
+        const routine = syntax.production(definition);
+        if (!is<Routine>(routine)) throw new Error("Expected resource method");
+        const marker = routine.modifiers.decorator;
+        const decorator = marker === null ? null : marker.of(definition);
+        if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
+        const drop = role.isDropDecorator();
+        const index = parent.position;
+        const existing = hooks.lookup(index, drop ? 1 : 0);
+        const duplicate = hooks.insert(index, drop ? 0 : 1, method.position);
+        const conflict = existing ?? (drop ? duplicate : null);
+        if (conflict !== null || bindings.decorator(parent) !== null
+            || typeParameterCount(syntax, definition) !== 0 || routine.parameters.inputs.count !== 0
+            || !this.receiver.same(drop ? mutablePassing : ownedPassing) || !this.result.same(kindVoid)) {
+            const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
+            return reports.report(Finding.plain(drop ? issueDROP01 : issueFINISH01,
+                syntax.span(decorator), syntax.span(related)));
+        }
+        return true;
+    }
 }

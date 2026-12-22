@@ -22,7 +22,7 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -33,38 +33,49 @@ export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     return root;
 }
 
+class Convention {
+    readonly mode: ResultMode;
+    readonly provider: boolean;
+
+    constructor(mode: ResultMode, provider: boolean) {
+        this.mode = mode;
+        this.provider = provider;
+    }
+}
+
 export class LoanPositions {
     private positions: PairIndex;
+    private conventions: List<Convention>;
 
     constructor() {
         this.positions = new PairIndex();
+        this.conventions = createList<Convention>();
     }
 
     authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
         const application = conventionRoot(syntax, annotation);
         if (!is<TypeApplication>(syntax.production(application))) return;
         const role = bindings.coreType(syntax.child(application, 0));
-        if (role !== null && role.isOriginContract()) {
-            if (result) this.positions.insert(application.position, 0, 2);
-            return;
-        }
-        if (role === null || (!role.isBorrowAccess() && !role.isMutableAccess())) return;
-        this.positions.insert(application.position, 0, result ? 1 : 0);
+        if (role === null) return;
+        const mode = role.isMutableAccess() ? mutableMode : role.isBorrowAccess() ? readMode : valueMode;
+        if (mode.value() && (!result || !role.isOriginContract())) return;
+        const next = rowCount(this.conventions);
+        const index = this.positions.insert(application.position, 0, next);
+        if (index === null) appendRow(this.conventions, new Convention(mode, result));
+        if (!application.same(annotation)) this.positions.insert(annotation.position, 0, index ?? next);
     }
 
     permits(syntax: Syntax, application: NodeId): boolean {
-        const qualified = this.positions.lookup(application.position, 0);
-        if (qualified === null) return false;
+        const index = this.positions.lookup(application.position, 0);
+        if (index === null) return false;
+        const convention = rowAt(this.conventions, index);
         const count = syntax.childCount(application);
-        return qualified === 2 ? count === 3 : count === 2 || (count === 3 && qualified === 1);
+        return count === 2 && !convention.mode.value() || count === 3 && convention.provider;
     }
 
-    access(syntax: Syntax, bindings: Bindings, annotation: NodeId): ResultMode {
-        const application = conventionRoot(syntax, annotation);
-        const position = this.positions.lookup(application.position, 0);
-        if (position === null || position === 2) return valueMode;
-        const binding = bindings.coreType(syntax.child(application, 0));
-        return binding !== null && binding.isMutableAccess() ? mutableMode : readMode;
+    access(annotation: NodeId): ResultMode {
+        const index = this.positions.lookup(annotation.position, 0);
+        return index === null ? valueMode : rowAt(this.conventions, index).mode;
     }
 }
 
@@ -273,7 +284,7 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     const syntax = bindings.syntax();
     const constructing = is<Constructor>(syntax.production(callable.signature));
     const annotation = callable.annotation(syntax);
-    const access = constructing ? valueMode : positions.access(syntax, bindings, annotation);
+    const access = constructing ? valueMode : positions.access(annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(callable.result);
     if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
