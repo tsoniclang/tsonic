@@ -10,6 +10,7 @@ arrays/build:array-construction-selected-owning-formal-2
 arrays/build:array-construction-selected-owning-formal-3
 arrays/build:choice-indexing-protects-possible-bases-1
 arrays/build:choice-indexing-protects-possible-bases-2
+arrays/build:choice-indexing-protects-possible-bases-4
 arrays/build:each-explicit-element-transfers-value-1
 arrays/build:each-explicit-element-transfers-value-2
 arrays/build:each-explicit-element-transfers-value-3
@@ -19,11 +20,13 @@ arrays/build:enormous-zero-fill-single-operation
 arrays/build:explicit-construction-returns-exact-checked
 arrays/build:fixed-array-construction-refuses-invalid-1
 arrays/build:fixed-array-construction-refuses-invalid-10
+arrays/build:fixed-array-construction-refuses-invalid-11
 arrays/build:fixed-array-construction-refuses-invalid-2
 arrays/build:fixed-array-construction-refuses-invalid-3
 arrays/build:fixed-array-construction-refuses-invalid-4
 arrays/build:fixed-array-construction-refuses-invalid-5
 arrays/build:fixed-array-construction-refuses-invalid-6
+arrays/build:fixed-array-construction-refuses-invalid-7
 arrays/build:fixed-array-construction-refuses-invalid-8
 arrays/build:fixed-array-construction-refuses-invalid-9
 arrays/build:zero-filled-and-explicit-elements
@@ -38,6 +41,7 @@ arrays/factory:ordinary-integer-different-bound-missing-4
 arrays/factory:ordinary-integer-different-bound-missing-5
 arrays/factory:ordinary-integer-different-bound-missing-6
 arrays/factory:ordinary-integer-different-bound-missing-7
+arrays/factory:ordinary-integer-different-bound-missing-9
 arrays/identity:collection-type-identities-survive-aliases
 arrays/identity:compiler-vocabulary-must-come-from-1
 arrays/identity:compiler-vocabulary-must-come-from-2
@@ -68,6 +72,9 @@ arrays/index-reads:index-cannot-borrow-representation-another-1
 arrays/index-reads:index-cannot-borrow-representation-another-2
 arrays/index-reads:index-cannot-borrow-representation-another-3
 arrays/index-reads:literal-dynamic-uint32-matching-fin
+arrays/index-reads:subscript-may-not-revoke-own-1
+arrays/index-reads:subscript-may-not-revoke-own-2
+arrays/index-reads:subscript-may-not-revoke-own-3
 arrays/index-storage:assignments-compounds-publish-index-places
 arrays/index-storage:disjoint-cells
 arrays/index-storage:dynamic-write-invalidates-constant-cell
@@ -766,8 +773,10 @@ loans/access:access-work-cut-withholds-publication
 loans/access:aliased-core-convention-type-only
 loans/access:argument-conventions-survive-nested-generic-4
 loans/access:destination-stability-protects-only-invalidating-1
+loans/access:destination-stability-protects-only-invalidating-2
 loans/access:destination-stability-protects-only-invalidating-3
 loans/access:destination-stability-protects-only-invalidating-4
+loans/access:destination-stability-protects-only-invalidating-5
 loans/access:lifetime-runs-through-all-arguments-1
 loans/access:lifetime-runs-through-all-arguments-10
 loans/access:lifetime-runs-through-all-arguments-2
@@ -1814,6 +1823,12 @@ ownership/roots:explicit-move-retains-core-operation
 ownership/roots:move-intrinsic-only-for-owned-1
 ownership/roots:move-intrinsic-only-for-owned-2
 ownership/roots:move-intrinsic-only-for-owned-3
+ownership/scope-ends:a-hole-and-an-owner-on-one-edge
+ownership/scope-ends:either-arm-of-a-choice-escapes
+ownership/scope-ends:hook-reads-an-owner-that-ends-first
+ownership/scope-ends:later-operand-meets-the-loan-of-a-temporary
+ownership/scope-ends:replaced-loan-ends-first
+ownership/scope-ends:two-owners-on-one-edge
 ownership/short-circuit:both-conditional-arms-move-overwriting-1
 ownership/short-circuit:both-conditional-arms-move-overwriting-2
 ownership/short-circuit:both-conditional-arms-move-overwriting-3

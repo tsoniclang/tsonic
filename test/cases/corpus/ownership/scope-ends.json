@@ -1,0 +1,121 @@
+{
+  "rules": [
+    {
+      "rule": "the end of a scope is a use of what the hooks can reach",
+      "cases": [
+        {
+          "name": "hook-reads-an-owner-that-ends-first",
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop free(this: mut<R>): void { this.n = 0; } }",
+            "class H { r: borrow<R>; constructor(r: R) { this.r = r; } @drop end(this: mut<H>): void { note(this.r.n); } }",
+            "function note(n: int32): void {}",
+            "export function run(): void { let g: H; let r = new R(1); g = new H(r); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 322, "end": 323, "related": [{ "at": "let g: H;", "start": 280, "end": 289 }] }
+          ]
+        },
+        {
+          "name": "replaced-loan-ends-first",
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop free(this: mut<R>): void { this.n = 0; } }",
+            "class H { r: borrow<R>; constructor(r: R) { this.r = r; } @drop end(this: mut<H>): void { note(this.r.n); } }",
+            "function note(n: int32): void {}",
+            "export function run(): void { let r = new R(1); let g = new H(r); let q = new R(2); g = new H(q); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 348, "end": 349, "related": [{ "at": "let g = new H(r);", "start": 298, "end": 315 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a temporary with a hook keeps its loan to the end of the expression",
+      "cases": [
+        {
+          "name": "later-operand-meets-the-loan-of-a-temporary",
+          "source": [
+            "class V { v: int32; x: mut<int32>; constructor(x: mut<int32>) { this.v = 1; this.x = x; } @drop end(this: mut<V>): void { this.x += 1; } }",
+            "function gg(x: mut<int32>): V { return new V(x); }",
+            "function see(n: int32): int32 { return n; }",
+            "export function run(): int32 { let x: int32 = 1; return see(gg(x).v) + x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 305, "end": 306, "related": [{ "at": "gg(x)", "start": 294, "end": 299 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an escaping loan is reported with the declaration of its storage",
+      "cases": [
+        {
+          "name": "either-arm-of-a-choice-escapes",
+          "source": [
+            "class Box { r: borrow<int32>; constructor(r: int32) { this.r = r; } }",
+            "export function run(b: boolean, out: mut<Box>): void { const x: int32 = 1; const y: int32 = 2; out = new Box(b ? x : y); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Box(b ? x : y)", "start": 171, "end": 189, "related": [{ "at": "const x: int32 = 1;", "start": 125, "end": 144 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "each owner that needs finishing is reported on an edge of failure, also beside a hole",
+      "cases": [
+        {
+          "name": "two-owners-on-one-edge",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Tx>): void {} }",
+            "export function run(n: int32, d: int32): int32 { const t = new Tx(); const u = new Tx(); const h: int32 = n / d; move(u).end(); move(t).end(); return h; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "n / d", "start": 197, "end": 202, "related": [{ "at": "const t = new Tx();", "start": 140, "end": 159 }] },
+            { "code": "FINISH02", "at": "n / d", "start": 197, "end": 202, "related": [{ "at": "const u = new Tx();", "start": 160, "end": 179 }] }
+          ]
+        },
+        {
+          "name": "a-hole-and-an-owner-on-one-edge",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Tx>): void {} }",
+            "class S { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { s: S; constructor() { this.s = new S(1); } @drop end(this: mut<P>): void {} }",
+            "function take(s: owned<S>): void {}",
+            "export function run(n: int32, d: int32): int32 { let p = new P(); const t = new Tx(); take(move(p.s)); const h: int32 = n / d; p.s = new S(2); move(t).end(); return h; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE02", "at": "n / d", "start": 395, "end": 400, "related": [{ "at": "s", "start": 161, "end": 162 }] },
+            { "code": "FINISH02", "at": "n / d", "start": 395, "end": 400, "related": [{ "at": "const t = new Tx();", "start": 341, "end": 360 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a value that moves the owner of its destination leaves no place to write",
+      "cases": [
+        {
+          "name": "value-moves-the-owner-of-the-destination",
+          "source": [
+            "class S { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { s: S; constructor() { this.s = new S(1); } }",
+            "function take(s: owned<S>): int32 { return s.n; }",
+            "export function run(): void { let p = new P(); p.s.n = take(move(p.s)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE02", "at": "p.s.n", "start": 212, "end": 217, "related": [{ "at": "s", "start": 70, "end": 71 }] },
+            { "code": "ACCESS03", "at": "p.s", "start": 230, "end": 233, "related": [{ "at": "p.s.n", "start": 212, "end": 217 }] },
+            { "code": "MOVE02", "at": "}", "start": 237, "end": 238, "related": [{ "at": "s", "start": 70, "end": 71 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

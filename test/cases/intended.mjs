@@ -7,6 +7,10 @@ const types = "0.2.0 also reports ownership in a function with a type error (hig
 const depth = "0.2.0 has no ceiling for written nesting. The ceiling is 128 (high-level design, section 11).";
 const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
 const second = "0.2.0 reports the first conflict of a call only. The index is not known, so the second loan is in conflict too (high-level design, section 11).";
+const hooks = "0.2.0 does not see that a hook at the end of a scope or an expression reads a loan (high-level design, section 11).";
+const backing = "0.2.0 relates the borrow on one arm. The related place is the declaration of the storage (high-level design, section 11).";
+const edges = "0.2.0 reports one owner for an edge of failure. Each owner is reported (high-level design, section 11).";
+const destination = "0.2.0 does not report the access that conflicts with the held destination (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -30,4 +34,9 @@ export const intended = new Map([
         "limits/budgets:parentheses-of-a-value-129"].map(name => [name, depth]),
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ["arrays/build:choice-indexing-protects-possible-bases-4", second],
+    ...["hook-reads-an-owner-that-ends-first", "replaced-loan-ends-first", "later-operand-meets-the-loan-of-a-temporary"]
+        .map(name => ["ownership/scope-ends:" + name, hooks]),
+    ["ownership/scope-ends:either-arm-of-a-choice-escapes", backing],
+    ...["two-owners-on-one-edge", "a-hole-and-an-owner-on-one-edge"].map(name => ["ownership/scope-ends:" + name, edges]),
+    ["ownership/scope-ends:value-moves-the-owner-of-the-destination", destination],
 ]);
