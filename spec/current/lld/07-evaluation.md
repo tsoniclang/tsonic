@@ -117,7 +117,7 @@ The machine has one list of activities. The last one is running.
 | `Activity` | Waits for |
 | --- | --- |
 | `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/walk`. |
-| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too. |
+| `InScope(mark, body)` | the end of a `Scope`. A body has no scope without this operation, so its inputs are released by the `Scope` around its statements. |
 | `InChoice` | the end of the selected block |
 | `InLoop(loop, part)` | the end of body or step |
 | `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |
@@ -162,9 +162,9 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 `constants` makes values from constants, and `result` makes constants from a value.
 
-    constantOf(memory: Memory, source: Source, account: mut<Account>, rows: mut<ConstantRows>, result: Produced): ConstantId | Prohibited | Refused
+    constantOf<R extends ConstantRows>(memory: Memory, rows: mut<R>, account: mut<Account>, result: Produced): ConstantId | Prohibited | Refused
 
-`ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
+`ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. It also answers about types, layouts and cleanups, because a driver cannot lend the same rows as `Source` while they change. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
 
 - **To a constant.** Scalars, texts, absence, arrays and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
 - An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
