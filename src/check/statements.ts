@@ -10,7 +10,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
-import { move, Error, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";
 import { editLast } from "../platform/stack.js";
@@ -25,6 +25,8 @@ import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.j
 import { assignedCase, type Edges } from "./refinement.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
+import { Initialization } from "./initialization.js";
+import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
@@ -59,42 +61,46 @@ export class Statement {
         this.preview = null;
     }
 
+    paused(): boolean { return this.suspended !== null || this.inspect; }
+
     returnsValue(headers: Headers): boolean {
         return this.contract !== null && headers.types().binding(this.contract).access.value();
     }
 }
 
-function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-    builder: mut<BodyBuilder>, pending: mut<List<Visit>>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
-    const call = popRow(pending);
+export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
+    builder: mut<BodyBuilder>, frame: owned<Invocation>, reports: mut<Reports>): Invocation {
+    frame.cursor.failed = true;
+    const call = popRow(frame.cursor.pending);
     const root = call.node;
     const site = syntax.span(root);
     // A deferred range can span gaps in the saved operand prefix.
-    if (!reports.admitWork("candidate", call.next, site)) return false;
+    if (!reports.admitWork("candidate", call.next, site)) return move(frame);
     const next = call.next;
     const blocked = call.blocked;
     const protectedOperation = call.protectedOperation;
     const prefix = call.literals === null ? null : call.literals.mark();
-    const established = locals.writes.hasPlaces();
-    let trial = new LocalFlow(syntax, null, locals.arrow);
-    if (!locals.writes.preview(trial.writes, site, reports)) return false;
+    const established = frame.locals.writes.hasPlaces();
+    let trial = new LocalFlow(syntax, null, frame.locals.arrow);
+    frame = Initialization.preview(move(frame), trial.writes, site, reports);
+    if (reports.stopped()) return move(frame);
     const mark = builder.mark();
     const obligations = headers.mark();
     const findings = reports.beginFlow();
     let inquiry = new Statement(false);
     inquiry.preview = new Alternatives();
-    appendRow(inquiry.pending, call);
+    appendRow(inquiry.pending, move(call));
     builder.preparation.beginArguments();
     const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
-    if (established) locals.writes.restorePlaces(trial.writes);
+    if (established) frame.locals.writes.restorePlaces(move(trial));
     builder.preparation.endArguments();
-    if (reports.stopped() || builder.preparation.pending()) return false;
-    if (!reports.admitWork("candidate", builder.since(mark), site)) return false;
+    if (reports.stopped() || builder.preparation.pending()) return move(frame);
+    if (!reports.admitWork("candidate", builder.since(mark), site)) return move(frame);
     builder.rewind(mark);
     headers.rewind(obligations);
-    if (!reports.settleFlow(findings, result === null) || result === null) return false;
+    if (!reports.settleFlow(findings, result === null) || result === null) return move(frame);
     if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
-    if (!locals.writes.live() || !locals.writes.openChoice(root)) inquiry.preview.viable = null;
+    if (!frame.locals.writes.live() || !frame.locals.writes.openChoice(root)) inquiry.preview.viable = null;
     let completed = popRow(inquiry.pending);
     if (completed.node.index() !== root.index() || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
     completed.next = next;
@@ -105,10 +111,11 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         if (completed.literals === null) throw new Error("Missing operand prefix");
         completed.literals.rewind(prefix);
     }
-    completed.alternatives = inquiry.preview;
+    completed.alternatives = move(inquiry.preview);
     inquiry.preview = null;
-    appendRow(pending, completed);
-    return true;
+    appendRow(frame.cursor.pending, move(completed));
+    frame.cursor.failed = false;
+    return move(frame);
 }
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
@@ -116,11 +123,12 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     reports: mut<Reports>): ExitKind | null {
     if (cursor.failed) {
         cursor.failed = false;
+        cursor.inspect = false;
         cursor.suspended = null;
         while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
         return null;
     }
-    if (cursor.suspended === null) {
+    if (!cursor.paused()) {
         cursor.checkPlaces = false;
         cursor.prepared = null;
         locals.exits = null;
@@ -146,19 +154,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
     }
-    while (true) {
-        const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, reports);
-        if (cursor.suspended !== null) return null;
-        if (!cursor.inspect) {
-            if (result === null) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
-            return result;
-        }
-        cursor.inspect = false;
-        if (!inspectArguments(syntax, bindings, headers, owner, builder, cursor.pending, locals, reports)) {
-            while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
-            return null;
-        }
-    }
+    cursor.inspect = false;
+    const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, reports);
+    if (result === null && !cursor.paused()) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
+    return result;
 }
 
 function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, source: NodeId, reports: mut<Reports>): boolean {

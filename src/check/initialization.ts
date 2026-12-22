@@ -1,3 +1,4 @@
+import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
 import { NodeList } from "../model/id-lists.js";
 import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
@@ -567,27 +568,27 @@ export class Initialization {
         return slot;
     }
 
-    private takePlaces(this: mut<Initialization>): Places | null {
-        const places = this.paths;
-        this.paths = null;
-        return places;
+    static preview(frame: owned<Invocation>, flow: mut<Initialization>, site: Span, reports: mut<Reports>): Invocation {
+        if (flow.paths !== null || rowCount(flow.refined) !== 0) throw new Error("Reused preview journal");
+        if (!reports.admitWork("candidate", rowCount(frame.locals.writes.refined), site)) return move(frame);
+        flow.paths = move(frame.locals.writes.paths);
+        frame.locals.writes.paths = null;
+        frame.locals.writes.previewRefinements(flow, site);
+        return move(frame);
     }
 
-    preview(this: mut<Initialization>, flow: mut<Initialization>, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("candidate", rowCount(this.refined), site)) return false;
-        if (flow.paths !== null || rowCount(flow.refined) !== 0) throw new Error("Reused preview journal");
+    private previewRefinements(flow: mut<Initialization>, site: Span): void {
         flow.reachable = this.reachable;
-        flow.paths = this.takePlaces();
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const view = rowAt(this.cells, this.refinedSlot(index)).state.view;
             if (view !== null && view.test !== null) flow.refine(rowAt(this.refined, index), view.type, view.test, site);
         }
-        return true;
     }
 
-    restorePlaces(this: mut<Initialization>, preview: mut<Initialization>): void {
-        if (this.paths !== null || !preview.hasPlaces()) throw new Error("Missing preview handoff");
-        this.paths = preview.takePlaces();
+    restorePlaces(this: mut<Initialization>, preview: owned<LocalFlow>): void {
+        if (this.paths !== null || !preview.writes.hasPlaces()) throw new Error("Missing preview handoff");
+        this.paths = move(preview.writes.paths);
+        preview.writes.paths = null;
     }
 
     view(place: Place): TypeId {

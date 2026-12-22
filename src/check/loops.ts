@@ -65,9 +65,9 @@ export class Repetition {
         if (this.before) {
             const initial = syntax.loopInitializer(node);
             if (initial !== null) {
-                if (cursor.suspended === null) locals.writes.enter(control.live());
+                if (!cursor.paused()) locals.writes.enter(control.live());
                 const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports);
-                if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
+                if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
                 this.initialValid = completion !== null;
                 if (completion === "NoReturn") this.initialStop = initial;
             }
@@ -83,7 +83,7 @@ export class Repetition {
             locals.writes.enter(reached);
         }
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports);
-        if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
+        if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
         if (result === "NoReturn" && reached) builder.editScopes().record(this.exits, new Completion("NoReturn", node, null));
         const action = builder.action(node);
@@ -113,16 +113,16 @@ export class Repetition {
         reports: mut<Reports>): Feedback | null {
         if (this.round === null) throw new Error("Missing iteration");
         const site = syntax.span(this.node);
-        if (cursor.suspended === null) {
+        if (!cursor.paused()) {
             if (control.live() && !locals.writes.arrive(this.round.steps, headers.editTypes(), site, reports)) return null;
             if (!locals.writes.rewindIteration(site, reports) || !locals.writes.resume(this.round.steps, headers.editTypes(), site, reports)) return null;
         }
         let backLive = control.stepLive();
         const step = syntax.loopStep(this.node);
         if (step !== null) {
-            if (cursor.suspended === null) locals.writes.enter(backLive);
+            if (!cursor.paused()) locals.writes.enter(backLive);
             const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports);
-            if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return null;
+            if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
             if (backLive && completion === "NoReturn") {
                 builder.editScopes().record(this.exits, new Completion("NoReturn", step, null));

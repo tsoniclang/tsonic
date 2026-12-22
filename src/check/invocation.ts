@@ -18,7 +18,7 @@ import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
 import { Jump } from "./operations.js";
 import { applyEdge } from "./refinement.js";
-import { checkStatement, Statement } from "./statements.js";
+import { checkStatement, inspectArguments, Statement } from "./statements.js";
 
 class BlockScan {
     control: Control;
@@ -93,6 +93,11 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
             }
         } else valid = checkBlock(syntax, bindings, headers, builder, owner, frame.root, frame.locals, frame.cursor, frame.scan, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
+        if (frame.cursor.inspect) {
+            frame = inspectArguments(syntax, bindings, headers, owner, builder, move(frame), reports);
+            if (reports.stopped() || builder.preparation.pending()) return false;
+            continue;
+        }
         const next = frame.cursor.suspended;
         if (next !== null) {
             const creators = Initialization.suspend(move(frame));
@@ -285,9 +290,9 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             scan.control.advance(syntax, true, null, false);
             continue;
         }
-        if (cursor.suspended === null) locals.writes.enter(scan.control.live());
+        if (!cursor.paused()) locals.writes.enter(scan.control.live());
         const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
-        if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
+        if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
         const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
         if (scan.control.live() && terminator !== "Normal") {
