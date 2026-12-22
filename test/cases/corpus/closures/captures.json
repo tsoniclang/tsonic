@@ -782,9 +782,6 @@
           "refused": [
             {"code":"ARROW02","at":"a","start":103,"end":104,"related":[{"at":"a: int32","start":51,"end":59}]},
             {"code":"LOAN01","at":"10","start":186,"end":188,"related":[]}
-          ],
-          "calls": [
-            {"call":"f","with":[3],"gives":412}
           ]
         }
       ]

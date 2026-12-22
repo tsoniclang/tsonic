@@ -29,7 +29,9 @@ function analyse(body) {
             case "compare": return client.compare(writer, row.result, place(row.left), place(row.right));
             case "bound": return client.bound(writer, place(row.index), place(row.length));
             case "wait": return client.wait(writer, row.result, row.task);
-            case "scope": return client.scope(writer, block(row.body));
+            case "scope": return client.scope(writer, block(row.body), row.plain ?? null);
+            case "pin": return client.pin(writer, row.held, place(row.place));
+            case "unpin": return client.unpin(writer, row.held);
             case "choose": {
                 const yes = block(row.yes), no = block(row.no);
                 return client.choose(writer, place(row.test), yes, no);
@@ -53,7 +55,9 @@ function run(body, nested) {
     const writers = new Map(), lent = new Set();
     let count = 0;
     const mix = (...parts) => parts.reduce((sum, part) => Math.imul(sum ^ part, 0x01000193) >>> 0, 0x811c9dc5);
+    const whole = row => row.kind === "write" && row.place.steps.length === 0 && body.slots[row.place.root].temporary;
     const visit = operations => operations.forEach(row => {
+        if (whole(row)) writers.set(row.place.root, row);
         if (row.kind === "lend" && row.changes) lent.add(row.place.root);
         if (row.kind === "choose") { visit(row.yes); visit(row.no); }
         if (row.kind === "scope") visit(row.body);
@@ -62,13 +66,14 @@ function run(body, nested) {
     });
     visit(body.operations);
 
+    const ending = operations => operations.at(-1).kind === "scope" ? ending(operations.at(-1).body) : operations.at(-1);
     const slot = id => {
         if (!nested.has(id)) return values[id];
         const row = writers.get(id);
         if (row.kind !== "choose") return perform(row);
         const operations = load(row.test) % 2 === 0 ? row.yes : row.no;
-        execute(operations.slice(0, -1));
-        return slot(operations.at(-1).value);
+        execute(operations);
+        return slot(ending(operations).value);
     };
     const address = ({ root, steps }) => [steps[0] === "target" ? { loan: root } : slot(root),
         ...steps.map(step => step.index === undefined ? step === "field" ? 7 : 8 : slot(step.index))];
@@ -88,6 +93,7 @@ function run(body, nested) {
     const show = value => typeof value === "object" ? "loan " + value.loan : value;
     function perform(row) {
         switch (row.kind) {
+            case "write": return slot(row.value);
             case "copy": return load(row.place);
             case "lend": address(row.place); return { loan: row.place.root };
             case "compare": return mix(load(row.left), load(row.right));
@@ -97,6 +103,8 @@ function run(body, nested) {
     }
     function execute(operations) {
         for (const row of operations) {
+            if (row.kind === "pin" || row.kind === "unpin") continue;
+            if (whole(row) && nested.has(row.place.root)) continue;
             if (row.kind === "write") {
                 const simple = row.place.steps.length === 0;
                 const where = simple ? null : address(row.place);
@@ -126,6 +134,8 @@ const lend = (result, place) => ({ kind: "lend", result, place, changes: true })
 const call = (result, ...inputs) => ({ kind: "call", result, inputs });
 const write = (place, value, hook) => ({ kind: "write", place, value, hook });
 const compare = (result, left, right) => ({ kind: "compare", result, left, right });
+
+const scope = (body, plain) => ({ kind: "scope", body, plain });
 
 const cases = [
     ["inputs in order", [local, temporary, temporary, temporary],
@@ -157,7 +167,29 @@ const cases = [
     ["a use in an inner block", [local, temporary],
         [call(1), { kind: "scope", body: [write(at(0), 1)] }], []],
     ["a use after an inner block", [local, temporary, temporary],
-        [{ kind: "scope", body: [call(1)] }, call(2, 1), write(at(0), 2)], [2]]
+        [scope([call(1)]), call(2, 1), write(at(0), 2)], [1, 2]],
+    ["a temporary that a write fills", [local, temporary, temporary],
+        [call(1), write(at(2), 1), write(at(0), 2)], [1, 2]],
+    ["a test in a scope of its own", [local, temporary, temporary],
+        [scope([compare(1, at(0), at(0)), write(at(2), 1)]), { kind: "choose", test: at(2), yes: [], no: [] }], [1, 2]],
+    ["a scope as the last input", [local, temporary, temporary, temporary, temporary],
+        [call(1), scope([call(2), write(at(3), 2)]), call(4, 1, 3), write(at(0), 4)], [1, 2, 3, 4]],
+    ["a scope that begins with a statement, as the last input", [local, temporary, temporary, temporary, temporary],
+        [call(1), scope([{ kind: "bound", index: at(0), length: at(0) }, call(2), write(at(3), 2)]), call(4, 1, 3), write(at(0), 4)], [2, 3, 4]],
+    ["a scope with a release", [local, temporary, temporary],
+        [scope([call(1), write(at(2), 1)], false), write(at(0), 2)], [1]],
+    ["a scope with a plain release", [local, temporary, temporary],
+        [scope([call(1), write(at(2), 1)], true), write(at(0), 2)], [1, 2]],
+    ["a scope that an operation follows", [local, temporary, temporary],
+        [scope([call(1), write(at(2), 1), { kind: "bound", index: at(0), length: at(0) }]), write(at(0), 2)], [1]],
+    ["a choice between scopes", [local, temporary, temporary, temporary],
+        [{ kind: "choose", test: at(0), yes: [scope([call(1), write(at(3), 1)])], no: [scope([call(2), write(at(3), 2)])], fills: 3 },
+            write(at(0), 3)], [1, 2, 3]],
+    ["a choice with a statement before a scope", [local, temporary, temporary, temporary],
+        [{ kind: "choose", test: at(0), yes: [{ kind: "bound", index: at(0), length: at(0) }, scope([call(1), write(at(3), 1)])],
+            no: [call(2), write(at(3), 2)], fills: 3 }, write(at(0), 3)], [1, 2]],
+    ["a held place", [local, temporary, temporary, temporary],
+        [{ kind: "pin", held: 1, place: at(0) }, call(2), { kind: "unpin", held: 1 }, call(3, 2), write(at(0, "field"), 3)], [2, 3]]
 ];
 
 test("temporaries that can be written at their use", () => {
