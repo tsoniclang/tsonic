@@ -1,166 +1,229 @@
-import { partition } from "../types/patterns.js";
-import type { NodeId } from "../model/ids.js";
+import { chargeFlow } from "../model/charges.js";
+import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
+import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
+import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
+import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
+import type { Headers } from "../signatures/headers.js";
+import { partitionAbsence } from "../types/patterns.js";
+import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { mut } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
-import { type BranchOutcome, Refinement } from "./operations.js";
+import { Branch, Refinement, Refinements } from "./operations.js";
 
-export class Edges {
-    readonly outcome: BranchOutcome;
-    readonly refinement: Refinement | null;
+export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
+    const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
+    const actual = builder.action(source);
+    if (actual === null) throw new Error("Missing installation source");
+    const supply = builder.output.instances.interfaces.supply(source);
+    return supply === null ? actual.type : supply.destination;
+}
 
-    constructor(outcome: BranchOutcome, refinement: Refinement | null) {
-        this.outcome = outcome;
-        this.refinement = refinement;
-    }
+// Run on the normal edge, after the old occupant's release decision.
+export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types, assignment: NodeId,
+    writes: mut<Initialization>, reports: mut<Reports>): boolean {
+    const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
+    if (!types.kind(target.type).same(kindUnion)) return true;
+    if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.output.ops.field.get(target).installation.value())) return true;
+    const actual = installedType(syntax, builder, assignment);
+    if (actual.index() === target.type.index() || types.kind(actual).same(kindNever)) return true;
+    const place = writes.locate(builder.output.ops, syntax, owner, target);
+    if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
+    const site = syntax.span(assignment);
+    if (!reports.admitWork(chargeFlow, 1, site)) return false;
+    writes.refine(place, actual, site, site);
+    return true;
 }
 
 function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Edges {
+    subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Branch {
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
-    const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
-    const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
-    return new Edges(outcome, place === null || place.uncertain !== null ? null : new Refinement(place, whenTrue, whenFalse, syntax.span(subject), syntax.span(subject), null));
+    const outcome = types.kind(whenTrue).same(kindNever) ? elseOnly : types.kind(whenFalse).same(kindNever) ? thenOnly : eitherArm;
+    const place = writes.locate(builder.output.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
+    if (place === null || place.uncertain !== null) return new Branch(outcome, null);
+    const proof = syntax.span(subject);
+    return new Branch(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
-    composed: Edges | null, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
+    composed: owned<Branch | null>, writes: mut<Initialization>, reports: mut<Reports>): Branch | null {
     let node = syntax.ungroup(test);
     let positive = true;
-    while (syntax.kind(node) === "LogicalNot") {
+    while (syntax.kind(node).same(formLogicalNot)) {
         positive = !positive;
         node = syntax.ungroup(syntax.child(node, 0));
     }
     const action = builder.action(node);
     if (composed !== null) {
-        if (positive) return composed;
-        let reversed: Refinement | null = null;
-        for (let fact = composed.refinement; fact !== null; fact = fact.next) {
-            if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
-            reversed = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof, reversed);
+        if (positive) return move(composed);
+        let reversed: Refinements | null = null;
+        const facts: borrow<Refinements | null> = composed.refinement;
+        for (let i: uint32 = 0; facts !== null && i < facts.count(); i += 1) {
+            const fact = facts.at(i);
+            if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
+            const opposite = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof);
+            if (reversed === null) reversed = new Refinements(move(opposite));
+            else reversed.prepend(move(opposite));
         }
         const truth = composed.outcome;
-        return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
+        return new Branch(branchOutcome(truth.second, truth.first), move(reversed));
     }
-    if (action?.kind === "True" || action?.kind === "False") {
-        return new Edges((action.kind === "True") === positive ? "Then" : "Else", null);
+    if (action !== null && (action.kind.same(actTrue) || action.kind.same(actFalse))) {
+        return new Branch((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
     }
-    if (action?.kind === "TypeTest") {
-        return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive, writes);
+    if (action !== null && action.kind.same(actTypeTest)) {
+        return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.output.ops.test.get(action).partition, positive, writes);
     }
-    if (action?.kind !== "Equal" && action?.kind !== "NotEqual") return null;
+    if (action === null || (!action.kind.same(actEqual) && !action.kind.same(actNotEqual))) return null;
     const first = syntax.ungroup(syntax.child(node, 0));
     const second = syntax.ungroup(syntax.child(node, 1));
-    const subject = builder.action(first)?.kind === "Absence" ? second : builder.action(second)?.kind === "Absence" ? first : null;
-    if (subject === null) return null;
-    const read = builder.action(subject);
-    if (read === null) throw new Error("Missing tested operand");
-    const cases = partition(types, read.type, types.primitive("Absence"), reports, syntax.span(node));
+    const left = builder.action(first);
+    const right = builder.action(second);
+    const testLeft = left !== null && left.kind.same(actAbsence);
+    if (!testLeft && (right === null || !right.kind.same(actAbsence))) return null;
+    if (left === null || right === null) throw new Error("Missing tested operand");
+    const subject = testLeft ? second : first;
+    const cases = partitionAbsence(types, testLeft ? right.type : left.type, reports, syntax.span(node));
     if (cases === null) return null;
-    return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
+    return edges(syntax, builder, owner, types, subject, cases, (action.kind.same(actEqual)) === positive, writes);
 }
 
-export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
-    composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
+export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,
+    composed: owned<Branch | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Branch | null {
     const action = builder.action(test);
-    if (action === null || types.kind(action.type) !== "Boolean") return null;
-    const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
-    if (result !== null || reports.stopped() || !locals.writes.live()) return result;
-    const truth = locals.constants().query(syntax, builder, types, test, reports, "Truth");
+    if (action === null || !headers.types().kind(action.type).same(kindBoolean)) return null;
+    const result = partitionEdges(syntax, builder, owner, headers.editTypes(), test, move(composed), locals.writes, reports);
+    if (result !== null || reports.stopped() || !locals.writes.live()) return move(result);
+    const truth = locals.constants().truth(syntax, builder, headers, test, reports);
     if (truth === null) return null;
-    return new Edges(truth === true ? "Then" : truth === false ? "Else" : "Either", null);
+    return new Branch(truth, null);
 }
 
-export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinement | null, first: boolean,
+export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinements | null, first: boolean,
     site: Span, reports: mut<Reports>): boolean {
-    for (let fact = refinement; fact !== null; fact = fact.next) {
-        if (!reports.admitWork("flow", 1, site)) return false;
+    for (let i: uint32 = 0; refinement !== null && i < refinement.count(); i += 1) {
+        const fact = refinement.at(i);
+        if (!reports.admitWork(chargeFlow, 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
-        if (types.kind(type) !== "Never") writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
+        if (!types.kind(type).same(kindNever)) writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
     }
     return true;
 }
 
-type ChoiceKind = "Conditional" | "LogicalAnd" | "LogicalOr" | "Coalesce";
+export class ArmOrder implements ImplicitlyCopyable {
+    private readonly code: uint32;
 
-function allows(outcome: BranchOutcome, truth: boolean): boolean {
-    return outcome === "Either" || outcome === (truth ? "Then" : "Else");
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Unknown arm order");
+        this.code = code;
+    }
+
+    conditional(): boolean { return this.code === 0; }
+    coalescing(): boolean { return this.code === 1; }
+    logical(): boolean { return this.code === 2 || this.code === 3; }
+    firstWhenTrue(): boolean { return this.code !== 3; }
 }
 
-function evaluated(left: Refinement | null, right: Refinement | null, writes: Initialization, site: Span,
-    reports: mut<Reports>): Refinement | null {
-    if (left === null) return right;
-    const known = new PairIndex();
-    for (let fact = right; fact !== null; fact = fact.next) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        known.insert(fact.place.ordinal, 0, 0);
+const conditional = new ArmOrder(0);
+const coalescing = new ArmOrder(1);
+const conjunction = new ArmOrder(2);
+const disjunction = new ArmOrder(3);
+
+export function armOrder(kind: SyntaxForm): ArmOrder | null {
+    if (kind.same(formConditional)) return conditional;
+    if (kind.same(formCoalesce)) return coalescing;
+    if (kind.same(formLogicalAnd)) return conjunction;
+    if (kind.same(formLogicalOr)) return disjunction;
+    return null;
+}
+
+function evaluatedLeft(left: Refinements | null, right: Refinements | null, writes: Initialization, site: Span,
+    reports: mut<Reports>): Refinements | null {
+    if (left === null) return null;
+    let known: PairIndex | null = null;
+    for (let i: uint32 = 0; right !== null && i < right.count(); i += 1) {
+        const fact = right.at(i);
+        if (known === null) known = new PairIndex();
+        if (!reports.admitWork(chargeFlow, 1, site)) return null;
+        known.insert(fact.place.id.index(), 0, 0);
     }
-    let result = right;
-    for (let fact: Refinement | null = left; fact !== null; fact = fact.next) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        if (known.lookup(fact.place.ordinal, 0) !== null) continue;
+    let result: Refinements | null = null;
+    for (let i: uint32 = 0; i < left.count(); i += 1) {
+        const fact = left.at(i);
+        if (!reports.admitWork(chargeFlow, 1, site)) return null;
+        if (known !== null && known.lookup(fact.place.id.index(), 0) !== null) continue;
         const current = writes.view(fact.place);
-        result = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof, result);
+        const addition = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof);
+        if (result === null) result = new Refinements(move(addition));
+        else result.prepend(move(addition));
     }
-    return result;
+    return move(result);
 }
 
-function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, evaluatedFacts: Refinement | null,
-    right: BranchOutcome, runs: boolean, skips: boolean, site: Span, reports: mut<Reports>): Edges | null {
-    const direct = runs && allows(right, and);
-    const indirect = runs && allows(right, !and);
-    let combined: Refinement | null = null;
-    for (let fact = evaluatedFacts; fact !== null; fact = fact.next) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        const conditional = and ? fact.whenTrue : fact.whenFalse;
-        const negative = and ? fact.whenFalse : fact.whenTrue;
-        const skipped = writes.view(fact.place);
-        const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
-            : indirect ? negative : skipped;
-        if (other === null) return null;
-        const yes = direct ? conditional : types.primitive("Never");
-        const no = skips || indirect ? other : types.primitive("Never");
-        combined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
-            and ? fact.trueProof : null, and ? null : fact.falseProof, combined);
+function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, additions: Refinements | null,
+    rightFacts: Refinements | null, right: BranchOutcome, runs: boolean, skips: boolean, site: Span,
+    reports: mut<Reports>): Branch | null {
+    const direct = runs && right.allows(and);
+    const indirect = runs && right.allows(!and);
+    let combined: Refinements | null = null;
+    for (let group: uint32 = 0; group < 2; group += 1) {
+        const facts: borrow<Refinements | null> = group === 0 ? additions : rightFacts;
+        if (facts === null) continue;
+        for (let i: uint32 = 0; i < facts.count(); i += 1) {
+            const fact = facts.at(i);
+            if (!reports.admitWork(chargeFlow, 1, site)) return null;
+            const conditional = and ? fact.whenTrue : fact.whenFalse;
+            const negative = and ? fact.whenFalse : fact.whenTrue;
+            const skipped = writes.view(fact.place);
+            const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
+                : indirect ? negative : skipped;
+            if (other === null) return null;
+            const yes = direct ? conditional : types.primitive(kindNever);
+            const no = skips || indirect ? other : types.primitive(kindNever);
+            const joined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
+                and ? fact.trueProof : null, and ? null : fact.falseProof);
+            if (combined === null) combined = new Refinements(move(joined));
+            else combined.prepend(move(joined));
+        }
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
-    return new Edges(positive ? negative ? "Either" : "Then" : negative ? "Else" : "Neither", combined);
+    return new Branch(branchOutcome(positive, negative), move(combined));
 }
 
 export class ExpressionChoice {
     private readonly live: boolean;
-    private readonly split: Split;
-    private readonly taken: boolean;
+    private split: Split;
     private readonly runs: boolean;
-    private readonly test: Refinement | null;
+    private readonly decision: Branch | null;
     private readonly site: Span;
-    readonly kind: ChoiceKind;
+    readonly order: ArmOrder;
     private first: boolean;
     private second: boolean;
-    private inSecond = false;
-    result: Edges | null = null;
+    private inSecond: boolean;
 
-    constructor(kind: ChoiceKind, node: NodeId, site: Span, decision: Edges | null, writes: mut<Initialization>,
+    constructor(order: ArmOrder, node: NodeId, site: Span, decision: owned<Branch | null>, writes: mut<Initialization>,
         types: Types, reports: mut<Reports>) {
-        this.kind = kind;
+        this.inSecond = false;
+        this.order = order;
         this.site = site;
         this.live = writes.live();
         this.split = writes.split(node);
-        this.taken = kind !== "LogicalOr";
-        this.test = decision?.refinement ?? null;
-        this.first = allows(decision?.outcome ?? "Either", this.taken);
+        const taken = order.firstWhenTrue();
+        const outcome = decision === null ? eitherArm : decision.outcome;
+        this.first = outcome.allows(taken);
         this.runs = this.first;
-        this.second = allows(decision?.outcome ?? "Either", !this.taken);
+        this.second = outcome.allows(!taken);
+        this.decision = move(decision);
         writes.enter(this.live && this.first);
-        applyEdge(writes, types, this.test, this.taken, site, reports);
+        applyEdge(writes, types, this.decision === null ? null : this.decision.refinement, taken, site, reports);
     }
 
     stop(this: mut<ExpressionChoice>): void {
@@ -173,37 +236,47 @@ export class ExpressionChoice {
     continues(): boolean { return this.first || this.second; }
 
     delivery(): BranchOutcome {
-        const left = this.kind === "Coalesce" ? this.second : this.first;
-        const right = this.kind === "Coalesce" ? this.first : this.second;
-        return left ? right ? "Either" : "Then" : right ? "Else" : "Neither";
+        // Binary choices visit the right operand on the first edge.
+        // The second edge already has the value from the left.
+        const left = this.order.conditional() ? this.first : this.second;
+        const right = this.order.conditional() ? this.second : this.first;
+        return branchOutcome(left, right);
     }
 
     alternate(this: mut<ExpressionChoice>, writes: mut<Initialization>, types: Types, reports: mut<Reports>): boolean {
         if (!writes.alternate(this.split, this.first, this.site, reports)) return false;
         this.inSecond = true;
         writes.enter(this.live && this.second);
-        if (!this.runs && (this.kind === "LogicalOr" || this.kind === "LogicalAnd")) return true;
-        return applyEdge(writes, types, this.test, !this.taken, this.site, reports);
+        if (!this.runs && this.order.logical()) return true;
+        return applyEdge(writes, types, this.decision === null ? null : this.decision.refinement, !this.order.firstWhenTrue(), this.site, reports);
     }
 
-    finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, locals: mut<LocalFlow>,
-        types: mut<Types>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
-        const writes = locals.writes;
-        if (this.kind === "LogicalAnd" || this.kind === "LogicalOr") {
-            const right = testEdges(syntax, builder, owner, types, syntax.child(node, 1), composed, locals, reports);
-            if (reports.stopped()) return false;
-            const facts = evaluated(this.test, right?.refinement ?? null, writes, this.site, reports);
-            if (reports.stopped() || !this.alternate(writes, types, reports)) return false;
-            this.result = logicalResult(types, writes, this.kind === "LogicalAnd", facts, right?.outcome ?? "Either",
-                this.first, this.second, this.site, reports);
-            if (this.result === null) return false;
-        } else if (this.kind === "Coalesce" && !this.alternate(writes, types, reports)) return false;
+    compose(this: mut<ExpressionChoice>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, locals: mut<LocalFlow>,
+        headers: mut<Headers>, node: NodeId, composed: owned<Branch | null>, reports: mut<Reports>): Branch | null {
+        if (!this.order.logical()) throw new Error("Expected a logical choice");
+        const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), move(composed), locals, reports);
+        if (reports.stopped()) return null;
+        const additions = evaluatedLeft(this.decision === null ? null : this.decision.refinement, right === null ? null : right.refinement, locals.writes, this.site, reports);
+        if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return null;
+        return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions,
+            right === null ? null : right.refinement, right === null ? eitherArm : right.outcome,
+            this.first, this.second, this.site, reports);
+    }
+
+    abandon(writes: mut<Initialization>, reports: mut<Reports>): void {
+        if (!writes.rewind(this.split.mark, this.site, reports)) return;
+        writes.restoreBoundary(this.split);
         writes.enter(this.live);
-        return writes.join(this.split, this.first, this.second, types, this.site, reports);
+    }
+
+    finish(this: mut<ExpressionChoice>, locals: mut<LocalFlow>, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
+        locals.writes.enter(this.live);
+        return locals.writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
     }
 }
 
 export function absentEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    test: NodeId, partition: Partition | null, writes: mut<Initialization>): Edges {
-    return partition === null ? new Edges("Else", null) : edges(syntax, builder, owner, types, test, partition, true, writes);
+    test: NodeId, partition: Partition | null, writes: mut<Initialization>): Branch {
+    return partition === null ? new Branch(elseOnly, null) : edges(syntax, builder, owner, types, test, partition, true, writes);
 }

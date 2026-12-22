@@ -1,20 +1,18 @@
 import type { NodeId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
-export class Capture {
+export class Capture implements ImplicitlyCopyable {
     readonly root: NodeId;
     readonly site: NodeId;
     readonly depth: uint32;
-    readonly grant: "Read" | "Mut" | "Owned";
     readonly writes: boolean;
 
-    constructor(root: NodeId, site: NodeId, depth: uint32, moving: boolean, writes: boolean) {
+    constructor(root: NodeId, site: NodeId, depth: uint32, writes: boolean) {
         this.root = root;
         this.site = site;
         this.depth = depth;
-        this.grant = moving ? "Owned" : writes ? "Mut" : "Read";
         this.writes = writes;
     }
 }
@@ -24,14 +22,14 @@ export class CapturePlan {
     private readonly uses: PairIndex;
     readonly writes: boolean;
 
-    constructor(entries: mut<List<Capture>>, uses: mut<PairIndex>, writes: boolean) {
-        this.entries = entries;
-        this.uses = uses;
+    constructor(entries: owned<List<Capture>>, uses: owned<PairIndex>, writes: boolean) {
+        this.entries = move(entries);
+        this.uses = move(uses);
         this.writes = writes;
     }
 
-    count(): uint32 { return this.entries.count(); }
-    at(position: uint32): Capture { return this.entries.at(position); }
+    count(): uint32 { return rowCount(this.entries); }
+    at(position: owned<uint32>): borrow<Capture> { return rowAt(this.entries, position); }
 
     position(occurrence: NodeId): uint32 | null {
         return this.uses.lookup(occurrence.index(), 0);

@@ -1,20 +1,25 @@
+import { chargeCandidate } from "../model/charges.js";
+import { issueARROW01 } from "../model/codes.js";
+import { kindCallable, kindUnion } from "../model/type-kinds.js";
+import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
+import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { MoveOperation } from "../model/core.js";
+import type { CoreDeclaration } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ParameterList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import { ArrowInput, Closure, MoveClosure, MoveTarget } from "./operations.js";
+import { type Action, MoveTarget } from "./operations.js";
 
-export function formClosure(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Closure | null {
-    const union = expected !== null && headers.types().kind(expected) === "Union" && needsContext(syntax, site);
-    const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
+export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
+    site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Action | null {
+    const union = expected !== null && headers.types().kind(expected).same(kindUnion) && needsContext(syntax, site);
+    const signature = expected !== null && union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
-    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple("ARROW01", syntax.span(site)));
+    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple(issueARROW01, syntax.span(site)));
     return signature === null ? null : closureAction(syntax, builder, headers.types(), site, signature, moving);
 }
 
@@ -26,129 +31,128 @@ function needsContext(syntax: Syntax, site: NodeId): boolean {
     return false;
 }
 
-function trialSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, arm: TypeId,
+function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, arm: TypeId,
     reports: mut<Reports>): TypeId | null {
-    if (!reports.admitWork("candidate", syntax.parameterCount(site) + 1, syntax.span(site))) return null;
+    if (!reports.admitWork(chargeCandidate, syntax.parameterCount(site) + 1, syntax.span(site))) return null;
     const findings = reports.beginTrial();
     const formed = arrowSignature(syntax, bindings, headers, site, arm, reports);
     const clean = reports.discardTrial(findings);
     return !reports.stopped() && clean ? formed : null;
 }
 
-function selectContext(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId,
+function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId,
     reports: mut<Reports>): TypeId | null {
-    const types = headers.types();
-    const union = types.kind(expected) === "Union";
-    const count = union ? types.alternativeCount(expected) : 1;
+    const union = headers.types().kind(expected).same(kindUnion);
+    const count: uint32 = union ? headers.types().alternativeCount(expected) : 1;
     const parameters = syntax.parameterCount(site);
     const span = syntax.span(site);
-    if (union && !reports.admitWork("candidate", count, span)) return null;
+    if (union && !reports.admitWork(chargeCandidate, count, span)) return null;
     let context: TypeId | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
+        const types = headers.types();
         const arm = union ? types.alternative(expected, index) : expected;
-        if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== parameters) continue;
+        if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== parameters) continue;
         const formed = trialSignature(syntax, bindings, headers, site, arm, reports);
         if (reports.stopped()) return null;
-        if (formed?.index() !== arm.index()) continue;
+        if ((formed === null || formed.index() !== arm.index())) continue;
         if (context !== null) return null;
         context = arm;
     }
     return context;
 }
 
-function arrowSignature(syntax: Syntax, bindings: Bindings, headers: Headers, site: NodeId, expected: TypeId | null,
+function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId | null,
     reports: mut<Reports>): TypeId | null {
-    const types = headers.types();
     const count = syntax.parameterCount(site);
-    const context = expected !== null && types.kind(expected) === "Callable"
-        && types.parameterCount(expected) === count ? expected : null;
-    const inputs = new ParameterList();
+    const context = expected !== null && headers.types().kind(expected).same(kindCallable)
+        && headers.types().parameterCount(expected) === count ? expected : null;
+    let inputs = new ParameterList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = syntax.parameter(site, slot);
         if (syntax.localType(parameter) !== null) {
             const type = headers.typeAt(parameter);
             if (type === null) return null;
-            inputs.append(type, headers.parameterAccess(parameter));
+            inputs.append(type, headers.parameterAccess(syntax, parameter));
         } else if (context !== null) {
-            inputs.append(types.parameterType(context, slot), types.parameterAccess(context, slot));
+            inputs.append(headers.types().parameterType(context, slot), headers.types().parameterAccess(context, slot));
         } else {
-            reports.report(Finding.simple("ARROW01", syntax.span(parameter)));
+            reports.report(Finding.simple(issueARROW01, syntax.span(parameter)));
             return null;
         }
     }
     const annotation = syntax.arrowResult(site);
     if (annotation === null && context === null) {
-        reports.report(Finding.simple("ARROW01", syntax.span(site)));
+        reports.report(Finding.simple(issueARROW01, syntax.span(site)));
         return null;
     }
-    const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : types.resultType(context);
+    const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : headers.types().resultType(context);
     if (result === null) return null;
-    const contract = context !== null && annotation === null ? types.resultBinding(context)
+    const contract = context !== null && annotation === null ? headers.types().resultBindingId(context)
         : headers.arrowOrigins(bindings, site, inputs, result, reports);
-    return contract === null ? null : types.callable(inputs, result, contract);
+    return contract === null ? null : headers.editTypes().callable(inputs, result, contract);
 }
 
-export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Closure {
+export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Action {
     const count = syntax.parameterCount(site);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = syntax.parameter(site, slot);
         const input = types.parameterType(type, slot);
         const access = types.parameterAccess(type, slot);
-        builder.decide(parameter, new ArrowInput("ArrowParameter", input, parameter, slot, access));
-        builder.decide(syntax.child(parameter, 0), new ArrowInput("ArrowParameterName", input, parameter, slot, access));
+        const binding = builder.output.ops.addArrowInput(actArrowParameter, input, parameter, slot, access);
+        builder.decide(parameter, binding);
+        const name = builder.output.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access);
+        builder.decide(syntax.child(parameter, 0), name);
     }
-    return new Closure(type, moving);
+    return builder.output.ops.addClosure(type, moving);
 }
 
-export class PendingArrow {
-    readonly kind: "Arrow" = "Arrow";
+export class PendingArrow implements ImplicitlyCopyable {
     readonly site: NodeId;
-    private readonly bindings: Bindings;
-    private readonly headers: Headers;
-    readonly movement: MoveOperation | null;
+    readonly movement: CoreDeclaration | null;
 
-    constructor(site: NodeId, bindings: Bindings, headers: Headers, movement: MoveOperation | null) {
+    constructor(site: NodeId, movement: CoreDeclaration | null) {
         this.movement = movement;
         this.site = site;
-        this.bindings = bindings;
-        this.headers = headers;
     }
 
-    context(syntax: Syntax, expected: TypeId, reports: mut<Reports>): TypeId | null {
-        return selectContext(syntax, this.bindings, this.headers, this.site, expected, reports);
+    context(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, expected: TypeId, reports: mut<Reports>): TypeId | null {
+        return selectContext(syntax, bindings, headers, this.site, expected, reports);
     }
 
-    shape(syntax: Syntax, arm: TypeId, reports: mut<Reports>): TypeId | null {
-        return trialSignature(syntax, this.bindings, this.headers, this.site, arm, reports);
+    shape(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, arm: TypeId, reports: mut<Reports>): TypeId | null {
+        return trialSignature(syntax, bindings, headers, this.site, arm, reports);
     }
 
-    selected(syntax: Syntax, formal: TypeId, reports: mut<Reports>): TypeId | null {
-        return this.headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, formal, reports);
+    selected(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, formal: TypeId, reports: mut<Reports>): TypeId | null {
+        return headers.types().kind(formal).same(kindCallable) ? formal : this.context(syntax, bindings, headers, formal, reports);
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, node: NodeId, type: TypeId): void {
         let leaf = builder.groups(syntax, node, type);
         if (this.movement !== null) {
             const target = new MoveTarget(type, this.movement);
-            builder.decide(builder.groups(syntax, syntax.child(leaf, 0), type), target);
-            builder.decide(leaf, new MoveClosure(target));
+            const site = builder.groups(syntax, syntax.child(leaf, 0), type);
+            const operation = builder.output.ops.addMoveTarget(target);
+            builder.decide(site, operation);
+            const moved = builder.output.ops.addMoveClosure(target);
+            builder.decide(leaf, moved);
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }
         if (leaf.index() !== this.site.index()) throw new Error("Crossed arrow literal");
-        builder.decide(this.site, closureAction(syntax, builder, types, this.site, type, this.movement !== null));
+        const closure = closureAction(syntax, builder, types, this.site, type, this.movement !== null);
+        builder.decide(this.site, closure);
     }
 }
 
-export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId,
-    headers: Headers): PendingArrow | null {
+export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId): PendingArrow | null {
     let site = syntax.ungroup(node);
-    let movement: MoveOperation | null = null;
-    if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
-        const operation = bindings.callTarget(owner, site);
-        if (operation === "Absence" || operation?.kind !== "MoveOperation") return null;
+    let movement: CoreDeclaration | null = null;
+    if (syntax.kind(site).same(formCall) && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
+        const operation = bindings.coreValue(bindings.callTarget(owner, site));
+        if (operation === null || !operation.isMoveOperation()) return null;
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }
-    return syntax.kind(site) === "Arrow" && needsContext(syntax, site)
-        ? new PendingArrow(site, bindings, headers, movement) : null;
+    return syntax.kind(site).same(formArrow) && needsContext(syntax, site)
+        ? new PendingArrow(site, movement) : null;
 }

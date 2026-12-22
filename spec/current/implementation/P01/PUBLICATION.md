@@ -53,14 +53,17 @@ not trapping projections or exception handling.
 ### Physical choice at the bootstrap boundary
 
 The parent owns one small two-arm library operation `Choice<Left, Right>`
-in `platform/choice`. A left or right constructor takes ownership of
-exactly one value. `isLeft()` observes the arm; `left()` and `right()`
-borrow the matching value. The seed binding can use a private closed
+in `platform/choice`. `chooseLeft` and `chooseRight` take ownership of
+exactly one value. `isLeft` observes the arm. `leftValue` and `rightValue`
+borrow the matching value from the supplied choice. The seed uses a private closed
 discriminated union of two typed cells with the same value field.
 No absent slot, sentinel, unknown data, type argument reflection, public
 tag mutation, cast or shape inspection. Nonmatching projection is an
 invariant violation. The native shape is a concrete sum owning only the
 active payload, not both payloads or a dynamic object container.
+Name both type arguments when constructing one arm. The absent arm has
+no input equation. Likewise specify the successful type at a failed or
+crossed `Read` construction.
 
 Use `Choice<CheckedProgram, Failure>` with the failure cases represented
 as `Choice<Diagnostics, Choice<InputIssues, LimitIssue>>`. Derive the four
@@ -75,9 +78,18 @@ storage to a closed program; an outcome may be read repeatedly.
 
 ## 2. Publication is a transfer, not another checker
 
-`checked/finalize.finish` receives `Syntax` with its selected source
-unit, `Bindings`, `Headers` and `Bodies` as owned completed values, plus the
-selected `DeclarationId`. No sink, filesystem or resolution callback.
+Discovery produces a source closure and a separate ordered root
+vector. Binding consumes the closure. Once linking finishes, `Bindings`
+owns the syntax tree and its source units. The temporary dependency
+edges can be released. Headers read that tree during formation and
+subsequent queries without retaining it.
+
+`checked/finalize.finish` takes ownership of the completed `Bindings`,
+`Headers`, `Bodies` and the sole ordered root vector, plus the selected
+application `DeclarationId` or absence for a library. Publication checks
+every library root position or resolves the application entry before
+transferring the tables to the program. Readers consult the tree through
+the completed bindings. No sink, filesystem or resolution callback.
 The session alone may invoke it, after it has checked both the stop and
 error states. Check these relations at closure:
 
@@ -96,15 +108,39 @@ error states. Check these relations at closure:
    trial data participates. An inconsistent internal link fails the
    implementation, never returns a source diagnostic or an accepted prefix.
 
+For a call with a selected target, check the action at the ungrouped
+callee against the recorded signature and role. Compare source targets by
+declaration, family slot and argument environment. For methods check the
+base, receiver access, requirement head and arguments on the name, member
+and call. A library value uses its role and unique catalog position.
+Include any selected operation, pattern or conversion rule. These decisions
+are immutable values. Copying a decision preserves all its links.
+
 Check relationships linearly using existing indices. Move the actual
 owners once. Release scan scratch, mutable lookup-only builders and the
 rest of the inventory. Never publish writable table operations. The
 reader's only dependencies are completed data and typed access operations.
 The original caller can release the input and start a second check.
 
+For a declaration with a checked body or a module initializer, commit
+its lexical scope inventory once, after the complete attempt succeeds.
+The definition and all its contexts name that inventory with the same
+typed position. Each body records the source declaration, function and
+block identities and the selected signature and result. Verify the root
+scope against the binding and its range against the block. A concrete
+instance selects its own release image within that inventory. Never
+copy lexical terminal streams or cleanup lists into specialized bodies.
+
+Validate body results and static inputs without interning
+types. Compare a generator's body result against the existing Void
+domain and an extent against the existing unsigned 32-bit domain.
+For ordinary and async bodies and declared static parameters, use the
+same signature and binder projections as formation. A missing decision
+cannot be repaired during publication.
+
 ## 3. References and ranges
 
-`checked/references` defines distinct nominal `ModuleRef`, `NodeRef`,
+`checked/references` defines distinct nominal `CoreRef`, `ModuleRef`, `NodeRef`,
 `DeclarationRef`, `TypeRef`, `EntryRef`, `ScopeRef` and `ContextRef`.
 A private, unique owner identity per **completed program**, domain and
 bounded owner-local position distinguish them. No process-wide integer
@@ -113,16 +149,33 @@ by a display name. Never use public reference objects as internal row
 storage. Issue a small reference only when a client requests one.
 
 At the seed boundary the identity primitive in `platform/identity`
-creates an opaque authority per program. It issues credentials and reads
-them back only for the same authority and domain. Use actual private
-storage for the owner, domain and ordinal; a JS argument with copied
-public properties has no credential. Keep issuance unreachable through
-the public reader. A credential supplies **identity only**. All bounds
-and relationship checks belong to `checked/references` and the relevant
+creates one opaque authority for each domain of a completed program.
+Bind its invariant key to the corresponding model ID or core catalog
+declaration at construction. Issuance and validation both select this
+same authority. No call site can supply a free domain name or widen the
+key to fit an unrelated reference. The authority carries the domain.
+The credential is an implicitly copyable opaque value. It holds a private
+immutable issuer stamp, domain and position, with no loan or path back to
+the authority or program. Create a fresh stamp per authority. Node uses
+a unique symbol. Compare credentials inside the provider with
+`sameCredential` so private branding and equality work in emitted code.
+Keeping a credential after a program is released permits comparison only.
+Use `createAuthority` once per
+domain, `issueCredential` for a requested position and `inspectCredential`
+for validation. Its left arm holds the position. Its right arm reports
+whether a genuine credential had the expected domain but a different
+owner. Neither the supplied credential nor an exposed constructor may
+intercept the validating authority. A copied set
+of public properties cannot authenticate a JS argument. Keep issuance
+unreachable through the public reader. A credential supplies **identity
+only**. All bounds and relationship checks belong to `checked/references` and the relevant
 table. Native hosts may use an owner-bound identity and compact ordinal.
 Do not use JS object addresses of table elements or a weak mapping per
 syntax row. No global registry retaining prior programs.
 
+Supply the key type at each generic range construction, including an
+empty range. The same domain selects the authority, the range and its
+issued credentials. The constructor requires explicit class arguments.
 Keep the domain type invariant in the seed's emitted declarations. A
 private field alone can disappear behind a single private brand at
 declaration emit, making two unrelated domains type-compatible. Verify
@@ -135,7 +188,14 @@ brand, including that of the reference itself. Do not forward an
 authority, token or raw ordinal through any public accessor.
 
 `Read<T>` has `ok()` and branch-specific `value()` or `issue()`. Returned
-views are read-only and backed by that program. Indexed range operations
+views borrow the completed program. Source views select their file from
+its bindings. After validation, keep the appropriate typed positions for
+uses and exits. Issue the requested references from that same program
+when the client reads them. Read shared tables and capture plans through
+loans. Select the actual method or pattern payload before projecting it.
+For move validation advance a node position and borrow the operation at
+that position for one step. No caller-supplied wrapper needs to survive
+the lookup. Indexed range operations
 use `count()` and `at(position)` with a checked position in `[0,count)`.
 Invalid indices cannot access backing storage; they violate the index
 precondition. Reference-taking operations instead report ordinary
@@ -207,3 +267,10 @@ from a root to every checked fact. The source view is **not** the mutable
 input descriptor. Issue public types by re-export, not a hand-maintained
 second set of declarations. No emission, runtime target or P02 shape is
 needed to pass [the client tests](VERIFICATION.md).
+
+A checked context retains an optional specialization key. Resolve a
+present key by borrowing the registered instance. A query in a context
+without a key observes the original type. Validation and publication
+apply the same projection to signatures, arguments and receivers. A
+required concrete specialization missing from a generic executable is
+an internal error.

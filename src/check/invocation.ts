@@ -1,165 +1,184 @@
+import { chargeFlow } from "../model/charges.js";
+import { issueFINISH02, issueLOOP01 } from "../model/codes.js";
+import { kindVoid } from "../model/type-kinds.js";
+import { actBranch, actClosure } from "./action-kinds.js";
+import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
+import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { applyCaptures, capturesRestored, summarizeCaptures } from "./captures.js";
-import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./contexts.js";
-import { Control } from "./control.js";
-import { Handler, abandoned, intercept } from "./handlers.js";
-import { releaseFailure, Resources } from "./release.js";
-import { checkResult } from "./expressions.js";
+import { applyCaptures, summarizeCaptures } from "./captures.js";
+import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
+import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
+    openLoop, startTry, jumpExit, exitThrow, exitBreak, exitNormal, exitReturn, exitNoReturn, eitherArm } from "./control.js";
+import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
-import { Jump } from "./operations.js";
 import { applyEdge } from "./refinement.js";
-import { checkStatement, Statement } from "./statements.js";
+import { checkStatement, inspectArguments, Statement } from "./statements.js";
 
 class BlockScan {
-    readonly control: Control;
-    readonly loops = new List<Repetition>();
-    readonly branches = new List<Split>();
-    exits = new List<Completion>();
-    retry: Repetition | null = null;
-    valid = true;
+    control: Control;
+    loops: List<Repetition>;
+    branches: List<Split>;
+    exits: ExitStreamId;
+    valid: boolean;
 
-    constructor(syntax: Syntax, root: NodeId) {
+    constructor(syntax: Syntax, root: NodeId, exits: ExitStreamId) {
+        this.loops = createList<Repetition>();
+        this.branches = createList<Split>();
+        this.exits = exits;
+        this.valid = true;
         this.control = new Control(syntax, root);
     }
 
     reject(this: mut<BlockScan>): void {
-        const depth = this.loops.count();
+        const depth = rowCount(this.loops);
         if (depth === 0) this.valid = false;
-        else this.loops.at(depth - 1).valid = false;
+        else editRow(this.loops, depth - 1).valid = false;
     }
 }
 
-class Invocation {
+export class Invocation {
     readonly root: NodeId;
-    readonly cursor = new Statement();
-    readonly locals: LocalFlow;
-    readonly scan: BlockScan | null;
+    cursor: Statement;
+    locals: LocalFlow;
+    scan: BlockScan | null;
 
-    constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
+    constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         owner: DeclarationId, root: NodeId, site: NodeId | null) {
+        this.cursor = new Statement(site === null && syntax.kind(bindings.definition(owner)).same(formModuleConstant));
         this.root = root;
-        this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root) : null;
-        const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
-        const flow = new Initialization(constructor ? bindings.parent(owner) : null, syntax);
-        if (site === null) this.locals = new LocalFlow(flow);
-        else {
+        this.scan = syntax.kind(root).same(formBlock) ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
+        const constructor = site === null && syntax.kind(bindings.definition(owner)).same(formConstructor);
+        let arrow: ArrowBody | null = null;
+        if (site !== null) {
             const closure = builder.action(site);
-            if (closure?.kind !== "Closure") throw new Error("Missing closure");
-            this.locals = new LocalFlow(flow, new ArrowBody(site, headers.types().resultType(closure.type)));
+            if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing closure");
+            arrow = new ArrowBody(site, headers.types().resultType(closure.type));
         }
+        this.locals = new LocalFlow(syntax, constructor ? bindings.parent(owner) : null, arrow);
     }
 }
 
 export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, root: NodeId, site: NodeId | null, scopes: mut<CheckedScopes> | null,
-    requests: mut<List<NodeId>> | null, reports: mut<Reports>): boolean {
-    const creators = new List<Invocation>();
+    owner: DeclarationId, root: NodeId, site: NodeId | null, reports: mut<Reports>): boolean {
     let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site);
     const definition = bindings.definition(owner);
     if (site === null && syntax.functionModifier(definition) !== null) {
         const count = syntax.parameterCount(definition);
-        if (!reports.admitWork("flow", count, syntax.span(definition))) return false;
+        if (!reports.admitWork(chargeFlow, count, syntax.span(definition))) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.establish(syntax.parameter(definition, slot));
     }
     while (true) {
-        const arrow = frame.locals.arrow;
-        if (scopes !== null && !builder.preparation.trial() && frame.locals.resources === null) {
-            const resources = new Resources(scopes, arrow?.site ?? definition);
-            if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
-            frame.locals.resources = resources;
-            if (arrow === null && bindings.decorator(owner)?.kind === "DropDecorator"
-                && !builder.failures.protect(syntax, root, syntax.span(definition), "Drop", reports)) return false;
+        const arrow = frame.locals.arrow === null ? null : frame.locals.arrow.site;
+        if (!builder.preparation.trial() && frame.locals.resources === null) {
+            frame.locals.resources = new Resources(arrow ?? definition);
+            if (!frame.locals.resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
+            if (arrow === null && bindings.hasDropDecorator(owner)
+                && !builder.failures.protect(syntax, root, syntax.span(definition), dropRisk, reports)) return false;
         }
-        const valid = frame.scan === null
-            ? checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
-                reports, arrow === null ? requests : null) !== null
-                && (arrow === null || checkResult(syntax, builder, headers.types(),
-                    syntax.arrowResult(arrow.site) ?? arrow.site, frame.root, arrow.result, reports))
-                && capturesRestored(syntax, bindings, frame.locals, frame.root, reports)
-                && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
-                    arrow?.site ?? definition, frame.root, reports, null))
-            : checkBlock(syntax, bindings, headers, builder, owner, frame, frame.scan, scopes, reports);
+        let valid: boolean;
+        if (frame.scan === null) {
+            const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor, reports);
+            valid = exit !== null;
+            if (exit !== null && !exit.same(exitNoReturn)) {
+                const boundary = arrow ?? definition;
+                valid = frame.locals.writes.holes().complete(boundary, syntax.span(frame.root), reports)
+                    && (frame.locals.resources === null || frame.locals.resources.check(syntax, headers.types(), frame.locals.writes,
+                        boundary, frame.root, reports, builder.failures, false, frame.locals.exits, null));
+            }
+        } else valid = checkBlock(syntax, bindings, headers, builder, owner, frame.root, frame.locals, frame.cursor, frame.scan, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
-        const next = frame.cursor.suspended;
-        if (next !== null) {
-            creators.append(frame);
-            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next);
+        if (frame.cursor.inspect) {
+            frame = inspectArguments(syntax, bindings, headers, owner, builder, move(frame), reports);
+            if (reports.stopped() || builder.preparation.pending()) return false;
             continue;
         }
-        if (creators.count() === 0) return valid;
-        frame = creators.pop();
-        if (arrow === null || frame.cursor.suspended?.index() !== arrow.site.index()) throw new Error("Missing creator");
+        const next = frame.cursor.suspended;
+        if (next !== null) {
+            const creators = Initialization.suspend(move(frame));
+            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next);
+            frame.locals.writes.restoreCreators(move(creators));
+            continue;
+        }
+        const parent = Initialization.resume(move(frame));
+        if (parent === null) return valid;
+        frame = move(parent);
+        if (arrow === null || frame.cursor.suspended === null || frame.cursor.suspended.index() !== arrow.index()) throw new Error("Missing creator");
         frame.cursor.failed = !valid;
-        if (valid && !builder.preparation.trial() && bindings.captureCount(arrow.site) !== 0) {
+        if (valid && !builder.preparation.trial() && bindings.captureCount(arrow) !== 0) {
             frame.cursor.checkPlaces = true;
-            frame.cursor.failed = !summarizeCaptures(syntax, bindings, headers, builder, owner, arrow.site, reports)
-                || !applyCaptures(syntax, bindings, headers, builder, owner, arrow.site, frame.locals, reports);
+            frame.cursor.failed = !summarizeCaptures(syntax, bindings, headers, builder, owner, arrow, reports)
+                || !applyCaptures(syntax, bindings, headers, builder, owner, arrow, frame.locals, reports);
         }
         if (reports.stopped() || builder.preparation.pending()) return false;
     }
 }
 
-function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, scan: mut<BlockScan>,
+function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, scan: mut<BlockScan>,
     definition: NodeId, exit: Completion, reports: mut<Reports>): boolean {
-    const writes = locals.writes;
-    const jump = exit.kind === "Break" || exit.kind === "Continue";
+    const jump = exit.kind.jumps();
     const target = jump ? scan.control.loop() : null;
-    const abandonedOwner = abandoned(locals.handler, target);
-    if (exit.kind === "Throw" && abandonedOwner !== null && locals.resources !== null) {
-        if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), "Disposal", reports)) return false;
+    const abandonedOwner = locals.handlers.abandoned(target);
+    if (exit.kind.same(exitThrow) && abandonedOwner !== null && locals.resources !== null) {
+        if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), disposalRisk, reports)) return false;
     } else if (abandonedOwner !== null) {
-        reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
+        reports.report(Finding.release(issueFINISH02, syntax.span(exit.source), syntax.span(abandonedOwner)));
         scan.reject();
     }
-    const recipient = intercept(locals.handler, target);
-    const boundary = recipient?.site ?? (target === null ? definition
-        : exit.kind === "Break" ? target : syntax.loopBody(target));
-    if (exit.kind === "Throw") {
-        if (locals.resources !== null && !releaseFailure(syntax, builder, locals, exit.source, boundary, reports)) return false;
-    } else if (!writes.holes.complete(boundary, syntax.span(exit.source), reports)
-        || (locals.resources !== null && !locals.resources.check(syntax, writes, boundary, exit.source, reports, null))) scan.reject();
-    if (recipient !== null) return recipient.route(syntax, headers, writes, exit, reports);
+    const recipient = locals.handlers.intercept(target);
+    const boundary = recipient === null ? (target === null ? definition
+        : exit.kind.same(exitBreak) ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
+    if (exit.kind.same(exitThrow)) {
+        if (locals.resources !== null && !releaseFailure(syntax, headers.types(), builder, locals, exit.source, boundary, reports, null)) return false;
+    } else if (!locals.writes.holes().complete(boundary, syntax.span(exit.source), reports)
+        || (locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, exit.source, reports,
+            builder.failures, false, locals.exits, null))) scan.reject();
+    if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, locals.exits, null);
     const site = syntax.span(exit.source);
-    if (exit.kind === "Break" || exit.kind === "Continue") {
-        const current = scan.loops.at(scan.loops.count() - 1);
+    if (jump) {
+        let current = editLast(scan.loops);
         scan.control.resumeJump(exit.kind);
         return current.transfer(syntax, headers, locals, exit, reports);
     }
-    if (exit.kind === "Return" && (!writes.complete(syntax, bindings, exit.source, reports)
-        || (writes.loans !== null && !writes.loans.require(syntax, writes, exit.source, site, reports)))) scan.reject();
-    if (!capturesRestored(syntax, bindings, locals, exit.source, reports)) scan.reject();
+    if (exit.kind.same(exitReturn) && (!locals.writes.complete(syntax, bindings, exit.source, reports)
+        || (locals.writes.loans !== null && !locals.writes.loans.require(syntax, locals.writes, exit.source, site, reports, null, false)))) scan.reject();
     return !reports.stopped();
 }
 
-function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
+function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     scan: mut<BlockScan>, definition: NodeId, reports: mut<Reports>): boolean {
-    const handler = locals.handler;
-    if (handler === null) throw new Error("Missing handler");
+    const depth = locals.handlers.count();
+    if (depth === 0) throw new Error("Missing handler");
     const previous = scan.control.handler().body;
-    const step = handler.beginSection(syntax, headers, builder, locals.writes, scan.control, reports);
-    if (step === null) return false;
-    if (step === "Continue") {
-        const caught = syntax.catchParameter(handler.site);
-        if (caught !== null && previous.index() === syntax.tryBody(handler.site).index() && scan.control.live()
-            && locals.resources !== null && !locals.resources.register(syntax, bindings, headers, builder,
-                caught, headers.types().errorType(), "Binding", scan.control.handler().body, reports)) return false;
+    const entered = locals.handlers.edit(depth - 1).beginSection(syntax, headers, builder, locals.writes, scan.control, reports);
+    if (entered === null) return false;
+    if (entered) {
+        const site = locals.handlers.at(depth - 1).site;
+        const caught = syntax.catchParameter(site);
+        if (caught !== null && previous.index() === syntax.tryBody(site).index() && scan.control.live()
+            && locals.resources !== null) {
+            const error = headers.editTypes().errorType();
+            if (!locals.resources.register(syntax, bindings, headers, builder,
+                caught, error, bindingRelease, scan.control.handler().body, reports)) return false;
+        }
         return true;
     }
-    locals.handler = handler.parent;
+    const handler = locals.handlers.close();
+    const inner = scan.exits;
     scan.exits = handler.outer;
     if (handler.resumes()) {
-        if (!reports.admitWork("flow", handler.transfers.count(), syntax.span(handler.site))) return false;
-        for (let index: uint32 = 0; index < handler.transfers.count(); index += 1) {
-            const transfer = handler.transfers.at(index);
+        if (!reports.admitWork(chargeFlow, rowCount(handler.transfers), syntax.span(handler.site))) return false;
+        for (let index: uint32 = 0; index < rowCount(handler.transfers); index += 1) {
+            const transfer = rowAt(handler.transfers, index);
             if (!handler.resume(syntax, headers, locals.writes, transfer.state, reports)) return false;
             locals.writes.enter(true);
             if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, transfer.exit, reports)) return false;
@@ -167,144 +186,145 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
     }
     const protectedExit = syntax.catchBody(handler.site) === null ? null : syntax.tryBody(handler.site);
     const finalizer = syntax.finallyBody(handler.site);
-    if (!reports.admitWork("flow", handler.exits.count(), syntax.span(handler.site))) return false;
-    for (let index: uint32 = 0; index < handler.exits.count(); index += 1) {
-        const exit = handler.exits.at(index);
-        if (exit.kind === "Throw" && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
-        if (exit.kind !== "NoReturn" && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
-        scan.exits.append(exit);
+    const terminals = builder.activeScopes().terminalCount(inner);
+    if (!reports.admitWork(chargeFlow, terminals, syntax.span(handler.site))) return false;
+    for (let index: uint32 = 0; index < terminals; index += 1) {
+        const exit = builder.activeScopes().terminal(inner, index);
+        if (exit.kind.same(exitThrow) && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
+        if (!exit.kind.same(exitNoReturn) && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
+        builder.editScopes().record(scan.exits, exit);
     }
-    return handler.finish(syntax, headers, builder, locals, scan.control, reports);
+    return handler.finish(syntax, headers, builder, locals.writes, scan.control, reports);
 }
 
 function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, id: DeclarationId,
-    frame: mut<Invocation>, scan: mut<BlockScan>, ranges: mut<CheckedScopes> | null, reports: mut<Reports>): boolean {
-    const block = frame.root;
-    const locals = frame.locals;
-    const cursor = frame.cursor;
-    const writes = locals.writes;
-    const definition = locals.arrow?.site ?? bindings.definition(id);
-    const resultKind = headers.types().kind(locals.arrow?.result ?? headers.bodyResult(id));
-    const control = scan.control;
-    const loops = scan.loops;
-    const branches = scan.branches;
+    block: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, scan: mut<BlockScan>,
+    reports: mut<Reports>): boolean {
+    const definition = locals.arrow === null ? bindings.definition(id) : locals.arrow.site;
+    const result = locals.arrow === null ? headers.declaredBodyResult(syntax, id) : locals.arrow.result;
+    const resultKind = headers.types().kind(result);
     while (true) {
-        const point = control.point();
-        if (point === "End") break;
-        if (point === "Protect") {
-            const handler = new Handler(syntax, control.statement(), locals, scan.exits);
-            locals.handler = handler;
-            scan.exits = handler.exits;
-            control.protect();
+        const point = scan.control.point(syntax);
+        if (point.same(endBody)) break;
+        if (point.same(startTry)) {
+            locals.handlers.open(syntax, scan.control.statement(), locals.writes, scan.exits);
+            scan.exits = builder.editScopes().openStream();
+            scan.control.protect(syntax);
             continue;
         }
-        if (point === "Handler") {
+        if (point.same(handleSection)) {
             if (!handle(syntax, bindings, headers, builder, locals, scan, definition, reports)) return false;
             continue;
         }
-        if (point === "Open") {
-            const loop: Repetition = scan.retry ?? new Repetition(control.statement(), scan.exits);
-            scan.retry = loop;
-            if (!loop.start(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports)) return false;
-            scan.retry = null;
-            loops.append(loop);
+        if (point.same(openLoop)) {
+            const node = scan.control.statement();
+            const depth = rowCount(scan.loops);
+            if (depth === 0 || rowAt(scan.loops, depth - 1).node.index() !== node.index()) {
+                appendRow(scan.loops, new Repetition(node, scan.exits, builder.editScopes().openStream()));
+            }
+            let loop = editLast(scan.loops);
+            if (!loop.start(syntax, bindings, headers, id, scan.control, builder, locals, cursor, reports)) return false;
             scan.exits = loop.exits;
             continue;
         }
-        if (point === "Back") {
-            const loop = loops.at(loops.count() - 1);
-            const outcome = loop.finish(syntax, bindings, headers, id, control, builder, locals, cursor, ranges, reports);
+        if (point.same(backEdge)) {
+            const outcome = editLast(scan.loops).finish(syntax, bindings, headers, id, scan.control, builder, locals, cursor, reports);
             if (outcome === null) return false;
-            loops.pop();
-            scan.exits = loop.previous;
-            if (outcome === "Repeat") scan.retry = loop;
-            else if (!loop.valid) scan.reject();
+            scan.exits = rowAt(scan.loops, rowCount(scan.loops) - 1).previous;
+            if (!outcome.repeat() && !popRow(scan.loops).valid) scan.reject();
             continue;
         }
-        if (point === "Enter") {
-            control.enter(scan.exits.count());
+        if (point.same(enterBlock)) {
+            scan.control.enter(syntax, builder.activeScopes().terminalCount(scan.exits));
             continue;
         }
-        if (point === "Leave") {
-            const closed = control.leave();
+        if (point.same(leaveBlock)) {
+            const closed = scan.control.leave();
             if (builder.preparation.trial()) continue;
-            const boundary = closed.node.index() === block.index() ? definition : locals.handler?.boundary(syntax, closed.node) ?? closed.node;
-            if (control.live() && locals.resources !== null
-                && !locals.resources.check(syntax, writes, boundary, closed.node, reports, null)) scan.reject();
-            const cleanup = locals.resources?.leave(boundary) ?? null;
-            let guard = writes.lastGuard();
+            const depth = locals.handlers.count();
+            const boundary = closed.node.index() === block.index() ? definition
+                : depth === 0 ? closed.node : locals.handlers.at(depth - 1).boundary(syntax, closed.node);
+            if (scan.control.live() && locals.resources !== null
+                && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, closed.node, reports,
+                    builder.failures, false, locals.exits, null)) scan.reject();
+            const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);
+            let guard = locals.writes.lastGuard();
             while (guard !== null && guard.index() > closed.node.index()) {
-                writes.releaseGuard(guard);
-                guard = writes.lastGuard();
+                locals.writes.releaseGuard(guard);
+                guard = locals.writes.lastGuard();
             }
-            if (control.live() && !writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
+            if (scan.control.live() && !locals.writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
                 if (reports.stopped()) return false;
                 scan.reject();
             }
-            if (ranges === null) throw new Error("Missing lexical ranges");
-            ranges.store(bindings.scopeOf(closed.node), new ScopeExits(closed.node, closed.first, scan.exits, control.live(), cleanup));
+            builder.editScopes().store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, scan.control.live(), move(cleanup));
             continue;
         }
-        if (point === "Alternate") {
-            const split = branches.at(branches.count() - 1);
-            if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return false;
-            const action = builder.action(control.selection());
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
-                syntax.span(control.selection()), reports)) return false;
-            control.alternate();
+        if (point.same(alternateBranch)) {
+            let split = editLast(scan.branches);
+            if (!locals.writes.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
+            const action = builder.action(scan.control.selection());
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, false,
+                syntax.span(scan.control.selection()), reports)) return false;
+            scan.control.alternate(syntax);
             continue;
         }
-        if (point === "Join") {
-            if (!writes.join(branches.pop(), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return false;
-            control.join();
+        if (point.same(joinBranch)) {
+            let branch = popRow(scan.branches);
+            if (!locals.writes.join(branch, scan.control.thenContinues(), scan.control.live(), headers.editTypes(), syntax.span(scan.control.selection()), reports)) return false;
+            scan.control.join();
             continue;
         }
-        const statement = control.statement();
+        if (!point.same(nextSource)) throw new Error("Unexpected control point");
+        const statement = scan.control.statement();
         const form = syntax.kind(statement);
-        const current = loops.count() === 0 ? null : loops.at(loops.count() - 1);
-        if (form === "Break" || form === "Continue") {
-            if (current === null) {
-                if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
+        const edge = jumpExit(form);
+        if (edge !== null) {
+            const depth = rowCount(scan.loops);
+            if (depth === 0) {
+                if (!reports.report(Finding.simple(issueLOOP01, syntax.span(statement)))) return false;
                 scan.reject();
             } else {
-                builder.decide(statement, new Jump(form, headers.types().primitive("Void"), current.node));
-                if (control.live()) {
-                    const jump = new Completion(form, statement);
-                    scan.exits.append(jump);
+                const current = rowAt(scan.loops, depth - 1);
+                const jumpAction = builder.output.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node);
+                builder.decide(statement, jumpAction);
+                if (scan.control.live()) {
+                    const jump = new Completion(edge, statement, null);
+                    builder.editScopes().record(scan.exits, jump);
                     if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, jump, reports)) return false;
                 }
             }
-            control.advance(true, null);
+            scan.control.advance(syntax, true, null, false);
             continue;
         }
-        if (cursor.suspended === null) writes.enter(control.live());
+        if (!cursor.paused()) locals.writes.enter(scan.control.live());
         const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
-        if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
+        if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
-        const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
-        if (control.live() && terminator !== "Normal") {
+        const terminator = completion ?? (form.same(formReturn) ? exitReturn : exitNormal);
+        const terminal = !terminator.same(exitNormal);
+        if (scan.control.live() && terminal) {
             const exit = new Completion(terminator, statement, cursor.returned);
-            if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
-            scan.exits.append(exit);
+            if (accepted && !terminator.same(exitNoReturn) && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
+            builder.editScopes().record(scan.exits, exit);
         }
         if (!accepted) scan.reject();
-        if (form === "If") {
+        if (form.same(formIf)) {
             const action = builder.action(statement);
-            const outcome = action?.kind === "Branch" ? action.outcome : "Either";
-            branches.append(writes.split(statement));
-            if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
+            const outcome = action !== null && action.kind.same(actBranch) ? builder.output.ops.branch.get(action).outcome : eitherArm;
+            appendRow(scan.branches, locals.writes.split(statement));
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, true,
                 syntax.span(statement), reports)) return false;
-            control.advance(terminator !== "Normal", outcome, locals.pendingTruth());
-        } else control.advance(terminator !== "Normal", null);
+            scan.control.advance(syntax, terminal, outcome, locals.pendingTruth());
+        } else scan.control.advance(syntax, terminal, null, false);
     }
-    if (control.live()) {
-        if (!writes.complete(syntax, bindings, block, reports)
-            || !capturesRestored(syntax, bindings, locals, block, reports)) scan.reject();
+    if (scan.control.live()) {
+        if (!locals.writes.complete(syntax, bindings, block, reports)) scan.reject();
         if (reports.stopped()) return false;
     }
-    if (control.provesFallthrough() && resultKind !== "Void") {
+    if (scan.control.provesFallthrough() && !resultKind.same(kindVoid)) {
         const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
-            : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(id);
+            : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
         if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), resultKind))) return false;

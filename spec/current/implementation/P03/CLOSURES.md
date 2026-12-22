@@ -33,6 +33,18 @@ only. No diagnostics, decisions, instances or ownership choices of a losing
 trial can become facts of the enclosing body. Check access and loan
 obligations after selection, not as a tie breaker.
 
+Each suspended candidate keeps only its enclosing arrow context and
+the decision, header and diagnostic marks. The active trial owns its
+local answers. On a nested answer, roll back the enclosing attempt
+and retry it with that answer. Keep a single independent answer table
+for the current body attempt, keyed by arrow site and exact signature.
+Consume the waiting expectation once. A local result stays on its trial.
+Return the key of an independent result to the body attempt for recording.
+Share an answer between enclosing candidates only after checking
+independence from captures, receiver, static inputs, member lookup and
+generic context. Discard both answer domains when the body finishes or
+yields to a different preparation request.
+
 ## Creation, checking and invocation
 
 Record one Closure action at the Arrow, with its actual callable type.
@@ -52,8 +64,11 @@ The declaration's admitted syntax range covers the literal, inputs and
 body; do not walk every descendant again for every enclosing arrow.
 
 Each invocation has independent flow, loop targets, return expectation
-and terminal stream. An expression body checks an owned result in its
-context; no implicit source Return node. A block uses the same statement
+and terminal stream. An expression body checks its result with the same
+type, access and origin contract as an explicit return. Use the selected
+callable even if a contextual result has no written annotation. Keep the
+expression as the supplying site without an implicit source Return node.
+A block uses the same statement
 engine as a named body. Check fallthrough at its closing brace (BODY01),
 wrong result at the actual expression (BODY02) and illegal jumps at the
 jump (LOOP01). Index scope exits by the original lexical scope IDs even

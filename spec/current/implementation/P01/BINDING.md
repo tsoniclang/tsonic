@@ -36,10 +36,11 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `definition(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
-| `family(name)` | Local value family with ordered `count()` and `at(position)`, or absence |
+| `family(name)` | Local value family with `count()`, `first` and ordered `bindings.overload(family, position)`, or absence |
 | `exportedValue(name)` | Externally visible family for this spelling, or absence |
 | `link(site)` | Source and original declaration targets for a named edge, or absence |
-| `exported(syntax, id)` | `syntax.isExported(definition(id))`, with the same module's syntax, no retained loan or duplicate bit |
+| `exported(id)` | Explicit export on the definition in the binding owner's syntax |
+| `expressionValue(owner, node)` | Resolve the value in that owner's initializer or lexical block after checking the node kind and extent |
 
 Allocate the module scope once. Visit the module's explicit function
 children once in order. Allocate a declaration head and an empty child
@@ -48,6 +49,12 @@ The child has this module as parent. Do not insert a second symbol into
 the child or create an implicit module execution. Keep each definition's
 module, header, name and body link. The export relation points to that
 same declaration, not a second declaration or chosen body by name.
+
+While collecting class members assign consecutive positions to instance
+fields in declaration order. Constructors, methods and requirements
+occupy no field positions. Record the class width and each field's
+position in the binding table. A projection must identify a field of the
+requested class. All specializations share this ordering.
 
 Use unit-qualified `NameId` for the dense family index. Store the first
 `DeclarationId` and store the remaining IDs in order only for overloads.
@@ -65,6 +72,19 @@ first for diagnostics; a third duplicate also points to the first.
 The [signature owner](../P02/SIGNATURES.md) compares the actual input
 domains. Do not promote this fact about the zero-arity grammar into a
 language ban on overloads.
+
+Store the first declaration of each overload family directly. Only
+families with additional declarations need a tail in the binder. A
+copied descriptor identifies that tail and the exact visible width.
+A named link, operator group or candidate reader never owns or extends
+a tail. Use the same checked position for selection and observation.
+
+Resolve named links with read access to the indexed heads. Links retain
+the resulting descriptors and positions only. Transfer the collected
+rows and links to the binding owner before the lexical pass. That pass
+installs type parameters, operator slots, local names, static inputs and
+captures through the owner, including checks against earlier rows.
+Do not keep a second mutable route to an index or to its enclosing rows.
 
 ## 3. Downstream contract
 

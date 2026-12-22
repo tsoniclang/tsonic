@@ -1,15 +1,21 @@
-import type { Collection } from "../model/core.js";
+import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
+import { issueCALL03 } from "../model/codes.js";
+import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
+import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
+import { valueMode } from "../types/origins.js";
+import type { CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import { ArrayBuild, CollectionHead, EvaluationAction, FinFrom } from "./operations.js";
+import { type Action, CollectionHead, evaluation, FinFrom } from "./operations.js";
 
 export function checkArrayShape(types: Types, extent: TypeId, required: uint32 | null, site: Span,
     origin: Span, reports: mut<Reports>): boolean {
@@ -20,8 +26,8 @@ export function checkArrayShape(types: Types, extent: TypeId, required: uint32 |
     return false;
 }
 
-export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
-    collection: Collection, reports: mut<Reports>): ArrayBuild | null {
+export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
+    collection: CoreDeclaration, reports: mut<Reports>): Action | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
@@ -29,57 +35,64 @@ export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyB
         reports.report(Finding.arity(syntax.span(target), null, collection.arity(), supplied));
         return null;
     }
-    if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
-    const types = headers.types();
+    if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
     const first = syntax.child(target, 1);
     const element = headers.typeAt(first);
     const extent = headers.typeAt(syntax.child(target, 2));
-    if (element === null || extent === null || !headers.requirements().value(types, element, "SIG01", reports, syntax.span(first))) return null;
+    if (element === null || extent === null || !headers.requireInput(element, reports, syntax.span(first))) return null;
     const count = syntax.argumentCount(node);
-    const kind = types.kind(element);
-    const implicit = count === 0 && types.size(extent) !== 0 && (numeric(kind) !== null || kind === "Boolean"
-        || accepts(types, element, types.primitive("Absence"), reports, syntax.span(node)));
+    const kind = headers.types().kind(element);
+    let implicit = false;
+    if (count === 0 && !headers.types().emptyExtent(extent)) {
+        if (kind.numeric() || kind.same(kindBoolean)) implicit = true;
+        else {
+            const absence = headers.editTypes().primitive(kindAbsence);
+            implicit = accepts(headers.types(), element, absence, reports, syntax.span(node));
+        }
+    }
     const required = implicit ? null : count;
-    if (reports.stopped() || !checkArrayShape(types, extent, required, syntax.span(node), syntax.span(target), reports)) return null;
-    const inputs = new TypeList();
+    if (reports.stopped() || !checkArrayShape(headers.types(), extent, required, syntax.span(node), syntax.span(target), reports)) return null;
+    let inputs = new TypeList();
     inputs.append(element);
     inputs.append(extent);
-    const type = types.library("FixedArray", inputs);
-    builder.decide(name, new CollectionHead("ArrayName", type, collection));
-    builder.decide(target, new CollectionHead("ArrayTarget", type, collection));
-    return new ArrayBuild(type, collection, required);
+    const type = headers.editTypes().library(kindFixedArray, inputs);
+    const arrayName = builder.output.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection));
+    builder.decide(name, arrayName);
+    const arrayTarget = builder.output.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection));
+    builder.decide(target, arrayTarget);
+    return builder.output.ops.addArrayBuild(type, collection, required);
 }
 
-function checkOperands(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuilder>, node: NodeId,
+function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     required: TypeId, literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const count = syntax.argumentCount(node);
-    if (!reports.admitWork("candidate", count, syntax.span(node))) return false;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(node))) return false;
     const first = syntax.firstArgument(node);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const operand = syntax.child(node, first + slot);
-        const literal = literals?.at(first + slot) ?? null;
-        if (literal !== null) {
-            if (!literal.commit(syntax, builder, types, operand, required, reports)) return false;
+        if (literals !== null && literals.hasLiteral(first + slot)) {
+            if (!literals.literal(first + slot).commit(syntax, builder, headers.editTypes(), operand, required, reports)) return false;
             continue;
         }
-        const actual = builder.action(operand);
+        const actual = builder.actionType(operand);
         if (actual === null) return false;
-        if (!accepts(types, required, actual.type, reports, syntax.span(operand))) {
-            if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
-                syntax.span(syntax.child(node, 0)), types.kind(required), types.kind(actual.type)));
+        if (!builder.fit(syntax, headers, operand, required, actual, valueMode, reports)) {
+            if (!reports.stopped()) reports.report(Finding.mismatch(issueCALL03, syntax.span(operand),
+                syntax.span(syntax.child(node, 0)), typeName(headers.types().kind(required)), typeName(headers.types().kind(actual))));
             return false;
         }
     }
     return true;
 }
 
-export function checkArray(syntax: Syntax, types: mut<Types>, builder: mut<BodyBuilder>, node: NodeId,
-    target: ArrayBuild, literals: PendingOperands | null, reports: mut<Reports>): ArrayBuild | null {
-    return checkOperands(syntax, types, builder, node, types.argument(target.type, 0), literals, reports) ? target : null;
+export function checkArray(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
+    target: Action, literals: PendingOperands | null, reports: mut<Reports>): Action | null {
+    const element = headers.types().argument(target.type, 0);
+    return checkOperands(syntax, headers, builder, node, element, literals, reports) ? target : null;
 }
 
-export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
-    collection: Collection, literals: PendingOperands | null, reports: mut<Reports>): FinFrom | null {
+export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
+    collection: CoreDeclaration, literals: PendingOperands | null, reports: mut<Reports>): FinFrom | null {
     const callee = syntax.child(call, 0);
     const list = syntax.typeArguments(call);
     if (list === null || syntax.childCount(list) !== 1) {
@@ -94,20 +107,20 @@ export function checkFactory(syntax: Syntax, headers: Headers, builder: mut<Body
     const term = syntax.child(list, 0);
     const extent = headers.typeAt(term);
     if (extent === null) return null;
-    const types = headers.types();
-    const input = types.primitive("UInt32");
-    if (!checkOperands(syntax, types, builder, call, input, literals, reports)) return null;
-    const args = new TypeList();
+    const input = headers.editTypes().primitive(kindUInt32);
+    if (!checkOperands(syntax, headers, builder, call, input, literals, reports)) return null;
+    let args = new TypeList();
     args.append(extent);
-    const cases = new TypeList();
-    cases.append(types.library("Fin", args));
-    cases.append(types.primitive("Absence"));
-    const result = types.union(cases, reports, syntax.span(call));
+    let cases = new TypeList();
+    cases.append(headers.editTypes().library(kindFin, args));
+    cases.append(headers.editTypes().primitive(kindAbsence));
+    const result = headers.editTypes().union(cases, reports, syntax.span(call));
     if (result === null) return null;
-    const parameters = new ParameterList();
-    parameters.append(input, "ReadArgument");
-    const signature = types.callable(parameters, result);
-    const target = new CollectionHead("FinFactory", signature, collection);
-    if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, new EvaluationAction("StaticArgument", extent));
+    let parameters = new ParameterList();
+    parameters.append(input, readPassing);
+    const binding = headers.types().ownedBinding();
+    const signature = headers.editTypes().callable(parameters, result, binding);
+    const target = new CollectionHead(actFinFactory, signature, collection);
+    if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, evaluation(actStaticArgument, extent));
     return new FinFrom(result, target);
 }

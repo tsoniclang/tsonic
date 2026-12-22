@@ -1,13 +1,18 @@
+import { chargeAccess } from "../model/charges.js";
+import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
+import { actResourceCall } from "./action-kinds.js";
+import { resourceLock } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { dependencies, Loans } from "./loans.js";
+import { readAccess } from "./operands.js";
+import { Loans, dependencies, Requirements } from "./loans.js";
 import type { Place } from "./places.js";
 
 class Held {
@@ -21,54 +26,60 @@ class Held {
 }
 
 export class Guards {
-    private active = new List<Held>();
+    private active: List<Held>;
+
+    constructor() {
+        this.active = createList<Held>();
+    }
 
     last(): NodeId | null {
-        const count = this.active.count();
-        return count === 0 ? null : this.active.at(count - 1).binding;
+        const count = rowCount(this.active);
+        return count === 0 ? null : rowAt(this.active, count - 1).binding;
     }
 
     acquire(this: mut<Guards>, syntax: Syntax, binding: NodeId, target: Place | null, reports: mut<Reports>): boolean {
         if (target !== null && target.uncertain === null) {
             const site = syntax.span(binding);
-            if (!reports.admitWork("access", this.active.count(), site)) return false;
-            for (let index: uint32 = 0; index < this.active.count(); index += 1) {
-                const held = this.active.at(index);
-                if (held.definite === target) {
-                    reports.report(Finding.resource("LOCK02", site, syntax.span(held.binding)));
+            if (!reports.admitWork(chargeAccess, rowCount(this.active), site)) return false;
+            for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
+                const held = rowAt(this.active, index);
+                if (held.definite !== null && held.definite.id.index() === target.id.index()) {
+                    reports.report(Finding.resource(issueLOCK02, site, syntax.span(held.binding)));
                     return false;
                 }
             }
         }
-        this.active.append(new Held(binding, target));
+        appendRow(this.active, new Held(binding, target));
         return true;
     }
 
     release(this: mut<Guards>, binding: NodeId): void {
-        if (this.active.pop().binding.index() !== binding.index()) throw new Error("Guard release out of order");
+        if (popRow(this.active).binding.index() !== binding.index()) throw new Error("Guard release out of order");
     }
 }
 
-export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
-    if (action?.kind !== "ResourceCall" || action.target.operation !== "Lock") {
-        if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
+    if (action === null || !action.kind.same(actResourceCall) || !builder.output.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
+        if (action !== null) reports.report(Finding.resource(issueLOCK01, syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;
-    const receiver = syntax.ungroup(action.target.base);
+    const receiver = syntax.ungroup(builder.output.ops.resourceCall.get(action).target.base);
+    const type = builder.actionType(receiver);
+    if (type === null) throw new Error("Missing lock receiver");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, type, reports, Requirements.lock());
+    if (sources === null) return false;
+    writes.ensureLoans();
+    for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+        if (!Loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, null)) return false;
+    }
     const base = builder.action(receiver);
     if (base === null) throw new Error("Missing lock receiver");
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, "Read", base.type, reports, "Guard");
-    if (sources === null) return false;
-    const loans = writes.loans ??= new Loans();
-    for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        if (!loans.touch(syntax, writes, sources.at(index).place, false, syntax.span(receiver), reports)) return false;
-    }
-    const place = writes.locate(syntax, bindings.definition(owner), base);
+    const place = writes.locate(builder.output.ops, syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
-    loans.bind(writes, node, "Read", sources);
+    Loans.bind(writes, node, false, move(sources), node);
     return true;
 }

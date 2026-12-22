@@ -1,41 +1,63 @@
-import { Choice } from "./choice.js";
-import { isUint32, type uint32 } from "./core.js";
+import { chooseLeft, chooseRight, type Choice } from "./choice.js";
+import { type ImplicitlyCopyable, invalidRange, isUint32, type uint32 } from "./core.js";
 
-export type CredentialFailure = "domain" | "owner";
+class Authority<in out _Key> {
+    readonly #domain: string;
+    readonly #stamp = Symbol();
 
-export class Authority {
-    issue<Domain extends string>(domain: Domain, position: uint32): Credential<Domain> {
-        return new Credential(this, domain, position);
+    private constructor(domain: string) {
+        this.#domain = domain;
     }
 
-    read<Domain extends string>(domain: Domain, value: Credential<NoInfer<Domain>>): Choice<uint32, CredentialFailure> {
-        return Credential.inspect(this, domain, value);
+    static createAuthority<Key>(domain: string): Authority<Key> {
+        return new Authority<Key>(domain);
     }
+
+    static stamp<Key>(owner: Authority<Key>): symbol { return owner.#stamp; }
+    static domain<Key>(owner: Authority<Key>): string { return owner.#domain; }
 }
 
-export class Credential<in out Domain extends string> {
-    readonly #owner: Authority;
-    readonly #domain: Domain;
+const stamp = Authority.stamp;
+const domain = Authority.domain;
+
+class Credential<in out Key> implements ImplicitlyCopyable {
+    readonly #owner: symbol;
+    readonly #domain: string;
     readonly #position: uint32;
 
-    constructor(owner: Authority, domain: Domain, position: uint32) {
-        if (!isUint32(position)) throw new RangeError("Invalid credential position");
-        this.#owner = owner;
-        this.#domain = domain;
+    private constructor(owner: Authority<Key>, position: uint32) {
+        if (!isUint32(position)) invalidRange("Invalid credential position");
+        this.#owner = stamp(owner);
+        this.#domain = domain(owner);
         this.#position = position;
     }
 
-    same(other: Credential<Domain>): boolean {
-        return typeof other === "object" && other !== null && #owner in other
-            && this.#owner === other.#owner && this.#domain === other.#domain
-            && this.#position === other.#position;
+    static issueCredential<Key>(owner: Authority<Key>, position: uint32): Credential<Key> {
+        return new Credential<Key>(owner, position);
     }
 
-    static inspect(owner: Authority, domain: string, value: unknown): Choice<uint32, CredentialFailure> {
-        if (typeof value !== "object" || value === null || !(#owner in value) || value.#domain !== domain) {
-            return Choice.right("domain");
+    static sameCredential<Key>(left: Credential<Key>, right: Credential<Key>): boolean {
+        return typeof left === "object" && left !== null && #owner in left
+            && typeof right === "object" && right !== null && #owner in right
+            && left.#owner === right.#owner && left.#position === right.#position;
+    }
+
+    same(other: Credential<Key>): boolean { return sameCredential(this, other); }
+
+    // The failure arm answers whether the credential belongs to a peer in this domain.
+    static inspectCredential<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, boolean> {
+        if (typeof value !== "object" || value === null || !(#owner in value) || domain(owner) !== value.#domain) {
+            return chooseRight<uint32, boolean>(false);
         }
-        if (value.#owner !== owner) return Choice.right("owner");
-        return Choice.left(value.#position);
+        if (value.#owner !== stamp(owner)) return chooseRight<uint32, boolean>(true);
+        return chooseLeft<uint32, boolean>(value.#position);
     }
 }
+
+// The public credential can expose its constructor in the seed. Capture the
+// operations here so replacing a static property cannot intercept the issuer.
+export type { Authority, Credential };
+export const createAuthority = Authority.createAuthority;
+export const issueCredential = Credential.issueCredential;
+export const inspectCredential = Credential.inspectCredential;
+export const sameCredential = Credential.sameCredential;

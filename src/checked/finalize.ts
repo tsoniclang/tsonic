@@ -1,20 +1,28 @@
+import { kindInterface, kindNominal, kindVoid } from "../model/type-kinds.js";
+import { actModuleConstant } from "../check/action-kinds.js";
+import { formClass, formConstructor, formExternalFunction, formField, formInterface, formLink, formMethod,
+    formModuleConstant, formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/forms.js";
+import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass, headerConstructorBound,
+    headerDecorator, headerDecoratorName, headerDefiningName, headerExternalFunction, headerField, headerInterface,
+    headerOperatorBase, headerOperatorKey, headerReceiverName, headerReceiverParameter, headerRequirement,
+    headerStaticBound, headerTypeAlias, headerTypeHead, headerTypeParameter, headerTypeParameterName,
+    headerTypeParameters } from "../check/header-uses.js";
 import { checkOperations } from "./operations.js";
-import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
-import { ContextId, type DeclarationId, NodeId } from "../model/ids.js";
-import { Choice } from "../platform/choice.js";
+import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
+import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
-import type { uint32 } from "../platform/core.js";
+import { move, Error, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
 import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./declarations.js";
 import { CheckedProgram } from "./program.js";
 
-export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
-    selected: Choice<DeclarationId, Uint32Vector>): CheckedProgram {
-    const syntax = closure.syntax;
+export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>,
+    selected: DeclarationId | null): CheckedProgram {
+    const syntax = bindings.syntax();
     if (syntax.definitionCount() !== bindings.count() || headers.count() !== bindings.count()
         || bodies.contextCount() !== bindings.count() + bodies.instanceCount()) throw new Error("Unclosed module");
     for (let index: uint32 = 0; index < syntax.fileCount(); index += 1) {
@@ -23,8 +31,37 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         for (let position = file.start; position < file.end(); position += 1) {
             const site = new NodeId(position);
             const kind = syntax.kind(site);
-            if ((kind === "Link" || kind === "TypeLink") && bindings.link(site) === null) {
+            if ((kind.same(formLink) || kind.same(formTypeLink)) && bindings.link(site) === null) {
                 throw new Error("Unresolved module binding");
+            }
+        }
+    }
+    const interfaces = bodies.interfaces();
+    const types = headers.types();
+    for (let position: uint32 = 0; position < interfaces.tableCount(); position += 1) {
+        const witness = interfaces.table(new WitnessId(position));
+        const owner = witness.owner.index();
+        const claim = headers.contracts.atHead(witness.head);
+        const receiver = types.nominalOwner(witness.source);
+        if (!witness.ready || !types.kind(witness.source).same(kindNominal) || !types.kind(witness.destination).same(kindInterface)
+            || types.open(witness.source) || types.open(witness.destination) || types.nominalOwner(witness.destination).index() !== owner
+            || claim.environment.owner.index() !== owner || types.nominalOwner(claim.receiver).index() !== receiver.index()) {
+            throw new Error("Invalid closed interface witness");
+        }
+        const end = owner + witness.count() + 1;
+        if (end < syntax.definitionCount() && syntax.belongsTo(end, owner)) throw new Error("Incomplete witness");
+        for (let index = owner + 1; index < end; index += 1) {
+            const slot = witness.at(index - owner - 1);
+            const target = slot.target;
+            const entry = bodies.entry(bodies.targetEntry(target));
+            if (slot.requirement.index() !== index || !syntax.belongsTo(index, owner)
+                || !sameDeclarationId(headers.implementation(claim.head, slot.requirement), target.declaration)
+                || !sameDeclarationId(bindings.parent(target.declaration), receiver)
+                || entry.declaration().index() !== target.declaration.index()
+                || entry.callableType().index() !== slot.signature.index()
+                || !headers.receiverAccess(syntax, target.declaration).same(headers.receiverAccess(syntax, slot.requirement))
+                || (target.specialization !== null && !sameTypeId(bodies.instance(target.specialization).receiver, witness.source))) {
+                throw new Error("Crossed interface implementation");
             }
         }
     }
@@ -40,20 +77,21 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (bodies.context(context).declaration.index() !== position
             || bindings.definition(declaration).index() !== definition.index()
             || bindings.nameNode(declaration).index() !== name.index()
-            || bodies.useAt(name, context) !== "DefiningName") {
+            || !bodies.hasHeader(name, context, headerDefiningName)) {
             throw new Error("Inconsistent checked declaration");
         }
-        const body = bodies.context(context).body;
+        const unit = bodies.context(context);
+        const body = unit.body;
         const list = syntax.typeParameters(definition);
         if (list !== null) {
-            if (bodies.useAt(list, context) !== "TypeParameters") throw new Error("Missing type parameter list");
+            if (!bodies.hasHeader(list, context, headerTypeParameters)) throw new Error("Missing type parameter list");
             for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
                 const binder = syntax.child(list, slot);
                 const binding = syntax.child(binder, 0);
                 const type = headers.typeAt(binder);
-                if (type === null || headers.typeAt(binding)?.index() !== type.index()
-                    || bodies.useAt(binder, context) !== "TypeParameter"
-                    || bodies.useAt(binding, context) !== "TypeParameterName") throw new Error("Invalid type parameter");
+                if (type === null || !sameTypeId(headers.typeAt(binding), type)
+                    || !bodies.hasHeader(binder, context, headerTypeParameter)
+                    || !bodies.hasHeader(binding, context, headerTypeParameterName)) throw new Error("Invalid type parameter");
                 const variable = headers.types().variable(type);
                 if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
                     throw new Error("Crossed type variable");
@@ -64,33 +102,40 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     const head = syntax.constraintHead(bound);
                     const argument = syntax.child(bound, 1);
                     if (syntax.childCount(binder) !== 2 || syntax.childCount(bound) !== 2
-                        || bodies.useAt(bound, context) !== "StaticBound" || bodies.useAt(head, context) !== "TypeHead"
-                        || bindings.typeBinding(head)?.kind !== "ComptimeOperation"
-                        || headers.typeAt(argument)?.index() !== domain.index()) throw new Error("Invalid static binder");
+                        || !bodies.hasHeader(bound, context, headerStaticBound) || !bodies.hasHeader(head, context, headerTypeHead)) {
+                        throw new Error("Invalid static binder");
+                    }
+                    const operation = bindings.coreType(head);
+                    if (operation === null || !operation.isComptimeOperation()
+                        || !sameTypeId(headers.typeAt(argument), domain)) throw new Error("Invalid static binder");
                     checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(bound), context, null, domain);
                 } else if (headers.types().constructorArity(type) !== 0) {
                     if (syntax.childCount(binder) !== 2) throw new Error("Missing constructor bound");
                     const bound = syntax.child(binder, 1);
                     const head = syntax.constraintHead(bound);
                     const argument = syntax.child(bound, 1);
-                    if (bodies.useAt(bound, context) !== "ConstructorBound" || bodies.useAt(head, context) !== "TypeHead"
-                        || bindings.typeBinding(head)?.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
+                    if (!bodies.hasHeader(bound, context, headerConstructorBound) || !bodies.hasHeader(head, context, headerTypeHead)) {
+                        throw new Error("Invalid constructor binder");
+                    }
+                    const operation = bindings.coreType(head);
+                    if (operation === null || !operation.isConstructorBound() || !bodies.hasHeader(argument, context, headerArityLiteral)
                         || headers.types().threadConstrained(declaration, slot) || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
                 } else {
                     for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                         const bound = syntax.child(binder, index);
                         const owner = checkContract(syntax, bindings, headers, bodies, context, bound);
                         if (owner === null) {
-                            const capability = bindings.typeBinding(syntax.constraintHead(bound));
-                            if (capability?.kind !== "Capability") throw new Error("Missing capability");
-                            if (capability.name === "Sendable" || capability.name === "Shareable") {
-                                if (!headers.types().threadBound(declaration, slot, capability.name)) throw new Error("Missing thread bound");
+                            const capability = bindings.coreType(syntax.constraintHead(bound));
+                            if (capability === null || !capability.isCapability()) throw new Error("Missing capability");
+                            const requirement = capability.threadRequirement();
+                            if (requirement !== null) {
+                                if (!headers.types().threadBound(declaration, slot, requirement)) throw new Error("Missing thread bound");
                             } else if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
                         } else {
                             const head = syntax.constraintHead(bound);
                             for (let member = owner.index() + 1; member < bindings.count()
-                                && syntax.containingDeclaration(member) === owner.index(); member += 1) {
-                                if (headers.conformance.requirements.lookup(head.index(), member) === null) {
+                                && syntax.belongsTo(member, owner.index()); member += 1) {
+                                if (headers.requirementType(head, bindings.declarationAt(member)) === null) {
                                     throw new Error("Missing applied requirement");
                                 }
                             }
@@ -104,21 +149,22 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if ((role === null) !== (decorator === null)) throw new Error("Crossed declaration decorator");
         if (decorator !== null) {
             const site = syntax.child(decorator, 0);
-            if (bodies.useAt(decorator, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
-                || role === null || bindings.moduleValue(site) !== role
-                || (role.kind === "ReferenceDecorator" ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
+            const resolved = bindings.coreValue(bindings.moduleValue(site));
+            if (!bodies.hasHeader(decorator, context, headerDecorator) || !bodies.hasHeader(site, context, headerDecoratorName)
+                || role === null || resolved === null || !resolved.id.same(role.id)
+                || (role.isReferenceDecorator() ? !syntax.kind(definition).same(formClass) : !syntax.kind(definition).same(formMethod))) {
                 throw new Error("Invalid declaration decorator");
             }
         }
-        if (syntax.kind(definition) === "Class") {
-            const template = headers.declaredType(declaration);
+        if (syntax.kind(definition).same(formClass)) {
+            const template = headers.declaredType(syntax, declaration);
             const types = headers.types();
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Class"
+            if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerClass)
                 || types.nominalOwner(template).index() !== position
                 || types.argumentCount(template) !== syntax.typeParameterCount(definition)) throw new Error("Invalid class header");
             if (list !== null) {
                 for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-                    if (types.argument(template, slot).index() !== headers.typeAt(syntax.child(list, slot))?.index()) {
+                    if (!sameTypeId(types.argument(template, slot), headers.typeAt(syntax.child(list, slot)))) {
                         throw new Error("Crossed class argument");
                     }
                 }
@@ -127,99 +173,102 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (claims !== null) checkClaims(syntax, bindings, headers, bodies, declaration, context, claims);
             continue;
         }
-        if (syntax.kind(definition) === "Interface") {
+        if (syntax.kind(definition).same(formInterface)) {
             const self = headers.typeAt(definition);
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Interface"
+            if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerInterface)
                 || self === null || headers.types().selfOwner(self).index() !== position) throw new Error("Invalid interface");
             continue;
         }
-        if (syntax.kind(definition) === "ModuleConstant") {
-            const constant = bodies.actionAt(definition);
+        if (syntax.kind(definition).same(formModuleConstant)) {
+            const constant = bodies.actionIn(definition, context);
             const root = syntax.constantValue(definition);
-            if (id !== null || body !== null || constant?.kind !== "ModuleConstant"
-                || bodies.useAt(definition, context) !== constant.kind || headers.declaredType(declaration).index() !== constant.type.index()
-                || headers.typeAt(name)?.index() !== constant.type.index()) throw new Error("Invalid constant declaration");
+            if (id !== null || body !== null || constant === null || !constant.kind.same(actModuleConstant)
+                || headers.declaredType(syntax, declaration).index() !== constant.type.index()
+                || !sameTypeId(headers.typeAt(name), constant.type)) throw new Error("Invalid constant declaration");
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
             const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, root.index(), bindings.extent(declaration));
-            const ranges = bodies.context(context).scopes;
-            if (nested !== (ranges?.count() ?? 0) || (ranges !== null && ranges.declaration.index() !== position)) {
+            if (unit.inventory === null) throw new Error("Missing initializer scopes");
+            const ranges = bodies.scopes(unit.inventory);
+            if (nested !== ranges.count() || ranges.declaration.index() !== position) {
                 throw new Error("Unconsumed initializer scope");
             }
             scopes += nested;
             continue;
         }
-        if (syntax.kind(definition) === "TypeAlias") {
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== "TypeAlias") {
+        if (syntax.kind(definition).same(formTypeAlias)) {
+            if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerTypeAlias)) {
                 throw new Error("Invalid alias context");
             }
             checkAnnotation(bindings, headers, bodies, syntax.aliasTarget(definition), bindings.extent(declaration),
-                context, null, headers.declaredType(declaration));
+                context, null, headers.declaredType(syntax, declaration));
             continue;
         }
         const parent = bindings.parent(declaration);
         if (parent !== null) {
             for (let slot: uint32 = 0; slot < syntax.namePosition(definition); slot += 1) {
                 const modifier = syntax.child(definition, slot);
-                if (bodies.useAt(modifier, context) !== syntax.kind(modifier)) throw new Error("Crossed member modifier");
+                if (!bodies.hasHeader(modifier, context, modifierUse(syntax.kind(modifier)))) throw new Error("Crossed member modifier");
             }
         }
-        if (syntax.kind(definition) === "Field") {
-            if (parent === null || bindings.member(parent, name, "Instance")?.index() !== position
-                || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
-                || headers.typeAt(name)?.index() !== headers.declaredType(declaration).index()) throw new Error("Invalid field");
+        if (syntax.kind(definition).same(formField)) {
+            if (parent === null || !sameDeclarationId(bindings.instanceMember(parent, name), declaration)
+                || body !== null || id !== null || !bodies.hasHeader(definition, context, headerField)
+                || !sameTypeId(headers.typeAt(name), headers.declaredType(syntax, declaration))) throw new Error("Invalid field");
             checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
-                context, null, headers.declaredType(declaration));
+                context, null, headers.declaredType(syntax, declaration));
             continue;
         }
-        const constructor = syntax.kind(definition) === "Constructor";
-        if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
-            || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
+        const constructor = syntax.kind(definition).same(formConstructor);
+        if (constructor && (parent === null || !sameDeclarationId(bindings.initializer(parent), declaration)
+            || !headers.types().kind(headers.resultType(syntax, declaration)).same(kindVoid))) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
         const key = syntax.operatorKey(definition);
         if (key !== null) {
             const base = syntax.child(key, 0);
             const slot = bindings.operatorMethod(declaration);
-            if (parent === null || slot === null || bindings.operatorFamily(parent, slot.operator) !== slot.family
-                || bindings.moduleValue(base) !== slot.table || bodies.useAt(key, context) !== "OperatorKey"
-                || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
-        } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
-            || bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance")?.index() !== position)) {
+            const table = bindings.coreValue(bindings.moduleValue(base));
+            if (parent === null || slot === null || !bindings.hasOperator(parent, slot)
+                || table === null || !table.isOperatorTable() || table.id.position !== slot.tablePosition
+                || !bodies.hasHeader(key, context, headerOperatorKey)
+                || !bodies.hasHeader(base, context, headerOperatorBase)) throw new Error("Invalid operator key");
+        } else if ((form.same(formRequirement) || form.same(formMethod) || form.same(formStaticMethod)) && (parent === null
+            || !sameDeclarationId(form.same(formStaticMethod) ? bindings.staticMember(parent, name)
+                : bindings.instanceMember(parent, name), declaration))) {
             throw new Error("Crossed method");
         }
         const receiver = syntax.receiver(definition);
         if (receiver !== null) {
             const binding = syntax.child(receiver, 0);
             const type = parent === null ? null : headers.typeAt(bindings.definition(parent));
-            if (type === null || bodies.useAt(receiver, context) !== "ReceiverParameter"
-                || bodies.useAt(binding, context) !== "ReceiverName" || headers.typeAt(binding)?.index() !== type.index()
-                || headers.typeAt(receiver)?.index() !== type.index()) throw new Error("Wrong explicit receiver");
+            if (type === null || !bodies.hasHeader(receiver, context, headerReceiverParameter)
+                || !bodies.hasHeader(binding, context, headerReceiverName) || !sameTypeId(headers.typeAt(binding), type)
+                || !sameTypeId(headers.typeAt(receiver), type)) throw new Error("Wrong explicit receiver");
             checkAnnotation(bindings, headers, bodies, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), context, null, type);
         }
         const annotation = constructor ? null : syntax.result(definition);
-        if (form === "ExternalFunction") {
-            const contract = headers.external.contract(syntax, declaration);
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== form || parent !== null
-                || contract === null || contract.start() !== syntax.span(definition).start()
+        if (form.same(formExternalFunction)) {
+            const contract = syntax.external(headers.external.selected(syntax, declaration));
+            if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerExternalFunction) || parent !== null
+                || contract.start() !== syntax.span(definition).start()
                 || contract.parameterCount() !== syntax.parameterCount(definition)) throw new Error("Invalid external binding");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;
         }
-        if (form === "Requirement") {
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Requirement" || parent === null
-                || syntax.kind(bindings.definition(parent)) !== "Interface") throw new Error("Invalid requirement");
+        if (form.same(formRequirement)) {
+            if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerRequirement) || parent === null
+                || !syntax.kind(bindings.definition(parent)).same(formInterface)) throw new Error("Invalid requirement");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;
         }
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        if (body === null) throw new Error("Missing checked body");
-        scopes += body.scopes.count();
+        if (body === null || unit.inventory === null) throw new Error("Missing checked body");
+        const ranges = bodies.scopes(unit.inventory);
+        const exits = ranges.exits(scope);
+        scopes += ranges.count();
         const template = syntax.isTemplate(position);
-        const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
-            : form === "Method" ? template ? "MethodTemplate" : "Method"
-            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
-            : template ? "FunctionTemplate" : "Function";
+        const expectedRole = callableUse(form, template);
         if (!template) {
             if (id === null || id.index() !== entries || bodies.contextOf(id).index() !== context.index()) {
                 throw new Error("Missing entry or context");
@@ -230,49 +279,53 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const width = bodies.width(context);
             for (let slot: uint32 = 1; slot < width; slot += 1) {
                 const concrete = bodies.context(new ContextId(context.index() + slot));
-                if (concrete.instance === null || concrete.declaration.index() !== position
-                    || concrete.entry === null || concrete.entry.index() !== entries
+                if (concrete.specialization === null) throw new Error("Missing template specialization");
+                const instance = bodies.instance(concrete.specialization);
+                if (instance.declaration.index() !== position || concrete.declaration.index() !== position
+                    || concrete.entry === null || concrete.entry.index() !== entries || instance.entry().index() !== entries
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
-                    || concrete.body === null || concrete.instance.signature.index() !== concrete.body.callableType().index()
-                    || concrete.body.resultType().index() !== headers.bodyResult(declaration, concrete.instance.signature).index()
-                    || headers.types().open(concrete.instance.signature) || concrete.body.root() !== body.root()) {
+                    || concrete.body === null || instance.signature.index() !== concrete.body.callableType().index()
+                    || !headers.matchesBodyResult(syntax, declaration, instance.signature, concrete.body.resultType())
+                    || headers.types().open(instance.signature) || concrete.inventory === null
+                    || concrete.inventory.index() !== unit.inventory.index() || concrete.body.declaration().index() !== position
+                    || concrete.body.functionNode().index() !== definition.index() || concrete.body.body().index() !== block.index()) {
                     throw new Error("Unclosed template instance");
                 }
                 entries += 1;
             }
         }
         if (bindings.blockNode(scope).index() !== block.index()
-            || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
-            || body.declaration().index() !== declaration.index()
-            || body.functionNode().index() !== definition.index()
-            || body.scopes.first().index() !== scope.index() || body.body().index() !== block.index()
-            || body.callableType().index() !== headers.callableType(declaration).index()
-            || body.resultType().index() !== headers.bodyResult(declaration).index()
-            || bodies.useAt(definition, context) !== expectedRole
-            || bodies.useAt(block, context) !== "Block"
-            || bodies.exitOf(scope, context) !== body.root()) {
+            || (annotation !== null && headers.annotation(syntax, declaration).index() !== annotation.index())
+            || body.declaration().index() !== position || body.functionNode().index() !== definition.index()
+            || body.body().index() !== block.index() || ranges.declaration.index() !== position || ranges.first().index() !== scope.index()
+            || exits.block.index() !== block.index()
+            || body.callableType().index() !== headers.callableType(syntax, declaration).index()
+            || !headers.matchesBodyResult(syntax, declaration, headers.callableType(syntax, declaration), body.resultType())
+            || !bodies.hasHeader(definition, context, expectedRole)
+            || !bodies.hasHeader(block, context, headerBlock)) {
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
-        const outer = checkExits(syntax, bindings, bodies, body.scopes, body.root());
+        const outer = checkExits(syntax, bindings, bodies, ranges, scope);
         const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, block.index() + 1, end);
-        if (outer + nested !== body.scopes.count()) throw new Error("Unconsumed body scope");
+        if (outer + nested !== ranges.count()) throw new Error("Unconsumed body scope");
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
-    if (!selected.isLeft()) {
-        const roots = selected.right();
-        if (roots !== closure.roots || roots.count() === 0) throw new Error("No library root");
+    if (selected === null) {
+        if (roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
-        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.right(roots)));
+        const library = chooseRight<ApplicationEntry, Uint32Vector>(move(roots));
+        return new CheckedProgram(new ProgramData(move(bindings), move(headers), move(bodies), move(library)));
     }
-    const root = bodies.entryFor(selected.left());
+    const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
-    const file = syntax.file(closure.roots.at(0));
+    const file = syntax.file(roots.at(0));
     const name = file.findName("main");
-    if (closure.roots.count() !== 1 || name === null || bindings.exportedValue(name)?.at(0).index() !== selected.left().index()) {
+    const family = roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
+    if (family === null || family.first.index() !== selected.index()) {
         throw new Error("Crossed application root");
     }
-    const published = new ApplicationEntry(file.position, root);
-    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.left(published)));
+    const application = chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root));
+    return new CheckedProgram(new ProgramData(move(bindings), move(headers), move(bodies), move(application)));
 }

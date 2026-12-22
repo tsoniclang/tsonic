@@ -1,3 +1,7 @@
+import { chargeSelection } from "../model/charges.js";
+import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../model/codes.js";
+import { kindVoid } from "../model/type-kinds.js";
+import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -9,19 +13,19 @@ import type { Syntax, SyntaxFile } from "../syntax/tree.js";
 export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers,
     reports: mut<Reports>): DeclarationId | null {
     if (reports.stopped()) return null;
-    if (!reports.admitWork("selection", 1, syntax.span(file.root()))) return null;
+    if (!reports.admitWork(chargeSelection, 1, syntax.span(file.root()))) return null;
     const name = file.findName("main");
     if (name !== null && bindings.broken(name, true)) return null;
     const exported = name === null ? null : bindings.exportedValue(name);
     const local = name === null ? null : bindings.family(name);
     const candidates = local ?? exported;
-    const id = candidates === null ? null : candidates.at(0);
-    if (id !== null && !headers.resolved(id)) return null;
+    const id = candidates === null ? null : candidates.first;
+    if (id !== null && !headers.resolved(syntax, id)) return null;
     if (id !== null && candidates !== null && candidates.count() > 1) {
         for (let slot: uint32 = 1; slot < candidates.count(); slot += 1) {
-            const other = candidates.at(slot);
-            if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
-            if (!headers.resolved(other)) return null;
+            const other = bindings.overload(candidates, slot);
+            if (!reports.admitWork(chargeSelection, 1, syntax.span(bindings.nameNode(other)))) return null;
+            if (!headers.resolved(syntax, other)) return null;
             if (!headers.sameDomain(id, other)) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
                 break;
@@ -29,32 +33,32 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         }
         return null;
     }
-    if (id !== null && exported !== null && exported.at(0).index() !== id.index()) {
-        const other = syntax.span(bindings.nameNode(exported.at(0)));
+    if (id !== null && exported !== null && exported.first.index() !== id.index()) {
+        const other = syntax.span(bindings.nameNode(exported.first));
         reports.report(Finding.overloadedEntry(other, syntax.span(bindings.nameNode(id))));
         return null;
     }
-    if (id === null || exported === null || syntax.kind(bindings.definition(id)) === "ExternalFunction") {
+    if (id === null || exported === null || syntax.kind(bindings.definition(id)).same(formExternalFunction)) {
         if (file.parsed.complete()) {
             const end = file.parsed.unit().text().length;
             const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));
-            reports.report(Finding.simple("ENTRY01", span));
+            reports.report(Finding.simple(issueENTRY01, span));
         }
         return null;
     }
     const definition = bindings.definition(id);
     const list = syntax.typeParameters(definition);
     if (list !== null) {
-        reports.report(Finding.simple("ENTRY05", syntax.span(list)));
+        reports.report(Finding.simple(issueENTRY05, syntax.span(list)));
         return null;
     }
     if (syntax.parameterCount(definition) !== 0) {
-        reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
+        reports.report(Finding.simple(issueENTRY03, syntax.span(syntax.parameter(definition, 0))));
         return null;
     }
-    const kind = headers.types().kind(headers.resultType(id));
-    if (kind !== "Void") {
-        reports.report(Finding.entryResult(syntax.span(headers.annotation(id)), kind));
+    const kind = headers.types().kind(headers.resultType(syntax, id));
+    if (!kind.same(kindVoid)) {
+        reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), kind));
         return null;
     }
     return id;

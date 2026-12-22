@@ -47,8 +47,8 @@ scope, reinterpret an example, create a second model, change a contract
 or replace a failing check with a weaker one.
 
 - Use the supplied imports exactly. A return type is not a promise that
-  every conventional method exists. `Choice` tests `isLeft()`, **not**
-  `isRight()`. Call only the matching projection. `SourceText.content()`
+  every conventional method exists. Use `isLeft(choice)` to select
+  `leftValue(choice)` or `rightValue(choice)`. `SourceText.content()`
   returns text; a `SourceUnit` is not a `SourceText`. `ModuleId` and
   `ModuleKey` have separate owners.
 - Named exports and real constructors. Explicit relative `.js` for source

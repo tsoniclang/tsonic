@@ -21,6 +21,19 @@ selection phase.
   value. An unavailable transfer fails without another candidate.
   No selection on result type, initializer expectations,
   permissions or the existence of a convenient implementation.
+  Project a numeric operation to its overloadable slot or absence.
+  Within that slot, an owner's complete family is identified by its
+  first declaration. Two applications of one owner contribute the
+  family once, before charging candidates. Different owners contribute
+  their families in operand order. Verify the selected declaration
+  and the resolved core table position at publication.
+- Keep one ordered candidate source on the expression visit. A declaration
+  source indexes its family and, for two distinct operator owners, the
+  second family after the first. A method source keeps its first receiver
+  selection and allocates additional rows only for further selections.
+  Preserve positions through contextual input, preview, ranking, commitment
+  and flow effects. Only a call can preview contextual arguments. Keep
+  intrinsic operations separate from these candidates.
 - A formal slot is an ordinary type, an unrestricted type constructor of
   fixed positive arity, or a particular static domain. A unary constructor
   must accept every ordinary type; testing today's concrete argument is
@@ -34,13 +47,22 @@ selection phase.
   nor a future caller solves an open equation. Use default literal types
   only for still-free direct slots. Validate every promised bound after
   applying the actual enclosing and method environments.
+- For a deferred callable equation retain the formal, the input span
+  and either the checked argument type or the pending arrow. Release
+  the checked operation before trying arms. Read types again after
+  forming an arrow signature. A retry uses the same input and the
+  current solution, including newly fixed alternatives.
 - Test scalar fit, inclusion and nominal interface delivery, then take the unique candidate
   dominating every other viable one position by position. A tied generic
   is not worse because it is generic. No trial mutates ownership, publishes
   a speculative diagnostic or forwards a losing candidate's requirements.
   An unavailable prerequisite suspends the containing check. Resume with
   the same inputs once available. A work refusal is terminal, never a
-  failed overload.
+  failed overload. Keep the first argument mismatch as its source site,
+  corresponding parameter site when present, and expected and actual
+  domains. For a failed choice use the failing leaf's site. Form its
+  diagnostic only when reporting. If no candidate fits, an argument
+  mismatch precedes an inference failure, which precedes wrong arity.
 
 ## One requirement, multiple promises
 
@@ -81,12 +103,45 @@ bounds cannot change that answer.
   forward its existing interface slot. A method may accept weaker prerequisites,
   never stronger ones. An ordinary overload chosen in the definition stays
   chosen; there is no second search in specialization or in a target.
+- Retain the selected environment, including its ordered argument
+  sequence key, from inference through a suspended evaluation and
+  checked reads. Compare the exact environment and declaration on
+  the method and its name. For a nested instance, project each term
+  into the implementing declaration's context. Check the resulting
+  slots on first demand. A call with only a containing receiver has
+  no method argument range.
+- The selected operation supplies the direct source declaration and
+  argument environment to specialization, evaluation and checked reads.
+  Project these facts without copying the mutable operation. Constructors
+  use their selected initializer and containing type. An indirect function
+  supplies its own declaration and arguments. Where evaluation has a
+  linked destination or a witness slot, use its verified implementation.
+  Preserve distinct public endpoints for indirect and external calls.
+- Assign each new request an immutable instance ID in discovery order.
+  Its owner retains the single mutable row. Preserve that ID in call
+  destinations, witness slots, pending work, closure creators and
+  checked contexts. Resolve the row when reading its images. The
+  final ordering of entry points never renumbers requests. Use zero
+  for the unspecialized case in compact indexes and one plus the
+  request position for a concrete instance.
 
 ## Interface delivery and invocation
 
 Use [interface values](../../GENERICS.md#interface-values) and the
 [invocation contract](../../LLD.md#5-read-surface). Distinguish **where
 the implementation is proved** from **where a method is called**.
+
+Store the argument environment once per claim, indexed by its source
+head. Group claim positions by receiver in source order. Keep the first
+position directly and allocate additional positions only for multiple
+claims. A match and a suspended witness request identify their selected
+head. Resume against that exact claim. Read the claim table separately
+from updating requirement signatures and implementation answers.
+Keep both indexes private to conformance. A generic receiver's answer
+is a signature type ID. A concrete claim's answer is a method declaration
+ID. Test readiness against the matching index for the same head and
+requirement after resuming a request. A check that continued after a
+diagnostic or a missing annotation can still have no answer.
 
 1. **Signatures.** For each eligible applied interface, a slot is the
    exact requirement declaration in that application. Enumerate in
@@ -100,12 +155,66 @@ the implementation is proved** from **where a method is called**.
    Identity needs no adaptation. A class needs the exact applied claim;
    a variable needs that bound. This is a directed fit, not type equality,
    a new inference equation, or permission to widen a writable location.
+   When two separately checked claims close to one exact application,
+   keep the first matching head as proof. Both use the same class
+   member for each requirement. Count matching destination arms once
+   each, independent of the number of proofs for an arm.
    At a union destination use the exact arm first; fail ambiguous
    interface delivery rather than breaking a tie by declaration order.
    A losing trial commits no acquisition, witness, effect edge or entry.
    On commitment preserve the selected operation and attach delivery to
    its supplying occurrence in this context. For a choice of different
    suppliers, record the deliveries at the arms; execute only the one taken.
+   If a conditional or coalescing argument has no ordinary join and
+   there is no single fixed input, retain the pending arms during the
+   argument preview. Every arm must fit the same substituted formal.
+   A contextual join ranks as a nonexact fit. It supplies no inference
+   equation and cannot invent an interface or a union. Thus for
+   `draw(flag ? new Tile() : new Disk(), scale)`, a Shape input can
+   accept both claims. Two equally good destinations remain ambiguous.
+   Keep an ordinary join for inference and exact ranking when it exists.
+   In `flag ? new Tile() : null`, prefer an exact `Tile | null` parameter.
+   A `Shape | null` parameter can also take those two arms individually.
+   A stored `Tile | null` has no such arm expressions to contextualize.
+   Store each unresolved pair once in its argument preview. Refer to a
+   nested pair by position and a typed leaf by its site and type. Visit
+   the left arm first, charging each pair and leaf. Open an already
+   joined union expression only for the candidate being considered.
+   The finishing visit hands an unresolved pair to its parent separately
+   from a checked action. Groups forward the same pair. Only the original
+   leaf site supplies an argument mismatch. A missing decision without
+   a retained pair stays a failed or interrupted check.
+   Discard the pairs when the preview ends, including on failure or
+   a dependency request. A winning signature retains no preview position.
+   Check the actual argument under the winner after rewinding the trial.
+   Move the call visit onto the inquiry stack. Keep its callee and
+   existing literal operands there once. Save the next argument position,
+   pending operand count, reachability and checked-operation state.
+   Append only the trial suffix. Keep the winner on the inquiry statement
+   while rolling back. Discard the suffix, restore the saved state and
+   return the visit with the winner to the caller. A failed or interrupted
+   inquiry discards its visit with the unfinished statement.
+   Keep pending literal owners, contextual arrows and unresolved pairs
+   in separate ranges at the visit. Begin each range at its first input
+   position. Use one exclusive end for the visit and save it on preview
+   entry. Restore that end across all three ranges. Discard a range
+   that started in the suffix. An arrow exists exactly when its range
+   remains. Never rescan the retained prefix to find one.
+   Rank ordinary calls and operators with the current invocation's flow.
+   Only the preview and a visit tracking a loop choice need storage for
+   viable alternatives. Filter
+   candidate owners in source order, preserving the first diagnostic
+   site and signature even if an entire context fails. Only the winner
+   transfers its inferred arguments and thread obligations. When loop
+   analysis needs the other viable choices, retain their family positions
+   and substituted signatures in order, including the winner's.
+   For each tracked place keep the least and greatest mutation among
+   continuing choices in the order read, payload, whole. Apply common
+   writes directly. Link the extra possible write to its varying inputs.
+   Keep an alternative that stops execution for the continuation decision
+   alone. Revisit the choice if the contributing read changes.
+   Read the committed delivery at its original occurrence, including
+   any surrounding group, when recording the installed alternative.
 3. **Linking.** A bound supplier in a template retains the proof
    obligation until substitution. For a class, share one witness per
    (closed class application, applied interface, actual claim head).
@@ -130,7 +239,9 @@ the implementation is proved** from **where a method is called**.
    on each exit. Without a sufficient guarantee, do not infer purity,
    non-failure, independence or transfer safety. Never let an owned
    delivery hide required completion, a guard or a shorter-lived origin.
-   Overwriting an owned slot releases its old concrete payload, not the
+   A known completion obligation is already an error in the declaring
+   body, even without a concrete caller. Recheck open storage when closing
+   each requested instance. Overwriting an owned slot releases its old concrete payload, not the
    incoming one. A borrowed receiver owes no owner cleanup.
 6. **Required evaluation.** Use the actual selected witness in the
    evaluator's private value or location and run only the reached method

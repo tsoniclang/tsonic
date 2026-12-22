@@ -1,25 +1,30 @@
-import type { Bindings } from "../binding/scopes.js";
+import { chargeLiteral } from "../model/charges.js";
+import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
+import { type Bindings, StaticInput } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, type List } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { readLiteral } from "../types/literals.js";
+import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
 function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
     const head = syntax.constraintHead(bound);
-    const binding = bindings.typeBinding(head);
+    const binding = bindings.coreType(head);
     if (binding === null) return 0;
-    if (binding.kind === "ConstructorBound" && syntax.childCount(bound) === 2) {
+    if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
-        if (syntax.kind(argument) === "IntegerArgument") {
+        if (syntax.kind(argument).same(formIntegerArgument)) {
             const span = syntax.span(argument);
-            if (!reports.admitWork("literal", span.end() - span.start(), span)) return 0;
-            const value = readLiteral(syntax.fileOf(argument).parsed.unit().text(), span, "Integer");
-            if (value !== null && value.numerator.bits() <= 32 && value.numerator.low() !== 0) return value.numerator.low();
+            if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return 0;
+            let value = new Literal(false);
+            if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span)) {
+                const arity = positiveWord(value);
+                if (arity !== null) return arity;
+            }
         }
     }
     reports.report(Finding.kindBound(syntax.span(bound)));
@@ -37,15 +42,27 @@ export class Application {
 }
 
 export class Kinds {
-    readonly applications = new List<Application>();
-    private constrained = new PairIndex();
-    private first = new PairIndex();
-    private arguments = new PairIndex();
-    private shapes = new PairIndex();
-    private declarations = new PairIndex();
-    private restricted = new PairIndex();
-    private requests = new PairIndex();
-    private statics = new PairIndex();
+    applications: List<Application>;
+    private constrained: PairIndex;
+    private first: PairIndex;
+    private arguments: PairIndex;
+    private shapes: PairIndex;
+    private declarations: PairIndex;
+    private restricted: PairIndex;
+    private requests: PairIndex;
+    private statics: PairIndex;
+
+    constructor() {
+        this.applications = createList<Application>();
+        this.constrained = new PairIndex();
+        this.first = new PairIndex();
+        this.arguments = new PairIndex();
+        this.shapes = new PairIndex();
+        this.declarations = new PairIndex();
+        this.restricted = new PairIndex();
+        this.requests = new PairIndex();
+        this.statics = new PairIndex();
+    }
 
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
@@ -61,31 +78,35 @@ export class Kinds {
                 for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                     const bound = syntax.child(binder, index);
                     const head = syntax.constraintHead(bound);
-                    const role = bindings.typeBinding(head);
-                    if (role === null) continue;
-                    if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) continue;
-                    if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
+                    const role = bindings.coreType(head);
+                    if (role === null) {
+                        const source = bindings.sourceType(head);
+                        if (source === null) continue;
+                        if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.index(), 0, 0);
+                        else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        continue;
+                    }
+                    if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
+                    if (role.isConstructorBound() && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;
                         if (arity > 0) types.declareKind(owner, position, arity);
                         continue;
                     }
-                    if (role.kind === "Source" && syntax.kind(role.site) === "Interface") {
-                        this.constrained.insert(owner.index(), 0, 0);
-                        continue;
-                    }
-                    if (role.kind !== "Capability" || head.index() !== bound.index()) {
+                    if (!role.isCapability() || head.index() !== bound.index()) {
                         if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
                         continue;
                     }
-                    const previous = this.first.insert(binder.index(), role.position, head.index());
+                    const previous = this.first.insert(binder.index(), role.id.position, head.index());
                     if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new NodeId(previous))))) return false;
-                    if (role.name === "Sendable" || role.name === "Shareable") {
+                    const thread = role.threadRequirement();
+                    if (thread !== null) {
                         this.constrained.insert(owner.index(), 0, 0);
-                        types.declareThread(owner, position, role.name);
+                        types.declareThread(owner, position, thread);
                         continue;
                     }
-                    if (!grantsTransfer(transfer, role.name)) transfer = role.name;
+                    const requirement = role.transferRequirement();
+                    if (requirement !== null && !grantsTransfer(transfer, requirement)) transfer = requirement;
                 }
                 if (transfer !== null) {
                     this.constrained.insert(owner.index(), 0, 0);
@@ -110,7 +131,7 @@ export class Kinds {
         const parameters = syntax.typeParameters(syntax.definition(owner.index()));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
-        if (this.constrained.lookup(owner.index(), 0) !== null) this.applications.append(new Application(owner, target));
+        if (this.constrained.lookup(owner.index(), 0) !== null) appendRow(this.applications, new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             if (types.binderDomain(owner, slot) !== null) {
                 this.statics.insert(syntax.child(target, slot + 1).index(), 0, syntax.child(parameters, slot).index());
@@ -120,16 +141,16 @@ export class Kinds {
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
-            while (syntax.kind(site) === "GroupedType") site = syntax.child(site, 0);
-            if (syntax.kind(site) === "TypeName") this.requests.insert(site.index(), 0, binder.index());
+            while (syntax.kind(site).same(formGroupedType)) site = syntax.child(site, 0);
+            if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.index(), 0, binder.index());
             else if (!reports.report(Finding.kindArgument(syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;
     }
 
-    staticBinder(node: NodeId): NodeId | null {
+    staticBinder(node: NodeId): StaticInput | null {
         const index = this.statics.lookup(node.index(), 0);
-        return index === null ? null : new NodeId(index);
+        return index === null ? null : new StaticInput(new NodeId(index));
     }
 
     binder(node: NodeId): NodeId | null {

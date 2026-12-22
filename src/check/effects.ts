@@ -1,140 +1,165 @@
-import type { Family } from "../binding/links.js";
-import type { ExternalContract } from "../model/external.js";
+import { chargeFlow } from "../model/charges.js";
+import { kindNever } from "../model/type-kinds.js";
+import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
+import { payload, read, whole, type Write } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { View } from "./dependencies.js";
-import type { Candidate } from "./inference.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
-import type { Place } from "./places.js";
-import type { Methods } from "./selection.js";
-
-type Write = "Read" | "Payload" | "Whole";
+import type { Place, PlaceId } from "./places.js";
+import type { Candidates, ViableCandidates } from "./selection.js";
 
 class Effects {
-    readonly place: Place;
-    common: Write = "Whole";
-    possible: Write = "Read";
+    readonly place: PlaceId;
+    common: Write;
+    possible: Write;
 
-    constructor(place: Place) { this.place = place; }
+    constructor(place: PlaceId) {
+        this.common = whole;
+        this.possible = read;
+        this.place = place;
+    }
 
     include(this: mut<Effects>, write: Write): void {
-        if (write === "Read" || this.common === "Whole") this.common = write;
-        if (write === "Whole" || this.possible === "Read") this.possible = write;
+        if (this.common.exceeds(write)) this.common = write;
+        if (write.exceeds(this.possible)) this.possible = write;
     }
+
+    varies(): boolean { return this.possible.exceeds(this.common); }
 }
 
-function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
-    contract: ExternalContract | null, failure: boolean): Write {
-    if (types.parameterAccess(signature, slot) !== "MutArgument") return "Read";
-    if (contract !== null) {
-        const parameter = contract.parameter(slot);
-        const writes = failure ? parameter.failureWrite() : parameter.normalWrite();
-        if (writes === "None") return "Read";
-        if (writes === "Contents") return "Payload";
+class ChoiceEffect implements ImplicitlyCopyable {
+    private readonly state: uint32;
+
+    constructor(state: uint32) {
+        if (state > 2) throw new Error("Unknown choice effect");
+        this.state = state;
     }
-    return place.storage.index() === types.parameterType(signature, slot).index() ? "Whole" : "Payload";
+
+    deferred(): boolean { return this.state !== 0; }
+    conditionalExit(): boolean { return this.state === 2; }
+}
+
+export const knownEffects = new ChoiceEffect(0);
+const pendingWrite = new ChoiceEffect(1);
+const pendingExit = new ChoiceEffect(2);
+
+function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
+    writes: Write | null): Write {
+    if (writes !== null && !writes.whole()) return writes;
+    return place.storage.index() === types.parameterType(signature, slot).index() ? whole : payload;
 }
 
 export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
     writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>,
-    failure: boolean = false): boolean {
+    failure: boolean): boolean {
     const types = headers.types();
-    const signature = selectedSignature(action);
-    if (action.kind === "OperatorUpdate") {
+    const signature = selectedSignature(builder.output.ops, action);
+    if (action.kind.same(actOperatorUpdate)) {
         const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports);
+        const place = writes.locate(builder.output.ops, syntax, owner, left);
+        return writes.invalidate(place, false, syntax.span(node), reports, null);
     }
-    if (action.kind === "MethodCall" && action.target.access === "Mut") {
-        const base = builder.action(syntax.ungroup(action.target.base));
-        const receiver = writes.locate(syntax, owner, base);
-        if (!writes.invalidate(receiver, false, syntax.span(node), reports)) return false;
+    if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.mutatesReceiver()) {
+        const base = builder.action(syntax.ungroup(builder.output.ops.methodCall.get(action).target.base));
+        const receiver = writes.locate(builder.output.ops, syntax, owner, base);
+        if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
-    if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
+    if (!reports.admitWork(chargeFlow, types.parameterCount(signature), syntax.span(node))) return false;
+    const external = action.kind.same(actExternalCall) ? headers.external.selected(syntax, builder.output.ops.externalCall.get(action).target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
-        if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
+        if (!types.parameterAccess(signature, slot).mutable()) continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
-        const place = writes.locate(syntax, owner, argument);
+        const place = writes.locate(builder.output.ops, syntax, owner, argument);
         if (place === null) continue;
-        const mode = mutation(types, signature, slot, place, action.kind === "ExternalCall" ? action.contract : null, failure);
-        if (mode !== "Read" && !writes.invalidate(place, mode === "Whole", syntax.span(node), reports)) return false;
+        let rule: Write | null = null;
+        if (external !== null) {
+            const parameter = syntax.external(external).parameter(slot);
+            rule = failure ? parameter.failure : parameter.normal;
+        }
+        const mode = mutation(types, signature, slot, place, rule);
+        if (mode.changes() && !writes.invalidate(place, mode.whole(), syntax.span(node), reports, null)) return false;
     }
     return true;
 }
 
 export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: NodeId, writes: mut<Initialization>,
-    node: NodeId, action: Action, family: Methods | Family | null, candidates: List<Candidate>, headers: Headers,
-    reports: mut<Reports>): "Known" | "PendingWrite" | "PendingExit" | null {
+    node: NodeId, action: Action, family: Candidates, candidates: ViableCandidates, headers: Headers,
+    reports: mut<Reports>): ChoiceEffect | null {
     const types = headers.types();
-    if (family === null) throw new Error("Missing overload family");
-    const iteration = writes.iteration();
-    const dependencies = writes.choices();
-    if (iteration === null || dependencies === null) throw new Error("Unbound selection dependencies");
+    if (!writes.hasIteration()) throw new Error("Unbound selection dependencies");
     const site = syntax.span(node);
-    const inputs = new List<View>();
-    const effects = new List<Effects>();
-    if (!reports.admitWork("flow", candidates.count(), site)) return null;
+    let inputs = createList<View>();
+    let effects = createList<Effects>();
+    if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
     let stops = false;
     let continues = false;
     for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-        if (types.kind(types.resultType(candidates.at(index).signature)) === "Never") stops = true;
+        if (types.kind(types.resultType(candidates.signature(index))).same(kindNever)) stops = true;
         else continues = true;
     }
-    if (!continues) return "Known";
+    if (!continues) return knownEffects;
     let varies = false;
-    if (family.kind === "Methods" && action.kind === "MethodCall") {
-        const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
+    if (family.hasMethods() && action.kind.same(actMethodCall)) {
+        const receiver = writes.locate(builder.output.ops, syntax, owner, builder.action(syntax.ungroup(builder.output.ops.methodCall.get(action).target.base)));
         if (receiver !== null) {
-            const effect = new Effects(receiver);
-            if (!reports.admitWork("flow", candidates.count(), site)) return null;
+            let effect = new Effects(receiver.id);
+            if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-                if (types.kind(types.resultType(candidates.at(index).signature)) === "Never") continue;
-                const method = family.method(candidates.at(index).position);
-                effect.include(method.access === "Mut" ? "Payload" : "Read");
+                if (types.kind(types.resultType(candidates.signature(index))).same(kindNever)) continue;
+                const method = family.method(candidates.position(index));
+                effect.include(method.mutatesReceiver() ? payload : read);
             }
-            varies = effect.common !== effect.possible;
-            effects.append(effect);
+            varies = effect.varies();
+            appendRow(effects, move(effect));
         }
     }
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
-        if (!reports.admitWork("flow", candidates.count(), site)) return null;
+        if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
         const argument = syntax.ungroup(syntax.argument(node, slot));
-        const place = writes.locate(syntax, owner, builder.action(argument));
+        const place = writes.locate(builder.output.ops, syntax, owner, builder.action(argument));
         if (place === null) continue;
-        const effect = new Effects(place);
-        const domain = types.parameterType(candidates.at(0).signature, slot);
+        let effect = new Effects(place.id);
+        const domain = types.parameterType(candidates.signature(0), slot);
         let distinct = false;
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-            const signature = candidates.at(index).signature;
+            const signature = candidates.signature(index);
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
-            if (types.kind(types.resultType(signature)) === "Never") continue;
-            const contract = headers.external.contract(syntax, family.at(candidates.at(index).position));
-            effect.include(mutation(types, signature, slot, place, contract, false));
+            if (types.kind(types.resultType(signature)).same(kindNever)) continue;
+            if (!types.parameterAccess(signature, slot).mutable()) {
+                effect.include(read);
+                continue;
+            }
+            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
+            const position = headers.external.lookup(definition);
+            const rule = position === null ? null : syntax.external(position).parameter(slot).normal;
+            effect.include(mutation(types, signature, slot, place, rule));
         }
         if (distinct) {
-            const read = iteration.read(argument);
-            if (read !== null) inputs.append(read);
+            const input = writes.iterationRead(argument);
+            if (input !== null) appendRow(inputs, input);
         }
-        if (effect.common !== effect.possible) varies = true;
-        if (effect.possible !== "Read") effects.append(effect);
+        if (effect.varies()) varies = true;
+        if (effect.possible.changes()) appendRow(effects, move(effect));
     }
-    if ((!varies && !stops) || inputs.count() === 0) return "Known";
-    const source = dependencies.defer(node, site, inputs);
-    for (let index: uint32 = 0; index < effects.count(); index += 1) {
-        const effect = effects.at(index);
-        if (effect.common !== "Read" && !writes.invalidate(effect.place, effect.common === "Whole", site, reports)) return null;
-        if (effect.common !== effect.possible && !writes.invalidate(effect.place, effect.possible === "Whole",
-            site, reports, source)) return null;
+    if ((!varies && !stops) || rowCount(inputs) === 0) return knownEffects;
+    const source = writes.deferChoice(node, site, move(inputs));
+    for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
+        const effect = rowAt(effects, index);
+        const place = writes.placeTable().at(effect.place);
+        if (effect.common.changes() && !writes.invalidate(place, effect.common.whole(), site, reports, null)) return null;
+        if (effect.varies() && !writes.invalidate(place, effect.possible.whole(), site, reports, source)) return null;
     }
-    if (!stops) return "PendingWrite";
+    if (!stops) return pendingWrite;
     writes.conditional(source);
-    return "PendingExit";
+    return pendingExit;
 }

@@ -37,7 +37,22 @@ and `entry()` in the former or `libraryCount()` and `libraryModule(i)` in
 the latter. A library can have zero executable entries. No module root has
 an implicit execution context. Entry enumeration does not authorize a call.
 
+For binding, compute strongly connected components over reached source
+edges. Keep the discovery and traversal stacks local. Append each finished
+component directly to its owner's file order and record its exclusive
+end there. This dependency order does not renumber public modules.
+
 ## One syntax owner
+
+Finish the local edge row before transferring it and its parsed file
+to the discovery lists. Canonicalize those two lists together in place.
+The discovery queue names the module at each remaining position and
+the inverse names its current slot plus one. For each reached module
+in inventory order, swap it into the next public position and repair
+the displaced module's inverse. Translate edge positions only after
+every inverse is final. Transfer each parsed file once into the syntax
+owner. Use a reverse stack order internally to take files in forward
+order without shifting a suffix.
 
 Each reached file closes one set of local syntax rows and its original
 line index. The program assigns disjoint contiguous node and name ranges
@@ -82,19 +97,35 @@ Never use the display path as identity, even when every file has the same path.
   Charge one work unit per path before resolution. Resolve its decoded text
   in the importing module, not at the process working directory. A relative
   path requires a final `.js`; match its normalized logical `.ts` source
-  within that instance only. A destination enters the queue once. After
+  within that instance only. The relative-path owner appends each retained
+  directory and its slash in one part, first from the importing path and
+  then from the requested path. Skip a dot. A parent removes one part and
+  fails at the root. Reject empty directory components and a missing
+  basename. All offsets are UTF-16 positions in the original strings.
+  Ask the standard catalog first. For a source path the directory
+  returns an admitted module identity on success. It reports a missing
+  or ambiguous destination at the original path span and spelling,
+  including on normalization failure. Retain an absent edge for a failed
+  occurrence unless reporting was limited.
+  A destination enters the queue once. After
   discovery translate edges into reached positions, preserving occurrence
   order. No shared map keyed only by specifier.
 - Index intact declarations before linking. Partition the graph iteratively
   into maximal mutually reachable groups; process dependencies first. Collect
   all named imports and exports in a group before following a single forward.
-  Resolve forwards by explicit stack. A back edge to an unresolved named
+  Resolve forwards by explicit stack of group positions. Keep each
+  group and its pending edges in the owner table. Enter once, leave
+  the current edge pending while resolving a dependency, advance once
+  when the dependency is known and retire the edge list at completion.
+  A failed prerequisite takes precedence over cycle detection. A back edge to an unresolved named
   forward has no defining declaration; that is not a module cycle with real
   definitions at both ends. Propagate failed prerequisites without reporting
   new missing names or entry errors caused only by the first failure.
 - For each file and name distinguish local and public namespaces. Each can
   contain both a type and a value family. A named direct export exposes only
-  exported overloads, in source order. A local export list explicitly
+  exported overloads, in source order. Reuse the descriptor when all
+  declarations are exported. A proper nonempty subset gets its own
+  descriptor and stores only its additional declarations. A local export list explicitly
   exposes the named local binding. A type-only link never forwards values.
   Clashing contributions to the same namespace are BIND01, not overloads
   merged across modules. Discard pending edges at settlement.
@@ -178,6 +209,12 @@ initializer with the ordinary expression owner; in particular a constant
 reference is not a flexible literal. Never manufacture an executable
 entry, block or writable location for a constant.
 
+Only the root invocation of a module constant checks an initializer.
+A nested arrow has its own result and a contextual inquiry cannot
+enqueue requests. Append mandatory initializer sites in the same order
+as their checked decisions. Save and rewind their prefix with the body
+mark, then service settled sites through the module evaluator.
+
 Keep value requests distinct from type requests. Use the
 [mandatory evaluation rules](../../GENERICS.md#mandatory-evaluation).
 For example, `const left:boolean = true || right; const right = left;`
@@ -224,13 +261,28 @@ uses and coverage in the same publication pass as callable declarations.
 Check each initializer against the headers it uses before evaluating
 it. A header waiting for a value does not prevent checking an unrelated
 initializer. Follow prerequisites with the same declaration stack as
-body and value requests. Preserve actual request sites across suspended
+body and value requests. Give each waiting domain or declaration one
+task in the header table. Each prerequisite records a source site and
+either a task key or a constant declaration. Keep the key on the demand
+stack and the cursor, active depth and completion in the owning row.
+Advance past an input only after the needed answer is available.
+Release this table after the header work settles.
+
+Preserve actual request sites across suspended
 headers and include executing calls between the last such suspension
 and the closing read in a cycle diagnostic. A concrete required invocation evaluates actuals in source order
 and uses the selected declaration, never an overload search from actual
 values. Only execute an available checked body. The checker, not the
 evaluator, opens a missing declaration. The session keeps one ordered
-stack of demands. Nested initializer reads identify their enclosing active
+stack of demands. Each step holds its source and the exact body,
+initializer, signature task, witness requirement or instance key.
+Keep this path readable while checking the active item. The driver
+owns the mutable initializer and specialization cursors separately.
+Create each cursor on entry, use the top cursor for that role, and
+remove it only on completion of its matching request. A pending
+application preserves the caller until the application is opened.
+
+Nested initializer reads identify their enclosing active
 request until answered. A shared dependency with an answer is not a cycle.
 
 If a module evaluation waits for a function, retain its execution stack
@@ -248,7 +300,9 @@ A flow truth query cannot assume the result it helps compute. For
 `const result = test(false)`, a read of result behind a runtime
 parameter may be unexecuted. Keep both possibilities while checking
 such a test with no independent answer. An actual execution that reads
-that pending result instead reports CONST02. An explicit static input or
+that pending result instead reports CONST02. Keep the provisional flow
+answer out of the ordinary operand cache. A later demand must still
+observe the producer or diagnose the dependency. An explicit static input or
 a mandatory operand check cannot substitute an unknown value. Ordinary
 recursive calls need only a header for selection; recursion during
 evaluation executes distinct activations and spends the ordinary

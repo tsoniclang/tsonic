@@ -1,84 +1,70 @@
-import type { NumericKind } from "../model/core.js";
-import type { uint32 } from "../platform/core.js";
-import { Wide } from "../platform/wide.js";
+import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt8, type NumericDomain } from "../model/type-kinds.js";
+import { NumericBits } from "../platform/bits.js";
+import { Error, type uint32 } from "../platform/core.js";
+import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,
+    type Wide, wideBits, wideLength, wideWord } from "../platform/wide.js";
 import type { Literal } from "./literals.js";
 
-const one = Wide.of(1);
-
-export class NumericBits {
-    readonly kind: "Number" = "Number";
-    readonly high: uint32;
-    readonly low: uint32;
-
-    constructor(magnitude: Wide) {
-        this.high = magnitude.high();
-        this.low = magnitude.low();
-    }
+export function widthOf(domain: NumericDomain): uint32 {
+    if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
+    if (domain.same(domainInt16) || domain.same(domainUInt16)) return 16;
+    if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) return 32;
+    if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) return 64;
+    throw new Error("Missing numeric width");
 }
 
-export function widthOf(domain: NumericKind): uint32 {
-    switch (domain) {
-        case "Int8":
-        case "UInt8": return 8;
-        case "Int16":
-        case "UInt16": return 16;
-        case "Int32":
-        case "UInt32":
-        case "Float32": return 32;
-        case "Int64":
-        case "UInt64":
-        case "Float64": return 64;
-    }
+export function signedInteger(domain: NumericDomain): boolean {
+    return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64);
 }
 
-export function signedInteger(domain: NumericKind): boolean {
-    return domain === "Int8" || domain === "Int16" || domain === "Int32" || domain === "Int64";
-}
-
-function biasedExponent(value: Literal, numeratorBits: uint32, bias: uint32): uint32 {
-    const denominatorBits = value.denominator.bits();
+function biasedExponent(numerator: Wide, denominator: Wide, numeratorBits: uint32, bias: uint32): uint32 {
+    const denominatorBits = wideLength(denominator);
     if (numeratorBits + bias <= denominatorBits + 1) return 1;
     const upper = numeratorBits + bias - denominatorBits;
     const comparison = numeratorBits < denominatorBits
-        ? value.numerator.shift(denominatorBits - numeratorBits).compare(value.denominator)
-        : value.numerator.compare(value.denominator.shift(numeratorBits - denominatorBits));
+        ? compareWide(shiftLeftWide(numerator, denominatorBits - numeratorBits), denominator)
+        : compareWide(numerator, shiftLeftWide(denominator, numeratorBits - denominatorBits));
     return comparison < 0 ? upper - 1 : upper;
 }
 
-function roundEven(value: Literal, exponent: uint32, scale: uint32): Wide {
-    const above = scale > exponent ? value.numerator.shift(scale - exponent) : value.numerator;
-    const below = scale < exponent ? value.denominator.shift(exponent - scale) : value.denominator;
-    const base = above.quotient(below);
-    const midpoint = above.remainder(below).shift(1).compare(below);
-    if (midpoint > 0 || (midpoint === 0 && (value.sticky || (base.low() & 1) !== 0))) return base.add(one);
-    return base;
+function roundEven(above: Wide, below: Wide, sticky: boolean, offset: Wide): Wide {
+    const base = quotientWide(above, below);
+    const midpoint = compareWide(shiftLeftWide(remainderWide(above, below), 1), below);
+    if (midpoint > 0 || (midpoint === 0 && (sticky || (lowWord(base) & 1) !== 0))) {
+        return addWide(offset, addWide(base, wideWord(1)));
+    }
+    return addWide(offset, base);
 }
 
-function floatBits(value: Literal, negative: boolean, width: uint32): NumericBits | null {
+export function floatBits(numerator: Wide, denominator: Wide, sticky: boolean, negative: boolean, width: uint32): NumericBits | null {
     const fraction: uint32 = width === 32 ? 23 : 52;
     const bias: uint32 = width === 32 ? 127 : 1023;
-    const sign = negative ? one.shift(width - 1) : Wide.of(0);
-    const numeratorBits = value.numerator.bits();
-    if (numeratorBits === 0) return new NumericBits(sign);
-    const exponent = biasedExponent(value, numeratorBits, bias);
+    const sign = negative ? shiftLeftWide(wideWord(1), width - 1) : wideWord(0);
+    const numeratorBits = wideLength(numerator);
+    if (numeratorBits === 0) return wideBits(sign);
+    const exponent = biasedExponent(numerator, denominator, numeratorBits, bias);
     if (exponent > 2 * bias) return null;
-    const significand = roundEven(value, exponent, fraction + bias);
-    const offset = Wide.of(exponent - 1).shift(fraction);
-    const bits = offset.add(significand);
-    if (bits.compare(Wide.of(2 * bias + 1).shift(fraction)) >= 0) return null;
-    return new NumericBits(sign.add(bits));
+    const scale = fraction + bias;
+    const offset = shiftLeftWide(wideWord(exponent - 1), fraction);
+    const bits = scale > exponent ? roundEven(shiftLeftWide(numerator, scale - exponent), denominator, sticky, offset)
+        : scale < exponent ? roundEven(numerator, shiftLeftWide(denominator, exponent - scale), sticky, offset)
+        : roundEven(numerator, denominator, sticky, offset);
+    if (compareWide(bits, shiftLeftWide(wideWord(2 * bias + 1), fraction)) >= 0) return null;
+    return wideBits(addWide(sign, bits));
 }
 
-export function encodeLiteral(value: Literal, negative: boolean, domain: NumericKind): NumericBits | null {
+export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null {
     const width = widthOf(domain);
-    if (domain === "Float32" || domain === "Float64") return floatBits(value, negative, width);
-    if (value.form !== "Integer") return null;
-    const magnitude = value.numerator;
-    const signed = signedInteger(domain);
-    const limit = one.shift(signed ? width - 1 : width);
-    if (negative && magnitude.bits() !== 0) {
-        if (!signed || magnitude.compare(limit) > 0) return null;
-        return new NumericBits(one.shift(width).subtract(magnitude));
+    if (domain.same(domainFloat32) || domain.same(domainFloat64)) {
+        return floatBits(value.numerator, value.denominator, value.sticky, negative, width);
     }
-    return magnitude.compare(limit) < 0 ? new NumericBits(magnitude) : null;
+    if (value.floating) return null;
+    const signed = signedInteger(domain);
+    const limit = shiftLeftWide(wideWord(1), signed ? width - 1 : width);
+    if (negative && wideLength(value.numerator) !== 0) {
+        if (!signed || compareWide(value.numerator, limit) > 0) return null;
+        return wideBits(subtractWide(shiftLeftWide(wideWord(1), width), value.numerator));
+    }
+    return compareWide(value.numerator, limit) < 0 ? wideBits(value.numerator) : null;
 }

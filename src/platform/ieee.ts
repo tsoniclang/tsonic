@@ -1,25 +1,38 @@
-import type { float64, mut, uint32 } from "./core.js";
-import { Wide } from "./wide.js";
+import { NumericBits } from "./bits.js";
+import type { float64, mut } from "./core.js";
 
-export class FloatCodec {
+class FloatCodec {
     readonly #bytes = new DataView(new ArrayBuffer(8));
 
-    unpack(this: mut<FloatCodec>, high: uint32, low: uint32, single: boolean): float64 {
-        if (single) {
-            this.#bytes.setUint32(0, low);
-            return this.#bytes.getFloat32(0);
-        }
-        this.#bytes.setUint32(0, high);
-        this.#bytes.setUint32(4, low);
-        return this.#bytes.getFloat64(0);
+    private constructor() {}
+
+    static createFloatCodec(): FloatCodec {
+        return new FloatCodec();
     }
 
-    pack(this: mut<FloatCodec>, value: float64, single: boolean): Wide {
+    static unpackFloat(codec: mut<FloatCodec>, bits: NumericBits, single: boolean): float64 {
+        const bytes = codec.#bytes;
         if (single) {
-            this.#bytes.setFloat32(0, value);
-            return Wide.of(this.#bytes.getUint32(0));
+            bytes.setUint32(0, bits.low);
+            return bytes.getFloat32(0);
         }
-        this.#bytes.setFloat64(0, value);
-        return Wide.words(this.#bytes.getUint32(0), this.#bytes.getUint32(4));
+        bytes.setUint32(0, bits.high);
+        bytes.setUint32(4, bits.low);
+        return bytes.getFloat64(0);
+    }
+
+    static packFloat(codec: mut<FloatCodec>, value: float64, single: boolean): NumericBits {
+        const bytes = codec.#bytes;
+        if (single) {
+            bytes.setFloat32(0, value);
+            return new NumericBits(0, bytes.getUint32(0));
+        }
+        bytes.setFloat64(0, value);
+        return new NumericBits(bytes.getUint32(0), bytes.getUint32(4));
     }
 }
+
+export type { FloatCodec };
+export const createFloatCodec = FloatCodec.createFloatCodec;
+export const packFloat = FloatCodec.packFloat;
+export const unpackFloat = FloatCodec.unpackFloat;

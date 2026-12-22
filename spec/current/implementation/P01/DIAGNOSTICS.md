@@ -67,6 +67,22 @@ this implementation**, not necessarily illegal in Tsonic. Do not use it
 for a missing component of an otherwise implemented declaration.
 Use the exact precedence in [Syntax](SYNTAX.md) and [Checking](CHECKING.md).
 
+Syntax implements the source index with one operation returning a
+resolved location for a source span. Select its exact file by key,
+validate the span against that unit and obtain line and column together
+from one search of the completed cursor. A diagnostic owns the resolved
+primary and related locations and the published scalar facts. Discard
+the original finding and pending span trail with the session. An empty
+related range needs no backing list.
+
+After a specialization attempt, retain its nonempty request chain
+once for the contiguous group of new findings. Charge each finding for
+the incoming sites and its existing trail in that order before attaching
+the chain. At publication retain the original related location, then the
+existing trail, then the inducing calls nearest first. Omit the first
+call if it is already the original related location. The association
+must survive sorting and ends when the locations have been resolved.
+
 ## Counter ownership
 
 `model/limits` defines `LimitIssue`, the charge site (including the
@@ -99,16 +115,37 @@ returns null or false immediately after recording it. A bad input ends
 `Problems` with an input issue, not a limit. No sink is needed to render
 a completed issue. Never build a second account from raw project fields.
 
+At a source debit with no evaluation chain, supply the operation
+and span directly. Materialize the charge site on first refusal only.
+Preserve the previously constructed chain for an evaluation debit.
+Trial marks save only a count. Restore only speculative syntax nodes
+or abandoned diagnostic rows and only while the session is live.
+A refusal is terminal. No trial can restore consumed work, instances,
+evaluation steps or allocated bytes.
+
 Each debit returns a boolean. A refused debit records **once** the
 dimension, admitted count before the request, requested increment,
 ceiling and cause site. The cause is the actual input activity (inventory
 or module key) or current module, operation and span. During evaluation
 `site.request()` points to the inducing constant read or original request,
 then to the preceding read, ending at null. Do not invent calls for syntax
-nesting. Check supplied
-widths first. A view wider than UInt32 cannot be truncated to create a
+nesting.
+
+Each live evaluation has one request history. A site records its span and
+the length of its active prefix. An inducing edge writes the parent span
+at the next position. Syntax nesting reuses the same prefix. Siblings may
+reuse positions beyond that prefix. Preserve the history with a suspended
+evaluation, including when a separate scalar query runs during a fault.
+On refusal transfer the history to the limit and expose only the refusing
+site's prefix, nearest request first. Each reader step takes constant work.
+No failure needs to traverse the stack or allocate a copy of the chain.
+
+Check supplied widths first. A view wider than UInt32 cannot be truncated to create a
 request: report byte capacity with the original external width, before
 converting it to a row length. Preserve it at the input binding.
+The full requested width uses uint64. Only a successful checked
+narrowing supplies the uint32 input to the byte counter, including
+zero. Widen a refused counter request exactly for the same observation.
 
 | Dimension | Before what | Cost and site |
 | --- | --- | --- |
@@ -170,9 +207,12 @@ read a payload to obtain an address. Bindings reserve a slot on execution.
 Each reached statement or block control cursor costs one step, one
 active frame and 16 bytes; revisiting a loop body pays again even if it
 is empty. Expression uses within a statement pay their own charges.
-A parked initializer's live frames count while checking its callee and
-all nested dependencies. Restore that depth on resumption, not the
-consumed units. Thus `const n = comptime(square(8));` for a direct
+A release step remains live during its hook. Count the hook activation
+and all open statement cursors when the hook enters an expression or
+releases a local. The hook activation ends before field descent.
+A parked initializer's live frames, including open cursors, count while
+checking its callee and all nested dependencies. Restore that depth on
+resumption, not the consumed units. Thus `const n = comptime(square(8));` for a direct
 `return x * x;` has six expression frames, two cursors, one argument,
 one scratch reservation and two materialized results: eight steps,
 five simultaneous frames and 592 bytes.

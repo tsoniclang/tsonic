@@ -55,6 +55,9 @@ implicit copy of reference counts. Custom cleanup and mandatory completion
 exclude structural copy. Explicit copy of a view never copies the referent;
 only shared loans may duplicate, retaining all origins. Implicit copying
 is a semantic right, not evidence that a large physical copy is cheap.
+Copying through a direct read alias of a view retains the loans in the
+view. The alias must remain valid for the read. The copy does not
+require the original view's storage to survive that read.
 The compiler may elide unobservable copies, never alias independent mutable
 values. No size or target heuristic changes the capability.
 
@@ -109,6 +112,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   of every returning expression including each conditional arm.
 - Assigning to a place requiring cleanup first establishes the replacement,
   then relinquishes any still-owned old value and installs the new one.
+  Replacing an owned view can discard its expired loans after last use.
+  A write through a loan and cleanup that observes the old view both
+  count as uses and require the corresponding backing to remain valid.
   A live loan forbids invalidation. A failed RHS does not undo earlier moves
   or effects. See [Resources](RESOURCES.md).
 
@@ -309,6 +315,13 @@ ambiguous or extra fields, duplicates and a body that swaps the left and
 right origins are errors. A single explicit input can cover an opaque
 generic carried subtree; forwarding it preserves its actual inner mapping.
 
+Forwarding an owned `StereoView` as a `StereoView` preserves each
+corresponding field. Both may name the same input. Rebuilding its left
+field from the input's right field violates that promise, including after
+moving the input into a local. Wrapping the pair adds an outer field
+without changing which loan supports each side. Where a result cannot
+identify a corresponding input path, keep all possible supports.
+
 A value containing a loan is lifetime-bound transitively through fields,
 union arms, fixed arrays, generic storage and closure environments. It can
 be moved and returned by value while its supporting origins live. It cannot
@@ -356,10 +369,21 @@ uses of one capture and applies the ordinary rules for partial moves.
 Capturing an owned view still carries its loans. A borrowed input cannot be
 turned into an owner. Make an explicit copy into a local first if needed.
 Capture mode never changes because an optimizer discovered an escape.
+When a callback replaces an outer binding, its borrowed captures must
+remain live through their last use in the outer scope. A moved snapshot
+can survive the block that created it. Its own borrowed parts still obey
+their individual lifetimes, including any use by cleanup.
 
 Function values are repeatable. Every invocation must leave captured state
-initialized. Calling a writing closure needs exclusive access to the
+initialized on success and on escaping failure. For example, after
+moving a field out of an owned capture, restore it even if a later call
+throws. A restoring `finally` can do this before the error escapes.
+Calling a writing closure needs exclusive access to the
 environment: a mutable local, fresh owner or `mut<() => R>` parameter.
+A callable reached through a mutable result or a mutable loan field
+also requires exclusive invocation. For `(flag ? a : b)()` check each
+supplier under its own requirement. A reader in one arm does not
+weaken the writer in the other arm or itself require mutable storage.
 A shared function input or ordinary exported arrow type promises read-call
 access; do not erase a stronger invocation requirement into it. Do not
 transfer a capture out on invocation and leave it consumed. No untracked

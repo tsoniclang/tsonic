@@ -60,6 +60,11 @@ one continuation. Reject octal, incomplete escapes and unpaired surrogates;
 two escaped code units that form a scalar are acceptable in a string.
 An actual CR/LF or EOF before the closing quote is SYN09. Keep a malformed
 string opaque to recovery; SYN10 describes invalid escape or scalar data.
+An absent quoted token means the closing quote was never reached.
+A closed token carries its decoded string or absence for a malformed
+escape. An empty string is a successful value. The scanner assigns SYN09
+or SYN10 from these two decisions. Allocate a text buffer only on the
+first escape. Keep the raw substring path for an unescaped token.
 Module specifiers use the same token decision, not a path-specific decoder.
 
 Consume numeric separators only between two digits of the same component
@@ -69,6 +74,17 @@ leading sign remains an operator. Preserve source digits without computing
 a value, even for enormous exponents. SYN08 covers malformed boundaries,
 including JS bigint suffixes, leading-zero integers and invalid digits.
 The scalar owner decides magnitude, defaulting, fit and rounding.
+
+Each component starts with an immutable indication of whether the first
+digit has already been consumed. Update a local flag after each digit
+or separator. Return absence for a malformed token. Otherwise report
+whether a dot or exponent selected floating form. The scanner publishes
+the corresponding Integer or Float token. A failed lookahead restores
+the input position and the previous line-break decision.
+Token recognition returns a lexical code on failure. Lookahead stops
+at that failure without reporting it. Only the consuming scan submits
+the code and current token range and installs an Error token if the
+report was admitted.
 
 ## Interactions
 

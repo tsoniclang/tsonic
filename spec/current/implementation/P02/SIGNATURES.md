@@ -43,6 +43,18 @@ bucket link. Hashes select buckets only. Native compilations can use an
 exact dictionary over two fixed-width fields. Iteration order, hash width
 and growth never choose the first declaration.
 
+Represent input access once. Read, mutable and owned inputs have codes
+zero, one and two. Use those codes for parameter sequences, equality
+and the signature mask. Decoding a stored position selects one of the
+three immutable modes. A parameter supplies a read loan, a mutable loan
+or an owned local respectively. This conversion is distinct from the
+origin contract for a result. Keep the public argument names at the
+checked observation boundary. An instance method and its requirement
+use the same input modes for their receiver. An omitted instance receiver
+is read. A static selection has no receiver mode and keeps the qualifier
+as its source base. Compare the receiver mode by value before linking a
+requirement to its implementation.
+
 The core declarations `mut` and [`owned`](../P06/OWNED.md) have no value
 binding. Resolve each by identity through the usual prelude and links.
 In an input each modifies the outer
@@ -80,6 +92,11 @@ not construct the answer from a guessed node offset in the backend.
 ## Nested annotations
 
 Use an explicit stack for groups and right-associated arrow results.
+Keep the current type in the top row. Only the rows beneath it count
+as enclosing levels when admitting a new group, argument list or map.
+Start a fresh row for each nested production and retire it only when
+its own closing event is complete. Keep the enclosing diagnostic
+production separate from the current delimiter and union state.
 After an opening parenthesis consume a possible first name once. A colon
 introduces an input; an empty pair requires an arrow. A callable's result
 extends through a union. Group a callable used as an arm. Type arrows
@@ -178,6 +195,49 @@ interning the vector and one per request before lookup. On a miss charge
 each reached structural edge before descent. Rebuilding unions also pays
 their usual normalization costs.
 
+Keep the live header inventory with the session. The body builder
+borrows the completed lexical bindings. It receives the current headers
+when fitting an expression, including candidate checks, committed
+arguments, initializers and each arm of a choice. A pending arrow keeps
+its source site and movement operation. Supply the active bindings and
+headers during inference, ranking and commitment. Do not retain another
+header inventory across retries. At body closure supply the session
+type table to seal the selected environments.
+
+Inspect the active formation through a read loan. Save a delayed range
+by value. End each lookup before evaluating its input or recording the
+term. Resume that range against the same type table. The header owner
+also supplies disjoint tables to the member check. A query of a formal
+value requirement returns its reason. Only a selected handoff adds a
+forwarding edge, subject to rollback at the enclosing attempt.
+
+The session owns the type table. Inspect it with `types()` and obtain
+an exclusive grant with `editTypes()` at an operation that interns or
+changes data. Keep access local to that use when the same computation
+also consults the headers. An inspecting consumer cannot install a type
+or an origin binding. Only the parameter list updates its parallel type
+and access sequences. Only the type table interns a result binding.
+
+Assign environment identities in the session type table. Header formation
+and body checking can keep distinct image caches, but must address a
+given environment by the same key. In particular a bound method may
+use its header's enclosing environment during inference. Include the
+claim receiver in the key and carry it in the environment. When
+projecting Self for that interface, use this receiver even if the
+current cache has never seen the claim. Keep other owners' Self types
+unchanged.
+
+Keep argument ranges immutable and directly indexed. Reuse an applied
+receiver's existing range. For a fresh argument vector, retain its
+ordered type keys on first admission. Stack frames, claims and instances
+may copy the environment descriptor without retaining the input list.
+Discard the interning directory at body closure. The checked program
+can read the argument ranges without opening a substitution cache.
+
+Keep a value requirement's original role as it passes through binders.
+Distinguish ordinary input, union arm and storage until reporting at
+the supplying application.
+
 Check value positions **before** normalization. A variable in an input or
 union arm must eventually denote a value. Propagate the requirement to
 another variable passed into that slot. For example, `T | never` may
@@ -258,7 +318,10 @@ the head as well as the operands. For a new variable, retain an open
 application. For a concrete family, enter its own substitution with the
 already-substituted arguments, and resume the enclosing operation with
 the exact result. Keep the continuation and both environments on the
-iterative stack. Charge the head edge as well as the arguments, even
+iterative stack. A suspended application records the outer image it
+must fill and the inner scope and template whose image it will read.
+Resume only after that inner image has been installed.
+Charge the head edge as well as the arguments, even
 for a family that later discards them. Share subtrees by the same
 substitution cache as ordinary applications.
 
@@ -302,8 +365,14 @@ selection. Keep the actual local, parameter or module constant at the
 site. A type slot uses the type binding; a static slot uses the value
 binding. A runtime parameter or mutable local hides an outer constant
 but cannot supply the value. A static parameter forwards its own variable.
-For immutable locals query the initializer with the ordinary static
-knowledge rules, not the mandatory evaluator for arbitrary calls.
+For immutable locals use the scalar evaluator's ownership and domain
+rule at each binding. Follow a direct chain of checked constant reads
+and copies to a symbolic input without evaluating it or replacing its
+binder. Each alias is an independent value once initialized. Only the
+actual supplying local must still be live at the application. A borrowed
+local cannot supply a static value even with a constant initializer.
+For other expressions use ordinary static knowledge, never a mandatory
+request to execute an arbitrary call.
 For module constants demand the defining declaration's typed value.
 Do not issue a type-bound diagnostic for a discarded type alternative.
 
@@ -312,16 +381,36 @@ source declaration or local separately from the normalized typed value:
 `width<size>()` can identify the declaration of size and still share
 the same entry as `width<4>()`. The argument is not a runtime operand.
 
+Distinguish three cases at a named static input. A declared target
+carries the actual source binder for its domain and related location.
+A library extent has the fixed UInt32 domain and no authored binder.
+An absent target contributes neither. Bind the extent only at the
+verified extent position of the selected library declaration. Preserve
+a wildcard there as a pattern.
+
 For a declared type application or constructor, identify the argument's
 slot on the actual bound declaration. Do not follow an alias edge through
 a value argument. An immutable local supplying a type argument becomes
 available only after its initializer is checked. Keep the containing
-annotation range pending at its exact use. Resolve its named inputs with
+annotation range pending at its exact use. Append its named input sites
+in source order to one packed sequence. Finish the immutable range,
+including its role and complete input interval, before indexing it.
+Track opened ranges by position and rewind only their assigned sites.
+Resolve the named inputs with
 the same scalar and lexical rules as direct calls. Form the complete
 annotation with the ordinary type machinery before checking that use.
 This includes nested applications in patterns and explicit call arguments.
 A pending dependency or a repeated flow round discards provisional
-annotations and obligations together. Check application bounds on the
+annotations and obligations together. A signature mark covers the
+first value requirement and reason per binder, newly ready variables,
+pending forwarding edges and the substitution images produced since
+the mark. Rewind all four prefixes. A cached higher-kinded expansion
+must never suppress replay of a discarded requirement. Preserve
+canonical type and environment identities and all spent work. Link
+pending edges to waiting suppliers only at domain settlement, outside
+these speculative marks.
+
+Check application bounds on the
 completed arguments before closing domain obligations. A named argument
 retains its source and its normalized type in the actual checked context.
 
@@ -358,7 +447,19 @@ infer a missing member from an incomplete table. Resume the instance at
 the unfinished occurrence without repeating earlier linked operations.
 Close overload domains, interface checks, storage and copy obligations
 in canonical order after the last waiting header. Discard dependency
-cursors before publication.
+cursors before publication. Keep one type table and one set of
+annotation decisions for the session. While forming signatures, use
+the active annotation owner for both writes and reads. After checking
+all applications and closing the last domain obligations, transfer the
+decisions into the completed headers and release the formation scratch.
+Storage checks and published readers use those decisions directly.
+
+Optional declaration work and claim groups are selected by their
+positions. Absence belongs to the key lookup. Only a present key can
+lend a task or group. Read task progress and cycle depth from the active
+header owner. Preserve the selected key across suspension. A completed
+claim carries only its checked head, receiver and argument environment
+with the original site.
 
 ## Open function headers
 
@@ -465,7 +566,10 @@ construction. A private constructor requires access from its own class.
 Bind instance methods in the instance namespace with fields. Keep static
 methods in the class namespace, not the instance or module. An identically
 named instance and static member can select different declarations. A
-method has its own lexical block. Use the same four fixed nodes as a
+method has its own lexical block. Select the instance or static table
+before the lookup. A name ordinal is reusable only within the same
+syntax file position. Across files resolve its decoded spelling in the
+declaring file's name table. Use the same four fixed nodes as a
 function and charge each visibility or static modifier separately.
 
 Only an instance method can declare an explicit receiver. Its first
@@ -510,7 +614,13 @@ Closed value arguments need no pending record.
 
 Compute a class schema's set of **stored** formal slots with an explicit
 depth-first stack, independent of the instantiated type table. A field of
-type T records its slot. A union contributes each arm. A reference handle
+type T records its slot. For a direct loan field the class stores the
+loan, so end this projection after charging the field. Consult the bound
+access before using the referent type. A field with an origin map still
+stores its own value and contributes that value's inline projections.
+Thus a loan of the containing type has finite extent even though storing
+that type itself would be recursive. The origin and lifetime checks
+apply independently. A union contributes each arm. A reference handle
 or function does not inline its referent or signature. For a nested value
 instance, first finish the callee schema, then examine only its stored
 actuals in the caller. Memoize visited projections by schema and canonical
@@ -523,6 +633,12 @@ to be diagnosed. Charge a storage step on each examined projection,
 including a resumed one, and reserve the actual expansion width before
 queuing children. This test decides only finite inline containment; it
 does not establish copy, transfer or cleanup capabilities.
+
+Give each schema a position in the storage table. A pending frame
+retains this position and its field cursor. Read the current owner and
+instance before discovering nested schemas, then resolve any updates by
+position. Keep active and finished state and the stored formal list on
+the table row through table growth.
 
 Constructor arguments can change which fields contain storage. For
 `Hold<F,T>` storing `F<T>`, identity stores T, an ignoring alias may
@@ -654,6 +770,16 @@ and `Cell<int32>` do not make these the same key.
    Query its original syntax with that entry's context. Reject an unrelated
    context, including a different declaration with an identical signature.
 
+In an open template context, a call selecting a source template exposes
+`TemplateEndpoint`. The caller can read the selected declaration (the
+initializer for a construction), signature and arguments without probing
+`entry()`. Only the concrete contexts link that call to a `SourceEndpoint`.
+A direct call to a non-template source keeps its existing entry even in an
+open caller. Keep requirement and interface endpoints distinct. Before
+publication check each concrete source link against the selected declaration,
+closed signature, whole instance receiver and ordered actual arguments.
+Include phantom arguments that do not appear in the signature.
+
 ## Required values in selected instances
 
 A required call can demand its key before every other definition has
@@ -674,6 +800,12 @@ needs no execution; a mandatory value cannot use its own pending result.
 After the static obligations close, recursive executions use fresh arguments
 and local slots. A failed expansion must not publish an entry. Recovered
 definitions used for diagnostics are not an executable closure.
+
+Lookup supplies the registered instance key. Keep that key while
+preparing a call or a release hook. A registered instance starts once.
+After entry, the absence of a completion means expansion is active.
+Record success or failure once, and publish an entry only on success.
+An unregistered request still needs admission before it can start.
 
 ## Explicit class capabilities
 

@@ -32,6 +32,12 @@ guarantee. Disjoint owners and ordinary legal field updates keep their
 normal rules. A field with its own cleanup is subject to the same restriction
 while *its* hook is active.
 
+This protection follows the view present when a helper receives it.
+Replacing an editor with one borrowing the active receiver brings that
+receiver under the check. Replacing it with an independent editor ends
+the old connection. A helper forwarding the editor by ownership preserves
+its writable field origins.
+
 Non-failure is not a proof of termination. Loops and recursive calls need
 the same effect and safety checks as other code, not a decreasing measure.
 If a hook diverges, execution does not reach the following cleanup. There
@@ -58,6 +64,9 @@ for structural cleanup. A hook cannot be called as an ordinary method,
 taken as a callback or replaced by a finalizer. It cannot leave fields missing.
 Any access by cleanup counts as a use for loan analysis. Merely discarding
 a trivial loan slot does not read its referent.
+When a closure owns a view whose hook may read its backing, releasing
+the environment also needs that backing. Preserve this requirement through
+later moves of the closure and replacement of the owning slot.
 
 ## Failure and control flow
 
@@ -79,7 +88,9 @@ are not ordinary language exits. No guarantee of recovery from those events.
 3. A normally finishing finally resumes the original continuation. A new
    abrupt exit supersedes it, releasing an abandoned pending owner. Reject
    any path abandoning a must-complete value. A pending returned loan is
-   live through finally; no write, release or move may invalidate it.
+   live through finally, including when the finalizer exits abruptly.
+   Protect the loan and its backing through each intermediate alias.
+   No write, release or move may invalidate it.
 4. Observable cleanup is non-failing. Explicit finally code is ordinary
    checked code, not a destructor exemption. Distinct pending continuations
    cannot be joined just because they enter the same finally body.
@@ -182,6 +193,13 @@ that box is not evidence of terminal disposal. For an alternative, narrow
 and discharge the active mandatory arm; a proven empty arm has no payload
 to complete. The checked owner path is consumed when the selected payload
 is transferred out, including when another arm has no payload.
+After control paths join, only a still-occupied arm can owe completion.
+For example, consuming a transaction on the present path of an optional
+owner discharges it. The absent path contributes no duty. The binding
+can still be unreadable after this join because one path moved it.
+Overwriting a tracked optional field checks the previously occupied
+alternative before installing the new one. A constructor can replace an
+empty arm. It must account for the new payload if construction fails.
 Inside a terminal method, consuming mandatory fields is terminal teardown,
 not an ordinary partial move followed by whole destruction. A spent field
 is unavailable and cannot be spent again. No automatic shared, heap,
@@ -194,6 +212,9 @@ an unknown T is automatically disposable. Formation of a container whose
 shape is parametrically valid may impose this finite storage obligation
 on its concrete construction; this is not permission to defer a missing
 generic operation or undeclared method requirement.
+An unrelated open parameter cannot defer rejection of a known trapped
+obligation. A fixed array with a still-symbolic extent may be empty, so
+its element duty depends on the eventual extent.
 
 ## Shared ownership and mutation
 
@@ -256,7 +277,9 @@ operation only, never of an ordinary borrow.
 destruction on the recipient. `Shareable` means concurrent shared access is
 safe. Derive separately; a user `implements` clause cannot assert them.
 Check fields, capture modes, cleanup, accessed native state and component
-operations, not just scalar layout. Unknown native guarantees do not qualify.
+operations, not just scalar layout. If one callback owns another, each
+known callback must meet the transfer requirements through its own captures
+and operations. Unknown native guarantees do not qualify.
 
 | Type | Transfer | Concurrent read access |
 | --- | --- | --- |
@@ -312,6 +335,11 @@ At every possible suspension, including an await that may complete immediately:
 1. Determine continuation and cleanup liveness. No live loan, loan-bearing
    view, capture carrying a loan or synchronous guard may cross. A dead
    trivial view need not be stored. A not-yet-released guard remains live.
+   A completed left operand can still be needed by a binary operation
+   whose right operand suspends. A scalar observation is a value. An
+   identity comparison needs the observed object to remain live.
+   A return value or error pending through a suspending finally must
+   also survive the suspension, even after its original owner moved.
 2. Owned state crossing a possible thread transfer must be transferable.
    Completion and cancellation may also run on that thread. Never silently
    copy a borrowed input to save it in a frame.

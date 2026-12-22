@@ -1,71 +1,95 @@
-import type { NumericKind } from "../model/core.js";
-import { isUint32, type uint32 } from "../platform/core.js";
-import type { NumericBits } from "../types/numbers.js";
-import { aggregate, type ConstantValue, isConstant } from "../types/value.js";
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { ConstantKind } from "../platform/vocabulary.js";
+import { issueCredential } from "../platform/identity.js";
+import { kindAbsence, numeric } from "../model/type-kinds.js";
+import { numericName } from "../model/type-names.js";
+import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
+import type { NumericBits } from "../platform/bits.js";
+import { constantAggregate, constantFin, constantScalar, constantText, type Aggregate, type ConstantValue } from "../types/value.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
-export class CheckedConstant {
-    readonly #data: ProgramData;
-    readonly #value: ConstantValue;
+function numericBits(value: ConstantValue): NumericBits {
+    const scalar = constantScalar(value);
+    if (scalar === null || !scalar.kind.numeric()) throw new Error("Not a numeric constant");
+    return scalar.bits;
+}
 
-    constructor(data: ProgramData, value: ConstantValue) {
-        this.#data = data;
-        this.#value = value;
+function elements(data: ProgramData, value: owned<ConstantValue>): borrow<Aggregate> {
+    const product = constantAggregate(value);
+    if (product === null) throw new Error("Not a composite constant");
+    return data.bodies.constants.at(product);
+}
+
+class CheckedConstantFields {
+    readonly data: borrow<ProgramData>;
+    readonly value: ConstantValue;
+
+    constructor(data: ProgramData, value: owned<ConstantValue>) {
+        this.data = data;
+        this.value = value;
+    }
+}
+
+export class CheckedConstant {
+    private readonly slot: PrivateRecord<CheckedConstantFields>;
+
+    constructor(data: ProgramData, value: owned<ConstantValue>) {
+        this.slot = storeRecord("CheckedConstant", new CheckedConstantFields(data, value));
+        this.attach();
     }
 
-    kind(): NumericKind | "String" | "Boolean" | "Absence" | "Fin" | "FixedArray" | "Nominal" {
-        const value = this.#value;
-        if (value === "Absence") return value;
-        if (value === true || value === false) return "Boolean";
-        if (value.kind === "Text") return "String";
-        return value.kind === "Number" ? value.domain : value.kind;
+    private attach(): void { attachRecord(this, this.slot); }
+
+    kind(): ConstantKind {
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        const scalar = constantScalar(view.value);
+        if (scalar !== null) {
+            const domain = numeric(scalar.kind);
+            if (domain !== null) return numericName(domain);
+            return scalar.kind.same(kindAbsence) ? "Absence" : "Boolean";
+        }
+        const product = constantAggregate(view.value);
+        if (product !== null) return product.array ? "FixedArray" : "Nominal";
+        return constantFin(view.value) === null ? "String" : "Fin";
     }
 
     type(): TypeRef {
-        const type = this.#data.headers.types().valueType(this.#value);
-        return this.#data.refs.issue("type", type.index());
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        const type = view.data.headers.types().constantType(view.value);
+        return issueCredential(view.data.refs.type, type.index());
     }
 
     text(): string {
-        const value = this.#value;
-        if (value === "Absence" || value === true || value === false || value.kind !== "Text") throw new Error("Not a string constant");
-        return value.value;
+        const text = constantText(readRecord(this, this.slot, "CheckedConstant").value);
+        if (text === null) throw new Error("Not a string constant");
+        return text;
     }
 
     boolean(): boolean {
-        const value = this.#value;
-        if (value !== true && value !== false) throw new Error("Not a boolean constant");
+        const scalar = constantScalar(readRecord(this, this.slot, "CheckedConstant").value);
+        const value = scalar === null ? null : scalar.booleanValue();
+        if (value === null) throw new Error("Not a boolean constant");
         return value;
     }
 
-    #bits(): NumericBits {
-        const value = this.#value;
-        if (value === "Absence" || value === true || value === false || value.kind !== "Number") throw new Error("Not a numeric constant");
-        return value.bits;
-    }
-
-    high(): uint32 { return this.#bits().high; }
-    low(): uint32 { return this.#bits().low; }
+    high(): uint32 { return numericBits(readRecord(this, this.slot, "CheckedConstant").value).high; }
+    low(): uint32 { return numericBits(readRecord(this, this.slot, "CheckedConstant").value).low; }
 
     index(): uint32 {
-        const value = this.#value;
-        if (value === "Absence" || value === true || value === false || value.kind !== "Fin") throw new Error("Not a bounded index");
+        const value = constantFin(readRecord(this, this.slot, "CheckedConstant").value);
+        if (value === null) throw new Error("Not a bounded index");
         return value.index;
     }
 
-    #elements() {
-        const value = this.#value;
-        if (!aggregate(value)) throw new Error("Not a composite constant");
-        return value;
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        return elements(view.data, view.value).count;
     }
 
-    count(): uint32 { return this.#elements().count; }
-
-    at(position: uint32): CheckedConstant {
-        if (!isUint32(position)) throw new RangeError("Invalid constant position");
-        const value = this.#elements().read(position);
-        if (value === null || !isConstant(value)) throw new Error("Missing published constant slot");
-        return new CheckedConstant(this.#data, value);
+    at(position: owned<uint32>): CheckedConstant {
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        if (!isUint32(position)) invalidRange("Invalid constant position");
+        return new CheckedConstant(view.data, elements(view.data, view.value).constantAt(position));
     }
 }

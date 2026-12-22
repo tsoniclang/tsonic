@@ -38,6 +38,19 @@ provider implements those protocols.
   suspension and invocation of a suspended body are ineligible for required
   evaluation. An ordinary task factory is not a suspended body.
 
+## Before first advance
+
+After registering the owned inputs of a generator and before checking
+the body, validate close on that exact inventory. The sequence owns all
+its arguments here. A finish in the body and a finally around a yield
+are both unreachable on this exit. Reject known mandatory obligations
+(FINISH02) and borrowed storage (ORIGIN02). Retain an open storage
+obligation for each type-dependent input and apply the same decision
+when closing its release slot, including a substitution that eliminates
+cleanup entirely. The parameter uses and their context-specific binding
+release decisions describe this initial state in reverse acquisition
+order. No body-local binding or handler participates.
+
 ## Storage and access
 
 Track continuation facts only in the affected invocation. Reuse existing
@@ -49,6 +62,13 @@ yield records a cut **after** operand preparation. A possible suspension
 counts even for an immediately completed task. Never apply a cut while
 checking a speculative overload body, a nested ordinary arrow, a skipped
 arm, or after a nonreturning operand.
+
+Record the reachable close edge at that decision. Use it also to check
+outstanding grants and prepared values in operand order. Finish the
+operand first, then check the cut, then account for failure on resumption.
+In `combine(first, await stop())` with `stop(): never`, preparation of
+the second argument never reaches the cut. The read of first still
+occurs, and any actual failure during preparation still unwinds.
 
 At a use reached across a cut, including capture formation, require the
 original storage to be admissible. Borrowed parameters cannot outlive the
@@ -75,7 +95,17 @@ reject claims via implements. The same bound check is used for inferred
 and explicit calls and constrained type applications. Interface witnesses
 may not add a stronger requirement.
 
+Inspect thread bounds at the declared binder and position. Record
+their cleanup demands with the application or the individual candidate.
+Only the winning candidate publishes its demands. Check value transfer
+separately, without allocating a thread demand list for copy alone.
+
 For a structural query, process a work list of (owner, type, requirement).
+The query owns one indexed table of requirements, starting with its
+root. Queue only the receiver position, type and capability. Store the
+same small record for a caller. Read a caller or formal input into a
+value before queuing further work, including when a cycle leads back to
+the same receiver. No mutable grant into the table survives its growth.
 A nominal declaration and requirement pair has one set of necessary formal
 slots. Encountering a stored variable adds its slot and requirement and
 propagates it to every caller's corresponding actual. Register a new
@@ -90,7 +120,12 @@ cross. Neither an abstract constructor application, an opaque callable
 nor an interface's method list proves these guarantees. Account for
 payload and cleanup; a same-thread method signature is not evidence of
 transfer safety. For a known callable inspect the selected captures and
-their actual modes, not just its signature.
+their actual modes, not just its signature. For an owned callable
+capture, follow its provider in turn. Use the same source as cleanup,
+the binding for a whole capture or the selected occurrence for a
+projection. Check each reached provider once per demand, using a work
+list. A captured callback with no known provider cannot establish
+transfer safety.
 
 Structural success alone cannot establish safety: check actual operation,
 foreign affinity and cleanup requirements on the selected owners. Unknown
@@ -121,6 +156,24 @@ used by release linking, including temporaries, but not bodies of nested
 uninvoked arrows. A borrowed input alone does not invoke its referent's
 drop. Check the selected hook body, not all methods on that local type.
 
+An owned interface can conceal a concrete drop hook. Preserve this fact
+in the same release traversal, including through owned fields and active
+array or union storage. For an immutable binding with a known supplier,
+follow the actual payload from its witness. An unresolved cleanup cannot
+prove thread independence. Do not infer an empty set of effects from an
+empty list of statically named hooks. Read inputs do not release their
+referents.
+
+An owned callable can also conceal cleanup. Resolve its provider before
+sharing any result by storage type. Two literals of one callable type
+can own different values. For a known literal visit its owned captures
+using each selected place's storage type in the closing context. Expose
+that same type through `captureStorage`. A refined read inside the body
+does not narrow the stored environment. Borrowed captures have no
+owned cleanup. Releasing a known function, external function or literal
+does not invoke its body. An unknown environment, including one inside
+another owner, supplies no evidence of independent cleanup.
+
 Use the declaration (or literal) plus the known closed instance as the
 invocation identity. Inspect the receiver and owned formals even though
 their syntax precedes the body, then the reached operations inside it.
@@ -137,6 +190,12 @@ to the pending call even though no source variable names it. For statements
 with a live await, retain the earlier completed operands up to the enclosing
 call's release mark, not beyond it. Apply the same rule to an evaluated
 receiver, callable or explicit array element waiting for a later operand.
+For a built-in binary operation such as `read() + await move(task)`,
+retain the completed left expression during the right operand. End the
+holding at this operator, even inside a larger expression. Keep a read
+grant when comparing a borrowed identity. A completed scalar observation
+needs only the value. A short-circuit test consumed before selecting
+a branch has no outstanding left operand.
 A live grant is checked independently of the stored value. No additional
 runtime lifetime or continuation representation is introduced.
 
@@ -147,6 +206,20 @@ cell. A join unions the sites by source identity. Retain the incoming
 state when no site is new: a loop revisiting one await cannot create an
 unbounded sequence of distinct states. A fresh installation clears that
 binding's crossings, not another binding's or a prepared operand's.
+Store each extension as a finite row with the cut and a predecessor
+position in the same flow's history. Create history only on a reached
+crossing. Existing rows stay immutable while an incoming path, change
+log or loop header can refer to them. Follow earlier positions
+iteratively. A join that adds no new source preserves the incoming
+position. Only the demanded source facts survive publication.
+
+Inside a suspending finally, use the actual incoming transfers of each
+active finalizer. Check and retain each pending nonvoid return expression
+and explicit throw operand as a prepared holding. These values have
+already been computed, even when their former owner has moved. An
+implicit fault belongs to the pending failure continuation and supplies
+no source operand. A nested catch does not end the enclosing finalizer's
+pending obligations. A finalizer entered by terminal close cannot suspend.
 
 At a later reached use, retain the declaration for each cut it crossed.
 Cleanup can demand the same declaration independently of a later read.
@@ -155,7 +228,19 @@ value still held by the call at the cut. Roll back both sorts of demand
 with the decision mark. After successful checking, publish one row per
 (suspension, source) on that Await or Yield. The two source domains are
 disjoint: `Binding` denotes a declaration and `Prepared` an operand.
-Read these through `liveCount`, `liveRole` and `liveSource`; never expose
+Record each demand as two node keys and a flag for prepared operands.
+Mark the reached cut on the stored action before recording close.
+At publication read each demand by position, then edit the matching
+operation by its own position. Keep the first demand for each pair.
+The action table and pending list are separate exclusive inputs to
+publication. Clear the pending list once all rows are installed.
+Expose `reachesSuspension()` from the same reached close edge. An empty
+live set does not decide reachability. A reachable cut with no retained
+values is distinct from an unreachable cut. Check every retained source
+in the same declaration context before publication. Each binding must
+be an actual parameter or local, and each prepared operand must have
+completed before this cut.
+Read these through `liveCount`, `liveRole` and `liveSource`. Never expose
 checker flow cells, prescribe a frame layout or infer a live value from
 its lexical extent alone.
 

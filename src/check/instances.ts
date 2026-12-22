@@ -1,17 +1,36 @@
-import { type DeclarationId, type EntryId, type NodeId, TypeId } from "../model/ids.js";
+import { chargeOrdering, chargeSpecialization } from "../model/charges.js";
+import { NodeList } from "../model/id-lists.js";
+import { Interfaces } from "./interfaces.js";
+import { InstanceId, TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, orderedPositions } from "../model/order.js";
+import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
-import type { Partition, TypeList, Types } from "../types/formation.js";
-import type { Environment, Substitutions } from "../types/substitution.js";
+import type { Environment, Partition, Types } from "../types/formation.js";
+import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release.js";
 
+class ExpansionState implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 3) throw new Error("Invalid expansion state");
+        this.code = code;
+    }
+
+    same(other: ExpansionState): boolean { return this.code === other.code; }
+}
+
+export const queuedExpansion = new ExpansionState(0);
+export const activeExpansion = new ExpansionState(1);
+export const failedExpansion = new ExpansionState(2);
+const checkedExpansion = new ExpansionState(3);
+
 export class Instance {
-    readonly ordinal: uint32;
+    readonly id: InstanceId;
+    readonly caller: InstanceId | null;
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
     readonly signature: TypeId;
@@ -19,18 +38,27 @@ export class Instance {
     readonly enclosing: Environment | null;
     readonly environment: Environment;
     readonly site: Span;
-    private images = new PairIndex();
-    private tests = new PairIndex();
-    private partitions = new List<Partition>();
-    private releases: List<ReleaseSlot | null> | null = null;
-    private orders: List<List<ReleaseSlot> | null> | null = null;
-    private trivial: uint32 = 0;
-    private published: EntryId | null = null;
-    private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
+    private images: PairIndex;
+    private tests: PairIndex;
+    private partitions: List<Partition>;
+    private releases: List<ReleaseSlot | null> | null;
+    private orders: List<NodeList> | null;
+    private trivial: uint32;
+    private published: EntryId | null;
+    private phase: ExpansionState;
 
-    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span) {
-        this.ordinal = ordinal;
+    constructor(id: InstanceId, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
+        enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null) {
+        this.images = new PairIndex();
+        this.tests = new PairIndex();
+        this.partitions = createList<Partition>();
+        this.releases = null;
+        this.orders = null;
+        this.trivial = 0;
+        this.published = null;
+        this.phase = queuedExpansion;
+        this.caller = caller;
+        this.id = id;
         this.declaration = declaration;
         this.receiver = receiver;
         this.signature = signature;
@@ -40,8 +68,13 @@ export class Instance {
         this.site = site;
     }
 
-    argumentsList(): TypeList | null {
-        return this.environment.owner.index() === this.declaration.index() ? this.environment.argumentsList : null;
+    argumentCount(): uint32 {
+        return this.environment.owner.index() === this.declaration.index() ? this.environment.count : 0;
+    }
+
+    argument(types: Types, position: uint32): TypeId {
+        if (this.environment.owner.index() !== this.declaration.index()) invalidRange("No instance arguments");
+        return types.substitutionArgument(this.environment, position);
     }
 
     prepare(this: mut<Instance>, types: mut<Types>, substitutions: mut<Substitutions>, type: TypeId,
@@ -70,69 +103,74 @@ export class Instance {
     constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
 
     recordRelease(this: mut<Instance>, source: NodeId, slot: ReleaseSlot | null): void {
-        this.releases ??= new List<ReleaseSlot | null>();
-        if (this.images.insert(source.index(), 2, this.releases.count()) !== null) throw new Error("Repeated release image");
+        if (slot !== null && slot.source.index() !== source.index()) throw new Error("Crossed release image");
+        if (this.releases === null) this.releases = createList<ReleaseSlot | null>();
+        if (this.images.insert(source.index(), 2, rowCount(this.releases)) !== null) throw new Error("Repeated release image");
         if (slot === null) this.trivial += 1;
-        this.releases.append(slot);
+        appendRow(this.releases, slot);
     }
 
     release(slot: ReleaseSlot): ReleaseSlot | null {
         if (this.releases === null) return slot;
         const row = this.images.lookup(slot.source.index(), 2);
-        return row === null ? slot : this.releases.at(row);
+        return row === null ? slot : rowAt(this.releases, row);
     }
 
     hasReleases(total: uint32): boolean { return total > this.trivial; }
 
-    projectOrder(this: mut<Instance>, block: NodeId, slots: List<ReleaseSlot>): void {
-        let closed: List<ReleaseSlot> | null = null;
+    projectOrder(this: mut<Instance>, block: NodeId, slots: NodeList): void {
+        if (this.releases === null) throw new Error("Missing release images");
+        let closed: NodeList | null = null;
         for (let index: uint32 = 0; index < slots.count(); index += 1) {
-            const slot = slots.at(index);
-            const actual = this.release(slot);
-            if (closed === null) {
-                if (actual === slot) continue;
-                closed = new List<ReleaseSlot>();
-                for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
-            }
-            if (actual !== null) closed.append(actual);
+            const source = slots.at(index);
+            const row = this.images.lookup(source.index(), 2);
+            if (row !== null && rowAt(this.releases, row) === null) {
+                if (closed === null) {
+                    closed = new NodeList();
+                    for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
+                }
+            } else if (closed !== null) closed.append(source);
         }
         if (closed === null) return;
-        this.orders ??= new List<List<ReleaseSlot> | null>();
-        if (this.images.insert(block.index(), 3, this.orders.count()) !== null) throw new Error("Repeated cleanup order");
-        this.orders.append(closed.count() === 0 ? null : closed);
+        if (this.orders === null) this.orders = createList<NodeList>();
+        if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
+        appendRow(this.orders, move(closed));
     }
 
-    cleanup(block: NodeId, slots: List<ReleaseSlot>): List<ReleaseSlot> | null {
-        if (this.orders === null) return slots;
-        const row = this.images.lookup(block.index(), 3);
-        return row === null ? slots : this.orders.at(row);
+    orderIndex(block: NodeId): uint32 | null {
+        return this.orders === null ? null : this.images.lookup(block.index(), 3);
+    }
+
+    orderAt(row: owned<uint32>): borrow<NodeList> {
+        if (this.orders === null) invalidRange("Missing projected order");
+        return rowAt(this.orders, row);
     }
 
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
-        if (this.tests.insert(node.index(), 0, this.partitions.count()) !== null) throw new Error("Repeated type test");
-        this.partitions.append(partition);
+        if (this.tests.insert(node.index(), 0, rowCount(this.partitions)) !== null) throw new Error("Repeated type test");
+        appendRow(this.partitions, partition);
     }
 
     partition(node: NodeId): Partition {
         const slot = this.tests.lookup(node.index(), 0);
         if (slot === null) throw new Error("Unprepared partition");
-        return this.partitions.at(slot);
+        return rowAt(this.partitions, slot);
     }
 
-    phase(): "Cold" | "Checking" | "Ready" | "Failed" { return this.progress; }
+    state(): ExpansionState { return this.phase; }
 
     start(this: mut<Instance>): void {
-        if (this.progress !== "Cold") throw new Error("Repeated instance expansion");
-        this.progress = "Checking";
+        if (!this.phase.same(queuedExpansion)) throw new Error("Repeated instance expansion");
+        this.phase = activeExpansion;
     }
 
     finish(this: mut<Instance>, success: boolean): void {
-        if (this.progress !== "Checking") throw new Error("Missing instance expansion");
-        this.progress = success ? "Ready" : "Failed";
+        if (!this.phase.same(activeExpansion)) throw new Error("Missing instance expansion");
+        this.phase = success ? checkedExpansion : failedExpansion;
     }
 
     publish(this: mut<Instance>, entry: EntryId): void {
-        if (this.progress !== "Ready" || this.published !== null) throw new Error("Invalid instance publication");
+        if (!this.phase.same(checkedExpansion) || this.published !== null) throw new Error("Invalid instance publication");
         this.published = entry;
     }
 
@@ -142,77 +180,112 @@ export class Instance {
     }
 }
 
-export class Destination {
+export class Destination implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
 
-    constructor(declaration: DeclarationId, instance: Instance | null) {
+    constructor(declaration: DeclarationId, specialization: InstanceId | null) {
         this.declaration = declaration;
-        this.instance = instance;
+        this.specialization = specialization;
     }
 }
 
 export class Instances {
-    private keys = new PairIndex();
-    private requests = new List<Instance>();
-    private edges = new PairIndex();
-    private targets = new List<Destination>();
-    private argumentsCount: uint32 = 0;
-    private order: Uint32Vector | null = null;
+    interfaces: Interfaces;
+    private keys: PairIndex;
+    private requests: List<Instance>;
+    private edges: PairIndex;
+    private targets: List<Destination>;
+    private argumentsCount: uint32;
+    private order: OrderedPositions | null;
 
-    count(): uint32 { return this.requests.count(); }
+    constructor() {
+        this.interfaces = new Interfaces();
+        this.keys = new PairIndex();
+        this.requests = createList<Instance>();
+        this.edges = new PairIndex();
+        this.targets = createList<Destination>();
+        this.argumentsCount = 0;
+        this.order = null;
+    }
 
-    request(position: uint32): Instance { return this.requests.at(position); }
+    count(): uint32 { return rowCount(this.requests); }
 
-    find(declaration: DeclarationId, key: uint32): Instance | null {
+    state(id: InstanceId | null): ExpansionState {
+        return id === null ? queuedExpansion : this.request(id).state();
+    }
+
+    request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
+
+    edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
+
+    release(id: InstanceId | null, slot: ReleaseSlot | null): ReleaseSlot | null {
+        return id === null || slot === null ? slot : this.request(id).release(slot);
+    }
+
+    annotate(id: InstanceId, first: uint32, reports: mut<Reports>): boolean {
+        if (first === reports.findingCount()) return true;
+        let sites = createList<Span>();
+        let next = id;
+        while (true) {
+            const current = this.request(next);
+            if (!reports.admitWork(chargeSpecialization, 1, current.site)) return false;
+            appendRow(sites, current.site);
+            if (current.caller === null) return reports.attachRequests(first, move(sites));
+            next = current.caller;
+        }
+    }
+
+    find(declaration: DeclarationId, key: uint32): InstanceId | null {
         const position = this.keys.lookup(declaration.index(), key);
-        return position === null ? null : this.requests.at(position);
+        return position === null ? null : rowAt(this.requests, position).id;
     }
 
     register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span): Instance {
-        const position = this.requests.count();
+        enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null): InstanceId {
+        const position = rowCount(this.requests);
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site);
-        this.argumentsCount += row.argumentsList()?.count() ?? 0;
-        this.requests.append(row);
-        return row;
+        const id = new InstanceId(position);
+        if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
+        const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
+        this.argumentsCount += row.argumentCount();
+        appendRow(this.requests, move(row));
+        return id;
     }
 
-    retain(this: mut<Instances>, source: Instance | null, node: NodeId, target: Destination): void {
-        if (this.edges.insert(source?.ordinal ?? 0, node.index(), this.targets.count()) !== null) throw new Error("Repeated call link");
-        this.targets.append(target);
+    retain(this: mut<Instances>, source: InstanceId | null, node: NodeId, target: Destination): void {
+        if (this.edges.insert(instanceKey(source), node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
+        appendRow(this.targets, target);
     }
 
-    target(source: Instance | null, node: NodeId): Destination | null {
-        const index = this.edges.lookup(source?.ordinal ?? 0, node.index());
-        return index === null ? null : this.targets.at(index);
+    target(source: InstanceId | null, node: NodeId): Destination | null {
+        const index = this.edges.lookup(instanceKey(source), node.index());
+        return index === null ? null : rowAt(this.targets, index);
     }
 
-    seal(this: mut<Instances>, reports: mut<Reports>): boolean {
+    seal(this: mut<Instances>, types: Types, reports: mut<Reports>): boolean {
         const count = this.count();
         if (count === 0) return true;
-        const site = this.requests.at(0).site;
+        const site = rowAt(this.requests, 0).site;
         let width: uint32 = 1;
         while (width < count) {
-            if (!reports.admitWork("ordering", count, site) || !reports.admitWork("ordering", this.argumentsCount, site)) return false;
+            if (!reports.admitWork(chargeOrdering, count, site) || !reports.admitWork(chargeOrdering, this.argumentsCount, site)) return false;
             width = nextMergeWidth(width, count);
         }
-        this.order = orderedPositions(count, (left, right) => {
-            const first = this.requests.at(left);
-            const second = this.requests.at(right);
+        this.order = new OrderedPositions(count, (left, right) => {
+            const first = rowAt(this.requests, left);
+            const second = rowAt(this.requests, right);
             if (first.declaration.index() !== second.declaration.index()) {
                 return first.declaration.index() < second.declaration.index() ? -1 : 1;
             }
-            const firstOwner = first.receiver?.index() ?? 0;
-            const secondOwner = second.receiver?.index() ?? 0;
+            const firstOwner: uint32 = first.receiver === null ? 0 : first.receiver.index();
+            const secondOwner: uint32 = second.receiver === null ? 0 : second.receiver.index();
             if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
-            const firstInputs = first.argumentsList();
-            const secondInputs = second.argumentsList();
-            if (firstInputs === null || secondInputs === null) return 0;
-            for (let index: uint32 = 0; index < firstInputs.count(); index += 1) {
-                const one = firstInputs.at(index).index();
-                const two = secondInputs.at(index).index();
+            const arity = first.argumentCount();
+            if (arity !== second.argumentCount()) throw new Error("Crossed instance arity");
+            for (let index: uint32 = 0; index < arity; index += 1) {
+                const one = first.argument(types, index).index();
+                const two = second.argument(types, index).index();
                 if (one !== two) return one < two ? -1 : 1;
             }
             return 0;
@@ -220,8 +293,8 @@ export class Instances {
         return true;
     }
 
-    ordered(position: uint32): Instance {
+    ordered(this: mut<Instances>, position: owned<uint32>): mut<Instance> {
         if (this.order === null) throw new Error("Unordered instances");
-        return this.requests.at(this.order.at(position));
+        return editRow(this.requests, this.order.at(position));
     }
 }

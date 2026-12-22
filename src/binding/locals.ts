@@ -1,13 +1,17 @@
+import { chargeBinding } from "../model/charges.js";
+import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
+    formUsing } from "../syntax/forms.js";
+import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Bindings } from "./scopes.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export class CaptureUse {
+export class CaptureUse implements ImplicitlyCopyable {
     readonly occurrence: NodeId;
     readonly root: NodeId;
     readonly through: NodeId | null;
@@ -20,28 +24,36 @@ export class CaptureUse {
 }
 
 export class Captures {
-    private readonly slots = new PairIndex();
-    private readonly rows = new List<List<CaptureUse>>();
+    private slots: PairIndex;
+    private rows: List<List<CaptureUse>>;
 
-    uses(arrow: NodeId): List<CaptureUse> | null {
-        const index = this.slots.lookup(arrow.index(), 0);
-        return index === null ? null : this.rows.at(index);
+    constructor() {
+        this.slots = new PairIndex();
+        this.rows = createList<List<CaptureUse>>();
     }
 
-    record(this: mut<Captures>, syntax: Syntax, arrows: List<NodeId>, occurrence: NodeId,
+    count(arrow: NodeId): uint32 {
+        const index = this.slots.lookup(arrow.index(), 0);
+        return index === null ? 0 : rowCount(rowAt(this.rows, index));
+    }
+
+    at(arrow: NodeId, position: uint32): CaptureUse {
+        const index = this.slots.lookup(arrow.index(), 0);
+        if (index === null) invalidRange("Missing capture");
+        return rowAt(rowAt(this.rows, index), position);
+    }
+
+    record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,
         root: NodeId, reports: mut<Reports>): boolean {
         let through: NodeId | null = null;
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
             if (root.index() >= arrow.index() && root.index() < syntax.subtreeEnd(arrow)) break;
-            if (!reports.admitWork("binding", 1, syntax.span(occurrence))) return false;
-            let uses = this.uses(arrow);
-            if (uses === null) {
-                uses = new List<CaptureUse>();
-                this.slots.insert(arrow.index(), 0, this.rows.count());
-                this.rows.append(uses);
-            }
-            uses.append(new CaptureUse(occurrence, root, through));
+            if (!reports.admitWork(chargeBinding.work, 1, syntax.span(occurrence))) return false;
+            const next = rowCount(this.rows);
+            const slot = this.slots.insert(arrow.index(), 0, next);
+            if (slot === null) appendRow(this.rows, createList<CaptureUse>());
+            appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root, through));
             through = arrow;
         }
         return true;
@@ -62,15 +74,16 @@ class Shadow {
 
 export class LexicalNames {
     private visible: Uint32Vector;
-    private stack = new List<Shadow>();
+    private stack: List<Shadow>;
 
     constructor(names: uint32) {
+        this.stack = createList<Shadow>();
         this.visible = new Uint32Vector(names);
     }
 
     leave(this: mut<LexicalNames>, position: uint32): void {
-        while (this.stack.count() !== 0 && this.stack.at(this.stack.count() - 1).end <= position) {
-            const shadow = this.stack.pop();
+        while (rowCount(this.stack) !== 0 && rowAt(this.stack, rowCount(this.stack) - 1).end <= position) {
+            const shadow = popRow(this.stack);
             this.visible.replace(shadow.name, shadow.previous);
         }
     }
@@ -82,13 +95,13 @@ export class LexicalNames {
     enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
         bindings: Bindings, reports: mut<Reports>, scope: NodeId): boolean {
         const definition = bindings.definition(owner);
-        const outer = syntax.kind(definition) !== "ModuleConstant" && syntax.body(definition).index() === block.index();
+        const outer = !syntax.kind(definition).same(formModuleConstant) && syntax.body(definition).index() === block.index();
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
             const item = syntax.child(block, index);
             const form = syntax.kind(item);
-            if (form !== "Let" && form !== "Const" && form !== "UninitializedLet" && form !== "ArrowParameter"
-                && form !== "CatchParameter" && form !== "Using") continue;
+            if (!form.same(formLet) && !form.same(formConst) && !form.same(formUninitializedLet) && !form.same(formArrowParameter)
+                && !form.same(formCatchParameter) && !form.same(formUsing)) continue;
             const name = syntax.child(item, 0);
             const key = syntax.nameId(name).index();
             const previous = this.resolve(key);
@@ -98,7 +111,7 @@ export class LexicalNames {
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }
-            this.stack.append(new Shadow(end, key, previous));
+            appendRow(this.stack, new Shadow(end, key, previous));
             while (this.visible.count() <= key) this.visible.append(0);
             this.visible.replace(key, item.index() + 1);
         }

@@ -1,114 +1,181 @@
+import { chargeConstant } from "../model/charges.js";
+import { issueCONST01, issueCONST02 } from "../model/codes.js";
+import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import type { Instance } from "./instances.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import type { TypeList } from "../types/formation.js";
+import type { ChoiceArms } from "./literals.js";
+import type { Instances } from "./instances.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
+import type { Environment } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Contract } from "../signatures/contracts.js";
-import type { HeaderTask } from "../signatures/inputs.js";
+import type { HeaderId, HeaderInputs, HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export class Demand {
-    readonly kind: "Demand" = "Demand";
-    readonly declaration: DeclarationId;
-    readonly source: NodeId;
-
-    constructor(declaration: DeclarationId, source: NodeId) {
-        this.declaration = declaration;
-        this.source = source;
-    }
-}
-
-export class Witness {
-    readonly kind: "Witness" = "Witness";
-    readonly contract: Contract;
+export class Witness implements ImplicitlyCopyable {
+    readonly head: NodeId;
     readonly required: DeclarationId;
-    readonly source: NodeId;
 
-    constructor(contract: Contract, required: DeclarationId, source: NodeId) {
-        this.contract = contract;
+    constructor(head: NodeId, required: DeclarationId) {
+        this.head = head;
         this.required = required;
-        this.source = source;
     }
 }
 
-class Header {
-    readonly kind: "Header" = "Header";
-    readonly task: HeaderTask;
+export class Request implements ImplicitlyCopyable {
     readonly source: NodeId;
+    readonly declaration: DeclarationId | null;
+    readonly initializing: boolean;
+    readonly header: HeaderId | null;
+    readonly witness: Witness | null;
+    readonly specialization: InstanceId | null;
 
-    constructor(task: HeaderTask, source: NodeId) {
-        this.task = task;
+    private constructor(source: NodeId, declaration: DeclarationId | null, initializing: boolean,
+        header: HeaderId | null, witness: Witness | null, specialization: InstanceId | null) {
         this.source = source;
+        this.declaration = declaration;
+        this.initializing = initializing;
+        this.header = header;
+        this.witness = witness;
+        this.specialization = specialization;
+    }
+
+    static demand(owner: DeclarationId, source: NodeId): Request {
+        return new Request(source, owner, false, null, null, null);
+    }
+
+    static initializer(owner: DeclarationId, source: NodeId): Request {
+        return new Request(source, owner, true, null, null, null);
+    }
+
+    static signature(task: HeaderId, source: NodeId): Request {
+        return new Request(source, null, false, task, null, null);
+    }
+
+    static requirement(head: NodeId, required: DeclarationId, source: NodeId): Request {
+        return new Request(source, null, false, null, new Witness(head, required), null);
+    }
+
+    static instance(id: InstanceId, source: NodeId): Request {
+        return new Request(source, null, false, null, null, id);
     }
 }
 
 export class Initializer {
-    readonly kind: "Initializer" = "Initializer";
-    firstBlock: NodeId | null = null;
-    arrowEnd: uint32 = 0;
+    firstBlock: NodeId | null;
+    arrowEnd: uint32;
     readonly declaration: DeclarationId;
-    readonly source: NodeId;
     next: uint32;
 
-    constructor(syntax: Syntax, declaration: DeclarationId, source: NodeId) {
+    constructor(syntax: Syntax, declaration: DeclarationId) {
+        this.firstBlock = null;
+        this.arrowEnd = 0;
         this.declaration = declaration;
-        this.source = source;
         this.next = syntax.constantValue(syntax.definition(declaration.index())).index();
     }
 }
 
 export class Expansion {
-    readonly kind: "Expansion" = "Expansion";
-    readonly instance: Instance;
-    readonly source: NodeId;
-    readonly requests = new List<NodeId>();
-    readonly counts = new List<NodeId>();
-    facts: ScalarFacts | null = null;
-    next: uint32 = 0;
-    countIndex: uint32 = 0;
-    cursor: uint32 | null = null;
-    prepared = false;
-    valid = true;
+    readonly specialization: InstanceId;
+    requests: NodeList;
+    counts: NodeList;
+    facts: ScalarFacts | null;
+    next: uint32;
+    countIndex: uint32;
+    cursor: uint32 | null;
+    prepared: boolean;
+    valid: boolean;
 
-    constructor(instance: Instance, source: NodeId) {
-        this.instance = instance;
-        this.source = source;
+    constructor(specialization: InstanceId) {
+        this.facts = null;
+        this.next = 0;
+        this.countIndex = 0;
+        this.cursor = null;
+        this.prepared = false;
+        this.valid = true;
+        this.requests = new NodeList();
+        this.counts = new NodeList();
+        this.specialization = specialization;
     }
 }
 
-export class Application {
+export class Cursors {
+    private initializers: List<Initializer> | null;
+    private expansions: List<Expansion> | null;
+
+    constructor() {
+        this.initializers = null;
+        this.expansions = null;
+    }
+
+    enter(this: mut<Cursors>, syntax: Syntax, request: Request): void {
+        if (request.initializing) {
+            if (request.declaration === null) throw new Error("Missing initializer owner");
+            if (this.initializers === null) this.initializers = createList<Initializer>();
+            appendRow(this.initializers, new Initializer(syntax, request.declaration));
+        } else if (request.specialization !== null) {
+            if (this.expansions === null) this.expansions = createList<Expansion>();
+            appendRow(this.expansions, new Expansion(request.specialization));
+        }
+    }
+
+    initializer(this: mut<Cursors>, id: owned<DeclarationId>): mut<Initializer> {
+        if (this.initializers === null) throw new Error("Missing initializer");
+        let frame = editLast(this.initializers);
+        if (frame.declaration.index() !== id.index()) throw new Error("Crossed initializer");
+        return frame;
+    }
+
+    expansion(this: mut<Cursors>, id: owned<InstanceId>): mut<Expansion> {
+        if (this.expansions === null) throw new Error("Missing expansion");
+        let frame = editLast(this.expansions);
+        if (frame.specialization.index() !== id.index()) throw new Error("Crossed expansion");
+        return frame;
+    }
+
+    leave(this: mut<Cursors>, request: Request, instances: mut<Instances>): void {
+        if (request.initializing) {
+            if (this.initializers === null || request.declaration === null
+                || popRow(this.initializers).declaration.index() !== request.declaration.index()) throw new Error("Unclosed initializer");
+        } else if (request.specialization !== null) {
+            if (this.expansions === null) throw new Error("Missing expansion");
+            const frame = popRow(this.expansions);
+            if (frame.specialization.index() !== request.specialization.index()) throw new Error("Unclosed expansion");
+            instances.edit(frame.specialization).finish(frame.valid);
+        }
+    }
+}
+
+export class Application implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
-    readonly actuals: TypeList | null;
+    readonly actuals: Environment | null;
     readonly signature: TypeId;
     readonly site: NodeId;
-    readonly instance: Instance | null;
+    readonly specialization: InstanceId | null;
 
-    constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: TypeList | null, signature: TypeId,
-        site: NodeId, instance: Instance | null) {
+    constructor(declaration: DeclarationId, receiver: TypeId | null, actuals: Environment | null, signature: TypeId,
+        site: NodeId, specialization: InstanceId | null) {
         this.declaration = declaration;
         this.receiver = receiver;
         this.actuals = actuals;
         this.signature = signature;
         this.site = site;
-        this.instance = instance;
+        this.specialization = specialization;
     }
 }
 
-const entered = 0;
-const settled = 1;
-const followedBy = 2;
-const answered = 3;
-const typing = 4;
-const typed = 5;
+const entered: uint32 = 0;
+const settled: uint32 = 1;
+const followedBy: uint32 = 2;
+const answered: uint32 = 3;
+const typing: uint32 = 4;
+const typed: uint32 = 5;
 
-type Request = Demand | Initializer | Header | Witness;
-
-export class ArrowExpectation {
+class ArrowExpectation implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly signature: TypeId;
 
@@ -121,41 +188,54 @@ export class ArrowExpectation {
     }
 }
 
-export class ArrowTrials {
-    readonly subject: ArrowExpectation | null;
-    readonly independent: PairIndex;
-    private answers: PairIndex | null = null;
-    waiting: ArrowExpectation | null = null;
+class ArrowTrials {
+    private answers: PairIndex | null;
+    waiting: ArrowExpectation | null;
 
-    constructor(subject: ArrowExpectation | null, independent: PairIndex) {
-        this.subject = subject;
-        this.independent = independent;
+    constructor() {
+        this.answers = null;
+        this.waiting = null;
     }
 
-    check(this: mut<ArrowTrials>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        const answer = this.answers?.lookup(site.index(), signature.index())
-            ?? this.independent.lookup(site.index(), signature.index());
+    check(this: mut<ArrowTrials>, independent: PairIndex | null, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
+        const answer = (this.answers === null ? null : this.answers.lookup(site.index(), signature.index()))
+            ?? (independent === null ? null : independent.lookup(site.index(), signature.index()));
         if (answer !== null) return answer !== 0;
         this.waiting = new ArrowExpectation(site, signature, moving);
         return null;
     }
 
-    answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): void {
+    answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): ArrowExpectation | null {
         const expectation = this.waiting;
         if (expectation === null) throw new Error("Missing arrow trial");
-        const table = independent ? this.independent : this.answers ??= new PairIndex();
-        table.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
         this.waiting = null;
+        if (independent) return expectation;
+        if (this.answers === null) this.answers = new PairIndex();
+        this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        return null;
     }
 }
 
 export class Preparation {
-    arrows: ArrowTrials | null = null;
-    inspectingArguments = false;
-    private readonly stack = new List<Request | Expansion>();
-    private readonly states = new PairIndex();
-    private waiting: Request | null = null;
-    private application: Application | null = null;
+    private arrows: List<ArrowTrials> | null;
+    private independent: PairIndex | null;
+    private inspecting: boolean;
+    private choices: List<ChoiceArms> | null;
+    private stack: List<Request>;
+    private states: PairIndex;
+    private waiting: Request | null;
+    private application: Application | null;
+
+    constructor() {
+        this.arrows = null;
+        this.independent = null;
+        this.inspecting = false;
+        this.choices = null;
+        this.stack = createList<Request>();
+        this.states = new PairIndex();
+        this.waiting = null;
+        this.application = null;
+    }
 
     settled(declaration: DeclarationId): boolean {
         return this.states.lookup(declaration.index(), settled) !== null;
@@ -163,7 +243,7 @@ export class Preparation {
 
     follow(this: mut<Preparation>, declaration: DeclarationId): void {
         const root = this.current();
-        if (root?.kind === "Demand") this.states.insert(declaration.index(), followedBy, root.declaration.index());
+        if (root !== null && !root.initializing && root.declaration !== null) this.states.insert(declaration.index(), followedBy, root.declaration.index());
     }
 
     answered(this: mut<Preparation>, declaration: DeclarationId): void {
@@ -178,15 +258,73 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.subject !== null); }
+    checkingArrow(): boolean { return this.arrows !== null && rowCount(this.arrows) > 1; }
+
+    beginArguments(this: mut<Preparation>): void {
+        if (this.inspecting) throw new Error("Nested argument preview");
+        this.inspecting = true;
+    }
+
+    endArguments(this: mut<Preparation>): void {
+        if (!this.inspecting) throw new Error("Missing argument preview");
+        this.choices = null;
+        this.inspecting = false;
+    }
+
+    inspectingArguments(): boolean { return this.inspecting; }
+
+    retainChoice(this: mut<Preparation>, pair: ChoiceArms): uint32 {
+        if (!this.inspecting) throw new Error("Deferred choice outside argument preview");
+        if (this.choices === null) this.choices = createList<ChoiceArms>();
+        const index = rowCount(this.choices);
+        appendRow(this.choices, pair);
+        return index;
+    }
+
+    choice(index: uint32): ChoiceArms {
+        if (this.choices === null) throw new Error("Missing preview choice");
+        return rowAt(this.choices, index);
+    }
+
+    trial(): boolean { return this.inspecting || this.checkingArrow(); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        this.arrows ??= new ArrowTrials(null, new PairIndex());
-        return this.arrows.check(site, signature, moving);
+        if (this.arrows === null) {
+            this.arrows = createList<ArrowTrials>();
+            appendRow(this.arrows, new ArrowTrials());
+        }
+        return editLast(this.arrows).check(this.independent, site, signature, moving);
+    }
+
+    waitingArrow(): boolean {
+        return this.arrows !== null && rowAt(this.arrows, rowCount(this.arrows) - 1).waiting !== null;
+    }
+
+    beginTrial(this: mut<Preparation>, retry: boolean): ArrowExpectation {
+        if (this.arrows === null) throw new Error("Missing arrow context");
+        // A nested answer leaves the enclosing cache on top for the retry.
+        if (!retry) appendRow(this.arrows, new ArrowTrials());
+        const expectation = rowAt(this.arrows, rowCount(this.arrows) - 2).waiting;
+        if (expectation === null) throw new Error("Missing arrow trial");
+        return expectation;
+    }
+
+    answerArrow(this: mut<Preparation>, valid: boolean, independent: boolean): void {
+        if (this.arrows === null || rowCount(this.arrows) < 2) throw new Error("Missing arrow trial");
+        popRow(this.arrows);
+        const shared = editLast(this.arrows).answer(valid, independent);
+        if (shared === null) return;
+        if (this.independent === null) this.independent = new PairIndex();
+        this.independent.insert(shared.site.index(), shared.signature.index(), valid ? 1 : 0);
+    }
+
+    clearArrows(this: mut<Preparation>): void {
+        this.arrows = null;
+        this.independent = null;
     }
 
     pending(): boolean {
-        return this.waiting !== null || this.application !== null || (this.arrows !== null && this.arrows.waiting !== null);
+        return this.waiting !== null || this.application !== null || this.waitingArrow();
     }
 
     requireApplication(this: mut<Preparation>, application: Application): void {
@@ -200,31 +338,37 @@ export class Preparation {
         return task;
     }
 
-    expand(this: mut<Preparation>, expansion: Expansion): void { this.stack.append(expansion); }
-
-    current(): Request | Expansion | null {
-        return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1);
+    current(): Request | null {
+        return rowCount(this.stack) === 0 ? null : rowAt(this.stack, rowCount(this.stack) - 1);
     }
 
-    requireWitness(this: mut<Preparation>, contract: Contract, required: DeclarationId, source: NodeId): void {
-        if (!this.pending()) this.waiting = new Witness(contract, required, source);
+    requireWitness(this: mut<Preparation>, head: NodeId, required: DeclarationId, source: NodeId): void {
+        if (!this.pending()) this.waiting = Request.requirement(head, required, source);
     }
 
-    requireHeader(this: mut<Preparation>, syntax: Syntax, task: HeaderTask | null, site: NodeId, reports: mut<Reports>): boolean {
-        if (task === null || task.done) return true;
+    requireHeader(this: mut<Preparation>, syntax: Syntax, inputs: HeaderInputs, declaration: DeclarationId,
+        site: NodeId, reports: mut<Reports>): boolean {
+        const key = inputs.forDeclaration(declaration);
+        return key === null || this.requireTask(syntax, inputs.task(key), site, reports);
+    }
+
+    requireTask(this: mut<Preparation>, syntax: Syntax, task: HeaderTask, site: NodeId, reports: mut<Reports>): boolean {
+        if (task.done) return true;
         if (this.pending()) return false;
-        if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports);
-        else this.waiting = new Header(task, site);
+        if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports, null);
+        else this.waiting = Request.signature(task.id, site);
         return false;
     }
 
-    begin(this: mut<Preparation>, request: Request): void {
-        if (request.kind === "Header") request.task.depth = this.stack.count();
-        else if (request.kind !== "Witness" && this.states.insert(request.declaration.index(),
-            request.kind === "Demand" ? entered : typing, this.stack.count()) !== null) {
+    begin(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, request: Request): void {
+        const depth = rowCount(this.stack);
+        if (request.header !== null) inputs.edit(request.header).depth = depth;
+        else if (request.declaration !== null && this.states.insert(request.declaration.index(),
+            request.initializing ? typing : entered, depth) !== null) {
             throw new Error("Duplicate declaration request");
         }
-        this.stack.append(request);
+        cursors.enter(syntax, request);
+        appendRow(this.stack, request);
     }
 
     typed(declaration: DeclarationId): boolean {
@@ -236,66 +380,69 @@ export class Preparation {
     }
 
     needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
-        reports: mut<Reports>, execution: List<Span> | null = null): void {
+        reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.pending() || this.typed(target)) return;
         const first = this.states.lookup(target.index(), typing);
-        if (first === null) this.waiting = new Initializer(syntax, target, site);
+        if (first === null) this.waiting = Request.initializer(target, site);
         else this.cycle(syntax, first, site, execution === null, reports, execution);
     }
 
     need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
-        reports: mut<Reports>, execution: List<Span> | null = null): void {
+        reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.waiting !== null || this.settled(target)) return;
         const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.index(), typing));
         if (first === null) {
-            this.waiting = new Demand(target, site);
+            this.waiting = Request.demand(target, site);
             return;
         }
         this.cycle(syntax, first, site, false, reports, execution);
     }
 
     private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>,
-        execution: List<Span> | null = null): void {
-        const head = this.stack.at(first);
-        let typeCycle = typeEdge && head.kind === "Initializer";
-        const root = syntax.span(head.kind === "Initializer"
+        execution: List<Span> | null): void {
+        const head = rowAt(this.stack, first);
+        let typeCycle = typeEdge && head.initializing;
+        const root = syntax.span(head.initializing && head.declaration !== null
             ? syntax.definitionName(syntax.definition(head.declaration.index())) : head.source);
-        if (!reports.admitWork("constant", this.stack.count() - first, root)) return;
-        const trail = new List<Span>();
+        if (!reports.admitWork(chargeConstant, rowCount(this.stack) - first, root)) return;
+        let trail = createList<Span>();
         let edge: Span | null = null;
-        for (let index: uint32 = first + 1; index < this.stack.count(); index += 1) {
-            const step = this.stack.at(index);
-            const caller = this.stack.at(index - 1);
-            if (step.kind === "Initializer" && caller.kind === "Demand"
+        for (let index: uint32 = first + 1; index < rowCount(this.stack); index += 1) {
+            const step = rowAt(this.stack, index);
+            const caller = rowAt(this.stack, index - 1);
+            if (step.initializing && step.declaration !== null && !caller.initializing && caller.declaration !== null
                 && step.declaration.index() === caller.declaration.index()) continue;
-            if (step.kind !== "Initializer") typeCycle = false;
+            if (!step.initializing) typeCycle = false;
             if (edge === null) edge = syntax.span(step.source);
-            else trail.append(syntax.span(step.source));
+            else appendRow(trail, syntax.span(step.source));
         }
         if (execution !== null) {
-            for (let index: uint32 = 0; index < execution.count(); index += 1) {
-                if (edge === null) edge = execution.at(index);
-                else trail.append(execution.at(index));
+            for (let index: uint32 = 0; index < rowCount(execution); index += 1) {
+                if (edge === null) edge = rowAt(execution, index);
+                else appendRow(trail, rowAt(execution, index));
             }
         }
         if (edge === null) edge = syntax.span(site);
-        else trail.append(syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail));
+        else appendRow(trail, syntax.span(site));
+        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, move(trail), null));
     }
 
-    advance(this: mut<Preparation>): void {
+    advance(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, instances: mut<Instances>): void {
         if (this.application !== null) return;
-        if (this.waiting === null) {
-            const finished = this.stack.pop();
-            if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), settled, 0);
-            else if (finished.kind === "Initializer") this.states.insert(finished.declaration.index(), typed, 0);
-            else if (finished.kind === "Header") {
-                finished.task.done = true;
-                finished.task.depth = null;
-            } else if (finished.kind === "Expansion") finished.instance.finish(finished.valid);
-        } else {
-            this.begin(this.waiting);
+        const request = this.waiting;
+        if (request !== null) {
             this.waiting = null;
+            this.begin(syntax, inputs, cursors, request);
+            return;
         }
+        const finished = popRow(this.stack);
+        if (finished.declaration !== null) {
+            this.states.insert(finished.declaration.index(), finished.initializing ? typed : settled, 0);
+        } else if (finished.header !== null) {
+            let task = inputs.edit(finished.header);
+            task.done = true;
+            task.depth = null;
+        }
+        cursors.leave(finished, instances);
     }
 }

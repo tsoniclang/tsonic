@@ -1,56 +1,79 @@
+import { type Token, tokenAmp, tokenAmpAssign, tokenAnd, tokenArrow, tokenAssign, tokenAt, tokenBang, tokenCoalesce,
+    tokenColon, tokenComma, tokenDot, tokenEqual, tokenGreater, tokenLBrace, tokenLBracket, tokenLParen, tokenLess,
+    tokenMinus, tokenMinusAssign, tokenNotEqual, tokenOr, tokenOther, tokenPercent, tokenPercentAssign, tokenPipe,
+    tokenPipeAssign, tokenPlus, tokenPlusAssign, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
+    tokenSlash, tokenSlashAssign, tokenStar, tokenStarAssign, tokenTilde, tokenXor,
+    tokenXorAssign, tokenGreaterEqual, tokenLessEqual, tokenShiftLeft, tokenShiftLeftAssign, tokenShiftRight,
+    tokenShiftRightAssign } from "../model/token.js";
 import type { SourceCursor } from "../model/source.js";
-import type { TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 
 function take(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): boolean {
-    if (source.scalarAt(cursor.position()) !== scalar) return false;
+    if (!source.hasScalar(cursor.position(), scalar)) return false;
     cursor.read();
     return true;
 }
 
-export function punctuation(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): TokenKind {
-    switch (scalar) {
-        case 0x28: return "LParen";
-        case 0x29: return "RParen";
-        case 0x7b: return "LBrace";
-        case 0x7d: return "RBrace";
-        case 0x5b: return "LBracket";
-        case 0x5d: return "RBracket";
-        case 0x3a: return "Colon";
-        case 0x3b: return "Semicolon";
-        case 0x40: return "At";
-        case 0x2c: return "Comma";
-        case 0x2e: return "Dot";
-        case 0x3c: return "Less";
-        case 0x3e: return "Greater";
-        case 0x7e: return "Tilde";
-        case 0x2b:
-            if (take(source, cursor, 0x2b)) return "Other";
-            return take(source, cursor, 0x3d) ? "PlusAssign" : "Plus";
-        case 0x2d:
-            if (take(source, cursor, 0x2d)) return "Other";
-            return take(source, cursor, 0x3d) ? "MinusAssign" : "Minus";
-        case 0x2a:
-            if (take(source, cursor, 0x2a)) return "Other";
-            return take(source, cursor, 0x3d) ? "StarAssign" : "Star";
-        case 0x2f: return take(source, cursor, 0x3d) ? "SlashAssign" : "Slash";
-        case 0x25: return take(source, cursor, 0x3d) ? "PercentAssign" : "Percent";
-        case 0x5e: return take(source, cursor, 0x3d) ? "XorAssign" : "Xor";
-        case 0x26:
-            if (take(source, cursor, 0x26)) return "And";
-            return take(source, cursor, 0x3d) ? "AmpAssign" : "Amp";
-        case 0x7c:
-            if (take(source, cursor, 0x7c)) return "Or";
-            return take(source, cursor, 0x3d) ? "PipeAssign" : "Pipe";
-        case 0x3f: return take(source, cursor, 0x3f) ? "Coalesce" : "Question";
-        case 0x21:
-            if (!take(source, cursor, 0x3d)) return "Bang";
-            return take(source, cursor, 0x3d) ? "NotEqual" : "Other";
-        case 0x3d:
-            if (take(source, cursor, 0x3e)) return "Arrow";
-            if (!take(source, cursor, 0x3d)) return "Assign";
-            return take(source, cursor, 0x3d) ? "Equal" : "Other";
-        default: return "Other";
+// Only an infix use combines an angle with the following punctuation.
+export function angleOperator(source: SourceText, cursor: mut<SourceCursor>, left: boolean): Token {
+    if (take(source, cursor, 0x3d)) return left ? tokenLessEqual : tokenGreaterEqual;
+    if (!take(source, cursor, left ? 0x3c : 0x3e)) return left ? tokenLess : tokenGreater;
+    if (take(source, cursor, 0x3d)) return left ? tokenShiftLeftAssign : tokenShiftRightAssign;
+    if (!left && take(source, cursor, 0x3e)) {
+        take(source, cursor, 0x3d);
+        return tokenOther;
     }
+    return left ? tokenShiftLeft : tokenShiftRight;
+}
+
+export function punctuation(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): Token {
+    if (scalar === 0x28) return tokenLParen;
+    if (scalar === 0x29) return tokenRParen;
+    if (scalar === 0x7b) return tokenLBrace;
+    if (scalar === 0x7d) return tokenRBrace;
+    if (scalar === 0x5b) return tokenLBracket;
+    if (scalar === 0x5d) return tokenRBracket;
+    if (scalar === 0x3a) return tokenColon;
+    if (scalar === 0x3b) return tokenSemicolon;
+    if (scalar === 0x40) return tokenAt;
+    if (scalar === 0x2c) return tokenComma;
+    if (scalar === 0x2e) return tokenDot;
+    if (scalar === 0x3c) return tokenLess;
+    if (scalar === 0x3e) return tokenGreater;
+    if (scalar === 0x7e) return tokenTilde;
+    if (scalar === 0x2b) {
+        if (take(source, cursor, 0x2b)) return tokenOther;
+        return take(source, cursor, 0x3d) ? tokenPlusAssign : tokenPlus;
+    }
+    if (scalar === 0x2d) {
+        if (take(source, cursor, 0x2d)) return tokenOther;
+        return take(source, cursor, 0x3d) ? tokenMinusAssign : tokenMinus;
+    }
+    if (scalar === 0x2a) {
+        if (take(source, cursor, 0x2a)) return tokenOther;
+        return take(source, cursor, 0x3d) ? tokenStarAssign : tokenStar;
+    }
+    if (scalar === 0x2f) return take(source, cursor, 0x3d) ? tokenSlashAssign : tokenSlash;
+    if (scalar === 0x25) return take(source, cursor, 0x3d) ? tokenPercentAssign : tokenPercent;
+    if (scalar === 0x5e) return take(source, cursor, 0x3d) ? tokenXorAssign : tokenXor;
+    if (scalar === 0x26) {
+        if (take(source, cursor, 0x26)) return tokenAnd;
+        return take(source, cursor, 0x3d) ? tokenAmpAssign : tokenAmp;
+    }
+    if (scalar === 0x7c) {
+        if (take(source, cursor, 0x7c)) return tokenOr;
+        return take(source, cursor, 0x3d) ? tokenPipeAssign : tokenPipe;
+    }
+    if (scalar === 0x3f) return take(source, cursor, 0x3f) ? tokenCoalesce : tokenQuestion;
+    if (scalar === 0x21) {
+        if (!take(source, cursor, 0x3d)) return tokenBang;
+        return take(source, cursor, 0x3d) ? tokenNotEqual : tokenOther;
+    }
+    if (scalar === 0x3d) {
+        if (take(source, cursor, 0x3e)) return tokenArrow;
+        if (!take(source, cursor, 0x3d)) return tokenAssign;
+        return take(source, cursor, 0x3d) ? tokenEqual : tokenOther;
+    }
+    return tokenOther;
 }

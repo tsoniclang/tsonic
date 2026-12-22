@@ -27,6 +27,37 @@ For `!a === b || c && d ? e : f ? g : h`, the test is the disjunction of
 is a second conditional. Preserve string token ranges *and* the decoded
 text; no consumer parses escapes again.
 
+When a grouped name in a consequent is followed by a colon, distinguish
+the alternative from an arrow result annotation under the scanner mark.
+Remember an opening parenthesis, a possible single parameter, a known
+input list or another form. An arrow introducing a function type in
+the annotation does not start the expression body. Ignore punctuation
+inside nested delimiters and pair nested conditional colons before
+choosing the outer alternative. Restore the original scanner position.
+
+A pending question has the left operand's start and first event but
+no completed operator form until its colon. An unparenthesized arrow
+parameter produces one binding-name event. On a successful expression
+read an empty operator stack means completion. A nonempty one suspends
+only at the opening brace of an arrow body, with the arrow itself still
+on top. A failed read never requests a block.
+
+## Body decisions
+
+Store a checked action as its closed role, result type and position in the
+role's payload column. Roles without additional data need no payload row.
+A column admits only its own roles. Access its row through the owning body
+tables and limit the borrow to the read or update. Keep call selection,
+refinements, capture plans and suspension data in their typed rows.
+
+Preparation and installation have different orders. A constructor can
+reserve its payload before checking arguments and install its action after
+them. Mark both the prepared payloads and the installed sites before a
+trial. Rewind each in reverse order, including payloads prepared for a
+decision that failed before installation. Promoting a read to a copy
+retains its position. Publication transfers the selected tables and exposes
+the existing operation names through the checked reader.
+
 ## Literal selection
 
 IntegerLiteral and FloatLiteral retain only their exact source range in
@@ -133,6 +164,19 @@ A return needs an owned result. That requirement propagates through
 the chosen arms but not to a conditional test. Resolve names in their
 lexical scope before considering the outer absence spelling.
 
+During selection, use the occurrence to locate its installed operation.
+Transfer each fresh decision into the site table once. A suspended closure
+already has an installed decision. On resumption verify its occurrence
+and read the installed closure directly. Keep unresolved method families
+on their call visits until selection.
+Check copy eligibility before installing a borrowed call result as an
+owned delivery. Record that choice on the installed invocation. A later
+owned input can require replacing a read with its copy operation. Finish
+reading the old row before replacement and use the replacement for any
+further access. Install capture plans and exclusive suppliers by editing
+their own closure or invocation slot. Keep the operation table private
+throughout construction. No decision depends on a seed object's address.
+
 - ParameterRead and ParameterCopy identify the actual formal and type.
   A copy requires implicit copy capability. FunctionValue identifies the
   selected declaration and entry; it does not represent an invocation.
@@ -143,6 +187,12 @@ lexical scope before considering the outer absence spelling.
   their actual operand order and typed result. AndThen evaluates its
   right operand only on true; OrElse only on false. Conditional evaluates
   only its chosen arm. A consumer never infers these decisions from text.
+  For AndThen, OrElse and Coalesce retain the possible sources of normal
+  delivery in operand order. Then means the left supplies the result,
+  Else the right. Either permits both and Neither has no normal result.
+  This differs from the truth of the Boolean result. For `flag && stop()`
+  with `stop(): never`, only the left can deliver, yet a true flag must
+  still call stop.
 - Return retains the required result type. A present operand retains
   its own type before interface delivery or union injection. Apply the
   [destination rule](../../GENERICS.md#interface-values) once. Use exact
@@ -278,6 +328,12 @@ of [overload resolution](../../GENERICS.md#overloads):
    uses ParameterPlace. Its assignment retains the actual slot, never a
    new local. Use ReplaceParameter for ready storage; an owned parameter
    can instead require InitializeParameter or ConditionalParameterWrite.
+   Select the operand position once and preserve it through grouping.
+   A receiver, callee, plain write, compound update and ordinary value are
+   mutually exclusive. Use declared storage for a plain write. An update
+   also reads the current view and needs that value initialized. Keep
+   result ownership separate from position. A destination alone grants
+   no permission to write.
 6. For a statement containing a non-read input, move or compound update,
    check its selected operations in evaluation order on a bounded stack.
    Hold the receiver and addressable arguments until their own call
@@ -338,6 +394,10 @@ pair within a match; charge before the comparison and each child range.
 Collect each input alternative once even if more than one pattern matches.
 Never construct the projection from a term containing a wildcard. An
 unknown match in an open template preserves the input on both edges.
+An unresolved match is possible but not certain. Use possibility for
+pattern compatibility on a claim. Only a certain match removes an input
+from the other edge. An interrupted comparison supplies no answer to
+either consumer.
 
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its
@@ -571,6 +631,26 @@ physical copy. The target must demonstrate independent mutation.
 
 ## Selections and normal joins
 
+Choose the order of arms once after visiting the discriminator. For a
+conditional, the first split edge is the first result arm. For a binary
+choice the first edge evaluates the right operand and the second returns
+the left. Logical OR takes the first edge on false, AND on true and
+coalescing on absence. Use this same order to compose logical facts, to
+switch arms and to report normal delivery in source operand order.
+
+Carry the completed child's logical facts once in the expression walk.
+Grouping and negation forward them to the enclosing test, which accounts
+for negation parity. Before descending into another operand, transfer
+the test facts to its choice or discard them. The choice keeps its
+discriminator facts across both arms. A logical join returns the combined
+facts to the walk. A statement branch owns the facts used on its edges.
+
+Keep a pending split across a suspended child or argument inquiry. If
+the child fails and checking abandons the statement, unwind unfinished
+expression splits from inner to outer. Rewind changes to each split's
+entry mark and restore its reachability and enclosing boundary before
+checking the next statement. A failed arm supplies no normal join.
+
 Use one source cursor for body checking and exit validation. A Branch
 decision checks its discriminator once; its children after the test are
 statement edges, never extra arguments to that test. On an established
@@ -617,15 +697,29 @@ possibly nothing. Equality to the canonical absence value and negation
 use the same two edges. A tested call result can make an edge impossible
 without turning a later call into a narrowed access.
 
+Keep branch facts in a finite sequence, with room for the first fact
+and separate storage only for additional facts. Apply newest first.
+For a logical expression, the right operand supplies the final fact for
+each place that it tests. Before restoring the skipped edge, record the
+evaluated type of each remaining left place. Process those additions
+then the right facts against the skipped state. Negation exchanges both
+the types and their proof spans. Charge each visited fact in order.
+
 A stable place begins at an actual binding, parameter or receiver.
 Intern projections under their parent using the selected field declaration
 and the instantiated storage type. Use this same identity in conditional
 facts, writable argument checks and prefix overlap; never compare path
 spellings. A temporary has no reusable place. The same field declaration
 on different roots, siblings or different cases of a generic class is not
-one fact. On a whole write, reset that place and every tracked descendant;
-a payload or mutable receiver preserves the enclosing case but can
-invalidate descendants. This includes operator writeback. Maintain the
+one fact. On a whole write, reset that place and every tracked descendant.
+After overwrite cleanup has selected the old occupant, an exact assignment
+on the normal edge establishes the case set of its delivered value. Use
+the checked delivery type. The proof starts at the write and carries no
+dependency on an earlier test of the destination. Join it with other
+reachable cases in the same flow journal. Unknown indices and possible
+writes cannot establish a replacement case. A payload or mutable receiver
+preserves the enclosing case but can invalidate descendants.
+This includes operator writeback. Maintain the
 sparse descendant index as refinements are first installed, not by scanning
 every local after each call. Debit each traversed child range.
 

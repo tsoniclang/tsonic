@@ -1,590 +1,1207 @@
-import type { ResultAccess } from "../types/origins.js";
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
+    ReceiverAccess, InvocationEndpoint, ReleaseRole, IndexMode, CallableAccess, CallReceiver, PlacePart, LiveRole, CallArgument } from "../platform/vocabulary.js";
+export type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
+    InvocationEndpoint } from "../platform/vocabulary.js";
+import { scalarConstant } from "../types/value.js";
+import { kindInterface } from "../model/type-kinds.js";
+import { numericName, type NumericKind } from "../model/type-names.js";
+import { actAbsence, actAcknowledgement, actAndThen, actArithmetic, actArrayName, actArrayTarget, actArrowParameter,
+    actArrowParameterName, actAwait, actBindLocal, actBranch, actBreak, actCatch, actCatchParameter, actCheckOverflow,
+    actClassQualifier, actClosure, actCoalesce, actCompound, actComptime, actComptimeTarget, actConditional,
+    actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actConstruct,
+    actConstructorName, actConstructorTarget, actContinue, actConversionTarget, actConvert, actCopyTarget,
+    actDeclareLocal, actDiscard, actEqual, actExplicitCopy, actExplicitMove, actExternalCall, actExternalTarget,
+    actExternalValue, actFalse, actFieldCopy, actFieldName, actFieldPlace, actFieldRead, actFinFactory,
+    actFinFactoryName, actFinFrom, actFinQualifier, actFinally, actFixedArrayElements, actFixedArrayZero,
+    actFunctionTarget, actFunctionValue, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeField,
+    actInitializeLocal, actInitializeParameter, actLiteralSign, actLocalCopy, actLocalName, actLocalPlace,
+    actLocalRead, actMethodCall, actMethodName, actMethodTarget, actModuleConstant, actMoveClosure, actMoveTarget,
+    actNot, actNotEqual, actNumeric, actOperationName, actOperatorCall, actOperatorUpdate, actOrElse,
+    actOverflowTarget, actParameterCopy, actParameterPlace, actParameterRead, actPatternTarget, actPayloadCopy,
+    actPayloadName, actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actReplaceField, actReplaceIndex,
+    actReplaceLocal, actReplaceParameter, actReplacePayload, actResourceBuild, actResourceCall,
+    actResourceConstructor, actResourceName, actResourceTarget, actReturn, actSourceCall, actStaticArgument,
+    actStaticRead, actString, actThrow, actTrue, actTry, actTypeName, actTypeTest, actUnsafe, actUnsafeTarget,
+    actValueCall, actYield } from "../check/action-kinds.js";
+import { formFor, formWhile } from "../syntax/forms.js";
+import { headerAnnotation, headerArityLiteral, headerBlock, headerClass, headerConstraintApplication,
+    headerConstructor, headerConstructorBound, headerConstructorTemplate, headerDecorator, headerDecoratorName,
+    headerDefiningName, headerExternalFunction, headerField, headerFunction, headerFunctionTemplate,
+    headerImplements, headerInterface, headerMagnitude, headerMethod, headerMethodTemplate, headerOperatorBase,
+    headerOperatorKey, headerOriginTerm, headerParameter, headerParameterName, headerPrivate, headerPublic,
+    headerReadonly, headerReceiverName, headerReceiverParameter, headerRequirement, headerSignatureInput,
+    headerSignatureName, headerStatic, headerStaticArgument, headerStaticBound, headerStaticMethod,
+    headerStaticMethodTemplate, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName,
+    headerTypeParameter, headerTypeParameterName, headerTypeParameters } from "../check/header-uses.js";
+import { issueCredential } from "../platform/identity.js";
+import { captureStorage } from "../check/captures.js";
+import { InterfaceSupply } from "../check/interfaces.js";
+import { argumentAccess, resultAccess, type ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
-import type { CheckedContext } from "../check/contexts.js";
-import { type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind } from "../check/operations.js";
-import { type ConversionRule, type NumericKind } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
-import { isUint32, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formation.js";
+import type { Bodies, CheckedContext } from "../check/contexts.js";
+import type { Capture, CapturePlan } from "../check/environment.js";
+import type { ReleaseSlot } from "../check/release.js";
+import { type ReleaseKind, releaseName } from "./exits.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, selectedSignature, selectedTypeArguments, sourceDeclaration, type ValueCall } from "../check/operations.js";
+import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
+import { instanceKey, type ContextId, type DeclarationId, type NodeId, type TypeId, type WitnessId } from "../model/ids.js";
+import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
+    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
+    opGreater, opGreaterEqual, opPositive, opNegate, opComplement, modeExact, modeWrapping, modeChecked, modeIEEE }
+    from "../model/operators.js";
+import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
+export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null {
+    const role = bodies.headerAt(site, context);
+    if (role === null) {
+        const action = bodies.actionIn(site, context);
+        if (action === null) return null;
+        if (action.kind.between(actStaticRead, actCoalesce)) {
+            if (action.kind.same(actStaticRead)) return "StaticRead";
+            if (action.kind.same(actComptimeTarget)) return "ComptimeTarget";
+            if (action.kind.same(actComptime)) return "Comptime";
+            if (action.kind.same(actModuleConstant)) return "ModuleConstant";
+            if (action.kind.same(actConstantRead)) return "ConstantRead";
+            if (action.kind.same(actBreak)) return "Break";
+            if (action.kind.same(actContinue)) return "Continue";
+            if (action.kind.same(actClassQualifier)) return "ClassQualifier";
+            if (action.kind.same(actOperatorCall)) return "OperatorCall";
+            if (action.kind.same(actOperatorUpdate)) return "OperatorUpdate";
+            if (action.kind.same(actCoalesce)) return "Coalesce";
+        } else if (action.kind.between(actConditional, actPayloadRead)) {
+            if (action.kind.same(actConditional)) return "Conditional";
+            if (action.kind.same(actAndThen)) return "AndThen";
+            if (action.kind.same(actOrElse)) return "OrElse";
+            if (action.kind.same(actTypeTest)) return "TypeTest";
+            if (action.kind.same(actPatternTarget)) return "PatternTarget";
+            if (action.kind.same(actAwait)) return "Await";
+            if (action.kind.same(actYield)) return "Yield";
+            if (action.kind.same(actResourceBuild)) return "ResourceBuild";
+            if (action.kind.same(actResourceTarget)) return "ResourceTarget";
+            if (action.kind.same(actResourceCall)) return "ResourceCall";
+            if (action.kind.same(actPayloadRead)) return "PayloadRead";
+        } else if (action.kind.between(actPayloadPlace, actBranch)) {
+            if (action.kind.same(actPayloadPlace)) return "PayloadPlace";
+            if (action.kind.same(actPayloadCopy)) return "PayloadCopy";
+            if (action.kind.same(actFixedArrayZero)) return "FixedArrayZero";
+            if (action.kind.same(actFixedArrayElements)) return "FixedArrayElements";
+            if (action.kind.same(actArrayName)) return "ArrayName";
+            if (action.kind.same(actArrayTarget)) return "ArrayTarget";
+            if (action.kind.same(actFinQualifier)) return "FinQualifier";
+            if (action.kind.same(actFinFactoryName)) return "FinFactoryName";
+            if (action.kind.same(actFinFactory)) return "FinFactory";
+            if (action.kind.same(actFinFrom)) return "FinFrom";
+            if (action.kind.same(actBranch)) return "Branch";
+        } else if (action.kind.between(actTry, actLocalRead)) {
+            if (action.kind.same(actTry)) return "Try";
+            if (action.kind.same(actCopyTarget)) return "CopyTarget";
+            if (action.kind.same(actExplicitCopy)) return "ExplicitCopy";
+            if (action.kind.same(actMoveTarget)) return "MoveTarget";
+            if (action.kind.same(actExplicitMove)) return "ExplicitMove";
+            if (action.kind.same(actCatchParameter)) return "CatchParameter";
+            if (action.kind.same(actConditionalLocalWrite)) return "ConditionalLocalWrite";
+            if (action.kind.same(actLocalName)) return "LocalName";
+            if (action.kind.same(actDeclareLocal)) return "DeclareLocal";
+            if (action.kind.same(actBindLocal)) return "BindLocal";
+            if (action.kind.same(actLocalRead)) return "LocalRead";
+        } else if (action.kind.between(actLocalCopy, actInitializeField)) {
+            if (action.kind.same(actLocalCopy)) return "LocalCopy";
+            if (action.kind.same(actLocalPlace)) return "LocalPlace";
+            if (action.kind.same(actInitializeLocal)) return "InitializeLocal";
+            if (action.kind.same(actReplaceLocal)) return "ReplaceLocal";
+            if (action.kind.same(actMethodCall)) return "MethodCall";
+            if (action.kind.same(actMethodTarget)) return "MethodTarget";
+            if (action.kind.same(actMethodName)) return "MethodName";
+            if (action.kind.same(actConstruct)) return "Construct";
+            if (action.kind.same(actConditionalFieldWrite)) return "ConditionalFieldWrite";
+            if (action.kind.same(actFieldName)) return "FieldName";
+            if (action.kind.same(actInitializeField)) return "InitializeField";
+        } else if (action.kind.between(actReplaceField, actCheckOverflow)) {
+            if (action.kind.same(actReplaceField)) return "ReplaceField";
+            if (action.kind.same(actIndexRead)) return "IndexRead";
+            if (action.kind.same(actIndexCopy)) return "IndexCopy";
+            if (action.kind.same(actIndexPlace)) return "IndexPlace";
+            if (action.kind.same(actFieldRead)) return "FieldRead";
+            if (action.kind.same(actFieldCopy)) return "FieldCopy";
+            if (action.kind.same(actFieldPlace)) return "FieldPlace";
+            if (action.kind.same(actArithmetic)) return "Arithmetic";
+            if (action.kind.same(actCompound)) return "Compound";
+            if (action.kind.same(actOverflowTarget)) return "OverflowTarget";
+            if (action.kind.same(actCheckOverflow)) return "CheckOverflow";
+        } else if (action.kind.between(actNumeric, actReplaceIndex)) {
+            if (action.kind.same(actNumeric)) return "Numeric";
+            if (action.kind.same(actThrow)) return "Throw";
+            if (action.kind.same(actCatch)) return "Catch";
+            if (action.kind.same(actFinally)) return "Finally";
+            if (action.kind.same(actResourceName)) return "ResourceName";
+            if (action.kind.same(actResourceConstructor)) return "ResourceConstructor";
+            if (action.kind.same(actOperationName)) return "OperationName";
+            if (action.kind.same(actPayloadName)) return "PayloadName";
+            if (action.kind.same(actReplacePayload)) return "ReplacePayload";
+            if (action.kind.same(actAcknowledgement)) return "Acknowledgement";
+            if (action.kind.same(actReplaceIndex)) return "ReplaceIndex";
+        } else if (action.kind.between(actTypeName, actAbsence)) {
+            if (action.kind.same(actTypeName)) return "TypeName";
+            if (action.kind.same(actStaticArgument)) return "StaticArgument";
+            if (action.kind.same(actReceiverCopy)) return "ReceiverCopy";
+            if (action.kind.same(actReceiver)) return "Receiver";
+            if (action.kind.same(actConstructorTarget)) return "ConstructorTarget";
+            if (action.kind.same(actConstructorName)) return "ConstructorName";
+            if (action.kind.same(actLiteralSign)) return "LiteralSign";
+            if (action.kind.same(actTrue)) return "True";
+            if (action.kind.same(actFalse)) return "False";
+            if (action.kind.same(actString)) return "String";
+            if (action.kind.same(actAbsence)) return "Absence";
+        } else if (action.kind.between(actGroup, actConditionalParameterWrite)) {
+            if (action.kind.same(actGroup)) return "Group";
+            if (action.kind.same(actNot)) return "Not";
+            if (action.kind.same(actEqual)) return "Equal";
+            if (action.kind.same(actNotEqual)) return "NotEqual";
+            if (action.kind.same(actReturn)) return "Return";
+            if (action.kind.same(actDiscard)) return "Discard";
+            if (action.kind.same(actParameterRead)) return "ParameterRead";
+            if (action.kind.same(actParameterCopy)) return "ParameterCopy";
+            if (action.kind.same(actParameterPlace)) return "ParameterPlace";
+            if (action.kind.same(actInitializeParameter)) return "InitializeParameter";
+            if (action.kind.same(actConditionalParameterWrite)) return "ConditionalParameterWrite";
+        } else if (action.kind.between(actReplaceParameter, actConversionTarget)) {
+            if (action.kind.same(actReplaceParameter)) return "ReplaceParameter";
+            if (action.kind.same(actExternalValue)) return "ExternalValue";
+            if (action.kind.same(actExternalTarget)) return "ExternalTarget";
+            if (action.kind.same(actFunctionValue)) return "FunctionValue";
+            if (action.kind.same(actFunctionTarget)) return "FunctionTarget";
+            if (action.kind.same(actSourceCall)) return "SourceCall";
+            if (action.kind.same(actExternalCall)) return "ExternalCall";
+            if (action.kind.same(actUnsafe)) return "Unsafe";
+            if (action.kind.same(actUnsafeTarget)) return "UnsafeTarget";
+            if (action.kind.same(actValueCall)) return "ValueCall";
+            if (action.kind.same(actConversionTarget)) return "ConversionTarget";
+        } else if (action.kind.between(actConvert, actMoveClosure)) {
+            if (action.kind.same(actConvert)) return "Convert";
+            if (action.kind.same(actArrowParameter)) return "ArrowParameter";
+            if (action.kind.same(actArrowParameterName)) return "ArrowParameterName";
+            if (action.kind.same(actClosure)) return "Closure";
+            if (action.kind.same(actMoveClosure)) return "MoveClosure";
+        }
+        throw new Error("Invalid checked operation");
+    }
+    if (role.same(headerMethod)) return "Method";
+    if (role.same(headerMethodTemplate)) return "MethodTemplate";
+    if (role.same(headerStaticMethod)) return "StaticMethod";
+    if (role.same(headerStaticMethodTemplate)) return "StaticMethodTemplate";
+    if (role.same(headerConstructor)) return "Constructor";
+    if (role.same(headerConstructorTemplate)) return "ConstructorTemplate";
+    if (role.same(headerFunction)) return "Function";
+    if (role.same(headerFunctionTemplate)) return "FunctionTemplate";
+    if (role.same(headerExternalFunction)) return "ExternalFunction";
+    if (role.same(headerInterface)) return "Interface";
+    if (role.same(headerRequirement)) return "Requirement";
+    if (role.same(headerField)) return "Field";
+    if (role.same(headerClass)) return "Class";
+    if (role.same(headerTypeAlias)) return "TypeAlias";
+    if (role.same(headerStaticArgument)) return "StaticArgument";
+    if (role.same(headerStaticBound)) return "StaticBound";
+    if (role.same(headerMagnitude)) return "Magnitude";
+    if (role.same(headerOperatorKey)) return "OperatorKey";
+    if (role.same(headerOperatorBase)) return "OperatorBase";
+    if (role.same(headerConstructorBound)) return "ConstructorBound";
+    if (role.same(headerArityLiteral)) return "ArityLiteral";
+    if (role.same(headerConstraintApplication)) return "ConstraintApplication";
+    if (role.same(headerTypeArguments)) return "TypeArguments";
+    if (role.same(headerImplements)) return "Implements";
+    if (role.same(headerReceiverParameter)) return "ReceiverParameter";
+    if (role.same(headerReceiverName)) return "ReceiverName";
+    if (role.same(headerStatic)) return "Static";
+    if (role.same(headerPrivate)) return "Private";
+    if (role.same(headerPublic)) return "Public";
+    if (role.same(headerReadonly)) return "Readonly";
+    if (role.same(headerDecorator)) return "Decorator";
+    if (role.same(headerDecoratorName)) return "DecoratorName";
+    if (role.same(headerDefiningName)) return "DefiningName";
+    if (role.same(headerParameter)) return "Parameter";
+    if (role.same(headerParameterName)) return "ParameterName";
+    if (role.same(headerAnnotation)) return "Annotation";
+    if (role.same(headerBlock)) return "Block";
+    if (role.same(headerOriginTerm)) return "OriginTerm";
+    if (role.same(headerSignatureInput)) return "SignatureInput";
+    if (role.same(headerSignatureName)) return "SignatureName";
+    if (role.same(headerTypeName)) return "TypeName";
+    if (role.same(headerTypeHead)) return "TypeHead";
+    if (role.same(headerTypeParameters)) return "TypeParameters";
+    if (role.same(headerTypeParameter)) return "TypeParameter";
+    if (role.same(headerTypeParameterName)) return "TypeParameterName";
+    throw new Error("Missing checked header name");
+}
+
+function operatorName(key: NumericOperatorKey): NumericOperator {
+    if (key.same(opAdd)) return "Add";
+    if (key.same(opSubtract)) return "Subtract";
+    if (key.same(opMultiply)) return "Multiply";
+    if (key.same(opDivide)) return "Divide";
+    if (key.same(opRemainder)) return "Remainder";
+    if (key.same(opBitAnd)) return "BitAnd";
+    if (key.same(opBitOr)) return "BitOr";
+    if (key.same(opBitXor)) return "BitXor";
+    if (key.same(opShiftLeft)) return "ShiftLeft";
+    if (key.same(opShiftRight)) return "ShiftRight";
+    if (key.same(opLess)) return "Less";
+    if (key.same(opLessEqual)) return "LessEqual";
+    if (key.same(opGreater)) return "Greater";
+    if (key.same(opGreaterEqual)) return "GreaterEqual";
+    if (key.same(opPositive)) return "Positive";
+    if (key.same(opNegate)) return "Negate";
+    if (key.same(opComplement)) return "Complement";
+    throw new Error("Unexpected NumericOperator");
+}
+
+function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {
+    if (key.same(modeExact)) return "Exact";
+    if (key.same(modeWrapping)) return "Wrapping";
+    if (key.same(modeChecked)) return "Checked";
+    if (key.same(modeIEEE)) return "IEEE";
+    throw new Error("Unexpected ArithmeticPolicy");
+}
+
+function receiverAccess(mode: PassingMode): ReceiverAccess {
+    if (mode.read()) return "Read";
+    if (mode.mutable()) return "Mut";
+    if (mode.owned()) return "Owned";
+    throw new Error("Unknown receiver access");
+}
+
+class CheckedInterfaceDeliveryFields {
+    readonly data: borrow<ProgramData>;
+    readonly supply: InterfaceSupply;
+    readonly witness: WitnessId | null;
+
+    constructor(data: ProgramData, supply: owned<InterfaceSupply>, witness: owned<WitnessId | null>) {
+        this.data = data;
+        if (witness === null) {
+            this.supply = supply;
+        } else {
+            const table = data.bodies.interfaces().table(witness);
+            this.supply = new InterfaceSupply(supply.site, table.source, table.destination, table.head, supply.access);
+        }
+        this.witness = witness;
+    }
+}
+
+export class CheckedInterfaceDelivery {
+    private readonly slot: PrivateRecord<CheckedInterfaceDeliveryFields>;
+
+    constructor(data: ProgramData, supply: owned<InterfaceSupply>, witness: owned<WitnessId | null>) {
+        this.slot = storeRecord("CheckedInterfaceDelivery", new CheckedInterfaceDeliveryFields(data,
+            supply, witness));
+        this.attach();
+    }
+
+    private attach(): void { attachRecord(this, this.slot); }
+
+    sourceType(): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        return issueCredential(view.data.refs.type, view.supply.source.index());
+    }
+    interfaceType(): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        return issueCredential(view.data.refs.type, view.supply.destination.index());
+    }
+    claimHead(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        return issueCredential(view.data.refs.node, view.supply.head.index());
+    }
+    access(): ReceiverAccess {
+        return receiverAccess(readRecord(this, this.slot, "CheckedInterfaceDelivery").supply.access);
+    }
+    closed(): boolean { return readRecord(this, this.slot, "CheckedInterfaceDelivery").witness !== null; }
+
+    slotCount(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        if (view.witness === null) throw new Error("Open interface delivery");
+        return view.data.bodies.interfaces().table(view.witness).count();
+    }
+
+    requirementAt(slot: owned<uint32>): DeclarationRef {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        if (view.witness === null) throw new Error("Open interface delivery");
+        return issueCredential(view.data.refs.declaration, view.data.bodies.interfaces().table(view.witness).at(slot).requirement.index());
+    }
+
+    implementationAt(slot: owned<uint32>): EntryRef {
+        const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
+        if (view.witness === null) throw new Error("Open interface delivery");
+        const target = view.data.bodies.interfaces().table(view.witness).at(slot).target;
+        return issueCredential(view.data.refs.entry, view.data.bodies.targetEntry(target).index());
+    }
+}
+
+function functionTarget(bodies: Bodies, node: owned<NodeId>): DeclarationId {
+    const action = bodies.actionAt(node);
+    if (action !== null && (action.kind.same(actExternalCall) || action.kind.same(actSourceCall))) return bodies.ops.functionTarget(action).declaration;
+    if (action === null || (!action.kind.same(actFunctionValue) && !action.kind.same(actFunctionTarget)
+            && !action.kind.same(actExternalValue) && !action.kind.same(actExternalTarget))) throw new Error("Not a source function");
+    return bodies.ops.named.get(action).declaration;
+}
+
+function indexSelection(bodies: Bodies, node: owned<NodeId>): borrow<IndexSelection> {
+    const action = bodies.actionAt(node);
+    if (action === null || (!action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace))) {
+        throw new Error("Not an element selection");
+    }
+    return bodies.ops.index.get(action);
+}
+
+function elementOrdinal(bodies: Bodies, owner: CheckedContext, node: NodeId, action: IndexSelection): uint32 | null {
+    const key = owner.specialization;
+    if (!action.dynamic() || key === null) return action.index;
+    return bodies.instance(key).constantIndex(node);
+}
+
+function requireLoop(syntax: Syntax, node: NodeId): void {
+    const form = syntax.kind(node);
+    if (!form.same(formWhile) && !form.same(formFor)) throw new Error("Not a loop");
+}
+
+function protection(bodies: Bodies, node: owned<NodeId>): borrow<Protection> {
+    const action = bodies.actionAt(node);
+    if (action === null || !action.kind.same(actTry)) throw new Error("Not a protected region");
+    return bodies.ops.protection.get(action);
+}
+
+function valueCall(bodies: Bodies, node: owned<NodeId>): borrow<ValueCall> {
+    const action = bodies.actionAt(node);
+    if (action === null || !action.kind.same(actValueCall)) throw new Error("Not a callable value invocation");
+    return bodies.ops.valueCall.get(action);
+}
+
+function typeArguments(bodies: Bodies, node: owned<NodeId>): Environment | null {
+    const action = bodies.actionAt(node);
+    if (action === null) throw new Error("No named selection");
+    return selectedTypeArguments(bodies.ops, action);
+}
+
+function selectedMethod(bodies: Bodies, node: owned<NodeId>, message: owned<string>): borrow<MethodSelection> {
+    const action = bodies.actionAt(node);
+    if (action !== null && action.kind.same(actMethodCall)) return bodies.ops.methodCall.get(action).target;
+    if (action !== null && (action.kind.same(actMethodTarget) || action.kind.same(actMethodName))) return bodies.ops.method.get(action);
+    throw new Error(message);
+}
+
+function selectedClosure(bodies: Bodies, node: owned<NodeId>): borrow<Closure> {
+    const action = bodies.actionAt(node);
+    if (action === null || !action.kind.same(actClosure)) throw new Error("Not an arrow");
+    return bodies.ops.closure.get(action);
+}
+
+function captureAt(bodies: Bodies, node: owned<NodeId>, position: owned<uint32>): borrow<Capture> {
+    const plan: borrow<CapturePlan | null> = selectedClosure(bodies, node).captures;
+    if (plan === null) invalidRange("Invalid capture");
+    return plan.at(position);
+}
+
+function suspension(bodies: Bodies, node: owned<NodeId>): borrow<Suspension> {
+    const operation = bodies.actionAt(node);
+    if (operation === null || (!operation.kind.same(actAwait) && !operation.kind.same(actYield))) throw new Error("Not a suspension");
+    return bodies.ops.suspension.get(operation);
+}
+
+function projectedType(data: ProgramData, owner: owned<CheckedContext>, template: owned<TypeId>): TypeRef {
+    const key = owner.specialization;
+    const actual = data.bodies.projectType(data.headers.types(), key, template);
+    return issueCredential(data.refs.type, actual.index());
+}
+
+function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeId): TypeId | null {
+    const receiver = data.bodies.actionAt(base);
+    if (receiver === null) throw new Error("Missing receiver");
+    const types = data.headers.types();
+    const key = owner.specialization;
+    const type = data.bodies.projectType(types, key, receiver.type);
+    return types.kind(type).same(kindInterface) ? type : null;
+}
+
+function requireRelease(data: ProgramData, owner: CheckedContext, node: NodeId): ReleaseSlot {
+    const slot = data.bodies.contextRelease(owner, node);
+    if (slot === null) throw new Error("Not a release site");
+    return slot;
+}
+
+class CheckedUseFields {
+    readonly role: UseKind;
+    readonly node: NodeId;
+    readonly context: ContextId;
+    readonly data: borrow<ProgramData>;
+    readonly owner: CheckedContext;
+
+    constructor(data: ProgramData, role: owned<UseKind>, node: owned<NodeId>, context: owned<ContextId>) {
+        this.data = data;
+        this.owner = data.bodies.context(context);
+        this.role = role;
+        this.node = node;
+        this.context = context;
+    }
+}
+
 export class CheckedUse {
-    readonly #role: UseKind;
-    readonly #node: NodeId;
-    readonly #context: ContextRef;
-    readonly #data: ProgramData;
-    readonly #owner: CheckedContext;
+    private readonly slot: PrivateRecord<CheckedUseFields>;
 
-    constructor(data: ProgramData, owner: CheckedContext, role: UseKind, node: NodeId, context: ContextRef) {
-        this.#data = data;
-        this.#owner = owner;
-        this.#role = role;
-        this.#node = node;
-        this.#context = context;
+    constructor(data: ProgramData, role: owned<UseKind>, node: owned<NodeId>, context: owned<ContextId>) {
+        this.slot = storeRecord("CheckedUse", new CheckedUseFields(data, role, node, context));
+        this.attach();
     }
 
-    #type(template: TypeId): TypeRef {
-        const instance = this.#owner.instance;
-        const actual = instance === null ? template : instance.type(this.#data.headers.types(), template);
-        return this.#data.refs.issue("type", actual.index());
-    }
+    private attach(): void { attachRecord(this, this.slot); }
 
-    kind(): UseKind { return this.#role; }
-    node(): NodeRef { return this.#data.refs.issue("node", this.#node.index()); }
-    context(): ContextRef { return this.#context; }
+    kind(): UseKind { return readRecord(this, this.slot, "CheckedUse").role; }
+    node(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.node, view.node.index());
+    }
+    context(): ContextRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.context, view.context.index());
+    }
 
     core(): CoreRef | null {
-        if (this.#role === "OperatorKey" || this.#role === "OperatorBase") {
-            const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "OperatorKey" || view.role === "OperatorBase") {
+            const group = view.data.bindings.operatorMethod(view.owner.declaration);
             if (group === null) throw new Error("Missing operator key");
-            return this.#data.refs.issue("core", group.table.position);
+            return issueCredential(view.data.refs.core, group.tablePosition);
         }
-        if (this.#role === "Decorator" || this.#role === "DecoratorName") {
-            const role = this.#data.bindings.decorator(this.#owner.declaration);
+        if (view.role === "Decorator" || view.role === "DecoratorName") {
+            const role = view.data.bindings.decorator(view.owner.declaration);
             if (role === null) throw new Error("Missing decorator");
-            return this.#data.refs.issue("core", role.position);
+            return issueCredential(view.data.refs.core, role.id.position);
         }
-        if (this.#role === "TypeName" || this.#role === "TypeHead") {
-            const binding = this.#data.bindings.typeBinding(this.#node);
-            return binding !== null && binding.kind !== "Source" ? this.#data.refs.issue("core", binding.position) : null;
+        if (view.role === "TypeName" || view.role === "TypeHead") {
+            const binding = view.data.bindings.coreType(view.node);
+            return binding !== null ? issueCredential(view.data.refs.core, binding.id.position) : null;
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "FixedArrayElements" || action?.kind === "FixedArrayZero"
-            || action?.kind === "ArrayTarget" || action?.kind === "ArrayName" || action?.kind === "FinFactory"
-            || action?.kind === "FinQualifier" || action?.kind === "FinFactoryName") return this.#data.refs.issue("core", action.collection.position);
-        if (action?.kind === "ResourceBuild") return this.#data.refs.issue("core", action.resource.position);
-        if (action?.kind === "FinFrom") return this.#data.refs.issue("core", action.target.collection.position);
-        if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
-        if (action?.kind === "Unsafe" || action?.kind === "UnsafeTarget" || action?.kind === "ComptimeTarget") return this.#data.refs.issue("core", action.operation.position);
-        if (action?.kind === "Comptime" || action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
-        if (action?.kind === "PatternTarget") return this.#data.refs.issue("core", action.operation.position);
-        if (action?.kind === "ExplicitCopy" || action?.kind === "ExplicitMove" || action?.kind === "MoveClosure") return this.#data.refs.issue("core", action.target.operation.position);
-        if (action?.kind === "CopyTarget" || action?.kind === "MoveTarget") return this.#data.refs.issue("core", action.operation.position);
-        if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
-        if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null) return null;
+        if (action.kind.same(actFixedArrayElements) || action.kind.same(actFixedArrayZero)
+            || action.kind.same(actArrayTarget) || action.kind.same(actArrayName) || action.kind.same(actFinFactory)
+            || action.kind.same(actFinQualifier) || action.kind.same(actFinFactoryName)) {
+            return issueCredential(view.data.refs.core, view.data.bodies.ops.collectionOf(action).position);
+        }
+        if (action.kind.same(actResourceBuild)) return issueCredential(view.data.refs.core, view.data.bodies.ops.resource.get(action).resource.position);
+        if (action.kind.same(actFinFrom)) return issueCredential(view.data.refs.core, view.data.bodies.ops.finFrom.get(action).target.collection.position);
+        if (action.kind.same(actCheckOverflow) || action.kind.same(actOverflowTarget)) {
+            return issueCredential(view.data.refs.core, view.data.bodies.ops.overflow.get(action).scope.position);
+        }
+        if (action.kind.same(actUnsafe) || action.kind.same(actUnsafeTarget) || action.kind.same(actComptimeTarget)
+            || action.kind.same(actPatternTarget) || action.kind.same(actCopyTarget) || action.kind.same(actMoveTarget)) {
+            return issueCredential(view.data.refs.core, view.data.bodies.ops.coreOperation(action).position);
+        }
+        if (action.kind.same(actComptime) || action.kind.same(actTypeTest) || action.kind.same(actExplicitCopy)
+            || action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure)) {
+            return issueCredential(view.data.refs.core, view.data.bodies.ops.coreOperation(action).position);
+        }
+        if (action.kind.same(actConvert)) return issueCredential(view.data.refs.core, view.data.bodies.ops.conversion.get(action).target.scalar.position);
+        if (action.kind.same(actConversionTarget)) return issueCredential(view.data.refs.core, view.data.bodies.ops.conversionTarget.get(action).scalar.position);
         return null;
     }
 
     presentType(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Coalesce") throw new Error("Not a coalescing expression");
-        return this.#type(action.present);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actCoalesce)) throw new Error("Not a coalescing expression");
+        return projectedType(view.data, view.owner, view.data.bodies.ops.coalesce.get(action).present);
     }
 
     matchedType(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "TypeTest") throw new Error("Not a type test");
-        const partition = this.#owner.instance?.partition(this.#node) ?? action.partition;
-        return this.#data.refs.issue("type", partition.matched.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actTypeTest)) throw new Error("Not a type test");
+        const key = view.owner.specialization;
+        const partition = key === null ? view.data.bodies.ops.test.get(action).partition : view.data.bodies.instance(key).partition(view.node);
+        return issueCredential(view.data.refs.type, partition.matched.index());
     }
 
     remainingType(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "TypeTest") throw new Error("Not a type test");
-        const partition = this.#owner.instance?.partition(this.#node) ?? action.partition;
-        return this.#data.refs.issue("type", partition.remaining.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actTypeTest)) throw new Error("Not a type test");
+        const key = view.owner.specialization;
+        const partition = key === null ? view.data.bodies.ops.test.get(action).partition : view.data.bodies.instance(key).partition(view.node);
+        return issueCredential(view.data.refs.type, partition.remaining.index());
     }
 
     patternType(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const target = action?.kind === "TypeTest" ? action.target : action;
-        if (target?.kind !== "PatternTarget") throw new Error("Not a type test");
-        return this.#type(target.pattern);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action !== null && action.kind.same(actTypeTest)) return projectedType(view.data, view.owner, view.data.bodies.ops.test.get(action).target.pattern);
+        if (action === null || !action.kind.same(actPatternTarget)) throw new Error("Not a type test");
+        return projectedType(view.data, view.owner, view.data.bodies.ops.patternTarget.get(action).pattern);
     }
 
     operator(): NumericOperator {
-        if (this.#role === "OperatorKey") {
-            const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "OperatorKey") {
+            const group = view.data.bindings.operatorMethod(view.owner.declaration);
             if (group === null) throw new Error("Missing operator key");
-            return group.operator;
+            return operatorName(group.slot.operation);
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate") return action.operator;
-        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound") throw new Error("Not arithmetic");
-        return action.operator;
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actOperatorCall) && !action.kind.same(actOperatorUpdate)
+            && !action.kind.same(actArithmetic) && !action.kind.same(actCompound))) throw new Error("Not arithmetic");
+        return operatorName(view.data.bodies.ops.operatorOf(action));
     }
 
     operandDomain(): NumericKind {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound") throw new Error("Not arithmetic");
-        return action.domain;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actArithmetic) && !action.kind.same(actCompound))) throw new Error("Not arithmetic");
+        return numericName(view.data.bodies.ops.arithmetic.get(action).domain);
     }
 
     arithmeticPolicy(): ArithmeticPolicy {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound" && action?.kind !== "Convert") throw new Error("Not a numeric operation");
-        return action.policy;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actArithmetic) && !action.kind.same(actCompound) && !action.kind.same(actConvert))) throw new Error("Not a numeric operation");
+        return modeName(view.data.bodies.ops.policyOf(action));
     }
 
     staticParameter(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "StaticRead") throw new Error("Not a static read");
-        return this.#data.refs.issue("type", action.variable.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actStaticRead)) throw new Error("Not a static read");
+        return issueCredential(view.data.refs.type, view.data.bodies.ops.staticRead.get(action).variable.index());
     }
 
     constant(): CheckedConstant {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "StaticRead" && this.#owner.instance !== null) {
-            const types = this.#data.headers.types();
-            return new CheckedConstant(this.#data, types.staticValue(this.#owner.instance.type(types, action.variable)));
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        const key = view.owner.specialization;
+        if (action !== null && action.kind.same(actStaticRead) && key !== null) {
+            const types = view.data.headers.types();
+            const instance = view.data.bodies.instance(key);
+            const variable = view.data.bodies.ops.staticRead.get(action).variable;
+            return new CheckedConstant(view.data, scalarConstant(types.staticValue(instance.type(types, variable))));
         }
-        const value = action?.kind === "Comptime" ? action.ready(this.#owner.instance?.ordinal ?? 0)
-            : action?.kind === "ModuleConstant" ? action.value : null;
-        if (value === null) throw new Error("Not a materialized constant");
-        return new CheckedConstant(this.#data, value);
+        if (action !== null && action.kind.same(actModuleConstant)) {
+            return new CheckedConstant(view.data, view.data.bodies.ops.constant.get(action).value);
+        }
+        if (action !== null && action.kind.same(actConstantRead)) {
+            const definition = view.data.bodies.actionAt(view.data.bodies.ops.constantRead.get(action).definition);
+            if (definition === null || !definition.kind.same(actModuleConstant)) throw new Error("Missing module constant");
+            return new CheckedConstant(view.data, view.data.bodies.ops.constant.get(definition).value);
+        }
+        if (action !== null && action.kind.same(actComptime)) {
+            const value = view.data.bodies.ops.comptime.get(action).ready(instanceKey(key));
+            if (value !== null) return new CheckedConstant(view.data, value);
+        }
+        throw new Error("Not a materialized constant");
     }
 
     literalHigh(): uint32 {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Numeric") throw new Error("Not a numeric literal");
-        return action.bits.high;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actNumeric)) throw new Error("Not a numeric literal");
+        return view.data.bodies.ops.number.get(action).bits.high;
     }
 
     literalLow(): uint32 {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Numeric") throw new Error("Not a numeric literal");
-        return action.bits.low;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actNumeric)) throw new Error("Not a numeric literal");
+        return view.data.bodies.ops.number.get(action).bits.low;
     }
 
     conversionRule(): ConversionRule {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Convert") throw new Error("Not a conversion");
-        return action.target.rule;
-    }
-
-    #functionTarget(): DeclarationId {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "ExternalCall" || action?.kind === "SourceCall") return action.target.declaration;
-        if (action?.kind !== "FunctionValue" && action?.kind !== "FunctionTarget"
-            && action?.kind !== "ExternalValue" && action?.kind !== "ExternalTarget") throw new Error("Not a source function");
-        return action.declaration;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actConvert)) throw new Error("Not a conversion");
+        const rule = view.data.bodies.ops.conversion.get(action).target.rule;
+        if (rule.same(convertPreserve)) return "Preserve";
+        if (rule.same(convertIntegerModulo)) return "IntegerModulo";
+        if (rule.same(convertRoundInteger)) return "RoundInteger";
+        if (rule.same(convertTruncateOrFault)) return "TruncateOrFault";
+        if (rule.same(convertRoundFloat)) return "RoundFloat";
+        throw new Error("Unknown conversion rule");
     }
 
     localAccess(): ResultAccess {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "LocalName" && action?.kind !== "CatchParameter" && action?.kind !== "BindLocal" && action?.kind !== "DeclareLocal"
-            && action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
-            && action?.kind !== "InitializeLocal" && action?.kind !== "ConditionalLocalWrite"
-            && action?.kind !== "ReplaceLocal") throw new Error("Not a local");
-        return action.access;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actLocalName) && !action.kind.same(actCatchParameter) && !action.kind.same(actBindLocal)
+                && !action.kind.same(actDeclareLocal) && !action.kind.same(actLocalRead)
+                && !action.kind.same(actLocalCopy) && !action.kind.same(actLocalPlace)
+                && !action.kind.same(actInitializeLocal) && !action.kind.same(actConditionalLocalWrite)
+                && !action.kind.same(actReplaceLocal))) throw new Error("Not a local");
+        return resultAccess(view.data.bodies.ops.local.get(action).access);
     }
 
     local(): NodeRef {
-        if (this.#role === "StaticArgument") {
-            const source = this.#data.bindings.inputSource(this.#node);
-            if (source?.kind === "Local") return this.#data.refs.issue("node", source.declaration.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "StaticArgument") {
+            const source = view.data.bindings.inputSource(view.node);
+            if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.index());
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || (action.kind !== "ArrowParameter" && action.kind !== "ArrowParameterName"
-            && action.kind !== "LocalName" && action.kind !== "CatchParameter" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
-            && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
-            && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
-        return this.#data.refs.issue("node", action.local.index());
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actArrowParameter) && !action.kind.same(actArrowParameterName)
+            && !action.kind.same(actLocalName) && !action.kind.same(actCatchParameter) && !action.kind.same(actDeclareLocal) && !action.kind.same(actBindLocal)
+            && !action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy) && !action.kind.same(actLocalPlace)
+            && !action.kind.same(actConditionalLocalWrite) && !action.kind.same(actInitializeLocal) && !action.kind.same(actReplaceLocal))) throw new Error("Not a local binding");
+        return issueCredential(view.data.refs.node, view.data.bodies.ops.localOf(action).index());
     }
 
-    #index(): uint32 | "Bounded" | "Dynamic" {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace") {
-            throw new Error("Not an element selection");
-        }
-        const instance = this.#owner.instance;
-        if (action.index !== "Dynamic" || instance === null) return action.index;
-        return instance.constantIndex(this.#node) ?? "Dynamic";
-    }
-
-    indexMode(): "Constant" | "Bounded" | "Dynamic" {
-        const index = this.#index();
-        return typeof index === "number" ? "Constant" : index;
+    indexMode(): IndexMode {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = indexSelection(view.data.bodies, view.node);
+        if (action.bounded) return "Bounded";
+        return elementOrdinal(view.data.bodies, view.owner, view.node, action) === null ? "Dynamic" : "Constant";
     }
 
     constantIndex(): uint32 {
-        const index = this.#index();
-        if (typeof index !== "number") throw new Error("Not a constant index");
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = indexSelection(view.data.bodies, view.node);
+        const index = elementOrdinal(view.data.bodies, view.owner, view.node, action);
+        if (index === null) throw new Error("Not a constant index");
         return index;
     }
 
     storageType(): TypeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
-            && action?.kind !== "ParameterRead" && action?.kind !== "ParameterCopy"
-            && action?.kind !== "ParameterPlace" && action?.kind !== "FieldRead"
-            && action?.kind !== "PayloadRead" && action?.kind !== "PayloadCopy" && action?.kind !== "PayloadPlace"
-            && action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace"
-            && action?.kind !== "FieldCopy" && action?.kind !== "FieldPlace") throw new Error("Not a storage access");
-        return this.#type(action.storage);
-    }
-
-    #requireLoop(): void {
-        const form = this.#data.syntax.kind(this.#node);
-        if (form !== "While" && form !== "For") throw new Error("Not a loop");
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy) && !action.kind.same(actLocalPlace)
+                && !action.kind.same(actParameterRead) && !action.kind.same(actParameterCopy)
+                && !action.kind.same(actParameterPlace) && !action.kind.same(actFieldRead)
+                && !action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy)
+                && !action.kind.same(actPayloadPlace) && !action.kind.same(actIndexRead)
+                && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace)
+                && !action.kind.same(actFieldCopy) && !action.kind.same(actFieldPlace))) throw new Error("Not a storage access");
+        return projectedType(view.data, view.owner, view.data.bodies.ops.storageOf(action));
     }
 
     loopInitializer(): NodeRef | null {
-        this.#requireLoop();
-        const init = this.#data.syntax.loopInitializer(this.#node);
-        return init === null ? null : this.#data.refs.issue("node", init.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const syntax = view.data.bindings.syntax();
+        requireLoop(syntax, view.node);
+        const init = syntax.loopInitializer(view.node);
+        return init === null ? null : issueCredential(view.data.refs.node, init.index());
     }
 
     loopTest(): NodeRef | null {
-        this.#requireLoop();
-        const test = this.#data.syntax.loopTest(this.#node);
-        return test === null ? null : this.#data.refs.issue("node", test.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const syntax = view.data.bindings.syntax();
+        requireLoop(syntax, view.node);
+        const test = syntax.loopTest(view.node);
+        return test === null ? null : issueCredential(view.data.refs.node, test.index());
     }
 
     loopStep(): NodeRef | null {
-        this.#requireLoop();
-        const step = this.#data.syntax.loopStep(this.#node);
-        return step === null ? null : this.#data.refs.issue("node", step.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const syntax = view.data.bindings.syntax();
+        requireLoop(syntax, view.node);
+        const step = syntax.loopStep(view.node);
+        return step === null ? null : issueCredential(view.data.refs.node, step.index());
     }
 
     loopBody(): NodeRef {
-        this.#requireLoop();
-        return this.#data.refs.issue("node", this.#data.syntax.loopBody(this.#node).index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const syntax = view.data.bindings.syntax();
+        requireLoop(syntax, view.node);
+        return issueCredential(view.data.refs.node, syntax.loopBody(view.node).index());
     }
 
     jumpTarget(): NodeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Break" && action?.kind !== "Continue") throw new Error("Not a loop transfer");
-        return this.#data.refs.issue("node", action.target.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actBreak) && !action.kind.same(actContinue))) throw new Error("Not a loop transfer");
+        return issueCredential(view.data.refs.node, view.data.bodies.ops.jump.get(action).target.index());
     }
 
     branchOutcome(): BranchOutcome {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Branch") throw new Error("Not a branch");
-        return action.outcome;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actBranch) && !action.kind.same(actConditional) && !action.kind.same(actCoalesce)
+                && !action.kind.same(actAndThen) && !action.kind.same(actOrElse))) {
+            throw new Error("Not a branch");
+        }
+        const outcome = view.data.bodies.ops.outcomeOf(action);
+        if (outcome.first) return outcome.second ? "Either" : "Then";
+        return outcome.second ? "Else" : "Neither";
+    }
+
+    catchReachable(): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return protection(view.data.bodies, view.node).catches;
+    }
+    finallyReachable(): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return protection(view.data.bodies, view.node).finalizes;
+    }
+    resumesPendingExit(): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return protection(view.data.bodies, view.node).resumes;
+    }
+    continuesNormally(): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return protection(view.data.bodies, view.node).continues;
+    }
+
+    interfaceDelivery(): CheckedInterfaceDelivery | null {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const interfaces = view.data.bodies.interfaces();
+        const supply = interfaces.supply(view.node);
+        if (supply === null) return null;
+        const witness = interfaces.witness(view.owner.specialization, view.node);
+        if (witness === null && view.owner.specialization !== null) return null;
+        return new CheckedInterfaceDelivery(view.data, supply, witness);
+    }
+
+    interfaceType(): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actMethodCall)) throw new Error("Not a method invocation");
+        const type = interfaceReceiver(view.data, view.owner, view.data.bodies.ops.methodCall.get(action).target.base);
+        if (type === null) throw new Error("Not an interface invocation");
+        return issueCredential(view.data.refs.type, type.index());
+    }
+
+    endpoint(): InvocationEndpoint {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action !== null && action.kind.same(actExternalCall)) return "ExternalEndpoint";
+        if (action !== null && action.kind.same(actValueCall)) return "CallableValueEndpoint";
+        if (action === null) throw new Error("Not a callable invocation");
+        if (action.kind.same(actMethodCall)) {
+            if (view.data.bodies.ops.methodCall.get(action).target.bound !== null && view.owner.specialization === null) return "RequirementEndpoint";
+            if (interfaceReceiver(view.data, view.owner, view.data.bodies.ops.methodCall.get(action).target.base) !== null) return "InterfaceEndpoint";
+        }
+        const declaration = sourceDeclaration(view.data.bodies.ops, action);
+        if (declaration === null) throw new Error("Not a callable invocation");
+        const entry = view.data.bodies.selectedEntry(view.node, view.owner, declaration);
+        return entry === null ? "TemplateEndpoint" : "SourceEndpoint";
     }
 
     requirementHead(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action?.kind === "MethodCall" ? action.target : action;
-        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a method");
-        return method.bound === null ? null : this.#data.refs.issue("node", method.bound.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const method = selectedMethod(view.data.bodies, view.node, "Not a method");
+        return method.bound === null ? null : issueCredential(view.data.refs.node, method.bound.index());
     }
 
-    receiverAccess(): ReceiverAccess | "Static" {
-        if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
-        if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
-            return this.#data.headers.receiverAccess(this.#owner.declaration);
+    callableAccess(): CallableAccess { return this.exclusiveCallableCount() === 0 ? "Read" : "Mut"; }
+
+    exclusiveCallableCount(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return valueCall(view.data.bodies, view.node).exclusiveCount();
+    }
+
+    exclusiveCallableAt(index: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.node, valueCall(view.data.bodies, view.node).exclusiveAt(index).index());
+    }
+
+    receiverAccess(): CallReceiver {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "StaticMethod" || view.role === "StaticMethodTemplate") return "Static";
+        if (view.role === "Requirement" || view.role === "Method" || view.role === "MethodTemplate") {
+            return receiverAccess(view.data.headers.receiverAccess(view.data.bindings.syntax(), view.owner.declaration));
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action?.kind === "MethodCall" ? action.target : action;
-        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a method");
-        return method.access;
+        const method = selectedMethod(view.data.bodies, view.node, "Not a method");
+        return method.access === null ? "Static" : receiverAccess(method.access);
     }
 
     receiver(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const method = action?.kind === "MethodCall" ? action.target : action;
-        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a selected method");
-        return method.access === "Static" ? null : this.#data.refs.issue("node", method.base.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const method = selectedMethod(view.data.bodies, view.node, "Not a selected method");
+        return method.access === null ? null : issueCredential(view.data.refs.node, method.base.index());
     }
 
     initializer(): DeclarationRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "ResourceBuild" || action?.kind === "FixedArrayZero" || action?.kind === "FixedArrayElements") return null;
-        if (action?.kind !== "Construct") throw new Error("Not a construction");
-        return action.initializer === null ? null : this.#data.refs.issue("declaration", action.initializer.declaration.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action !== null && (action.kind.same(actResourceBuild) || action.kind.same(actFixedArrayZero)
+                || action.kind.same(actFixedArrayElements))) return null;
+        if (action === null || !action.kind.same(actConstruct)) throw new Error("Not a construction");
+        const initializer = view.data.bodies.ops.construction.get(action).initializer;
+        return initializer === null ? null : issueCredential(view.data.refs.declaration, initializer.declaration.index());
     }
 
     declaration(): DeclarationRef {
-        if (this.#role === "StaticArgument") {
-            const source = this.#data.bindings.inputSource(this.#node);
-            if (source?.kind === "Constant") return this.#data.refs.issue("declaration", source.owner.index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "StaticArgument") {
+            const source = view.data.bindings.inputSource(view.node);
+            if (source !== null && source.constant !== null) return issueCredential(view.data.refs.declaration, source.constant.index());
         }
-        const decision = this.#data.bodies.actionAt(this.#node);
-        if (decision?.kind === "ConstantRead" || decision?.kind === "OperatorCall" || decision?.kind === "OperatorUpdate") {
-            return this.#data.refs.issue("declaration", decision.declaration.index());
+        const decision = view.data.bodies.actionAt(view.node);
+        if (decision !== null && (decision.kind.same(actConstantRead) || decision.kind.same(actOperatorCall)
+                || decision.kind.same(actOperatorUpdate))) {
+            const id = decision.kind.same(actConstantRead) ? view.data.bodies.ops.constantRead.get(decision).declaration
+                : view.data.bodies.ops.slot.get(decision).declaration;
+            return issueCredential(view.data.refs.declaration, id.index());
         }
-        if (decision?.kind === "FieldName" || decision?.kind === "FieldRead" || decision?.kind === "FieldCopy"
-            || decision?.kind === "FieldPlace" || decision?.kind === "ConditionalFieldWrite" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
-            return this.#data.refs.issue("declaration", decision.field.index());
+        if (decision !== null && (decision.kind.same(actFieldName) || decision.kind.same(actFieldRead) || decision.kind.same(actFieldCopy)
+                || decision.kind.same(actFieldPlace) || decision.kind.same(actConditionalFieldWrite)
+                || decision.kind.same(actInitializeField) || decision.kind.same(actReplaceField))) {
+            return issueCredential(view.data.refs.declaration, view.data.bodies.ops.fieldOf(decision).index());
         }
-        if (decision?.kind === "MethodCall" || decision?.kind === "MethodTarget" || decision?.kind === "MethodName") {
-            const selected = decision.kind === "MethodCall" ? decision.target : decision;
-            return this.#data.refs.issue("declaration", selected.declaration.index());
+        if (decision !== null && (decision.kind.same(actMethodCall) || decision.kind.same(actMethodTarget)
+                || decision.kind.same(actMethodName))) {
+            const selected = decision.kind.same(actMethodCall) ? view.data.bodies.ops.methodCall.get(decision).target : view.data.bodies.ops.method.get(decision);
+            return issueCredential(view.data.refs.declaration, selected.declaration.index());
         }
-        if (decision?.kind === "ClassQualifier") return this.#data.refs.issue("declaration", decision.declaration.index());
-        if (this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
+        if (decision !== null && decision.kind.same(actClassQualifier)) return issueCredential(view.data.refs.declaration, view.data.bodies.ops.qualifier.get(decision).declaration.index());
+        if (view.role === "Construct" || view.role === "ConstructorTarget" || view.role === "ConstructorName") {
             if (decision === null) throw new Error("Missing construction");
-            const owner = this.#data.headers.types().nominalOwner(decision.type);
-            return this.#data.refs.issue("declaration", owner.index());
+            const owner = view.data.headers.types().nominalOwner(decision.type);
+            return issueCredential(view.data.refs.declaration, owner.index());
         }
-        if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall"
-            || this.#role === "ExternalValue" || this.#role === "ExternalTarget" || this.#role === "ExternalCall") {
-            return this.#data.refs.issue("declaration", this.#functionTarget().index());
+        if (view.role === "FunctionValue" || view.role === "FunctionTarget" || view.role === "SourceCall"
+            || view.role === "ExternalValue" || view.role === "ExternalTarget" || view.role === "ExternalCall") {
+            return issueCredential(view.data.refs.declaration, functionTarget(view.data.bodies, view.node).index());
         }
-        if (this.#role === "TypeName" || this.#role === "TypeHead") {
-            const type = this.#data.bindings.typeBinding(this.#node);
-            if (type?.kind !== "Source") throw new Error("Not a source type");
-            return this.#data.refs.issue("declaration", type.owner.index());
+        if (view.role === "TypeName" || view.role === "TypeHead") {
+            const type = view.data.bindings.sourceType(view.node);
+            if (type === null) throw new Error("Not a source type");
+            return issueCredential(view.data.refs.declaration, type.owner.index());
         }
-        if (this.#role !== "ModuleConstant" && this.#role !== "ExternalFunction" && this.#role !== "Requirement" && this.#role !== "Interface"
-            && this.#role !== "Method" && this.#role !== "StaticMethod" && this.#role !== "MethodTemplate"
-            && this.#role !== "StaticMethodTemplate" && this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
-            && this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
-            && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
+        if (view.role !== "ModuleConstant" && view.role !== "ExternalFunction" && view.role !== "Requirement" && view.role !== "Interface"
+            && view.role !== "Method" && view.role !== "StaticMethod" && view.role !== "MethodTemplate"
+            && view.role !== "StaticMethodTemplate" && view.role !== "Field" && view.role !== "Constructor" && view.role !== "ConstructorTemplate"
+            && view.role !== "Class" && view.role !== "Function" && view.role !== "FunctionTemplate" && view.role !== "DefiningName" && view.role !== "TypeAlias"
+            && view.role !== "TypeParameters" && view.role !== "TypeParameter" && view.role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
         }
-        return this.#data.refs.issue("declaration", this.#owner.declaration.index());
+        return issueCredential(view.data.refs.declaration, view.owner.declaration.index());
     }
 
     callableType(): TypeRef {
-        if (this.#role === "Requirement" || this.#role === "ExternalFunction" || this.#role === "Function" || this.#role === "FunctionTemplate"
-            || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
-            || this.#role === "Method" || this.#role === "MethodTemplate"
-            || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
-            return this.#type(this.#data.headers.callableType(this.#owner.declaration));
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "Requirement" || view.role === "ExternalFunction" || view.role === "Function" || view.role === "FunctionTemplate"
+            || view.role === "Constructor" || view.role === "ConstructorTemplate"
+            || view.role === "Method" || view.role === "MethodTemplate"
+            || view.role === "StaticMethod" || view.role === "StaticMethodTemplate") {
+            const template = view.data.headers.callableType(view.data.bindings.syntax(), view.owner.declaration);
+            return projectedType(view.data, view.owner, template);
         }
-        const action = this.#data.bodies.actionAt(this.#node);
-        const signature = action === null ? null : selectedSignature(action);
+        const action = view.data.bodies.actionAt(view.node);
+        const signature = action === null ? null : selectedSignature(view.data.bodies.ops, action);
         if (signature === null) throw new Error("Not a function or call");
-        return this.#type(signature);
+        return projectedType(view.data, view.owner, signature);
     }
 
     callee(): NodeRef {
-        if (this.#role !== "ExplicitMove" && this.#role !== "MoveClosure" && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ExternalCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
-            && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
-            && this.#role !== "ResourceBuild" && this.#role !== "ResourceCall" && this.#role !== "FinFrom") throw new Error("Not an invocation");
-        return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role !== "ExplicitMove" && view.role !== "MoveClosure" && view.role !== "MethodCall" && view.role !== "SourceCall" && view.role !== "ExternalCall" && view.role !== "ValueCall" && view.role !== "TypeTest" && view.role !== "ExplicitCopy" && view.role !== "Convert"
+            && view.role !== "Construct" && view.role !== "FixedArrayZero" && view.role !== "FixedArrayElements"
+            && view.role !== "ResourceBuild" && view.role !== "ResourceCall" && view.role !== "FinFrom") throw new Error("Not an invocation");
+        return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(view.node, 0).index());
     }
 
     resourceOperation(): ResourceOperation {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "ResourceCall") return action.target.operation;
-        if (action?.kind === "ResourceTarget") return action.operation;
-        throw new Error("Not a resource operation");
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actResourceCall) && !action.kind.same(actResourceTarget))) {
+            throw new Error("Not a resource operation");
+        }
+        const operation = action.kind.same(actResourceCall) ? view.data.bodies.ops.resourceCall.get(action).target.operation : view.data.bodies.ops.resourceTarget.get(action).operation;
+        if (operation.same(resourceWeaken)) return "Weaken";
+        if (operation.same(resourceUpgrade)) return "Upgrade";
+        if (operation.same(resourceLock)) return "Lock";
+        if (operation.same(resourceLoad)) return "Load";
+        if (operation.same(resourceStore)) return "Store";
+        throw new Error("Unknown resource operation");
     }
 
     payloadGuard(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "PayloadRead" && action?.kind !== "PayloadCopy" && action?.kind !== "PayloadPlace") {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy) && !action.kind.same(actPayloadPlace))) {
             throw new Error("Not a payload projection");
         }
-        return action.guard === null ? null : this.#data.refs.issue("node", action.guard.index());
+        const guard = view.data.bodies.ops.payload.get(action).guard;
+        return guard === null ? null : issueCredential(view.data.refs.node, guard.index());
     }
 
     acknowledgement(): NodeRef | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "ExternalCall") throw new Error("Not an external call");
-        return action.acknowledgement === null ? null : this.#data.refs.issue("node", action.acknowledgement.index());
-    }
-
-    #arguments(): TypeList | null {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate" || action?.kind === "MethodTarget"
-            || action?.kind === "MethodName" || action?.kind === "FunctionTarget" || action?.kind === "ExternalTarget") return action.actuals;
-        if (action?.kind === "SourceCall" || action?.kind === "ExternalCall" || action?.kind === "MethodCall") return action.target.actuals;
-        throw new Error("No named selection");
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actExternalCall)) throw new Error("Not an external call");
+        const acknowledgement = view.data.bodies.ops.externalCall.get(action).acknowledgement;
+        return acknowledgement === null ? null : issueCredential(view.data.refs.node, acknowledgement.index());
     }
 
     typeArgumentCount(): uint32 {
-        return this.#arguments()?.count() ?? 0;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const actuals = typeArguments(view.data.bodies, view.node);
+        return actuals === null ? 0 : actuals.count;
     }
 
-    typeArgument(position: uint32): TypeRef {
-        const argumentsList = this.#arguments();
-        if (argumentsList === null) throw new RangeError("No type arguments");
-        return this.#type(argumentsList.at(position));
+    typeArgument(position: owned<uint32>): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const argumentsList = typeArguments(view.data.bodies, view.node);
+        if (argumentsList === null) invalidRange("No type arguments");
+        return projectedType(view.data, view.owner, view.data.headers.types().substitutionArgument(argumentsList, position));
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "OperatorCall" && this.#role !== "OperatorUpdate" && this.#role !== "ExplicitMove" && this.#role !== "MoveClosure"
-            && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ExternalCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
-            && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
-            && this.#role !== "ResourceBuild" && this.#role !== "ResourceCall" && this.#role !== "FinFrom") throw new Error("Not an invocation");
-        return this.#data.syntax.argumentCount(this.#node);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role !== "OperatorCall" && view.role !== "OperatorUpdate" && view.role !== "ExplicitMove" && view.role !== "MoveClosure"
+            && view.role !== "MethodCall" && view.role !== "SourceCall" && view.role !== "ExternalCall" && view.role !== "ValueCall" && view.role !== "TypeTest" && view.role !== "ExplicitCopy" && view.role !== "Convert"
+            && view.role !== "Construct" && view.role !== "FixedArrayZero" && view.role !== "FixedArrayElements"
+            && view.role !== "ResourceBuild" && view.role !== "ResourceCall" && view.role !== "FinFrom") throw new Error("Not an invocation");
+        return view.data.bindings.syntax().argumentCount(view.node);
     }
 
-    #captures() {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Closure") throw new Error("Not an arrow");
-        return action.captures;
+    captureCount(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const plan: borrow<CapturePlan | null> = selectedClosure(view.data.bodies, view.node).captures;
+        return plan === null ? 0 : plan.count();
     }
 
-    #capture(position: uint32) {
-        const plan = this.#captures();
-        if (plan === null) throw new RangeError("Invalid capture");
-        return plan.at(position);
+    captureRoot(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).root.index());
     }
 
-    captureCount(): uint32 { return this.#captures()?.count() ?? 0; }
-
-    captureRoot(position: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#capture(position).root.index());
+    captureSite(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).site.index());
     }
 
-    captureSite(position: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#capture(position).site.index());
+    captureStorage(position: owned<uint32>): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const selected = view.data.bodies.actionAt(captureAt(view.data.bodies, view.node, position).site);
+        if (selected === null) throw new Error("Missing captured place");
+        return projectedType(view.data, view.owner, captureStorage(view.data.bodies.ops, selected));
     }
 
-    captureDepth(position: uint32): uint32 { return this.#capture(position).depth; }
+    captureDepth(position: uint32): uint32 {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return captureAt(view.data.bodies, view.node, position).depth;
+    }
 
-    captureGrant(position: uint32): ReceiverAccess { return this.#capture(position).grant; }
+    captureGrant(position: uint32): ReceiverAccess {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const closure = selectedClosure(view.data.bodies, view.node);
+        const plan: borrow<CapturePlan | null> = closure.captures;
+        if (plan === null) invalidRange("Invalid capture");
+        const capture = plan.at(position);
+        return closure.moving ? "Owned" : capture.writes ? "Mut" : "Read";
+    }
 
-    captureWrites(position: uint32): boolean { return this.#capture(position).writes; }
+    captureWrites(position: uint32): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return captureAt(view.data.bodies, view.node, position).writes;
+    }
 
     captureUseCount(): uint32 {
-        this.#captures();
-        return this.#data.bindings.captureCount(this.#node);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        selectedClosure(view.data.bodies, view.node);
+        return view.data.bindings.captureCount(view.node);
     }
 
-    captureOccurrence(position: uint32): NodeRef {
-        this.#captures();
-        const use = this.#data.bindings.capture(this.#node, position);
-        return this.#data.refs.issue("node", use.occurrence.index());
+    captureOccurrence(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        selectedClosure(view.data.bodies, view.node);
+        const use = view.data.bindings.capture(view.node, position);
+        return issueCredential(view.data.refs.node, use.occurrence.index());
     }
 
     captureSlot(position: uint32): uint32 {
-        const plan = this.#captures();
-        const use = this.#data.bindings.capture(this.#node, position);
-        const slot = plan?.position(use.occurrence);
-        if (slot === null || slot === undefined) throw new Error("Unresolved capture");
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const plan: borrow<CapturePlan | null> = selectedClosure(view.data.bodies, view.node).captures;
+        const use = view.data.bindings.capture(view.node, position);
+        const slot = plan === null ? null : plan.position(use.occurrence);
+        if (slot === null) throw new Error("Unresolved capture");
         return slot;
     }
 
     copiesResult(): boolean {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "SourceCall" && action?.kind !== "ExternalCall" && action?.kind !== "MethodCall" && action?.kind !== "ValueCall"
-            && action?.kind !== "OperatorCall" && action?.kind !== "OperatorUpdate") throw new Error("Not a result call");
-        return action.resultCopy;
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actSourceCall) && !action.kind.same(actExternalCall) && !action.kind.same(actMethodCall)
+                && !action.kind.same(actValueCall) && !action.kind.same(actOperatorCall)
+                && !action.kind.same(actOperatorUpdate))) throw new Error("Not a result call");
+        return view.data.bodies.ops.resultCopyOf(action);
+    }
+
+    fieldInstallation(): ResultAccess {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actFieldPlace)) throw new Error("Not a field destination");
+        return resultAccess(view.data.bodies.ops.field.get(action).installation);
     }
 
     fieldAccess(): ResultAccess {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "FieldName" && action?.kind !== "FieldRead" && action?.kind !== "FieldCopy"
-            && action?.kind !== "FieldPlace" && action?.kind !== "ConditionalFieldWrite"
-            && action?.kind !== "InitializeField" && action?.kind !== "ReplaceField") throw new Error("Not a field selection");
-        const field = this.#data.bindings.definition(action.field);
-        return this.#data.headers.loanAccess(this.#data.bindings, this.#data.syntax.fieldType(field));
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || (!action.kind.same(actFieldName) && !action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy)
+                && !action.kind.same(actFieldPlace) && !action.kind.same(actConditionalFieldWrite)
+                && !action.kind.same(actInitializeField) && !action.kind.same(actReplaceField))) throw new Error("Not a field selection");
+        const field = view.data.bindings.definition(view.data.bodies.ops.fieldOf(action));
+        return resultAccess(view.data.headers.loanAccess(view.data.bindings, view.data.bindings.syntax().fieldType(field)));
     }
 
-    originArgument(position: uint32): NodeRef {
-        const action = this.#data.bodies.actionAt(this.#node);
-        const signature = action === null ? null : selectedSignature(action);
+    originArgument(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        const signature = action === null ? null : selectedSignature(view.data.bodies.ops, action);
         if (signature === null) throw new Error("Not an invocation");
-        const origin = this.#data.headers.types().resultBinding(signature).at(position);
+        const origin = view.data.headers.types().resultBinding(signature).at(position);
         if (origin.parameter !== null) return this.argumentAt(origin.parameter);
         const receiver = this.receiver();
         if (receiver === null) throw new Error("Missing origin receiver");
         return receiver;
     }
 
-    argumentAt(slot: uint32): NodeRef {
-        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
-        return this.#data.refs.issue("node", this.#data.syntax.argument(this.#node, slot).index());
+    argumentAt(slot: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
+        return issueCredential(view.data.refs.node, view.data.bindings.syntax().argument(view.node, slot).index());
     }
 
-    receiverPlace(): "Whole" | "Payload" {
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "MethodCall" || action.target.access !== "Mut") throw new Error("Not an exclusive receiver");
-        return this.#data.bodies.takesPayload(action.target.base) ? "Payload" : "Whole";
+    receiverPlace(): PlacePart {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action === null || !action.kind.same(actMethodCall) || !view.data.bodies.ops.methodCall.get(action).target.mutatesReceiver()) throw new Error("Not an exclusive receiver");
+        return view.data.bodies.takesPayload(view.data.bodies.ops.methodCall.get(action).target.base) ? "Payload" : "Whole";
     }
 
-    updatePlace(): "Whole" | "Payload" {
-        if (this.#role !== "Compound" && this.#role !== "OperatorUpdate") throw new Error("Not an update");
-        const actual = this.#data.syntax.child(this.#node, 0);
-        return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
+    updatePlace(): PlacePart {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role !== "Compound" && view.role !== "OperatorUpdate") throw new Error("Not an update");
+        const actual = view.data.bindings.syntax().child(view.node, 0);
+        return view.data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    argumentPlace(slot: uint32): "Whole" | "Payload" {
+    argumentPlace(slot: uint32): PlacePart {
+        const view = readRecord(this, this.slot, "CheckedUse");
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
-        const actual = this.#data.syntax.argument(this.#node, slot);
-        return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
+        const actual = view.data.bindings.syntax().argument(view.node, slot);
+        return view.data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    #suspension() {
-        const operation = this.#data.bodies.actionAt(this.#node);
-        if (operation?.kind !== "Await" && operation?.kind !== "Yield") throw new Error("Not a suspension");
-        return operation;
+    reachesSuspension(): boolean {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return suspension(view.data.bodies, view.node).reached();
     }
 
-    liveCount(): uint32 { return this.#suspension().count(); }
-
-    liveSource(position: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#suspension().at(position).source.index());
+    liveCount(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return suspension(view.data.bodies, view.node).count();
     }
 
-    liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
-
-    releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        return this.#owner.scopes?.releaseAtSource(this.#node, this.#owner.instance)?.kind ?? null;
+    liveSource(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return issueCredential(view.data.refs.node, suspension(view.data.bodies, view.node).at(position).source.index());
     }
 
-    #release() {
-        const slot = this.#owner.scopes?.releaseAtSource(this.#node, this.#owner.instance);
-        if (slot === null || slot === undefined) throw new Error("Not a release site");
-        return slot;
+    liveRole(position: uint32): LiveRole {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return suspension(view.data.bodies, view.node).at(position).prepared ? "Prepared" : "Binding";
     }
 
-    releaseRole(): "Binding" | "Temporary" | "Installation" | "Overwrite" { return this.#release().role; }
+    releaseKind(): ReleaseKind | null {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const slot = view.data.bodies.contextRelease(view.owner, view.node);
+        return slot === null ? null : releaseName(slot);
+    }
 
-    releaseStorage(): TypeRef { return this.#data.refs.issue("type", this.#release().storage.index()); }
+    releaseRole(): ReleaseRole {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const role = requireRelease(view.data, view.owner, view.node).role;
+        if (role.binding()) return "Binding";
+        if (role.temporary()) return "Temporary";
+        if (role.installation()) return "Installation";
+        if (role.overwrite()) return "Overwrite";
+        throw new Error("Unknown cleanup role");
+    }
 
-    releaseRegion(): NodeRef { return this.#data.refs.issue("node", this.#release().region.index()); }
+    releaseStorage(): TypeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const slot = requireRelease(view.data, view.owner, view.node);
+        return issueCredential(view.data.refs.type, slot.storage.index());
+    }
+
+    releaseRegion(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const slot = requireRelease(view.data, view.owner, view.node);
+        return issueCredential(view.data.refs.node, slot.region.index());
+    }
 
     requiresIndependentStorage(): boolean {
-        return this.#data.bodies.requiresIndependent(this.#node);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return view.data.bodies.requiresIndependent(view.node);
     }
 
-    argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {
-        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
-        const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "FixedArrayElements") return "OwnedArgument";
-        const signature = action === null ? null : selectedSignature(action);
-        if (action?.kind === "ExplicitMove" || action?.kind === "MoveClosure") return "MoveArgument";
+    argumentAccess(slot: uint32): CallArgument {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
+        const action = view.data.bodies.actionAt(view.node);
+        if (action !== null && action.kind.same(actFixedArrayElements)) return "OwnedArgument";
+        const signature = action === null ? null : selectedSignature(view.data.bodies.ops, action);
+        if (action !== null && (action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure))) return "MoveArgument";
         if (signature === null) throw new Error("Missing invocation signature");
-        return this.#data.headers.types().parameterAccess(signature, slot);
+        return argumentAccess(view.data.headers.types().parameterAccess(signature, slot));
     }
 
     entry(): EntryRef {
-        const method = this.#data.bodies.actionAt(this.#node);
-        if (method?.kind === "OperatorCall" || method?.kind === "OperatorUpdate") {
-            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, method.declaration);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        const method = view.data.bodies.actionAt(view.node);
+        if (method !== null && (method.kind.same(actOperatorCall) || method.kind.same(actOperatorUpdate))) {
+            const entry = view.data.bodies.selectedEntry(view.node, view.owner, view.data.bodies.ops.slot.get(method).declaration);
             if (entry === null) throw new Error("Missing operator entry");
-            return this.#data.refs.issue("entry", entry.index());
+            return issueCredential(view.data.refs.entry, entry.index());
         }
-        if (method?.kind === "MethodCall" || method?.kind === "MethodTarget" || method?.kind === "MethodName") {
-            const target = method.kind === "MethodCall" ? method.target : method;
-            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, target.declaration);
+        if (method !== null && (method.kind.same(actMethodCall) || method.kind.same(actMethodTarget) || method.kind.same(actMethodName))) {
+            const target = method.kind.same(actMethodCall) ? view.data.bodies.ops.methodCall.get(method).target : view.data.bodies.ops.method.get(method);
+            const entry = view.data.bodies.selectedEntry(view.node, view.owner, target.declaration);
             if (entry === null) throw new Error("No concrete method entry");
-            return this.#data.refs.issue("entry", entry.index());
+            return issueCredential(view.data.refs.entry, entry.index());
         }
-        if (this.#role === "Construct") {
-            const action = this.#data.bodies.actionAt(this.#node);
-            if (action?.kind !== "Construct" || action.initializer === null) throw new Error("No source initializer");
-            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, action.initializer.declaration);
+        if (view.role === "Construct") {
+            const action = view.data.bodies.actionAt(view.node);
+            if (action === null || !action.kind.same(actConstruct)) throw new Error("No construction");
+            const initializer = view.data.bodies.ops.construction.get(action).initializer;
+            if (initializer === null) throw new Error("No source initializer");
+            const entry = view.data.bodies.selectedEntry(view.node, view.owner, initializer.declaration);
             if (entry === null) throw new Error("No concrete initializer entry");
-            return this.#data.refs.issue("entry", entry.index());
+            return issueCredential(view.data.refs.entry, entry.index());
         }
-        if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
-            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, this.#functionTarget());
+        if (view.role === "FunctionValue" || view.role === "FunctionTarget" || view.role === "SourceCall") {
+            const entry = view.data.bodies.selectedEntry(view.node, view.owner, functionTarget(view.data.bodies, view.node));
             if (entry === null) throw new Error("Missing function entry");
-            return this.#data.refs.issue("entry", entry.index());
+            return issueCredential(view.data.refs.entry, entry.index());
         }
-        if ((this.#role !== "Function" && this.#role !== "Constructor"
-            && this.#role !== "Method" && this.#role !== "StaticMethod") || this.#owner.entry === null) throw new Error("Not an executable function");
-        return this.#data.refs.issue("entry", this.#owner.entry.index());
+        if ((view.role !== "Function" && view.role !== "Constructor"
+            && view.role !== "Method" && view.role !== "StaticMethod") || view.owner.entry === null) throw new Error("Not an executable function");
+        return issueCredential(view.data.refs.entry, view.owner.entry.index());
     }
 
-    parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
+    parameterPosition(): uint32 | null {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        return view.data.bodies.parameterAt(view.node);
+    }
 
     type(): TypeRef {
-        if (this.#role === "Interface") throw new Error("An interface is not a value type");
-        if (this.#role === "Requirement" || this.#role === "ExternalFunction" || this.#role === "Function" || this.#role === "FunctionTemplate"
-            || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
-            || this.#role === "Method" || this.#role === "MethodTemplate"
-            || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
-        const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if (view.role === "Interface") {
+            const template = view.data.headers.declaredType(view.data.bindings.syntax(), view.owner.declaration);
+            return projectedType(view.data, view.owner, template);
+        }
+        if (view.role === "Requirement" || view.role === "ExternalFunction" || view.role === "Function" || view.role === "FunctionTemplate"
+            || view.role === "Constructor" || view.role === "ConstructorTemplate"
+            || view.role === "Method" || view.role === "MethodTemplate"
+            || view.role === "StaticMethod" || view.role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
+        const type = view.data.bodies.actionTypeAt(view.node) ?? view.data.headers.typeAt(view.node);
         if (type === null) throw new Error("Expected a typed use");
-        return this.#type(type);
+        return projectedType(view.data, view.owner, type);
     }
 
     scope(): ScopeRef {
-        if ((this.#role !== "Block" && this.#data.syntax.kind(this.#node) !== "For") || this.#owner.scopes === null) {
+        const view = readRecord(this, this.slot, "CheckedUse");
+        if ((view.role !== "Block" && !view.data.bindings.syntax().kind(view.node).same(formFor)) || view.owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
-        return this.#data.refs.issue("scope", this.#data.bindings.scopeOf(this.#node).index());
+        return issueCredential(view.data.refs.scope, view.data.bindings.scopeOf(view.node).index());
     }
 }

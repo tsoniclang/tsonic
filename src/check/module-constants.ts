@@ -1,3 +1,11 @@
+import { chargeConstant } from "../model/charges.js";
+import { issueBODY02, issueLOCAL03 } from "../model/codes.js";
+import { kindVoid } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
+import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
+import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
+import { valueMode } from "../types/origins.js";
+import { NodeList } from "../model/id-lists.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
@@ -5,66 +13,66 @@ import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Initializer } from "./preparation.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { accepts } from "../types/relations.js";
 import { checkCount } from "./arithmetic.js";
 import type { BodyBuilder } from "./contexts.js";
-import { ModuleConstant } from "./operations.js";
 
-export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: BodyBuilder,
+export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
     const annotation = syntax.localType(definition);
     const root = syntax.constantValue(definition);
-    const action = builder.action(root);
-    if (action === null) throw new Error("Missing constant initializer");
-    const types = headers.types();
+    const source = builder.actionType(root);
+    if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
-        if (types.kind(action.type) === "Void") {
-            reports.report(Finding.local("LOCAL03", syntax.span(root), syntax.span(bindings.nameNode(owner))));
+        if (headers.types().kind(source).same(kindVoid)) {
+            reports.report(Finding.local(issueLOCAL03, syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
-        headers.inferConstant(owner, action.type);
+        headers.inferConstant(syntax, owner, source);
         return true;
     }
-    const destination = headers.declaredType(owner);
-    if (accepts(types, destination, action.type, reports, syntax.span(root))) return true;
-    if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
-        syntax.span(annotation), types.kind(destination), types.kind(action.type)));
+    const destination = headers.declaredType(syntax, owner);
+    if (builder.fit(syntax, headers, root, destination, source, valueMode, reports)) return true;
+    if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(root),
+        syntax.span(annotation), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
     return false;
 }
 
 export class ModuleValues {
-    readonly requests = new List<NodeId>();
-    private counts = new List<NodeId>();
-    private facts = new ScalarFacts("Initializers");
+    private counts: NodeList;
+    private facts: ScalarFacts;
+
+    constructor() {
+        this.counts = new NodeList();
+        this.facts = ScalarFacts.forInitializers();
+    }
 
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         frame: mut<Initializer>, reports: mut<Reports>): boolean {
         const owner = frame.declaration;
         const end = bindings.extent(owner);
-        const preparation = builder.preparation;
         while (frame.next < end) {
             const site = new NodeId(frame.next);
-            if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
+            if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
             const form = syntax.kind(site);
-            if (form !== "ValueName") {
-                if (form === "Block" && frame.firstBlock === null) frame.firstBlock = site;
-                if (form === "Arrow" && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
-                if (site.index() >= frame.arrowEnd && (form === "Index" || form === "ShiftLeft" || form === "ShiftRight")) {
+            if (!form.same(formValueName)) {
+                if (form.same(formBlock) && frame.firstBlock === null) frame.firstBlock = site;
+                if (form.same(formArrow) && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
+                if (site.index() >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
                     this.counts.append(site);
                 }
                 continue;
             }
-            const target = bindings.expressionValue(syntax, owner, site);
-            if (target === "Absence" || target?.kind !== "Constant" || headers.resolved(target.owner)) continue;
-            if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
-            preparation.needType(syntax, target.owner, site, reports);
-            if (reports.stopped() || preparation.pending()) return !reports.stopped();
+            const target = bindings.expressionValue(owner, site);
+            const constant = target === null ? null : target.constant();
+            if (constant === null || headers.resolved(syntax, constant)) continue;
+            if (syntax.localType(bindings.definition(constant)) !== null) continue;
+            builder.preparation.needType(syntax, constant, site, reports, null);
+            if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
         }
         return true;
     }
@@ -73,26 +81,34 @@ export class ModuleValues {
         this.facts.unavailable(root);
     }
 
-    evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    evaluate(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
-        if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
+        if (value !== null) {
+            const action = builder.output.ops.addModuleConstant(headers.declaredType(syntax, owner), value);
+            builder.decide(definition, action);
+        }
     }
 
-    request(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, site: NodeId,
+    request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, site: NodeId,
         reports: mut<Reports>): void {
         this.facts.request(syntax, builder, headers, site, reports);
     }
 
-    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {
+    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
             const site = this.counts.at(position);
             const action = builder.action(site);
-            if ((action?.kind === "IndexRead" || action?.kind === "IndexCopy") && action.index === "Dynamic"
-                && !checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
-            if (action?.kind === "Arithmetic" && shift(action.operator)
-                && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
+            if (action === null) continue;
+            if ((action.kind.same(actIndexRead) || action.kind.same(actIndexCopy)) && builder.output.ops.index.get(action).dynamic()) {
+                if (!checkIndex(syntax, builder, headers, this.facts, site, null, reports) && reports.stopped()) return false;
+                continue;
+            }
+            if (action.kind.same(actArithmetic) && shift(builder.output.ops.arithmetic.get(action).operator)) {
+                const domain = builder.output.ops.arithmetic.get(action).domain;
+                if (!checkCount(syntax, builder, headers, this.facts, site, domain, reports) && reports.stopped()) return false;
+            }
         }
         return true;
     }

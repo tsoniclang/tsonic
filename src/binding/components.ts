@@ -1,26 +1,74 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 
 class Visit {
     readonly file: uint32;
-    edge: uint32 = 0;
+    edge: uint32;
     low: uint32;
 
     constructor(file: uint32, order: uint32) {
+        this.edge = 0;
         this.file = file;
         this.low = order;
     }
 }
 
 export class Components {
-    private readonly order: Uint32Vector;
-    private readonly limits: Uint32Vector;
+    private order: Uint32Vector;
+    private limits: Uint32Vector;
 
-    constructor(order: Uint32Vector, limits: Uint32Vector) {
-        this.order = order;
-        this.limits = limits;
+    constructor(syntax: Syntax, closure: Closure) {
+        const count = syntax.fileCount();
+        this.order = new Uint32Vector(count);
+        this.limits = new Uint32Vector(count);
+        let visits = createList<Visit>();
+        let pending = new Uint32Vector(count);
+        let discovered = new Uint32Vector(count);
+        let finished = new Uint32Vector(count);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            discovered.append(0);
+            finished.append(0);
+        }
+        let serial: uint32 = 0;
+        for (let file: uint32 = 0; file < count; file += 1) {
+            if (discovered.at(file) !== 0) continue;
+            serial += 1;
+            discovered.replace(file, serial);
+            pending.append(file);
+            appendRow(visits, new Visit(file, serial));
+            while (rowCount(visits) !== 0) {
+                let visit = editLast(visits);
+                if (visit.edge < syntax.file(visit.file).parsed.pathCount()) {
+                    const edge = closure.target(visit.file, visit.edge);
+                    visit.edge += 1;
+                    if (edge === null || edge.file === null) continue;
+                    const target = edge.file;
+                    if (finished.at(target) !== 0) continue;
+                    const order = discovered.at(target);
+                    if (order === 0) {
+                        serial += 1;
+                        discovered.replace(target, serial);
+                        pending.append(target);
+                        appendRow(visits, new Visit(target, serial));
+                    } else lower(visit, order);
+                    continue;
+                }
+                const finishedVisit = popRow(visits);
+                if (rowCount(visits) !== 0) lower(editLast(visits), finishedVisit.low);
+                if (finishedVisit.low !== discovered.at(finishedVisit.file)) continue;
+                while (true) {
+                    const member = pending.pop();
+                    finished.replace(member, 1);
+                    this.order.append(member);
+                    if (member === finishedVisit.file) break;
+                }
+                this.limits.append(this.order.count());
+            }
+        }
     }
 
     count(): uint32 { return this.limits.count(); }
@@ -31,53 +79,4 @@ export class Components {
 
 function lower(visit: mut<Visit>, candidate: uint32): void {
     if (candidate < visit.low) visit.low = candidate;
-}
-
-export function components(closure: Closure): Components {
-    const count = closure.syntax.fileCount();
-    const visits = new List<Visit>();
-    const pending = new Uint32Vector(count);
-    const discovered = new Uint32Vector(count);
-    const finished = new Uint32Vector(count);
-    const files = new Uint32Vector(count);
-    const limits = new Uint32Vector(count);
-    for (let index: uint32 = 0; index < count; index += 1) {
-        discovered.append(0);
-        finished.append(0);
-    }
-    let serial: uint32 = 0;
-    for (let file: uint32 = 0; file < count; file += 1) {
-        if (discovered.at(file) !== 0) continue;
-        serial += 1;
-        discovered.replace(file, serial);
-        pending.append(file);
-        visits.append(new Visit(file, serial));
-        while (visits.count() !== 0) {
-            const visit = visits.at(visits.count() - 1);
-            if (visit.edge < closure.syntax.file(visit.file).parsed.pathCount()) {
-                const target = closure.target(visit.file, visit.edge);
-                visit.edge += 1;
-                if (target === null || target === "Core" || target === "Collections" || target === "Resources" || finished.at(target) !== 0) continue;
-                const order = discovered.at(target);
-                if (order === 0) {
-                    serial += 1;
-                    discovered.replace(target, serial);
-                    pending.append(target);
-                    visits.append(new Visit(target, serial));
-                } else lower(visit, order);
-                continue;
-            }
-            visits.pop();
-            if (visits.count() !== 0) lower(visits.at(visits.count() - 1), visit.low);
-            if (visit.low !== discovered.at(visit.file)) continue;
-            while (true) {
-                const member = pending.pop();
-                finished.replace(member, 1);
-                files.append(member);
-                if (member === visit.file) break;
-            }
-            limits.append(files.count());
-        }
-    }
-    return new Components(files, limits);
 }

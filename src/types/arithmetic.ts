@@ -1,109 +1,148 @@
-import { floating, type NumericKind } from "../model/core.js";
-import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/operators.js";
-import type { float64, mut } from "../platform/core.js";
-import type { FloatCodec } from "../platform/ieee.js";
-import { Wide } from "../platform/wide.js";
-import { Literal } from "./literals.js";
-import { encodeLiteral, NumericBits, signedInteger, widthOf } from "./numbers.js";
+import { domainFloat32, type NumericDomain } from "../model/type-kinds.js";
+import { floating } from "../model/core.js";
+import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
+    faultZeroDivisor, faultBounds, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide,
+    opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater,
+    opGreaterEqual, opPositive, opNegate, opComplement, modeChecked } from "../model/operators.js";
+import type { NumericBits } from "../platform/bits.js";
+import { Error, type float64, type mut } from "../platform/core.js";
+import { createFloatCodec, type FloatCodec, packFloat, unpackFloat } from "../platform/ieee.js";
+import { addWide, andWide, compareWide, invertWide, multiplyWide, negateWide, orWide, quotientWide,
+    remainderWide, shiftLeftWide, shiftRightWide, signedWide, subtractWide, truncateWide, unsignedWide,
+    type Wide, wideBits, wideInteger, wideWord, xorWide } from "../platform/wide.js";
+import { floatBits, signedInteger, widthOf } from "./numbers.js";
 
-const zero = Wide.of(0);
-const one = Wide.of(1);
-
-function integer(bits: NumericBits, domain: NumericKind): Wide {
-    const value = Wide.words(bits.high, bits.low);
-    return signedInteger(domain) ? value.signed(widthOf(domain)) : value;
+function integer(bits: NumericBits, domain: NumericDomain): Wide {
+    return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
 }
 
-function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits | "Overflow" {
+function store(value: Wide, domain: NumericDomain, checked: boolean): NumericBits | null {
     const width = widthOf(domain);
-    const raw = value.unsigned(width);
-    if (checked && value.compare(signedInteger(domain) ? raw.signed(width) : raw) !== 0) return "Overflow";
-    return new NumericBits(raw);
+    const raw = unsignedWide(value, width);
+    if (checked) {
+        const order = signedInteger(domain) ? compareWide(value, signedWide(raw, width)) : compareWide(value, raw);
+        if (order !== 0) return null;
+    }
+    return wideBits(raw);
 }
 
-export function convert(bits: NumericBits, source: NumericKind, destination: NumericKind,
-    mode: ArithmeticPolicy, codec: mut<FloatCodec>): NumericBits | NumericFault {
-    if (source === destination) return bits;
-    if (floating(source)) {
-        const value = codec.unpack(bits.high, bits.low, source === "Float32");
-        if (floating(destination)) return new NumericBits(codec.pack(value, destination === "Float32"));
-        const truncated = Wide.truncate(value);
-        if (truncated === null) return "ConversionRange";
-        const encoded = store(truncated, destination, true);
-        return encoded === "Overflow" ? "ConversionRange" : encoded;
-    }
-    const value = integer(bits, source);
-    if (!floating(destination)) return store(value, destination, mode === "Checked");
-    const negative = value.compare(zero) < 0;
-    const exact = new Literal("Integer", negative ? value.negate() : value, one, false);
-    const result = encodeLiteral(exact, negative, destination);
-    if (result === null) throw new Error("Fixed integer exceeds float range");
-    return result;
+function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 {
+    if (operator.same(opPositive)) return left;
+    if (operator.same(opNegate)) return -left;
+    if (operator.same(opAdd)) return left + right;
+    if (operator.same(opSubtract)) return left - right;
+    if (operator.same(opMultiply)) return left * right;
+    if (operator.same(opDivide)) return left / right;
+    if (operator.same(opRemainder)) return left % right;
+    throw new Error("Non-floating operation");
 }
 
-export function equalNumbers(left: NumericBits, right: NumericBits, domain: NumericKind, codec: mut<FloatCodec>): boolean {
-    if (!floating(domain)) return left.high === right.high && left.low === right.low;
-    const single = domain === "Float32";
-    return codec.unpack(left.high, left.low, single) === codec.unpack(right.high, right.low, single);
-}
+// Reused for one completed step at a time. The evaluator drains any fault
+// before it can enter another calculation, a handler or nested evaluation.
+export class Calculation {
+    private codec: FloatCodec;
+    private fault: Fault | null;
 
-function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 | boolean {
-    switch (operator) {
-        case "Positive": return left;
-        case "Negate": return -left;
-        case "Add": return left + right;
-        case "Subtract": return left - right;
-        case "Multiply": return left * right;
-        case "Divide": return left / right;
-        case "Remainder": return left % right;
-        case "Less": return left < right;
-        case "LessEqual": return left <= right;
-        case "Greater": return left > right;
-        case "GreaterEqual": return left >= right;
-        default: throw new Error("Non-floating operation");
+    constructor() {
+        this.codec = createFloatCodec();
+        this.fault = null;
     }
-}
 
-function integerOperation(operator: NumericOperator, domain: NumericKind, first: NumericBits, second: NumericBits | null):
-    Wide | boolean | NumericFault {
-    const left = integer(first, domain);
-    if (operator === "Positive") return left;
-    if (operator === "Negate") return left.negate();
-    if (operator === "Complement") return left.invert();
-    if (second === null) throw new Error("Missing binary operand");
-    if (operator === "ShiftLeft" || operator === "ShiftRight") {
-        if (second.low >= widthOf(domain)) return "ShiftRange";
-        return operator === "ShiftLeft" ? left.shift(second.low) : left.right(second.low);
+    takeFault(this: mut<Calculation>): Fault | null {
+        const fault = this.fault;
+        this.fault = null;
+        return fault;
     }
-    const right = integer(second, domain);
-    switch (operator) {
-        case "Add": return left.add(right);
-        case "Subtract": return left.subtract(right);
-        case "Multiply": return left.multiply(right);
-        case "Divide": return right.compare(zero) === 0 ? "ZeroDivisor" : left.quotient(right);
-        case "Remainder": return right.compare(zero) === 0 ? "ZeroDivisor" : left.remainder(right);
-        case "BitAnd": return left.and(right);
-        case "BitOr": return left.or(right);
-        case "BitXor": return left.xor(right);
-        case "Less": return left.compare(right) < 0;
-        case "LessEqual": return left.compare(right) <= 0;
-        case "Greater": return left.compare(right) > 0;
-        case "GreaterEqual": return left.compare(right) >= 0;
-    }
-}
 
-export function calculate(operator: NumericOperator, domain: NumericKind, mode: ArithmeticPolicy, first: NumericBits,
-    second: NumericBits | null, codec: mut<FloatCodec>): NumericBits | boolean | NumericFault {
-    if (floating(domain)) {
-        const single = domain === "Float32";
-        const left = codec.unpack(first.high, first.low, single);
-        const right = second === null ? 0 : codec.unpack(second.high, second.low, single);
-        const result = floatOperation(operator, left, right);
-        if (result === true || result === false) return result;
-        return new NumericBits(codec.pack(result, single));
+    private fail(this: mut<Calculation>, fault: Fault): null {
+        if (this.fault !== null) throw new Error("Unobserved calculation fault");
+        this.fault = fault;
+        return null;
     }
-    const result = integerOperation(operator, domain, first, second);
-    if (result === true || result === false || result === "Overflow" || result === "ZeroDivisor"
-        || result === "ShiftRange" || result === "ConversionRange") return result;
-    return store(result, domain, mode === "Checked");
+
+    bounds(this: mut<Calculation>): null { return this.fail(faultBounds); }
+
+    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain,
+        mode: ArithmeticPolicy): NumericBits | null {
+        if (source.same(destination)) return bits;
+        if (floating(source)) {
+            const value = unpackFloat(this.codec, bits, source.same(domainFloat32));
+            if (floating(destination)) return packFloat(this.codec, value, destination.same(domainFloat32));
+            const truncated = truncateWide(value);
+            if (truncated === null) return this.fail(faultConversionRange);
+            return store(truncated, destination, true) ?? this.fail(faultConversionRange);
+        }
+        const value = integer(bits, source);
+        if (!floating(destination)) return store(value, destination, mode.same(modeChecked)) ?? this.fail(faultOverflow);
+        const width = widthOf(destination);
+        const result = compareWide(value, wideWord(0)) < 0 ? floatBits(negateWide(value), wideWord(1), false, true, width)
+            : floatBits(value, wideWord(1), false, false, width);
+        if (result === null) throw new Error("Fixed integer exceeds float range");
+        return result;
+    }
+
+    equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean {
+        if (!floating(domain)) return left.high === right.high && left.low === right.low;
+        const single = domain.same(domainFloat32);
+        const first = unpackFloat(this.codec, left, single);
+        return first === unpackFloat(this.codec, right, single);
+    }
+
+    compare(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain,
+        first: NumericBits, second: NumericBits): boolean {
+        if (floating(domain)) {
+            const single = domain.same(domainFloat32);
+            const left = unpackFloat(this.codec, first, single);
+            const right = unpackFloat(this.codec, second, single);
+            if (operator.same(opLess)) return left < right;
+            if (operator.same(opLessEqual)) return left <= right;
+            if (operator.same(opGreater)) return left > right;
+            if (operator.same(opGreaterEqual)) return left >= right;
+        } else {
+            const order = compareWide(integer(first, domain), integer(second, domain));
+            if (operator.same(opLess)) return order < 0;
+            if (operator.same(opLessEqual)) return order <= 0;
+            if (operator.same(opGreater)) return order > 0;
+            if (operator.same(opGreaterEqual)) return order >= 0;
+        }
+        throw new Error("Expected comparison");
+    }
+
+    private integerOperation(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain,
+        first: NumericBits, second: NumericBits | null): Wide | null {
+        if (operator.same(opPositive)) return integer(first, domain);
+        const left = integer(first, domain);
+        if (operator.same(opNegate)) return negateWide(left);
+        if (operator.same(opComplement)) return invertWide(left);
+        if (second === null) throw new Error("Missing binary operand");
+        if (operator.same(opShiftLeft) || operator.same(opShiftRight)) {
+            if (second.low >= widthOf(domain)) return this.fail(faultShiftRange);
+            return operator.same(opShiftLeft) ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
+        }
+        const right = integer(second, domain);
+        if (operator.same(opAdd)) return addWide(left, right);
+        if (operator.same(opSubtract)) return subtractWide(left, right);
+        if (operator.same(opMultiply)) return multiplyWide(left, right);
+        if (operator.same(opDivide) || operator.same(opRemainder)) {
+            if (compareWide(right, wideWord(0)) === 0) return this.fail(faultZeroDivisor);
+            return operator.same(opDivide) ? quotientWide(left, right) : remainderWide(left, right);
+        }
+        if (operator.same(opBitAnd)) return andWide(left, right);
+        if (operator.same(opBitOr)) return orWide(left, right);
+        if (operator.same(opBitXor)) return xorWide(left, right);
+        throw new Error("Expected integer operation");
+    }
+
+    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy,
+        first: NumericBits, second: NumericBits | null): NumericBits | null {
+        if (floating(domain)) {
+            const single = domain.same(domainFloat32);
+            const left = unpackFloat(this.codec, first, single);
+            const right: float64 = second === null ? 0 : unpackFloat(this.codec, second, single);
+            return packFloat(this.codec, floatOperation(operator, left, right), single);
+        }
+        const result = this.integerOperation(operator, domain, first, second);
+        if (result === null) return null;
+        return store(result, domain, mode.same(modeChecked)) ?? this.fail(faultOverflow);
+    }
 }

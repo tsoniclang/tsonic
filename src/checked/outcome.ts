@@ -1,65 +1,79 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { OutcomeKind } from "../platform/vocabulary.js";
+export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
-import { Choice } from "../platform/choice.js";
-import type { uint32 } from "../platform/core.js";
+import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
+import { move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
 export const Rejected = "Rejected";
 export const Invalid = "Invalid";
 export const Limited = "Limited";
-export type OutcomeKind = typeof Accepted | typeof Rejected | typeof Invalid | typeof Limited;
 
 export class InputIssues {
-    readonly #issue: InputIssue;
+    private readonly slot: PrivateRecord<InputIssue>;
 
-    constructor(issue: InputIssue) {
-        this.#issue = issue;
+    constructor(issue: owned<InputIssue>) {
+        this.slot = storeRecord("InputIssues", move(issue));
+        this.attach();
     }
+
+    private attach(): void { attachRecord(this, this.slot); }
 
     count(): uint32 { return 1; }
 
-    at(position: uint32): InputIssue {
-        if (position !== 0) throw new RangeError("Invalid input issue position");
-        return this.#issue;
+    at(position: owned<uint32>): borrow<InputIssue> {
+        if (position !== 0) invalidRange("Invalid input issue position");
+        return readRecord(this, this.slot, "InputIssues");
     }
 }
 
-type Failure = Choice<Diagnostics, Choice<InputIssues, LimitIssue>>;
+type InputFailure = Choice<InputIssues, LimitIssue>;
+type Failure = Choice<Diagnostics, InputFailure>;
 
 export class Outcome {
-    readonly #result: Choice<CheckedProgram, Failure>;
+    private readonly slot: PrivateRecord<Choice<CheckedProgram, Failure>>;
 
-    private constructor(result: Choice<CheckedProgram, Failure>) {
-        this.#result = result;
+    private constructor(result: owned<Choice<CheckedProgram, Failure>>) {
+        this.slot = storeRecord("Outcome", move(result));
+        this.attach();
     }
 
-    static accepted(program: CheckedProgram): Outcome {
-        return new Outcome(Choice.left(program));
+    private attach(): void { attachRecord(this, this.slot); }
+
+    static accepted(program: owned<CheckedProgram>): Outcome {
+        return new Outcome(chooseLeft<CheckedProgram, Failure>(move(program)));
     }
 
-    static rejected(diagnostics: Diagnostics): Outcome {
-        return new Outcome(Choice.right(Choice.left(diagnostics)));
+    static rejected(diagnostics: owned<Diagnostics>): Outcome {
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(move(diagnostics))));
     }
 
-    static invalid(issue: InputIssue): Outcome {
-        return new Outcome(Choice.right(Choice.right(Choice.left(new InputIssues(issue)))));
+    static invalid(issue: owned<InputIssue>): Outcome {
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
+            chooseLeft<InputIssues, LimitIssue>(new InputIssues(move(issue))))));
     }
 
-    static limited(limit: LimitIssue): Outcome {
-        return new Outcome(Choice.right(Choice.right(Choice.right(limit))));
+    static limited(limit: owned<LimitIssue>): Outcome {
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
+            chooseRight<InputIssues, LimitIssue>(move(limit)))));
     }
 
     kind(): OutcomeKind {
-        if (this.#result.isLeft()) return Accepted;
-        const failure = this.#result.right();
-        if (failure.isLeft()) return Rejected;
-        return failure.right().isLeft() ? Invalid : Limited;
+        const view = readRecord(this, this.slot, "Outcome");
+        if (isLeft(view)) return Accepted;
+        const failure = rightValue(view);
+        if (isLeft(failure)) return Rejected;
+        return isLeft(rightValue(failure)) ? Invalid : Limited;
     }
 
-    program(): CheckedProgram { return this.#result.left(); }
-    diagnostics(): Diagnostics { return this.#result.right().left(); }
-    inputIssues(): InputIssues { return this.#result.right().right().left(); }
-    limit(): LimitIssue { return this.#result.right().right().right(); }
+    program(): borrow<CheckedProgram> { return leftValue(readRecord(this, this.slot, "Outcome")); }
+    diagnostics(): borrow<Diagnostics> { return leftValue(rightValue(readRecord(this, this.slot, "Outcome"))); }
+    inputIssues(): borrow<InputIssues> {
+        return leftValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome"))));
+    }
+    limit(): borrow<LimitIssue> { return rightValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome")))); }
 }

@@ -24,6 +24,36 @@ infer either from a target exception table.
   operation, after completed operands and handoffs. Calls and scalar faults
   take their failure classification from the shared checked effect owner.
   Unreached operands still check, but do not contribute a transfer.
+  Complete that same edge during ordered access checking. Save changed
+  outer loan cells after the evaluated operands and before delivery of
+  any result. At a dynamic subscript, the bounds fault precedes access
+  to the selected element. Use the owners still present at that operation
+  for cleanup demands. Neither a later operand nor a sibling conditional
+  arm may contribute a conflict to this edge. A suspension can have
+  separate close and failure continuations at the same source occurrence.
+  The checked operation records reachability even when nothing is live.
+  Keep tentative holdings in the continuation journal until publication.
+  Allocate an operation's live list only at the first retained source,
+  preserving the first occurrence for each suspension and source pair.
+  An unreachable operation cannot retain a holding.
+  The invocation owns its stack of handlers. At entry remember the nearest
+  enclosing recipient and the nearest pending owner inside that recipient.
+  These positions remain stable until this handler leaves. Crossing a
+  finalizer can then select the recipient and check for a displaced owner
+  in constant time. A jump still stops at its target loop. Suspension
+  separately visits every active finalizer under the flow budget.
+  The invocation retains the statement's sparse operand exits across
+  nested body checks. Use the entry position, source and leg to attach
+  cleanup and handler routing. Failure protection is specific to a
+  failure edge. Report an actual close conflict directly. Transfer the
+  table to ordered access once, leaving it intact during a compile-time
+  argument check.
+  A pending operand identifies its handler and transfer by position.
+  Both stay in place until ordered access takes that operand and completes
+  the same edge. Resolve the row after any growth. Never retain an address
+  into either buffer. Compact surviving transfers in source order at catch
+  entry. Remove the completed handler before routing its outgoing transfers
+  to the enclosing stack.
   Keep one sparse contribution per pending continuation. Combine caught
   failures at catch entry and the remaining transfers at finally entry,
   not during a provisional loop iteration. A loop round marks the pending
@@ -42,8 +72,13 @@ infer either from a target exception table.
   reaches the following statement only with slot initialized. A new abrupt
   edge in finally replaces the pending edge. Do not allow a pending owner
   with mandatory completion to disappear. A returned loan is live until
-  the last intervening cleanup. A new suspension during terminal close is
-  forbidden. Close never enters a catch.
+  the last intervening cleanup. Keep the backing places visited by its
+  origin proof with that return across a handler, including parents of
+  aliases scoped to the protected body. Acquire the expression once.
+  Protect the pending grants on entry to each intervening finally, even
+  on a path that replaces the exit. End this protection before dispatch
+  of the surviving continuations. A new suspension during terminal close
+  is forbidden. Close never enters a catch.
 * At each actual unwind boundary check only the owners destroyed there,
   including [partial moves](../P06/MOVES.md). An outer owner remains
   available to eligible handlers. Resume each escaping failure with its
@@ -53,11 +88,46 @@ infer either from a target exception table.
   erase earlier releases. Record normal finalizer resumption separately
   from normal continuation of the entire try: a normally completing
   finalizer can resume a throw even when no normal continuation exists.
+  At a callback exit require restored captures on that continuation.
+  A possible failure with a missing capture creates a pending check on
+  the original operation. A nonfailing operation imposes no such exit.
+  Classify a potential failure before graph construction. A scalar
+  operation may still prove safe from its checked facts. A protected
+  drop depends on the entire body. Other protected uses depend on the
+  selected operation. Retain the reason and origin until propagation
+  reaches the boundary, then produce the corresponding diagnostic.
+  Distinguish a direct failure from one that depends on a selected body.
+  Give each reached body one position. Save caller positions on the
+  callee as bodies are discovered, then enqueue each failing position
+  once and propagate to its callers. A cycle alone establishes no failure.
+  Revisit pending obligations in source discovery order by position.
+  Never hold a mutable summary across discovery or propagation.
+  Use the same selected target for failure, replacement, retention and
+  thread analysis. A target without a known definition still represents
+  a call. Follow immutable callable suppliers to their definitions and
+  keep an unproved dispatch opaque. Do not inspect a requirement as a
+  method body. An operation with no invocation supplies no target.
+  A work cut stops the requesting analysis.
+  After body retries settle, build one index of excluded operations when
+  first needed for failure or thread analysis. Charge it at that request.
+  Both analyses read this index independently of further builder work.
+  An affinity-only request waits for retention checks to finish.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed
   invocation. Qualified checked observations use source identities from
   the same context. Closure creation does not count as executing its body.
+  The declaration's scope table owns the terminal streams. A block
+  snapshots a stream identifier and its half-open interval. Ordinary
+  nested blocks share a stream. A loop or protected construct collects
+  its own terminals before forwarding surviving transfers. Keep the
+  lexical `for` range including breaks and excluding continues. On a
+  retry, clear the loop stream and retire streams opened since the
+  iteration mark. Preserve nested bodies checked in the initializer
+  before that mark. Keep the active loop and its stream on the stack
+  when checking the update expression pauses to check an arrow body.
+  Pop only after the back edge settles. A speculative invocation
+  publishes no streams.
 
 ## Owner inventory
 
@@ -70,6 +140,20 @@ the current scope inventory **only** when the use belongs to that owner;
 other invocations use their own checked inventory. A loop retry drops
 both the suffix and its index entries to the same mark, independently of
 which lexical rows were filled. A failed body attempt contributes neither.
+
+Keep the current inventory in the body builder for the duration of the
+attempt. Paused invocations retain stream positions and their own live
+owners. Resource tracking consults the active inventory and the current
+types at the operation. Transfer the inventory out exactly once before
+publication or discard. A detached arrow trial has its own temporary
+inventory, invisible to evaluator queries. An argument preview in an
+actual body leaves that body's current inventory available.
+
+Choose the current or completed inventory before lending a row. Only a
+completed inventory can appear in a checked context. Validate the scope
+against that inventory when opening an exit range. Keep the inventory
+key, lexical position and specialization with the range. Resolve exits
+and projected cleanup against those same keys for every read.
 
 The exit range provides lexical cleanup order, once per scope, not an
 empty or duplicated list on each exit. Each checked use with a release
@@ -100,10 +184,36 @@ is reclassified as a new obligation to finish the whole receiver.
 The template retains the symbolic obligation. An unknown T may not
 be discarded merely because one concrete caller supplies int32.
 
+A missing storage profile stops the check. A successful profile can
+have no cleanup duty. Otherwise retain automatic release or required
+completion, with completion taking precedence during traversal. Keep
+the independent fact that completion is already unconditional. Guard
+release is selected by the acquisition itself. Record the selected
+duty and the slot's role as separate closed values. Translate these
+to the published names at the checked reader, including for scope exits.
+
+For a union owner with a mandatory alternative, keep the occupied
+alternatives separately from readability in the same flow journal.
+Refinement restricts them. A move contributes no value to the join.
+An installation establishes the incoming cases and a possible whole
+write restores the storage bound. Check exit and overwrite duties on
+the remaining occupied cases. A terminal child follows the same rule.
+Keep the declared release slot for consumers that observe a binding
+across its lifetime. The selected overwrite concerns the old payload.
+For an exact binding or field assignment, clear the old narrowing but
+keep occupied cases until the release decision. Record the incoming cases
+after that decision. A conditional field installation checks for a duty
+only on already installed paths. It still records the declared field for
+rollback of the new payload.
+
 Prepare the image of open slots in the same traversal that links drop
 hooks. Key a changed slot by source in that instance, including a known
-absence for a trivial image. Only changed lexical ranges need an ordered
-projection. Use the same closed slots for evaluation and publication;
+absence for a trivial image. Store lexical order as the ordered binding
+source keys. Only a removed binding changes that order. Reuse the base
+sequence when a binding changes storage or duty and remains present.
+Keep a projected empty order distinct from an unprojected one. Resolve
+each duty through its source in that same instance.
+Use the same closed slots for evaluation and publication;
 never substitute types or allocate a cleanup list in a reader. A generic
 body has to be checked before any such instance exists, so its own
 symbolic check never reads these projections.
@@ -134,6 +244,14 @@ successful acquisition within the full expression. Keep prepared arguments
 until the call boundary; a later failed argument releases only those
 prepared, not those already transferred.
 
+Reserve the release role `Installation` for a field acquired directly
+on the receiver being constructed. Refilling an extracted field of an
+existing owner preserves the owner's acquisition order. This includes
+a field held in a capture slot. A definite refill has no old value to
+release. A conditional refill has the `Overwrite` role for any displaced
+owner. Keep the selected field-write action in both cases, including
+when the closed storage needs no cleanup.
+
 Leave just the scopes crossed, inner first. Release installed owners within
 a scope in reverse binding order. GuardRelease names the actual Using
 declaration. The lexical checker drops its active grant when it pops the
@@ -158,6 +276,34 @@ If `reset(p)` assigns p itself, `reset(this)` in a drop hook is illegal
 even inside a catch-all. A helper updating only `p.count` does not replace
 p. Nor is a disjoint owner of the same type the active receiver. A field
 hook starts its own protection. No runtime reentry flag is involved.
+
+Follow the reaching supports of a local or owned input at its use.
+Include the captured environment at formation and both live alternatives
+of a join. When a call forwards an owned view, project the result demand
+back through the signature's corresponding input fields. For a common
+bound follow all possible exclusive supports. Keep a demand on stored
+loans distinct from a replacement of the owner holding them. Reuse the
+ordinary grant journal for these facts and discard use records on retry.
+
+For the replacement analysis, refer to an observed use by its position
+in the committed operation sequence. Keep that sequence stable until
+the effect graph settles. A use must survive the end of its source
+invocation. Record just the source and root, access and carrying facts,
+and ranges of field declarations for the result prefix and original
+input. Store the prefix in result order and the original input from
+leaf to root. Charge flow work for the supports and fields before
+saving them. An unchanged binding shares the first such record for
+its binding site and revision. Its saved position disappears when
+that observation is rewound. Once a binding has a replacement map,
+record the currently reaching subset at each use. The use site for a
+diagnostic or limit is always the current read.
+
+Represent the whole location and a demand on carried loans as distinct
+terminal paths. Intern each pair of a field declaration and a tail
+exactly once. A demand stores just the path key.
+Match the field prefix against those same rows, including after table
+growth. A mismatch contributes no demand. An exact match with an empty
+suffix still demands the whole selected location.
 
 Class hooks use exact decorator bindings. A drop requires an exclusive
 receiver, no additional inputs and void result, cannot escape failure or
@@ -197,6 +343,27 @@ on implicit mandatory abandonment including suspended close and failed
 construction. Include unreachable variants and exact work cut opposites;
 no checked image after a failing edge.
 
+## Storage classification
+
+Classify a checked storage type once for its release duty, unconditional
+completion requirement, definite borrowing, possible carried support
+and cleanup use of that support. Cache only completed answers. A missing
+field type, unresolved substitution or work cut stops that consumer.
+Both definite and possible borrowing require origin analysis. When
+checking a closed storage obligation for retained data, use its definite
+borrowing fact. Keep actual argument and capture origins in their own
+checks. A request for hook dependencies still examines every potential
+owner, including an element at an unresolved extent.
+Select that query explicitly. A later storage query still treats such
+an element as conditional, even after the hook table exists. Process
+inline owners before detached storage within each set of obligations.
+
+Keep discovered hook dependencies in one ordered sequence at the
+release owner. Cache a completed range and the opaque-payload decision
+per checked storage type. Discard the unfinished suffix on failure.
+Both specialization and transfer analysis consume the same range.
+Read a hook and receiver by value before requesting a specialization.
+
 ## Closed cleanup observations
 
 At a nominal type, `dropHook()` identifies the hook declaration,
@@ -208,3 +375,13 @@ For a generic hook, read the existing specialization key (empty method
 arguments plus the closed receiver); never instantiate from a query.
 A release path that actually demands a hook must link it before publication.
 No fallback from an absent closed entry to the open template is allowed.
+
+The scope inventory owns lexical release sites and cleanup order. Pass
+the current specialization key through evaluation, transfer analysis and
+checked queries. Resolve it at the inventory read. A recorded trivial
+image removes the binding from both the observed slots and the order.
+A missing image preserves the lexical decision. An existing empty sequence
+means every lexical cleanup became trivial. The instance lends only its
+own projected sequence. The exit range answers count and source queries
+using that projection when present and its own lexical order otherwise.
+Readers never acquire the mutable expansion record or assemble a second cleanup sequence.

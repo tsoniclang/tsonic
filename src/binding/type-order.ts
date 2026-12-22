@@ -1,7 +1,9 @@
+import { chargeDependency } from "../model/charges.js";
+import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Bindings } from "./scopes.js";
@@ -10,16 +12,19 @@ class Expansion {
     readonly id: DeclarationId;
     private readonly definition: NodeId;
     private readonly parameters: NodeId | null;
-    private parameter: uint32 = 0;
-    private position: uint32 = 0;
-    private end: uint32 = 0;
+    private parameter: uint32;
+    private position: uint32;
+    private end: uint32;
     private alias: boolean;
 
     constructor(id: DeclarationId, bindings: Bindings, syntax: Syntax) {
+        this.parameter = 0;
+        this.position = 0;
+        this.end = 0;
         this.id = id;
         this.definition = bindings.definition(id);
         this.parameters = syntax.typeParameters(this.definition);
-        this.alias = syntax.kind(this.definition) === "TypeAlias";
+        this.alias = syntax.kind(this.definition).same(formTypeAlias);
     }
 
     next(this: mut<Expansion>, syntax: Syntax, bindings: Bindings): NodeId | null {
@@ -27,7 +32,7 @@ class Expansion {
             while (this.position < this.end) {
                 const site = new NodeId(this.position);
                 this.position += 1;
-                if (syntax.kind(site) === "TypeName" || syntax.kind(site) === "TypeHead") return site;
+                if (syntax.kind(site).same(formTypeName) || syntax.kind(site).same(formTypeHead)) return site;
             }
             if (this.parameters !== null && this.parameter < syntax.childCount(this.parameters)) {
                 const bound = bindings.staticBound(syntax.child(this.parameters, this.parameter));
@@ -44,39 +49,39 @@ class Expansion {
     }
 }
 
-const unseen = 0;
-const active = 1;
-const finished = 2;
+const unseen: uint32 = 0;
+const active: uint32 = 1;
+const finished: uint32 = 2;
 
 function needed(syntax: Syntax, definition: NodeId): boolean {
-    return syntax.kind(definition) === "TypeAlias" || syntax.typeParameters(definition) !== null;
+    return syntax.kind(definition).same(formTypeAlias) || syntax.typeParameters(definition) !== null;
 }
 
 export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Uint32Vector | null {
     if (reports.stopped()) return null;
-    const order = new Uint32Vector(bindings.count());
-    const state = new Uint32Vector(bindings.count());
-    const path = new List<Expansion>();
+    let order = new Uint32Vector(bindings.count());
+    let state = new Uint32Vector(bindings.count());
+    let path = createList<Expansion>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) state.append(unseen);
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         if (state.at(index) !== unseen) continue;
         const id = bindings.declarationAt(index);
         if (!needed(syntax, bindings.definition(id))) continue;
         state.replace(index, active);
-        path.append(new Expansion(id, bindings, syntax));
-        while (path.count() !== 0) {
-            const frame = path.pop();
+        appendRow(path, new Expansion(id, bindings, syntax));
+        while (rowCount(path) !== 0) {
+            let frame = popRow(path);
             const site = frame.next(syntax, bindings);
             if (site === null) {
                 order.append(frame.id.index());
                 state.replace(frame.id.index(), finished);
                 continue;
             }
-            if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
-            path.append(frame);
+            if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
+            appendRow(path, move(frame));
             if (bindings.staticInput(site) !== null) continue;
-            const binding = bindings.typeBinding(site);
-            if (binding === null || binding.kind !== "Source" || binding.position !== null) continue;
+            const binding = bindings.sourceType(site);
+            if (binding === null || binding.position !== null) continue;
             const target = binding.owner;
             if (!needed(syntax, bindings.definition(target))) continue;
             const status = state.at(target.index());
@@ -85,9 +90,9 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
                 if (!reports.report(Finding.cyclicAlias(syntax.span(site), first))) return null;
             } else if (status === unseen) {
                 state.replace(target.index(), active);
-                path.append(new Expansion(target, bindings, syntax));
+                appendRow(path, new Expansion(target, bindings, syntax));
             }
         }
     }
-    return order;
+    return move(order);
 }

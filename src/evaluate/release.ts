@@ -1,152 +1,287 @@
+import { chargeConstant } from "../model/charges.js";
+import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Instance } from "../check/instances.js";
-import { Application } from "../check/preparation.js";
-import type { NodeId } from "../model/ids.js";
+import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
+import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { ChargeSite } from "../model/limits.js";
-import { nextMergeWidth, orderedPositions } from "../model/order.js";
-import type { mut, uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
-import type { Headers } from "../signatures/headers.js";
+import type { EvaluationSite } from "../model/limits.js";
+import { nextMergeWidth, OrderedPositions } from "../model/order.js";
+import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { editLast } from "../platform/stack.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { Span } from "../model/span.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Aggregate, aggregate, type RuntimeValue } from "../types/value.js";
-import { Activation, type Captures } from "./execute.js";
-import { at, type Frame, frameBytes } from "./frame.js";
-import type { Functions } from "./functions.js";
+import { aggregate, callable, composite, direct, type AggregateId, type LanguageError, type RuntimeValue, view } from "../types/value.js";
+import type { Calls } from "./slots.js";
+import { Activation } from "./execute.js";
+import { type Frame, frameBytes, type Temporary } from "./frame.js";
 
-export type Step = Frame | Release;
+export class Steps {
+    private expressions: List<Frame>;
+    private releases: List<Release> | null;
 
-export function leave(syntax: Syntax, functions: Functions | null, stack: mut<List<Step>>, frame: Step,
-    reports: mut<Reports>): boolean {
-    const call = frame.invocation;
-    if (call === null || call.release === null || call.source === null) throw new Error("Missing release");
-    const child = release(syntax, functions, call.release, call.source, frame.site, frame.active + call.depth(), reports);
-    call.release = null;
-    if (child !== null) stack.append(child);
-    return !reports.stopped();
-}
-
-export function drain(syntax: Syntax, functions: Functions | null, stack: mut<List<Step>>, frame: mut<Frame>,
-    reports: mut<Reports>): boolean {
-    while (frame.temporaries !== null) {
-        if (!reports.admitOperation(frame.site)) return false;
-        const item = frame.temporaries;
-        frame.temporaries = item.prior;
-        if (item.value === null) continue;
-        const child = release(syntax, functions, item.value, item.source, frame.site, frame.active, reports);
-        if (reports.stopped()) return false;
-        if (child !== null) {
-            stack.append(child);
-            return false;
-        }
+    constructor() {
+        this.expressions = createList<Frame>();
+        this.releases = null;
     }
-    return true;
+
+    count(): uint32 {
+        const count: uint32 = this.releases === null ? 0 : rowCount(this.releases);
+        return rowCount(this.expressions) + count;
+    }
+
+    root(): NodeId { return rowAt(this.expressions, 0).node; }
+
+    private cleanupAt(count: uint32): boolean {
+        if (this.releases === null || rowCount(this.releases) === 0) return false;
+        return rowAt(this.releases, rowCount(this.releases) - 1).above === count;
+    }
+
+    releasing(): boolean { return this.cleanupAt(rowCount(this.expressions)); }
+
+    push(this: mut<Steps>, frame: owned<Frame>): void { appendRow(this.expressions, move(frame)); }
+
+    schedule(this: mut<Steps>, task: owned<Release>): void {
+        if (this.releases === null) this.releases = createList<Release>();
+        task.above = rowCount(this.expressions);
+        appendRow(this.releases, move(task));
+    }
+
+    current(): borrow<Frame> {
+        if (this.releasing()) throw new Error("Expected expression");
+        return rowAt(this.expressions, rowCount(this.expressions) - 1);
+    }
+
+    parent(): borrow<Frame> {
+        const count = rowCount(this.expressions);
+        if (count < 2 || this.releasing() || this.cleanupAt(count - 1)) throw new Error("Expected parent expression");
+        return rowAt(this.expressions, count - 2);
+    }
+
+    readsConstant(): boolean {
+        const count = rowCount(this.expressions);
+        return count >= 2 && !this.cleanupAt(count - 1) && this.parent().role.same(actConstantRead);
+    }
+
+    edit(this: mut<Steps>): mut<Frame> {
+        if (this.releasing()) throw new Error("Expected active expression");
+        return editLast(this.expressions);
+    }
+
+    cleanup(this: mut<Steps>): mut<Release> {
+        if (this.releases === null || !this.releasing()) throw new Error("Expected active cleanup");
+        return editLast(this.releases);
+    }
+
+    currentCleanup(): borrow<Release> {
+        if (this.releases === null || !this.releasing()) throw new Error("Expected active cleanup");
+        return rowAt(this.releases, rowCount(this.releases) - 1);
+    }
+
+    depth(): uint32 {
+        return this.releasing() ? this.currentCleanup().depth() : liveDepth(this.current());
+    }
+
+    throwSite(): NodeId | null {
+        const call: borrow<Activation | null> = this.releasing() ? this.currentCleanup().invocation : this.current().invocation;
+        return call === null ? null : call.throwSite();
+    }
+
+    raise(this: mut<Steps>, error: owned<LanguageError>): void {
+        let call: mut<Activation | null> = this.releasing() ? this.cleanup().invocation : this.edit().invocation;
+        if (call === null) throw new Error("Missing handler activation");
+        call.raise(error);
+    }
+
+    pop(this: mut<Steps>, calls: mut<Calls>): Frame {
+        if (this.releasing()) throw new Error("Expression below active cleanup");
+        const frame = popRow(this.expressions);
+        if (frame.invocation !== null) calls.leave(frame.invocation.id);
+        return move(frame);
+    }
+
+    finishCleanup(this: mut<Steps>, calls: mut<Calls>): void {
+        if (this.releases === null || !this.releasing()) throw new Error("Missing cleanup");
+        const task = popRow(this.releases);
+        if (task.invocation !== null) calls.leave(task.invocation.id);
+    }
+
+    collect(syntax: Syntax, site: NodeId, trail: mut<List<Span>>, splitFirst: boolean): Span | null {
+        let first: Span | null = null;
+        let release: uint32 = 0;
+        const count = rowCount(this.expressions);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const frame = rowAt(this.expressions, index);
+            if (frame.node.index() !== site.index() && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
+                if (splitFirst && first === null) first = syntax.span(frame.node);
+                else appendRow(trail, syntax.span(frame.node));
+            }
+            while (this.releases !== null && release < rowCount(this.releases)) {
+                const task = rowAt(this.releases, release);
+                if (task.above !== index + 1) break;
+                release += 1;
+                if (task.node.index() === site.index()) continue;
+                if (splitFirst && first === null) first = syntax.span(task.node);
+                else appendRow(trail, syntax.span(task.node));
+            }
+        }
+        if (this.releases !== null && release !== rowCount(this.releases)) throw new Error("Unmatched cleanup position");
+        return first;
+    }
 }
+
+export function liveDepth(frame: Frame): uint32 {
+    return frame.invocation === null ? frame.active : frame.active + frame.invocation.depth();
+}
+
+export function leave(syntax: Syntax, calls: Calls, origin: EvaluationSite, active: uint32, call: mut<Activation>,
+    reports: mut<Reports>): Release | null {
+    if (call.release === null || call.source === null) throw new Error("Missing release");
+    const child = release(syntax, calls, call.release, call.source, origin, active, reports);
+    call.release = null;
+    return move(child);
+}
+
+export function drain(syntax: Syntax, calls: Calls, rows: mut<List<Temporary> | null>, frame: Frame,
+    reports: mut<Reports>): Release | null {
+    if (rows === null) return null;
+    while (frame.hasTemporaries(rowCount(rows))) {
+        if (!reports.admitOperation(frame.site)) return null;
+        const item = popRow(rows);
+        if (item.value === null) continue;
+        const child = release(syntax, calls, item.value, item.source, frame.site, frame.active, reports);
+        if (reports.stopped() || child !== null) return move(child);
+    }
+    return null;
+}
+
+type ReleaseOwner = Variant<AggregateId, CaptureId>;
 
 export class Release {
-    readonly kind = "Release";
+    above: uint32;
     readonly node: NodeId;
-    readonly site: ChargeSite;
+    readonly site: EvaluationSite;
     readonly active: uint32;
-    readonly owner: Aggregate | Captures;
+    private owner: ReleaseOwner | null;
     private remaining: uint32;
-    private readonly order: Uint32Vector | null;
-    private called = false;
-    invocation: Activation | null = null;
+    private readonly order: OrderedPositions | null;
+    private pendingHook: DeclarationId | null;
+    invocation: Activation | null;
 
-    constructor(owner: Aggregate | Captures, node: NodeId, site: ChargeSite, active: uint32,
-        order: Uint32Vector | null) {
+    constructor(owner: owned<ReleaseOwner>, node: NodeId, site: EvaluationSite, active: uint32,
+        order: owned<OrderedPositions | null>, count: uint32, hook: DeclarationId | null) {
+        this.above = 0;
+        this.pendingHook = hook;
+        this.invocation = null;
         this.owner = owner;
         this.node = node;
         this.site = site;
         this.active = active;
-        this.remaining = owner.kind === "Captures" ? owner.plan.count() : owner.releaseCount();
-        this.order = order;
+        this.remaining = count;
+        this.order = move(order);
     }
 
-    next(this: mut<Release>, syntax: Syntax, builder: BodyBuilder, headers: Headers,
-        reports: mut<Reports>): NodeId | "Cycle" | "Failed" | null {
-        const value = this.owner;
-        if (this.called || value.kind !== "Nominal" || !value.complete()) return null;
-        const hook = value.fields?.hook;
-        if (hook === null || hook === undefined) return null;
-        const body = builder.checkedBody(hook);
-        if (body === null) {
-            builder.preparation.need(syntax, hook, this.node, reports);
-            return builder.preparation.pending() ? null : "Failed";
+    depth(): uint32 {
+        return this.invocation === null ? this.active : this.active + 1 + this.invocation.depth();
+    }
+
+    hook(): DeclarationId | null { return this.pendingHook; }
+
+    receiverType(): TypeId {
+        if (this.pendingHook === null || this.owner === null) throw new Error("Missing release receiver");
+        const receiver = projectLeft(this.owner);
+        if (receiver === null || receiver.array) throw new Error("Invalid release receiver");
+        return receiver.type;
+    }
+
+    enter(this: mut<Release>, calls: mut<Calls>, instance: InstanceId | null, reports: mut<Reports>): boolean {
+        const receiver = this.owner === null ? null : projectLeft(this.owner);
+        if (this.pendingHook === null || this.invocation !== null || receiver === null || receiver.array) {
+            throw new Error("Invalid release invocation");
         }
-        if (this.invocation === null) {
-            let instance: Instance | null = null;
-            if (syntax.isTemplate(hook.index())) {
-                if (!reports.admitWork("specialization", 1, syntax.span(this.node))) return null;
-                const key = headers.types().sequence(null, value.type);
-                instance = key === null ? null : builder.instances.find(hook, key);
-                if (instance === null || instance.phase() === "Cold") {
-                    builder.preparation.requireApplication(new Application(hook, value.type, null,
-                        headers.callableType(hook), this.node, instance));
-                    return null;
-                }
-                if (instance.phase() === "Failed") return "Failed";
-                if (instance.phase() === "Checking") return "Cycle";
-            }
-            if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return null;
-            this.invocation = new Activation();
-            this.invocation.instance = instance;
-            this.invocation.installReceiver(value);
+        if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return false;
+        this.invocation = new Activation(calls);
+        let storage = calls.edit(this.invocation.id);
+        storage.specialization = instance;
+        storage.installReceiver(direct(composite(receiver)));
+        this.owner = null;
+        return true;
+    }
+
+    next(this: mut<Release>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, body: NodeId,
+        reports: mut<Reports>): NodeId | null {
+        if (this.invocation === null) throw new Error("Inactive release hook");
+        const child = this.invocation.next(calls, syntax, builder, body, this.site, this.active + 1, reports);
+        if (child === null && this.invocation.release === null && !this.invocation.failed()) {
+            this.owner = variantLeft<AggregateId, CaptureId>(calls.edit(this.invocation.id).takeReceiver());
+            this.pendingHook = null;
+            calls.leave(this.invocation.id);
+            this.invocation = null;
         }
-        const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
-        if (child === null && this.invocation.release === null && this.invocation.failure() === null) this.called = true;
         return child;
     }
 
-    descend(this: mut<Release>, syntax: Syntax, stack: mut<List<Step>>, functions: Functions | null,
-        reports: mut<Reports>): boolean {
+    descend(this: mut<Release>, syntax: Syntax, calls: mut<Calls>,
+        reports: mut<Reports>): Release | null {
+        if (this.owner === null || this.pendingHook !== null) throw new Error("Unfinished release hook");
+        const id = projectLeft(this.owner);
+        const capture = projectRight(this.owner);
         while (this.remaining > 0) {
-            if (!reports.admitOperation(this.site)) return false;
+            if (!reports.admitOperation(this.site)) return null;
             this.remaining -= 1;
-            const value = this.owner.kind === "Captures" ? this.owner.take(this.remaining)
-                : this.owner.releaseAt(this.order?.at(this.remaining) ?? this.remaining);
+            let value: RuntimeValue | null;
+            if (id === null) {
+                if (calls.captures === null || capture === null) {
+                    throw new Error("Missing capture owner");
+                }
+                value = calls.captures.withdraw(capture, this.remaining);
+            } else value = calls.products.edit(id).takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
-            const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
-            if (reports.stopped()) return false;
-            if (child !== null) {
-                stack.append(child);
-                return true;
-            }
+            const child = release(syntax, calls, value, this.node, this.site, this.active, reports);
+            if (reports.stopped() || child !== null) return move(child);
         }
-        stack.pop();
-        return true;
+        return null;
     }
 }
 
-export function release(syntax: Syntax, functions: Functions | null, value: RuntimeValue, node: NodeId,
-    origin: ChargeSite, active: uint32, reports: mut<Reports>): Release | null {
-    let owner: Aggregate | Captures;
-    if (aggregate(value)) {
-        if (value.releaseCount() === 0 && (!value.complete() || value.fields === null || value.fields.hook === null)) return null;
-        owner = value;
+export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node: NodeId,
+    origin: EvaluationSite, active: uint32, reports: mut<Reports>): Release | null {
+    const contract = view(input);
+    let owner: ReleaseOwner;
+    let remaining: uint32;
+    let hook: DeclarationId | null = null;
+    const id = contract === null ? aggregate(input) : contract.payload;
+    if (id !== null) {
+        if (id.published) return null;
+        const composite = calls.products.at(id);
+        remaining = composite.releaseCount();
+        if (composite.complete() && composite.fields !== null) hook = composite.fields.hook;
+        if (remaining === 0 && hook === null) return null;
+        owner = variantLeft<AggregateId, CaptureId>(id);
     } else {
-        if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
-            || value.environment === null) return null;
-        const environment = functions?.environment(value.environment);
-        if (environment === null || environment === undefined) throw new Error("Missing capture owner");
-        owner = environment;
+        const value = callable(input);
+        if (value === null || value.environment === null) return null;
+        if (calls.captures === null) throw new Error("Missing capture owner");
+        remaining = calls.captures.count(value.environment);
+        owner = variantRight<AggregateId, CaptureId>(value.environment);
     }
-    const site = at(syntax, node, origin);
+    const site = reports.induced(syntax.span(node), origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
-    let order: Uint32Vector | null = null;
-    if (owner.kind === "FixedArray" && owner.fill !== null && owner.stored() > 1) {
-        const count = owner.stored();
-        if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
-        for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
-            if (!reports.admitWork("constant", count, syntax.span(node))) return null;
+    let order: OrderedPositions | null = null;
+    if (id !== null && id.array) {
+        const array = calls.products.at(id);
+        if (array.fill !== null && array.stored() > 1) {
+            const count = array.stored();
+            if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
+            for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
+                if (!reports.admitWork(chargeConstant, count, syntax.span(node))) return null;
+            }
+            order = new OrderedPositions(count, (first, second) => {
+                const left = array.key(first);
+                const right = array.key(second);
+                return left < right ? -1 : left === right ? 0 : 1;
+            });
         }
-        order = orderedPositions(count, (first, second) => {
-            const left = owner.key(first);
-            const right = owner.key(second);
-            return left < right ? -1 : left === right ? 0 : 1;
-        });
     }
-    return new Release(owner, node, site, active + 1, order);
+    return new Release(owner, node, site, active + 1, move(order), remaining, hook);
 }

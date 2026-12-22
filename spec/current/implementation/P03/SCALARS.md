@@ -9,7 +9,11 @@ does not decide physical layout, copying, lifetime, or an emitter strategy.
 
 1. Start with the [P02 pending literal contract](../P02/EXPRESSIONS.md#literal-selection).
    Preserve the immediate sign through grouping. `-128` fits int8;
-   `-int8(-128)` is an operation, not a literal.
+   `-int8(-128)` is an operation, not a literal. Consume only the
+   completed groups and at most one immediate sign around the token.
+   Charge these visits even in trial selection. Carry one pending
+   magnitude to the parent. Commit each group and sign in source order
+   with the selected domain. A second sign remains an operation.
 2. Use one exact encoder for fit and selected representation. To round
    a nonzero magnitude N/D to binary with fraction width F and bias B,
    let n and d be the integer bit lengths. The bounded decimal scale
@@ -39,6 +43,16 @@ does not decide physical layout, copying, lifetime, or an emitter strategy.
    from a comparison's result, retarget an established operand, or use
    the expected result to choose an overload. A unique operator input
    may supply context; only overloadable operations consult slots.
+
+Accumulate accepted token digits in the literal's own exact numerator.
+Keep its denominator at one for integers. Bound integer length at 1024
+bits and retain at most 800 significant decimal digits plus a sticky
+bit. Stop extending the exponent once it reaches 2^33. At that point
+its sign dominates every possible uint32 token length and the scale
+limit of 1200. An excess positive scale fails for nonzero magnitude,
+an excess negative scale rounds to zero. Apply the scale by squaring
+and multiply into the selected numerator or denominator. A static arity
+uses this same integer reader and requires a nonzero uint32.
 
 ## Required evaluation and closed alternatives
 

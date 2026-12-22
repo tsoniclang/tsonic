@@ -1,35 +1,46 @@
-import { Choice } from "../platform/choice.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
-import type { ByteWidth } from "../platform/input.js";
-import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { RowField, EnvelopeField, InvalidField, InputCode } from "../platform/vocabulary.js";
+export type { DescriptorField, InputCode } from "../platform/vocabulary.js";
+import { budgetBytes, budgetModules, budgetWork, chargeDecode, chargeInventory, type Budget } from "./charges.js";
+import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type ByteWidth, narrowWidth } from "../platform/input.js";
+import { Charge, Counter, dimensionName, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "external" | "prelude" | "mappings" | "project" | "root" | "inputs" | "limits" | "evaluation" | Dimension
-    | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
-export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08" | "IN09";
+class InputIssueFields {
+    readonly code: InputCode;
+    readonly field: InvalidField;
+    readonly key: ModuleKey | null;
+    readonly path: string | null;
+
+    constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
+        this.code = code;
+        this.field = field;
+        this.key = key;
+        this.path = path;
+    }
+}
 
 export class InputIssue {
-    readonly #code: InputCode;
-    readonly #field: InvalidField;
-    readonly #key: ModuleKey | null;
-    readonly #path: string | null;
+    private readonly slot: PrivateRecord<InputIssueFields>;
 
     private constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
-        this.#code = code;
-        this.#field = field;
-        this.#key = key;
-        this.#path = path;
+        this.slot = storeRecord("InputIssue", new InputIssueFields(code, field, key, path));
+        this.attach();
     }
 
-    static envelope(field: "prelude" | "project" | "root" | "inputs" | "limits" | "evaluation"): InputIssue {
+    private attach(): void { attachRecord(this, this.slot); }
+
+    static envelope(field: EnvelopeField): InputIssue {
         return new InputIssue("IN01", field, null, null);
     }
 
-    static limit(field: Dimension): InputIssue {
-        return new InputIssue("IN02", field, null, null);
+    static limit(field: Budget): InputIssue {
+        return new InputIssue("IN02", dimensionName(field), null, null);
     }
 
-    static row(field: "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8"): InputIssue {
+    static row(field: RowField): InputIssue {
         return new InputIssue("IN03", field, null, null);
     }
 
@@ -57,50 +68,58 @@ export class InputIssue {
         return new InputIssue("IN07", "root", key, null);
     }
 
-    code(): InputCode { return this.#code; }
-    field(): InvalidField { return this.#field; }
-    key(): ModuleKey | null { return this.#key; }
-    diagnosticPath(): string | null { return this.#path; }
+    code(): InputCode { return readRecord(this, this.slot, "InputIssue").code; }
+    field(): InvalidField { return readRecord(this, this.slot, "InputIssue").field; }
+    key(): ModuleKey | null { return readRecord(this, this.slot, "InputIssue").key; }
+    diagnosticPath(): string | null { return readRecord(this, this.slot, "InputIssue").path; }
 }
 
 export class Problems {
-    private work: Counter | null = null;
-    private bytes: Counter | null = null;
-    private failure: Choice<InputIssue, LimitIssue> | null = null;
+    private work: Counter | null;
+    private bytes: Counter | null;
+    private failure: Choice<InputIssue, LimitIssue> | null;
+
+    constructor() {
+        this.work = null;
+        this.bytes = null;
+        this.failure = null;
+    }
 
     stopped(): boolean { return this.failure !== null; }
 
-    invalid(this: mut<Problems>, issue: InputIssue): null {
-        if (!this.stopped()) this.failure = Choice.left(issue);
+    invalid(this: mut<Problems>, issue: owned<InputIssue>): null {
+        if (!this.stopped()) this.failure = chooseLeft<InputIssue, LimitIssue>(move(issue));
         return null;
     }
 
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
-        const modules = new Counter("modules", limits.modules());
-        if (!modules.admit(count, new ChargeSite(null, null, "inventory"))) {
-            this.failure = Choice.right(modules.issue());
+        let modules = new Counter(budgetModules, limits.modules());
+        const issue = modules.admit(count, Charge.at(null, null, chargeInventory, null, 0));
+        if (issue !== null) {
+            this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
             return false;
         }
-        this.work = new Counter("work", limits.work());
-        this.bytes = new Counter("bytes", limits.bytes());
+        this.work = new Counter(budgetWork, limits.work());
+        this.bytes = new Counter(budgetBytes, limits.bytes());
         return true;
     }
 
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
-        if (this.work.admit(count, new ChargeSite(null, null, "inventory"))) return true;
-        this.failure = Choice.right(this.work.issue());
+        const issue = this.work.admit(count, Charge.at(null, null, chargeInventory, null, 0));
+        if (issue === null) return true;
+        this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
         return false;
     }
 
-    takeWork(this: mut<Problems>): Counter {
-        if (this.stopped() || this.work === null) throw new Error("No admitted work");
-        const work = this.work;
+    takeWork(this: owned<Problems>): Counter {
+        const work = move(this.work);
         this.work = null;
-        return work;
+        if (this.stopped() || work === null) throw new Error("No admitted work");
+        return move(work);
     }
 
     remainingBytes(): uint32 {
@@ -108,31 +127,35 @@ export class Problems {
         return this.bytes.remaining();
     }
 
-    admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): boolean {
-        if (this.stopped()) return false;
+    admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
+        if (this.stopped()) return null;
         if (this.bytes === null) throw new Error("No inventory");
-        const site = new ChargeSite(key, null, "decode");
-        if (!isUint32(count)) {
-            this.failure = Choice.right(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
-                this.bytes.used() + this.bytes.remaining(), site));
-            return false;
+        const site = Charge.at(key, null, chargeDecode, null, 0);
+        const size = narrowWidth(count);
+        if (size === null) {
+            this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue(true, budgetBytes, this.bytes.used(), count,
+                this.bytes.used() + this.bytes.remaining(), move(site)));
+            return null;
         }
-        if (this.bytes.admit(count, site)) return true;
-        this.failure = Choice.right(this.bytes.issue());
-        return false;
+        const issue = this.bytes.admit(size, move(site));
+        if (issue === null) return size;
+        this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
+        return null;
     }
 
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
-            this.bytes.capacity(count, new ChargeSite(key, null, "decode"));
-            this.failure = Choice.right(this.bytes.issue());
+            const issue = this.bytes.capacity(count, Charge.at(key, null, chargeDecode, null, 0));
+            this.failure = chooseRight<InputIssue, LimitIssue>(move(issue));
         }
         return null;
     }
 
-    issue(): Choice<InputIssue, LimitIssue> {
-        if (this.failure === null) throw new Error("No project refusal");
-        return this.failure;
+    issue(this: owned<Problems>): Choice<InputIssue, LimitIssue> {
+        const issue = move(this.failure);
+        this.failure = null;
+        if (issue === null) throw new Error("No project refusal");
+        return move(issue);
     }
 }

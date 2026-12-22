@@ -1,24 +1,31 @@
+import { formBindingName, formMemberName } from "./forms.js";
+import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
+    tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Expectation, Production, TokenKind } from "../model/token.js";
-import type { mut } from "../platform/core.js";
+import { move, type mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
 export function keyword(scanner: Scanner, name: string): boolean {
-    return scanner.kind() === "Word" && scanner.decodedName() === null && scanner.wordIs(name);
+    return scanner.kind().same(tokenWord) && scanner.decodedName() === null && scanner.wordIs(name);
 }
 
 export function reserved(scanner: Scanner): boolean {
-    switch (scanner.wordLength()) {
-        case 2: return scanner.wordIs("do")
+    const length = scanner.wordLength();
+    if (length === 2) {
+        return scanner.wordIs("do")
             || scanner.wordIs("if")
             || scanner.wordIs("in");
-        case 3: return scanner.wordIs("for")
+    }
+    if (length === 3) {
+        return scanner.wordIs("for")
             || scanner.wordIs("let")
             || scanner.wordIs("new")
             || scanner.wordIs("try")
             || scanner.wordIs("var");
-        case 4: return scanner.wordIs("case")
+    }
+    if (length === 4) {
+        return scanner.wordIs("case")
             || scanner.wordIs("else")
             || scanner.wordIs("enum")
             || scanner.wordIs("eval")
@@ -27,7 +34,9 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("true")
             || scanner.wordIs("void")
             || scanner.wordIs("with");
-        case 5: return scanner.wordIs("await")
+    }
+    if (length === 5) {
+        return scanner.wordIs("await")
             || scanner.wordIs("break")
             || scanner.wordIs("catch")
             || scanner.wordIs("class")
@@ -37,7 +46,9 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("throw")
             || scanner.wordIs("while")
             || scanner.wordIs("yield");
-        case 6: return scanner.wordIs("delete")
+    }
+    if (length === 6) {
+        return scanner.wordIs("delete")
             || scanner.wordIs("export")
             || scanner.wordIs("import")
             || scanner.wordIs("public")
@@ -45,42 +56,56 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("static")
             || scanner.wordIs("switch")
             || scanner.wordIs("typeof");
-        case 7: return scanner.wordIs("default")
+    }
+    if (length === 7) {
+        return scanner.wordIs("default")
             || scanner.wordIs("extends")
             || scanner.wordIs("finally")
             || scanner.wordIs("package")
             || scanner.wordIs("private");
-        case 8: return scanner.wordIs("continue")
+    }
+    if (length === 8) {
+        return scanner.wordIs("continue")
             || scanner.wordIs("debugger")
             || scanner.wordIs("function");
-        case 9: return scanner.wordIs("arguments")
+    }
+    if (length === 9) {
+        return scanner.wordIs("arguments")
             || scanner.wordIs("interface")
             || scanner.wordIs("protected");
-        case 10: return scanner.wordIs("implements")
-            || scanner.wordIs("instanceof");
-        default: return false;
     }
+    if (length === 10) {
+        return scanner.wordIs("implements")
+            || scanner.wordIs("instanceof");
+    }
+    return false;
 }
 
-export function word(kind: TokenKind): boolean {
-    return kind === "Word" || kind === "Function" || kind === "Export" || kind === "Void" || kind === "BooleanType";
+export function word(kind: Token): boolean {
+    return kind.same(tokenWord) || kind.same(tokenFunction) || kind.same(tokenExport)
+        || kind.same(tokenVoid) || kind.same(tokenBooleanType);
 }
 
-export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
-    role: "BindingName" | "MemberName"): boolean {
-    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", role === "MemberName" ? "Expression" : "BindingName", false);
-    events.text(role, scanner.span(), scanner.decodedName());
+export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName", false);
+    events.text(formBindingName, scanner.span(), scanner.decodedName());
+    return scanner.scan(reports);
+}
+
+export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression", false);
+    events.text(formMemberName, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
 
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production,
-    unsupported: boolean): false {
+    unsupported: boolean): boolean {
     const kind = scanner.kind();
-    if (kind !== "Error") {
-        const finding = unsupported || kind === "Other"
-            ? Finding.unsupported(scanner.span(), production, kind)
-            : Finding.token(scanner.span(), expected, kind);
-        reports.report(finding);
+    if (!kind.same(tokenError)) {
+        const finding = unsupported || kind.same(tokenOther)
+            ? Finding.unsupported(scanner.span(), production, tokenName(kind))
+            : Finding.token(scanner.span(), expected, tokenName(kind));
+        reports.report(move(finding));
     }
     return false;
 }
@@ -92,6 +117,6 @@ export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports
         if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
         return false;
     }
-    events.text("BindingName", name, scanner.decodedName());
+    events.text(formBindingName, name, scanner.decodedName());
     return scanner.scan(reports);
 }

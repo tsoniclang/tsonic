@@ -24,8 +24,11 @@ or delegation. Await binds like a unary operator: `await f(x).reading + y`
 adds y to the awaited result of the projected call. Only ordinary
 `async function` without a line break between words and `function*`
 declarations introduce suspension. Keep the normal Function and its exact
-signature offsets. Retain the actual modifier and span separately;
-`Syntax.functionKind` returns Ordinary, Async or Generator. No async
+signature offsets. An ordinary declaration has no suspension modifier.
+For a modified declaration retain its span, export bit and whether the
+modifier is the generator star. The modifier admits Yield for a star and
+Await for async. Use this same decision at checking and publication.
+The checked declaration reports Ordinary, Async or Generator. No async
 generators, suspended methods or async arrows. An ordinary nested arrow
 does not inherit suspension permission.
 
@@ -37,6 +40,16 @@ braces, one catch at most, one finally at most and in that order. Clause
 ranges cover their keywords through their closing braces; the optional
 CatchParameter covers the name. No chained statements are absorbed by
 a final handler. Recovery keeps actual brace depth, not handler count.
+
+The statement parser keeps one control point and typed stacks for
+enclosing blocks and control statements, ordinary statement tails,
+expression operators and protected statements. Each suspended production
+stores the point to resume. A completed for initializer resumes the test,
+an update resumes the closing parenthesis and a module initializer ends
+the read. Other statement tails return to their enclosing block, optional
+else or control completion. Finish the current row's edits before a
+nested push. An arrow block resumes the same expression stack. Pop the
+outermost block without scanning past its closing brace.
 
 ## Binding and checking
 
@@ -60,6 +73,14 @@ keeps pending exits distinct through finally, checks overwritten pending
 owners and records the actual transfers. The suspension owner checks
 the enclosing callable, operation and required result types; a target
 retains their meaning without assigning language policy.
+
+The shared cursor keeps the next boundary and its operation. Each
+entered block, branch, loop or protected statement owns one frame on
+the corresponding typed stack. Save the enclosing boundary on entry
+and restore it on exit. A sibling branch or handler section changes
+the boundary in place. Process a reached boundary before reading the
+next statement even when several ends share an offset. A jump from
+inside another region updates the innermost loop's one live frame.
 
 ## Required controls
 

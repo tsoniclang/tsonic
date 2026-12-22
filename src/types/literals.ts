@@ -1,72 +1,71 @@
 import { base, digit } from "../model/digits.js";
 import type { Span } from "../model/span.js";
-import type { uint32 } from "../platform/core.js";
-import { Wide } from "../platform/wide.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
+import { addWide, appendDigit, compareWide, lowWord, multiplyWide, shiftLeftWide, subtractWide,
+    type Wide, wideLength, wideWord } from "../platform/wide.js";
 
-const zero = Wide.of(0);
-const one = Wide.of(1);
-const decimalPrecision = 800;
-const scaleLimit = Wide.of(1200);
+const decimalPrecision: uint32 = 800;
+const scaleLimit: uint32 = 1200;
 
 export class Literal {
-    readonly form: "Integer" | "Float";
-    readonly numerator: Wide;
-    readonly denominator: Wide;
-    readonly sticky: boolean;
+    readonly floating: boolean;
+    numerator: Wide;
+    denominator: Wide;
+    sticky: boolean;
 
-    constructor(form: "Integer" | "Float", numerator: Wide, denominator: Wide, sticky: boolean) {
-        this.form = form;
-        this.numerator = numerator;
-        this.denominator = denominator;
-        this.sticky = sticky;
+    constructor(floating: boolean) {
+        this.floating = floating;
+        this.numerator = wideWord(0);
+        this.denominator = wideWord(1);
+        this.sticky = false;
     }
-
-    defaultDomain(): "Int32" | "Float64" { return this.form === "Integer" ? "Int32" : "Float64"; }
 }
 
-function readDigit(source: SourceText, position: uint32): uint32 {
-    const value = digit(source.scalarAt(position));
+function readDigit(scalar: uint32): uint32 {
+    const value = digit(scalar);
     if (value === null) throw new Error("Invalid digit in accepted numeric token");
     return value;
 }
 
-function integer(source: SourceText, span: Span): Literal | null {
+function integer(value: mut<Literal>, source: SourceText, span: Span): boolean {
     let start = span.start();
-    const radix = source.scalarAt(start) === 0x30 && start + 1 < span.end() ? base(source.scalarAt(start + 1)) : 10;
+    const radix: uint32 = source.hasScalar(start, 0x30) && start + 1 < span.end() ? base(source.scalarAt(start + 1)) : 10;
     if (radix !== 10) start += 2;
-    let magnitude = zero;
-    const maximum = one.shift(1024);
+    const maximum = shiftLeftWide(wideWord(1), 1024);
     for (let offset = start; offset < span.end(); offset += 1) {
-        if (source.scalarAt(offset) === 0x5f) continue;
-        magnitude = magnitude.append(radix, readDigit(source, offset));
-        if (magnitude.compare(maximum) >= 0) return null;
+        const scalar = source.scalarAt(offset);
+        if (scalar === null) throw new Error("Missing integer digit");
+        if (scalar === 0x5f) continue;
+        appendDigit(value.numerator, radix, readDigit(scalar));
+        if (compareWide(value.numerator, maximum) >= 0) return false;
     }
-    return new Literal("Integer", magnitude, one, false);
+    return true;
 }
 
 function powerOfTen(power: uint32): Wide {
+    if (power === 0) return wideWord(1);
     let exponent = power;
-    let factor = Wide.of(10);
-    let result = one;
-    while (exponent !== 0) {
-        if ((exponent & 1) !== 0) result = result.multiply(factor);
+    let factor = wideWord(10);
+    let result = wideWord(1);
+    while (exponent > 1) {
+        if ((exponent & 1) !== 0) result = multiplyWide(result, factor);
         exponent = exponent >> 1;
-        if (exponent !== 0) factor = factor.multiply(factor);
+        factor = multiplyWide(factor, factor);
     }
-    return result;
+    return multiplyWide(result, factor);
 }
 
-function decimal(source: SourceText, span: Span): Literal | null {
-    let magnitude = zero;
+export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean {
+    if (!value.floating) return integer(value, source, span);
     let precision: uint32 = 0;
     let discarded: uint32 = 0;
     let fraction: uint32 = 0;
     let point = false;
-    let sticky = false;
     let position = span.start();
     while (position < span.end()) {
         const scalar = source.scalarAt(position);
+        if (scalar === null) throw new Error("Missing decimal digit");
         position += 1;
         if (scalar === 0x65 || scalar === 0x45) break;
         if (scalar === 0x5f) continue;
@@ -75,41 +74,50 @@ function decimal(source: SourceText, span: Span): Literal | null {
             continue;
         }
         if (point) fraction += 1;
-        const part = readDigit(source, position - 1);
+        const part = readDigit(scalar);
         if (precision === 0 && part === 0) continue;
         if (precision < decimalPrecision) {
-            magnitude = magnitude.append(10, part);
+            appendDigit(value.numerator, 10, part);
             precision += 1;
         } else {
             discarded += 1;
-            if (part !== 0) sticky = true;
+            if (part !== 0) value.sticky = true;
         }
     }
-    if (precision === 0) return new Literal("Float", zero, one, false);
-    let up = Wide.of(discarded);
-    let down = Wide.of(fraction);
+    if (precision === 0) return true;
+    let up = wideWord(discarded);
+    let down = wideWord(fraction);
     if (position < span.end()) {
         const sign = source.scalarAt(position);
+        if (sign === null) throw new Error("Missing exponent");
         if (sign === 0x2b || sign === 0x2d) position += 1;
-        let exponent = zero;
-        const saturation = one.shift(33);
-        while (position < span.end() && exponent.compare(saturation) < 0) {
-            if (source.scalarAt(position) !== 0x5f) exponent = exponent.append(10, readDigit(source, position));
+        let exponent = wideWord(0);
+        const saturation = shiftLeftWide(wideWord(1), 33);
+        while (position < span.end() && compareWide(exponent, saturation) < 0) {
+            const scalar = source.scalarAt(position);
+            if (scalar === null) throw new Error("Missing exponent digit");
+            if (scalar !== 0x5f) appendDigit(exponent, 10, readDigit(scalar));
             position += 1;
         }
-        if (sign === 0x2d) down = down.add(exponent);
-        else up = up.add(exponent);
+        if (sign === 0x2d) down = addWide(down, exponent);
+        else up = addWide(up, exponent);
     }
-    if (up.compare(down) >= 0) {
-        const scale = up.subtract(down);
-        if (scale.compare(scaleLimit) > 0) return null;
-        return new Literal("Float", magnitude.multiply(powerOfTen(scale.low())), one, sticky);
+    const order = compareWide(up, down);
+    if (order === 0) return true;
+    const scale = order > 0 ? subtractWide(up, down) : subtractWide(down, up);
+    if (compareWide(scale, wideWord(scaleLimit)) > 0) {
+        if (order > 0) return false;
+        value.numerator = wideWord(0);
+        value.sticky = true;
+        return true;
     }
-    const scale = down.subtract(up);
-    if (scale.compare(scaleLimit) > 0) return new Literal("Float", zero, one, true);
-    return new Literal("Float", magnitude, powerOfTen(scale.low()), sticky);
+    if (order > 0) value.numerator = multiplyWide(value.numerator, powerOfTen(lowWord(scale)));
+    else value.denominator = powerOfTen(lowWord(scale));
+    return true;
 }
 
-export function readLiteral(source: SourceText, span: Span, form: "Integer" | "Float"): Literal | null {
-    return form === "Integer" ? integer(source, span) : decimal(source, span);
+export function positiveWord(value: Literal): uint32 | null {
+    if (value.floating || wideLength(value.numerator) > 32) return null;
+    const word = lowWord(value.numerator);
+    return word === 0 ? null : word;
 }

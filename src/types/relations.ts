@@ -1,18 +1,21 @@
-import { grantsTransfer } from "../model/core.js";
+import { chargeRelation } from "../model/charges.js";
+import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
+    kindVoid, kindWeak } from "../model/type-kinds.js";
+import { grantsTransfer, type CopyRequirement } from "../model/core.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { numeric, TypeList, type Types } from "./formation.js";
+import { TypeList, type Types } from "./formation.js";
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
-    if (expected.index() === actual.index() || types.kind(actual) === "Never") return true;
-    if (types.kind(expected) !== "Union") return false;
+    if (expected.index() === actual.index() || types.kind(actual).same(kindNever)) return true;
+    if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
-    const union = types.kind(actual) === "Union";
-    const count = union ? types.alternativeCount(actual) : 1;
+    const union = types.kind(actual).same(kindUnion);
+    const count: uint32 = union ? types.alternativeCount(actual) : 1;
     if (count >= total) return false;
-    if (!reports.admitWork("relation", total, site) || !reports.admitWork("relation", count, site)) return false;
+    if (!reports.admitWork(chargeRelation, total, site) || !reports.admitWork(chargeRelation, count, site)) return false;
     let next: uint32 = 0;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(actual, index) : actual;
@@ -23,39 +26,32 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     return true;
 }
 
-export function join(types: mut<Types>, left: TypeId, right: TypeId, expected: TypeId | null,
+export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     reports: mut<Reports>, site: Span): TypeId | null {
-    if (accepts(types, left, right, reports, site)) return left;
     if (reports.stopped()) return null;
-    if (accepts(types, right, left, reports, site)) return right;
-    if (reports.stopped()) return null;
-    if (expected !== null && types.kind(expected) === "Union" && accepts(types, expected, left, reports, site)
-        && accepts(types, expected, right, reports, site)) return expected;
-    if (reports.stopped() || types.kind(left) === "Void" || types.kind(right) === "Void") return null;
-    if (types.kind(left) !== "Absence" && types.kind(right) !== "Absence") return null;
-    const pair = new TypeList();
+    if (reports.stopped() || types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
+    if (!types.kind(left).same(kindAbsence) && !types.kind(right).same(kindAbsence)) return null;
+    let pair = new TypeList();
     pair.append(left);
     pair.append(right);
     return types.union(pair, reports, site);
 }
 
-type CopyRequirement = "ImplicitlyCopyable" | "Copyable";
-
 function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);
-    if (kind === "Nominal" || kind === "Variable") {
-        const variable = kind === "Variable" ? types.variable(type) : null;
+    if (kind.same(kindNominal) || kind.same(kindVariable)) {
+        const variable = kind.same(kindVariable) ? types.variable(type) : null;
         const offered = variable === null ? types.nominalCapability(type) : types.transferBound(variable.declaration, variable.position);
-        return grantsTransfer(offered, requirement);
+        return grantsTransfer(offered, requirement.grant);
     }
-    if (kind === "Shared" || kind === "Weak") return requirement === "Copyable";
-    return numeric(kind) !== null || kind === "Fin" || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
+    if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
+    return kind.numeric() || kind.same(kindFin) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
-    if (types.kind(type) !== "Union") return copyArm(types, type, requirement);
+    if (!types.kind(type).same(kindUnion)) return copyArm(types, type, requirement);
     const count = types.alternativeCount(type);
-    if (!reports.admitWork("relation", count, site)) return false;
+    if (!reports.admitWork(chargeRelation, count, site)) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
         if (!copyArm(types, types.alternative(type, index), requirement)) return false;
     }

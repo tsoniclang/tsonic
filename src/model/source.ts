@@ -1,31 +1,33 @@
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { fits } from "./range.js";
 
-export class LineLookup {
-    private readonly present: boolean;
+export class LineLookup implements ImplicitlyCopyable {
+    private readonly offsetInLine: uint32 | null;
     private readonly payload: uint32;
 
-    private constructor(present: boolean, payload: uint32) {
-        this.present = present;
+    private constructor(column: uint32 | null, payload: uint32) {
+        this.offsetInLine = column;
         this.payload = payload;
     }
 
-    static found(ordinal: uint32): LineLookup {
-        return new LineLookup(true, ordinal);
+    static found(ordinal: uint32, column: uint32): LineLookup {
+        return new LineLookup(column, ordinal);
     }
 
     static beyond(scannedLength: uint32): LineLookup {
-        return new LineLookup(false, scannedLength);
+        return new LineLookup(null, scannedLength);
     }
 
     ordinal(): uint32 | null {
-        return this.present ? this.payload : null;
+        return this.offsetInLine === null ? null : this.payload;
     }
 
+    column(): uint32 | null { return this.offsetInLine; }
+
     scannedLimit(): uint32 | null {
-        return this.present ? null : this.payload;
+        return this.offsetInLine === null ? this.payload : null;
     }
 }
 
@@ -41,12 +43,14 @@ export class SourceCursor {
     private bytes: uint32;
     private starts: Uint32Vector;
     private readonly source: SourceText;
-    private saved: uint32 | null = null;
-    private savedBytes: uint32 = 0;
+    private saved: uint32 | null;
+    private savedBytes: uint32;
 
     constructor(source: SourceText) {
         this.source = source;
         this.offset = 0;
+        this.saved = null;
+        this.savedBytes = 0;
         this.bytes = 0;
         this.starts = new Uint32Vector(source.length + 1);
         this.starts.append(0);
@@ -83,7 +87,7 @@ export class SourceCursor {
         this.offset += units;
         this.bytes += byteWidth(scalar);
         if (scalar === 10 || scalar === 0x2028 || scalar === 0x2029
-            || (scalar === 13 && this.source.scalarAt(this.offset) !== 10)) {
+            || (scalar === 13 && !this.source.hasScalar(this.offset, 10))) {
             this.starts.append(this.offset);
         }
         return scalar;
@@ -99,12 +103,10 @@ export class SourceCursor {
             if (this.starts.at(middle) <= offset) first = middle;
             else end = middle;
         }
-        return LineLookup.found(first);
+        return LineLookup.found(first, offset - this.starts.at(first));
     }
 
     columnAt(offset: uint32): uint32 | null {
-        const line = this.lineAt(offset).ordinal();
-        if (line === null) return null;
-        return offset - this.starts.at(line);
+        return this.lineAt(offset).column();
     }
 }

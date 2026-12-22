@@ -76,10 +76,14 @@ needs evaluation but cannot supply an absent value. Propagate that
 present-only constraint through nested alternatives down to each
 individual leaf. Compare each reached access against previous inputs
 immediately.
-Install the collected grants together only after the result is ready:
-the arms are alternatives, not simultaneous arguments. A fresh call,
-an explicit move or a copy produces an independent result; only its own
-operand evaluation accesses earlier storage.
+Install the collected grants together only after the result is ready.
+The arms are alternatives. A fresh value, a move and a copy each supply
+independent storage. They can still carry loans. Keep those dependencies
+through subsequent operands and invocation. In
+`consume(move(view), change(a))`, a view lending access to `a` requires
+its backing even after the move. A copy of a view with a shared loan
+also requires its backing. Copying an independent scalar permits a
+later write to the source slot.
 
 A projected choice carries the ordered field and element suffix to each
 root using actual declarations, index decisions and storage types. Compose

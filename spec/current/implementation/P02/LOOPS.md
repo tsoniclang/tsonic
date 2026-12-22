@@ -35,12 +35,30 @@ reader. Do not lower loops to branches or recursively check their bodies.
 
 ## Facts and iteration
 
+Keep one immutable fact per observation in the sparse log. Storage
+carries definite absence, possible installation or definite readiness.
+A tested view carries its exact cases, proof and choice dependencies.
+A held continuation carries an optional suspension history key. An
+empty history is the identity for joining histories. Only backing
+support may treat absence as no demand at a storage join. Select
+observations by their typed payload and compare their facts by value.
+A join across domains is an internal error. Lend the flow's nullable
+dependency and history slots directly during the join. Neither needs a
+table when no fact depends on it.
+
 Use the same sparse undo log as [branches](EXPRESSIONS.md). Mark the
 header after the initializer. Snapshot changes on the false edge and on
 break for the exit join. Merge all live continues with normal body
 completion before evaluating the update. Only live completion of this
 position goes back to the header. A nonreturning initializer, discriminator
 or update ends that path at its actual source role.
+
+Undo each change before handing it to a saved arm. Consume arm
+projections before installing the joined value. A conditional exit
+needs a case comparison against the old view. Record a dependency
+on reachability only if it protects that view. Do not keep a dependency
+for the discarded comparison. Give each arriving path one ordinal and
+each changed slot one contribution per path.
 
 Merge changed cells only. An untouched incoming path contributes the
 previous state, not an empty cell. The initial header always participates:
@@ -50,6 +68,18 @@ bindings introduced inside the body. Track both a binding and its
 actual storage type: a fresh inferred local in a repeated region can
 have a wider domain than an initial observation of its initializer.
 Never grant whole-slot access from a stale inferred type.
+
+The flow owns its pending choices. Record the reads once at the call
+and keep the graph private through invalidation and cycle reporting.
+Carry a single stable, retry or cyclic result from feedback through
+closing or restarting the round.
+
+The flow stack owns the current header marks and the sparse reads
+visible to nested loops. The scheduler's active round owns the two
+incoming states for update and exit. Keep both through a pause in the
+test or update. Resolve marks on the current flow row when collecting
+and rewinding. Verify the body when removing that row. Close the inner
+iteration before applying an edge to the enclosing one.
 
 Use private round marks for actions, generic obligations and demands,
 payload grants, constants, exit ranges and findings. When a header
@@ -68,7 +98,7 @@ captures and subscopes precede the round), enclosing blocks or siblings.
 Rewind any completion-order release log independently to the mark at
 round entry. Only a stable round may close the For scope itself. A
 declaration retry discards its entire private table; a candidate trial
-has no table.
+discards its temporary streams without publishing a table.
 
 ## Selection dependencies
 

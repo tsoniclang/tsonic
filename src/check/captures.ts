@@ -1,21 +1,30 @@
+import { chargeAccess } from "../model/charges.js";
+import { issueARROW02, issueLOCAL01 } from "../model/codes.js";
+import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
+    actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
+    actLocalRead, actMethodCall, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
+    actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actValueCall } from "./action-kinds.js";
+import { formConst, formConstructor, formGroupedExpression, formIndex, formMember, formMethod, formParameter,
+    formUninitializedLet, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { NodeList } from "../model/id-lists.js";
+import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Capture, CapturePlan } from "./environment.js";
 import type { LocalFlow } from "./locals.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { selectedSignature, type Action, type Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 
 class Demand {
     readonly site: NodeId;
     readonly place: Place;
-    writes: boolean;
+    readonly writes: boolean;
 
     constructor(site: NodeId, place: Place, writes: boolean) {
         this.site = site;
@@ -24,8 +33,8 @@ class Demand {
     }
 }
 
-function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Reports>): false {
-    reports.report(Finding.access("ARROW02", syntax.span(site), syntax.span(origin)));
+function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Reports>): boolean {
+    reports.report(Finding.access(issueARROW02, syntax.span(site), syntax.span(origin)));
     return false;
 }
 
@@ -34,73 +43,81 @@ function mark(uses: mut<PairIndex>, syntax: Syntax, site: NodeId, transfer: bool
 }
 
 function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow: NodeId, reports: mut<Reports>): PairIndex | null {
-    const uses = new PairIndex();
+    let uses = new PairIndex();
     const types = headers.types();
     const body = syntax.arrowBody(arrow);
     const end = syntax.subtreeEnd(body);
     for (let position = body.index(); position < end; position += 1) {
         const site = new NodeId(position);
-        if (!reports.admitWork("access", 1, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const action = builder.action(site);
         if (action === null) continue;
-        if (action.kind === "Closure") {
+        if (action.kind.same(actClosure)) {
             position = syntax.subtreeEnd(site) - 1;
             continue;
         }
-        if (action.kind === "ExplicitMove") {
+        if (action.kind.same(actExplicitMove)) {
             mark(uses, syntax, syntax.argument(site, 0), true);
             continue;
         }
-        if (action.kind === "MethodCall" && action.target.access === "Mut") mark(uses, syntax, action.target.base, false);
-        if (action.kind === "BindLocal" && action.access === "Mut") {
+        if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.mutatesReceiver()) mark(uses, syntax, builder.output.ops.methodCall.get(action).target.base, false);
+        if (action.kind.same(actValueCall) && builder.output.ops.valueCall.get(action).exclusiveCount() !== 0) {
+            if (!reports.admitWork(chargeAccess, builder.output.ops.valueCall.get(action).exclusiveCount(), syntax.span(site))) return null;
+            for (let slot: uint32 = 0; slot < builder.output.ops.valueCall.get(action).exclusiveCount(); slot += 1) mark(uses, syntax, builder.output.ops.valueCall.get(action).exclusiveAt(slot), false);
+        }
+        if (action.kind.same(actBindLocal) && builder.output.ops.local.get(action).access.mutable()) {
             mark(uses, syntax, syntax.child(site, syntax.childCount(site) - 1), false);
         }
-        const signature = selectedSignature(action);
+        const signature = selectedSignature(builder.output.ops, action);
         if (signature === null || !types.hasMutableInput(signature)) continue;
         const count = types.parameterCount(signature);
-        if (!reports.admitWork("access", count, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.parameterAccess(signature, slot) === "MutArgument") mark(uses, syntax, syntax.argument(site, slot), false);
+            if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, syntax.argument(site, slot), false);
         }
     }
-    return uses;
+    return move(uses);
 }
 
-function storage(action: Action) {
-    switch (action.kind) {
-        case "LocalRead": case "LocalCopy": case "LocalPlace":
-        case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
-            return action.storage;
-        case "Receiver": case "ReceiverCopy": return action.type;
-        default: throw new Error("Missing captured root");
+export function captureStorage(ops: Actions, action: Action): TypeId {
+    if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy) || action.kind.same(actLocalPlace)
+        || action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)
+        || action.kind.same(actIndexRead) || action.kind.same(actIndexCopy) || action.kind.same(actIndexPlace)
+        || action.kind.same(actPayloadRead) || action.kind.same(actPayloadCopy) || action.kind.same(actPayloadPlace)
+        || action.kind.same(actFieldRead) || action.kind.same(actFieldCopy) || action.kind.same(actFieldPlace)) {
+        return ops.storageOf(action);
     }
+    if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) return action.type;
+    throw new Error("Missing captured root");
 }
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {
     let cursor = site;
-    const steps = new List<Action>();
+    let steps = new NodeList();
     while (true) {
-        if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
+        if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
         if (action === null) throw new Error("Missing selected capture");
-        if (action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "FieldPlace"
-            && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
-            && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
-            let place = places.root(root, storage(action));
+        if (!action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy) && !action.kind.same(actFieldPlace)
+            && !action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy) && !action.kind.same(actPayloadPlace)
+            && !action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace)) {
+            let place = places.root(root, captureStorage(builder.output.ops, action));
             while (steps.count() !== 0) {
-                const step = steps.pop();
-                if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {
-                    place = places.project(place, step.field, step.storage);
-                } else if (step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace") {
-                    place = places.element(place, step.index, step.storage);
-                } else if (step.kind === "PayloadRead" || step.kind === "PayloadPlace" || step.kind === "PayloadCopy") {
-                    if (step.guard !== null && step.guard.index() !== root.index()) throw new Error("Crossed guard");
-                    place = places.payload(place, step.storage);
+                const step = builder.action(steps.pop());
+                if (step === null) throw new Error("Missing capture projection");
+                if (step.kind.same(actFieldRead) || step.kind.same(actFieldCopy) || step.kind.same(actFieldPlace)) {
+                    place = places.project(place, builder.output.ops.field.get(step).field, builder.output.ops.field.get(step).storage);
+                } else if (step.kind.same(actIndexRead) || step.kind.same(actIndexCopy) || step.kind.same(actIndexPlace)) {
+                    place = places.element(place, builder.output.ops.index.get(step).index, builder.output.ops.index.get(step).storage);
+                } else if (step.kind.same(actPayloadRead) || step.kind.same(actPayloadPlace) || step.kind.same(actPayloadCopy)) {
+                    const guard = builder.output.ops.payload.get(step).guard;
+                    if (guard !== null && guard.index() !== root.index()) throw new Error("Crossed guard");
+                    place = places.payload(place, builder.output.ops.payload.get(step).storage);
                 } else throw new Error("Crossed capture projection");
             }
             return place;
         }
-        steps.append(action);
+        steps.append(cursor);
         cursor = syntax.ungroup(syntax.child(cursor, 0));
     }
 }
@@ -114,23 +131,25 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
     let transfer = false;
     if (use.through !== null) {
         const action = builder.action(use.through);
-        if (action?.kind !== "Closure" || action.captures === null) throw new Error("Missing nested captures");
-        const position = action.captures.position(site);
+        if (action === null || !action.kind.same(actClosure)) throw new Error("Missing nested closure");
+        const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
+        if (captures === null) throw new Error("Missing nested captures");
+        const position = captures.position(site);
         if (position === null) throw new Error("Missing nested occurrence");
-        const parent = action.captures.at(position);
+        const parent = captures.at(position);
         if (parent.root.index() !== root.index()) throw new Error("Crossed nested root");
         site = parent.site;
-        writes = parent.grant !== "Read";
-        transfer = parent.grant === "Owned";
+        transfer = builder.output.ops.closure.get(action).moving;
+        writes = transfer || parent.writes;
     } else {
         let cursor = site;
         let fixed = true;
         while (cursor.index() > arrow.index()) {
-            if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
+            if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
             const action = builder.action(cursor);
             if (action === null) throw new Error("Unchecked capture");
-            if (action.kind === "LocalPlace" || action.kind === "ParameterPlace"
-                || action.kind === "FieldPlace" || action.kind === "IndexPlace" || action.kind === "PayloadPlace") writes = true;
+            if (action.kind.same(actLocalPlace) || action.kind.same(actParameterPlace)
+                || action.kind.same(actFieldPlace) || action.kind.same(actIndexPlace) || action.kind.same(actPayloadPlace)) writes = true;
             const grant = uses.lookup(cursor.index(), 0);
             if (grant !== null) {
                 writes = true;
@@ -138,15 +157,18 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
             }
             const parent = new NodeId(cursor.index() - 1);
             const kind = syntax.kind(parent);
-            if (kind !== "GroupedExpression" && kind !== "Member" && kind !== "Index") break;
+            if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
             if (syntax.child(parent, 0).index() !== cursor.index()) break;
             cursor = parent;
-            if (kind === "GroupedExpression") continue;
+            if (kind.same(formGroupedExpression)) continue;
             const projection = builder.action(parent);
-            if (projection?.kind === "IndexRead" || projection?.kind === "IndexPlace" || projection?.kind === "IndexCopy") {
-                if (typeof projection.index !== "number") fixed = false;
-            } else if (projection?.kind !== "FieldRead" && projection?.kind !== "FieldPlace" && projection?.kind !== "FieldCopy"
-                && projection?.kind !== "PayloadRead" && projection?.kind !== "PayloadCopy" && projection?.kind !== "PayloadPlace") break;
+            if (projection !== null && (projection.kind.same(actIndexRead) || projection.kind.same(actIndexPlace)
+                    || projection.kind.same(actIndexCopy))) {
+                if (builder.output.ops.index.get(projection).index === null) fixed = false;
+            } else if (projection === null || (!projection.kind.same(actFieldRead) && !projection.kind.same(actFieldPlace)
+                           && !projection.kind.same(actFieldCopy) && !projection.kind.same(actPayloadRead)
+                           && !projection.kind.same(actPayloadCopy)
+                           && !projection.kind.same(actPayloadPlace))) break;
             if (fixed) site = cursor;
         }
     }
@@ -161,51 +183,52 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
 export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
-    if (closure?.kind !== "Closure" || builder.preparation.trial()) throw new Error("Expected committed closure");
+    if (closure === null || !closure.kind.same(actClosure) || builder.preparation.trial()) throw new Error("Expected committed closure");
     const count = bindings.captureCount(arrow);
-    if (!reports.admitWork("access", count, syntax.span(arrow))) return false;
+    if (!reports.admitWork(chargeAccess, count, syntax.span(arrow))) return false;
     const uses = count === 0 ? new PairIndex() : writeUses(syntax, headers, builder, arrow, reports);
     if (uses === null) return false;
-    const demands = new List<Demand>();
-    const selected = new PairIndex();
-    const places = new Places();
+    let demands = createList<Demand>();
+    let selected = new PairIndex();
+    let places = new Places();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const item = demand(syntax, bindings, builder, arrow, slot, uses, places, closure.moving, reports);
+        const item = demand(syntax, bindings, builder, arrow, slot, uses, places, builder.output.ops.closure.get(closure).moving, reports);
         if (item === null) return false;
-        if (syntax.kind(item.place.root) === "Constructor") return invalid(syntax, item.site, bindings.nameNode(owner), reports);
-        if (syntax.kind(item.place.root) === "Using" && (item.place.depth === 0 || closure.moving)) {
+        if (syntax.kind(item.place.root).same(formConstructor)) return invalid(syntax, item.site, bindings.nameNode(owner), reports);
+        if (syntax.kind(item.place.root).same(formUsing) && (item.place.depth === 0 || builder.output.ops.closure.get(closure).moving)) {
             return invalid(syntax, item.site, item.place.root, reports);
         }
-        selected.insert(item.place.ordinal, 0, slot);
-        demands.append(item);
+        selected.insert(item.place.id.index(), 0, slot);
+        appendRow(demands, move(item));
     }
-    const slots = new PairIndex();
-    const ordered = new List<Demand>();
-    const occurrences = new PairIndex();
+    let slots = new PairIndex();
+    let entries = createList<Capture>();
+    let occurrences = new PairIndex();
     let writes = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const item = demands.at(slot);
-        if (!reports.admitWork("access", item.place.depth + 1, syntax.span(item.site))) return false;
-        let whole = item;
-        for (let cursor = item.place.parent; cursor !== null; cursor = cursor.parent) {
-            const prefix = selected.lookup(cursor.ordinal, 0);
-            if (prefix !== null) whole = demands.at(prefix);
+        const item = rowAt(demands, slot);
+        if (!reports.admitWork(chargeAccess, item.place.depth + 1, syntax.span(item.site))) return false;
+        let chosen = slot;
+        for (let cursor = places.parent(item.place); cursor !== null; cursor = places.parent(cursor)) {
+            const prefix = selected.lookup(cursor.id.index(), 0);
+            if (prefix !== null) chosen = prefix;
         }
-        const next = ordered.count();
-        const prior = slots.insert(whole.place.ordinal, 0, next);
-        if (prior === null) ordered.append(whole);
-        if (item.writes) {
-            ordered.at(prior ?? next).writes = true;
-            writes = true;
+        const whole = rowAt(demands, chosen);
+        const next = rowCount(entries);
+        const prior = slots.insert(whole.place.id.index(), 0, next);
+        if (prior === null) {
+            appendRow(entries, new Capture(whole.place.root, whole.site, whole.place.depth, item.writes));
+        } else if (item.writes) {
+            const first = rowAt(entries, prior);
+            if (!first.writes) {
+                const writing = new Capture(first.root, first.site, first.depth, true);
+                replaceRow(entries, prior, writing);
+            }
         }
+        if (item.writes) writes = true;
         occurrences.insert(bindings.capture(arrow, slot).occurrence.index(), 0, prior ?? next);
     }
-    const entries = new List<Capture>();
-    for (let slot: uint32 = 0; slot < ordered.count(); slot += 1) {
-        const item = ordered.at(slot);
-        entries.append(new Capture(item.place.root, item.site, item.place.depth, closure.moving, item.writes));
-    }
-    builder.recordCaptures(arrow, new CapturePlan(entries, occurrences, writes));
+    builder.recordCaptures(arrow, new CapturePlan(move(entries), move(occurrences), writes));
     return true;
 }
 
@@ -213,82 +236,63 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     owner: DeclarationId, capture: Capture, place: Place): boolean {
     const root = capture.root;
     const kind = syntax.kind(root);
-    if (kind === "Method") {
-        if (headers.receiverAccess(owner) !== "Owned" || bindings.decorator(owner)?.kind === "FinishDecorator") return false;
-    } else if (kind === "Parameter") {
+    if (kind.same(formMethod)) {
+        if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasFinishDecorator(owner)) return false;
+    } else if (kind.same(formParameter)) {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
-        if (slot === null || headers.types().parameterAccess(headers.callableType(owner), slot) !== "OwnedArgument") return false;
+        if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;
     } else {
         const binding = builder.action(root);
-        if (binding?.kind === "ArrowParameter") {
-            if (binding.access !== "OwnedArgument") return false;
-        } else if ((binding?.kind !== "BindLocal" && binding?.kind !== "CatchParameter" && binding?.kind !== "DeclareLocal") || binding.access !== "Value") return false;
+        if (binding !== null && binding.kind.same(actArrowParameter)) {
+            if (!builder.output.ops.arrow.get(binding).access.owned()) return false;
+        } else if ((binding === null || (!binding.kind.same(actBindLocal) && !binding.kind.same(actCatchParameter)
+                        && !binding.kind.same(actDeclareLocal))) || !builder.output.ops.local.get(binding).access.value()) return false;
     }
     if (place.depth === 0) return true;
-    if (kind === "Const" || place.indexed) return false;
+    if (kind.same(formConst) || place.indexed) return false;
     let site = capture.site;
     while (true) {
         const part = builder.action(site);
-        if (part?.kind === "PayloadRead" || part?.kind === "PayloadPlace" || part?.kind === "PayloadCopy") return false;
-        if (part?.kind !== "FieldRead" && part?.kind !== "FieldPlace" && part?.kind !== "FieldCopy") break;
-        if (syntax.readonlyField(bindings.definition(part.field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(part.field))) !== "Value") return false;
+        if (part !== null && (part.kind.same(actPayloadRead) || part.kind.same(actPayloadPlace) || part.kind.same(actPayloadCopy))) return false;
+        if (part === null || (!part.kind.same(actFieldRead) && !part.kind.same(actFieldPlace) && !part.kind.same(actFieldCopy))) break;
+        if (syntax.readonlyField(bindings.definition(builder.output.ops.field.get(part).field))
+            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(part).field))).value()) return false;
         site = syntax.ungroup(syntax.child(site, 0));
     }
     return true;
 }
 
-export function capturesRestored(syntax: Syntax, bindings: Bindings, locals: LocalFlow, site: NodeId, reports: mut<Reports>): boolean {
-    const arrow = locals.arrow?.site;
-    const writes = locals.writes;
-    if (arrow === undefined) return true;
-    const span = syntax.span(site);
-    const cause = writes.holes.first();
-    if (cause !== null) {
-        reports.report(Finding.access("MOVE02", span, cause));
-        return false;
-    }
-    if (!writes.hasTransfers()) return true;
-    const count = bindings.captureCount(arrow);
-    if (!reports.admitWork("flow", count, span)) return false;
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const root = bindings.capture(arrow, slot).root;
-        if (!writes.readableLocal(root, true)) return invalid(syntax, site, root, reports);
-    }
-    return true;
-}
-
-export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
-    if (closure?.kind !== "Closure" || closure.captures === null || builder.preparation.trial()) {
+    if (closure === null || !closure.kind.same(actClosure) || builder.preparation.trial()) {
         throw new Error("Missing committed capture plan");
     }
-    const writes = locals.writes;
-    const captures = closure.captures;
+    const count = builder.capturePlan(arrow).count();
+    const moving = builder.output.ops.closure.get(closure).moving;
     const site = syntax.span(arrow);
-    if (!reports.admitWork("access", captures.count(), site)) return false;
-    for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
-        const capture = captures.at(slot);
-        const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
+    if (!reports.admitWork(chargeAccess, count, site)) return false;
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const capture = builder.captureAt(arrow, slot);
+        const place = capturePlace(syntax, builder, locals.writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
         const origin = syntax.span(capture.root);
-        const inherited = locals.arrow !== null && capture.root.index() < locals.arrow.site.index();
-        if (!writes.readableLocal(capture.root, inherited || syntax.kind(capture.root) !== "UninitializedLet")) {
-            reports.report(Finding.local("LOCAL01", site, origin));
+        const inherited = locals.writes.captured(capture.root);
+        if (!locals.writes.readableLocal(capture.root, inherited || !syntax.kind(capture.root).same(formUninitializedLet))) {
+            reports.report(Finding.local(issueLOCAL01, site, origin));
             return false;
         }
-        if (writes.live() && !writes.holes.available(place, false, site, reports)) return false;
-        if (capture.grant === "Owned") {
-            const duty = builder.releases.duty(syntax, bindings, headers, builder, place.storage, arrow, reports);
-            if (duty === null) return false;
-            if (duty === "MustFinish" || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
+        if (locals.writes.live() && !locals.writes.available(place, false, site, reports)) return false;
+        if (moving) {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
+            if (profile === null) return false;
+            if (profile.needsFinish() || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
                 return invalid(syntax, capture.site, capture.root, reports);
             }
             if (place.depth === 0) {
-                if (!writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
-            } else if (!writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
-        } else if (capture.grant === "Mut" && !writes.invalidate(place, true, site, reports)) return false;
+                if (!locals.writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
+            } else if (!locals.writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
+        } else if (capture.writes && !locals.writes.invalidate(place, true, site, reports, null)) return false;
     }
     return true;
 }

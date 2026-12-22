@@ -23,6 +23,13 @@ external functions and contracts. An excess contract, missing operation,
 wrong site or contradictory source signature is a source diagnostic.
 Do not grant a program entry, storage or a body to an external declaration.
 
+After the join, the binding index identifies an operation by the definition
+and its position in that file's contracts. Keep both in one key. The source
+unit in the syntax tree owns the validated rules. Project them from that
+tree using the key so the returned loan depends only on the tree. An
+unbound declaration can lack a key during diagnosis. A selected external
+call always requires one.
+
 ## Contract and execution
 
 A source binding has one ordered rule per formal. Its slot, not a parameter
@@ -59,8 +66,14 @@ nested unsafe calls and missing providers at their respective owners.
 
 Use the same overload family for source and external functions. An
 ExternalTarget selects one declaration and its actuals. ExternalCall
-carries that target, its contract and the exact acknowledging call site,
-if any. UnsafeTarget identifies the imported core value; Unsafe and
+carries that target and the exact acknowledging call site, if any.
+The target declaration identifies the admitted contract through its
+defining file and bound slot. Resolve the optional position before lending
+the admitted rules. A public declaration provides a read-only view of the
+same rules, including the ordered parameters. The defining unit retains
+the parameter storage. Read that contract for both exits, condition
+checking, specialization and closure. A selected external declaration
+without its contract is an internal error. UnsafeTarget identifies the imported core value; Unsafe and
 Acknowledgement retain the user-written call and arrow around the selected
 external operation. Grouping does not change their roles. No body demand
 is enqueued for an external template; prepare the selected signature and
@@ -132,6 +145,13 @@ promise for an owned input. A known foreign slot that does not retain
 has no such demand. Abandoned candidates and failed loop iterations
 rewind edges. Publish the resulting input requirement on the checked
 formal occurrence, not the temporary edge list.
+
+An expression temporary supporting a prepared view is a local origin.
+For `consume(new View(new Item()))`, keep the Item occurrence as well
+as any loans it carries. A synchronous consumer may use the view during
+the call. A consumer forwarding it to retained storage requires an
+independent input, which fails at this call. An immediate loan never
+authorizes a stored local or a return to outlive the expression.
 
 For example, if `install(cb)` forwards its owned argument to a retaining
 external, wrapping that call in another function cannot make a closure

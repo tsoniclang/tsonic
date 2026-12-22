@@ -1,106 +1,135 @@
-import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { Bindings } from "../binding/scopes.js";
+import { move, type borrow, type origins, type owned } from "../platform/core.js";
+import { issueCredential } from "../platform/identity.js";
+import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
-import { CheckedUse } from "./use.js";
+import { CheckedUse, useKind } from "./use.js";
 import { ExitRange } from "./exits.js";
-import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
-    type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";
+import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRange, type DeclarationRef, type EntryRange, type EntryRef,
+    type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, validate, type ScopeRef, type TypeRef } from "./references.js";
 import { SourceUnit } from "./source.js";
 
 export class CheckedProgram {
-    readonly #data: ProgramData;
+    private readonly slot: PrivateRecord<ProgramData>;
 
-    constructor(data: ProgramData) {
-        this.#data = data;
+    constructor(data: owned<ProgramData>) {
+        this.slot = storeRecord("CheckedProgram", move(data));
+        this.attach();
     }
 
-    root(): CheckedRoot { return new CheckedRoot(this.#data); }
-    modules(): ModuleRange { return new ReferenceRange(this.#data.refs, "module", 0, this.#data.syntax.fileCount()); }
+    private attach(): void { attachRecord(this, this.slot); }
 
-    source(module: ModuleRef): Read<SourceUnit> {
-        const result = this.#data.refs.validate("module", module, this.#data.syntax.fileCount());
-        if (!result.ok()) return Read.failure(result.issue());
-        return Read.success(new SourceUnit(this.#data, this.#data.syntax.file(result.value())));
+    root(): CheckedRoot { return new CheckedRoot(readRecord(this, this.slot, "CheckedProgram")); }
+    modules(): ModuleRange {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        return new ReferenceRange<ModuleId>(view.refs.module, 0, view.bindings.syntax().fileCount());
     }
 
-    link(reference: NodeRef): Read<CheckedLink> {
-        const position = this.#data.refs.validate("node", reference, this.#data.syntax.count());
-        if (!position.ok()) return Read.failure(position.issue());
+    source(module: ModuleRef): origins<Read<SourceUnit>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const result = validate(view.refs.module, module, view.bindings.syntax().fileCount());
+        if (!result.ok()) return Read.failure<SourceUnit>(result.issue());
+        return Read.success(new SourceUnit(view, result.value()));
+    }
+
+    link(reference: NodeRef): origins<Read<CheckedLink>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const position = validate(view.refs.node, reference, view.bindings.syntax().count());
+        if (!position.ok()) return Read.failure<CheckedLink>(position.issue());
         const node = new NodeId(position.value());
-        const binding = this.#data.bindings.link(node);
-        if (binding === null) return Read.crossed();
-        return Read.success(new CheckedLink(this.#data, binding));
+        const binding = view.bindings.link(node);
+        if (binding === null) return Read.crossed<CheckedLink>();
+        return Read.success(new CheckedLink(view, binding));
     }
 
     core(reference: CoreRef): Read<CheckedCore> {
-        const catalog = this.#data.bindings.core();
-        const position = this.#data.refs.validate("core", reference, catalog.count());
-        if (!position.ok()) return Read.failure(position.issue());
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const catalog = view.bindings.core();
+        const position = validate(view.refs.core, reference, catalog.count());
+        if (!position.ok()) return Read.failure<CheckedCore>(position.issue());
         return Read.success(new CheckedCore(catalog.at(position.value())));
     }
 
-    declaration(reference: DeclarationRef): Read<CheckedDeclaration> {
-        const result = this.#data.refs.validate("declaration", reference, this.#data.bindings.count());
-        if (!result.ok()) return Read.failure(result.issue());
-        const id = this.#data.bindings.declarationAt(result.value());
-        return Read.success(new CheckedDeclaration(this.#data, id));
+    declarations(): DeclarationRange {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        return new ReferenceRange<DeclarationId>(view.refs.declaration, 0, view.bindings.count());
+    }
+
+    declaration(reference: DeclarationRef): origins<Read<CheckedDeclaration>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const result = validate(view.refs.declaration, reference, view.bindings.count());
+        if (!result.ok()) return Read.failure<CheckedDeclaration>(result.issue());
+        const id = view.bindings.declarationAt(result.value());
+        return Read.success(new CheckedDeclaration(view, id));
     }
 
     implementation(head: NodeRef, requirement: DeclarationRef): Read<DeclarationRef> {
-        const site = this.#data.refs.validate("node", head, this.#data.syntax.count());
-        if (!site.ok()) return Read.failure(site.issue());
-        const bindings = this.#data.bindings;
-        const member = this.#data.refs.validate("declaration", requirement, bindings.count());
-        if (!member.ok()) return Read.failure(member.issue());
-        const method = this.#data.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));
-        if (method === null) return Read.crossed();
-        return Read.success(this.#data.refs.issue("declaration", method));
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const site = validate(view.refs.node, head, view.bindings.syntax().count());
+        if (!site.ok()) return Read.failure<DeclarationRef>(site.issue());
+        const bindings: borrow<Bindings> = view.bindings;
+        const member = validate(view.refs.declaration, requirement, bindings.count());
+        if (!member.ok()) return Read.failure<DeclarationRef>(member.issue());
+        const method = view.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));
+        if (method === null) return Read.crossed<DeclarationRef>();
+        return Read.success(issueCredential(view.refs.declaration, method.index()));
     }
 
-    type(reference: TypeRef): Read<CheckedType> {
-        const result = this.#data.refs.validate("type", reference, this.#data.headers.types().count());
-        if (!result.ok()) return Read.failure(result.issue());
-        return Read.success(new CheckedType(this.#data, new TypeId(result.value())));
+    type(reference: TypeRef): origins<Read<CheckedType>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const result = validate(view.refs.type, reference, view.headers.types().count());
+        if (!result.ok()) return Read.failure<CheckedType>(result.issue());
+        return Read.success(new CheckedType(view, new TypeId(result.value())));
     }
 
     entries(): EntryRange {
-        return new ReferenceRange(this.#data.refs, "entry", 0, this.#data.bodies.count());
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        return new ReferenceRange<EntryId>(view.refs.entry, 0, view.bodies.count());
     }
 
-    entry(reference: EntryRef): Read<CheckedEntry> {
-        const result = this.#data.refs.validate("entry", reference, this.#data.bodies.count());
-        if (!result.ok()) return Read.failure(result.issue());
-        return Read.success(new CheckedEntry(this.#data, new EntryId(result.value())));
+    entry(reference: EntryRef): origins<Read<CheckedEntry>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const result = validate(view.refs.entry, reference, view.bodies.count());
+        if (!result.ok()) return Read.failure<CheckedEntry>(result.issue());
+        return Read.success(new CheckedEntry(view, new EntryId(result.value())));
     }
 
-    contexts(reference: NodeRef): Read<ContextRange> {
-        const result = this.#data.refs.validate("node", reference, this.#data.syntax.count());
-        if (!result.ok()) return Read.failure(result.issue());
-        const context = this.#data.bodies.contextFor(new NodeId(result.value()));
-        if (context === null) return Read.success(new ReferenceRange(this.#data.refs, "context", 0, 0));
-        return Read.success(new ReferenceRange(this.#data.refs, "context", context.index(), this.#data.bodies.width(context)));
+    contexts(reference: NodeRef): origins<Read<ContextRange>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const result = validate(view.refs.node, reference, view.bindings.syntax().count());
+        if (!result.ok()) return Read.failure<ContextRange>(result.issue());
+        const context = view.bodies.contextFor(new NodeId(result.value()));
+        if (context === null) return Read.success(new ReferenceRange<ContextId>(view.refs.context, 0, 0));
+        return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.index(), view.bodies.width(context)));
     }
 
-    use(node: NodeRef, context: ContextRef): Read<CheckedUse> {
-        const position = this.#data.refs.validate("node", node, this.#data.syntax.count());
-        if (!position.ok()) return Read.failure(position.issue());
-        const owner = this.#data.refs.validate("context", context, this.#data.bodies.contextCount());
-        if (!owner.ok()) return Read.failure(owner.issue());
+    use(node: NodeRef, context: ContextRef): origins<Read<CheckedUse>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const position = validate(view.refs.node, node, view.bindings.syntax().count());
+        if (!position.ok()) return Read.failure<CheckedUse>(position.issue());
+        const owner = validate(view.refs.context, context, view.bodies.contextCount());
+        if (!owner.ok()) return Read.failure<CheckedUse>(owner.issue());
         const site = new NodeId(position.value());
         const key = new ContextId(owner.value());
-        const role = this.#data.bodies.useAt(site, key);
-        if (role === null) return Read.crossed();
-        return Read.success(new CheckedUse(this.#data, this.#data.bodies.context(key), role, site, context));
+        const role = useKind(view.bodies, site, key);
+        if (role === null) return Read.crossed<CheckedUse>();
+        return Read.success(new CheckedUse(view, role, site, key));
     }
 
-    exits(scope: ScopeRef, context: ContextRef): Read<ExitRange> {
-        const position = this.#data.refs.validate("scope", scope, this.#data.bindings.scopeCount());
-        if (!position.ok()) return Read.failure(position.issue());
-        const owner = this.#data.refs.validate("context", context, this.#data.bodies.contextCount());
-        if (!owner.ok()) return Read.failure(owner.issue());
+    exits(scope: ScopeRef, context: ContextRef): origins<Read<ExitRange>, this> {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const position = validate(view.refs.scope, scope, view.bindings.scopeCount());
+        if (!position.ok()) return Read.failure<ExitRange>(position.issue());
+        const owner = validate(view.refs.context, context, view.bodies.contextCount());
+        if (!owner.ok()) return Read.failure<ExitRange>(owner.issue());
         const key = new ContextId(owner.value());
-        const record = this.#data.bodies.exitOf(new ScopeId(position.value()), key);
-        if (record === null) return Read.crossed();
-        return Read.success(new ExitRange(this.#data, record, scope, context, this.#data.bodies.context(key)));
+        const selected = view.bodies.context(key);
+        if (selected.inventory === null) return Read.crossed<ExitRange>();
+        const scopeId = new ScopeId(position.value());
+        const slot = view.bodies.scopes(selected.inventory).exitPosition(scopeId);
+        if (slot === null) return Read.crossed<ExitRange>();
+        return Read.success(new ExitRange(view, selected.inventory, slot, scopeId, key, selected.specialization));
     }
 }

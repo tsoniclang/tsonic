@@ -1,34 +1,54 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
+import type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
+export type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
+import { actBranch, actTry } from "../check/action-kinds.js";
+import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
+import { type ContextId, type NodeId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
+import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
+import type { Bodies, CheckedScopes, Completion, ScopeTableId } from "../check/contexts.js";
+import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
+    openLoop, startTry, type ExitReason, jumpExit, exitThrow, exitClose, exitBreak, exitContinue, exitNormal,
+    exitReturn, exitNoReturn } from "../check/control.js";
 import type { ReleaseSlot } from "../check/release.js";
-import { Control } from "../check/control.js";
-import type { ExitKind } from "../check/operations.js";
-import type { uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { jumpKind } from "../check/operations.js";
+import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import type { ContextRef, NodeRef, ScopeRef } from "./references.js";
 
+export function releaseName(slot: ReleaseSlot): ReleaseKind {
+    if (slot.duty.automatic()) return "Release";
+    if (slot.duty.guard()) return "GuardRelease";
+    if (slot.duty.completion()) return "MustFinish";
+    throw new Error("Unknown cleanup duty");
+}
+
 class LoopRange {
     readonly outer: uint32;
     readonly first: uint32;
-    breaks: uint32 = 0;
+    breaks: uint32;
 
     constructor(outer: uint32, first: uint32) {
+        this.breaks = 0;
         this.outer = outer;
         this.first = first;
     }
 }
 
 class ProtectedRange {
-    readonly outer: ScopeExits;
+    readonly outer: ScopeId;
     readonly next: uint32;
     readonly stream: uint32;
     readonly loops: uint32;
-    readonly pending = new List<Completion>();
-    normal = false;
+    pending: List<Completion>;
+    normal: boolean;
 
-    constructor(outer: ScopeExits, next: uint32, stream: uint32, loops: uint32) {
+    constructor(outer: ScopeId, next: uint32, stream: uint32, loops: uint32) {
+        this.pending = createList<Completion>();
+        this.normal = false;
         this.outer = outer;
         this.next = next;
         this.stream = stream;
@@ -36,249 +56,322 @@ class ProtectedRange {
     }
 }
 
-export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, root: ScopeExits): uint32 {
-    const control = new Control(syntax, root.block);
+function interceptsJump(regions: List<ProtectedRange>, loopDepth: uint32): boolean {
+    const depth = rowCount(regions);
+    return depth !== 0 && rowAt(regions, depth - 1).loops === loopDepth;
+}
+
+export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, initial: ScopeId): uint32 {
+    const entry = ranges.exits(initial);
+    let active = initial;
+    let control = new Control(syntax, entry.block);
     let count: uint32 = 0;
     let next: uint32 = 0;
     let stream: uint32 = 0;
-    const loops = new List<LoopRange>();
-    const protectedRanges = new List<ProtectedRange>();
+    let loops = createList<LoopRange>();
+    let protectedRanges = createList<ProtectedRange>();
     while (true) {
-        const point = control.point();
-        if (point === "End") break;
-        const region = protectedRanges.count() === 0 ? null : protectedRanges.at(protectedRanges.count() - 1);
-        if (point === "Protect") {
+        const point = control.point(syntax);
+        if (point.same(endBody)) break;
+        const root = ranges.exits(active);
+        if (point.same(startTry)) {
             const statement = control.statement();
-            const child = ranges.exits(bindings.scopeOf(syntax.tryBody(statement)));
-            if (child === null) throw new Error("Missing protected exits");
-            protectedRanges.append(new ProtectedRange(root, next, stream, loops.count()));
-            root = child;
+            appendRow(protectedRanges, new ProtectedRange(active, next, stream, rowCount(loops)));
+            active = bindings.scopeOf(syntax.tryBody(statement));
             next = 0;
             stream = 0;
-            control.protect();
+            control.protect(syntax);
             continue;
         }
-        if (point === "Handler") {
+        if (point.same(handleSection)) {
             const frame = control.handler();
             const action = bodies.actionAt(frame.node);
-            if (region === null || action?.kind !== "Try" || frame.body.index() !== root.block.index()
-                || next !== root.after - root.first || region.loops !== loops.count()) throw new Error("Invalid protected range");
+            if (rowCount(protectedRanges) === 0) throw new Error("Missing protected range");
+            let region = editLast(protectedRanges);
+            if (action === null || !action.kind.same(actTry) || frame.body.index() !== root.block.index()
+                || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
             const caught = syntax.catchBody(frame.node);
             const finalizer = syntax.finallyBody(frame.node);
             const first = frame.body.index() === syntax.tryBody(frame.node).index();
-            const last = frame.body.index() === finalizer?.index();
+            const last = finalizer !== null && frame.body.index() === finalizer.index();
             if (!last && control.live()) region.normal = true;
             for (let position: uint32 = 0; position < next; position += 1) {
-                const exit = root.exit(position);
-                if (first && caught !== null && exit.kind === "Throw") continue;
-                region.pending.append(exit);
+                const exit = ranges.exit(root, position);
+                if (first && caught !== null && exit.kind.same(exitThrow)) continue;
+                appendRow(region.pending, exit);
             }
             const following = first && caught !== null ? caught : last ? null : finalizer;
             if (following !== null) {
-                const selected = ranges.exits(bindings.scopeOf(following));
-                if (selected === null) throw new Error("Missing handler exits");
-                control.section(following, first && caught !== null ? action.catches : action.finalizes);
-                root = selected;
+                active = bindings.scopeOf(following);
+                control.section(syntax, following, first && caught !== null ? bodies.ops.protection.get(action).catches : bodies.ops.protection.get(action).finalizes);
                 next = 0;
                 continue;
             }
             const resumes = !last || control.live();
-            if (action.resumes !== resumes || action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
-            protectedRanges.pop();
-            const parent = protectedRanges.count() === 0 ? null : protectedRanges.at(protectedRanges.count() - 1);
-            next = region.next;
-            root = region.outer;
-            stream = region.stream;
-            for (let index: uint32 = 0; index < region.pending.count(); index += 1) {
-                const exit = region.pending.at(index);
-                if (!resumes && finalizer !== null && exit.kind !== "NoReturn" && exit.source.index() < finalizer.index()) continue;
+            if (bodies.ops.protection.get(action).resumes !== resumes || bodies.ops.protection.get(action).continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
+            const completed = popRow(protectedRanges);
+            const protectedJump = interceptsJump(protectedRanges, rowCount(loops));
+            next = completed.next;
+            active = completed.outer;
+            const outer = ranges.exits(active);
+            stream = completed.stream;
+            for (let index: uint32 = 0; index < rowCount(completed.pending); index += 1) {
+                const exit = rowAt(completed.pending, index);
+                if (!resumes && finalizer !== null && !exit.kind.same(exitNoReturn) && exit.source.index() < finalizer.index()) continue;
                 stream += 1;
-                if ((exit.kind === "Break" || exit.kind === "Continue") && parent?.loops !== loops.count()) {
+                if (exit.kind.jumps() && !protectedJump) {
                     control.resumeJump(exit.kind);
-                    if (exit.kind === "Break") loops.at(loops.count() - 1).breaks += 1;
+                    if (exit.kind.same(exitBreak)) editLast(loops).breaks += 1;
                     continue;
                 }
-                const observed = root.exit(next);
-                if (exit.source.index() !== observed.source.index() || exit.kind !== observed.kind) throw new Error("Crossed handler exit");
+                const observed = ranges.exit(outer, next);
+                if (exit.source.index() !== observed.source.index() || !exit.kind.same(observed.kind)) throw new Error("Crossed handler exit");
                 next += 1;
             }
-            control.section(null, action.continues);
+            control.section(syntax, null, bodies.ops.protection.get(action).continues);
             continue;
         }
-        if (point === "Open") {
+        if (point.same(openLoop)) {
             const node = control.statement();
-            if (syntax.kind(node) === "For") {
+            if (syntax.kind(node).same(formFor)) {
                 const scope = bindings.scopeOf(node);
                 if (bindings.blockNode(scope).index() !== node.index()
-                    || bindings.ownerOf(scope)?.index() !== ranges.declaration.index()) throw new Error("Wrong loop binding");
+                    || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong loop binding");
                 count += 1;
             }
-            loops.append(new LoopRange(stream, next));
+            appendRow(loops, new LoopRange(stream, next));
             stream = 0;
             const initial = syntax.loopInitializer(node);
-            const stop = initial !== null && next < root.exitCount() && root.exit(next).source.index() === initial.index();
+            const stop = initial !== null && next < root.exitCount() && ranges.exit(root, next).source.index() === initial.index();
             if (stop) {
-                if (!control.live() || root.exit(next).kind !== "NoReturn") throw new Error("Invalid initializer exit");
+                if (!control.live() || !ranges.exit(root, next).kind.same(exitNoReturn)) throw new Error("Invalid initializer exit");
                 stream += 1;
                 next += 1;
             }
             const action = bodies.actionAt(node);
-            if (action?.kind !== "Branch") throw new Error("Unclosed loop");
-            if (!stop && control.live() && action.outcome === "Neither") {
-                const exit = root.exit(next);
-                if (exit.kind !== "NoReturn" || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
+            if (action === null || !action.kind.same(actBranch)) throw new Error("Unclosed loop");
+            if (!stop && control.live() && bodies.ops.branch.get(action).outcome.neither()) {
+                const exit = ranges.exit(root, next);
+                if (!exit.kind.same(exitNoReturn) || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
                 stream += 1;
                 next += 1;
             }
-            control.open(stop, action.outcome);
+            control.open(syntax, stop, bodies.ops.branch.get(action).outcome, false);
             continue;
         }
-        if (point === "Back") {
+        if (point.same(backEdge)) {
             const node = control.loop();
             if (node === null) throw new Error("Missing loop");
-            const range = loops.pop();
+            const range = popRow(loops);
             const step = syntax.loopStep(node);
-            if (step !== null && next < root.exitCount() && root.exit(next).source.index() === step.index()) {
-                if (!control.stepLive() || root.exit(next).kind !== "NoReturn") throw new Error("Invalid loop update exit");
+            if (step !== null && next < root.exitCount() && ranges.exit(root, next).source.index() === step.index()) {
+                if (!control.stepLive() || !ranges.exit(root, next).kind.same(exitNoReturn)) throw new Error("Invalid loop update exit");
                 next += 1;
             }
             const terminals = next - range.first;
-            if (syntax.kind(node) === "For") {
+            if (syntax.kind(node).same(formFor)) {
                 const scope = ranges.exits(bindings.scopeOf(node));
-                if (scope === null || scope.block.index() !== node.index() || scope.first !== 0
+                if (scope.block.index() !== node.index() || scope.first !== 0
                     || scope.after !== terminals + range.breaks || scope.normal !== control.skips()) throw new Error("Crossed loop exits");
             }
             stream = range.outer + terminals;
             control.close(false);
             continue;
         }
-        if (point === "Enter") {
+        if (point.same(enterBlock)) {
             const node = control.statement();
             const scope = bindings.scopeOf(node);
             if (bindings.blockNode(scope).index() !== node.index()
-                || bindings.ownerOf(scope)?.index() !== ranges.declaration.index()) throw new Error("Wrong block binding");
+                || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong block binding");
             count += 1;
-            control.enter(stream);
+            control.enter(syntax, stream);
             continue;
         }
-        if (point === "Leave") {
+        if (point.same(leaveBlock)) {
             const closed = control.leave();
             const exits = ranges.exits(bindings.scopeOf(closed.node));
-            if (exits === null || exits.block.index() !== closed.node.index()
+            if (exits.block.index() !== closed.node.index()
                 || exits.first !== closed.first || exits.after !== stream || exits.normal !== control.live()) {
                 throw new Error("Crossed scope exits");
             }
             continue;
         }
-        if (point === "Alternate") {
-            control.alternate();
+        if (point.same(alternateBranch)) {
+            control.alternate(syntax);
             continue;
         }
-        if (point === "Join") {
+        if (point.same(joinBranch)) {
             control.join();
             continue;
         }
+        if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = control.statement();
         const kind = syntax.kind(statement);
-        if (kind === "Break" || kind === "Continue") {
+        const edge = jumpExit(kind);
+        if (edge !== null) {
             const action = bodies.actionAt(statement);
-            if (action?.kind !== kind || action.target.index() !== control.loop()?.index()) throw new Error("Unbound jump");
+            if (action === null || !action.kind.same(jumpKind(edge))) throw new Error("Unbound jump");
+            const loop = control.loop();
+            if (loop === null || bodies.ops.jump.get(action).target.index() !== loop.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
-                if (region !== null && region.loops === loops.count()) {
-                    const jump = root.exit(next);
-                    if (jump.source.index() !== statement.index() || jump.kind !== kind) throw new Error("Crossed protected jump");
+                if (interceptsJump(protectedRanges, rowCount(loops))) {
+                    const jump = ranges.exit(root, next);
+                    if (jump.source.index() !== statement.index() || !jump.kind.same(edge)) throw new Error("Crossed protected jump");
                     next += 1;
                 } else {
-                    if (kind === "Break") loops.at(loops.count() - 1).breaks += 1;
-                    control.jump(kind);
+                    if (edge.same(exitBreak)) editLast(loops).breaks += 1;
+                    control.jump(edge);
                 }
             }
-            control.advance(true, null);
+            control.advance(syntax, true, null, false);
             continue;
         }
-        const exit = next < root.exitCount() ? root.exit(next) : null;
-        const terminal = exit !== null && exit.source.index() === statement.index();
-        if (terminal) {
-            if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")
-                || (exit.kind === "Throw" && kind !== "Throw")) {
+        const exit = next < root.exitCount() ? ranges.exit(root, next) : null;
+        let terminal = false;
+        if (exit !== null && exit.source.index() === statement.index()) {
+            terminal = true;
+            if (!control.live() || exit.kind.same(exitNormal) || (exit.kind.same(exitReturn) && !kind.same(formReturn))
+                || (exit.kind.same(exitThrow) && !kind.same(formThrow))) {
                 throw new Error("Invalid terminal statement");
             }
             next += 1;
             stream += 1;
-        } else if (control.live() && (kind === "Return" || kind === "Throw")) throw new Error("Skipped transfer");
+        } else if (control.live() && (kind.same(formReturn) || kind.same(formThrow))) throw new Error("Skipped transfer");
         const action = bodies.actionAt(statement);
-        if (kind === "If" && (action?.kind !== "Branch"
-            || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
-        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null);
+        if (kind.same(formIf) && (action === null || !action.kind.same(actBranch)
+            || (control.live() && bodies.ops.branch.get(action).outcome.neither() !== terminal))) throw new Error("Unclosed branch");
+        control.advance(syntax, terminal, action !== null && action.kind.same(actBranch) ? bodies.ops.branch.get(action).outcome : null, false);
     }
+    if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");
     if (control.live()) {
-        const exit = root.exit(next);
-        if (exit.kind !== "Normal" || exit.source.index() !== root.block.index()) throw new Error("Missing fallthrough");
+        const exit = ranges.exit(entry, next);
+        if (!exit.kind.same(exitNormal) || exit.source.index() !== entry.block.index()) throw new Error("Missing fallthrough");
         next += 1;
     }
-    if (next !== root.exitCount()) throw new Error("Unconsumed body exit");
+    if (next !== entry.exitCount()) throw new Error("Unconsumed body exit");
     return count;
 }
 
-export class CheckedExit {
-    readonly #block: NodeRef;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
-    readonly #reason: ExitKind;
-    readonly #source: NodeRef;
+class CheckedExitFields {
+    readonly data: borrow<ProgramData>;
+    readonly block: NodeId;
+    readonly scope: ScopeId;
+    readonly context: ContextId;
+    readonly reason: ExitReason;
+    readonly source: NodeId;
 
-    constructor(reason: ExitKind, source: NodeRef, block: NodeRef, scope: ScopeRef, context: ContextRef) {
-        this.#source = source;
-        this.#reason = reason;
-        this.#block = block;
-        this.#scope = scope;
-        this.#context = context;
+    constructor(data: ProgramData, reason: owned<ExitReason>, source: owned<NodeId>, block: owned<NodeId>,
+        scope: owned<ScopeId>, context: owned<ContextId>) {
+        this.data = data;
+        this.source = source;
+        this.reason = reason;
+        this.block = block;
+        this.scope = scope;
+        this.context = context;
+    }
+}
+
+export class CheckedExit {
+    private readonly slot: PrivateRecord<CheckedExitFields>;
+
+    constructor(data: ProgramData, reason: owned<ExitReason>, source: owned<NodeId>, block: owned<NodeId>,
+        scope: owned<ScopeId>, context: owned<ContextId>) {
+        this.slot = storeRecord("CheckedExit", new CheckedExitFields(data, reason, source, block, scope, context));
+        this.attach();
     }
 
-    kind(): ExitKind { return this.#reason; }
-    source(): NodeRef { return this.#source; }
-    block(): NodeRef { return this.#block; }
-    scope(): ScopeRef { return this.#scope; }
-    context(): ContextRef { return this.#context; }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    kind(): ExitKind {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        if (view.reason.same(exitThrow)) return "Throw";
+        if (view.reason.same(exitClose)) return "Close";
+        if (view.reason.same(exitBreak)) return "Break";
+        if (view.reason.same(exitContinue)) return "Continue";
+        if (view.reason.same(exitNormal)) return "Normal";
+        if (view.reason.same(exitReturn)) return "Return";
+        if (view.reason.same(exitNoReturn)) return "NoReturn";
+        throw new Error("Unknown exit");
+    }
+    source(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.node, view.source.index());
+    }
+    block(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.node, view.block.index());
+    }
+    scope(): ScopeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.scope, view.scope.index());
+    }
+    context(): ContextRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.context, view.context.index());
+    }
+}
+
+class ExitRangeFields {
+    readonly data: borrow<ProgramData>;
+    readonly inventory: ScopeTableId;
+    readonly slot: uint32;
+    readonly specialization: InstanceId | null;
+    readonly scope: ScopeId;
+    readonly context: ContextId;
+
+    constructor(data: ProgramData, inventory: owned<ScopeTableId>, slot: owned<uint32>, scope: owned<ScopeId>,
+        context: owned<ContextId>, specialization: owned<InstanceId | null>) {
+        this.data = data;
+        this.inventory = inventory;
+        this.slot = slot;
+        this.specialization = specialization;
+        this.scope = scope;
+        this.context = context;
+    }
 }
 
 export class ExitRange {
-    readonly #data: ProgramData;
-    readonly #body: ScopeExits;
-    readonly #cleanups: List<ReleaseSlot> | null;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
+    private readonly slot: PrivateRecord<ExitRangeFields>;
 
-    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef, owner: CheckedContext) {
-        this.#data = data;
-        this.#body = body;
-        this.#cleanups = body.cleanup(owner.instance);
-        this.#scope = scope;
-        this.#context = context;
+    constructor(data: ProgramData, inventory: owned<ScopeTableId>, slot: owned<uint32>, scope: owned<ScopeId>,
+        context: owned<ContextId>, specialization: owned<InstanceId | null>) {
+        this.slot = storeRecord("ExitRange", new ExitRangeFields(data, inventory, slot, scope, context,
+            specialization));
+        this.attach();
     }
 
-    cleanupCount(): uint32 { return this.#cleanups?.count() ?? 0; }
+    private attach(): void { attachRecord(this, this.slot); }
 
-    #cleanup(index: uint32): ReleaseSlot {
-        if (this.#cleanups === null) throw new RangeError("Invalid cleanup");
-        return this.#cleanups.at(index);
+    cleanupCount(): uint32 {
+        const view = readRecord(this, this.slot, "ExitRange");
+        return view.data.bodies.cleanupCount(view.inventory, view.slot, view.specialization);
     }
 
-    cleanupSource(index: uint32): NodeRef {
-        return this.#data.refs.issue("node", this.#cleanup(index).source.index());
+    cleanupSource(index: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "ExitRange");
+        const site = view.data.bodies.cleanupSource(view.inventory, view.slot, view.specialization, index);
+        return issueCredential(view.data.refs.node, site.index());
     }
 
-    cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
-        return this.#cleanup(index).kind;
+    cleanupKind(index: uint32): ReleaseKind {
+        const view = readRecord(this, this.slot, "ExitRange");
+        const site = view.data.bodies.cleanupSource(view.inventory, view.slot, view.specialization, index);
+        const slot = view.data.bodies.releaseAt(view.inventory, site, view.specialization);
+        if (slot === null || !slot.role.binding()) throw new Error("Missing cleanup binding");
+        return releaseName(slot);
     }
 
-    count(): uint32 { return this.#body.exitCount(); }
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "ExitRange");
+        return view.data.bodies.scopes(view.inventory).rangeAt(view.slot).exitCount();
+    }
 
-    at(position: uint32): CheckedExit {
-        const exit = this.#body.exit(position);
-        const source = this.#data.refs.issue("node", exit.source.index());
-        const block = this.#data.refs.issue("node", this.#body.block.index());
-        return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
+    at(position: owned<uint32>): CheckedExit {
+        const view = readRecord(this, this.slot, "ExitRange");
+        const scopes = view.data.bodies.scopes(view.inventory);
+        const body = scopes.rangeAt(view.slot);
+        const exit = scopes.exit(body, position);
+        return new CheckedExit(view.data, exit.kind, exit.source, body.block, view.scope, view.context);
     }
 }

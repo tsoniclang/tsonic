@@ -32,9 +32,9 @@ implementations are unnecessary.
 | --- | --- | --- |
 | `platform` | Fixed-width seed types, immutable text operations, owned vectors and keyed storage | Host primitives only; no project, IO, SDK or compiler decisions |
 | `model` | Source units, ranges, diagnostic and result types, typed identities | Typed primitive operations only; no services |
-| `project/input` | Validate supplied inventory, root, binding identities, core catalog and limits | Model |
+| `project/input` | Validate supplied inventory, root, binding identities, core selection and limits | Model |
 | `syntax` | Scan, parse, enumerate direct children, recover at a boundary | Model and immutable source |
-| `binding` | Resolve specifiers, build source closure, index scopes, link imports, select canonical symbols, resolve names | Model, inputs, syntax |
+| `binding` | Resolve specifiers, build source closure, own the core catalog for the admitted prelude setting, index scopes, link imports, select canonical symbols, resolve names | Model, inputs, syntax |
 | `types` | Intern types, substitute, compare closed alternatives, describe layouts symbolically, check kinds and scalar semantics | Model and resolved declarations |
 | `signatures` | Resolve contracts and bodies' header dependencies, bind symbolic input and result paths | Binding and types |
 | `check/operations` | Typed use records, calls, effects, places and local demands | Model, types and signatures |
@@ -195,6 +195,10 @@ comparing printed text.
   clearing only its use references. Do not modify committed prefix
   actions from a trial. Discard the ordinal scratch space at closure;
   no extra reverse map belongs to a checked program.
+- A value call reports `callableAccess()` as Mut if any supplier
+  requires exclusive invocation. Its `exclusiveCallableCount()` and
+  `exclusiveCallableAt()` identify those exact checked occurrences
+  within the callee in source order. Execute only the selected supplier.
 - Borrowing a call result and consuming an independent copy are distinct.
   Record the latter once on the selected call. The evaluator follows
   the actual caller location for a loan and detaches only a selected
@@ -208,7 +212,10 @@ comparing printed text.
   write through a mutable field changes the referent, not the source
   relation. A read-only field cannot be used to write through it.
   Evaluation and the checked reader use the same field access and
-  path relation. Never copy or discharge a borrowed field as an owner.
+  path relation. For each carried origin, `originInputDepth()` gives
+  the number of trailing result fields selecting the incoming path.
+  Zero forwards an intact abstract input. Null gives no field selection.
+  Never copy or discharge a borrowed field as an owner.
 - A contract-only declaration is not an executable entry. The literal
   arrow in the resolved unsafe operation is an inline acknowledgement,
   not a closure or control-flow boundary. Use the ordinary selected call
@@ -306,6 +313,7 @@ or callback visitors. Every use of a range is bounded by its owner.
 | `source(module: ModuleRef)` | SourceUnit |
 | `core(binding: CoreRef)` | CheckedCore: compiler-owned declaration, not a fabricated source unit or executable body |
 | `link(node: NodeRef)` | CheckedLink: immediate module and original type and/or value declaration family of a named edge |
+| `declarations()` | DeclarationRange in definition order, including bodyless external declarations |
 | `declaration(binding: DeclarationRef)` | CheckedDeclaration |
 | `implementation(head: NodeRef, requirement: DeclarationRef)` | Actual class method selected for this constraint head and exact interface requirement |
 | `type(identity: TypeRef)` | CheckedType |
@@ -329,6 +337,15 @@ context; the same node can have a template use and several concrete uses.
 Each executable child is reached through its actual enclosing entry. Returning
 the same decision must never trigger further checking, IO or emission.
 
+For a nominal class, `fieldCount()` and `fieldAt(position)` enumerate field
+declarations in storage order. `fieldAccess()` on each declaration distinguishes
+owned storage from a read or mutable loan. `fieldType(position)` on the class
+type returns the projected component type for materialized storage. A generic
+template or an unexpanded indirect type can return null. Projection stops at
+indirection boundaries. A consumer must never infer the missing projection
+from source text. On a `ConstantRead`, `constant()` retrieves the checked
+value of the named definition directly.
+
 `CheckedUse` is a closed discriminated family, not a record of nullable
 possibilities. Common source identity plus:
 
@@ -341,9 +358,10 @@ possibilities. Common source identity plus:
 | Unary, binary, compound | Built-in operator/domain and overflow policy **or** exact selected callable; ordered uses and update destination where present. |
 | Construction or invocation | Constructor/receiver, argument roles and endpoint as above, result use, normal and error dispositions. |
 | Delivery to an interface | Source operation remains inspectable. Its delivery exposes the destination, concrete witness or forwarding, grants and obligations. No synthetic conversion syntax. |
-| Branch, short circuit or type test | Evaluated discriminator, concrete partitions, conditional continuations; preserve evaluation even for a known result. |
+| Protected region | On Try, `catchReachable()` and `finallyReachable()` read actual entry edges. `resumesPendingExit()` says whether a pending exit can pass the finalizer (true without one). `continuesNormally()` says whether execution can reach the following statement. |
+| Branch, short circuit or type test | Evaluated discriminator, concrete partitions and conditional continuations. Use `branchOutcome()` on Branch, Conditional, Coalesce, AndThen and OrElse. For the binary forms Then denotes delivery from the left and Else from the right. Preserve reached evaluation even when only one side can deliver normally. |
 | Block, loop or abrupt exit | Scope identities, source action, destination and ordered exit obligations. No target blocks. |
-| Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. |
+| Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. On Await and Yield, `reachesSuspension()` distinguishes a possible suspension with empty live storage from an operation that cannot reach its suspension point. |
 
 Every executable construct and relevant declaration, including a compiler-only
 position, has one classified use per applicable context. Punctuation and
@@ -368,6 +386,7 @@ do not encode this as optional metadata on a syntax node.
 | MoveAcquisition | OwnedPlace |
 | CopyAcquisition | ReadAccess and CopyRef |
 | SourceEndpoint | DeclarationRef and exact source EntryRef |
+| TemplateEndpoint | Selected source template in an open caller, with no execution entry in that context |
 | RequirementEndpoint | DeclarationRef and RequirementRef (open template only) |
 | InterfaceEndpoint | Receiver UseRef, applied interface TypeRef and exact requirement DeclarationRef. The receiver supplies the verified implementation. |
 | ExternalEndpoint | DeclarationRef and ContractRef |

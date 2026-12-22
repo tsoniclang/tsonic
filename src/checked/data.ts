@@ -2,10 +2,9 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import type { EntryId } from "../model/ids.js";
 import type { Choice } from "../platform/choice.js";
-import type { uint32 } from "../platform/core.js";
+import { move, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Syntax } from "../syntax/tree.js";
 import { References } from "./references.js";
 
 export class ApplicationEntry {
@@ -19,19 +18,18 @@ export class ApplicationEntry {
 }
 
 export class ProgramData {
-    readonly refs = new References();
-    readonly syntax: Syntax;
+    readonly refs: References;
     readonly bindings: Bindings;
     readonly headers: Headers;
     readonly bodies: Bodies;
     readonly selected: Choice<ApplicationEntry, Uint32Vector>;
 
-    constructor(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
-        selected: Choice<ApplicationEntry, Uint32Vector>) {
-        this.syntax = syntax;
-        this.bindings = bindings;
-        this.headers = headers;
-        this.bodies = bodies;
-        this.selected = selected;
+    constructor(bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>,
+        selected: owned<Choice<ApplicationEntry, Uint32Vector>>) {
+        this.refs = new References();
+        this.bindings = move(bindings);
+        this.headers = move(headers);
+        this.bodies = move(bodies);
+        this.selected = move(selected);
     }
 }
