@@ -1,25 +1,23 @@
+import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
-import { NamedTypes } from "./named-types.js";
-import { isStaticLiteral, staticLiteral } from "./static.js";
+import { isStaticLiteral } from "./static.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Local, Uninitialized } from "../syntax/statement.js";
 import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
-import { type Primitive, type StaticAtom, staticMagnitude, bindingNameRole, receiverNameRole, typeHeadName,
-    typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
-import { Identifier } from "../syntax/production.js";
+import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
 import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import { typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
-import { sameTypeId, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
-import { type ClassValue, type TypeBinder, typeSource, extentInput } from "../names/symbol.js";
-import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../types/domains.js";
+import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
+import { type ClassValue, typeSource } from "../names/symbol.js";
+import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
-import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG09 } from "../diagnostics/codes.js";
+import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07 } from "../diagnostics/codes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { conventionRoot } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
@@ -29,9 +27,9 @@ import { type Reports } from "../diagnostics/reports.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { inputPosition, storagePosition, ValueRequirements } from "../types/requirements.js";
+import { storagePosition, ValueRequirements } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
-import { Annotations, callable, CallableSite, TypeReader } from "./type-syntax.js";
+import { Annotations, callable, CallableSite } from "./type-syntax.js";
 
 class SignatureWork {
     requests: Requests;
@@ -46,12 +44,14 @@ class SignatureWork {
 }
 
 export class SignatureFormation {
+    private sealed: boolean;
     // Instance formation needs the same value requirements and substitution cache after the requests are closed.
     substitutions: Substitutions;
     annotations: Annotations;
     private pending: SignatureWork | null;
 
     constructor(nodes: uint32) {
+        this.sealed = false;
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork(nodes);
@@ -68,23 +68,62 @@ export class SignatureFormation {
     }
 
     requireOpen(): void {
-        if (this.pending === null) throw new Error("Signature formation already closed");
+        if (this.sealed) throw new Error("Signature formation already closed");
     }
 
     requireClosed(): void {
-        if (this.pending !== null) throw new Error("Unfinished declaration types");
+        if (!this.sealed) throw new Error("Unfinished declaration types");
     }
 
     close(this: mut<SignatureFormation>): void {
         this.requireOpen();
-        this.pending = null;
+        this.sealed = true;
+        if (!this.work().requests.hasDeferred()) this.pending = null;
     }
 
-    mark(): uint32 { return this.work().requests.mark(); }
+    mark(): uint32 { return this.pending === null ? 0 : this.pending.requests.mark(); }
 
     rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        if (this.pending === null) throw new Error("Signature formation already closed");
-        this.pending.requests.rewind(mark, this.annotations);
+        if (this.pending !== null) this.pending.requests.rewind(mark, this.annotations);
+    }
+
+    inputs(root: NodeId): uint32 {
+        if (this.pending === null || this.annotations.get(root) !== null) return 0;
+        const range = this.pending.requests.deferred(root);
+        return range === null ? 0 : range.count;
+    }
+
+    input(root: NodeId, position: uint32): NodeId {
+        const range = this.work().requests.deferred(root);
+        if (range === null) throw new Error("Missing delayed annotation");
+        return this.work().requests.input(range, position);
+    }
+
+    resolve(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, root: NodeId, terms: TypeList,
+        reports: mut<Reports>): boolean {
+        this.requireClosed();
+        if (this.pending === null) throw new Error("Missing delayed types");
+        const range = this.pending.requests.deferred(root);
+        if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");
+        for (let i: uint32 = 0; i < range.count; i += 1) {
+            const site = this.pending.requests.input(range, i);
+            const input = bindings.staticInput(site);
+            const domain = types.staticDomain(terms.at(i));
+            if (input === null) throw new Error("Missing static input");
+            if (domain === null || !this.annotations.matchesInputDomain(types, input, domain)) {
+                const syntax = bindings.syntax();
+                const related = input.binder === null ? null : syntax.span(input.binder);
+                reports.report(Finding.plain(issueKIND03, syntax.span(site), related));
+                return false;
+            }
+        }
+        this.pending.requests.open(range);
+        for (let i: uint32 = 0; i < range.count; i += 1) {
+            const site = this.pending.requests.input(range, i);
+            this.annotations.assign(site, terms.at(i));
+        }
+        const before = reports.findingCount();
+        return this.resume(bindings, types, range, reports) && before === reports.findingCount();
     }
 
     binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
@@ -177,79 +216,11 @@ export class SignatureFormation {
         return this.formRange(bindings, types, range.written, reports);
     }
 
-    private translate(this: mut<SignatureFormation>, bindings: Bindings, node: NodeId, types: mut<Types>,
-        reports: mut<Reports>): TypeId | null {
-        if (this.pending === null) throw new Error("Signature formation already closed");
-        let reader = new TypeReader(bindings, this.annotations, this.pending.items, this.substitutions.requirements());
-        return reader.resolve(node, types, reports);
-    }
-
-    private named(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, node: NodeId,
-        direct: NodeId | null, reports: mut<Reports>): TypeId | null {
-        if (this.pending === null) throw new Error("Signature formation already closed");
-        let names = new NamedTypes(bindings, this.annotations, this.pending.kinds, this.substitutions, this.pending.items);
-        return names.named(node, types, direct !== null && direct.same(node), reports);
-    }
-
     private formRange(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        const start = written.root.position;
-        const end = written.end;
-        const direct = written.direct;
-        const self = written.self;
-        const role = written.role;
-        for (let after = end; after > start; after -= 1) {
-            if (this.pending === null) throw new Error("Signature formation already closed");
-            const node = new Id<Node>(after - 1);
-            if (bindings.originTerm(node)) continue;
-            const kind = syntax.production(node);
-            if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
-                || kind.role.same(typeHeadName))) continue;
-            if (is<StaticAtom>(kind) && kind.same(staticMagnitude)) continue;
-            const input = bindings.extentArgument(node) ? extentInput : this.pending.kinds.staticBinder(node);
-            if (input !== null) {
-                if (this.annotations.get(node) !== null) continue;
-                if (bindings.wildcardOwner(node) !== null) {
-                    this.annotations.assign(node, types.wildcard());
-                    continue;
-                }
-                const domain = this.annotations.inputDomain(types, input);
-                if (domain === null) throw new Error("Missing static domain");
-                const target = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.sourceType(node) : null;
-                const term = isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
-                    : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
-                if (reports.stopped()) return false;
-                if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
-                else if (!reports.report(Finding.plain(issueKIND03,
-                    syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
-                continue;
-            }
-            if (isStaticLiteral(syntax, node)) {
-                if ((direct === null || direct.position !== node.position) && !reports.report(Finding.plain(issueKIND03,
-                    syntax.span(node), null))) return false;
-                continue;
-            }
-            if ((is<Primitive>(kind) && kind.same(primitiveSelfType))) {
-                if (self !== null) this.annotations.assign(node, self);
-                else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) return false;
-                continue;
-            }
-            const type = (is<Identifier>(kind) && kind.role.same(typeNameRole)) || is<TypeApplication>(kind)
-                ? this.named(bindings, types, node, direct, reports)
-                : this.translate(bindings, node, types, reports);
-            if (reports.stopped()) return false;
-            if (type !== null) this.annotations.assign(node, type);
-        }
-        if (role !== null && (role.local() || role.pattern())) {
-            const site = new Id<Node>(start);
-            const type = this.annotations.get(site);
-            if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
-                this.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
-                if (reports.stopped()) return false;
-            }
-        }
-        return true;
+        if (this.pending === null) throw new Error("Missing prepared types");
+        let reader = new Ranges(this.annotations, this.substitutions, this.pending.kinds, this.pending.items);
+        return reader.form(bindings, types, written, reports);
     }
 
     constraintArguments(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,

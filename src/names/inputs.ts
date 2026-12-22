@@ -15,7 +15,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { FunctionType, TypeApplication, TypeParameter } from "../syntax/type-syntax.js";
 import type { CoreDeclaration } from "./core.js";
 import { nameId, type DeclarationId } from "./declaration.js";
-import { DeclaredType, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "./symbol.js";
+import { DeclaredType, LocalValue, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "./symbol.js";
 
 export function typeParameters(syntax: Syntax, node: NodeId): NodeId | null {
     const data = syntax.production(node);
@@ -62,6 +62,7 @@ export class Inputs {
     private variables: PairIndex;
     private binders: List<TypeBinder>;
     private candidates: PairIndex;
+    private locals: PairIndex;
     private sources: List<InputSource>;
     private formals: PairIndex;
     private extents: PairIndex;
@@ -74,6 +75,7 @@ export class Inputs {
         this.variables = new PairIndex();
         this.binders = createList<TypeBinder>();
         this.candidates = new PairIndex();
+        this.locals = new PairIndex();
         this.sources = createList<InputSource>();
         this.formals = new PairIndex();
         this.extents = new PairIndex();
@@ -149,6 +151,7 @@ export class Inputs {
 
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) this.formals.insert(site.position, 0, binder.position);
+        if (is<LocalValue>(source)) this.locals.insert(source.site.position, 0, 0);
         this.candidates.insert(site.position, 0, rowCount(this.sources));
         appendRow(this.sources, source);
     }
@@ -156,6 +159,8 @@ export class Inputs {
     markExtent(this: mut<Inputs>, site: NodeId): void { this.extents.insert(site.position, 0, site.position); }
     extent(site: NodeId): boolean { return this.extents.lookup(site.position, 0) !== null; }
     pending(site: NodeId): boolean { return this.formals.lookup(site.position, 0) !== null; }
+
+    local(site: NodeId): boolean { return this.locals.lookup(site.position, 0) !== null; }
 
     hasCandidates(): boolean {
         return this.candidates.count() !== 0 && (this.formals.count() !== 0 || this.extents.count() !== 0);

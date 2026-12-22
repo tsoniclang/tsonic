@@ -1,7 +1,7 @@
 import type { InstanceId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Kind } from "../types/domains.js";

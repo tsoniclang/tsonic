@@ -1,7 +1,8 @@
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
-import { type CallableHeader, ClassHeader, type Headers, InterfaceHeader } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
+import { type CallableHeader, ClassHeader, InterfaceHeader } from "../signatures/publication.js";
 import { Routine } from "../syntax/declaration.js";
 import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypeId, TypeRange } from "../types/type-rows.js";

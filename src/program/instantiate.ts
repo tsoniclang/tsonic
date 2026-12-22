@@ -11,7 +11,7 @@ import { Relocation } from "../instances/relocate.js";
 import { substitute } from "../instances/substitute.js";
 import type { References, Template } from "../instances/template.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { bind, project } from "./applications.js";

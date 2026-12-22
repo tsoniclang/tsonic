@@ -11,7 +11,7 @@ import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Call, Construct, Index, Member } from "../syntax/expression.js";

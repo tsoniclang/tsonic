@@ -106,6 +106,7 @@ export class Bindings {
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
+    inputLocal(site: NodeId): boolean { return this.rows.inputs.local(site); }
     hasInputCandidates(): boolean { return this.rows.inputs.hasCandidates(); }
     extentArgument(site: NodeId): boolean { return this.rows.inputs.extent(site); }
     staticInput(site: NodeId): StaticInput | null { return this.rows.inputs.staticInput(this.tree, site); }

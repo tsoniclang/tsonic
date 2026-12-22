@@ -1,3 +1,4 @@
+import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -78,6 +79,8 @@ class Answer {
 
 export class Narrowing {
     facts: States;
+    // Only local declarations that also occur as possible static arguments.
+    inputs: PairIndex;
     private latest: List<Answer>;
     // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
     written: IdList<Region>;
@@ -85,6 +88,7 @@ export class Narrowing {
 
     constructor() {
         this.facts = new Facts<Region, TypeRow>();
+        this.inputs = new PairIndex();
         this.latest = createList<Answer>();
         this.written = new IdList<Region>();
         this.watches = createList<uint32>();

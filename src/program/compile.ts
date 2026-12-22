@@ -8,7 +8,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { Routine } from "../syntax/declaration.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";

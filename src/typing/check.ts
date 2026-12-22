@@ -83,6 +83,8 @@ class Checker {
         let header = exits(mark);
         context.flow.collect(header, context.headers.editTypes(), site, reports);
         const boundary = this.rows.boundary();
+        const annotations = context.headers.annotationMark();
+        const inputs = context.flow.inputs.count();
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
             const findings = reports.beginFlow();
@@ -103,6 +105,8 @@ class Checker {
             if (context.exits.active && context.flow.collect(header, context.headers.editTypes(), site, reports)) {
                 reports.discardFlow(findings);
                 this.rows.rewind(boundary);
+                context.headers.rewindAnnotations(annotations);
+                while (context.flow.inputs.count() > inputs) context.flow.inputs.pop();
                 context.exits.closeLoop(context.flow.facts, true);
                 context.flow.forgetAnswer();
                 continue;

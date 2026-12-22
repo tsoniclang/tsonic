@@ -8,7 +8,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
 import { type Effects, solve, Summaries } from "../verify/effects.js";
 import { scan } from "../verify/scan.js";

@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { Constructor } from "../syntax/declaration.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";

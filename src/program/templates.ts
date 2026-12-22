@@ -11,7 +11,7 @@ import { Template } from "../instances/template.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, move, type mut, type uint32 } from "../platform/core.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { Handover } from "../verify/handover.js";
 import { instanceOwner, Replacements } from "../verify/replacement.js";
 import { verify } from "../verify/verify.js";

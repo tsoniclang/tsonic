@@ -1,0 +1,109 @@
+import { is, Error, type mut } from "../platform/core.js";
+import { WrittenRange } from "./requests.js";
+import { NamedTypes } from "./named-types.js";
+import { isStaticLiteral, staticLiteral } from "./static.js";
+import { TypeApplication } from "../syntax/type-syntax.js";
+import { type Primitive, type StaticAtom, staticMagnitude, bindingNameRole, receiverNameRole, typeHeadName,
+    typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
+import { Identifier } from "../syntax/production.js";
+import { sameTypeId, type TypeId, type TypeList } from "../types/type-rows.js";
+import { type TypeBinder, typeSource, extentInput } from "../names/symbol.js";
+import { kindVariable } from "../types/domains.js";
+import { Id } from "../base/id.js";
+import { issueKIND03, issueSIG09 } from "../diagnostics/codes.js";
+import type { Bindings } from "../names/scopes.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Types } from "../types/formation.js";
+import { Kinds } from "./kinds.js";
+import { inputPosition, storagePosition } from "../types/requirements.js";
+import { Substitutions } from "../types/substitution.js";
+import { Annotations, TypeReader } from "./type-syntax.js";
+
+// A prepared annotation uses the same type and kind rules in a signature and in a body.
+export class Ranges {
+    private annotations: mut<Annotations, annotations>;
+    private substitutions: mut<Substitutions, substitutions>;
+    private kinds: mut<Kinds, kinds>;
+    private items: mut<TypeList, items>;
+
+    constructor(annotations: mut<Annotations>, substitutions: mut<Substitutions>, kinds: mut<Kinds>, items: mut<TypeList>) {
+        this.annotations = annotations;
+        this.substitutions = substitutions;
+        this.kinds = kinds;
+        this.items = items;
+    }
+
+    private translate(this: mut<Ranges>, bindings: Bindings, node: NodeId, types: mut<Types>,
+        reports: mut<Reports>): TypeId | null {
+        let reader = new TypeReader(bindings, this.annotations, this.items, this.substitutions.requirements());
+        return reader.resolve(node, types, reports);
+    }
+
+    private named(this: mut<Ranges>, bindings: Bindings, types: mut<Types>, node: NodeId,
+        direct: NodeId | null, reports: mut<Reports>): TypeId | null {
+        let names = new NamedTypes(bindings, this.annotations, this.kinds, this.substitutions, this.items);
+        return names.named(node, types, direct !== null && direct.same(node), reports);
+    }
+
+    form(this: mut<Ranges>, bindings: Bindings, types: mut<Types>,
+        written: WrittenRange, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const start = written.root.position;
+        const end = written.end;
+        const direct = written.direct;
+        const self = written.self;
+        const role = written.role;
+        for (let after = end; after > start; after -= 1) {
+            const node = new Id<Node>(after - 1);
+            if (bindings.originTerm(node)) continue;
+            const kind = syntax.production(node);
+            if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
+                || kind.role.same(typeHeadName))) continue;
+            if (is<StaticAtom>(kind) && kind.same(staticMagnitude)) continue;
+            const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node);
+            if (input !== null) {
+                if (this.annotations.get(node) !== null) continue;
+                if (bindings.wildcardOwner(node) !== null) {
+                    this.annotations.assign(node, types.wildcard());
+                    continue;
+                }
+                const domain = this.annotations.inputDomain(types, input);
+                if (domain === null) throw new Error("Missing static domain");
+                const target = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.sourceType(node) : null;
+                const term = isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
+                    : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
+                if (reports.stopped()) return false;
+                if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
+                else if (!reports.report(Finding.plain(issueKIND03,
+                    syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
+                continue;
+            }
+            if (isStaticLiteral(syntax, node)) {
+                if ((direct === null || direct.position !== node.position) && !reports.report(Finding.plain(issueKIND03,
+                    syntax.span(node), null))) return false;
+                continue;
+            }
+            if ((is<Primitive>(kind) && kind.same(primitiveSelfType))) {
+                if (self !== null) this.annotations.assign(node, self);
+                else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) return false;
+                continue;
+            }
+            const type = (is<Identifier>(kind) && kind.role.same(typeNameRole)) || is<TypeApplication>(kind)
+                ? this.named(bindings, types, node, direct, reports)
+                : this.translate(bindings, node, types, reports);
+            if (reports.stopped()) return false;
+            if (type !== null) this.annotations.assign(node, type);
+        }
+        if (role !== null && (role.local() || role.pattern())) {
+            const site = new Id<Node>(start);
+            const type = this.annotations.get(site);
+            if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
+                this.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
+                if (reports.stopped()) return false;
+            }
+        }
+        return true;
+    }
+}

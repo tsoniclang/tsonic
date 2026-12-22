@@ -96,8 +96,8 @@ export function checkTemplates(client, check, accepted) {
         const rejected = check({ "entry.ts": text });
         const index = text.indexOf("a[0]");
         assert.equal(rejected.program, null);
-        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
-            [["INDEX01", index + 2, index, 0, 0]]);
+        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", index + 2, [index, text.indexOf("first<0>")], 0, 0]]);
         const acceptedOne = accepted(check({ "entry.ts": source(1) }));
         assert.equal(client().instanceCount(acceptedOne), 2);
     });
@@ -143,5 +143,40 @@ export function checkTemplates(client, check, accepted) {
             export function empty<T>(a: owned<FixedArray<T, 0>>): void {}
             export function pass<T>(value: owned<T>): T { return move(value); }
         ` }));
+    });
+
+    test("a local dimension has one meaning in annotations, calls, constructors and factories", () => {
+        const files = { "entry.ts": `
+            import { FixedArray, Fin } from "tsonic/collections";
+            class Tag<N extends comptime<uint32>> {}
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n: uint32 = 1 + 1;
+                if (flag) { new Tag<n>(); }
+                const a: FixedArray<int32, n> = new FixedArray<int32, n>(1, 2);
+                const b: Fin<n> | null = Fin.from<n>(1);
+                return size<n>();
+            }
+        ` };
+        accepted(check(files));
+    });
+
+    test("static use needs a live constant on every continuing path", () => {
+        const example = (statement) => `
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n = uint32(2);
+                ${statement}
+                return size<n>();
+            }
+        `;
+        accepted(check({ "entry.ts": example("if (flag) { move(n); return 0; }") }));
+        for (const statement of ["move(n);", "if (flag) { move(n); }"]) {
+            const text = example(statement);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]]);
+        }
     });
 }
