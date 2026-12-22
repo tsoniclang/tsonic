@@ -706,10 +706,10 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (headers.types().kind(delivered) === "Never") continue;
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
-            if (action.outcome === "Either" || action.outcome === "Else") {
+            if (action.outcome.second) {
                 pending.add(new Requirement(syntax.child(node, count - 1), demand.exclusive, demand.required, demand.transfer));
             }
-            if (action.outcome === "Either" || action.outcome === "Then") {
+            if (action.outcome.first) {
                 pending.add(new Requirement(syntax.child(node, count - 2), demand.exclusive, demand.required, demand.transfer));
             }
             continue;

@@ -1,9 +1,10 @@
+import { type BranchOutcome, thenOnly, elseOnly, eitherArm } from "../check/control.js";
 import { formArrow } from "../syntax/forms.js";
 import { linkInterface } from "../check/specialize.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import { type BranchOutcome, selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/operations.js";
+import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
@@ -716,7 +717,7 @@ export class ScalarFacts {
         reports: mut<Reports>): BranchOutcome | null {
         const answer = this.query(syntax, builder, headers, node, reports, true);
         if (answer === null) return null;
-        return answer.value === true ? "Then" : answer.value === false ? "Else" : "Either";
+        return answer.value === true ? thenOnly : answer.value === false ? elseOnly : eitherArm;
     }
 
     operand(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,

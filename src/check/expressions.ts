@@ -1,3 +1,4 @@
+import { type BranchOutcome, thenOnly, eitherArm, neitherArm } from "./control.js";
 import { formArrow, formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct,
     formExpressionStatement, formExternalFunction, formFalseLiteral, formFor, formForUpdate, formGroupedExpression,
     formIf, formIndex, formLet, formLogicalAnd, formLogicalNot, formLogicalOr, formMember, formNullLiteral,
@@ -26,7 +27,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, Suspension, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
+import { type Action, Suspension, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
 export class Visit {
     acknowledgement: NodeId | null;
@@ -212,7 +213,7 @@ export class Visit {
             decision = testEdges(syntax, builder, owner, headers, test, composed, locals, reports);
             if (reports.stopped()) return;
         }
-        if (this.blocked) decision = new Edges("Neither", null);
+        if (this.blocked) decision = new Edges(neitherArm, null);
         this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, headers.types(), reports);
     }
 
@@ -495,12 +496,12 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formWhile) || kind.same(formFor) || kind.same(formIf)) {
         const test = kind.same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
         const result = headers.editTypes().primitive("Void");
-        if (test === null) return new Branch(result, "Then", null);
+        if (test === null) return new Branch(result, thenOnly, null);
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
-        if (visit.blocked) return new Branch(result, "Neither", null);
+        if (visit.blocked) return new Branch(result, neitherArm, null);
         const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, composed, locals, reports);
         if (reports.stopped()) return null;
-        return new Branch(result, edges === null ? "Either" : edges.outcome, edges === null ? null : edges.refinement);
+        return new Branch(result, edges === null ? eitherArm : edges.outcome, edges === null ? null : edges.refinement);
     }
     if (kind.same(formTrueLiteral)) return new EvaluationAction("True", headers.editTypes().primitive("Boolean"));
     if (kind.same(formFalseLiteral)) return new EvaluationAction("False", headers.editTypes().primitive("Boolean"));

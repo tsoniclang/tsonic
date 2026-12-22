@@ -12,7 +12,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
-    openLoop, startTry, jumpExit, exitThrow, exitBreak, exitNormal, exitReturn, exitNoReturn } from "./control.js";
+    openLoop, startTry, jumpExit, exitThrow, exitBreak, exitNormal, exitReturn, exitNoReturn, eitherArm } from "./control.js";
 import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
@@ -306,7 +306,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!accepted) scan.reject();
         if (form.same(formIf)) {
             const action = builder.action(statement);
-            const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
+            const outcome = action !== null && action.kind === "Branch" ? action.outcome : eitherArm;
             appendRow(scan.branches, locals.writes.split(statement));
             if (action !== null && action.kind === "Branch" && !applyEdge(locals.writes, headers.types(), action.refinement, true,
                 syntax.span(statement), reports)) return false;

@@ -7,7 +7,7 @@ import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Feedback } from "./dependencies.js";
-import { type Control, exitBreak, exitContinue, exitNoReturn } from "./control.js";
+import { type Control, exitBreak, exitContinue, exitNoReturn, eitherArm } from "./control.js";
 import { type BodyBuilder, type BodyMark, Completion, type ExitStreamId } from "./contexts.js";
 import { checkStatement, type Statement } from "./statements.js";
 import { Incoming } from "./initialization.js";
@@ -90,7 +90,7 @@ export class Repetition {
             builder.editScopes().record(this.exits, new Completion(exitNoReturn, node, null));
         }
         const action = builder.action(node);
-        const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
+        const outcome = action !== null && action.kind === "Branch" ? action.outcome : eitherArm;
         control.open(syntax, this.initialStop !== null, outcome, locals.pendingTruth());
         if (control.skips()) {
             const mark = locals.writes.mark();

@@ -351,8 +351,12 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const condition = form.same(formIf) ? syntax.child(site, 0) : syntax.loopTest(site);
             const test = condition === null ? null : bodies.actionAt(condition);
             const type = test === null ? null : headers.types().kind(test.type);
-            if (operation.kind !== "Branch" || (condition === null ? operation.outcome !== "Then" : type !== "Boolean" && type !== "Never")
-                || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
+            if (operation.kind !== "Branch") throw new Error("Missing branch");
+            if (condition === null) {
+                if (!operation.outcome.first || operation.outcome.second) throw new Error("Conditional exit without a test");
+            } else if (type === "Never" ? !operation.outcome.neither() : type !== "Boolean") {
+                throw new Error("Invalid discriminator");
+            }
         }
         if ((form.same(formConditional) && operation.kind !== "Conditional") || (form.same(formCoalesce) && operation.kind !== "Coalesce")
             || (form.same(formLogicalAnd) && operation.kind !== "AndThen") || (form.same(formLogicalOr) && operation.kind !== "OrElse")) {

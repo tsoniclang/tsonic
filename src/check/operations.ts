@@ -1,5 +1,5 @@
 import { type SyntaxForm, formDecorator, formPrivate, formPublic, formReadonly, formStatic } from "../syntax/forms.js";
-import { type ExitReason, exitBreak, exitContinue } from "./control.js";
+import { type BranchOutcome, type ExitReason, exitBreak, exitContinue } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
@@ -57,8 +57,6 @@ export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | C
     | Branch | Protection | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
     | IndexSelection | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
     | SourceCall | ExternalCall | UnsafeAction | ValueCall | ConversionTarget | Conversion | ArrowInput | Closure | MoveClosure;
-
-export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
 type SuspensionKind = "Await" | "Yield";
 

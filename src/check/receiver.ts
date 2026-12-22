@@ -341,8 +341,8 @@ class ReplacementGraph {
             }
             if (action.kind === "Conditional" || action.kind === "Coalesce") {
                 const count = syntax.childCount(site);
-                if (action.outcome === "Then" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 2), path);
-                if (action.outcome === "Else" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 1), path);
+                if (action.outcome.first) this.demand(owner, syntax.child(site, count - 2), path);
+                if (action.outcome.second) this.demand(owner, syntax.child(site, count - 1), path);
                 continue;
             }
             if (action.kind === "IndexRead" || action.kind === "IndexPlace") {

@@ -8,7 +8,7 @@ import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
-import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
@@ -20,6 +20,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
 export type NumericOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder" | "BitAnd" | "BitOr" |
     "BitXor" | "ShiftLeft" | "ShiftRight" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Positive" |
@@ -445,7 +447,9 @@ export class CheckedUse {
                 && action.kind !== "AndThen" && action.kind !== "OrElse")) {
             throw new Error("Not a branch");
         }
-        return action.outcome;
+        const outcome = action.outcome;
+        if (outcome.first) return outcome.second ? "Either" : "Then";
+        return outcome.second ? "Else" : "Neither";
     }
 
     catchReachable(): boolean { return protection(this.#data.bodies, this.#node).catches; }

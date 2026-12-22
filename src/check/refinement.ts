@@ -1,3 +1,4 @@
+import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
 import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
@@ -11,7 +12,7 @@ import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
-import { type BranchOutcome, Refinement, Refinements } from "./operations.js";
+import { Refinement, Refinements } from "./operations.js";
 
 export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
     const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
@@ -51,7 +52,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Edges {
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
-    const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
+    const outcome = types.kind(whenTrue) === "Never" ? elseOnly : types.kind(whenFalse) === "Never" ? thenOnly : eitherArm;
     const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
     if (place === null || place.uncertain !== null) return new Edges(outcome, null);
     const proof = syntax.span(subject);
@@ -79,10 +80,10 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
             else reversed.prepend(opposite);
         }
         const truth = composed.outcome;
-        return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
+        return new Edges(branchOutcome(truth.second, truth.first), reversed);
     }
     if (action !== null && (action.kind === "True" || action.kind === "False")) {
-        return new Edges((action.kind === "True") === positive ? "Then" : "Else", null);
+        return new Edges((action.kind === "True") === positive ? thenOnly : elseOnly, null);
     }
     if (action !== null && action.kind === "TypeTest") {
         return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive, writes);
@@ -150,10 +151,6 @@ export function armOrder(kind: SyntaxForm): ArmOrder | null {
     return null;
 }
 
-function allows(outcome: BranchOutcome, truth: boolean): boolean {
-    return outcome === "Either" || outcome === (truth ? "Then" : "Else");
-}
-
 function evaluatedLeft(left: Refinements | null, right: Refinements | null, writes: Initialization, site: Span,
     reports: mut<Reports>): Refinements | null {
     if (left === null) return null;
@@ -180,8 +177,8 @@ function evaluatedLeft(left: Refinements | null, right: Refinements | null, writ
 function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, additions: Refinements | null,
     rightFacts: Refinements | null, right: BranchOutcome, runs: boolean, skips: boolean, site: Span,
     reports: mut<Reports>): Edges | null {
-    const direct = runs && allows(right, and);
-    const indirect = runs && allows(right, !and);
+    const direct = runs && right.allows(and);
+    const indirect = runs && right.allows(!and);
     let combined: Refinements | null = null;
     for (let group: uint32 = 0; group < 2; group += 1) {
         const facts: borrow<Refinements | null> = group === 0 ? additions : rightFacts;
@@ -205,7 +202,7 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
-    return new Edges(positive ? negative ? "Either" : "Then" : negative ? "Else" : "Neither", combined);
+    return new Edges(branchOutcome(positive, negative), combined);
 }
 
 export class ExpressionChoice {
@@ -227,10 +224,10 @@ export class ExpressionChoice {
         this.live = writes.live();
         this.split = writes.split(node);
         const taken = order.firstWhenTrue();
-        const outcome = decision === null ? "Either" : decision.outcome;
-        this.first = allows(outcome, taken);
+        const outcome = decision === null ? eitherArm : decision.outcome;
+        this.first = outcome.allows(taken);
         this.runs = this.first;
-        this.second = allows(outcome, !taken);
+        this.second = outcome.allows(!taken);
         this.test = decision === null ? null : decision.refinement;
         writes.enter(this.live && this.first);
         applyEdge(writes, types, this.test, taken, site, reports);
@@ -250,7 +247,7 @@ export class ExpressionChoice {
         // The second edge already has the value from the left.
         const left = this.order.conditional() ? this.first : this.second;
         const right = this.order.conditional() ? this.second : this.first;
-        return left ? right ? "Either" : "Then" : right ? "Else" : "Neither";
+        return branchOutcome(left, right);
     }
 
     alternate(this: mut<ExpressionChoice>, writes: mut<Initialization>, types: Types, reports: mut<Reports>): boolean {
@@ -269,7 +266,7 @@ export class ExpressionChoice {
         const additions = evaluatedLeft(this.test, right === null ? null : right.refinement, locals.writes, this.site, reports);
         if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return null;
         return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions,
-            right === null ? null : right.refinement, right === null ? "Either" : right.outcome,
+            right === null ? null : right.refinement, right === null ? eitherArm : right.outcome,
             this.first, this.second, this.site, reports);
     }
 
@@ -288,5 +285,5 @@ export class ExpressionChoice {
 
 export function absentEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
     test: NodeId, partition: Partition | null, writes: mut<Initialization>): Edges {
-    return partition === null ? new Edges("Else", null) : edges(syntax, builder, owner, types, test, partition, true, writes);
+    return partition === null ? new Edges(elseOnly, null) : edges(syntax, builder, owner, types, test, partition, true, writes);
 }

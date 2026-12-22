@@ -148,7 +148,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             }
             const action = bodies.actionAt(node);
             if (action === null || action.kind !== "Branch") throw new Error("Unclosed loop");
-            if (!stop && control.live() && action.outcome === "Neither") {
+            if (!stop && control.live() && action.outcome.neither()) {
                 const exit = ranges.exit(root, next);
                 if (!exit.kind.same(exitNoReturn) || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
                 stream += 1;
@@ -238,7 +238,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         } else if (control.live() && (kind.same(formReturn) || kind.same(formThrow))) throw new Error("Skipped transfer");
         const action = bodies.actionAt(statement);
         if (kind.same(formIf) && (action === null || action.kind !== "Branch"
-            || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
+            || (control.live() && action.outcome.neither() !== terminal))) throw new Error("Unclosed branch");
         control.advance(syntax, terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
     }
     if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");

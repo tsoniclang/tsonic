@@ -4,7 +4,29 @@ import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } fr
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { BranchOutcome } from "./operations.js";
+
+export class BranchOutcome implements ImplicitlyCopyable {
+    readonly first: boolean;
+    readonly second: boolean;
+
+    constructor(first: boolean, second: boolean) {
+        this.first = first;
+        this.second = second;
+    }
+
+    allows(truth: boolean): boolean { return truth ? this.first : this.second; }
+    both(): boolean { return this.first && this.second; }
+    neither(): boolean { return !this.first && !this.second; }
+}
+
+export const thenOnly = new BranchOutcome(true, false);
+export const elseOnly = new BranchOutcome(false, true);
+export const eitherArm = new BranchOutcome(true, true);
+export const neitherArm = new BranchOutcome(false, false);
+
+export function branchOutcome(first: boolean, second: boolean): BranchOutcome {
+    return first ? second ? eitherArm : thenOnly : second ? elseOnly : neitherArm;
+}
 
 export class ExitReason implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -215,11 +237,11 @@ export class Control {
         const node = this.statement();
         const reached = this.reachable && !initialStop;
         if (this.loops === null) this.loops = createList<Loop>();
-        appendRow(this.loops, new Loop(node, this.reachable, reached && (outcome === "Either" || outcome === "Else"),
-            pending && outcome === "Either", this.proof, this.edge, this.limit));
+        appendRow(this.loops, new Loop(node, this.reachable, reached && outcome.second,
+            pending && outcome.both(), this.proof, this.edge, this.limit));
         this.edge = backEdge;
         this.limit = syntax.subtreeEnd(node);
-        this.reachable = reached && (outcome === "Either" || outcome === "Then");
+        this.reachable = reached && outcome.first;
         this.proof = this.reachable ? nextStatement | nextOrBreak : 0;
         this.index = syntax.loopBody(node).index();
     }
@@ -295,11 +317,11 @@ export class Control {
             return;
         }
         if (this.branches === null) this.branches = createList<Fork>();
-        appendRow(this.branches, new Fork(node, this.reachable && outcome !== "Then" && outcome !== "Neither",
-            pending && outcome === "Either", this.proof, this.edge, this.limit));
+        appendRow(this.branches, new Fork(node, this.reachable && outcome.second,
+            pending && outcome.both(), this.proof, this.edge, this.limit));
         this.edge = alternateBranch;
         this.limit = syntax.childCount(node) === 3 ? syntax.child(node, 2).index() : syntax.subtreeEnd(node);
-        this.reachable = this.reachable && outcome !== "Else" && outcome !== "Neither";
+        this.reachable = this.reachable && outcome.first;
         if (!this.reachable) this.proof = terminalProof(this.proof);
         this.index = syntax.child(node, 1).index();
     }

@@ -3,7 +3,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
-import type { BranchOutcome } from "./operations.js";
+import type { BranchOutcome } from "./control.js";
 import type { OperandExit } from "./operand-exits.js";
 import type { PlaceId } from "./places.js";
 
@@ -129,8 +129,8 @@ class Arms implements ImplicitlyCopyable {
 
     constructor(node: NodeId, outcome: BranchOutcome) {
         this.node = node;
-        this.left = outcome === "Then" || outcome === "Either";
-        this.right = outcome === "Else" || outcome === "Either";
+        this.left = outcome.first;
+        this.right = outcome.second;
     }
 }
 
