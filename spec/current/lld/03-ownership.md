@@ -250,7 +250,7 @@ If the place is certainly one whole slot or field, the new entries replace the o
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
-| program/layouts (not written yet) | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
+| program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
 These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.
 
