@@ -18,9 +18,11 @@ export function emit(api, {result, bridges, target, hostRoot}, provider) {
         }
         bindings.push(item.binding);
     }
+    // A client has no compiler entry and uses only a part of the platform.
+    if (hostRoot === null) remaining.clear();
     if (target === null) for (const key of ["concat","decimal","binaryDigits","integerDigits"]) remaining.delete(key);
     if (remaining.size) throw Error("Unused platform operations " + [...remaining]);
-    const selections = [api.compilerSelection(program, hostRoot, "checkSource")];
+    const selections = hostRoot === null ? [] : [api.compilerSelection(program, hostRoot, "checkSource")];
     if (target !== null) selections.push(api.compilerSelection(program, target, "emitJavaScript"));
     const selected = [];
     for (let i = 0, count = api.entryCount(result); i < count; ++i) {

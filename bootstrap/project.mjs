@@ -21,7 +21,7 @@ export async function frontend(read = path => readFile(new URL("../src/" + path,
     return { spec, files };
 }
 
-function contract(api, key, external) {
+export function contract(api, key, external) {
     if (!external) return null;
     const parameter = p => api.parameter(p.normalWrite, p.failureWrite, p.retained, p.callback, p.condition, p.obligation);
     const operation = op => api.operation(op.start, op.parameters.map(parameter), op.failure,
