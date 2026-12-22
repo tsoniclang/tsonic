@@ -139,7 +139,7 @@ class Expressions {
         const first = task.yes === null;
         const child = first ? task.fork.yes : task.fork.no;
         if (child === null) this.put(constant(frame, row.type, truth(first)));
-        else this.push(new Visit(child, ownedPassing));
+        else this.push(new Visit(child, task.fork.mode));
     }
 
     private finish(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
@@ -149,7 +149,7 @@ class Expressions {
         if (is<DirectCall>(op)) {
             value = invoke(frame, row, op, this.values);
         } else if (is<Choice | ShortCircuit>(op)) {
-            const fork = Fork.begin(frame, rows, row, popRow(this.values));
+            const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
             this.arm(frame, row, new Arm(visit, fork, null));
             return;
         } else if (is<Comparison | Calculation>(op)) {

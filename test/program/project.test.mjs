@@ -129,3 +129,14 @@ test("finish and missing construction diagnostics use the closing brace", () => 
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, "}"]]);
     }
 });
+
+test("a local or returned loan checks each conditional arm independently", () => {
+    for (const statement of ["return flag ? x : 2;", "let q:mut<int32> = flag ? x : 2; return x;"]) {
+        const text = "export function run(flag:boolean,x:mut<int32>):mut<int32>{" + statement + "}";
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [["LOAN01", "2"]]);
+    }
+    const changed = "function change(n:mut<int32>):void{} export function run(f:boolean,x:mut<int32>,y:mut<int32>):void{" +
+        "change(f?x:y);}";
+    assert.deepEqual(check({ "entry.ts": changed }).diagnostics.map(d => d.code), ["ACCESS01"]);
+});
