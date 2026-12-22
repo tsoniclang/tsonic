@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check } from "../fixtures/consumer.ts";
 
 const leaf = "class Leaf{value:int32;other:int32;readonly fixed:int32;constructor(value:int32,other:int32,fixed:int32){this.value=value;this.other=other;this.fixed=fixed;}peek():int32{return this.value;}}";

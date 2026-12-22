@@ -1,6 +1,6 @@
+import { resolveHeaders } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveHeaders } from "../../dist/signatures/headers.js";
 import { bound, resolved } from "../fixtures/declarations.ts";
 
 const duplicateText = "export function main(): void {}\nfunction main(): void {}\nfunction main(): boolean {}";

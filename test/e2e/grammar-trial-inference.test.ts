@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 test("generic callable slots use sibling anchors in either order, explicit arguments and written components", () => {

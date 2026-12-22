@@ -1,11 +1,9 @@
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import {
+    EntryId, ModuleId, ModuleKey, NodeId, ProjectLimits, TypeId, UnitSource, decodeSource, leftValue, newSpan,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
 import { test } from "node:test";
-import { EntryId, ModuleId, NodeId, TypeId } from "../../dist/model/ids.js";
-import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
-import { Span } from "../../dist/model/span.js";
 
 test("IDs are nominal and spans may end at the last address", () => {
     const key = new ModuleKey("app", "entry");
@@ -15,9 +13,9 @@ test("IDs are nominal and spans may end at the last address", () => {
     assert.equal(sameDomain, false);
     assert.equal(node.index(), type.index());
     assert.throws(() => new EntryId(-1), RangeError);
-    assert.throws(() => new Span(key, 4, 3), RangeError);
-    assert.throws(() => new Span(key, 0, 2 ** 32), RangeError);
-    const end = new Span(key, 0xffff_ffff, 0xffff_ffff);
+    assert.throws(() => newSpan(key, 4, 3), RangeError);
+    assert.throws(() => newSpan(key, 0, 2 ** 32), RangeError);
+    const end = newSpan(key, 0xffff_ffff, 0xffff_ffff);
     assert.equal(end.within(0xffff_ffff), true);
     assert.equal(end.within(0xffff_fffe), false);
 });

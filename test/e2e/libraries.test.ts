@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Invalid, Limited, ModuleKey, ProjectLimits, ProjectRoot,
-    Rejected, SourceInput, SourceProject } from "@tsonic/host";
+    Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { evaluation, generous, good, source } from "../fixtures/consumer.ts";
 
 const first = new ModuleKey("alpha", "common");

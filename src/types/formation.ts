@@ -1,10 +1,9 @@
 import { OriginLayouts } from "./origin-projection.js";
 import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
-import { kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
+import { primitiveCount, primitiveSlot, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
 import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
-import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
 import { libraryArity, type TransferCapability } from "../model/core.js";
@@ -12,13 +11,13 @@ import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, Fin, FixedArray, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { TypeBounds } from "./bounds.js";
 import { TypeList, type PassingMode, mutablePassing, decodeMode, type ParameterList, TypeRange, Signature, Variable,
-    TypeRow, Nominal, ConstructorType, Application, StaticValue, primitiveCount, Environment, Environments } from "./type-rows.js";
+    TypeRow, Nominal, ConstructorType, Application, StaticValue, Environment, Environments } from "./type-rows.js";
 
 export class Types {
     bounds: TypeBounds;
@@ -34,7 +33,7 @@ export class Types {
     private instances: List<Nominal>;
     private ranges: List<TypeRange>;
     private hole: TypeId | null;
-    private primitives: Words;
+    private primitives: FixedArray<uint32, primitiveCount>;
     private variables: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
@@ -90,7 +89,7 @@ export class Types {
         this.storageHead = 0;
         this.unions = new PairIndex();
         this.slots = new TypeList();
-        this.primitives = allocateWords(primitiveCount);
+        this.primitives = new FixedArray<uint32, primitiveCount>();
     }
 
     count(): uint32 { return rowCount(this.rows); }
@@ -143,8 +142,8 @@ export class Types {
         return this.slots.at(signature.start + position);
     }
 
-    private knownPrimitive(slot: uint32): TypeId | null {
-        const end = readWord(this.primitives, slot);
+    private knownPrimitive(slot: Fin<primitiveCount>): TypeId | null {
+        const end = this.primitives[slot];
         return end === 0 ? null : new TypeId(end - 1);
     }
 
@@ -164,18 +163,19 @@ export class Types {
         if (bounded !== null) return bounded.type;
         const scalar = constantScalar(value);
         const kind = scalar === null ? kindString : scalar.kind;
-        const id = this.knownPrimitive(kind.primitiveSlot());
+        const id = this.knownPrimitive(primitiveSlot(kind.ordinal()));
         if (id === null) throw new Error("Missing constant domain");
         return id;
     }
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
-        const slot = kind.primitiveSlot();
+        const ordinal = kind.ordinal();
+        const slot = primitiveSlot(ordinal);
         const known = this.knownPrimitive(slot);
         if (known !== null) return known;
         const id = new TypeId(this.count());
-        appendRow(this.rows, new TypeRow(kind, slot));
-        writeWord(this.primitives, slot, rowCount(this.rows));
+        appendRow(this.rows, new TypeRow(kind, ordinal));
+        this.primitives[slot] = rowCount(this.rows);
         return id;
     }
 

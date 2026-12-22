@@ -1,7 +1,8 @@
-import { formBindingName, formBlock, formFunction, formModule, formVoidType, type SyntaxForm } from "../../dist/syntax/forms.js";
+import {
+    type SyntaxForm, formBindingName, formBlock, formFunction, formModule, formVoidType, parseModule,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseModule } from "../../dist/syntax/declarations.js";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
 test("parses two functions with spans and roles", () => {
@@ -15,15 +16,15 @@ test("parses two functions with spans and roles", () => {
     assert.equal(reports.errorCount(), 0);
     assert.equal(tree.count(), 9);
     const root = tree.file(0).root();
-    assert.equal(tree.kind(root), formModule);
+    assert.deepEqual(tree.kind(root), formModule);
     assert.deepEqual([tree.span(root).start(), tree.span(root).end()], [0, 58]);
     assert.equal(tree.childCount(root), 2);
     const helper = tree.child(root, 0);
     const main = tree.child(root, 1);
     assert.equal(helper.index(), 1);
     assert.equal(main.index(), 5);
-    assert.equal(tree.kind(helper), formFunction);
-    assert.equal(tree.kind(main), formFunction);
+    assert.deepEqual(tree.kind(helper), formFunction);
+    assert.deepEqual(tree.kind(main), formFunction);
     assert.deepEqual([tree.span(helper).start(), tree.span(helper).end()], [0, 26]);
     assert.deepEqual([tree.span(main).start(), tree.span(main).end()], [27, 58]);
     const helperName = tree.child(helper, 0);
@@ -33,7 +34,7 @@ test("parses two functions with spans and roles", () => {
     const mainResult = tree.child(main, 1);
     const mainBlock = tree.child(main, 2);
     const checkNode = (node: typeof helperName, kind: SyntaxForm, position: number, start: number, end: number): void => {
-        assert.equal(tree.kind(node), kind);
+        assert.ok(tree.kind(node).same(kind));
         assert.equal(node.index(), position);
         assert.equal(tree.childCount(node), 0);
         assert.deepEqual([tree.span(node).start(), tree.span(node).end()], [start, end]);

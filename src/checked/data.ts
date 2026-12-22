@@ -5,6 +5,7 @@ import type { Choice } from "../platform/choice.js";
 import { move, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
+import { KindNames } from "./use-kinds.js";
 import { References } from "./references.js";
 
 export class ApplicationEntry {
@@ -19,6 +20,7 @@ export class ApplicationEntry {
 
 export class ProgramData {
     readonly refs: References;
+    readonly names: KindNames;
     readonly bindings: Bindings;
     readonly headers: Headers;
     readonly bodies: Bodies;
@@ -27,6 +29,7 @@ export class ProgramData {
     constructor(bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>,
         selected: owned<Choice<ApplicationEntry, Uint32Vector>>) {
         this.refs = new References();
+        this.names = new KindNames();
         this.bindings = move(bindings);
         this.headers = move(headers);
         this.bodies = move(bodies);

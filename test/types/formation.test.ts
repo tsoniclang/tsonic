@@ -1,8 +1,8 @@
-import { kindBoolean, kindString, kindVoid } from "../../dist/model/type-kinds.js";
-import { readPassing, mutablePassing } from "../../dist/types/type-rows.js";
+import {
+    ParameterList, Types, kindBoolean, kindString, kindVoid, mutablePassing, readPassing,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ParameterList, Types } from "../../dist/types/formation.js";
 
 test("type equality is structural and unaffected by interning order", () => {
     for (const first of ["Void", "Boolean"]) {
@@ -69,7 +69,7 @@ test("the mode of every slot determines callable identity, never a distinct over
         identities.add(signature.index());
         domains.add(types.domain(signature));
         for (let slot = 0; slot < 6; slot += 1) {
-            assert.equal(types.parameterAccess(signature, slot), mask & (1 << slot) ? mutablePassing : readPassing);
+            assert.deepEqual(types.parameterAccess(signature, slot), mask & (1 << slot) ? mutablePassing : readPassing);
         }
     }
     assert.equal(identities.size, 64);

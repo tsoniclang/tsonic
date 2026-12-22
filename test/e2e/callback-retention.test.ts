@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Rejected, checkSource, ExternalModule, ExternalOperation, ExternalParameter, SourceInput,
-    SourceProject, ProjectRoot } from "@tsonic/host";
+    SourceProject, ProjectRoot } from "../reader/client.mjs";
 import { check, generous, good, observe, root } from "../fixtures/consumer.ts";
 
 const view = `

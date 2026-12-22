@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted } from "@tsonic/host";
+import { Accepted } from "../reader/client.mjs";
 import { check, observe } from "../fixtures/consumer.ts";
 
 const source = "function build<T>(): (value:T)=>void { return value => {}; }" +

@@ -1,7 +1,7 @@
+import { Components } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ModuleKey, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
-import { Components } from "../../dist/binding/components.js";
+import { ModuleKey, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
 import { generous } from "../fixtures/consumer.ts";
 import { discovered } from "../fixtures/declarations.ts";
 

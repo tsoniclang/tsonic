@@ -10,6 +10,7 @@ export class HeaderUse implements ImplicitlyCopyable {
         this.code = code;
     }
 
+    ordinal(): uint32 { return this.code; }
     same(other: HeaderUse): boolean { return this.code === other.code; }
 
     specialized(): HeaderUse {

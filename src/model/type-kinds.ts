@@ -1,4 +1,12 @@
-import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { Error, Fin, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+
+export const primitiveCount: uint32 = 15;
+
+export function primitiveSlot(ordinal: uint32): Fin<primitiveCount> {
+    const slot = Fin.from<primitiveCount>(ordinal);
+    if (slot === null) throw new Error("Expected primitive");
+    return slot;
+}
 
 // Primitive and library slots are dense within their respective interning tables.
 export class Kind implements ImplicitlyCopyable {
@@ -14,10 +22,7 @@ export class Kind implements ImplicitlyCopyable {
     collection(): boolean { return this.code === 15 || this.code === 16; }
     library(): boolean { return this.code >= 15 && this.code < 25; }
 
-    primitiveSlot(): uint32 {
-        if (this.code >= 15) throw new Error("Expected primitive");
-        return this.code;
-    }
+    ordinal(): uint32 { return this.code; }
 
     librarySlot(): uint32 {
         if (!this.library()) throw new Error("Expected library type");

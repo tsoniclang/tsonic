@@ -1,9 +1,6 @@
+import { TypeList, Types, kindGuard, kindInt32, kindNever, kindVoid, rowCount } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindGuard, kindInt32, kindNever, kindVoid } from "../../dist/model/type-kinds.js";
-import { rowCount } from "../../dist/platform/list.js";
-import { Types } from "../../dist/types/formation.js";
-import { TypeList } from "../../dist/types/type-rows.js";
 import { parsed } from "../fixtures/declarations.ts";
 
 // Guards have no user-spellable constructor. Void and never are results,

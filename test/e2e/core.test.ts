@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, type CoreRef, Invalid, ModuleKey, ModuleMapping,
-    type NodeRef, type NumericKind, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+    type NodeRef, type NumericKind, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 const domains: [string, NumericKind][] = [

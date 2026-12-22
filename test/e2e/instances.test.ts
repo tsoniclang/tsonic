@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, type NodeRef } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, type NodeRef } from "../reader/client.mjs";
 import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 const choices = `class Example<T>{

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, Limited, ModuleKey, type NodeRef, ProjectLimits,
-    ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+    ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 function observe(program: CheckedProgram) {

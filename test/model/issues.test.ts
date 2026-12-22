@@ -1,20 +1,15 @@
-import { kindBoolean } from "../../dist/model/type-kinds.js";
-import { chargeModule } from "../../dist/model/charges.js";
-import { Location } from "../../dist/model/diagnostics.js";
+import {
+    Finding, type Reports, SourceCursor, type Span, type UnitSource, chargeModule, kindBoolean, newSpan,
+    unitRejection,
+} from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Finding, type SourceIndex } from "../../dist/model/issues.js";
-import type { UnitSource } from "../../dist/model/project.js";
-import { SourceCursor } from "../../dist/model/source.js";
-import { Span } from "../../dist/model/span.js";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
-function linesFor(unit: UnitSource): SourceIndex {
+function unitDiagnostics(reports: Reports, unit: UnitSource) {
     const cursor = new SourceCursor(unit.text());
     while (cursor.read() !== null) {}
-    return {
-        location: span => new Location(span, unit, cursor.lineAt(span.start())),
-    };
+    return unitRejection(reports, unit, cursor);
 }
 
 function spanStart(span: Span | null): number {
@@ -24,8 +19,8 @@ function spanStart(span: Span | null): number {
 
 const sourceText = "export function main(): boolean {}";
 const sourceKey = unitOf(sourceText).key();
-const resultSpan = new Span(sourceKey, 24, 31);
-const bodySpan = new Span(sourceKey, 33, 34);
+const resultSpan = newSpan(sourceKey, 24, 31);
+const bodySpan = newSpan(sourceKey, 33, 34);
 
 test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     const unit = unitOf(sourceText);
@@ -38,8 +33,8 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     assert.equal(reports.hasErrors(), false);
     assert.equal(reports.errorCount(), 0);
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0)), false);
-    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
+    assert.equal(reports.admitNodes(chargeModule, 1, newSpan(unit.key(), 0, 0)), false);
+    assert.throws(() => unitDiagnostics(reports, unit), /truncated rejection/);
     const firstStop = reports.limit();
     assert.equal(firstStop.kind(), "budget");
     assert.equal(firstStop.dimension(), "diagnostics");
@@ -66,8 +61,8 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(reports.report(entryFinding), false);
     assert.equal(reports.stopped(), true);
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0)), false);
-    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
+    assert.equal(reports.admitNodes(chargeModule, 1, newSpan(unit.key(), 0, 0)), false);
+    assert.throws(() => unitDiagnostics(reports, unit), /truncated rejection/);
     const firstStop = reports.limit();
     assert.equal(firstStop.kind(), "budget");
     assert.equal(firstStop.dimension(), "diagnostics");
@@ -93,7 +88,7 @@ test("two diagnostic capacity publishes sorted ENTRY02 and BODY01", () => {
     assert.equal(reports.errorCount(), 2);
     assert.equal(reports.nodeCount(), 0);
 
-    const rejection = reports.rejection(linesFor(unit));
+    const rejection = unitDiagnostics(reports, unit);
     assert.equal(rejection.count(), 2);
     const firstDiagnostic = rejection.at(0);
     const secondDiagnostic = rejection.at(1);
@@ -114,13 +109,13 @@ test("reverse BIND01 attempts sort by span and keep first name as related", () =
     const text = "// 😀\r\nfunction alpha(): void {} function alpha(): void {} function alpha(): void {}";
     const unit = unitOf(text);
     const reports = reportsFor(unit);
-    const firstName = new Span(unit.key(), 16, 21);
-    const secondName = new Span(unit.key(), 42, 47);
-    const thirdName = new Span(unit.key(), 68, 73);
+    const firstName = newSpan(unit.key(), 16, 21);
+    const secondName = newSpan(unit.key(), 42, 47);
+    const thirdName = newSpan(unit.key(), 68, 73);
 
     assert.equal(reports.report(Finding.duplicate(thirdName, firstName)), true);
     assert.equal(reports.report(Finding.duplicate(secondName, firstName)), true);
-    const rejection = reports.rejection(linesFor(unit));
+    const rejection = unitDiagnostics(reports, unit);
     assert.equal(rejection.count(), 2);
     const firstDiagnostic = rejection.at(0);
     const secondDiagnostic = rejection.at(1);

@@ -47,7 +47,7 @@ Counts include physical lines, imports, comments and blanks in tracked `.ts`, `.
 | [model/issues](../../src/model/issues.ts) | 633 | 480 | Published diagnostics and shared span comparison |
 | [check/expressions](../../src/check/expressions.ts) | 628 | 519 | Conditions and short-circuit decisions |
 
-The [statement walker](../../src/check/statements.ts) was close to the guideline. The [argument preview](../../src/check/argument-preview.ts) now owns speculative overload inspection, preservation of the operand prefix and rewind of temporary decisions. The production inventories were updated in the [frontend exporter](../../src/project/node.ts) and [target source list](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/scripts/target-sources.mjs).
+The [statement walker](../../src/check/statements.ts) was close to the guideline. The [argument preview](../../src/check/argument-preview.ts) now owns speculative overload inspection, preservation of the operand prefix and rewind of temporary decisions. The production inventories were updated in the [frontend exporter](../../bootstrap/sources.mjs) and [target source list](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/scripts/target-sources.mjs).
 
 ## Dependency and ownership findings
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, type CheckedUse, Limited, type NodeRef, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, type CheckedUse, Limited, type NodeRef, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function inspect(text: string, index = 0) {

@@ -1,18 +1,15 @@
-import { domainFloat32, domainFloat64 } from "../../dist/model/type-kinds.js";
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import {
+    Literal, ModuleKey, decodeSource, domainFloat32, domainFloat64, encodeLiteral, leftValue, newSpan,
+    readLiteral,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ModuleKey } from "../../dist/model/project.js";
-import { Span } from "../../dist/model/span.js";
-import { Literal, readLiteral } from "../../dist/types/literals.js";
-import { encodeLiteral } from "../../dist/types/numbers.js";
 
 function decimal(text: string) {
     const bytes = new TextEncoder().encode("Ω=" + text);
     const source = leftValue(decodeSource(bytes, bytes.length));
     const literal = new Literal(true);
-    assert.equal(readLiteral(literal, source, new Span(new ModuleKey("test", "literal"), 2, text.length + 2)), true);
+    assert.equal(readLiteral(literal, source, newSpan(new ModuleKey("test", "literal"), 2, text.length + 2)), true);
     return literal;
 }
 

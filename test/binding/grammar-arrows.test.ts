@@ -1,7 +1,7 @@
+import { type NodeId } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bound } from "../fixtures/declarations.ts";
-import type { NodeId } from "../../dist/model/ids.js";
 
 test("arrow arguments shadow an outer parameter only during the body, and restore through nested scopes", () => {
     const text = `function run(input:int32):void{

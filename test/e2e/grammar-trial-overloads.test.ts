@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { check, evaluation, good, observe } from "../fixtures/consumer.ts";
 
 const integer = "function choose(op:(i:int32)=>int32):int32{return op(1);}";

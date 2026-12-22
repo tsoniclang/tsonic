@@ -1,9 +1,7 @@
-import { typeName } from "../../dist/model/type-names.js";
+import { bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bindProject } from "../../dist/binding/scopes.js";
-import { ProjectLimits, ProjectRoot, SourceProject } from "@tsonic/host";
-import { resolveHeaders } from "../../dist/signatures/headers.js";
+import { ProjectLimits, ProjectRoot, SourceProject } from "../reader/client.mjs";
 import { evaluation, root, source } from "../fixtures/consumer.ts";
 import { discovered, resolved } from "../fixtures/declarations.ts";
 

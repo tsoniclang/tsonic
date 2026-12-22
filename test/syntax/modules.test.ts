@@ -1,4 +1,4 @@
-import { formLink, formTypeLink, type SyntaxForm } from "../../dist/syntax/forms.js";
+import { type SyntaxForm, formLink, formTypeLink } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
@@ -21,7 +21,7 @@ test("type and as are contextual names; only a modifier creates a type-only item
             assert.equal(reports.hasErrors(), false, text);
             const item = syntax.child(syntax.file(0).root(), 0);
             const entry = syntax.child(item, 0);
-            assert.equal(syntax.kind(entry), kind, text);
+            assert.ok(syntax.kind(entry).same(kind), text);
             assert.equal(syntax.childCount(entry), alias === null ? 1 : 2);
             assert.equal(syntax.spelling(syntax.child(entry, 0)), name);
             if (alias !== null) assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);

@@ -2,59 +2,64 @@
 
 [Compiler guide](../README.md) / Embed the compiler
 
-The public entry point is [`@tsonic/host`](../../src/index.ts). A host supplies bytes and an explicit inventory. `checkSource` returns one outcome. Only acceptance provides a read-only `CheckedProgram`. A target can inspect that program without parsing the text again.
+Use [`@tsonic/host`](../../bootstrap/host.d.ts) for direct JavaScript calls.
+The [Tsonic API](../../src/index.ts) exposes the complete checked graph to
+compiled readers. Both accept an explicit inventory of bytes. Each package
+instance owns its handles. When emitting JS, import the checking functions
+from `@tsonic/javascript` together with the emitter.
 
 ## Supply a project
 
 ```js
-import {
-    Accepted, EvaluationLimits, ModuleKey, ProjectLimits, ProjectRoot,
-    SourceInput, SourceProject, checkSource
-} from "@tsonic/host";
+import * as host from "@tsonic/host";
 
-const key = new ModuleKey("demo", "entry.ts");
-const source = new TextEncoder().encode("export function main(): void {}");
-const file = new SourceInput(key, "entry.ts", "src/entry.ts", source);
-const limits = new ProjectLimits(
-    8, 65536, 10000, 20, 256, 1000000, 256,
-    new EvaluationLimits(10000, 64, 1000000)
-);
-const project = new SourceProject(ProjectRoot.application(key), [file], [], limits);
-const outcome = checkSource(project);
-if (outcome.kind() === Accepted) {
-    const program = outcome.program();
-    const main = program.entry(program.root().entry()).value();
-    console.log(main.name(), program.type(main.resultType()).value().kind());
+const key = host.moduleKey("demo", "entry.ts");
+const bytes = new TextEncoder().encode("export function main(): void {}");
+const file = host.projectSource(key, "entry.ts", "src/entry.ts", bytes, null);
+const limits = host.projectLimits(8, 65536, 10000, 20, 256, 1000000, 256, 10000, 64, 1000000);
+const input = host.application(key, [file], [], limits, true);
+const result = host.checkSource(input);
+if (host.outcomeKind(result) === "Accepted") {
+    console.log(host.entryName(result, 0), host.entryResult(result, 0));
 }
 ```
 
-**Expected** output is `main Void`. For a two-file project with all refusal branches, read [inspect.mjs](../examples/inspect.mjs).
+This prints `main Void`. The [pixel reader](../examples/inspect.mjs) handles
+two files and all four outcomes.
 
 | Input | How to choose it |
 | --- | --- |
-| `ModuleKey(packageInstance, module)` | Stable identity within the supplied graph. Two package instances can contain the same path. |
-| `SourceInput(key, logicalPath, diagnosticPath, utf8, external?)` | Resolution path, display path and raw bytes. An optional [external contract](providers.md) binds declaration text and effects. |
-| `ProjectRoot.application(key)` | One selected module with an exported concrete `main(): void`. |
-| `ProjectRoot.library([firstKey, secondKey])` | Explicit library roots. Select callable exports later at emission. |
-| `ModuleMapping("demo", "geometry", targetKey)` | Map the bare specifier `geometry` in the importing package instance `demo`. Put mappings in the third `SourceProject` argument. |
-| `SourceProject(root, inputs, mappings, limits, prelude?)` | Use `false` for explicit core imports. Omission enables the normal prelude. |
+| `moduleKey(instance, module)` | Stable identity within the graph. Two package instances can contain the same path. |
+| `projectSource(key, logical, display, utf8, external)` | Resolution path, diagnostic path, bytes and a [contract](providers.md) or `null`. `source(key, path, bytes, external)` uses one path for both. |
+| `application(key, inputs, mappings, limits, prelude)` | One root with an exported concrete `main(): void`. |
+| `library([key], inputs, mappings, limits, prelude)` | One or more explicit roots. Select concrete exports when emitting. |
+| `mapModule("demo", "geometry", key)` | Add this mapping for a bare specifier imported by package instance `demo`. |
+| `prelude` | Pass `true` for the usual built-ins or `false` for explicit imports. |
 
 ### Account for work
 
-`ProjectLimits` takes, in order, module count, total source bytes, syntax nodes, diagnostics, active depth, cumulative semantic work, distinct executable instances and an `EvaluationLimits` object. The latter sets executed steps, simultaneous frames and cumulative storage bytes. The snippet uses example budgets. Adjust them for your project. See [exact charging rules](../../spec/current/implementation/P01/DIAGNOSTICS.md).
+`projectLimits` takes ten unsigned counts. In order they are modules, total
+source bytes, syntax nodes, diagnostics, active depth, cumulative semantic
+work, executable instances, evaluation steps, evaluation frames and
+evaluation storage bytes. The example uses illustrative limits. See the
+[charging rules](../../spec/current/implementation/P01/DIAGNOSTICS.md).
 
 ## Handle every outcome
 
-| `kind()` | Valid accessor | Response |
-| --- | --- | --- |
-| `Invalid` | `inputIssues()` | Inspect `code()`, `field()`, `key()` and `diagnosticPath()`. Repair the inventory or project input. |
-| `Limited` | `limit()` | Inspect budget or capacity, the dimension, requested amount and originating operation. |
-| `Rejected` | `diagnostics()` | Report source errors with primary and related locations. |
-| `Accepted` | `program()` | Read the checked graph or supply it to a target. |
+Call `outcomeKind(result)` first. Reading an absent branch throws.
 
-For a limit, compare `used()`, `requested()` and `ceiling()`. Start at `site()` and follow `request()` until null. Each site names the operation and can provide a module key and span. This helps locate an expensive request inside a specialization or required calculation.
+| Result | Direct JavaScript readers |
+| --- | --- |
+| `Invalid` | `inputIssue`, `inputField`, `inputPath`, `inputPackage` and `inputModule` describe the first malformed input. |
+| `Limited` | `limitKind`, `limitDimension`, `limitUsed`, `limitRequested`, `limitCeiling` and `limitOperation` describe the first unpaid request. The requested width is a `bigint`. |
+| `Rejected` | Iterate `diagnosticCount(result)`. Use `diagnosticCode(result,i)`, `diagnosticPath`, `diagnosticLine`, `diagnosticColumn`, `diagnosticStart`, `diagnosticEnd` and the spelling, production, expected and actual readers. |
+| `Accepted` | `checkedProgram(result)` returns a read-only handle. `moduleCount`, `declarationCount`, `entryCount`, `moduleName`, `entryName` and `entryResult` take the outcome directly. |
 
-A source diagnostic exposes `code()`, `key()`, `diagnosticPath()`, `span()`, `line()`, `column()` and `related()`. Include `production()`, `spelling()`, `expected()` and `actual()` when present. Spans use half-open UTF-16 offsets into decoded text. Lines and columns start at zero. Add one when displaying conventional editor positions. Source byte budgets count UTF-8 bytes.
+For a limit, start at `limitSite(result)` and follow `requestSite(site)` until
+`null`. Read `siteModule(site)` and `siteStart(site)` when present. For a source
+error use `relatedCount(result,i)` and `relatedPath(result,i,j)` with the
+related position readers. Offsets are half-open UTF-16 ranges. Lines and
+columns start at zero. Add one for conventional editor positions.
 
 ### Diagnose a refusal
 
@@ -68,32 +73,29 @@ A source diagnostic exposes `code()`, `key()`, `diagnosticPath()`, `span()`, `li
 | `CONST03` or `CONST04` | Follow the required computation to an ineligible operation or result, or to the specific evaluation fault. |
 | `UNSAFE03` | Check for a statically excluded argument, such as the minimum signed integer passed to the [external magnitude example](providers.md). |
 
-The [published vocabulary](../../src/platform/vocabulary.ts) lists the input, source and reference codes. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
+The [published vocabulary](../../test/reader/vocabulary.d.ts) lists the input, source and reference codes. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
 
 ## Traverse the checked graph
 
-A **reference** identifies an object in this accepted program. A **range** provides `count()` and zero-based `at(i)`. A **read** exposes `ok()` followed by `value()` on success or `issue()` on failure. References belong to one program. Obtain fresh ones after each check.
+The methods in this section belong to the **Tsonic reader**. Link a
+typed consumer with `compile` from `@tsonic/host/build` as shown in
+[inspect.mjs](../examples/inspect.mjs). Its [source](../examples/inspect.ts)
+imports only public program types. The emitted entry points return records
+and scalars to JavaScript.
 
-```js
-function read(result) {
-    if (!result.ok()) throw new Error(result.issue().code());
-    return result.value();
-}
+A **reference** identifies an object in one accepted program. A **range**
+provides `count()` and zero-based `at(i)`. A **read** exposes `ok()` followed by
+`value()` on success or `issue()` on failure. Obtain fresh references after
+each check.
 
-function describeEntry(program, ref) {
-    const entry = read(program.entry(ref));
-    const declaration = read(program.declaration(entry.declaration()));
-    const source = read(program.source(declaration.module()));
-    const body = read(source.node(entry.body()));
-    const exits = read(program.exits(entry.scope(), entry.context()));
-    return {
-        name: entry.name(),
-        file: source.diagnosticPath(),
-        offset: body.span().start(),
-        result: read(program.type(entry.resultType())).kind(),
-        exits: exits.count(),
-        cleanups: exits.cleanupCount()
-    };
+```ts
+import type { CheckedProgram, EntryRef } from "@tsonic/host";
+import type { uint32 } from "tsonic/core";
+
+export function cleanupCount(program: CheckedProgram, ref: EntryRef): uint32 {
+    const read = program.entry(ref);
+    const entry = read.value();
+    return program.exits(entry.scope(), entry.context()).value().cleanupCount();
 }
 ```
 
@@ -113,19 +115,16 @@ Pass `program.root().entry()` for an application. For a library enumerate `progr
 
 The same generic source node can have different concrete types. When lowering an entry, use its `context()`. For exploration, enumerate the contexts of a known operation node. A syntax node can have no checked use.
 
-```js
-function usesOf(program, node) {
-    const contexts = read(program.contexts(node));
-    const kinds = [];
-    for (let i = 0; i < contexts.count(); i++) {
-        const use = program.use(node, contexts.at(i));
-        if (use.ok()) kinds.push(use.value().kind());
-    }
-    return kinds;
+```ts
+import type { CheckedProgram, ContextRef, NodeRef } from "@tsonic/host";
+
+export function useKind(program: CheckedProgram, node: NodeRef, context: ContextRef): string | null {
+    const use = program.use(node, context);
+    return use.ok() ? use.value().kind() : null;
 }
 ```
 
-Dispatch on `kind()` before requesting a kind-specific field. The following groups are a lookup aid. The [use reader](../../src/checked/use.ts) and [vocabulary](../../src/platform/vocabulary.ts) give the complete names.
+Dispatch on `kind()` before requesting a kind-specific field. The following groups are a lookup aid. The [use reader](../../src/checked/use.ts) and [vocabulary](../../test/reader/vocabulary.d.ts) give the complete names.
 
 | Question | Relevant observations |
 | --- | --- |

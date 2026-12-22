@@ -1,10 +1,6 @@
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import { SourceCursor, type SourceText, decodeSource, fits, leftValue } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fits } from "../../dist/model/range.js";
-import { SourceCursor } from "../../dist/model/source.js";
-import { type SourceText } from "../../dist/platform/text.js";
 
 const maximum = 0xffff_ffff;
 const encoder = new TextEncoder();

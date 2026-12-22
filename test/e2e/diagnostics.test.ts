@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Rejected, type SourceCode, type Span } from "@tsonic/host";
+import { Rejected, type SourceCode, type Span } from "../reader/client.mjs";
 import { check, good, root, wrongResult } from "../fixtures/consumer.ts";
 
 function range(span: Span) {

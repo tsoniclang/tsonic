@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, observe } from "../fixtures/consumer.ts";
 
 const touch = "function touch(value:mut<int32>):void{}";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, type CheckedProgram, Rejected, type TypeRef } from "@tsonic/host";
+import { Accepted, type CheckedProgram, Rejected, type TypeRef } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 function assertDimensions(program: CheckedProgram, representation: TypeRef, rows: number, columns: number): void {

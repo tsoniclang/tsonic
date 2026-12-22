@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good } from "../fixtures/consumer.ts";
 
 test("raw spelling remains in source but only the decoded name selects an entry", () => {

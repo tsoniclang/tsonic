@@ -1,9 +1,6 @@
-import { Location } from "../../dist/model/diagnostics.js";
-import { SourceCursor } from "../../dist/model/source.js";
+import { Scanner, SourceCursor, type TokenKind, tokenName, unitRejection } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tokenName, type TokenKind } from "../../dist/model/token.js";
-import { Scanner } from "../../dist/syntax/scan.js";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
 function scan(text: string, diagnostics = 1) {
@@ -30,9 +27,7 @@ function malformed(text: string, code: string) {
     const { unit, scanner, reports, cursor } = scan(text);
     assert.equal(tokenName(scanner.kind()), "Error", text);
     assert.equal(reports.errorCount(), 1);
-    const issue = reports.rejection({
-        location: span => new Location(span, unit, cursor.lineAt(span.start())),
-    }).at(0);
+    const issue = unitRejection(reports, unit, cursor).at(0);
     assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, 0, text.length], text);
     const denied = scan(text, 0);
     assert.equal(denied.reports.stopped(), true);

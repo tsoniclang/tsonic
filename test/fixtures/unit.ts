@@ -1,13 +1,8 @@
-import { budgetWork } from "../../dist/model/charges.js";
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import {
+    Counter, ModuleId, ModuleKey, type ParsedFile, ProjectLimits, Reports, Syntax, UnitSource, appendRow,
+    budgetWork, createList, decodeSource, leftValue,
+} from "../owners/client.mjs";
 import { evaluation } from "./consumer.ts";
-import { ModuleId } from "../../dist/model/ids.js";
-import { Counter } from "../../dist/model/limits.js";
-import { Reports } from "../../dist/model/issues.js";
-import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
-import { appendRow, createList } from "../../dist/platform/list.js";
-import { type ParsedFile, Syntax } from "../../dist/syntax/tree.js";
 
 export function unitOf(text: string, position = 0): UnitSource {
     const source = leftValue(decodeSource(new TextEncoder().encode(text), 0xffff_ffff));

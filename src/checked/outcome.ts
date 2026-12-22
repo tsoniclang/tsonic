@@ -4,8 +4,7 @@ export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/diagnostics.js";
 import type { LimitIssue } from "../model/limits.js";
-import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
@@ -31,13 +30,12 @@ export class InputIssues {
     }
 }
 
-type InputFailure = Choice<InputIssues, LimitIssue>;
-type Failure = Choice<Diagnostics, InputFailure>;
+type Answer = CheckedProgram | Diagnostics | InputIssues | LimitIssue;
 
 export class Outcome {
-    private readonly slot: PrivateRecord<Choice<CheckedProgram, Failure>>;
+    private readonly slot: PrivateRecord<Answer>;
 
-    private constructor(result: owned<Choice<CheckedProgram, Failure>>) {
+    private constructor(result: owned<Answer>) {
         this.slot = storeRecord("Outcome", move(result));
         this.attach();
     }
@@ -45,35 +43,51 @@ export class Outcome {
     private attach(): void { attachRecord(this, this.slot); }
 
     static accepted(program: owned<CheckedProgram>): Outcome {
-        return new Outcome(chooseLeft<CheckedProgram, Failure>(move(program)));
+        return new Outcome(move(program));
     }
 
     static rejected(diagnostics: owned<Diagnostics>): Outcome {
-        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(move(diagnostics))));
+        return new Outcome(move(diagnostics));
     }
 
     static invalid(issue: owned<InputIssue>): Outcome {
-        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
-            chooseLeft<InputIssues, LimitIssue>(new InputIssues(move(issue))))));
+        return new Outcome(new InputIssues(move(issue)));
     }
 
     static limited(limit: owned<LimitIssue>): Outcome {
-        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
-            chooseRight<InputIssues, LimitIssue>(move(limit)))));
+        return new Outcome(move(limit));
     }
 
     kind(): OutcomeKind {
-        const view = readRecord(this, this.slot, "Outcome");
-        if (isLeft(view)) return Accepted;
-        const failure = rightValue(view);
-        if (isLeft(failure)) return Rejected;
-        return isLeft(rightValue(failure)) ? Invalid : Limited;
+        const answer = readRecord(this, this.slot, "Outcome");
+        if (is<CheckedProgram>(answer)) return Accepted;
+        if (is<Diagnostics>(answer)) return Rejected;
+        if (is<InputIssues>(answer)) return Invalid;
+        return Limited;
     }
 
-    program(): borrow<CheckedProgram> { return leftValue(readRecord(this, this.slot, "Outcome")); }
-    diagnostics(): borrow<Diagnostics> { return leftValue(rightValue(readRecord(this, this.slot, "Outcome"))); }
-    inputIssues(): borrow<InputIssues> {
-        return leftValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome"))));
+    // Preserve the public wrong-arm errors of the former nested choices.
+    program(): borrow<CheckedProgram> {
+        const answer = readRecord(this, this.slot, "Outcome");
+        if (is<CheckedProgram>(answer)) return answer;
+        throw new Error("Expected left arm");
     }
-    limit(): borrow<LimitIssue> { return rightValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome")))); }
+
+    diagnostics(): borrow<Diagnostics> {
+        const answer = readRecord(this, this.slot, "Outcome");
+        if (is<Diagnostics>(answer)) return answer;
+        throw new Error(is<CheckedProgram>(answer) ? "Expected right arm" : "Expected left arm");
+    }
+
+    inputIssues(): borrow<InputIssues> {
+        const answer = readRecord(this, this.slot, "Outcome");
+        if (is<InputIssues>(answer)) return answer;
+        throw new Error(is<LimitIssue>(answer) ? "Expected left arm" : "Expected right arm");
+    }
+
+    limit(): borrow<LimitIssue> {
+        const answer = readRecord(this, this.slot, "Outcome");
+        if (is<LimitIssue>(answer)) return answer;
+        throw new Error("Expected right arm");
+    }
 }

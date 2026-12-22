@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, EvaluationLimits, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, EvaluationLimits, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "../reader/client.mjs";
 import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 function rejected(text: string, code: string) {

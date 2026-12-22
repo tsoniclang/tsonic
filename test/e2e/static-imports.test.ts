@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, ModuleKey, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, ModuleKey, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const entryText = 'import { width as alias } from "./relay.js"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}' + good;

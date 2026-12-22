@@ -1,16 +1,10 @@
-import { SourceCursor } from "../../dist/model/source.js";
-import { budgetWork } from "../../dist/model/charges.js";
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import {
+    Counter, ModuleId, ModuleKey, ProjectLimits, Reports, Scanner, SourceCursor, type TokenKind, UnitSource,
+    budgetWork, decodeSource, leftValue, tokenName,
+} from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
-import { ModuleId } from "../../dist/model/ids.js";
-import { Counter } from "../../dist/model/limits.js";
-import { Reports } from "../../dist/model/issues.js";
-import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
-import { tokenName, type TokenKind } from "../../dist/model/token.js";
-import { Scanner } from "../../dist/syntax/scan.js";
 
 interface ExpectedToken {
     readonly kind: TokenKind;

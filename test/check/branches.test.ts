@@ -1,8 +1,6 @@
-import { type Completion } from "../../dist/check/scope-exits.js";
-import { exitReturn } from "../../dist/check/control.js";
+import { type Completion, checkBodies, exitReturn } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkBodies } from "../../dist/check/bodies.js";
 import { scopeExits } from "../fixtures/exits.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
@@ -35,7 +33,7 @@ test("exhaustive four-leaf branches agree with enumerating every reachable norma
             for (let index = 0; index < range.length; index += 1) {
                 const completion: Completion | undefined = range[index];
                 assert.ok(completion);
-                assert.equal(completion.kind, exitReturn);
+                assert.deepEqual(completion.kind, exitReturn);
                 const span = syntax.span(completion.source);
                 assert.equal(input.slice(span.start(), span.end()), index === exits ? "return value;" : "return 0;");
             }

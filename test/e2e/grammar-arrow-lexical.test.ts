@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 test("written and contextual arrow inputs retain distinct slots, lexical binding and grants", () => {

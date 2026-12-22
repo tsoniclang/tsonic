@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, Limited, ProjectLimits, ProjectRoot, Rejected, SourceProject } from "../reader/client.mjs";
 import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const example = "class Box<T>{} type Wrap<T>=Box<T>; " +

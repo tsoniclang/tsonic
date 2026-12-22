@@ -1,7 +1,6 @@
+import { Substitutions, TypeList } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Substitutions } from "../../dist/types/substitution.js";
-import { TypeList } from "../../dist/types/type-rows.js";
 import { resolved } from "../fixtures/declarations.ts";
 
 const classes = `

@@ -1,8 +1,6 @@
-import { exitNormal } from "../../dist/check/control.js";
-import { useKind } from "../../dist/checked/use-kinds.js";
+import { checkBodies, exitNormal, useKind } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkBodies } from "../../dist/check/bodies.js";
 import { scopeExits } from "../fixtures/exits.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
@@ -40,7 +38,7 @@ test("void functions expose distinct checked entries and uses", () => {
         assert.equal(current.body.callableType().index(), headers.callableType(syntax, current.declaration).index());
         assert.equal(current.body.resultType().index(), headers.resultType(syntax, current.declaration).index());
         const scope = bindings.blockScope(current.declaration);
-        assert.equal(scopeExits(bodies, current.context, scope)?.[0]?.kind, exitNormal);
+        assert.deepEqual(scopeExits(bodies, current.context, scope)?.[0]?.kind, exitNormal);
     }
     assert.equal(useKind(bodies, bindings.definition(helper), mainContext), null);
     assert.equal(useKind(bodies, bindings.definition(main), helperContext), null);

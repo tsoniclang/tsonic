@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, observe } from "../fixtures/consumer.ts";
 
 const mutable = "function choose(op:(item:mut<int32>)=>void,mode:int32):void{}";

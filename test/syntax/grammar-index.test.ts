@@ -1,12 +1,9 @@
-import { formCall, formConditional, formIndex, formLess, formMember, formPlusAssign, formShiftRight,
-    formTypeArguments, formUnaryMinus } from "../../dist/syntax/forms.js";
-import { budgetWork } from "../../dist/model/charges.js";
+import {
+    Counter, ProjectLimits, Reports, budgetWork, formCall, formConditional, formIndex, formLess, formMember,
+    formPlusAssign, formShiftRight, formTypeArguments, formUnaryMinus, parseModule,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Counter } from "../../dist/model/limits.js";
-import { Reports } from "../../dist/model/issues.js";
-import { ProjectLimits } from "../../dist/model/project.js";
-import { parseModule } from "../../dist/syntax/declarations.js";
 import { evaluation } from "../fixtures/consumer.ts";
 import { parsed } from "../fixtures/declarations.ts";
 import { unitOf } from "../fixtures/unit.ts";
@@ -23,20 +20,20 @@ test("index selection composes with calls, line breaks, unary and member operati
     const member = syntax.child(sign, 0);
     const outer = syntax.child(member, 0);
     const inner = syntax.child(outer, 0);
-    assert.equal(syntax.kind(sign), formUnaryMinus);
-    assert.equal(syntax.kind(member), formMember);
+    assert.deepEqual(syntax.kind(sign), formUnaryMinus);
+    assert.deepEqual(syntax.kind(member), formMember);
     for (const [index, spelling] of [[outer, chain], [inner, prior]] as const) {
-        assert.equal(syntax.kind(index), formIndex);
+        assert.deepEqual(syntax.kind(index), formIndex);
         assert.equal(syntax.childCount(index), 2);
         const span = syntax.span(index);
         assert.equal(text.slice(span.start(), span.end()), spelling);
     }
     const producer = syntax.child(inner, 0);
-    assert.equal(syntax.kind(producer), formCall);
-    assert.equal(syntax.kind(syntax.child(producer, 1)), formTypeArguments);
-    assert.equal(syntax.kind(syntax.child(inner, 1)), formConditional);
+    assert.deepEqual(syntax.kind(producer), formCall);
+    assert.deepEqual(syntax.kind(syntax.child(producer, 1)), formTypeArguments);
+    assert.deepEqual(syntax.kind(syntax.child(inner, 1)), formConditional);
     const selector = syntax.child(outer, 1);
-    assert.equal(syntax.kind(selector), formCall);
+    assert.deepEqual(syntax.kind(selector), formCall);
     assert.equal(syntax.argumentCount(selector), 2);
 });
 
@@ -46,16 +43,16 @@ test("comparison and generic arguments stay inside the update's sole subscript",
     const statement = syntax.child(syntax.body(syntax.definition(0)), 0);
     const update = syntax.child(statement, 0);
     const place = syntax.child(update, 0);
-    assert.equal(syntax.kind(update), formPlusAssign);
-    assert.equal(syntax.kind(place), formIndex);
+    assert.deepEqual(syntax.kind(update), formPlusAssign);
+    assert.deepEqual(syntax.kind(place), formIndex);
     assert.equal(syntax.spelling(syntax.child(place, 0)), "table");
     const comparison = syntax.child(place, 1);
-    assert.equal(syntax.kind(comparison), formLess);
+    assert.deepEqual(syntax.kind(comparison), formLess);
     assert.equal(syntax.spelling(syntax.child(comparison, 0)), "index");
     const call = syntax.child(comparison, 1);
-    assert.equal(syntax.kind(call), formCall);
-    assert.equal(syntax.kind(syntax.child(call, 1)), formTypeArguments);
-    assert.equal(syntax.kind(syntax.argument(call, 0)), formShiftRight);
+    assert.deepEqual(syntax.kind(call), formCall);
+    assert.deepEqual(syntax.kind(syntax.child(call, 1)), formTypeArguments);
+    assert.deepEqual(syntax.kind(syntax.argument(call, 0)), formShiftRight);
     assert.equal(syntax.spelling(syntax.child(update, 1)), "step");
 });
 

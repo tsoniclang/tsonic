@@ -1,14 +1,20 @@
 import type { NumericDomain } from "../model/type-kinds.js";
-import { actArithmetic, actArrayName, actArrowParameter, actArrowParameterName, actAwait, actBranch, actBreak,
-    actCatchParameter, actCheckOverflow, actClassQualifier, actClosure, actCoalesce, actCompound, actComptime,
-    actComptimeTarget, actConditional, actConditionalFieldWrite, actConstantRead, actConstruct, actContinue,
-    actConversionTarget, actConvert, actCopyTarget, actExplicitCopy, actExplicitMove, actExternalCall,
-    actExternalValue, actFieldPlace, actFieldRead, actFinFactory, actFinFrom, actFixedArrayElements,
-    actFixedArrayZero, actFunctionTarget, actIndexPlace, actIndexRead, actMethodCall, actMethodName, actMethodTarget,
-    actModuleConstant, actMoveClosure, actMoveTarget, actNumeric, actOperatorCall, actOperatorUpdate, actOrElse,
-    actOverflowTarget, actParameterRead, actPatternTarget, actPayloadCopy, actPayloadRead, actReplaceField,
-    actReplaceLocal, actReplaceParameter, actResourceBuild, actResourceCall, actResourceTarget, actSourceCall,
-    actStaticRead, actTry, actTypeTest, actUnsafe, actUnsafeTarget, actValueCall, actYield, type ActionKind } from "./action-kinds.js";
+import { actBranch, actClassQualifier, actClosure, actCoalesce, actComptime, actComptimeTarget, actConstantRead,
+    actConstruct, actConversionTarget, actConvert, actCopyTarget, actExplicitCopy, actExplicitMove,
+    actExternalCall, actFinFrom, actFixedArrayElements, actFixedArrayZero, actMethodCall, actModuleConstant,
+    actMoveClosure, actMoveTarget, actNumeric, actPatternTarget, actResourceBuild, actResourceCall,
+    actResourceTarget, actSourceCall, actStaticRead, actTry, actTypeTest, actValueCall, codeArithmetic,
+    codeArrayName, codeArrowParameter, codeArrowParameterName, codeAwait, codeBranch, codeBreak,
+    codeCatchParameter, codeCheckOverflow, codeClassQualifier, codeClosure, codeCoalesce, codeCompound,
+    codeComptime, codeComptimeTarget, codeConditional, codeConditionalFieldWrite, codeConstantRead, codeConstruct,
+    codeContinue, codeConversionTarget, codeConvert, codeCopyTarget, codeExplicitCopy, codeExplicitMove,
+    codeExternalCall, codeExternalValue, codeFieldPlace, codeFieldRead, codeFinFactory, codeFinFrom,
+    codeFixedArrayElements, codeFixedArrayZero, codeFunctionTarget, codeIndexPlace, codeIndexRead, codeMethodCall,
+    codeMethodName, codeMethodTarget, codeModuleConstant, codeMoveClosure, codeMoveTarget, codeNumeric,
+    codeOperatorCall, codeOperatorUpdate, codeOrElse, codeOverflowTarget, codeParameterRead, codePatternTarget,
+    codePayloadCopy, codePayloadRead, codeReplaceField, codeReplaceLocal, codeReplaceParameter, codeResourceBuild,
+    codeResourceCall, codeResourceTarget, codeSourceCall, codeStaticRead, codeTry, codeTypeTest, codeUnsafe,
+    codeUnsafeTarget, codeValueCall, codeYield, type ActionKind } from "./action-kinds.js";
 import type { BranchOutcome, ExitReason } from "./control.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
@@ -30,105 +36,107 @@ import { type MethodSelection, MethodCall, Construction, SlotCall, Arithmetic, O
     ClassQualifier, ParameterAccess, type NamedFunction, type PatternTarget, TypeTest, ExternalCall, SourceCall,
     type ValueCall } from "./call-actions.js";
 
+export type NumericColumn = Column<NumericAction, codeNumeric, codeNumeric>;
+
 export class Actions {
     private history: List<ActionKind>;
-    staticRead: Column<StaticRead>;
-    comptimeTarget: Column<ComptimeTarget>;
-    comptime: Column<Comptime>;
-    constant: Column<ModuleConstant>;
-    constantRead: Column<ConstantRead>;
-    jump: Column<Jump>;
-    qualifier: Column<ClassQualifier>;
-    slot: Column<SlotCall>;
-    coalesce: Column<Coalesce>;
-    conditional: Column<Conditional>;
-    test: Column<TypeTest>;
-    patternTarget: Column<PatternTarget>;
-    suspension: Column<Suspension>;
-    resource: Column<ResourceBuild>;
-    resourceTarget: Column<ResourceTarget>;
-    resourceCall: Column<ResourceCall>;
-    payload: Column<PayloadSelection>;
-    array: Column<ArrayBuild>;
-    collection: Column<CollectionHead>;
-    finFrom: Column<FinFrom>;
-    branch: Column<Branch>;
-    protection: Column<Protection>;
-    copyTarget: Column<CopyTarget>;
-    explicitCopy: Column<ExplicitCopy>;
-    moveTarget: Column<MoveTarget>;
-    explicitMove: Column<ExplicitMove>;
-    local: Column<LocalAction>;
-    methodCall: Column<MethodCall>;
-    method: Column<MethodSelection>;
-    construction: Column<Construction>;
-    fieldWrite: Column<FieldAction>;
-    index: Column<IndexSelection>;
-    field: Column<FieldSelection>;
-    arithmetic: Column<Arithmetic>;
-    overflow: Column<OverflowAction>;
-    number: Column<NumericAction>;
-    parameter: Column<ParameterAccess>;
-    named: Column<NamedFunction>;
-    sourceCall: Column<SourceCall>;
-    externalCall: Column<ExternalCall>;
-    unsafe: Column<UnsafeAction>;
-    valueCall: Column<ValueCall>;
-    conversionTarget: Column<ConversionTarget>;
-    conversion: Column<Conversion>;
-    arrow: Column<ArrowInput>;
-    closure: Column<Closure>;
-    moveClosure: Column<MoveClosure>;
+    staticRead: Column<StaticRead, codeStaticRead, codeStaticRead>;
+    comptimeTarget: Column<ComptimeTarget, codeComptimeTarget, codeComptimeTarget>;
+    comptime: Column<Comptime, codeComptime, codeComptime>;
+    constant: Column<ModuleConstant, codeModuleConstant, codeModuleConstant>;
+    constantRead: Column<ConstantRead, codeConstantRead, codeConstantRead>;
+    jump: Column<Jump, codeBreak, codeContinue>;
+    qualifier: Column<ClassQualifier, codeClassQualifier, codeClassQualifier>;
+    slot: Column<SlotCall, codeOperatorCall, codeOperatorUpdate>;
+    coalesce: Column<Coalesce, codeCoalesce, codeCoalesce>;
+    conditional: Column<Conditional, codeConditional, codeOrElse>;
+    test: Column<TypeTest, codeTypeTest, codeTypeTest>;
+    patternTarget: Column<PatternTarget, codePatternTarget, codePatternTarget>;
+    suspension: Column<Suspension, codeAwait, codeYield>;
+    resource: Column<ResourceBuild, codeResourceBuild, codeResourceBuild>;
+    resourceTarget: Column<ResourceTarget, codeResourceTarget, codeResourceTarget>;
+    resourceCall: Column<ResourceCall, codeResourceCall, codeResourceCall>;
+    payload: Column<PayloadSelection, codePayloadRead, codePayloadCopy>;
+    array: Column<ArrayBuild, codeFixedArrayZero, codeFixedArrayElements>;
+    collection: Column<CollectionHead, codeArrayName, codeFinFactory>;
+    finFrom: Column<FinFrom, codeFinFrom, codeFinFrom>;
+    branch: Column<Branch, codeBranch, codeBranch>;
+    protection: Column<Protection, codeTry, codeTry>;
+    copyTarget: Column<CopyTarget, codeCopyTarget, codeCopyTarget>;
+    explicitCopy: Column<ExplicitCopy, codeExplicitCopy, codeExplicitCopy>;
+    moveTarget: Column<MoveTarget, codeMoveTarget, codeMoveTarget>;
+    explicitMove: Column<ExplicitMove, codeExplicitMove, codeExplicitMove>;
+    local: Column<LocalAction, codeCatchParameter, codeReplaceLocal>;
+    methodCall: Column<MethodCall, codeMethodCall, codeMethodCall>;
+    method: Column<MethodSelection, codeMethodTarget, codeMethodName>;
+    construction: Column<Construction, codeConstruct, codeConstruct>;
+    fieldWrite: Column<FieldAction, codeConditionalFieldWrite, codeReplaceField>;
+    index: Column<IndexSelection, codeIndexRead, codeIndexPlace>;
+    field: Column<FieldSelection, codeFieldRead, codeFieldPlace>;
+    arithmetic: Column<Arithmetic, codeArithmetic, codeCompound>;
+    overflow: Column<OverflowAction, codeOverflowTarget, codeCheckOverflow>;
+    number: NumericColumn;
+    parameter: Column<ParameterAccess, codeParameterRead, codeReplaceParameter>;
+    named: Column<NamedFunction, codeExternalValue, codeFunctionTarget>;
+    sourceCall: Column<SourceCall, codeSourceCall, codeSourceCall>;
+    externalCall: Column<ExternalCall, codeExternalCall, codeExternalCall>;
+    unsafe: Column<UnsafeAction, codeUnsafe, codeUnsafeTarget>;
+    valueCall: Column<ValueCall, codeValueCall, codeValueCall>;
+    conversionTarget: Column<ConversionTarget, codeConversionTarget, codeConversionTarget>;
+    conversion: Column<Conversion, codeConvert, codeConvert>;
+    arrow: Column<ArrowInput, codeArrowParameter, codeArrowParameterName>;
+    closure: Column<Closure, codeClosure, codeClosure>;
+    moveClosure: Column<MoveClosure, codeMoveClosure, codeMoveClosure>;
 
     constructor() {
         this.history = createList<ActionKind>();
-        this.staticRead = new Column<StaticRead>(actStaticRead, actStaticRead);
-        this.comptimeTarget = new Column<ComptimeTarget>(actComptimeTarget, actComptimeTarget);
-        this.comptime = new Column<Comptime>(actComptime, actComptime);
-        this.constant = new Column<ModuleConstant>(actModuleConstant, actModuleConstant);
-        this.constantRead = new Column<ConstantRead>(actConstantRead, actConstantRead);
-        this.jump = new Column<Jump>(actBreak, actContinue);
-        this.qualifier = new Column<ClassQualifier>(actClassQualifier, actClassQualifier);
-        this.slot = new Column<SlotCall>(actOperatorCall, actOperatorUpdate);
-        this.coalesce = new Column<Coalesce>(actCoalesce, actCoalesce);
-        this.conditional = new Column<Conditional>(actConditional, actOrElse);
-        this.test = new Column<TypeTest>(actTypeTest, actTypeTest);
-        this.patternTarget = new Column<PatternTarget>(actPatternTarget, actPatternTarget);
-        this.suspension = new Column<Suspension>(actAwait, actYield);
-        this.resource = new Column<ResourceBuild>(actResourceBuild, actResourceBuild);
-        this.resourceTarget = new Column<ResourceTarget>(actResourceTarget, actResourceTarget);
-        this.resourceCall = new Column<ResourceCall>(actResourceCall, actResourceCall);
-        this.payload = new Column<PayloadSelection>(actPayloadRead, actPayloadCopy);
-        this.array = new Column<ArrayBuild>(actFixedArrayZero, actFixedArrayElements);
-        this.collection = new Column<CollectionHead>(actArrayName, actFinFactory);
-        this.finFrom = new Column<FinFrom>(actFinFrom, actFinFrom);
-        this.branch = new Column<Branch>(actBranch, actBranch);
-        this.protection = new Column<Protection>(actTry, actTry);
-        this.copyTarget = new Column<CopyTarget>(actCopyTarget, actCopyTarget);
-        this.explicitCopy = new Column<ExplicitCopy>(actExplicitCopy, actExplicitCopy);
-        this.moveTarget = new Column<MoveTarget>(actMoveTarget, actMoveTarget);
-        this.explicitMove = new Column<ExplicitMove>(actExplicitMove, actExplicitMove);
-        this.local = new Column<LocalAction>(actCatchParameter, actReplaceLocal);
-        this.methodCall = new Column<MethodCall>(actMethodCall, actMethodCall);
-        this.method = new Column<MethodSelection>(actMethodTarget, actMethodName);
-        this.construction = new Column<Construction>(actConstruct, actConstruct);
-        this.fieldWrite = new Column<FieldAction>(actConditionalFieldWrite, actReplaceField);
-        this.index = new Column<IndexSelection>(actIndexRead, actIndexPlace);
-        this.field = new Column<FieldSelection>(actFieldRead, actFieldPlace);
-        this.arithmetic = new Column<Arithmetic>(actArithmetic, actCompound);
-        this.overflow = new Column<OverflowAction>(actOverflowTarget, actCheckOverflow);
-        this.number = new Column<NumericAction>(actNumeric, actNumeric);
-        this.parameter = new Column<ParameterAccess>(actParameterRead, actReplaceParameter);
-        this.named = new Column<NamedFunction>(actExternalValue, actFunctionTarget);
-        this.sourceCall = new Column<SourceCall>(actSourceCall, actSourceCall);
-        this.externalCall = new Column<ExternalCall>(actExternalCall, actExternalCall);
-        this.unsafe = new Column<UnsafeAction>(actUnsafe, actUnsafeTarget);
-        this.valueCall = new Column<ValueCall>(actValueCall, actValueCall);
-        this.conversionTarget = new Column<ConversionTarget>(actConversionTarget, actConversionTarget);
-        this.conversion = new Column<Conversion>(actConvert, actConvert);
-        this.arrow = new Column<ArrowInput>(actArrowParameter, actArrowParameterName);
-        this.closure = new Column<Closure>(actClosure, actClosure);
-        this.moveClosure = new Column<MoveClosure>(actMoveClosure, actMoveClosure);
+        this.staticRead = new Column<StaticRead, codeStaticRead, codeStaticRead>();
+        this.comptimeTarget = new Column<ComptimeTarget, codeComptimeTarget, codeComptimeTarget>();
+        this.comptime = new Column<Comptime, codeComptime, codeComptime>();
+        this.constant = new Column<ModuleConstant, codeModuleConstant, codeModuleConstant>();
+        this.constantRead = new Column<ConstantRead, codeConstantRead, codeConstantRead>();
+        this.jump = new Column<Jump, codeBreak, codeContinue>();
+        this.qualifier = new Column<ClassQualifier, codeClassQualifier, codeClassQualifier>();
+        this.slot = new Column<SlotCall, codeOperatorCall, codeOperatorUpdate>();
+        this.coalesce = new Column<Coalesce, codeCoalesce, codeCoalesce>();
+        this.conditional = new Column<Conditional, codeConditional, codeOrElse>();
+        this.test = new Column<TypeTest, codeTypeTest, codeTypeTest>();
+        this.patternTarget = new Column<PatternTarget, codePatternTarget, codePatternTarget>();
+        this.suspension = new Column<Suspension, codeAwait, codeYield>();
+        this.resource = new Column<ResourceBuild, codeResourceBuild, codeResourceBuild>();
+        this.resourceTarget = new Column<ResourceTarget, codeResourceTarget, codeResourceTarget>();
+        this.resourceCall = new Column<ResourceCall, codeResourceCall, codeResourceCall>();
+        this.payload = new Column<PayloadSelection, codePayloadRead, codePayloadCopy>();
+        this.array = new Column<ArrayBuild, codeFixedArrayZero, codeFixedArrayElements>();
+        this.collection = new Column<CollectionHead, codeArrayName, codeFinFactory>();
+        this.finFrom = new Column<FinFrom, codeFinFrom, codeFinFrom>();
+        this.branch = new Column<Branch, codeBranch, codeBranch>();
+        this.protection = new Column<Protection, codeTry, codeTry>();
+        this.copyTarget = new Column<CopyTarget, codeCopyTarget, codeCopyTarget>();
+        this.explicitCopy = new Column<ExplicitCopy, codeExplicitCopy, codeExplicitCopy>();
+        this.moveTarget = new Column<MoveTarget, codeMoveTarget, codeMoveTarget>();
+        this.explicitMove = new Column<ExplicitMove, codeExplicitMove, codeExplicitMove>();
+        this.local = new Column<LocalAction, codeCatchParameter, codeReplaceLocal>();
+        this.methodCall = new Column<MethodCall, codeMethodCall, codeMethodCall>();
+        this.method = new Column<MethodSelection, codeMethodTarget, codeMethodName>();
+        this.construction = new Column<Construction, codeConstruct, codeConstruct>();
+        this.fieldWrite = new Column<FieldAction, codeConditionalFieldWrite, codeReplaceField>();
+        this.index = new Column<IndexSelection, codeIndexRead, codeIndexPlace>();
+        this.field = new Column<FieldSelection, codeFieldRead, codeFieldPlace>();
+        this.arithmetic = new Column<Arithmetic, codeArithmetic, codeCompound>();
+        this.overflow = new Column<OverflowAction, codeOverflowTarget, codeCheckOverflow>();
+        this.number = new Column<NumericAction, codeNumeric, codeNumeric>();
+        this.parameter = new Column<ParameterAccess, codeParameterRead, codeReplaceParameter>();
+        this.named = new Column<NamedFunction, codeExternalValue, codeFunctionTarget>();
+        this.sourceCall = new Column<SourceCall, codeSourceCall, codeSourceCall>();
+        this.externalCall = new Column<ExternalCall, codeExternalCall, codeExternalCall>();
+        this.unsafe = new Column<UnsafeAction, codeUnsafe, codeUnsafeTarget>();
+        this.valueCall = new Column<ValueCall, codeValueCall, codeValueCall>();
+        this.conversionTarget = new Column<ConversionTarget, codeConversionTarget, codeConversionTarget>();
+        this.conversion = new Column<Conversion, codeConvert, codeConvert>();
+        this.arrow = new Column<ArrowInput, codeArrowParameter, codeArrowParameterName>();
+        this.closure = new Column<Closure, codeClosure, codeClosure>();
+        this.moveClosure = new Column<MoveClosure, codeMoveClosure, codeMoveClosure>();
     }
 
     // Preparation of a constructor precedes its operands. Publishing the
@@ -142,7 +150,7 @@ export class Actions {
     rewind(this: mut<Actions>, mark: uint32): void {
         while (rowCount(this.history) > mark) {
             const kind = popRow(this.history);
-            if (kind.between(actStaticRead, actOperatorUpdate)) {
+            if (kind.inRange(codeStaticRead, codeOperatorUpdate)) {
                 if (this.staticRead.accepts(kind)) this.staticRead.takeLast();
                 else if (this.comptimeTarget.accepts(kind)) this.comptimeTarget.takeLast();
                 else if (this.comptime.accepts(kind)) this.comptime.takeLast();
@@ -152,7 +160,7 @@ export class Actions {
                 else if (this.qualifier.accepts(kind)) this.qualifier.takeLast();
                 else if (this.slot.accepts(kind)) this.slot.takeLast();
                 else throw new Error("Missing operation column");
-            } else if (kind.between(actCoalesce, actResourceCall)) {
+            } else if (kind.inRange(codeCoalesce, codeResourceCall)) {
                 if (this.coalesce.accepts(kind)) this.coalesce.takeLast();
                 else if (this.conditional.accepts(kind)) this.conditional.takeLast();
                 else if (this.test.accepts(kind)) this.test.takeLast();
@@ -162,7 +170,7 @@ export class Actions {
                 else if (this.resourceTarget.accepts(kind)) this.resourceTarget.takeLast();
                 else if (this.resourceCall.accepts(kind)) this.resourceCall.takeLast();
                 else throw new Error("Missing operation column");
-            } else if (kind.between(actPayloadRead, actExplicitCopy)) {
+            } else if (kind.inRange(codePayloadRead, codeExplicitCopy)) {
                 if (this.payload.accepts(kind)) this.payload.takeLast();
                 else if (this.array.accepts(kind)) this.array.takeLast();
                 else if (this.collection.accepts(kind)) this.collection.takeLast();
@@ -172,7 +180,7 @@ export class Actions {
                 else if (this.copyTarget.accepts(kind)) this.copyTarget.takeLast();
                 else if (this.explicitCopy.accepts(kind)) this.explicitCopy.takeLast();
                 else throw new Error("Missing operation column");
-            } else if (kind.between(actMoveTarget, actIndexPlace)) {
+            } else if (kind.inRange(codeMoveTarget, codeIndexPlace)) {
                 if (this.moveTarget.accepts(kind)) this.moveTarget.takeLast();
                 else if (this.explicitMove.accepts(kind)) this.explicitMove.takeLast();
                 else if (this.local.accepts(kind)) this.local.takeLast();
@@ -182,7 +190,7 @@ export class Actions {
                 else if (this.fieldWrite.accepts(kind)) this.fieldWrite.takeLast();
                 else if (this.index.accepts(kind)) this.index.takeLast();
                 else throw new Error("Missing operation column");
-            } else if (kind.between(actFieldRead, actExternalCall)) {
+            } else if (kind.inRange(codeFieldRead, codeExternalCall)) {
                 if (this.field.accepts(kind)) this.field.takeLast();
                 else if (this.arithmetic.accepts(kind)) this.arithmetic.takeLast();
                 else if (this.overflow.accepts(kind)) this.overflow.takeLast();
@@ -192,7 +200,7 @@ export class Actions {
                 else if (this.sourceCall.accepts(kind)) this.sourceCall.takeLast();
                 else if (this.externalCall.accepts(kind)) this.externalCall.takeLast();
                 else throw new Error("Missing operation column");
-            } else if (kind.between(actUnsafe, actMoveClosure)) {
+            } else if (kind.inRange(codeUnsafe, codeMoveClosure)) {
                 if (this.unsafe.accepts(kind)) this.unsafe.takeLast();
                 else if (this.valueCall.accepts(kind)) this.valueCall.takeLast();
                 else if (this.conversionTarget.accepts(kind)) this.conversionTarget.takeLast();

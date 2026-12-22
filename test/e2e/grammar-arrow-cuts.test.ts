@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits } from "../reader/client.mjs";
 import { check, evaluation, observe } from "../fixtures/consumer.ts";
 
 test("the same admission covers the closure and checked body, without a named entry", () => {

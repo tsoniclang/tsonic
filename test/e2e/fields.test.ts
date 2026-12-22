@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, Limited, ModuleKey,
-    ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+    ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const pixel = "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }";

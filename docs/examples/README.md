@@ -38,15 +38,22 @@ export function tick(pixel: mut<Pixel>): int32 {
 
 ## 2. Inspect the application
 
-Use Node 22.18 or newer. Run these commands from the frontend repository root. The scripts use the local package's own `@tsonic/host` export.
+Use Node 26.13.1 on Linux x64 for the compiler build. The build downloads
+and verifies the [starting compiler](../guide/rebuild.md#starting-compiler).
+For offline use, set `TSONIC_BOOTSTRAP` to the downloaded file.
+The resulting package runs without the archive or any compiler dependencies.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
+node scripts/build.mjs
 node docs/examples/inspect.mjs
 ```
 
-The reader supplies both files with the same package identity, selects `main.ts` as the root and calls `checkSource`. **Expected** first line follows.
+The example compiles [inspect.ts](inspect.ts) as an ordinary Tsonic client.
+The Node launcher loads the resulting checker and reader together. Keep
+the output directory to reuse it in another process. The compiler prints
+its build summary before the observations.
+
+The reader supplies both files with the same package identity, selects `main.ts` as the root and calls `checkSource`. The entry observation should read as follows.
 
 ```text
 Entry main returns Void

@@ -1,8 +1,6 @@
+import { ModuleKey, OrderedPositions, Uint32Vector } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ModuleKey } from "../../dist/model/project.js";
-import { OrderedPositions } from "../../dist/model/order.js";
-import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 
 test("empty ordering never compares", () => {
     let comparisons = 0;

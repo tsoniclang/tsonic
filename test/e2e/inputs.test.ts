@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Invalid, Limited, Rejected, ModuleKey, ProjectRoot, SourceInput, SourceProject,
-    ProjectLimits, checkSource, type InputCode, type Outcome } from "@tsonic/host";
+    ProjectLimits, checkSource, type InputCode, type Outcome } from "../reader/client.mjs";
 import { evaluation, check, generous, good, root, source } from "../fixtures/consumer.ts";
 
 function problem(outcome: Outcome, code: InputCode, field: string) {

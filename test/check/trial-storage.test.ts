@@ -1,10 +1,6 @@
+import { Actions, DeclarationId, NumericBits, type TypeId, Types, kindInt32 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Actions } from "../../dist/check/operations.js";
-import { DeclarationId, type TypeId } from "../../dist/model/ids.js";
-import { kindInt32 } from "../../dist/model/type-kinds.js";
-import { NumericBits } from "../../dist/platform/bits.js";
-import { Types } from "../../dist/types/formation.js";
 
 test("type references survive row growth and require the correct declaration domain", () => {
     const types = new Types();
@@ -24,6 +20,9 @@ test("discarded numeric operations release their rows and leave earlier decision
     const type = new Types().primitive(kindInt32);
     const put = (i: number) => actions.addNumericAction(type, new NumericBits(0, i));
     const kept = put(42);
+    const other = actions.addStaticRead(type, type);
+    assert.equal(other.position, kept.position);
+    assert.throws(() => actions.number.get(other), /Wrong operation projection/);
     const mark = actions.mark();
     for (let trial = 0; trial < 3; trial++) {
         const rows = Array.from({ length: 4096 }, (_, i) => put(i));

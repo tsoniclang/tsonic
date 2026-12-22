@@ -1,6 +1,6 @@
+import { selectApplication } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectApplication } from "../../dist/check/application.js";
 import { resolved } from "../fixtures/declarations.ts";
 
 function select(text: string, diagnostics = 0xffff_ffff) {

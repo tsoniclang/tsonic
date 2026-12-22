@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, type NodeRef, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, Limited, type NodeRef, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { check, evaluation, good, observe } from "../fixtures/consumer.ts";
 
 const contracts = `interface Mark<T> {}

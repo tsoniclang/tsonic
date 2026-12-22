@@ -9,6 +9,7 @@ export class SyntaxForm implements ImplicitlyCopyable {
         this.code = code;
     }
 
+    ordinal(): uint32 { return this.code; }
     same(other: SyntaxForm): boolean { return this.code === other.code; }
     name(): boolean { return this.code >= formOperatorBase.code && this.code <= formValueName.code; }
     text(): boolean { return this.code >= formOperatorBase.code && this.code <= formModulePath.code; }

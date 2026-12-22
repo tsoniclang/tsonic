@@ -1,12 +1,10 @@
-import { isLeft, leftValue, rightValue } from "../../dist/platform/choice.js";
+import {
+    ModuleId, ModuleKey, Problems, ProjectLimits, ProjectRoot, SourceInput, SourceProject, admit, isLeft,
+    leftValue, rightValue,
+} from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
-import { admit } from "../../dist/project/input.js";
-import { Problems } from "../../dist/model/admission.js";
-import { ModuleKey, ProjectLimits } from "../../dist/model/project.js";
-import { ProjectRoot, SourceInput, SourceProject } from "../../dist/project/input-data.js";
-import { ModuleId } from "../../dist/model/ids.js";
 const encoder = new TextEncoder();
 const moduleKey = (packageInstance: string, module: string): ModuleKey => new ModuleKey(packageInstance, module);
 const input = (key: ModuleKey, logicalPath: string, value: string | Uint8Array): SourceInput => new SourceInput(key, logicalPath, logicalPath, typeof value === "string" ? encoder.encode(value) : value, null);

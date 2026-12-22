@@ -2,7 +2,7 @@
 
 [Compiler guide](../README.md) / Use the JavaScript target
 
-The [JavaScript package](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md) consumes an accepted program and produces ESM files, export descriptions, required bindings and an optional launcher. Its driver publishes these with a `manifest.json`. Running the generated program does not require a compiler installation.
+The [JavaScript package](https://github.com/tsoniclang/tsonic-javascript/blob/main/README.md) consumes an accepted program and produces ESM files, export descriptions, required bindings and an optional launcher. Its driver publishes these with a `manifest.json`. Running the generated program does not require a compiler installation.
 
 ## Compile from the command line
 
@@ -138,7 +138,7 @@ A worker application starts its own worker. In a library, call lock-acquiring fu
 
 Supported worker mutex payloads are fixed numeric and boolean storage, finite indices, fixed arrays, finite records and closed unions of these components, including absence. Other layouts can produce a target diagnostic. [Worker implementation](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/mutex.ts)
 
-The [worker ownership rules](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md#worker-ownership) also
+The [worker ownership rules](https://github.com/tsoniclang/tsonic-javascript/blob/main/README.md#worker-ownership) also
 allow shared handles with transferable payloads, including shared atomic
 cells and nested handles. Both agents must load the same build. Posting
 an owner transfers its release obligation. Retain first to keep a local
@@ -151,15 +151,20 @@ table lives on its prototype. An interface value must stay local.
 
 ## Embed the target
 
-Use both packages in the same consumer. Pass the accepted program and references issued by that program.
+Use `@tsonic/javascript` for checking and emission in one compiler instance.
+Create the library input with the [project functions](frontend.md#supply-a-project)
+from this same package. Select the name at its zero-based library root.
 
 ```js
-import { emitJavaScript, JavaScriptSelection, NodeESM } from "@tsonic/javascript";
+import * as js from "@tsonic/javascript";
 
-function emitTick(program) {
-    const root = program.root().libraryModule(0);
-    const selection = new JavaScriptSelection(root, "tick");
-    const output = emitJavaScript(program, new NodeESM([], [], false, [selection]));
+function emitTick(input) {
+    const result = js.checkSource(input);
+    if (js.outcomeKind(result) !== "Accepted") throw Error(js.outcomeKind(result));
+    const program = js.checkedProgram(result);
+    const selection = js.compilerSelection(program, 0, "tick");
+    const options = js.projectOptions([], [selection], false, []);
+    const output = js.emitJavaScript(program, options);
     if (output.diagnostic !== null) {
         const { code, message } = output.diagnostic;
         throw new Error(code + " " + message);
@@ -168,7 +173,11 @@ function emitTick(program) {
 }
 ```
 
-For an application use `new NodeESM([], bindings)`. For direct library entry selection pass the concrete public entry refs in the first argument. To disambiguate a named export pass a chosen entry as the third argument of `JavaScriptSelection`. Type-only exports cannot supply a callable entry.
+For applications use `projectOptions(bindings, [], false, [])`.
+For explicit selection use `publicEntry(program, index, rootIndex)` to get
+concrete exported entries and pass them in the fourth argument. Set the
+third argument to `true` for a worker. Populate bindings from the
+[verified provider contracts](providers.md).
 
 The in-memory `project` has `files` with path, text and optional source key, `exports` with the selected entry and calling convention, `bindings` and `launcher`. File publication is a separate host operation. A target diagnostic includes `code`, `message` and optional `node` and `span`.
 

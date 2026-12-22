@@ -1,11 +1,9 @@
+import { PendingLiteral, Types, kindBoolean, kindInt16, kindInt32, kindInt8 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PendingLiteral } from "../../dist/check/literals.js";
-import { kindInt8, kindInt16, kindInt32, kindBoolean } from "../../dist/model/type-kinds.js";
-import { Types } from "../../dist/types/formation.js";
 import { parsed } from "../fixtures/declarations.ts";
 import { check, good } from "../fixtures/consumer.ts";
-import { Accepted } from "@tsonic/host";
+import { Accepted } from "../reader/client.mjs";
 
 test("ranking reads one literal in both orders without committing a candidate", () => {
     const { syntax, reports } = parsed("const n=128;");

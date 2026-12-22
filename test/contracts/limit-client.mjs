@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
     Accepted, checkSource, EvaluationLimits, Limited, ModuleKey, ProjectLimits,
     ProjectRoot, Rejected, SourceInput, SourceProject,
-} from "@tsonic/host";
+} from "../reader/client.mjs";
 
 const reverse = process.argv[2] === "reverse";
 const root = new ModuleKey("app", "root");

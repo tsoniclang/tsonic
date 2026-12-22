@@ -3,12 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { readFrontend } from "../../dist/project/node.js";
-import { leftValue } from "../../dist/platform/choice.js";
-import { generous } from "../fixtures/consumer.ts";
-import { allowed, driver, host, portable } from "./inventory.ts";
+import { allowed, host, portable } from "./inventory.ts";
 
-const inputs = new Set([...portable, ...host, driver]);
+const inputs = new Set([...portable, ...host]);
 
 function dependencies(file: string, source: string): Map<string, boolean> {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -35,6 +32,7 @@ function dependencies(file: string, source: string): Map<string, boolean> {
 function importsOf(file: string, source: string): string[] {
     const runtime: string[] = [];
     for (const [path, value] of dependencies(file, source)) {
+        if (path === "tsonic/core" || path === "tsonic/resources" || path === "tsonic/collections") { assert.ok(host.includes(file)); continue; }
         const local = /^\.\.?\//.test(path) && path.endsWith(".js");
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
         assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target, value),
@@ -58,32 +56,34 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) visit(file);
 }
 
-test("the driver supplies every portable body and host declaration in root order", () => {
+test("the driver supplies every portable body and host declaration in root order", async () => {
+    const { frontend } = await import("@tsonic/host/build");
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
-    assert.equal(inputs.size, portable.length + host.length + 1);
-    assert.deepEqual(files.sort(), [...inputs].sort());
-    const project = leftValue(readFrontend("frontend", "src", generous));
-    assert.equal(project.prelude(), false);
-    assert.equal(project.root().isApplication(), false);
-    assert.deepEqual(project.root().keys().map(key => key.module()), [...portable, ...host]);
-    assert.deepEqual(project.inputs().map(input => input.key().module()), [...portable, ...host]);
-    for (const input of project.inputs()) {
-        const path = input.key().module();
-        if (host.includes(path)) assert.ok(input.external(), path);
-        else assert.deepEqual(Buffer.from(input.utf8()), readFileSync(join("src", path)), path);
+    assert.equal(inputs.size, portable.length + host.length);
+    assert.deepEqual(files.sort(), [...portable].sort());
+    const project = await frontend();
+    assert.equal(project.spec.prelude, false);
+    assert.deepEqual(project.spec.roots, [...portable, ...host]);
+    assert.deepEqual(project.files.map(unit => unit.path), [...portable, ...host]);
+    for (const {path,bytes,external} of project.files) {
+        if (host.includes(path)) assert.ok(external, path);
+        else assert.deepEqual(bytes, readFileSync(join("src", path)), path);
     }
 });
 
-test("all static imports obey decision ownership and runtime imports are acyclic", () => {
+test("all static imports obey decision ownership and runtime imports are acyclic", async () => {
     const graph = new Map<string, string[]>();
-    for (const file of inputs) graph.set(file, importsOf(file, readFileSync("src/" + file, "utf8")));
+    const { frontend } = await import("@tsonic/host/build");
+    for (const file of (await frontend()).files) {
+        graph.set(file.path, importsOf(file.path, new TextDecoder().decode(file.bytes)));
+    }
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [
         ["model/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
-        ["model/ids.ts", "node:fs"], [driver, "node:child_process"], ["syntax/tree.ts", "typescript"],
+        ["model/ids.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
         ["syntax/tree.ts", "../check/control.js"], ["check/places.ts", "../checked/finalize.js"],
         ["evaluate/constants.ts", "../check/session.js"], ["evaluate/frame.ts", "../binding/modules.js"],
     ] as const) {
@@ -104,13 +104,39 @@ test("the inventory sees type edges and re-exports, and refuses dynamic loading"
 
 test("only the checked source contract is exported", async () => {
     const contract = await import("@tsonic/host");
-    assert.deepEqual(Object.keys(contract).sort(), [
-        "Accepted", "EvaluationLimits", "ExternalModule", "ExternalOperation", "ExternalParameter",
-        "Invalid", "Limited", "ModuleKey", "ModuleMapping", "ProjectLimits", "ProjectRoot",
-        "Rejected", "SourceInput", "SourceProject", "checkSource",
-    ]);
+    const surface = readFileSync("bootstrap/host.d.ts","utf8");
+    const names = [...surface.matchAll(/^export function (\w+)/gm)].map(match => match[1]);
+    assert.deepEqual(Object.keys(contract).sort(), names.sort());
+
     for (const specifier of ["@tsonic/host/dist/model/source.js", "@tsonic/host/dist/project/node.js",
         "@tsonic/host/dist/checked/program.js", "@tsonic/host/package.json"]) {
         assert.throws(() => import.meta.resolve(specifier), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+    }
+});
+
+test("every checked name occupies the slot defined by its nominal tag", () => {
+    const tables = readFileSync("src/checked/use-kinds.ts", "utf8");
+    for (const [path, prefix, name, size] of [
+        ["syntax/forms", "form", "forms", 130],
+        ["check/action-kinds", "act", "actions", 115],
+        ["check/header-uses", "header", "headers", 45],
+    ] as const) {
+        const source = readFileSync("src/" + path + ".ts", "utf8");
+        const codes = new Map([...source.matchAll(/export const (code\w+): uint32 = (\d+);/g)]
+            .map(match => [match[1], match[2]]));
+        const marker = "this." + name + " = new FixedArray<string, " + size + ">(";
+        assert.ok(tables.includes(marker));
+        const contents = tables.slice(tables.indexOf(marker) + marker.length);
+        const labels = [...contents.slice(0, contents.indexOf(");")).matchAll(/"(\w+)"/g)].map(row => row[1]);
+        assert.equal(labels.length, size);
+        const seen = new Set<number>();
+        for (const [, tag, key] of source.matchAll(/export const (\w+) = new \w+\((\w+)\);/g)) {
+            assert.ok(tag && tag.startsWith(prefix));
+            const index = Number(codes.get(key) ?? key);
+            assert.equal(labels[index], tag.slice(prefix.length));
+            assert.equal(seen.has(index), false);
+            seen.add(index);
+        }
+        assert.equal(seen.size, size);
     }
 });

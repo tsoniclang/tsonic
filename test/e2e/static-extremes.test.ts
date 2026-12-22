@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted } from "@tsonic/host";
+import { Accepted } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 const unsigned = "function width<N extends comptime<uint64>>():uint64{return N;}";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, type CheckedProgram, type DeclarationRef, Invalid, Limited, ModuleKey, ModuleMapping,
-    ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject, type SourceUnit } from "@tsonic/host";
+    ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject, type SourceUnit } from "../reader/client.mjs";
 import { evaluation, generous, good } from "../fixtures/consumer.ts";
 
 const encoder = new TextEncoder();

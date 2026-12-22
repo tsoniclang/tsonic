@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good } from "../fixtures/consumer.ts";
 
 const pair = "function pair(left:int32,right:int32):void{}";
