@@ -307,11 +307,11 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     task: Operand, arrow: NodeId, region: uint32 | null, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
     if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing selected closure");
-    const captures: borrow<CapturePlan | null> = builder.ops.closure.get(closure).captures;
+    const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(closure).captures;
     if (captures === null) return true;
     const count = captures.count();
     const writing = captures.writes;
-    const moving = builder.ops.closure.get(closure).moving;
+    const moving = builder.output.ops.closure.get(closure).moving;
     const type = closure.type;
     const site = syntax.span(arrow);
     if (writing && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
@@ -491,7 +491,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const moved = selected.kind.same(actExplicitMove) ? syntax.argument(node, 0) : null;
             const input: Action | null = moved === null ? selected : builder.action(builder.delivered(syntax, moved));
             if (input === null) throw new Error("Missing moved callable");
-            const exclusive = exclusiveInvocation(builder.ops, syntax, bindings, headers, writes, definition, input, site, reports);
+            const exclusive = exclusiveInvocation(builder.output.ops, syntax, bindings, headers, writes, definition, input, site, reports);
             if (reports.stopped()) return false;
             if (task.access.same(invokeAccess)) {
                 if (task.origin === null) throw new Error("Missing callable value invocation");
@@ -499,7 +499,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 task = new Operand(task.site, moved !== null ? transferAccess : exclusive ? mutAccess : readAccess, null, null, task.delivery,
                     null, false);
             } else if (exclusive) {
-                reports.report(Finding.access(issueARROW02, site, syntax.span(input.kind.same(actLocalRead) ? builder.ops.local.get(input).local : node)));
+                reports.report(Finding.access(issueARROW02, site, syntax.span(input.kind.same(actLocalRead) ? builder.output.ops.local.get(input).local : node)));
                 return false;
             }
         }
@@ -510,24 +510,24 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         const operand = builder.action(node);
         if (operand === null) throw new Error("Missing selected operand");
-        let place = writes.locate(builder.ops, syntax, definition, operand);
+        let place = writes.locate(builder.output.ops, syntax, definition, operand);
         const type = operand.type;
         const choice = operand.kind.same(actConditional) || operand.kind.same(actCoalesce);
         const opensDelivery = choice || operand.kind.same(actPayloadRead) || operand.kind.same(actFieldRead) || operand.kind.same(actIndexRead)
             || operand.kind.same(actFieldPlace) || operand.kind.same(actIndexPlace) || operand.kind.same(actPayloadPlace);
         let suffix = task.suffix;
         if (task.access.same(ownedAccess)) {
-            const copy = resultNeedsCopy(builder.ops, syntax, headers, node, operand, reports);
+            const copy = resultNeedsCopy(builder.output.ops, syntax, headers, node, operand, reports);
             if (copy === null) return false;
             if (copy) builder.copyResult(node);
             else if (operand.kind.same(actParameterRead) || operand.kind.same(actLocalRead) || operand.kind.same(actConstantRead)
                 || operand.kind.same(actPayloadRead) || operand.kind.same(actFieldRead) || operand.kind.same(actIndexRead) || operand.kind.same(actReceiver)) {
                 if (!supportsCopy(headers.types(), type, implicitCopy, reports, site)) {
                     if (reports.stopped()) return false;
-                    const source = operand.kind.same(actLocalRead) ? syntax.child(builder.ops.local.get(operand).local, 0)
-                        : operand.kind.same(actParameterRead) ? syntax.parameter(definition, builder.ops.parameter.get(operand).parameter)
-                        : operand.kind.same(actFieldRead) ? bindings.nameNode(builder.ops.field.get(operand).field)
-                        : operand.kind.same(actConstantRead) ? bindings.nameNode(builder.ops.constantRead.get(operand).declaration)
+                    const source = operand.kind.same(actLocalRead) ? syntax.child(builder.output.ops.local.get(operand).local, 0)
+                        : operand.kind.same(actParameterRead) ? syntax.parameter(definition, builder.output.ops.parameter.get(operand).parameter)
+                        : operand.kind.same(actFieldRead) ? bindings.nameNode(builder.output.ops.field.get(operand).field)
+                        : operand.kind.same(actConstantRead) ? bindings.nameNode(builder.output.ops.constantRead.get(operand).declaration)
                         : operand.kind.same(actIndexRead) || operand.kind.same(actPayloadRead) ? syntax.child(node, 0)
                         : syntax.receiver(definition) ?? definition;
                     reports.report(Finding.mismatch(issueBODY04, site, syntax.span(source), "ImplicitlyCopyable",
@@ -615,7 +615,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 }
                 pending.operand(Operand.direct(syntax.child(node, 1), evaluateAccess));
             }
-            if (place === null) suffix = held.project(new Projection(builder.ops, step, suffix, protect));
+            if (place === null) suffix = held.project(new Projection(builder.output.ops, step, suffix, protect));
             node = builder.delivered(syntax, syntax.child(node, 0));
         }
 
@@ -633,7 +633,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         const count = syntax.childCount(node);
         if (!reports.admitWork(chargeAccess, count, site)) return false;
-        const signature = action.kind.same(actOperatorUpdate) ? null : selectedSignature(builder.ops, action);
+        const signature = action.kind.same(actOperatorUpdate) ? null : selectedSignature(builder.output.ops, action);
         if (exits !== null && signature === null) {
             const fault = exits.take(node, false);
             if (fault !== null) pending.exit(move(fault));
@@ -665,7 +665,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const right = new Operand(syntax.child(node, count - 1), access, null, invocation, delivery, suffix, task.presentOnly);
             const ternary = action.kind.same(actConditional);
             if (writes.loans !== null) {
-                pending.arms(node, builder.ops.outcomeOf(action), left, right, ternary);
+                pending.arms(node, builder.output.ops.outcomeOf(action), left, right, ternary);
             } else {
                 pending.operand(right);
                 pending.operand(left);
@@ -684,7 +684,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             if (suspension) pending.prepare(first);
             pending.operand(Operand.direct(first, identity ? readAccess : evaluateAccess));
         } else if (action.kind.same(actExplicitMove)) {
-            if (builder.ops.explicitMove.get(action).live) pending.operand(new Operand(syntax.argument(node, 0),
+            if (builder.output.ops.explicitMove.get(action).live) pending.operand(new Operand(syntax.argument(node, 0),
                 task.access.same(evaluateAccess) ? moveAccess : transferAccess, null, null, delivery, suffix, false));
         } else if (signature !== null || action.kind.same(actFixedArrayElements)) {
             let access = valueMode;
@@ -722,10 +722,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 if (fault !== null) pending.exit(move(fault));
             }
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
-                && (headers.types().hasNonReadInput(signature) || (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.takesReceiver()))) {
+                && (headers.types().hasNonReadInput(signature) || (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver()))) {
                 pending.handoff(new Handoff(node, signature));
             }
-            scheduleCall(builder.ops, syntax, bindings, headers, pending, node, action, signature, suspension);
+            scheduleCall(builder.output.ops, syntax, bindings, headers, pending, node, action, signature, suspension);
         } else if (action.kind.same(actOperatorUpdate) || action.kind.same(actCompound) || action.kind.same(actReplacePayload) || action.kind.same(actReplaceIndex) || action.kind.same(actReplaceField) || action.kind.same(actInitializeField) || action.kind.same(actConditionalFieldWrite)) {
             pending.release(held.untilReturn());
             if (writes.loans !== null && !action.kind.same(actCompound) && !action.kind.same(actOperatorUpdate)) {

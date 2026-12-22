@@ -264,7 +264,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             let split = editLast(scan.branches);
             if (!locals.writes.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
             const action = builder.action(scan.control.selection());
-            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, false,
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, false,
                 syntax.span(scan.control.selection()), reports)) return false;
             scan.control.alternate(syntax);
             continue;
@@ -286,7 +286,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 scan.reject();
             } else {
                 const current = rowAt(scan.loops, depth - 1);
-                const jumpAction = builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node);
+                const jumpAction = builder.output.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node);
                 builder.decide(statement, jumpAction);
                 if (scan.control.live()) {
                     const jump = new Completion(edge, statement, null);
@@ -311,9 +311,9 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!accepted) scan.reject();
         if (form.same(formIf)) {
             const action = builder.action(statement);
-            const outcome = action !== null && action.kind.same(actBranch) ? builder.ops.branch.get(action).outcome : eitherArm;
+            const outcome = action !== null && action.kind.same(actBranch) ? builder.output.ops.branch.get(action).outcome : eitherArm;
             appendRow(scan.branches, locals.writes.split(statement));
-            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, true,
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, true,
                 syntax.span(statement), reports)) return false;
             scan.control.advance(syntax, terminal, outcome, locals.pendingTruth());
         } else scan.control.advance(syntax, terminal, null, false);

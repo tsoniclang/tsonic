@@ -56,14 +56,14 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         if (!kind.same(formArrow)) continue;
         const action = builder.action(initializer);
         if (action === null || !action.kind.same(actClosure)) throw new Error("Missing closure action");
-        const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+        const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
         if (captures === null) continue;
         if (!reports.admitWork(chargeAccess, captures.count(), site)) return false;
         for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
             const entry = captures.at(slot);
             const projected = builder.action(entry.site);
-            if (!builder.ops.closure.get(action).moving || projected === null) return false;
-            const storage = captureStorage(builder.ops, projected);
+            if (!builder.output.ops.closure.get(action).moving || projected === null) return false;
+            const storage = captureStorage(builder.output.ops, projected);
             if (headers.types().kind(storage).same(kindCallable)) pending.append(captureSource(entry));
             else if (!headers.permitsThread(syntax, storage, sendable, reports, site)) return false;
         }
@@ -167,29 +167,29 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     if (action.kind.same(actBindLocal) || action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal)
         || action.kind.same(actConditionalLocalWrite)) {
-        if (builder.ops.local.get(action).access.value() || action.kind.same(actBindLocal)) writes.establish(builder.ops.local.get(action).local);
+        if (builder.output.ops.local.get(action).access.value() || action.kind.same(actBindLocal)) writes.establish(builder.output.ops.local.get(action).local);
         return true;
     }
     if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter)
         || action.kind.same(actConditionalParameterWrite)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter);
+        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (headers.parameterAccess(syntax, source).owned()) writes.establish(source);
         return true;
     }
     if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter);
+        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (action.kind.same(actParameterPlace) && headers.parameterAccess(syntax, source).owned()) return true;
-        const storage = builder.ops.parameter.get(action).storage;
+        const storage = builder.output.ops.parameter.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
     if (action.kind.same(actLocalPlace) || action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) {
-        if (action.kind.same(actLocalPlace) && builder.ops.local.get(action).access.value()) return true;
-        const source = builder.ops.local.get(action).local;
-        const storage = builder.ops.local.get(action).storage;
+        if (action.kind.same(actLocalPlace) && builder.output.ops.local.get(action).access.value()) return true;
+        const source = builder.output.ops.local.get(action).local;
+        const storage = builder.output.ops.local.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
     if (action.kind.same(actClosure)) {
-        const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+        const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
         if (captures === null) return true;
         const count = captures.count();
         if (!reports.admitWork(chargeAccess, count, syntax.span(node))) return false;
@@ -198,7 +198,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
             if (writes.crossings(root) === null) continue;
             const binding = builder.action(root);
             const storage = binding !== null && (binding.kind.same(actBindLocal) || binding.kind.same(actDeclareLocal))
-                ? builder.ops.local.get(binding).storage : headers.typeAt(root);
+                ? builder.output.ops.local.get(binding).storage : headers.typeAt(root);
             if (storage === null) throw new Error("Missing captured root type");
             if (!carried(syntax, bindings, headers, builder, owner, writes, node, root, storage, reports)) return false;
         }
@@ -249,8 +249,8 @@ class Affinity {
             const capture = popRow(this.owned);
             const selected = builder.action(capture.site);
             if (selected === null) throw new Error("Missing captured place");
-            const storage = captureStorage(builder.ops, selected);
-            const actual = instance === null ? storage : builder.instances.request(instance).type(headers.types(), storage);
+            const storage = captureStorage(builder.output.ops, selected);
+            const actual = instance === null ? storage : builder.output.instances.request(instance).type(headers.types(), storage);
             const origin = captureSource(capture);
             if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
         }
@@ -270,10 +270,10 @@ class Affinity {
             if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instanceKey(instance), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
-            const captures: borrow<CapturePlan | null> = builder.ops.closure.get(closure).captures;
+            const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(closure).captures;
             if (captures === null) return true;
             if (!reports.admitWork(chargeFlow, captures.count(), syntax.span(source))) return false;
-            if (!builder.ops.closure.get(closure).moving) return true;
+            if (!builder.output.ops.closure.get(closure).moving) return true;
             for (let index: uint32 = 0; index < captures.count(); index += 1) {
                 appendRow(this.owned, captures.at(index));
             }
@@ -282,8 +282,8 @@ class Affinity {
         let actual = storage;
         if (syntax.kind(source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
             const value = syntax.child(source, syntax.childCount(source) - 1);
-            const witness = builder.instances.interfaces.witness(instance, value);
-            if (witness !== null) actual = builder.instances.interfaces.table(witness).source;
+            const witness = builder.output.instances.interfaces.witness(instance, value);
+            if (witness !== null) actual = builder.output.instances.interfaces.table(witness).source;
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
@@ -292,7 +292,7 @@ class Affinity {
         for (let index: uint32 = 0; index < effects.count; index += 1) {
             const hook = builder.releases.hook(effects, index);
             const key = headers.types().sequence(null, hook.receiver);
-            const target = key === null ? null : builder.instances.find(hook.hook, key);
+            const target = key === null ? null : builder.output.instances.find(hook.hook, key);
             this.call(bindings.definition(hook.hook), target);
         }
         return true;
@@ -333,7 +333,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 if (cleanup && !graph.cleanup(syntax, bindings, headers, builder, node, instance, reports)) return false;
                 if (action.kind.same(actSourceCall) || action.kind.same(actConstruct) || action.kind.same(actMethodCall)
                     || action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
-                    const linked = builder.instances.target(invocation.specialization, node);
+                    const linked = builder.output.instances.target(invocation.specialization, node);
                     if (linked !== null) {
                         graph.call(bindings.definition(linked.declaration), linked.specialization);
                         continue;

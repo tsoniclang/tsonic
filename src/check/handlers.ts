@@ -141,9 +141,9 @@ class Handler {
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
-                const catchParameter = builder.ops.addLocalAction(actCatchParameter, error, parameter, error, valueMode);
+                const catchParameter = builder.output.ops.addLocalAction(actCatchParameter, error, parameter, error, valueMode);
                 builder.decide(parameter, catchParameter);
-                const localName = builder.ops.addLocalAction(actLocalName, error, parameter, error, valueMode);
+                const localName = builder.output.ops.addLocalAction(actLocalName, error, parameter, error, valueMode);
                 builder.decide(syntax.child(parameter, 0), localName);
             }
             control.section(syntax, body, this.catches);
@@ -182,7 +182,7 @@ class Handler {
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
-        const protection = builder.ops.addProtection(headers.editTypes().primitive(kindVoid), this.catches, this.finalizes, this.resumes(), live);
+        const protection = builder.output.ops.addProtection(headers.editTypes().primitive(kindVoid), this.catches, this.finalizes, this.resumes(), live);
         builder.decide(this.site, protection);
         control.section(syntax, null, live);
         return true;

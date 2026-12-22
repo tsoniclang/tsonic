@@ -21,7 +21,7 @@ export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: 
     const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
     const actual = builder.action(source);
     if (actual === null) throw new Error("Missing installation source");
-    const supply = builder.instances.interfaces.supply(source);
+    const supply = builder.output.instances.interfaces.supply(source);
     return supply === null ? actual.type : supply.destination;
 }
 
@@ -30,10 +30,10 @@ export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId
     writes: mut<Initialization>, reports: mut<Reports>): boolean {
     const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
     if (!types.kind(target.type).same(kindUnion)) return true;
-    if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.ops.field.get(target).installation.value())) return true;
+    if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.output.ops.field.get(target).installation.value())) return true;
     const actual = installedType(syntax, builder, assignment);
     if (actual.index() === target.type.index() || types.kind(actual).same(kindNever)) return true;
-    const place = writes.locate(builder.ops, syntax, owner, target);
+    const place = writes.locate(builder.output.ops, syntax, owner, target);
     if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
     const site = syntax.span(assignment);
     if (!reports.admitWork(chargeFlow, 1, site)) return false;
@@ -46,7 +46,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue).same(kindNever) ? elseOnly : types.kind(whenFalse).same(kindNever) ? thenOnly : eitherArm;
-    const place = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
+    const place = writes.locate(builder.output.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
     if (place === null || place.uncertain !== null) return new Branch(outcome, null);
     const proof = syntax.span(subject);
     return new Branch(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
@@ -79,7 +79,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         return new Branch((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
     }
     if (action !== null && action.kind.same(actTypeTest)) {
-        return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.ops.test.get(action).partition, positive, writes);
+        return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.output.ops.test.get(action).partition, positive, writes);
     }
     if (action === null || (!action.kind.same(actEqual) && !action.kind.same(actNotEqual))) return null;
     const first = syntax.ungroup(syntax.child(node, 0));

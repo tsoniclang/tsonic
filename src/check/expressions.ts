@@ -161,9 +161,9 @@ export class Visit {
             return builder.actionType(syntax.child(this.node, 0));
         }
         if (this.construction !== null) {
-            if (this.construction.kind.same(actResourceBuild)) return headers.types().parameterType(builder.ops.resource.get(this.construction).signature, 0);
+            if (this.construction.kind.same(actResourceBuild)) return headers.types().parameterType(builder.output.ops.resource.get(this.construction).signature, 0);
             if (!this.construction.kind.same(actConstruct)) return headers.types().argument(this.construction.type, 0);
-            const initializer = builder.ops.construction.get(this.construction).initializer;
+            const initializer = builder.output.ops.construction.get(this.construction).initializer;
             if (initializer !== null) return headers.types().parameterType(initializer.signature, this.next - 1);
         }
         if (kind.same(formCall)) return fixedInput(syntax, headers, builder, this.node, this.intrinsic, this.candidates, this.next, reports);
@@ -279,7 +279,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.local(issueLOCAL02, syntax.span(node), syntax.span(syntax.child(binder, 0))));
             return null;
         }
-        return builder.ops.addStaticRead(domain, variable);
+        return builder.output.ops.addStaticRead(domain, variable);
     }
     const constant = target.constant();
     if (constant !== null) {
@@ -304,7 +304,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 syntax.span(origin), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
             return null;
         }
-        return builder.ops.addConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
+        return builder.output.ops.addConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
     }
     const family = target.family;
     if (family !== null) {
@@ -324,15 +324,15 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 reports.report(Finding.external(issueUNSAFE01, syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;
             }
-            return builder.ops.addNamedFunction(new NamedFunction(actExternalValue, headers.callableType(syntax, first), first, 0, null));
+            return builder.output.ops.addNamedFunction(new NamedFunction(actExternalValue, headers.callableType(syntax, first), first, 0, null));
         }
-        return builder.ops.addNamedFunction(new NamedFunction(actFunctionValue, headers.callableType(syntax, first), first, 0, null));
+        return builder.output.ops.addNamedFunction(new NamedFunction(actFunctionValue, headers.callableType(syntax, first), first, 0, null));
     }
     const position = target.slot();
     if (position === null) {
         const classOwner = target.classOwner();
         if (classOwner !== null && visit.position.receiver()) {
-            return builder.ops.addClassQualifier(headers.editTypes().primitive(kindVoid), classOwner);
+            return builder.output.ops.addClassQualifier(headers.editTypes().primitive(kindVoid), classOwner);
         }
         reports.report(Finding.unselected(syntax.span(node), classOwner === null ? null : syntax.span(bindings.nameNode(classOwner))));
         return null;
@@ -355,9 +355,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.access(issueACCESS01, syntax.span(node), syntax.span(binding)));
             return null;
         }
-        return builder.ops.addParameterAccess(actParameterPlace, type, position, storage);
+        return builder.output.ops.addParameterAccess(actParameterPlace, type, position, storage);
     }
-    if (!visit.resultPosition) return builder.ops.addParameterAccess(actParameterRead, type, position, storage);
+    if (!visit.resultPosition) return builder.output.ops.addParameterAccess(actParameterRead, type, position, storage);
     if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
@@ -366,7 +366,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return null;
     }
-    return builder.ops.addParameterAccess(actParameterCopy, type, position, storage);
+    return builder.output.ops.addParameterAccess(actParameterCopy, type, position, storage);
 }
 
 function condition(syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId, reports: mut<Reports>): boolean {
@@ -386,7 +386,7 @@ function logical(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, v
     if (kind.same(formLogicalNot)) return left ? evaluation(actNot, types.primitive(kindBoolean)) : null;
     const right = condition(syntax, builder, types, syntax.child(node, 1), reports);
     if (!left || !right) return null;
-    return builder.ops.addConditional(kind.same(formLogicalAnd) ? actAndThen : actOrElse, types.primitive(kindBoolean), visit.delivery());
+    return builder.output.ops.addConditional(kind.same(formLogicalAnd) ? actAndThen : actOrElse, types.primitive(kindBoolean), visit.delivery());
 }
 
 function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
@@ -452,7 +452,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Header
             typeName(headers.types().kind(present)), typeName(other)));
         return null;
     }
-    return builder.ops.addCoalesce(result, present, visit.delivery());
+    return builder.output.ops.addCoalesce(result, present, visit.delivery());
 }
 
 function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: mut<Visit>,
@@ -475,7 +475,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Hea
         }
         return null;
     }
-    return valid ? builder.ops.addConditional(actConditional, type, visit.delivery()) : null;
+    return valid ? builder.output.ops.addConditional(actConditional, type, visit.delivery()) : null;
 }
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, annotation: NodeId, node: NodeId,
@@ -509,12 +509,12 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formWhile) || kind.same(formFor) || kind.same(formIf)) {
         const test = kind.same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
         const result = headers.editTypes().primitive(kindVoid);
-        if (test === null) return builder.ops.addBranch(result, new Branch(thenOnly, null));
+        if (test === null) return builder.output.ops.addBranch(result, new Branch(thenOnly, null));
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
-        if (visit.blocked) return builder.ops.addBranch(result, new Branch(neitherArm, null));
+        if (visit.blocked) return builder.output.ops.addBranch(result, new Branch(neitherArm, null));
         const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, move(composed), locals, reports);
         if (reports.stopped()) return null;
-        return builder.ops.addBranch(result, edges === null ? new Branch(eitherArm, null) : move(edges));
+        return builder.output.ops.addBranch(result, edges === null ? new Branch(eitherArm, null) : move(edges));
     }
     if (kind.same(formTrueLiteral)) return evaluation(actTrue, headers.editTypes().primitive(kindBoolean));
     if (kind.same(formFalseLiteral)) return evaluation(actFalse, headers.editTypes().primitive(kindBoolean));
@@ -544,8 +544,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const source = builder.actionType(right);
             if (source === null) return null;
             const destination = place.type;
-            const parameter = builder.ops.parameter.get(place).parameter;
-            const storage = builder.ops.parameter.get(place).storage;
+            const parameter = builder.output.ops.parameter.get(place).parameter;
+            const storage = builder.output.ops.parameter.get(place).storage;
             const binding = syntax.parameter(bindings.definition(owner), parameter);
             if (!builder.fit(syntax, headers, right, destination, source, valueMode, reports)) {
                 if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(right),
@@ -557,7 +557,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const state = locals.writes.installLocal(binding, true);
             const action = state.empty() ? actInitializeParameter : state.partial() ? actConditionalParameterWrite : actReplaceParameter;
             if (!locals.writes.invalidateBinding(binding, storage, syntax.span(node), reports)) return null;
-            return builder.ops.addParameterAccess(action, headers.editTypes().primitive(kindVoid), parameter, storage);
+            return builder.output.ops.addParameterAccess(action, headers.editTypes().primitive(kindVoid), parameter, storage);
         }
         return place !== null && place.kind.same(actLocalPlace) ? locals.assign(syntax, headers, builder, node, site, reports)
             : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
@@ -609,17 +609,17 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const element = headers.types().argument(headers.resultType(syntax, owner), 0);
             const annotation = headers.annotation(syntax, owner);
             return checkResult(syntax, builder, headers, annotation, node, element, reports, valueMode)
-                ? builder.ops.addSuspension(actYield, headers.editTypes().primitive(kindVoid)) : null;
+                ? builder.output.ops.addSuspension(actYield, headers.editTypes().primitive(kindVoid)) : null;
         }
         const child = syntax.child(node, 0);
         const task = builder.action(child);
         if (task === null) return null;
-        if (headers.types().kind(task.type).same(kindNever)) return builder.ops.addSuspension(actAwait, task.type);
+        if (headers.types().kind(task.type).same(kindNever)) return builder.output.ops.addSuspension(actAwait, task.type);
         if (!headers.types().kind(task.type).same(kindTask)) {
             reports.report(Finding.suspension(issueSUSPEND02, syntax.span(child), modifier.span));
             return null;
         }
-        return builder.ops.addSuspension(actAwait, headers.types().argument(task.type, 0));
+        return builder.output.ops.addSuspension(actAwait, headers.types().argument(task.type, 0));
     }
     if (kind.same(formReturn)) {
         return evaluation(actReturn, locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result);

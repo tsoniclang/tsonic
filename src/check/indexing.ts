@@ -39,13 +39,13 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     const source = builder.actionType(syntax.child(node, 0));
     const action = builder.action(node);
     if (source === null || action === null || (!action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace))
-        || builder.ops.index.get(action).bounded) throw new Error("Invalid deferred index");
-    if (instance === null && (action.kind.same(actIndexPlace) || builder.ops.index.get(action).place !== null || !builder.ops.index.get(action).dynamic())) {
+        || builder.output.ops.index.get(action).bounded) throw new Error("Invalid deferred index");
+    if (instance === null && (action.kind.same(actIndexPlace) || builder.output.ops.index.get(action).place !== null || !builder.output.ops.index.get(action).dynamic())) {
         throw new Error("Invalid deferred module read");
     }
-    const base = instance === null ? source : builder.instances.request(instance).type(headers.types(), source);
+    const base = instance === null ? source : builder.output.instances.request(instance).type(headers.types(), source);
     const extent = headers.types().extent(base);
-    const settled = builder.ops.index.get(action).index;
+    const settled = builder.output.ops.index.get(action).index;
     if (settled !== null) return within(syntax, headers.types(), node, extent, settled, reports);
     const fact = facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
     if (fact === null) return false;
@@ -53,7 +53,7 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     if (value === null) return true;
     if (!within(syntax, headers.types(), node, extent, value, reports)) return false;
     if (instance === null) builder.settleIndex(node, value);
-    else builder.instances.edit(instance).recordIndex(node, value);
+    else builder.output.instances.edit(instance).recordIndex(node, value);
     return true;
 }
 
@@ -87,10 +87,10 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const array = builder.action(receiver);
     if (array === null) throw new Error("Missing checked array");
     const element = headers.types().argument(storage, 0);
-    const root = locals.writes.projectionBase(builder.ops, syntax, bindings.definition(owner), headers.types(), receiver, array);
+    const root = locals.writes.projectionBase(builder.output.ops, syntax, bindings.definition(owner), headers.types(), receiver, array);
     const place = root === null ? null : locals.writes.places().element(root, index, element);
     const view = place === null || position.write() ? element : locals.writes.view(place);
-    if (builder.preparation.trial()) return builder.ops.addIndexSelection(actIndexRead, view, element, place, index, bounded);
+    if (builder.preparation.trial()) return builder.output.ops.addIndexSelection(actIndexRead, view, element, place, index, bounded);
     if (position.destination()) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
             reports.report(Finding.member(issueFIELD06, syntax.span(node), syntax.span(base)));
@@ -102,6 +102,6 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         }
         return null;
     }
-    return builder.ops.addIndexSelection(position.destination() ? actIndexPlace : owned ? actIndexCopy : actIndexRead,
+    return builder.output.ops.addIndexSelection(position.destination() ? actIndexPlace : owned ? actIndexCopy : actIndexRead,
         view, element, place, index, bounded);
 }

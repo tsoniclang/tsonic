@@ -46,15 +46,15 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
         return null;
     }
     const base = source === null ? null : builder.action(builder.delivered(syntax, source));
-    const signature = base === null ? null : selectedSignature(builder.ops, base);
+    const signature = base === null ? null : selectedSignature(builder.output.ops, base);
     const access = annotated ?? (signature === null ? valueMode : headers.types().resultBinding(signature).access);
     if (empty && !access.value()) {
         reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
         return null;
     }
-    const localName = builder.ops.addLocalAction(actLocalName, type, node, type, access);
+    const localName = builder.output.ops.addLocalAction(actLocalName, type, node, type, access);
     builder.decide(name, localName);
-    return builder.ops.addLocalAction(empty ? actDeclareLocal : actBindLocal, type, node, type, access);
+    return builder.output.ops.addLocalAction(empty ? actDeclareLocal : actBindLocal, type, node, type, access);
 }
 
 export class ArrowBody implements ImplicitlyCopyable {
@@ -115,8 +115,8 @@ export class LocalFlow {
             return null;
         }
         let access: ResultMode;
-        if (binding.kind.same(actArrowParameter)) access = builder.ops.arrow.get(binding).access.local();
-        else if (binding.kind.same(actBindLocal) || binding.kind.same(actDeclareLocal) || binding.kind.same(actCatchParameter)) access = builder.ops.local.get(binding).access;
+        if (binding.kind.same(actArrowParameter)) access = builder.output.ops.arrow.get(binding).access.local();
+        else if (binding.kind.same(actBindLocal) || binding.kind.same(actDeclareLocal) || binding.kind.same(actCatchParameter)) access = builder.output.ops.local.get(binding).access;
         else throw new Error("Missing local binding");
         if (!trial && position.destination() && access.read()) {
             reports.report(Finding.access(issueACCESS01, syntax.span(node), syntax.span(origin)));
@@ -134,7 +134,7 @@ export class LocalFlow {
                 syntax.span(origin), "ImplicitlyCopyable", typeName(types.kind(type))));
             return null;
         }
-        return builder.ops.addLocalAction(position.destination() ? actLocalPlace : owned ? actLocalCopy : actLocalRead, type, local, binding.type, access);
+        return builder.output.ops.addLocalAction(position.destination() ? actLocalPlace : owned ? actLocalCopy : actLocalRead, type, local, binding.type, access);
     }
 
     assign(this: mut<LocalFlow>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
@@ -142,12 +142,12 @@ export class LocalFlow {
         const place = builder.action(site);
         if (place === null || !place.kind.same(actLocalPlace)) throw new Error("Missing local destination");
         const type = place.type;
-        const storage = builder.ops.local.get(place).storage;
-        const access = builder.ops.local.get(place).access;
+        const storage = builder.output.ops.local.get(place).storage;
+        const access = builder.output.ops.local.get(place).access;
         const right = syntax.child(node, 1);
         const value = builder.actionType(right);
         if (value === null) return null;
-        const local = builder.ops.local.get(place).local;
+        const local = builder.output.ops.local.get(place).local;
         if (!builder.fit(syntax, headers, right, type, value, valueMode, reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(right),
                 syntax.span(syntax.child(local, 0)), typeName(headers.types().kind(type)), typeName(headers.types().kind(value))));
@@ -160,6 +160,6 @@ export class LocalFlow {
         const state = this.writes.installLocal(local, initialized);
         const action = state.empty() ? actInitializeLocal : state.partial() ? actConditionalLocalWrite : actReplaceLocal;
         if (!this.writes.invalidateBinding(local, storage, syntax.span(node), reports)) return null;
-        return builder.ops.addLocalAction(action, headers.editTypes().primitive(kindVoid), local, storage, access);
+        return builder.output.ops.addLocalAction(action, headers.editTypes().primitive(kindVoid), local, storage, access);
     }
 }

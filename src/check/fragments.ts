@@ -16,12 +16,12 @@ import type { Place, PlaceId, Places } from "./places.js";
 
 export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
     if (action.kind.same(actLocalRead)) {
-        if (!builder.ops.local.get(action).access.value()) return null;
-        const binding = builder.action(builder.ops.local.get(action).local);
-        return binding !== null && binding.kind.same(actArrowParameter) && !builder.ops.arrow.get(binding).access.owned() ? null : builder.ops.local.get(action).local;
+        if (!builder.output.ops.local.get(action).access.value()) return null;
+        const binding = builder.action(builder.output.ops.local.get(action).local);
+        return binding !== null && binding.kind.same(actArrowParameter) && !builder.output.ops.arrow.get(binding).access.owned() ? null : builder.output.ops.local.get(action).local;
     }
-    if (action.kind.same(actParameterRead) && headers.types().parameterAccess(headers.callableType(syntax, owner), builder.ops.parameter.get(action).parameter).owned()) {
-        return syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter);
+    if (action.kind.same(actParameterRead) && headers.types().parameterAccess(headers.callableType(syntax, owner), builder.output.ops.parameter.get(action).parameter).owned()) {
+        return syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
     }
     if (action.kind.same(actReceiver) && syntax.kind(bindings.definition(owner)).same(formMethod)
         && headers.receiverAccess(syntax, owner).owned()) return bindings.definition(owner);
@@ -40,11 +40,11 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!action.kind.same(actFieldRead)) {
             const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
             return root !== null && !syntax.kind(root).same(formConst) && (action.kind.same(actReceiver)
-                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.index() === builder.ops.storageOf(action).index()));
+                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.index() === builder.output.ops.storageOf(action).index()));
         }
-        if ((current.index() !== leaf.index() && action.type.index() !== builder.ops.field.get(action).storage.index())
-            || syntax.readonlyField(bindings.definition(builder.ops.field.get(action).field))
-            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(action).field))).value()) return false;
+        if ((current.index() !== leaf.index() && action.type.index() !== builder.output.ops.field.get(action).storage.index())
+            || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(action).field))
+            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
         current = syntax.ungroup(syntax.child(current, 0));
     }
 }

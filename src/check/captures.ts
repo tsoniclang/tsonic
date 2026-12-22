@@ -60,15 +60,15 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             mark(uses, syntax, syntax.argument(site, 0), true);
             continue;
         }
-        if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.mutatesReceiver()) mark(uses, syntax, builder.ops.methodCall.get(action).target.base, false);
-        if (action.kind.same(actValueCall) && builder.ops.valueCall.get(action).exclusiveCount() !== 0) {
-            if (!reports.admitWork(chargeAccess, builder.ops.valueCall.get(action).exclusiveCount(), syntax.span(site))) return null;
-            for (let slot: uint32 = 0; slot < builder.ops.valueCall.get(action).exclusiveCount(); slot += 1) mark(uses, syntax, builder.ops.valueCall.get(action).exclusiveAt(slot), false);
+        if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.mutatesReceiver()) mark(uses, syntax, builder.output.ops.methodCall.get(action).target.base, false);
+        if (action.kind.same(actValueCall) && builder.output.ops.valueCall.get(action).exclusiveCount() !== 0) {
+            if (!reports.admitWork(chargeAccess, builder.output.ops.valueCall.get(action).exclusiveCount(), syntax.span(site))) return null;
+            for (let slot: uint32 = 0; slot < builder.output.ops.valueCall.get(action).exclusiveCount(); slot += 1) mark(uses, syntax, builder.output.ops.valueCall.get(action).exclusiveAt(slot), false);
         }
-        if (action.kind.same(actBindLocal) && builder.ops.local.get(action).access.mutable()) {
+        if (action.kind.same(actBindLocal) && builder.output.ops.local.get(action).access.mutable()) {
             mark(uses, syntax, syntax.child(site, syntax.childCount(site) - 1), false);
         }
-        const signature = selectedSignature(builder.ops, action);
+        const signature = selectedSignature(builder.output.ops, action);
         if (signature === null || !types.hasMutableInput(signature)) continue;
         const count = types.parameterCount(signature);
         if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return null;
@@ -101,18 +101,18 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
         if (!action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy) && !action.kind.same(actFieldPlace)
             && !action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy) && !action.kind.same(actPayloadPlace)
             && !action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace)) {
-            let place = places.root(root, captureStorage(builder.ops, action));
+            let place = places.root(root, captureStorage(builder.output.ops, action));
             while (steps.count() !== 0) {
                 const step = builder.action(steps.pop());
                 if (step === null) throw new Error("Missing capture projection");
                 if (step.kind.same(actFieldRead) || step.kind.same(actFieldCopy) || step.kind.same(actFieldPlace)) {
-                    place = places.project(place, builder.ops.field.get(step).field, builder.ops.field.get(step).storage);
+                    place = places.project(place, builder.output.ops.field.get(step).field, builder.output.ops.field.get(step).storage);
                 } else if (step.kind.same(actIndexRead) || step.kind.same(actIndexCopy) || step.kind.same(actIndexPlace)) {
-                    place = places.element(place, builder.ops.index.get(step).index, builder.ops.index.get(step).storage);
+                    place = places.element(place, builder.output.ops.index.get(step).index, builder.output.ops.index.get(step).storage);
                 } else if (step.kind.same(actPayloadRead) || step.kind.same(actPayloadPlace) || step.kind.same(actPayloadCopy)) {
-                    const guard = builder.ops.payload.get(step).guard;
+                    const guard = builder.output.ops.payload.get(step).guard;
                     if (guard !== null && guard.index() !== root.index()) throw new Error("Crossed guard");
-                    place = places.payload(place, builder.ops.payload.get(step).storage);
+                    place = places.payload(place, builder.output.ops.payload.get(step).storage);
                 } else throw new Error("Crossed capture projection");
             }
             return place;
@@ -132,14 +132,14 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
     if (use.through !== null) {
         const action = builder.action(use.through);
         if (action === null || !action.kind.same(actClosure)) throw new Error("Missing nested closure");
-        const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+        const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
         if (captures === null) throw new Error("Missing nested captures");
         const position = captures.position(site);
         if (position === null) throw new Error("Missing nested occurrence");
         const parent = captures.at(position);
         if (parent.root.index() !== root.index()) throw new Error("Crossed nested root");
         site = parent.site;
-        transfer = builder.ops.closure.get(action).moving;
+        transfer = builder.output.ops.closure.get(action).moving;
         writes = transfer || parent.writes;
     } else {
         let cursor = site;
@@ -164,7 +164,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
             const projection = builder.action(parent);
             if (projection !== null && (projection.kind.same(actIndexRead) || projection.kind.same(actIndexPlace)
                     || projection.kind.same(actIndexCopy))) {
-                if (builder.ops.index.get(projection).index === null) fixed = false;
+                if (builder.output.ops.index.get(projection).index === null) fixed = false;
             } else if (projection === null || (!projection.kind.same(actFieldRead) && !projection.kind.same(actFieldPlace)
                            && !projection.kind.same(actFieldCopy) && !projection.kind.same(actPayloadRead)
                            && !projection.kind.same(actPayloadCopy)
@@ -192,10 +192,10 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     let selected = new PairIndex();
     let places = new Places();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const item = demand(syntax, bindings, builder, arrow, slot, uses, places, builder.ops.closure.get(closure).moving, reports);
+        const item = demand(syntax, bindings, builder, arrow, slot, uses, places, builder.output.ops.closure.get(closure).moving, reports);
         if (item === null) return false;
         if (syntax.kind(item.place.root).same(formConstructor)) return invalid(syntax, item.site, bindings.nameNode(owner), reports);
-        if (syntax.kind(item.place.root).same(formUsing) && (item.place.depth === 0 || builder.ops.closure.get(closure).moving)) {
+        if (syntax.kind(item.place.root).same(formUsing) && (item.place.depth === 0 || builder.output.ops.closure.get(closure).moving)) {
             return invalid(syntax, item.site, item.place.root, reports);
         }
         selected.insert(item.place.id.index(), 0, slot);
@@ -244,9 +244,9 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     } else {
         const binding = builder.action(root);
         if (binding !== null && binding.kind.same(actArrowParameter)) {
-            if (!builder.ops.arrow.get(binding).access.owned()) return false;
+            if (!builder.output.ops.arrow.get(binding).access.owned()) return false;
         } else if ((binding === null || (!binding.kind.same(actBindLocal) && !binding.kind.same(actCatchParameter)
-                        && !binding.kind.same(actDeclareLocal))) || !builder.ops.local.get(binding).access.value()) return false;
+                        && !binding.kind.same(actDeclareLocal))) || !builder.output.ops.local.get(binding).access.value()) return false;
     }
     if (place.depth === 0) return true;
     if (kind.same(formConst) || place.indexed) return false;
@@ -255,8 +255,8 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         const part = builder.action(site);
         if (part !== null && (part.kind.same(actPayloadRead) || part.kind.same(actPayloadPlace) || part.kind.same(actPayloadCopy))) return false;
         if (part === null || (!part.kind.same(actFieldRead) && !part.kind.same(actFieldPlace) && !part.kind.same(actFieldCopy))) break;
-        if (syntax.readonlyField(bindings.definition(builder.ops.field.get(part).field))
-            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(part).field))).value()) return false;
+        if (syntax.readonlyField(bindings.definition(builder.output.ops.field.get(part).field))
+            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(part).field))).value()) return false;
         site = syntax.ungroup(syntax.child(site, 0));
     }
     return true;
@@ -269,7 +269,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
         throw new Error("Missing committed capture plan");
     }
     const count = builder.capturePlan(arrow).count();
-    const moving = builder.ops.closure.get(closure).moving;
+    const moving = builder.output.ops.closure.get(closure).moving;
     const site = syntax.span(arrow);
     if (!reports.admitWork(chargeAccess, count, site)) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {

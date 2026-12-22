@@ -32,7 +32,7 @@ function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBui
         return null;
     }
     if (!action.kind.same(actModuleConstant) || action.type.index() !== domain.index()) return invalidTerm;
-    const value = constantScalar(builder.ops.constant.get(action).value);
+    const value = constantScalar(builder.output.ops.constant.get(action).value);
     return value !== null && (value.kind.numeric() || value.booleanValue() !== null)
         ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
 }
@@ -77,12 +77,12 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
         const binding = builder.action(local);
         if (binding === null || !binding.kind.same(actBindLocal) || binding.type.index() !== domain.index()
-            || !scalarOwner(syntax, headers.types(), builder.ops.local.get(binding), builder.instances, null)) return invalidTerm;
+            || !scalarOwner(syntax, headers.types(), builder.output.ops.local.get(binding), builder.output.instances, null)) return invalidTerm;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
-        if (action !== null && action.kind.same(actStaticRead)) return new InputTerm(builder.ops.staticRead.get(action).variable);
+        if (action !== null && action.kind.same(actStaticRead)) return new InputTerm(builder.output.ops.staticRead.get(action).variable);
         if (action !== null && (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy))) {
-            local = builder.ops.local.get(action).local;
+            local = builder.output.ops.local.get(action).local;
             continue;
         }
         const fact = locals.constants().operand(syntax, builder, headers, root, reports);

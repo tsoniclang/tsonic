@@ -56,11 +56,11 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     inputs.append(element);
     inputs.append(extent);
     const type = headers.editTypes().library(kindFixedArray, inputs);
-    const arrayName = builder.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection));
+    const arrayName = builder.output.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection));
     builder.decide(name, arrayName);
-    const arrayTarget = builder.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection));
+    const arrayTarget = builder.output.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection));
     builder.decide(target, arrayTarget);
-    return builder.ops.addArrayBuild(type, collection, required);
+    return builder.output.ops.addArrayBuild(type, collection, required);
 }
 
 function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,

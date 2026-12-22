@@ -441,30 +441,64 @@ export class CheckedContext implements ImplicitlyCopyable {
 }
 
 export class Bodies {
-    readonly ops: Actions;
-    readonly constants: AggregateTable;
-    private readonly entries: Uint32Vector;
-    private readonly contexts: List<CheckedContext | null>;
-    private readonly inventories: List<CheckedScopes>;
-    private readonly declarations: Uint32Vector;
-    private readonly sites: Sites;
-    private readonly offsets: Uint32Vector;
-    private readonly instances: Instances;
-    private readonly independent: PairIndex;
+    ops: Actions;
+    constants: AggregateTable;
+    inventories: List<CheckedScopes>;
+    declarations: Uint32Vector;
+    sites: Sites;
+    instances: Instances;
+    independent: PairIndex;
+    private entries: Uint32Vector;
+    private contexts: List<CheckedContext | null>;
+    private offsets: Uint32Vector;
 
-    constructor(ops: owned<Actions>, entries: owned<Uint32Vector>, contexts: owned<List<CheckedContext | null>>, declarations: owned<Uint32Vector>,
-        sites: owned<Sites>, offsets: owned<Uint32Vector>, instances: owned<Instances>, independent: owned<PairIndex>,
-        inventories: owned<List<CheckedScopes>>, constants: owned<AggregateTable>) {
-        this.ops = move(ops);
-        this.constants = move(constants);
-        this.inventories = move(inventories);
-        this.independent = move(independent);
-        this.offsets = move(offsets);
-        this.instances = move(instances);
-        this.entries = move(entries);
-        this.contexts = move(contexts);
-        this.declarations = move(declarations);
-        this.sites = move(sites);
+    constructor(nodes: uint32, count: uint32) {
+        this.ops = new Actions();
+        this.constants = AggregateTable.constants();
+        this.inventories = createList<CheckedScopes>();
+        this.declarations = new Uint32Vector(nodes);
+        this.sites = new Sites(nodes);
+        this.instances = new Instances();
+        this.independent = new PairIndex();
+        this.entries = new Uint32Vector(0xffff_ffff);
+        this.contexts = createList<CheckedContext | null>();
+        this.offsets = new Uint32Vector(count);
+    }
+
+    publish(this: mut<Bodies>, definitions: List<Definition | null>, payloads: NodeList,
+        types: mut<Types>, reports: mut<Reports>): boolean {
+        if (reports.hasErrors()) this.instances = new Instances();
+        types.closeEnvironments();
+        if (!this.instances.seal(types, reports)) return false;
+        for (let index: uint32 = 0; index < payloads.count(); index += 1) {
+            this.sites.takePayload(payloads.at(index));
+        }
+        let next: uint32 = 0;
+        for (let position: uint32 = 0; position < rowCount(definitions); position += 1) {
+            const row = rowAt(definitions, position);
+            this.offsets.append(rowCount(this.contexts));
+            if (row === null) {
+                appendRow<CheckedContext | null>(this.contexts, null);
+                continue;
+            }
+            const id = row.executable ? new EntryId(this.entries.count()) : null;
+            if (id !== null) this.entries.append(rowCount(this.contexts));
+            appendRow<CheckedContext | null>(this.contexts, new CheckedContext(row, row.body, id, null));
+            while (next < this.instances.count()) {
+                let instance = this.instances.ordered(next);
+                if (instance.declaration.index() !== position) break;
+                if (row.body === null || row.executable) throw new Error("Expected body template");
+                const entry = new EntryId(this.entries.count());
+                instance.publish(entry);
+                this.entries.append(rowCount(this.contexts));
+                const body = row.body.specialize(instance);
+                appendRow<CheckedContext | null>(this.contexts, new CheckedContext(row, body, entry, instance.id));
+                next += 1;
+            }
+        }
+        if (next !== this.instances.count()) throw new Error("Unpublished instances");
+        this.ops.commit();
+        return true;
     }
 
     count(): uint32 { return this.entries.count(); }
@@ -619,8 +653,6 @@ export class BodyMark implements ImplicitlyCopyable {
 }
 
 export class BodyBuilder {
-    ops: Actions;
-    constants: AggregateTable;
     preparation: Preparation;
     failures: FailureChecks;
     retention: Retention;
@@ -631,19 +663,15 @@ export class BodyBuilder {
     private releaseRoots: DeclarationList | null;
     private payloads: NodeList;
     substitutions: Substitutions;
-    instances: Instances;
     roots: NodeList;
     moduleRequests: NodeList;
     private decided: Uint32Vector;
-    private definitions: List<Definition | null> | null;
-    private inventories: List<CheckedScopes>;
-    private declarations: Uint32Vector;
-    private sites: Sites;
-    readonly bindings: borrow<Bindings>;
+    private definitions: List<Definition | null>;
+    output: mut<Bodies>;
+    readonly bindings: borrow<Bindings, Bindings>;
 
-    constructor(nodes: owned<uint32>, bindings: Bindings) {
-        this.ops = new Actions();
-        this.constants = AggregateTable.constants();
+    constructor(nodes: owned<uint32>, Bindings: Bindings, output: mut<Bodies>) {
+        this.output = output;
         this.preparation = new Preparation();
         this.failures = new FailureChecks();
         this.retention = new Retention();
@@ -653,33 +681,28 @@ export class BodyBuilder {
         this.checking = false;
         this.releaseRoots = null;
         this.substitutions = new Substitutions(null);
-        this.instances = new Instances();
         this.definitions = createList<Definition | null>();
-        this.inventories = createList<CheckedScopes>();
-        this.bindings = bindings;
+        this.bindings = Bindings;
         this.payloads = new NodeList();
         this.roots = new NodeList();
         this.moduleRequests = new NodeList();
         this.decided = new Uint32Vector(nodes);
-        this.declarations = new Uint32Vector(nodes);
-        this.sites = new Sites(nodes);
     }
 
     inputSource(site: NodeId): InputSource | null { return this.bindings.inputSource(site); }
 
     outsideDeclarations(this: mut<BodyBuilder>, limit: uint32): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        while (this.declarations.count() < limit) {
-            this.declarations.append(0);
-            this.sites.add(null, null);
+        while (this.output.declarations.count() < limit) {
+            this.output.declarations.append(0);
+            this.output.sites.add(null, null);
         }
     }
 
     private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
         slot: uint32 | null): void {
-        if (node.index() !== this.declarations.count()) throw new Error("Use outside syntax order");
-        this.declarations.append(declaration.index() + 1);
-        this.sites.add(role, slot);
+        if (node.index() !== this.output.declarations.count()) throw new Error("Use outside syntax order");
+        this.output.declarations.append(declaration.index() + 1);
+        this.output.sites.add(role, slot);
     }
 
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
@@ -760,7 +783,6 @@ export class BodyBuilder {
 
     typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
         const kind = syntax.kind(definition);
@@ -791,7 +813,6 @@ export class BodyBuilder {
     }
 
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Constant outside declaration order");
         appendRow<Definition | null>(this.definitions, null);
         this.head(syntax, declaration, definition, null);
@@ -803,7 +824,6 @@ export class BodyBuilder {
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.isTemplate(declaration.index());
         appendRow<Definition | null>(this.definitions, null);
@@ -863,23 +883,23 @@ export class BodyBuilder {
     }
 
     beginAttempt(this: mut<BodyBuilder>): BodyMark {
-        this.ops.commit();
+        this.output.ops.commit();
         this.decided.clear();
         return this.mark();
     }
 
     mark(): BodyMark {
-        return new BodyMark(this.ops.mark(), this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
-            this.retention.mark(), this.continuations.mark(), this.replacements.mark(), this.instances.interfaces.count(),
+        return new BodyMark(this.output.ops.mark(), this.decided.count(), this.roots.count(), this.payloads.count(), this.failures,
+            this.retention.mark(), this.continuations.mark(), this.replacements.mark(), this.output.instances.interfaces.count(),
             this.moduleRequests.count());
     }
 
     since(mark: BodyMark): uint32 { return this.decided.count() - mark.sites; }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark): void {
-        while (this.decided.count() > mark.sites) this.sites.discard(this.decided.pop());
-        this.ops.rewind(mark.operations);
-        this.instances.interfaces.rewind(mark.supplies);
+        while (this.decided.count() > mark.sites) this.output.sites.discard(this.decided.pop());
+        this.output.ops.rewind(mark.operations);
+        this.output.instances.interfaces.rewind(mark.supplies);
         this.failures.rewind(mark.skips, mark.checks);
         this.retention.rewind(mark.retention);
         this.replacements.rewind(mark.replacements);
@@ -907,7 +927,7 @@ export class BodyBuilder {
             const action = this.action(choice);
             if (action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) throw new Error("Missing choice");
             const result = action.type;
-            const present = action.kind.same(actCoalesce) ? this.ops.coalesce.get(action).present : null;
+            const present = action.kind.same(actCoalesce) ? this.output.ops.coalesce.get(action).present : null;
             const start = syntax.childCount(choice) - 2;
             for (let slot = start; slot < start + 2; slot += 1) {
                 const operand = syntax.child(choice, slot);
@@ -954,19 +974,18 @@ export class BodyBuilder {
         }
         if (head === null || selected === null) return false;
         if (access !== null && !this.preparation.trial()) {
-            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access.value() ? ownedPassing : readPassing));
+            this.output.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access.value() ? ownedPassing : readPassing));
         }
         return true;
     }
 
     templateSite(syntax: Syntax, node: NodeId): boolean {
-        const owner = this.declarations.at(node.index());
+        const owner = this.output.declarations.at(node.index());
         if (owner === 0) throw new Error("Demand outside declaration");
         return syntax.isTemplate(owner - 1);
     }
 
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         if (this.preparation.trial()) return;
         if (!this.templateSite(syntax, node)) this.roots.append(node);
     }
@@ -981,42 +1000,38 @@ export class BodyBuilder {
     }
 
     decide(this: mut<BodyBuilder>, node: NodeId, action: owned<Action>): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        this.sites.decide(node, action);
+        this.output.sites.decide(node, action);
         this.decided.append(node.index());
     }
 
-    action(node: owned<NodeId>): Action | null { return this.sites.action(node); }
-    decision(node: owned<NodeId>): Action { return this.sites.decision(node); }
-    actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
+    action(node: owned<NodeId>): Action | null { return this.output.sites.action(node); }
+    decision(node: owned<NodeId>): Action { return this.output.sites.decision(node); }
+    actionType(node: NodeId): TypeId | null { return this.output.sites.actionType(node); }
 
     recordExecution(this: mut<BodyBuilder>, syntax: Syntax, headers: Headers, owner: DeclarationId,
         writes: Initialization, node: NodeId, active: boolean, reports: mut<Reports>): boolean {
         if (!active) {
-            this.failures.exclude(this.ops, syntax, headers, node, this.sites.decision(node));
+            this.failures.exclude(this.output.ops, syntax, headers, node, this.output.sites.decision(node));
             return true;
         }
         return !headers.protectsReceivers()
-            || this.replacements.observe(this.ops, syntax, this.bindings, headers, owner, writes, node, this.sites.decision(node), reports);
+            || this.replacements.observe(this.output.ops, syntax, this.bindings, headers, owner, writes, node, this.output.sites.decision(node), reports);
     }
 
     resolveComptime(this: mut<BodyBuilder>, node: NodeId, instance: InstanceId | null, value: ConstantValue): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        let action = this.sites.decision(node);
+        let action = this.output.sites.decision(node);
         if (!action.kind.same(actComptime)) throw new Error("Missing compile-time operation");
-        this.ops.comptime.edit(action).resolve(instanceKey(instance), value);
+        this.output.ops.comptime.edit(action).resolve(instanceKey(instance), value);
     }
 
     reachSuspension(this: mut<BodyBuilder>, node: NodeId): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        let operation = this.sites.decision(node);
+        let operation = this.output.sites.decision(node);
         if (!operation.kind.same(actAwait) && !operation.kind.same(actYield)) throw new Error("Missing suspension");
-        this.ops.suspension.edit(operation).reach();
+        this.output.ops.suspension.edit(operation).reach();
     }
 
     settleIndex(this: mut<BodyBuilder>, node: NodeId, index: uint32): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        this.sites.settleIndex(this.ops, node, index);
+        this.output.sites.settleIndex(this.output.ops, node, index);
     }
 
     delivered(syntax: Syntax, source: NodeId): NodeId {
@@ -1028,32 +1043,29 @@ export class BodyBuilder {
     }
 
     copyInput(this: mut<BodyBuilder>, node: NodeId): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        this.sites.copyInput(this.ops, node);
+        this.output.sites.copyInput(this.output.ops, node);
     }
 
     copyResult(this: mut<BodyBuilder>, node: NodeId): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        let action = this.sites.decision(node);
-        if (action.kind.same(actMethodCall)) this.ops.methodCall.edit(action).resultCopy = true;
-        else if (action.kind.same(actSourceCall)) this.ops.sourceCall.edit(action).resultCopy = true;
-        else if (action.kind.same(actExternalCall)) this.ops.externalCall.edit(action).resultCopy = true;
-        else if (action.kind.same(actValueCall)) this.ops.valueCall.edit(action).resultCopy = true;
-        else if (this.ops.slot.accepts(action.kind)) this.ops.slot.edit(action).resultCopy = true;
+        let action = this.output.sites.decision(node);
+        if (action.kind.same(actMethodCall)) this.output.ops.methodCall.edit(action).resultCopy = true;
+        else if (action.kind.same(actSourceCall)) this.output.ops.sourceCall.edit(action).resultCopy = true;
+        else if (action.kind.same(actExternalCall)) this.output.ops.externalCall.edit(action).resultCopy = true;
+        else if (action.kind.same(actValueCall)) this.output.ops.valueCall.edit(action).resultCopy = true;
+        else if (this.output.ops.slot.accepts(action.kind)) this.output.ops.slot.edit(action).resultCopy = true;
         else throw new Error("No delivery for borrowed result");
     }
 
     recordInvocation(this: mut<BodyBuilder>, node: NodeId, supplier: NodeId | null): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        let call = this.sites.decision(node);
+        let call = this.output.sites.decision(node);
         if (!call.kind.same(actValueCall)) throw new Error("Missing callable value invocation");
-        if (supplier !== null) this.ops.valueCall.edit(call).requireExclusive(supplier);
+        if (supplier !== null) this.output.ops.valueCall.edit(call).requireExclusive(supplier);
     }
 
     capturePlan(arrow: owned<NodeId>): borrow<CapturePlan> {
         const closure = this.action(arrow);
         if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing closure");
-        const plan: borrow<CapturePlan | null> = this.ops.closure.get(closure).captures;
+        const plan: borrow<CapturePlan | null> = this.output.ops.closure.get(closure).captures;
         if (plan === null) throw new Error("Missing capture plan");
         return plan;
     }
@@ -1063,62 +1075,57 @@ export class BodyBuilder {
     }
 
     recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: owned<CapturePlan>): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        let closure = this.sites.decision(arrow);
-        if (!closure.kind.same(actClosure) || this.ops.closure.get(closure).captures !== null) throw new Error("Unexpected capture plan");
-        this.ops.closure.edit(closure).captures = move(plan);
+        let closure = this.output.sites.decision(arrow);
+        if (!closure.kind.same(actClosure) || this.output.ops.closure.get(closure).captures !== null) throw new Error("Unexpected capture plan");
+        this.output.ops.closure.edit(closure).captures = move(plan);
     }
 
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         this.payloads.append(argument);
     }
 
     checkedBody(declaration: DeclarationId): CheckedBody | null {
-        if (this.definitions === null) throw new Error("Closed bodies");
         const definition = rowAt(this.definitions, declaration.index());
         return definition === null ? null : definition.body;
     }
 
     openScopes(this: mut<BodyBuilder>, declaration: DeclarationId, first: ScopeId | null): void {
         if (this.checking) throw new Error("Unfinished scope inventory");
-        appendRow(this.inventories, new CheckedScopes(declaration, first));
+        appendRow(this.output.inventories, new CheckedScopes(declaration, first));
         this.checking = true;
     }
 
     activeScopes(): borrow<CheckedScopes> {
         if (!this.checking) throw new Error("Missing scope inventory");
-        return rowAt(this.inventories, rowCount(this.inventories) - 1);
+        return rowAt(this.output.inventories, rowCount(this.output.inventories) - 1);
     }
 
     editScopes(this: mut<BodyBuilder>): mut<CheckedScopes> {
         if (!this.checking) throw new Error("Missing scope inventory");
-        return editLast(this.inventories);
+        return editLast(this.output.inventories);
     }
 
     takeScopes(this: mut<BodyBuilder>): CheckedScopes {
         if (!this.checking) throw new Error("Missing scope inventory");
         this.checking = false;
-        return popRow(this.inventories);
+        return popRow(this.output.inventories);
     }
 
     checkedInventory(declaration: DeclarationId): ScopeTableId | null {
-        if (this.definitions === null) throw new Error("Closed bodies");
         const definition = rowAt(this.definitions, declaration.index());
         return definition === null ? null : definition.inventory;
     }
 
     scopes(id: owned<ScopeTableId>): borrow<CheckedScopes> {
-        return id.current() ? this.activeScopes() : rowAt(this.inventories, id.index());
+        return id.current() ? this.activeScopes() : rowAt(this.output.inventories, id.index());
     }
 
     projectOrders(this: mut<BodyBuilder>, id: ScopeTableId, instance: InstanceId, syntax: Syntax, reports: mut<Reports>): boolean {
-        return rowAt(this.inventories, id.index()).projectOrders(this.instances.edit(instance), syntax, reports);
+        return rowAt(this.output.inventories, id.index()).projectOrders(this.output.instances.edit(instance), syntax, reports);
     }
 
     private inventoryAt(site: NodeId): ScopeTableId | null {
-        if (this.definitions === null) throw new Error("Closed bodies");
-        const owner = this.declarations.at(site.index());
+        const owner = this.output.declarations.at(site.index());
         if (this.checking && !this.preparation.checkingArrow()
             && this.activeScopes().declaration.index() + 1 === owner) return currentInventory;
         return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
@@ -1126,13 +1133,13 @@ export class BodyBuilder {
 
     releaseAt(site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
         const id = this.inventoryAt(site);
-        return id === null ? null : this.instances.release(instance, this.scopes(id).releaseAtSource(site));
+        return id === null ? null : this.output.instances.release(instance, this.scopes(id).releaseAtSource(site));
     }
 
     hasReleases(body: NodeId, instance: InstanceId | null): boolean {
         const id = this.inventoryAt(body);
         const count: uint32 = id === null ? 0 : this.scopes(id).releaseCount();
-        return instance === null ? count !== 0 : this.instances.request(instance).hasReleases(count);
+        return instance === null ? count !== 0 : this.output.instances.request(instance).hasReleases(count);
     }
 
     cleanupSource(scope: NodeId, instance: InstanceId | null, position: uint32): NodeId | null {
@@ -1141,11 +1148,11 @@ export class BodyBuilder {
         const scopes = this.scopes(id);
         const slot = scopes.exitPosition(this.bindings.scopeOf(scope));
         if (slot === null) return null;
-        return scopes.rangeAt(slot).cleanupSource(this.instances, instance, position);
+        return scopes.rangeAt(slot).cleanupSource(this.output.instances, instance, position);
     }
 
     formalSlot(source: NodeId): uint32 | null {
-        return this.sites.parameterAt(this.ops, source);
+        return this.output.sites.parameterAt(this.output.ops, source);
     }
 
     releaseRootCount(): uint32 {
@@ -1158,12 +1165,10 @@ export class BodyBuilder {
     }
 
     needsBody(declaration: DeclarationId): boolean {
-        if (this.definitions === null) throw new Error("Closed bodies");
         return rowAt(this.definitions, declaration.index()) === null;
     }
 
     complete(this: mut<BodyBuilder>, syntax: Syntax, scopes: owned<CheckedScopes>, body: CheckedBody | null): void {
-        if (this.definitions === null) throw new Error("Closed bodies");
         const declaration = scopes.declaration;
         if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
         if (body !== null && body.declaration().index() !== declaration.index()) throw new Error("Crossed body inventory");
@@ -1171,50 +1176,13 @@ export class BodyBuilder {
             if (this.releaseRoots === null) this.releaseRoots = new DeclarationList();
             this.releaseRoots.append(declaration);
         }
-        const inventory = new ScopeTableId(rowCount(this.inventories));
-        appendRow(this.inventories, move(scopes));
+        const inventory = new ScopeTableId(rowCount(this.output.inventories));
+        appendRow(this.output.inventories, move(scopes));
         replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
-    finish(this: owned<BodyBuilder>, types: mut<Types>, independent: owned<PairIndex>, reports: mut<Reports>): Bodies | null {
-        const definitions = this.definitions;
-        if (definitions === null) throw new Error("Closed bodies");
-        if (!reports.hasErrors()) this.sites.publish(this.ops, this.continuations);
-        this.definitions = null;
-        let instances = reports.hasErrors() ? new Instances() : this.instances;
-        types.closeEnvironments();
-        if (!instances.seal(types, reports)) return null;
-        for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
-            this.sites.takePayload(this.payloads.at(index));
-        }
-        let entries = new Uint32Vector(0xffff_ffff);
-        let offsets = new Uint32Vector(rowCount(definitions));
-        let contexts = createList<CheckedContext | null>();
-        let next: uint32 = 0;
-        for (let position: uint32 = 0; position < rowCount(definitions); position += 1) {
-            const row = rowAt(definitions, position);
-            offsets.append(rowCount(contexts));
-            if (row === null) {
-                appendRow<CheckedContext | null>(contexts, null);
-                continue;
-            }
-            const id = row.executable ? new EntryId(entries.count()) : null;
-            if (id !== null) entries.append(rowCount(contexts));
-            appendRow<CheckedContext | null>(contexts, new CheckedContext(row, row.body, id, null));
-            while (next < instances.count()) {
-                let instance = instances.ordered(next);
-                if (instance.declaration.index() !== position) break;
-                if (row.body === null || row.executable) throw new Error("Expected body template");
-                const entry = new EntryId(entries.count());
-                instance.publish(entry);
-                entries.append(rowCount(contexts));
-                const body = row.body.specialize(instance);
-                appendRow<CheckedContext | null>(contexts, new CheckedContext(row, body, entry, instance.id));
-                next += 1;
-            }
-        }
-        if (next !== instances.count()) throw new Error("Unpublished instances");
-        this.ops.commit();
-        return new Bodies(this.ops, entries, contexts, this.declarations, this.sites, offsets, instances, independent, this.inventories, this.constants);
+    finish(this: owned<BodyBuilder>, types: mut<Types>, reports: mut<Reports>): boolean {
+        if (!reports.hasErrors()) this.output.sites.publish(this.output.ops, this.continuations);
+        return this.output.publish(this.definitions, this.payloads, types, reports);
     }
 }

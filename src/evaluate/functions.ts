@@ -124,20 +124,20 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         if (inherited !== null) skip = plan.at(inherited).depth;
     }
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
-    let place = inherited === null || outer === null ? owner.address(builder.ops, builder.decision(node))
+    let place = inherited === null || outer === null ? owner.address(builder.output.ops, builder.decision(node))
         : calls.captures.address(outer, inherited);
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
-        const id = aggregate(calls.readAt(builder.constants, place));
+        const id = aggregate(calls.readAt(builder.output.constants, place));
         if (id === null) throw new Error("Missing capture owner");
-        const value: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
+        const value: borrow<Aggregate> = id.published ? builder.output.constants.at(id) : calls.products.at(id);
         const step = builder.decision(calls.captures.projection(rest - 1));
         let position: uint32;
         if (step.kind.same(actFieldRead) || step.kind.same(actFieldPlace) || step.kind.same(actFieldCopy)) {
             if (value.fields === null) throw new Error("Missing captured field");
-            position = builder.bindings.fieldPosition(value.fields.declaration, builder.ops.field.get(step).field);
+            position = builder.bindings.fieldPosition(value.fields.declaration, builder.output.ops.field.get(step).field);
         } else if (step.kind.same(actIndexRead) || step.kind.same(actIndexCopy) || step.kind.same(actIndexPlace)) {
-            const index = builder.ops.index.get(step).index;
+            const index = builder.output.ops.index.get(step).index;
             if (index === null || index >= value.count) throw new Error("Unvalidated fixed index");
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
             position = index;
@@ -150,12 +150,12 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
 function create(syntax: Syntax, builder: BodyBuilder, types: Types,
     calls: mut<Calls>, frame: Frame, reports: mut<Reports>): Callable | null {
     const action = builder.decision(frame.node);
-    const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
+    const type = frame.specialization === null ? action.type : builder.output.instances.request(frame.specialization).type(types, action.type);
     if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
     if (action.kind.same(actFunctionValue)) return new Callable(type, frame.node, null, null);
     if (!action.kind.same(actClosure)) throw new Error("Missing closure");
     const creator = frame.specialization;
-    const plan: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+    const plan: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
     if (plan === null || plan.count() === 0) return new Callable(type, frame.node, creator, null);
     if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
     if (calls.captures === null) calls.captures = new CaptureStore();
@@ -168,7 +168,7 @@ function create(syntax: Syntax, builder: BodyBuilder, types: Types,
         if (node === null) return null;
         const place = root(calls, builder, node, capture, owner, frame.site, reports);
         if (place === null) return null;
-        if (builder.ops.closure.get(action).moving) {
+        if (builder.output.ops.closure.get(action).moving) {
             const moved = calls.take(place);
             if (moved === null || calls.captures === null) throw new Error("Missing moved capture");
             calls.captures.acquire(key, true, direct(moved));
@@ -189,13 +189,13 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     const action = builder.decision(frame.node);
     const plan: borrow<CapturePlan> = builder.capturePlan(frame.node);
     if (frame.next !== 0) {
-        if (builder.ops.closure.get(action).moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
+        if (builder.output.ops.closure.get(action).moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
         calls.captures.acquire(key, false, direct(frame.takeCapture()));
     }
     if (frame.next === plan.count()) return true;
     if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
     const capture = plan.at(frame.next);
-    if (builder.ops.closure.get(action).moving || capture.writes || capture.depth !== 0) return false;
+    if (builder.output.ops.closure.get(action).moving || capture.writes || capture.depth !== 0) return false;
     const use = builder.decision(capture.site);
     return use.kind.same(actLocalRead) || use.kind.same(actLocalCopy);
 }

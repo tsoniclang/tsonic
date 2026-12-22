@@ -98,12 +98,12 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
         const parameter = syntax.parameter(site, slot);
         const input = types.parameterType(type, slot);
         const access = types.parameterAccess(type, slot);
-        const binding = builder.ops.addArrowInput(actArrowParameter, input, parameter, slot, access);
+        const binding = builder.output.ops.addArrowInput(actArrowParameter, input, parameter, slot, access);
         builder.decide(parameter, binding);
-        const name = builder.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access);
+        const name = builder.output.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access);
         builder.decide(syntax.child(parameter, 0), name);
     }
-    return builder.ops.addClosure(type, moving);
+    return builder.output.ops.addClosure(type, moving);
 }
 
 export class PendingArrow implements ImplicitlyCopyable {
@@ -132,9 +132,9 @@ export class PendingArrow implements ImplicitlyCopyable {
         if (this.movement !== null) {
             const target = new MoveTarget(type, this.movement);
             const site = builder.groups(syntax, syntax.child(leaf, 0), type);
-            const operation = builder.ops.addMoveTarget(target);
+            const operation = builder.output.ops.addMoveTarget(target);
             builder.decide(site, operation);
-            const moved = builder.ops.addMoveClosure(target);
+            const moved = builder.output.ops.addMoveClosure(target);
             builder.decide(leaf, moved);
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }

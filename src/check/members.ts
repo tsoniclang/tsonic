@@ -56,27 +56,27 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
     let node = builder.delivered(syntax, site);
     while (true) {
         const base = builder.action(node);
-        if (base !== null && (base.kind.same(actPayloadRead) || base.kind.same(actPayloadPlace))) return builder.ops.payload.get(base).guard !== null;
+        if (base !== null && (base.kind.same(actPayloadRead) || base.kind.same(actPayloadPlace))) return builder.output.ops.payload.get(base).guard !== null;
         if (base !== null && base.kind.same(actReceiver)) {
             return syntax.kind(bindings.definition(caller)).same(formConstructor) || !headers.receiverAccess(syntax, caller).read();
         }
         if (base !== null && (base.kind.same(actParameterRead) || base.kind.same(actParameterPlace))) {
-            return !headers.types().parameterAccess(headers.callableType(syntax, caller), builder.ops.parameter.get(base).parameter).read();
+            return !headers.types().parameterAccess(headers.callableType(syntax, caller), builder.output.ops.parameter.get(base).parameter).read();
         }
         if (base !== null && (base.kind.same(actLocalRead) || base.kind.same(actLocalPlace))) {
-            const binding = builder.action(builder.ops.local.get(base).local);
-            return binding !== null && binding.kind.same(actArrowParameter) ? !builder.ops.arrow.get(binding).access.read()
-                : !syntax.kind(builder.ops.local.get(base).local).same(formConst) && !builder.ops.local.get(base).access.read();
+            const binding = builder.action(builder.output.ops.local.get(base).local);
+            return binding !== null && binding.kind.same(actArrowParameter) ? !builder.output.ops.arrow.get(binding).access.read()
+                : !syntax.kind(builder.output.ops.local.get(base).local).same(formConst) && !builder.output.ops.local.get(base).access.read();
         }
-        const signature = base === null ? null : selectedSignature(builder.ops, base);
+        const signature = base === null ? null : selectedSignature(builder.output.ops, base);
         if (signature !== null) return headers.types().resultBinding(signature).access.mutable();
         if (base !== null && (base.kind.same(actIndexRead) || base.kind.same(actIndexPlace))) {
             node = builder.delivered(syntax, syntax.child(node, 0));
             continue;
         }
         if ((base === null || (!base.kind.same(actFieldRead) && !base.kind.same(actFieldPlace)))
-            || syntax.readonlyField(bindings.definition(builder.ops.field.get(base).field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(base).field))).read()) return false;
+            || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(base).field))
+            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(base).field))).read()) return false;
         node = builder.delivered(syntax, syntax.child(node, 0));
     }
 }
@@ -129,13 +129,13 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             trial, writes, position, owned, reports);
         if (selected === null) return null;
         const memberName = selected.kind.same(actResourceTarget) ? evaluation(actOperationName, selected.type)
-            : evaluation(actPayloadName, builder.ops.payload.get(selected).storage);
+            : evaluation(actPayloadName, builder.output.ops.payload.get(selected).storage);
         builder.decide(name, memberName);
         return selected;
     }
     if (kind.same(kindVariable)) {
         if (position.callee() && writes.live() && writes.holes().first() !== null) {
-            const receiver = writes.locate(builder.ops, syntax, bindings.definition(caller), base);
+            const receiver = writes.locate(builder.output.ops, syntax, bindings.definition(caller), base);
             if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
         }
         const subjectType = base.type;
@@ -147,7 +147,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     const shared = base.kind.same(actClassQualifier);
-    const owner = shared ? builder.ops.qualifier.get(base).declaration : kind.same(kindNominal) || kind.same(kindInterface) ? headers.types().nominalOwner(base.type) : null;
+    const owner = shared ? builder.output.ops.qualifier.get(base).declaration : kind.same(kindNominal) || kind.same(kindInterface) ? headers.types().nominalOwner(base.type) : null;
     const member = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (owner === null || member === null) {
         reports.report(Finding.member(issueFIELD04, syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
@@ -178,7 +178,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         if (writes.live() && writes.holes().first() !== null) {
-            const path = writes.locate(builder.ops, syntax, bindings.definition(caller), base);
+            const path = writes.locate(builder.output.ops, syntax, bindings.definition(caller), base);
             if (path !== null && !writes.available(path, false, syntax.span(node), reports)) return null;
         }
         const receiver = syntax.child(node, 0);
@@ -186,7 +186,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         visit.selectMethods(Candidates.methods(new MethodSelection(actMethodTarget, type, member, receiver, access, null, null)));
         return null;
     }
-    const root = writes.projectionBase(builder.ops, syntax, bindings.definition(caller), headers.types(), subject, base);
+    const root = writes.projectionBase(builder.output.ops, syntax, bindings.definition(caller), headers.types(), subject, base);
     const place = root === null ? null : writes.places().project(root, member, type);
     if (place !== null && !position.receiver() && !position.write() && writes.live()
         && !writes.available(place, false, syntax.span(node), reports)) return null;
@@ -219,9 +219,9 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         return null;
     }
-    const fieldName = builder.ops.addFieldAction(actFieldName, type, member);
+    const fieldName = builder.output.ops.addFieldAction(actFieldName, type, member);
     builder.decide(name, fieldName);
-    return builder.ops.addFieldSelection(position.destination() ? actFieldPlace : owned ? actFieldCopy : actFieldRead, view, member, type, place, installation);
+    return builder.output.ops.addFieldSelection(position.destination() ? actFieldPlace : owned ? actFieldCopy : actFieldRead, view, member, type, place, installation);
 }
 
 export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, node: NodeId, builder: mut<BodyBuilder>,
@@ -235,14 +235,14 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
         return null;
     }
     const base = syntax.ungroup(syntax.child(projection, 0));
-    const field = place.kind.same(actFieldPlace) ? builder.ops.field.get(place).field : null;
+    const field = place.kind.same(actFieldPlace) ? builder.output.ops.field.get(place).field : null;
     const related = syntax.span(field === null ? base : bindings.nameNode(field));
     const right = syntax.child(node, 1);
     const value = builder.actionType(right);
     if (value === null) return null;
-    const access = place.kind.same(actFieldPlace) ? builder.ops.field.get(place).installation : valueMode;
+    const access = place.kind.same(actFieldPlace) ? builder.output.ops.field.get(place).installation : valueMode;
     const destination = place.type;
-    const location = builder.ops.placeOf(place);
+    const location = builder.output.ops.placeOf(place);
     const payload = place.kind.same(actPayloadPlace);
     if (!builder.fit(syntax, headers, right, destination, value, access, reports)) {
         if (!reports.stopped()) {
@@ -258,5 +258,5 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
         : writes.refill(location, syntax.span(left), reports);
     if (state === null) return null;
     const action = state.empty() ? actInitializeField : state.partial() ? actConditionalFieldWrite : actReplaceField;
-    return builder.ops.addFieldAction(action, headers.editTypes().primitive(kindVoid), field);
+    return builder.output.ops.addFieldAction(action, headers.editTypes().primitive(kindVoid), field);
 }

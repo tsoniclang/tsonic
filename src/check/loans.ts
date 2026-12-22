@@ -467,7 +467,7 @@ export class Loans {
                 const graph = writes.loanTable();
                 const binding = graph.position(root);
                 const local = builder.action(root);
-                const alias = local !== null && local.kind.same(actBindLocal) && !builder.ops.local.get(local).access.value();
+                const alias = local !== null && local.kind.same(actBindLocal) && !builder.output.ops.local.get(local).access.value();
                 if (current.carried || binding === null || syntax.kind(root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access(issueORIGIN02, site, syntax.span(root)));
@@ -680,11 +680,11 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     let suffix: List<Place> | null = null;
     while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
-        if (binding === null || !binding.kind.same(actBindLocal) || builder.ops.local.get(binding).access.value()) break;
+        if (binding === null || !binding.kind.same(actBindLocal) || builder.output.ops.local.get(binding).access.value()) break;
         if (!reports.admitWork(chargeAccess, 1 + place.depth, site)) return null;
         const value = syntax.child(place.root, syntax.childCount(place.root) - 1);
         const initial = builder.action(builder.delivered(syntax, value));
-        const direct = writes.locate(builder.ops, syntax, owner, initial);
+        const direct = writes.locate(builder.output.ops, syntax, owner, initial);
         if (direct === null || direct.grant !== null) break;
         while (place.parent !== null) {
             if (suffix === null) suffix = createList<Place>();
@@ -718,14 +718,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (!reports.admitWork(chargeAccess, 1, site)) return null;
         const action = builder.action(node);
         if (action === null) return null;
-        const delivered = action.kind.same(actOperatorUpdate) ? headers.types().resultType(builder.ops.slot.get(action).signature) : action.type;
+        const delivered = action.kind.same(actOperatorUpdate) ? headers.types().resultType(builder.output.ops.slot.get(action).signature) : action.type;
         if (headers.types().kind(delivered).same(kindNever)) continue;
         if (action.kind.same(actConditional) || action.kind.same(actCoalesce)) {
             const count = syntax.childCount(node);
-            if (builder.ops.outcomeOf(action).second) {
+            if (builder.output.ops.outcomeOf(action).second) {
                 pending.add(new Requirement(syntax.child(node, count - 1), demand.exclusive, demand.required, demand.transfer));
             }
-            if (builder.ops.outcomeOf(action).first) {
+            if (builder.output.ops.outcomeOf(action).first) {
                 pending.add(new Requirement(syntax.child(node, count - 2), demand.exclusive, demand.required, demand.transfer));
             }
             continue;
@@ -745,7 +745,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     demand.transfer, site, reports)) return null;
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
-                const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+                const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
                 if (captures !== null && captures.writes) {
                     const root = writes.places().root(node, action.type);
                     const writer = new Support(root, node, true, true, null, false);
@@ -754,7 +754,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
             if (action.kind.same(actFunctionValue) || action.kind.same(actExternalValue) || action.kind.same(actConstantRead)
-                || action.kind.same(actFixedArrayZero) || (action.kind.same(actConstruct) && builder.ops.construction.get(action).initializer === null)) continue;
+                || action.kind.same(actFixedArrayZero) || (action.kind.same(actConstruct) && builder.output.ops.construction.get(action).initializer === null)) continue;
             if (action.kind.same(actFixedArrayElements)) {
                 const count = syntax.argumentCount(node);
                 if (!reports.admitWork(chargeAccess, count, site)) return null;
@@ -765,9 +765,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
         }
-        let place = writes.locate(builder.ops, syntax, definition, action);
+        let place = writes.locate(builder.output.ops, syntax, definition, action);
         if (!carrying && !demand.exclusive && headers.types().kind(action.type).same(kindCallable)) {
-            const exclusiveCall = exclusiveInvocation(builder.ops, syntax, bindings, headers, writes, definition, action, site, reports);
+            const exclusiveCall = exclusiveInvocation(builder.output.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
                 reports.report(Finding.access(issueARROW02, site, syntax.span(place === null ? node : place.root)));
@@ -814,7 +814,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             pending.add(new Requirement(syntax.child(node, 0), demand.exclusive, null, demand.transfer));
             continue;
         }
-        const signature = selectedSignature(builder.ops, action);
+        const signature = selectedSignature(builder.output.ops, action);
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
         if (pending.immediate && !carrying && !demand.exclusive && (signature === null || headers.types().resultBinding(signature).access.value())) {
@@ -829,7 +829,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (signature === null) return refuse(syntax, node, reports);
         const contract = headers.types().resultBinding(signature);
         if ((contract.access.value() && !carrying) || (demand.exclusive && !contract.access.mutable())) return refuse(syntax, node, reports);
-        if (!pending.derive(builder.ops, syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
+        if (!pending.derive(builder.output.ops, syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
     }
     return move(sources);
 }
@@ -877,8 +877,8 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     let access: ResultMode;
     let storage: TypeId | null;
     if (action.kind.same(actBindLocal)) {
-        access = builder.ops.local.get(action).access;
-        storage = builder.ops.local.get(action).storage;
+        access = builder.output.ops.local.get(action).access;
+        storage = builder.output.ops.local.get(action).storage;
     } else {
         if (contract === null) throw new Error("Missing result contract");
         access = headers.types().binding(contract).access;

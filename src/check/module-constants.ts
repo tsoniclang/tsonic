@@ -86,7 +86,7 @@ export class ModuleValues {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
         if (value !== null) {
-            const action = builder.ops.addModuleConstant(headers.declaredType(syntax, owner), value);
+            const action = builder.output.ops.addModuleConstant(headers.declaredType(syntax, owner), value);
             builder.decide(definition, action);
         }
     }
@@ -101,12 +101,12 @@ export class ModuleValues {
             const site = this.counts.at(position);
             const action = builder.action(site);
             if (action === null) continue;
-            if ((action.kind.same(actIndexRead) || action.kind.same(actIndexCopy)) && builder.ops.index.get(action).dynamic()) {
+            if ((action.kind.same(actIndexRead) || action.kind.same(actIndexCopy)) && builder.output.ops.index.get(action).dynamic()) {
                 if (!checkIndex(syntax, builder, headers, this.facts, site, null, reports) && reports.stopped()) return false;
                 continue;
             }
-            if (action.kind.same(actArithmetic) && shift(builder.ops.arithmetic.get(action).operator)) {
-                const domain = builder.ops.arithmetic.get(action).domain;
+            if (action.kind.same(actArithmetic) && shift(builder.output.ops.arithmetic.get(action).operator)) {
+                const domain = builder.output.ops.arithmetic.get(action).domain;
                 if (!checkCount(syntax, builder, headers, this.facts, site, domain, reports) && reports.stopped()) return false;
             }
         }

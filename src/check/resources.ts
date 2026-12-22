@@ -47,15 +47,15 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
     builder.decide(name, evaluation(actResourceName, type));
     builder.decide(target, evaluation(actResourceConstructor, type));
     const binding = headers.types().ownedBinding();
-    return builder.ops.addResourceBuild(type, resource, headers.editTypes().callable(parameters, type, binding));
+    return builder.output.ops.addResourceBuild(type, resource, headers.editTypes().callable(parameters, type, binding));
 }
 
 function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, subject: NodeId, trial: boolean,
     writes: mut<Initialization>, position: ExpressionPosition, owned: boolean, reports: mut<Reports>): Action | null {
     const guarded = types.kind(base.type).same(kindGuard);
     const name = syntax.child(node, 1);
-    const guard = guarded && base.kind.same(actLocalRead) ? builder.ops.local.get(base).local : null;
-    const root = writes.projectionBase(builder.ops, syntax, owner, types, subject, base);
+    const guard = guarded && base.kind.same(actLocalRead) ? builder.output.ops.local.get(base).local : null;
+    const root = writes.projectionBase(builder.output.ops, syntax, owner, types, subject, base);
     if (guarded && (root === null || guard === null)) {
         reports.report(Finding.resource(issueLOCK01, syntax.span(node), null));
         return null;
@@ -72,7 +72,7 @@ function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, o
             "ImplicitlyCopyable", typeName(types.kind(type))));
         return null;
     }
-    return builder.ops.addPayloadSelection(position.destination() ? actPayloadPlace : owned ? actPayloadCopy : actPayloadRead, type, storage, place, guard);
+    return builder.output.ops.addPayloadSelection(position.destination() ? actPayloadPlace : owned ? actPayloadCopy : actPayloadRead, type, storage, place, guard);
 }
 
 export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types: mut<Types>, owner: NodeId, node: NodeId, base: Action,
@@ -116,5 +116,5 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
     }
     const binding = types.ownedBinding();
     const signature = types.callable(parameters, result, binding);
-    return builder.ops.addResourceTarget(new ResourceTarget(signature, receiver, operation));
+    return builder.output.ops.addResourceTarget(new ResourceTarget(signature, receiver, operation));
 }

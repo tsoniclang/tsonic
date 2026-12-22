@@ -220,7 +220,7 @@ class ReplacementGraph {
         const owner = source.owner;
         const action = builder.action(node);
         if (action === null) throw new Error("Missing committed replacement");
-        const signature = selectedSignature(builder.ops, action);
+        const signature = selectedSignature(builder.output.ops, action);
         if (signature === null || action.kind.same(actOperatorUpdate)) {
             this.demand(owner, syntax.child(node, 0), whole);
             return true;
@@ -231,9 +231,9 @@ class ReplacementGraph {
         const types = headers.types();
         const count = types.parameterCount(signature);
         if (!reports.admitWork(chargeFlow, count, syntax.span(node))) return false;
-        if (action.kind.same(actMethodCall) && (builder.ops.methodCall.get(action).target.mutatesReceiver() || builder.ops.methodCall.get(action).target.takesReceiver())) {
-            if (target !== null) this.connect(target, new Source(owner, builder.ops.methodCall.get(action).target.base));
-            else if (builder.ops.methodCall.get(action).target.mutatesReceiver()) this.demand(owner, builder.ops.methodCall.get(action).target.base, whole);
+        if (action.kind.same(actMethodCall) && (builder.output.ops.methodCall.get(action).target.mutatesReceiver() || builder.output.ops.methodCall.get(action).target.takesReceiver())) {
+            if (target !== null) this.connect(target, new Source(owner, builder.output.ops.methodCall.get(action).target.base));
+            else if (builder.output.ops.methodCall.get(action).target.mutatesReceiver()) this.demand(owner, builder.output.ops.methodCall.get(action).target.base, whole);
         }
         const external = target !== null && syntax.kind(target).same(formExternalFunction);
         const binding = target !== null && external ? headers.external.lookup(target) : null;
@@ -318,16 +318,16 @@ class ReplacementGraph {
                 continue;
             }
             if (action.kind.same(actParameterPlace) || action.kind.same(actParameterRead)) {
-                if (!this.through(syntax, syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter), path, reports)) return false;
+                if (!this.through(syntax, syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter), path, reports)) return false;
                 continue;
             }
             if (action.kind.same(actLocalPlace) || action.kind.same(actLocalRead)) {
-                const local = builder.ops.local.get(action).local;
+                const local = builder.output.ops.local.get(action).local;
                 if (syntax.kind(local).same(formArrowParameter)) {
                     if (!this.through(syntax, local, path, reports)) return false;
                     continue;
                 }
-                if (!builder.ops.local.get(action).access.mutable()) continue;
+                if (!builder.output.ops.local.get(action).access.mutable()) continue;
                 const binding = builder.action(local);
                 if (binding !== null && binding.kind.same(actBindLocal)) {
                     this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
@@ -335,7 +335,7 @@ class ReplacementGraph {
                 continue;
             }
             if (action.kind.same(actFieldPlace) || action.kind.same(actFieldRead)) {
-                const field = builder.ops.field.get(action).field;
+                const field = builder.output.ops.field.get(action).field;
                 if (path.whole() && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).mutable()) continue;
                 const base = syntax.child(site, 0);
                 const projection = this.field(field, path);
@@ -348,8 +348,8 @@ class ReplacementGraph {
             }
             if (action.kind.same(actConditional) || action.kind.same(actCoalesce)) {
                 const count = syntax.childCount(site);
-                if (builder.ops.outcomeOf(action).first) this.demand(owner, syntax.child(site, count - 2), path);
-                if (builder.ops.outcomeOf(action).second) this.demand(owner, syntax.child(site, count - 1), path);
+                if (builder.output.ops.outcomeOf(action).first) this.demand(owner, syntax.child(site, count - 2), path);
+                if (builder.output.ops.outcomeOf(action).second) this.demand(owner, syntax.child(site, count - 1), path);
                 continue;
             }
             if (action.kind.same(actIndexRead) || action.kind.same(actIndexPlace)) {
@@ -362,7 +362,7 @@ class ReplacementGraph {
                 for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, syntax.argument(site, slot), path);
                 continue;
             }
-            const signature = selectedSignature(builder.ops, action);
+            const signature = selectedSignature(builder.output.ops, action);
             if (signature === null) continue;
             const result = types.resultBinding(signature);
             if (path.whole() && !result.access.mutable()) continue;
@@ -385,7 +385,7 @@ class ReplacementGraph {
                     rest = whole;
                 }
                 if (origin.parameter !== null) this.demand(owner, syntax.argument(site, origin.parameter), rest);
-                else if (action.kind.same(actMethodCall)) this.demand(owner, builder.ops.methodCall.get(action).target.base, rest);
+                else if (action.kind.same(actMethodCall)) this.demand(owner, builder.output.ops.methodCall.get(action).target.base, rest);
             }
         }
         return true;

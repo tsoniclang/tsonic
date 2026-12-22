@@ -144,7 +144,7 @@ export class Activation {
     }
 
     depth(): uint32 { return rowCount(this.control); }
-    output(calls: Calls, builder: BodyBuilder): RuntimeValue | null { return this.failed() ? null : calls.read(builder.constants, this.result); }
+    output(calls: Calls, builder: BodyBuilder): RuntimeValue | null { return this.failed() ? null : calls.read(builder.output.constants, this.result); }
     outputLocation(): Location | null { return storedLocation(this.result); }
     returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }
@@ -371,7 +371,7 @@ export class Activation {
                 if (jump === null || !jump.kind.same(jumpKind(edge))) throw new Error("Missing checked loop edge");
                 this.exit = edge;
                 this.jump = site;
-                this.target = builder.ops.jump.get(jump).target;
+                this.target = builder.output.ops.jump.get(jump).target;
             }
         }
         return null;

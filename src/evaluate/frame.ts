@@ -277,10 +277,10 @@ export class Frame {
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, action: Action, required: boolean, initializers: boolean): NodeId | null {
         if (this.captured !== null || action.kind.same(actFunctionValue)) return null;
         if (action.kind.same(actClosure)) {
-            const plan: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+            const plan: borrow<CapturePlan | null> = builder.output.ops.closure.get(action).captures;
             return this.environment === null && plan !== null && this.next < plan.count() ? plan.at(this.next).site : null;
         }
-        if (action.kind.same(actMethodCall) && this.next === 0) return builder.ops.methodCall.get(action).target.base;
+        if (action.kind.same(actMethodCall) && this.next === 0) return builder.output.ops.methodCall.get(action).target.base;
         if ((action.kind.same(actSourceCall) || action.kind.same(actMethodCall) || action.kind.same(actTypeTest) || action.kind.same(actFinFrom))
             && this.next === 1) this.next = syntax.firstArgument(this.node);
         if (action.kind.same(actFieldRead) || action.kind.same(actFieldPlace) || action.kind.same(actFieldCopy)) {
@@ -289,14 +289,14 @@ export class Frame {
         if (action.kind.same(actDeclareLocal)) return null;
         if (action.kind.same(actBindLocal) && this.next === 0) this.next = syntax.childCount(this.node) - 1;
         if (action.kind.same(actComptime) && ((!required && !builder.preparation.trial())
-            || builder.ops.comptime.get(action).ready(instanceKey(this.specialization)) !== null)) return null;
+            || builder.output.ops.comptime.get(action).ready(instanceKey(this.specialization)) !== null)) return null;
         if (action.kind.same(actConstantRead)) {
-            const definition = builder.ops.constantRead.get(action).definition;
+            const definition = builder.output.ops.constantRead.get(action).definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
         }
         if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) {
             if (this.environment !== null) return null;
-            const local = builder.ops.local.get(action).local;
+            const local = builder.output.ops.local.get(action).local;
             return this.next === 0 ? syntax.child(local, syntax.childCount(local) - 1) : null;
         }
         return this.next < syntax.childCount(this.node) ? syntax.child(this.node, this.next) : null;
@@ -408,26 +408,26 @@ export class Frame {
             return null;
         }
         if (action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal) || action.kind.same(actConditionalLocalWrite)) {
-            calls.assign(this.environment, builder.ops.local.get(action).local, value);
+            calls.assign(this.environment, builder.output.ops.local.get(action).local, value);
             return null;
         }
         if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter) || action.kind.same(actConditionalParameterWrite)) {
-            calls.replace(this.environment, builder.ops.parameter.get(action).parameter, value);
+            calls.replace(this.environment, builder.output.ops.parameter.get(action).parameter, value);
             return null;
         }
         const place = builder.decision(syntax.ungroup(syntax.child(this.node, 0)));
-        if (place.kind.same(actParameterPlace)) calls.replace(this.environment, builder.ops.parameter.get(place).parameter, value);
-        else if (place.kind.same(actLocalPlace)) calls.assign(this.environment, builder.ops.local.get(place).local, value);
+        if (place.kind.same(actParameterPlace)) calls.replace(this.environment, builder.output.ops.parameter.get(place).parameter, value);
+        else if (place.kind.same(actLocalPlace)) calls.assign(this.environment, builder.output.ops.local.get(place).local, value);
         else throw new Error("Missing update destination");
         return null;
     }
 
     prior(calls: Calls, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
-        if (this.cell !== null) return calls.readAt(builder.constants, this.cell);
+        if (this.cell !== null) return calls.readAt(builder.output.constants, this.cell);
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.role.same(actOperatorUpdate)
             ? builder.decision(syntax.ungroup(syntax.child(this.node, 0))) : builder.decision(this.node);
-        return calls.prior(builder.ops, builder.constants, this.environment, action);
+        return calls.prior(builder.output.ops, builder.output.constants, this.environment, action);
     }
 
     replacement(): boolean {
@@ -462,14 +462,14 @@ export class Frame {
         if (!this.enabled || this.failedInput) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
-            return calls.readAt(builder.constants, this.captured);
+            return calls.readAt(builder.output.constants, this.captured);
         }
         const left = this.first;
         const right = this.later ?? left;
         if (this.demand.location() && this.environment !== null && (action.kind.same(actParameterRead)
             || action.kind.same(actLocalRead) || action.kind.same(actReceiver))) {
             if (!reports.admitEvaluationBytes(this.site, scalarBytes)) return null;
-            this.cell = calls.at(this.environment).address(builder.ops, action);
+            this.cell = calls.at(this.environment).address(builder.output.ops, action);
         }
         if (action.kind.same(actClosure) || action.kind.same(actFunctionValue)) return this.callable === null ? null : callableValue(this.callable);
         if (action.kind.same(actMoveClosure)) return right;
@@ -483,17 +483,17 @@ export class Frame {
         if (action.kind.same(actConstruct)) return this.invocation === null ? left : composite(calls.edit(this.invocation.id).takeReceiver());
         if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) {
             if (this.environment === null) throw new Error("Missing receiver");
-            return composite(calls.receiver(builder.constants, this.environment));
+            return composite(calls.receiver(builder.output.constants, this.environment));
         }
         if (action.kind.same(actFieldRead) || action.kind.same(actFieldPlace) || action.kind.same(actFieldCopy)
             || action.kind.same(actIndexRead) || action.kind.same(actIndexPlace) || action.kind.same(actIndexCopy)) {
             const id = aggregate(left);
             if (id === null) throw new Error("Missing aggregate owner");
-            const base: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
+            const base: borrow<Aggregate> = id.published ? builder.output.constants.at(id) : calls.products.at(id);
             let position: uint32;
             if (action.kind.same(actFieldRead) || action.kind.same(actFieldPlace) || action.kind.same(actFieldCopy)) {
                 if (base.fields === null) throw new Error("Expected declared fields");
-                position = builder.bindings.fieldPosition(base.fields.declaration, builder.ops.field.get(action).field);
+                position = builder.bindings.fieldPosition(base.fields.declaration, builder.output.ops.field.get(action).field);
             } else {
                 if (right === null) throw new Error("Missing index");
                 const constant = constantValue(right);
@@ -506,7 +506,7 @@ export class Frame {
                 if (!reports.admitEvaluationBytes(this.site, base.fill === null ? 16 : 48)) return null;
                 this.cell = binding ?? Location.element(id, position);
             }
-            return binding === null ? base.direct(position) : calls.readAt(builder.constants, binding);
+            return binding === null ? base.direct(position) : calls.readAt(builder.output.constants, binding);
         }
         if (action.kind.same(actInitializeField) || action.kind.same(actReplaceField) || action.kind.same(actConditionalFieldWrite)
             || action.kind.same(actReplaceIndex) || action.kind.same(actInitializeLocal)
@@ -519,24 +519,24 @@ export class Frame {
         if (action.kind.same(actFixedArrayElements) || action.kind.same(actFixedArrayZero)) return left;
         if (action.kind.same(actFinFrom)) {
             if (right === null) throw new Error("Missing bounded index input");
-            const type = this.specialization === null ? action.type : builder.instances.request(this.specialization).type(types, action.type);
+            const type = this.specialization === null ? action.type : builder.output.instances.request(this.specialization).type(types, action.type);
             return fromIndex(types, type, number(right).low, this.site, reports);
         }
         if (action.kind.same(actTypeTest)) {
             if (right === null) throw new Error("Missing type test operand");
-            const match = matches(types, (this.specialization === null ? builder.ops.test.get(action).partition : builder.instances.request(this.specialization).partition(this.node)).matched, right, this.site, reports);
+            const match = matches(types, (this.specialization === null ? builder.output.ops.test.get(action).partition : builder.output.instances.request(this.specialization).partition(this.node)).matched, right, this.site, reports);
             return match === null ? null : types.literals.logical(match);
         }
         if (action.kind.same(actOperatorCall) || action.kind.same(actValueCall) || action.kind.same(actMethodCall)
             || action.kind.same(actSourceCall)) {
-            if (!builder.ops.resultCopyOf(action)) this.cell = this.invocation === null ? null : this.invocation.outputLocation();
+            if (!builder.output.ops.resultCopyOf(action)) this.cell = this.invocation === null ? null : this.invocation.outputLocation();
             return this.invocation === null ? null : this.invocation.output(calls, builder);
         }
         if (action.kind.same(actDiscard)) return null;
         if (action.kind.same(actExplicitMove)) {
             if (this.environment === null) throw new Error("Missing move activation");
             const owner = this.cell === null
-                ? calls.edit(this.environment).consume(builder.ops, builder.decision(syntax.ungroup(syntax.argument(this.node, 0))))
+                ? calls.edit(this.environment).consume(builder.output.ops, builder.decision(syntax.ungroup(syntax.argument(this.node, 0))))
                 : calls.take(this.cell);
             if (owner === null) throw new Error("Missing moved owner");
             this.cell = null;
@@ -544,7 +544,7 @@ export class Frame {
         }
         if (action.kind.same(actBindLocal) || action.kind.same(actDeclareLocal)) {
             if (this.environment === null) throw new Error("Missing binding activation");
-            const binding = builder.ops.local.get(action);
+            const binding = builder.output.ops.local.get(action);
             if (binding.access.value()) {
                 calls.edit(this.environment).bind(binding.local, right === null ? null : direct(right));
             } else {
@@ -555,32 +555,32 @@ export class Frame {
         }
         if (action.kind.same(actParameterPlace) || action.kind.same(actParameterCopy) || action.kind.same(actParameterRead)) {
             if (this.environment === null) throw new Error("Missing parameter activation");
-            return calls.parameter(builder.constants, this.environment, builder.ops.parameter.get(action).parameter);
+            return calls.parameter(builder.output.constants, this.environment, builder.output.ops.parameter.get(action).parameter);
         }
         if (action.kind.same(actComptime)) {
-            const value = builder.ops.comptime.get(action).ready(instanceKey(this.specialization));
+            const value = builder.output.ops.comptime.get(action).ready(instanceKey(this.specialization));
             return value === null ? right : runtime(value);
         }
         if (action.kind.same(actNumeric)) {
             const domain = numeric(types.kind(action.type));
             if (domain === null) throw new Error("Missing numeric literal domain");
-            return numericValue(domain, builder.ops.number.get(action).bits);
+            return numericValue(domain, builder.output.ops.number.get(action).bits);
         }
         if (action.kind.same(actStaticRead)) {
             if (this.specialization === null) return null;
-            const type = builder.instances.request(this.specialization).type(types, builder.ops.staticRead.get(action).variable);
+            const type = builder.output.instances.request(this.specialization).type(types, builder.output.ops.staticRead.get(action).variable);
             return runtime(scalarConstant(types.staticValue(type)));
         }
         if (action.kind.same(actConstantRead)) {
             if (right !== null) return right;
-            const constant = builder.action(builder.ops.constantRead.get(action).definition);
-            return constant !== null && constant.kind.same(actModuleConstant) ? runtime(builder.ops.constant.get(constant).value) : null;
+            const constant = builder.action(builder.output.ops.constantRead.get(action).definition);
+            return constant !== null && constant.kind.same(actModuleConstant) ? runtime(builder.output.ops.constant.get(constant).value) : null;
         }
         if (action.kind.same(actTrue) || action.kind.same(actFalse)) return types.literals.logical(action.kind.same(actTrue));
         if (action.kind.same(actString)) return textValue(syntax.stringValue(this.node));
         if (action.kind.same(actAbsence)) return types.literals.absence;
         if (action.kind.same(actLocalRead) || action.kind.same(actLocalPlace) || action.kind.same(actLocalCopy)) {
-            return this.environment === null ? right : calls.local(builder.constants, this.environment, builder.ops.local.get(action).local);
+            return this.environment === null ? right : calls.local(builder.output.constants, this.environment, builder.output.ops.local.get(action).local);
         }
         if (action.kind.same(actGroup) || action.kind.same(actLiteralSign) || action.kind.same(actExplicitCopy)
             || action.kind.same(actCheckOverflow) || action.kind.same(actConditional) || action.kind.same(actCoalesce)
@@ -602,13 +602,13 @@ export class Frame {
             const source = builder.decision(syntax.child(this.node, 1));
             const domain = numeric(types.kind(source.type));
             if (domain === null || right === null) throw new Error("Missing numeric source");
-            const conversion = builder.ops.conversion.get(action);
+            const conversion = builder.output.ops.conversion.get(action);
             const bits = calculation.convert(number(right), domain, conversion.target.domain, conversion.policy);
             return bits === null ? null : numericValue(conversion.target.domain, bits);
         }
         if (action.kind.same(actCompound) || action.kind.same(actArithmetic)) {
             if (left === null || right === null) throw new Error("Missing arithmetic operand");
-            const arithmetic = builder.ops.arithmetic.get(action);
+            const arithmetic = builder.output.ops.arithmetic.get(action);
             const first = number(left);
             const second = this.next === 2 ? number(right) : null;
             if (comparison(arithmetic.operator)) {

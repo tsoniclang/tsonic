@@ -98,7 +98,7 @@ export class Retention {
 
 function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
-    if (action.kind.same(actResourceBuild)) return builder.ops.resource.get(action).resourceKind.same(kindShared) || builder.ops.resource.get(action).resourceKind.same(kindMutex) ? opaqueTarget : null;
+    if (action.kind.same(actResourceBuild)) return builder.output.ops.resource.get(action).resourceKind.same(kindShared) || builder.output.ops.resource.get(action).resourceKind.same(kindMutex) ? opaqueTarget : null;
     return invokedDefinition(syntax, builder, node, action, reports);
 }
 
@@ -129,8 +129,8 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.takesReceiver()) {
-        const base = builder.ops.methodCall.get(action).target.base;
+    if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver()) {
+        const base = builder.output.ops.methodCall.get(action).target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
         if (receiver === null) return false;
         const storage = receiver.type;
@@ -193,16 +193,16 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (current === null) throw new Error("Missing storage owner");
         if (current.kind.same(actPayloadPlace) || current.kind.same(actPayloadRead)) return persistentStorage;
         if (current.kind.same(actFieldPlace) || current.kind.same(actFieldRead)) {
-            const parent = bindings.parent(builder.ops.field.get(current).field);
+            const parent = bindings.parent(builder.output.ops.field.get(current).field);
             if (parent !== null && bindings.hasReferenceDecorator(parent)) return persistentStorage;
-            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(current).field))).mutable()) {
-                return current.kind.same(actFieldPlace) && builder.ops.field.get(current).installation.mutable() ? constructorStorage : invariantStorage;
+            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(current).field))).mutable()) {
+                return current.kind.same(actFieldPlace) && builder.output.ops.field.get(current).installation.mutable() ? constructorStorage : invariantStorage;
             }
         } else if (current.kind.same(actParameterPlace) || current.kind.same(actParameterRead)) {
-            return headers.types().parameterAccess(headers.callableType(syntax, owner), builder.ops.parameter.get(current).parameter).mutable()
+            return headers.types().parameterAccess(headers.callableType(syntax, owner), builder.output.ops.parameter.get(current).parameter).mutable()
                 ? invariantStorage : localStorage;
         } else if (current.kind.same(actLocalPlace) || current.kind.same(actLocalRead)) {
-            return builder.ops.local.get(current).access.mutable() ? invariantStorage : localStorage;
+            return builder.output.ops.local.get(current).access.mutable() ? invariantStorage : localStorage;
         } else if (current.kind.same(actReceiver)) {
             return syntax.kind(bindings.definition(owner)).same(formConstructor) ? constructorStorage : invariantStorage;
         } else if (!current.kind.same(actIndexPlace) && !current.kind.same(actIndexRead)) {
@@ -236,15 +236,15 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const site = writeSite(syntax, node, operation);
     if (site === null) return true;
     const target = writeTarget(builder, site);
-    const storage = builder.ops.storageOf(target);
+    const storage = builder.output.ops.storageOf(target);
     const value = operation.same(actOperatorUpdate) ? node : syntax.child(node, 1);
-    const access = target.kind.same(actFieldPlace) ? builder.ops.field.get(target).installation : valueMode;
+    const access = target.kind.same(actFieldPlace) ? builder.output.ops.field.get(target).installation : valueMode;
     const stored = access.value()
         ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, value, reports) : null;
     if (reports.stopped() || (access.value() && stored === null)) return false;
     const carries = stored === null || stored.canCarry();
     if (!carries && writes.loans === null) return true;
-    const place = writes.locate(builder.ops, syntax, bindings.definition(owner), target);
+    const place = writes.locate(builder.output.ops, syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
     const tracked = writes.loans !== null && writes.loans.carries(place.root);
     if (!carries && !tracked) return true;
@@ -296,7 +296,7 @@ function closedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
     if (!profile.borrows) return !reports.stopped();
-    if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(source), builder.instances.request(id).site));
+    if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(source), builder.output.instances.request(id).site));
     return false;
 }
 
@@ -307,21 +307,21 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     if (signature === null || action.kind.same(actOperatorUpdate)) {
         const site = writeSite(syntax, node, action.kind);
         if (site === null) return !reports.stopped();
-        const storage = builder.ops.storageOf(writeTarget(builder, site));
+        const storage = builder.output.ops.storageOf(writeTarget(builder, site));
         if (!headers.types().open(storage)) return !reports.stopped();
-        const declaration = builder.instances.request(id).declaration;
+        const declaration = builder.output.instances.request(id).declaration;
         const lifetime = writeLifetime(syntax, bindings, headers, builder, declaration, node, reports);
         if (lifetime === null) return false;
         if (!lifetime.persistent()) return !reports.stopped();
-        if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, storage, reports, syntax.span(node))) return false;
-        const installed = builder.instances.request(id).type(headers.types(), storage);
+        if (!builder.output.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, storage, reports, syntax.span(node))) return false;
+        const installed = builder.output.instances.request(id).type(headers.types(), storage);
         return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), installed, id, reports);
     }
     if (!headers.types().open(signature) || !headers.types().hasNonReadInput(signature)) return true;
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    const closed = builder.instances.request(id).type(headers.types(), signature);
+    const closed = builder.output.instances.request(id).type(headers.types(), signature);
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(closed); slot += 1) {
         if (!headers.types().parameterAccess(closed, slot).owned()
             || !headers.types().open(headers.types().parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;

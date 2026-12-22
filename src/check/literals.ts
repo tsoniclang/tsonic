@@ -110,7 +110,7 @@ export class PendingLiteral {
             builder.decide(cursor, evaluation(action, type));
             cursor = syntax.child(cursor, 0);
         }
-        const literalAction = builder.ops.addNumericAction(type, selected.bits);
+        const literalAction = builder.output.ops.addNumericAction(type, selected.bits);
         builder.decide(cursor, literalAction);
         return true;
     }
@@ -177,7 +177,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
         const node = syntax.ungroup(site);
         const action = builder.action(node);
         if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.index() !== actual.index()) return null;
-        return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.ops.coalesce.get(action).present : null, null);
+        return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.output.ops.coalesce.get(action).present : null, null);
     }
 
     private queue(pending: mut<List<ChoiceArm>>): void {

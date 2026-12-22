@@ -559,8 +559,8 @@ export class Resources {
         writes: mut<Initialization>, definition: NodeId, node: NodeId, region: NodeId, reports: mut<Reports>): boolean {
         const action = builder.decision(node);
         if (action.kind.same(actBindLocal) || action.kind.same(actDeclareLocal)) {
-            if (!builder.ops.local.get(action).access.value()) return true;
-            const storage = builder.ops.local.get(action).storage;
+            if (!builder.output.ops.local.get(action).access.value()) return true;
+            const storage = builder.output.ops.local.get(action).storage;
             const uninitialized = action.kind.same(actDeclareLocal);
             if (!this.register(syntax, bindings, headers, builder, node, storage, bindingRelease, region, reports)) return false;
             if (!headers.types().kind(storage).same(kindUnion) || !mustFinish(builder.activeScopes(), node)) return true;
@@ -574,7 +574,7 @@ export class Resources {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (target === null) return false;
             const place = this.cases === null || !headers.types().kind(target.type).same(kindUnion)
-                ? null : writes.locate(builder.ops, syntax, definition, target);
+                ? null : writes.locate(builder.output.ops, syntax, definition, target);
             const previous = place === null ? target.type : writes.installedCases(place);
             if (!action.kind.same(actInitializeLocal) && !action.kind.same(actInitializeParameter)
                 && !this.register(syntax, bindings, headers, builder, node, previous, overwriteRelease, region, reports)) return false;
@@ -586,10 +586,10 @@ export class Resources {
             || action.kind.same(actOperatorUpdate)) {
             const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (left === null) return false;
-            if (left.kind.same(actFieldPlace) && !builder.ops.field.get(left).installation.value()) return true;
+            if (left.kind.same(actFieldPlace) && !builder.output.ops.field.get(left).installation.value()) return true;
             const type = left.type;
             const conditional = action.kind.same(actConditionalFieldWrite);
-            const location = left.kind.same(actFieldPlace) ? builder.ops.field.get(left).place : null;
+            const location = left.kind.same(actFieldPlace) ? builder.output.ops.field.get(left).place : null;
             const installation = (action.kind.same(actInitializeField) || conditional)
                 && syntax.kind(this.root).same(formConstructor) && left.kind.same(actFieldPlace)
                 && location !== null && location.root.index() === this.root.index() && location.depth === 1 ? location : null;
@@ -618,10 +618,10 @@ export class Resources {
             if (!checkConstruction(syntax, bindings, headers, builder, result, node, reports)) return false;
         } else if (action.kind.same(actMethodCall) || action.kind.same(actSourceCall) || action.kind.same(actExternalCall)
             || action.kind.same(actValueCall) || action.kind.same(actOperatorCall)) {
-            const signature = selectedSignature(builder.ops, action);
+            const signature = selectedSignature(builder.output.ops, action);
             if (signature === null || !headers.types().resultBinding(signature).access.value()) return true;
         } else if (action.kind.same(actClosure)) {
-            if (builder.ops.closure.get(action).moving || builder.ops.closure.get(action).captures === null) return true;
+            if (builder.output.ops.closure.get(action).moving || builder.output.ops.closure.get(action).captures === null) return true;
         } else if (!action.kind.same(actExplicitMove) && !action.kind.same(actMoveClosure) && !action.kind.same(actExplicitCopy)
             && !action.kind.same(actResourceCall) && !action.kind.same(actAwait)) return true;
         return this.register(syntax, bindings, headers, builder, node, result, temporaryRelease, region, reports);

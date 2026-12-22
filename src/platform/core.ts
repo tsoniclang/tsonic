@@ -1,7 +1,7 @@
 export type uint32 = number;
 export type int32 = number;
 export type float64 = number;
-export type borrow<Value> = Value;
+export type borrow<Value, _Source = never> = Value;
 export type mut<Value> = Value;
 export type owned<Value> = Value;
 export type origins<Value, _Source> = Value;

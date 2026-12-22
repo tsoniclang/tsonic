@@ -27,12 +27,18 @@ import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts.js";
+import { Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass(chargeBodies, reports)) return null;
-    let builder = new BodyBuilder(syntax.count(), bindings);
+    let bodies = new Bodies(syntax.count(), bindings.count());
+    if (!buildBodies(syntax, bindings, headers, bodies, reports)) return null;
+    return move(bodies);
+}
+
+function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reports: mut<Reports>): boolean {
+    let builder = new BodyBuilder(syntax.count(), bindings, bodies);
     let constants = new DeclarationList();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
@@ -46,7 +52,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         }
         if (kind.same(formClass) && bindings.initializer(id) === null) {
             new Initialization(id, syntax, null).complete(syntax, bindings, bindings.nameNode(id), reports);
-            if (reports.stopped()) return null;
+            if (reports.stopped()) return false;
         }
         const scheduled = headers.resolved(syntax, id) || headers.inputs.pending(id);
         if (kind.same(formClass) || kind.same(formInterface) || kind.same(formExternalFunction)
@@ -55,7 +61,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             continue;
         }
         if (scheduled && !syntax.isTemplate(id.index()) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
-            return null;
+            return false;
         }
         const annotation = kind.same(formConstructor) ? null : headers.annotation(syntax, id);
         const scope = bindings.blockScope(id);
@@ -76,8 +82,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         const application = builder.preparation.takeApplication();
         if (application !== null) {
             const instance = applicationInstance(syntax, headers, builder, application, reports);
-            if (instance === null) return null;
-            builder.instances.edit(instance).start();
+            if (instance === null) return false;
+            builder.output.instances.edit(instance).start();
             builder.preparation.begin(syntax, headers.inputs, cursors, Request.instance(instance, application.site));
             continue;
         }
@@ -87,51 +93,51 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 let expansion = cursors.expansion(current.specialization);
                 const first = reports.findingCount();
                 if (!expansion.prepared && !prepareInstance(syntax, bindings, headers, builder, expansion, reports)) {
-                    if (reports.stopped()) return null;
+                    if (reports.stopped()) return false;
                     if (!builder.preparation.pending()) {
                         if (!reports.hasErrors()) throw new Error("Unresolved instance");
                         expansion.valid = false;
                     }
-                } else if (!completeExpansion(syntax, headers, builder, expansion, reports)) return null;
-                if (!builder.instances.annotate(current.specialization, first, reports)) return null;
+                } else if (!completeExpansion(syntax, headers, builder, expansion, reports)) return false;
+                if (!builder.output.instances.annotate(current.specialization, first, reports)) return false;
             } else if (current.header !== null || current.witness !== null) {
                 const ready = current.header !== null
                     ? prepareHeader(syntax, bindings, headers, builder, current.header, reports)
                     : prepareWitness(syntax, bindings, headers, builder, current.witness, current.source, reports);
                 if (!ready && !builder.preparation.pending()) {
-                    if (reports.stopped()) return null;
+                    if (reports.stopped()) return false;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
                     if (current.header !== null) headers.inputs.edit(current.header).failed = true;
-                    else return move(builder).finish(headers.editTypes(), new PairIndex(), reports);
+                    else return move(builder).finish(headers.editTypes(), reports);
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
             } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
-                if (!builder.preparation.pending() && !reports.stopped()) return move(builder).finish(headers.editTypes(), new PairIndex(), reports);
+                if (!builder.preparation.pending() && !reports.stopped()) return move(builder).finish(headers.editTypes(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
                 if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
                 else {
                     let frame = cursors.initializer(id);
-                    if (!values.prepare(syntax, bindings, headers, builder, frame, reports)) return null;
-                    if (!builder.preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, frame, reports)) return null;
+                    if (!values.prepare(syntax, bindings, headers, builder, frame, reports)) return false;
+                    if (!builder.preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, frame, reports)) return false;
                 }
             } else if (syntax.kind(bindings.definition(current.declaration)).same(formModuleConstant)) {
                 if (!builder.preparation.typed(current.declaration)) builder.preparation.needType(syntax, current.declaration, current.source, reports,
                     null);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
-            } else if (headers.resolved(syntax, current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
-            if (reports.stopped()) return null;
-            builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
+            } else if (headers.resolved(syntax, current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return false;
+            if (reports.stopped()) return false;
+            builder.preparation.advance(syntax, headers.inputs, cursors, builder.output.instances);
         } else if (header < headers.inputs.count()) {
             const task = headers.inputs.at(header);
             header += 1;
             if (!task.done) {
                 builder.preparation.requireTask(syntax, task, bindings.nameNode(task.declaration), reports);
-                builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
+                builder.preparation.advance(syntax, headers.inputs, cursors, builder.output.instances);
             }
         } else if (!closed) {
-            if (!headers.complete(bindings, reports)) return null;
+            if (!headers.complete(bindings, reports)) return false;
             closed = true;
         } else if (initializer < constants.count()) {
             const id = constants.at(initializer);
@@ -144,7 +150,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (request < builder.moduleRequests.count()) {
             const site = builder.moduleRequests.at(request);
             values.request(syntax, headers, builder, site, reports);
-            if (builder.preparation.pending()) builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
+            if (builder.preparation.pending()) builder.preparation.advance(syntax, headers.inputs, cursors, builder.output.instances);
             else request += 1;
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
@@ -154,16 +160,16 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
-            if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(syntax, reports)) return null;
+            if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(syntax, reports)) return false;
             if (reports.hasErrors()) break;
             if (!linkRoots(syntax, bindings, headers, builder, reports)) {
                 if (!reports.stopped() && !reports.hasErrors()) throw new Error("Unresolved body demand");
                 break;
             }
             linked = true;
-        } else if (specialization < builder.instances.count()) {
+        } else if (specialization < builder.output.instances.count()) {
             const id = new InstanceId(specialization);
-            let instance = builder.instances.edit(id);
+            let instance = builder.output.instances.edit(id);
             specialization += 1;
             if (!instance.state().same(queuedExpansion)) continue;
             instance.start();
@@ -171,24 +177,23 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             builder.preparation.begin(syntax, headers.inputs, cursors, Request.instance(id, site));
         } else break;
     }
-    if (reports.stopped()) return null;
-    if (!headers.finishStorage(bindings, reports)) return null;
-    if (!builder.replacements.close(syntax, bindings, headers, builder, reports)) return null;
+    if (reports.stopped()) return false;
+    if (!headers.finishStorage(bindings, reports)) return false;
+    if (!builder.replacements.close(syntax, bindings, headers, builder, reports)) return false;
     builder.replacements.rewind(0);
     let skipped: PairIndex | null = null;
     const firstFailure = builder.failures.first();
     if (firstFailure !== null && !reports.hasErrors()) {
         skipped = builder.failures.inactive(syntax.span(firstFailure), reports);
-        if (skipped === null || !closeFailures(syntax, builder, headers, skipped, reports)) return null;
+        if (skipped === null || !closeFailures(syntax, builder, headers, skipped, reports)) return false;
     }
-    let independent = new PairIndex();
-    if (!builder.retention.close(syntax, independent, reports)) return null;
+    if (!builder.retention.close(syntax, builder.output.independent, reports)) return false;
     if (rowCount(headers.threadUses) !== 0 && !reports.hasErrors()) {
         if (skipped === null) skipped = builder.failures.inactive(rowAt(headers.threadUses, 0).site, reports);
-        if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
+        if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return false;
     }
     builder.outsideDeclarations(syntax.count());
-    return move(builder).finish(headers.editTypes(), move(independent), reports);
+    return move(builder).finish(headers.editTypes(), reports);
 }
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
@@ -226,10 +231,10 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         if (action === null) throw new Error("Missing bound operation");
         let valid: boolean;
         if (action.kind.same(actExternalCall)) {
-            const target = builder.ops.externalCall.get(action).target;
+            const target = builder.output.ops.externalCall.get(action).target;
             valid = checkConditions(syntax, builder, headers, expansion.facts, site, target, reports);
         } else if (action.kind.same(actCompound) || action.kind.same(actArithmetic)) {
-            const domain = builder.ops.arithmetic.get(action).domain;
+            const domain = builder.output.ops.arithmetic.get(action).domain;
             valid = checkCount(syntax, builder, headers, expansion.facts, site, domain, reports);
         } else valid = checkIndex(syntax, builder, headers, expansion.facts, site, expansion.specialization, reports);
         if (!valid) {

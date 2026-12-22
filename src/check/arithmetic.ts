@@ -70,7 +70,7 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     if (!commitSelection(syntax, node, builder, headers, candidates, literals, winner, false, reports)) return null;
     if (winner.actuals !== null) builder.demand(syntax, node);
     const result = headers.types().resultType(signature);
-    if (!update) return builder.ops.addSlotCall(actOperatorCall, result, operator, declaration, signature, winner.actuals);
+    if (!update) return builder.output.ops.addSlotCall(actOperatorCall, result, operator, declaration, signature, winner.actuals);
     const first = syntax.child(node, 0);
     const destination = builder.actionType(first);
     if (destination === null) throw new Error("Missing update destination");
@@ -79,7 +79,7 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
             typeName(headers.types().kind(destination)), typeName(headers.types().kind(result))));
         return null;
     }
-    return builder.ops.addSlotCall(actOperatorUpdate, headers.editTypes().primitive(kindVoid), operator, declaration, signature, winner.actuals);
+    return builder.output.ops.addSlotCall(actOperatorUpdate, headers.editTypes().primitive(kindVoid), operator, declaration, signature, winner.actuals);
 }
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>,
@@ -127,7 +127,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
         return null;
     }
     const result = update ? kindVoid : comparison(operator) ? kindBoolean : domain.kind;
-    return builder.ops.addArithmetic(update ? actCompound : actArithmetic, operator, domain, headers.editTypes().primitive(result), checked);
+    return builder.output.ops.addArithmetic(update ? actCompound : actArithmetic, operator, domain, headers.editTypes().primitive(result), checked);
 }
 
 export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>, site: NodeId,

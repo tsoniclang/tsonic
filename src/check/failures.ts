@@ -79,18 +79,18 @@ export const opaqueTarget = new InvocationTarget(null);
 export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
     if (action.kind.same(actConstruct)) {
-        const initializer = builder.ops.construction.get(action).initializer;
+        const initializer = builder.output.ops.construction.get(action).initializer;
         return initializer === null ? null : new InvocationTarget(syntax.definition(initializer.declaration.index()));
     }
     if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
-        return new InvocationTarget(syntax.definition(builder.ops.slot.get(action).declaration.index()));
+        return new InvocationTarget(syntax.definition(builder.output.ops.slot.get(action).declaration.index()));
     }
     if (action.kind.same(actMethodCall)) {
-        const target = syntax.definition(builder.ops.methodCall.get(action).target.declaration.index());
+        const target = syntax.definition(builder.output.ops.methodCall.get(action).target.declaration.index());
         return syntax.kind(target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
     }
     if (action.kind.same(actExternalCall) || action.kind.same(actSourceCall)) {
-        return new InvocationTarget(syntax.definition(builder.ops.functionTarget(action).declaration.index()));
+        return new InvocationTarget(syntax.definition(builder.output.ops.functionTarget(action).declaration.index()));
     }
     if (action.kind.same(actValueCall)) return callableSource(syntax, builder, syntax.child(call, 0), reports);
     return null;
@@ -103,7 +103,7 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
         if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
         const action = builder.action(node);
         if (action !== null && (action.kind.same(actExternalValue) || action.kind.same(actFunctionValue))) {
-            return new InvocationTarget(syntax.definition(builder.ops.named.get(action).declaration.index()));
+            return new InvocationTarget(syntax.definition(builder.output.ops.named.get(action).declaration.index()));
         }
         if (action !== null && action.kind.same(actClosure)) return new InvocationTarget(node);
         if (action !== null && (action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure) || action.kind.same(actExplicitCopy))) {
@@ -111,8 +111,8 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
             continue;
         }
         if ((action === null || (!action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)))
-            || !syntax.kind(builder.ops.local.get(action).local).same(formConst)) return opaqueTarget;
-        const source = syntax.child(builder.ops.local.get(action).local, syntax.childCount(builder.ops.local.get(action).local) - 1);
+            || !syntax.kind(builder.output.ops.local.get(action).local).same(formConst)) return opaqueTarget;
+        const source = syntax.child(builder.output.ops.local.get(action).local, syntax.childCount(builder.output.ops.local.get(action).local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
     }
@@ -232,7 +232,7 @@ class FailureGraph {
         reports: mut<Reports>): FailureTarget | null {
         const action = builder.action(node);
         if (action === null) throw new Error("Missing selected boundary");
-        const target = effect(builder.ops, syntax, headers, action);
+        const target = effect(builder.output.ops, syntax, headers, action);
         if (target === null) return null;
         if (target.direct()) return directFailure;
         if (target.invokes()) {
@@ -249,17 +249,17 @@ class FailureGraph {
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
         }
         const types = headers.types();
-        if (action.kind.same(actConvert) && builder.ops.conversion.get(action).policy.same(modeChecked)) {
-            const from = numeric(types.kind(types.parameterType(builder.ops.conversion.get(action).target.type, 0)));
+        if (action.kind.same(actConvert) && builder.output.ops.conversion.get(action).policy.same(modeChecked)) {
+            const from = numeric(types.kind(types.parameterType(builder.output.ops.conversion.get(action).target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
-            const to = builder.ops.conversion.get(action).target.domain;
+            const to = builder.output.ops.conversion.get(action).target.domain;
             if (signedInteger(from) === signedInteger(to) ? widthOf(from) <= widthOf(to)
                 : signedInteger(to) && widthOf(from) < widthOf(to)) return null;
         }
         if (action.kind.same(actArithmetic) || action.kind.same(actCompound)) {
-            const operator = builder.ops.arithmetic.get(action).operator;
-            const domain = builder.ops.arithmetic.get(action).domain;
-            const policy = builder.ops.arithmetic.get(action).policy;
+            const operator = builder.output.ops.arithmetic.get(action).operator;
+            const domain = builder.output.ops.arithmetic.get(action).domain;
+            const policy = builder.output.ops.arithmetic.get(action).policy;
             const compound = action.kind.same(actCompound);
             if (shift(operator) || operator.same(opDivide) || operator.same(opRemainder)) {
                 const fact = this.facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
@@ -305,7 +305,7 @@ class FailureGraph {
                 if (action !== null && action.kind.same(actTry)) {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
                     const finalizer = syntax.finallyBody(node);
-                    if (finalizer !== null && !builder.ops.protection.get(action).resumes) position = builder.ops.protection.get(action).finalizes
+                    if (finalizer !== null && !builder.output.ops.protection.get(action).resumes) position = builder.output.ops.protection.get(action).finalizes
                         ? finalizer.index() - 1 : syntax.subtreeEnd(node) - 1;
                     continue;
                 }
