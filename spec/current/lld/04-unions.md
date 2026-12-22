@@ -8,15 +8,17 @@ The same storage can be seen as a union or as the arm that a test established. A
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/tasks (not written yet) | Pending requests and continuations for the shared expression stack | Selection rules |
-| typing/paths (not written yet) | Stable source places mapped to regions, root and projection types | Which paths are reachable |
-| typing/narrowing (not written yet) | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
-| typing/patterns (not written yet) | Selection of a type test, presence check and matched alternatives | Union normalization |
-| typing/coalesce (not written yet) | Selected type and grants for the present and absent cases | Evaluation order |
-| typing/arrays (not written yet) | Fixed extents, construction, subscripts and Fin checks | Runtime representation |
-| lowering/unions (not written yet) | Test, payload step and widening | Selection of a source arm |
-| lowering/coalesce (not written yet) | Single evaluation and conditional result of coalescing | Type inference |
-| lowering/arrays (not written yet) | Creation, index snapshot, bound and element step | Proof of bounds |
+| typing/application | Finish a selected call or intrinsic after evaluating its inputs, including the choice of each grant | Finding the target |
+| typing/tasks | Pending requests and continuations for the shared expression stack | Selection rules |
+| typing/paths | Stable source places mapped to regions, root and projection types | Which paths are reachable |
+| typing/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
+| typing/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
+| typing/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
+| typing/arrays | Fixed extents, construction, subscripts and Fin checks | Runtime representation |
+| lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
+| lowering/unions | Test, payload step and widening | Selection of a source arm |
+| lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
+| lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
 | program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
 Extend the typed rows in `typing/expressions`, statement walk in `typing/check`, shared expression stack in `typing/spine` and `lowering/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.

@@ -22,6 +22,10 @@ export function present(state: StateId): boolean { return !state.same(empty()); 
 // The union of the possible cases.
 export function joined(left: StateId, right: StateId): StateId {
     if (left.same(right)) return left;
-    if (left.same(unfinished()) || right.same(unfinished())) throw new Error("An unfinished object meets another state");
-    return maybe();
+    if (!left.same(unfinished()) && !right.same(unfinished())) return maybe();
+    // A constructor can return in a protected region while another path has not finished the object. A finished object is one
+    // with all of its fields.
+    const other = left.same(unfinished()) ? right : left;
+    if (!other.same(full())) throw new Error("An unfinished object meets another state");
+    return unfinished();
 }

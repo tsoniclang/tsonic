@@ -76,10 +76,10 @@ test("an owned input that one branch moves away is released by flag at the end",
     }
 });
 
-test("random bodies release each owner once and in the order of the reference", { timeout: 600_000 }, () => {
+function several(guarded) {
     const seen = { bodies: 0, refused: 0, runs: 0, long: 0, owners: 0, partial: 0, failures: 0 };
     for (let seed = seeds.first; seed < seeds.first + seeds.count; seed += 1) {
-        const body = generate(seed, true);
+        const body = generate(seed, true, guarded);
         let finds = findings(body);
         while (finds.length !== 0 && repair(body, finds)) finds = findings(body);
         if (finds.length !== 0) { seen.refused += 1; continue; }
@@ -88,4 +88,8 @@ test("random bodies release each owner once and in the order of the reference", 
     }
     console.log("seeds " + seeds.first + " to " + (seeds.first + seeds.count - 1) + ": " + JSON.stringify(seen));
     assert.ok(seen.bodies > seeds.count / 2 && seen.owners > seeds.count && seen.failures > seeds.count / 10, JSON.stringify(seen));
-});
+}
+
+test("random bodies release each owner once and in the order of the reference", { timeout: 600_000 }, () => several(false));
+
+test("random bodies with protected regions do the same", { timeout: 600_000 }, () => several(true));

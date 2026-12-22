@@ -6,8 +6,9 @@ import type { Facts } from "../flow/facts.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Evidence } from "./evidence.js";
-import { Journal, Misuse } from "./journal.js";
+import { type Entry, Journal, Misuse } from "./journal.js";
 import { Lists } from "./lists.js";
+import { everything, type Recording } from "./recording.js";
 import { Scopes } from "./scopes.js";
 import type { State } from "./state.js";
 import { FieldSubject, type Subject, type SubjectId, Subjects } from "./subjects.js";
@@ -24,6 +25,9 @@ export class Records {
     journal: Journal;
     // The last edge on which a hole was reported. One is enough for each edge.
     holed: Edge | null;
+    recording: Recording;
+    // What stored the result that waits for the open finalizer.
+    returned: OperationId | null;
 
     constructor(body: Body, evidence: Evidence) {
         const subjects = new Subjects(body, evidence);
@@ -34,7 +38,13 @@ export class Records {
         this.lists = new Lists();
         this.journal = new Journal();
         this.holed = null;
+        this.recording = everything;
+        this.returned = null;
     }
+
+    // Something about a finding, and something that the facts need.
+    blame(this: mut<Records>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
+    note(this: mut<Records>, entry: Entry): void { if (this.recording.facts) this.journal.add(entry); }
 
     span(operation: OperationId): Span { return this.evidence.span(this.body.rows.operations.at(operation).origin); }
 
@@ -49,13 +59,18 @@ export class Records {
     // The same for an owner that nobody finished: the whole declaration and not only the name.
     source(subject: SubjectId, site: Span): Span {
         if (is<FieldSubject>(this.subjects.at(subject))) return this.declaration(subject, site);
-        const name = this.body.rows.slots.at(this.subjects.root(subject)).name;
-        return name === null ? site : this.evidence.declaration(name.origin);
+        const slot = this.subjects.root(subject);
+        const name = this.body.rows.slots.at(slot).name;
+        if (name !== null) return this.evidence.declaration(name.origin);
+        const result = this.body.result;
+        const returned = this.returned;
+        if (result === null || returned === null || !result.same(slot)) return site;
+        return this.evidence.filled(this.body.rows.operations.at(returned).origin);
     }
 
     misuse(this: mut<Records>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
         const related = this.declaration(subject, site);
-        this.journal.add(new Misuse(code, site, related));
+        this.blame(new Misuse(code, site, related));
     }
 
     // A new round of a loop finds the same things again.

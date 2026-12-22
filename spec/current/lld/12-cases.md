@@ -95,7 +95,7 @@ A case has exactly one of these:
 | --- | --- |
 | `accepted` | `true`, or the list of exported names of the roots in the order of the program |
 | `refused` | all diagnostics in their order |
-| `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics` |
+| `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path }` of the issue; absent fields are null |
 
 A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling` and `production` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.

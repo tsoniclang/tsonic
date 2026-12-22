@@ -13,7 +13,7 @@
           "name": "exact-module-source-node-requirements-2",
           "source": "export function main(): void {}",
           "limits": { "modules": 0 },
-          "limited": { "dimension": "modules", "used": 0, "requested": 1 }
+          "limited": { "dimension": "modules", "used": 0, "requested": "1" }
         },
         {
           "name": "exact-module-source-node-requirements-3",
@@ -47,13 +47,13 @@
           "name": "first-unpaid-operation-wins-before-3",
           "source": "export function main(): boolean {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "first-unpaid-operation-wins-before-4",
           "source": "export function main(): boolean {}",
           "limits": { "diagnostics": 1 },
-          "limited": { "dimension": "diagnostics", "used": 1, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         }
       ]
     },
@@ -85,7 +85,7 @@
             }
           ],
           "limits": { "bytes": 0 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
         },
         {
           "name": "decode-charge-for-entire-view-3",
@@ -99,7 +99,7 @@
             }
           ],
           "limits": { "bytes": 1 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
         },
         {
           "name": "decode-charge-for-entire-view-4",
@@ -113,7 +113,7 @@
             }
           ],
           "limits": { "bytes": 2 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
         },
         {
           "name": "decode-charge-for-entire-view-5",

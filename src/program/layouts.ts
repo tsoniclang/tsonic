@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ClassLayout, Cleanup, type CleanupPart, Field, FieldPart } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -10,11 +10,39 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import { ClassHeader, FieldHeader, type Headers } from "../signatures/publication.js";
-import { kindNominal } from "../types/domains.js";
 import type { Span } from "../source/span.js";
+import { implicitCopy, supportsCopy } from "../types/relations.js";
+import { kindFixedArray, kindNominal, kindUnion } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
+
+// Both ordinary release and a hook that uses a loan flow up the same containment graph.
+class Reachable {
+    private known: PairIndex;
+    private pending: IdList<TypeRow>;
+
+    constructor() {
+        this.known = new PairIndex();
+        this.pending = new IdList<TypeRow>();
+    }
+
+    mark(this: mut<Reachable>, type: TypeId): void {
+        if (this.known.insert(type.position, 0, type.position) === null) this.pending.append(type);
+    }
+
+    has(type: TypeId): boolean { return this.known.lookup(type.position, 0) !== null; }
+
+    propagate(this: mut<Reachable>, positions: PairIndex, parents: List<IdList<TypeRow>>): void {
+        while (this.pending.count() !== 0) {
+            const type = this.pending.pop();
+            const position = positions.lookup(type.position, 0);
+            if (position === null) throw new Error("Type is outside the layout closure");
+            const values = rowAt(parents, position);
+            for (let i: uint32 = 0; i < values.count(); i += 1) this.mark(values.at(i));
+        }
+    }
+}
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
@@ -22,21 +50,26 @@ export class Layouts {
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
-    private releases: PairIndex;
-    private pending: IdList<TypeRow>;
+    private releases: Reachable;
+    private reads: Reachable;
+    private owners: PairIndex;
 
     constructor(bindings: Bindings) {
         this.bindings = bindings;
         this.positions = new PairIndex();
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
-        this.releases = new PairIndex();
-        this.pending = new IdList<TypeRow>();
+        this.releases = new Reachable();
+        this.reads = new Reachable();
+        this.owners = new PairIndex();
     }
 
     count(): uint32 { return this.order.count(); }
     at(position: uint32): TypeId { return this.order.at(position); }
-    hook(headers: Headers, type: TypeId): DeclarationId | null { return headers.dropHook(headers.types().nominalOwner(type)); }
+    hook(headers: Headers, type: TypeId): DeclarationId | null {
+        const types = headers.types();
+        return types.kind(type).same(kindNominal) ? headers.dropHook(types.nominalOwner(type)) : null;
+    }
 
     terminal(declaration: DeclarationId): boolean {
         const decorator = this.bindings.decorator(declaration);
@@ -54,11 +87,9 @@ export class Layouts {
 
     duty(headers: Headers, type: TypeId): Duty {
         const types = headers.types();
-        if (!types.kind(type).same(kindNominal)) return dutyNothing;
-        const owner = types.nominalOwner(type);
-        if (headers.requiresFinish(owner)) return dutyFinish;
+        if (types.kind(type).same(kindNominal) && headers.requiresFinish(types.nominalOwner(type))) return dutyFinish;
         if (this.releasesValue(type)) return dutyRelease;
-        return types.nominalCapability(type).implicit() ? dutyNothing : dutyPlain;
+        return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
 
     fieldCount(headers: Headers, type: TypeId): uint32 {
@@ -79,58 +110,82 @@ export class Layouts {
         return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access));
     }
 
-    private release(this: mut<Layouts>, type: TypeId): void {
-        if (this.releases.insert(type.position, 0, type.position) === null) this.pending.append(type);
-    }
+    releasesValue(type: TypeId): boolean { return this.releases.has(type); }
+    readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
-    releasesValue(type: TypeId): boolean { return this.releases.lookup(type.position, 0) !== null; }
-
-    private position(type: TypeId): uint32 {
-        const index = this.positions.lookup(type.position, 0);
-        if (index === null) throw new Error("Class is outside the layout closure");
-        return index;
-    }
+    markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
-        if (!headers.types().kind(type).same(kindNominal)) return;
+        const kind = headers.types().kind(type);
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
         appendRow(this.parents, new IdList<TypeRow>());
     }
 
-    expand(this: mut<Layouts>, headers: Headers, type: TypeId, reports: mut<Reports>): boolean {
-        const owner = headers.types().nominalOwner(type);
-        const site = this.bindings.syntax().span(this.bindings.nameNode(owner));
+    private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
+        this.include(headers, child);
+        const position = this.positions.lookup(child.position, 0);
+        if (position === null) return;
+        editRow(this.parents, position).append(type);
+        if (this.releases.has(child)) this.releases.mark(type);
+        if (this.reads.has(child)) this.reads.mark(type);
+    }
+
+    expand(this: mut<Layouts>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        const kind = types.kind(type);
+        if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
+        if (reports.stopped()) return false;
+        if (kind.same(kindUnion)) {
+            const count = types.alternativeCount(type);
+            if (!reports.admitWork(chargePublication, count, site)) return false;
+            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.alternative(type, i));
+            return true;
+        }
+        if (kind.same(kindFixedArray)) {
+            if (!reports.admitWork(chargePublication, 1, site)) return false;
+            const element = types.argument(type, 0);
+            if (types.emptyExtent(types.extent(type))) this.include(headers, element);
+            else this.contain(headers, type, element);
+            return true;
+        }
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
-        if (this.hook(headers, type) !== null) this.release(type);
+        if (this.hook(headers, type) !== null) this.releases.mark(type);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const field = this.field(headers, type, slot);
-            if (!headers.types().kind(field.type).same(kindNominal)) continue;
-            this.include(headers, field.type);
-            if (!field.content.owned()) continue;
-            const position = this.position(field.type);
-            editRow(this.parents, position).append(type);
-            if (this.releasesValue(field.type)) this.release(type);
+            if (field.content.owned()) this.contain(headers, type, field.type);
+            else this.include(headers, field.type);
         }
         return true;
     }
 
     propagate(this: mut<Layouts>): void {
-        while (this.pending.count() !== 0) {
-            const type = this.pending.pop();
-            const position = this.position(type);
-            const count = rowAt(this.parents, position).count();
-            for (let i: uint32 = 0; i < count; i += 1) {
-                const parent = rowAt(this.parents, position).at(i);
-                this.release(parent);
-            }
-        }
+        this.releases.propagate(this.positions, this.parents);
+        this.reads.propagate(this.positions, this.parents);
     }
 
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
-        const owner = headers.types().nominalOwner(type);
+        const types = headers.types();
+        const kind = types.kind(type);
+        if (!kind.same(kindNominal)) {
+            if (!this.releasesValue(type)) return;
+            let parts = new IdList<CleanupPart>();
+            if (kind.same(kindFixedArray)) {
+                parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
+            } else {
+                for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
+                    const arm = types.alternative(type, i);
+                    if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
+                }
+            }
+            const cleanup = new Cleanup(type, null, rows.pool.run(parts));
+            rows.addCleanup(cleanup);
+            return;
+        }
+        const owner = types.nominalOwner(type);
         const header = headers.at(owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing layout header");
         const name = this.bindings.nameNode(owner);

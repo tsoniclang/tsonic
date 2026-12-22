@@ -36,6 +36,10 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 **The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
+A refused local declaration still binds the name. Locals records that declaration without a slot. A later read propagates the failed expression. A read before the declaration still gives LOCAL01.
+
+A local loan has to outlive its initializer. Typing follows owned projections and direct origins of returned loans back to the storage that supports them. If any such path ends at a temporary it gives LOAN01 there, even if the local has no reads. A temporary can still be lent to an immediate reader. The verifier checks the actual loans carried inside values and their validity at use.
+
 **Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify.
 
 ## 2. What a place holds
@@ -202,7 +206,9 @@ The fact of a cell is a `Support { entries, breaks }`.
 - An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`.
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
-Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts.
+Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
+
+Most uses find nothing broken. `verify/access` keeps a list of the cells in open scopes whose loans have been broken. If none of them is broken now, a use ends there. Otherwise the use follows the sets, each cell once, and looks for the nearest cause only if it has reached a broken loan.
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 
@@ -219,7 +225,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 
 | Operation | Access |
 | --- | --- |
-| `Copy`, `Test`, an operand | reads |
+| `Copy`, `Test`, an operand | reads. A `Test` uses all loans of the value, like a copy. |
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
 | the end of the scope of a slot | changes the slot, without a use |
@@ -263,7 +269,7 @@ First the place is accessed, which breaks the loans that depend on the old value
 | behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
 | anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
 
-ORIGIN02 is at the operation that filled the value, with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
+An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
 
 Then the cells of the place get the new facts. If the walk has reached exactly one region, without an unknown element, and nothing stands for more than it, the facts are replaced. Otherwise the entries are added. The used cells and those inside the place are removed from the sets of the new entries: the old value is gone.
 

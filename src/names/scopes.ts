@@ -157,6 +157,8 @@ export class Bindings {
         return this.rows.inputs.parameters.lookup(this.definition(id).position, name.position);
     }
 
+    finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
+
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
     value(node: NodeId): ValueBinding | null {

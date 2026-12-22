@@ -107,11 +107,17 @@ class Code {
         return mark;
     }
     protect(body, handler, finalizer) {
-        const error = handler ? client.errorSlot(this.draft, this.program.text) : -1, pending = finalizer ? client.errorSlot(this.draft, this.program.text) : -1;
+        const error = handler ? this.error(this.program.text) : -1, pending = finalizer ? this.error(this.program.text) : -1;
+        return this.guard({ body, handler: handler && (() => { handler(error); return error; }), finalizer, pending });
+    }
+    error(type) { return this.slot("errorSlot", type, "value"); }
+    // `handler` gives the slot of its error, which can belong to a scope inside of the handler.
+    guard({ body, handler, finalizer, pending = -1 }) {
+        let error = -1;
         this.inside(body);
-        if (handler) this.inside(() => handler(error));
+        if (handler) this.inside(() => { error = handler(); });
         if (finalizer) this.inside(finalizer);
-        client.protects(this.draft, error + 1, pending + 1);
+        client.protects(this.draft, error + 1, finalizer ? pending + 1 : 0);
         return this.last();
     }
     // A body that can wait is a task or a sequence.

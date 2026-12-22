@@ -341,13 +341,13 @@
           "name": "end-of-a-body-without-room-for-a-diagnostic",
           "source": "function helper(): boolean {}\nexport function main(): void {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "both-arms-without-room-for-a-diagnostic",
           "source": "function test():boolean {return true ? first : second;}export function main():void{}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "statement-after-a-return",

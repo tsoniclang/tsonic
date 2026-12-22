@@ -2,6 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { Begin } from "../core/build.js";
 import { Scope } from "../core/control.js";
 import { resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
@@ -38,6 +39,8 @@ export class Scopes {
     private operations: Uint32Vector;
     // One more than the last operation that fills each slot, or zero.
     private fillers: Uint32Vector;
+    // The result is an object that this body builds.
+    builds: boolean;
 
     constructor(body: Body, subjects: Subjects) {
         const scopes = body.rows.scopes.count();
@@ -45,6 +48,7 @@ export class Scopes {
         this.owners = createList<IdList<Subject>>();
         this.operations = new Uint32Vector(scopes);
         this.fillers = new Uint32Vector(body.rows.slots.count());
+        this.builds = false;
         for (let scope: uint32 = 0; scope < scopes; scope += 1) {
             appendRow(this.slots, new IdList<Subject>());
             appendRow(this.owners, new IdList<Subject>());
@@ -61,6 +65,8 @@ export class Scopes {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
             if (is<Scope>(operation)) this.operations.replace(operation.mark.position, row + 1);
+            const result = body.result;
+            if (is<Begin>(operation) && result !== null && operation.result.same(result)) this.builds = true;
             const slot = filled(body, id);
             if (slot !== null) this.fillers.replace(slot.position, row + 1);
         }

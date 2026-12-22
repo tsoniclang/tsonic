@@ -43,7 +43,7 @@
           "name": "depth-active-nodes-cumulative-neither-5",
           "source": "export function main(): (/*",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     },

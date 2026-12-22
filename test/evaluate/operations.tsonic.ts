@@ -16,7 +16,8 @@ import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
 import { appendRow, popRow } from "../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract } from "../../src/syntax/operators.js";
-import { compareIdentity, compareIndex, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericOperation, policy,
+import { arithmeticFails, conversionFails, unaryFails } from "../../src/types/faults.js";
+import { compareIdentity, compareIndex, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
     relationNotEqual } from "../../src/types/operators.js";
 import type { Node } from "../../src/syntax/node.js";
@@ -119,16 +120,18 @@ export function computes(draft: mut<Draft>, result: uint32, name: string, type: 
     const left = popRow(draft.operands);
     const known = operator(name);
     const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
-    add(draft, new Arithmetic(slotAt(result), operation, left, right));
+    add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null, null)));
 }
 export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {
     const operand = popRow(draft.operands);
     const known = operator(name);
-    add(draft, new Unary(slotAt(result), new NumericOperation(known, domain(type), policy(known, domain(type), checked)), operand));
+    const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
+    add(draft, new Unary(slotAt(result), operation, operand, unaryFails(operation, null)));
 }
 export function converts(draft: mut<Draft>, result: uint32, from: string, to: string, checked: boolean): void {
     const operand = popRow(draft.operands);
-    add(draft, new Convert(slotAt(result), domain(from), domain(to), checked ? modeChecked : modeWrapping, operand));
+    const conversion = new NumericConversion(domain(from), domain(to), checked ? modeChecked : modeWrapping);
+    add(draft, new Convert(slotAt(result), conversion, operand, conversionFails(conversion, null)));
 }
 export function bounds(draft: mut<Draft>): void {
     const length = popRow(draft.operands);

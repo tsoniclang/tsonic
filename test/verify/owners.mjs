@@ -1,4 +1,4 @@
-import { each as visit, types } from "./bodies.mjs";
+import { each as visit, failure, types } from "./bodies.mjs";
 
 // The answer by definition. A state is one possible world: each slot holds a real object or nothing. A body runs on the set
 // of all states that can reach each point, until no loop finds a new one.
@@ -35,7 +35,9 @@ class States {
 export function owners(body, instances, answer = null) {
     const finds = [], exits = new Set(), outcomes = new Map(), wrong = [];
     const slots = body.slots.map(slot => ({ type: 0, scope: 0, ...slot }));
-    const named = slot => ["input", "local"].includes(slots[slot].kind);
+    const result = slots.findIndex(({ kind }) => kind === "result");
+    let steps = 0;
+    const named = slot => ["input", "local", "error"].includes(slots[slot].kind);
     // The last operation that fills each slot as a whole, in the order of the text.
     const filler = new Map();
     visit(body.operations, ({ kind, to, id }) => {
@@ -132,12 +134,14 @@ export function owners(body, instances, answer = null) {
         return [...[...state.order].reverse(), ...names].filter(own).filter(slot => !(returning && slots[slot].kind === "result"));
     }
 
+    // `abandons` is a scope that is left by an edge that takes the place of what waited in it.
     function leave(states, scopes, row, way) {
         const returning = row.kind === "return", reported = [], unfinished = [];
-        for (const { mark, id } of scopes) {
+        for (const { mark, id, abandons } of scopes) {
             exits.add([mark, row.id, way].join(" "));
             for (const state of states.all()) {
                 const found = { list: [], holes: [], unfinished: [] };
+                if (abandons && state.slots[result] !== null) release(state.slots[result], [result], found);
                 owned(state, mark, returning).forEach(slot => {
                     const before = found.holes.length;
                     release(state.slots[slot], [slot], found);
@@ -149,16 +153,21 @@ export function owners(body, instances, answer = null) {
                 }
                 if (answer !== null) judge(answer.exit(mark, row.id, way), state, found.list, [mark, row.id, way].join(" "));
             }
+            if (abandons) states = each(states, state => {
+                put(state, [result], null);
+                for (const { flag, place } of answer?.exit(mark, row.id, way) ?? []) if (flag !== null && place?.[0] === result) state.flags[flag] = false;
+            });
         }
         // An owner with a hole on some path is only reported for the hole.
         for (const { path, where, related } of unfinished) {
             if (!reported.some(({ owner }) => compare(owner, path) === 0)) find("FINISH02", where, related);
         }
-        if (reported.length === 0) return;
+        if (reported.length === 0) return states;
         const depth = Math.min(...reported.map(item => item.depth)), near = reported.filter(item => item.depth === depth);
         const slot = near.map(item => item.slot).reduce((best, other) => sooner(other, best) ? other : best);
         const path = least(near.filter(item => item.slot === slot).map(item => item.path));
         find("MOVE02", way !== "completed" ? row.id : named(slot) ? "}" + scopes[depth].id : filler.get(slot), fieldSite(path));
+        return states;
     }
     // The order of two owners of the same scope.
     function sooner(a, b) {
@@ -198,8 +207,59 @@ export function owners(body, instances, answer = null) {
     }
     const forget = (states, scope) => each(states, state => slots.forEach((slot, i) => { if (slot.scope === scope) put(state, [i], null); }));
 
+    // Goes outwards until the edge arrives or waits, or leaves the body. `goal` is a throw, a return or a jump.
+    function depart(states, row, way, open, goal) {
+        let segment = [], abandons = false;
+        const flush = () => {
+            states = leave(states, segment, row, way);
+            for (const { mark } of segment) states = forget(states, mark);
+        };
+        for (let position = open.length - 1; position >= 0; position -= 1) {
+            const item = open[position];
+            if (item.scope !== undefined) {
+                segment.push({ mark: item.scope, id: item.id, abandons });
+                abandons = false;
+            } else if (item.loop !== undefined) {
+                if (goal.mark !== item.loop) continue;
+                flush();
+                item[goal.kind + "s"] = states.with(item[goal.kind + "s"]);
+                return;
+            } else if (item.part === "finalizer") abandons = result >= 0 && !body.building && goal.kind !== "return";
+            else if (goal.kind === "throw" && item.part === "body" && item.region.handler) {
+                flush();
+                item.caught = states.with(item.caught);
+                return;
+            } else if (item.region.finalizer) {
+                flush();
+                item.waits.push({ states, row, way, goal });
+                return;
+            }
+        }
+        flush();
+    }
+    // Everything that waits goes through the finalizer alone.
+    function protect(row, states, open) {
+        const item = { region: row, part: "body", caught: null, waits: [] }, inside = [...open, item], ends = [run(row.body, states, inside)];
+        if (item.caught !== null) {
+            item.part = "handler";
+            ends.push(run(row.handler, each(item.caught, state => put(state, [row.error], make(failure))), inside));
+        }
+        const normal = ends.filter(end => end !== null);
+        if (!row.finalizer) return normal.length === 0 ? null : normal[0].with(normal[1] ?? null);
+        item.part = "finalizer";
+        let after = null;
+        for (const wait of [...item.waits, ...normal.map(states => ({ states }))]) {
+            const end = run(row.finalizer, wait.states, inside);
+            if (end === null) continue;
+            if (wait.row === undefined) after = end.with(after);
+            else depart(end, wait.row, wait.way, open, wait.goal);
+        }
+        return after;
+    }
+
     function run(block, states, open) {
         for (const row of block) {
+            if ((steps += 1) > 20000) throw new TooMany();
             if (states === null) return null;
             states = one(row, states, open);
         }
@@ -215,7 +275,6 @@ export function owners(body, instances, answer = null) {
             outcomes.set(row.id, [fails || before[0], next !== null || before[1]]);
             return next;
         };
-        const scopes = open.filter(item => item.scope !== undefined).reverse().map(item => ({ mark: item.scope, id: item.id }));
         const lacking = [...taken(row), ...read(row)].some(slot => states.all().some(state => state.slots[slot] === null));
         if (row.kind === "scope") {
             let after = run(row.body, enter(states, row.mark), [...open, { scope: row.mark, id: row.id }]);
@@ -231,6 +290,7 @@ export function owners(body, instances, answer = null) {
         }
         if (row.kind === "fixed") return settle(false, run(row.test ? row.yes : row.no, states, open));
         if (row.kind === "loop") return settle(false, repeat(row, states, open));
+        if (row.kind === "protect") return settle(false, protect(row, states, open));
 
         let refused = lacking;
         const place = row.from ?? row.to, stored = ["write", "set"].includes(row.kind);
@@ -249,12 +309,15 @@ export function owners(body, instances, answer = null) {
             return refused ? [state, kept] : [state];
         });
         if (row.kind === "return" || row.kind === "throw") {
-            leave(states, scopes, row, "left");
+            depart(states, row, "left", open, row);
             return settle(row.kind === "throw", null);
         }
-        if (row.kind === "break" || row.kind === "continue") return jump(row, states, open, settle);
+        if (row.kind === "break" || row.kind === "continue") {
+            depart(states, row, "left", open, row);
+            return settle(false, null);
+        }
         const call = row.kind === "call" ? instances[row.instance] : { fails: row.kind === "value" || row.checked === true, completes: true };
-        if (call.fails) leave(pass(states, row, "failed"), scopes, row, "failed");
+        if (call.fails) depart(pass(states, row, "failed"), row, "failed", open, { kind: "throw" });
         if (!call.completes) return settle(call.fails, null);
         return settle(call.fails, pass(give(row, states, refused), row, "completed"));
     }
@@ -276,7 +339,12 @@ export function owners(body, instances, answer = null) {
     }
 
     function give(row, states, refused) {
-        if (row.kind === "complete") return each(states, state => { delete state.slots[row.to].order; });
+        // A missing field was reported, and is not missing any more.
+        if (row.kind === "complete") return each(states, state => {
+            const value = state.slots[row.to];
+            delete value.order;
+            value.fields = value.fields.map((field, i) => field ?? make(types[value.type].fields[i]));
+        });
         if (row.to === undefined || row.to === null) return states;
         const place = list(row.to), type = typeOf(place);
         return each(states, state => {
@@ -290,10 +358,11 @@ export function owners(body, instances, answer = null) {
     }
 
     function repeat(row, states, open) {
-        const before = finds.length;
+        const before = finds.length, waits = open.filter(item => item.waits !== undefined).map(item => [item, item.waits.length]);
         for (let head = states;;) {
             // Only the last round counts. It has seen every state of the earlier ones.
             finds.length = before;
+            for (const [item, length] of waits) item.waits.length = length;
             const item = { loop: row.mark, breaks: null, continues: null }, inside = [...open, item];
             const end = run(row.body, head, inside);
             const start = end === null ? item.continues : end.with(item.continues);
@@ -302,15 +371,6 @@ export function owners(body, instances, answer = null) {
             if (next.size === head.size) return item.breaks;
             head = next;
         }
-    }
-
-    function jump(row, states, open, settle) {
-        const target = open.findLastIndex(item => item.loop === row.mark), left = open.slice(target + 1).filter(item => item.scope !== undefined);
-        leave(states, left.reverse().map(item => ({ mark: item.scope, id: item.id })), row, "left");
-        for (const { scope } of left) states = forget(states, scope);
-        const way = row.kind + "s";
-        open[target][way] = states.with(open[target][way]);
-        return settle(false, null);
     }
 
     const start = { slots: slots.map(({ kind, type }) => kind === "input" ? make(type) : null), order: [], flags: answer === null ? [] : answer.flags.map(() => false) };

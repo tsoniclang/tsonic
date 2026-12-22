@@ -4,6 +4,9 @@ import { IdList } from "../base/id-list.js";
 import type { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
+import type { Step } from "../core/place.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { ExpressionId } from "../typing/expressions.js";
 import { Scope } from "../core/control.js";
 import type { Constant } from "../core/constant.js";
 import type { InstanceId } from "../core/key.js";
@@ -26,7 +29,12 @@ import type { Local, LocalId } from "../typing/locals.js";
 export interface Targets {
     instance(declaration: DeclarationId): InstanceId;
     resultAccess(declaration: DeclarationId): PassingMode;
+    parameter(declaration: DeclarationId, position: uint32): TypeId | null;
+    alternativeCount(type: TypeId): uint32;
+    alternative(type: TypeId, position: uint32): TypeId;
     access(declaration: DeclarationId, position: uint32): PassingMode;
+    primitive(kind: Kind): TypeId;
+    size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
     span(node: NodeId): Span;
 }
@@ -51,6 +59,8 @@ export class Frame {
     readonly targets: borrow<Targets, targets>;
     constants: mut<Arena<Constant>, constants>;
     private reports: mut<Reports, reports>;
+    private indices: PairIndex;
+    private steps: IdList<Step>;
     builder: Builder;
     private locals: IdList<Slot>;
     readonly result: SlotId | null;
@@ -58,6 +68,8 @@ export class Frame {
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
+        this.indices = new PairIndex();
+        this.steps = new IdList<Step>();
         let builder = new Builder();
         let locals = new IdList<Slot>();
         for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
@@ -75,6 +87,19 @@ export class Frame {
         this.constants = constants;
         this.targets = targets;
         this.reports = reports;
+    }
+
+    // The same projection may be expanded on different arms. Each builds its own core step.
+    remember(this: mut<Frame>, element: ExpressionId, step: Id<Step>): void {
+        const prior = this.indices.insert(element.position, 0, this.steps.count());
+        if (prior === null) this.steps.append(step);
+        else this.steps.replace(prior, step);
+    }
+
+    index(element: ExpressionId): Id<Step> {
+        const at = this.indices.lookup(element.position, 0);
+        if (at === null) throw new Error("Missing evaluated array index");
+        return this.steps.at(at);
     }
 
     admit(this: mut<Frame>, node: NodeId): boolean {

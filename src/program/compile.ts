@@ -3,6 +3,8 @@ import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
+import { issueDROP03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { lower } from "../lowering/lower.js";
 import type { Bindings } from "../names/scopes.js";
@@ -37,7 +39,7 @@ function translate(context: mut<Context>, demand: mut<Demand>, constants: mut<Ar
         if (data.modifiers.suspension !== null || data.parameters.typeParameters !== null) return unwritten(node);
     } else if (!is<Constructor>(data)) return unwritten(node);
     const typed = checkBody(context, reports);
-    if (typed === null || !demand.calls(context.headers, typed, reports)) return null;
+    if (typed === null || !demand.calls(context.headers, context.declaration, typed, reports)) return null;
     return lower(typed, new ResolvedTargets(context.headers, demand), constants, reports);
 }
 
@@ -119,7 +121,22 @@ class Bodies {
             if (checked === null || i >= this.published || reports.hasErrors()) continue;
             publish(bindings, headers, demand.at(i), move(checked), rows);
         }
-        replacements.solve(reports);
+        if (this.hooks(bindings, demand, effects, reports)) replacements.solve(reports);
+    }
+
+    // A cleanup method lets no error out. Nobody could catch it.
+    private hooks(bindings: Bindings, demand: Demand, effects: Effects, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const id = demand.at(i);
+            if (!demand.layouts.hooked(id) || !effects.fails(new Id<InstanceKey>(i))) continue;
+            const node = bindings.definition(id);
+            const data = syntax.production(node);
+            if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
+            const block = syntax.span(data.body.of(node));
+            if (!reports.report(Finding.plain(issueDROP03, block, demand.layouts.definition(id)))) return false;
+        }
+        return true;
     }
 }
 

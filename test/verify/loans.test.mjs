@@ -60,6 +60,14 @@ test("each use of a broken name is a finding with its declaration", () => {
     assert.deepEqual(check(body), ["LOAN02 4 s2", "LOAN02 5 s2"]);
 });
 
+test("a test of the arm uses all loans of the value", () => {
+    // let v = new V(x, x); x = 2; if (v !== null) see(v.a);
+    const body = last => ({ slots: [local(int), local(view), loan(int, "read"), loan(int, "read"), temporary(view), temporary(int), temporary(int)],
+        operations: [set(0), lend(2, 0, "read"), lend(3, 0, "read"), call(2, [2, 3], 4), write(1, 4), ...last, { kind: "test", to: 5, from: 1 }, copy(6, [1, 0, "*"])] });
+    assert.deepEqual(check(body([])), []);
+    assert.deepEqual(check(body([set(0)])), ["LOAN02 6 s1", "LOAN02 7 s1"]);
+});
+
 test("a call that takes a loan made through a broken name points at the name", () => {
     // const q: mut<P> = p; g(q.n, p.n);
     const body = { slots: [local(pair), temporary(pair), loan(pair, "mut"), local(pair, "mut"), loan(int, "mut"), loan(int, "read")],
@@ -167,10 +175,28 @@ test("work for loans is counted", () => {
     assert.equal(check(body(), "", 1000), "stopped");
 });
 
-test("random bodies have the findings that real loans give", () => {
+test("the result of a return is needed until the last finalizer has ended", () => {
+    // function f(n: mut<int32>): mut<int32> { try { return n; } finally { n = 2; } }
+    const scope = (mark, ...body) => ({ kind: "scope", mark, body });
+    const region = (last, rest = []) => ({ slots: [input(int, "mut"), { kind: "result", type: int, content: "mut" }, loan(int, "mut", 2), { kind: "pending", type: int, scope: 1 }, loan(int, "mut", 2)], scopes: 4, loops: 1,
+        operations: [{ kind: "loop", mark: 0, step: [], body: [scope(1, { kind: "protect", body: [scope(2, lend(2, [0, "*"], "mut"), write(1, 2), { kind: "return" })], pending: 3, finalizer: [scope(3, ...last)] })] }, ...rest] });
+    assert.deepEqual(check(region([])), []);
+    assert.deepEqual(check(region([set([0, "*"])])), ["LOAN02 4 2"]);
+    // The result comes from a local loan of the input: const m: mut<P> = p; return m.n;
+    const local = last => ({ slots: [input(pair, "mut"), { kind: "result", type: int, content: "mut" }, loan(pair, "mut", 2), { kind: "local", type: pair, content: "mut", scope: 2 }, loan(int, "mut", 2), { kind: "pending", type: int, scope: 1 }], scopes: 4,
+        operations: [scope(1, { kind: "protect", body: [scope(2, lend(2, [0, "*"], "mut"), write(3, 2), lend(4, [3, "*", 0], "mut"), write(1, 4), { kind: "return" })], pending: 5, finalizer: [scope(3, ...last)] })] });
+    assert.deepEqual([[], [set([0, "*", 1])], [set([0, "*", 0])]].map(last => check(local(last))), [[], [], ["LOAN02 6 4"]]);
+    // A break takes the place of the return. The result was needed until then.
+    const again = [lend(4, [0, "*"], "mut"), write(1, 4), { kind: "return" }];
+    const leaves = (...before) => { const body = region([...before, { kind: "break", mark: 0 }], again); body.slots[4].scope = 0; return check(body); };
+    assert.deepEqual(leaves(), []);
+    assert.deepEqual(leaves(set([0, "*"])), ["LOAN02 4 2"]);
+});
+
+function compare(guarded) {
     const counts = { bodies: 0, accepted: 0, refused: 0, exact: 0, skipped: 0 }, wrong = [];
     for (let seed = 1; seed <= 6000; seed += 1) {
-        const body = generateLoans(random(seed));
+        const body = generateLoans(random(seed), guarded);
         const answer = client.check(build(client, types, body), effects, types, "", most, text), found = findings(answer);
         let real;
         try { real = lendings(body); } catch (error) {
@@ -194,4 +220,8 @@ test("random bodies have the findings that real loans give", () => {
     }
     console.log(JSON.stringify(counts));
     assert.deepEqual(wrong.slice(0, 6), [], wrong.length + " bodies differ");
-});
+}
+
+test("random bodies have the findings that real loans give", () => compare(false));
+
+test("random bodies with protected regions do too", () => compare(true));

@@ -6,33 +6,35 @@ import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { arithmeticFails } from "../types/faults.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { type ExpressionId, Projection } from "../typing/expressions.js";
 import { Declaration, Store, type Update } from "../typing/statements.js";
-import { expression, granted } from "./expressions.js";
+import { destinationRoot, expression, granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
-import { named, projected, rootOf, through } from "./places.js";
+import { projected, through } from "./places.js";
+import { widen } from "./unions.js";
 import { read } from "./transfers.js";
 import { operand } from "./values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
-    const root = rootOf(rows, id);
-    const local = named(frame, rows, root);
-    if (local !== null) return projected(frame, rows, id, local, cell);
-    const computed = granted(frame, rows, root, null);
+    const computed = destinationRoot(frame, rows, id);
     if (computed === null) return null;
     if (!is<Id<Slot>>(computed)) throw new Error("Constant assignment root");
     return projected(frame, rows, id, computed, cell);
 }
 
 function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store): void {
-    const target = rows.expressions.at(action.target).meaning;
+    const destinationRow = rows.expressions.at(action.target);
+    const target = destinationRow.meaning;
     const cell = rows.installations.lookup(action.target.position, 0) !== null;
     const place = destination(frame, rows, action.target, cell);
     if (place === null) return;
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
-    const value = granted(frame, rows, action.value, mode);
+    const source = rows.expressions.at(action.value);
+    const input = granted(frame, rows, action.value, mode);
+    const value = widen(frame, source, source.type, destinationRow.type, input);
     if (value !== null) frame.emit(origin, new Write(place, value));
 }
 
@@ -48,7 +50,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     const left = operand(frame, previous);
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
-    frame.emit(origin, new Arithmetic(result, action.operation, left, right));
+    frame.emit(origin, new Arithmetic(result, action.operation, left, right, arithmeticFails(action.operation, null, null)));
     frame.emit(origin, new Write(held, result));
 }
 
@@ -62,7 +64,10 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     if (is<Declaration>(action)) {
         const initial = action.initializer;
         if (initial === null) throw new Error("Missing initializer");
-        const value = granted(frame, rows, initial, rows.locals.at(action.local).content);
+        const local = rows.locals.at(action.local);
+        const source = rows.expressions.at(initial);
+        const input = granted(frame, rows, initial, local.content);
+        const value = widen(frame, source, source.type, local.type, input);
         if (value !== null) {
             const slot = frame.slot(action.local);
             const place = frame.builder.place(slot);

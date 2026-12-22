@@ -73,7 +73,7 @@ function outcomeOf(api, result, project) {
         case "Rejected":
             return { refused: Array.from({ length: api.diagnosticCount(result) }, (_, i) => diagnosticOf(api, result, i, path => paths.get(path) ?? null)) };
         case "Limited":
-            return { limited: { dimension: api.limitDimension(result), used: api.limitUsed(result), requested: Number(api.limitRequested(result)) } };
+            return { limited: { dimension: api.limitDimension(result), used: api.limitUsed(result), requested: String(api.limitRequested(result)) } };
         default:
             return { invalid: { code: api.inputIssue(result), field: api.inputField(result), instance: api.inputPackage(result),
                 module: api.inputModule(result), path: unmarked(api.inputPath(result)) } };

@@ -8,15 +8,15 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| types/faults (not written yet) | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
+| types/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
 | typing/failure (not written yet) | `throw`, the parts of a `try`, `new Error(text)` | Where control goes |
-| typing/exits (not written yet) | The open loops and protected regions of a body, where a failure, a jump or a return arrives, and what waits for a finalizer | The meaning of a fact |
 | lowering/failure (not written yet) | `Protect`, its scopes and slots, and `ThrowExit` | Releases |
-| verify/forward | One walk along control. The frames move to `verify/frames` | |
-| verify/frames (not written yet) | The open scopes, choices, loops and protected regions of a walk | Going along control |
-| verify/waiting (not written yet) | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
+| flow/deltas | What is different now from the facts at an earlier point, and whether two such differences are the same | Joining |
+| verify/frames | The open scopes, choices, loops and protected regions of a walk | Going along control |
+| verify/waiting | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
+| verify/recording | Whether a walk writes down findings, facts or both | What they are |
 
-`typing/loops` keeps the phases of a loop. Its class `Reach` is replaced by `typing/exits`.
+`typing/check` checks the phases of a loop. It opens one frame in `typing/exits` for each round. The same stack will hold protected regions.
 
 ## 2. Which operations can fail
 
@@ -54,7 +54,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 | Function | When |
 | --- | --- |
-| `fail()` | before the result of an expression that can fail, by section 2, with every call taken as one that can |
+| `fail()` | after what the operation does to its inputs, also to those that it can change, and before its result is stored. For each expression that can fail by section 2, with every call taken as one that can. |
 | `jump(exit)` | at `break` and `continue` |
 | `leave()` | at `return` and after the operand of `throw`. A `throw` goes to a handler, a `return` does not. |
 | `open(…)`, `close()` | around a loop, a protected body, a handler and a finalizer |
@@ -64,7 +64,7 @@ A path that crosses a finalizer waits there, together with its destination. When
     while (true) { try { break; } finally { return 1; } }    // no BODY01: the break never arrives
     try { return 1; } catch (e) { }                          // no BODY01: nothing in the body can fail
 
-The finalizer is checked once, with the join of all waiting states. So an expression in it has one type. For a place that the finalizer assigns, a waiting path takes over the fact at its end. For a place that it only tests, both facts hold. The other places keep the fact of the path.
+The finalizer is checked once, with the join of all waiting states. So an expression in it has one type. For a place that the finalizer changes, by an assignment, a move or a call that can change it, a waiting path takes over the fact at its end. That includes a place about which the join had no fact. For a place that it only tests, both facts hold. The other places keep the fact of the path.
 
     if (v !== null) { try { step(); v = null; } catch (e) { see(v); } }    // v is a number: only step() can fail
     if (v !== null) { try { v = null; step(); } catch (e) { see(v); } }    // v is null
@@ -82,7 +82,8 @@ A handler that no path reaches is checked with the facts at the start of the `tr
     }
 
 - The body, the handler and the finalizer are one `Scope` each.
-- The slot of the error belongs to the scope of the handler. It is full before that scope opens, so a flag of it has `start` true.
+- The slot of the error belongs to the scope of the handler. It is full when that scope opens.
+- An `Error` has a text and nothing else. So it owes nothing, and neither slot is ever released.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in the result slot and leaves. The value waits there while finalizers run.
@@ -125,6 +126,8 @@ One walk with a join of all edges would report both. One walk for each edge woul
 | the join | no | yes | go on and record exits, but arrive nowhere outside of the finalizer |
 | the only group | yes | yes | go on and arrive |
 
+Two walks can find the same mistake. It is reported once.
+
 An edge from the walk of the join can wait at a finalizer further out. It is a member of a group there too, and it records its exits after that finalizer. The same edge of the other walks does not record them. So for each scope and edge there is exactly one exit, for the join of all states in which control can take it.
 
 *Why the join is right for the facts and wrong for findings.* A list for a joined state names a flag for each owner that is there on some paths only, and the flag is right on each path. A finding for a joined state can combine two edges that never come together.
@@ -142,15 +145,19 @@ An edge from the walk of the join can wait at a finalizer further out. It is a m
 | `resume(facts, protect, edge, slot)` | The finalizer has ended and the edge goes on. An error is no longer in `slot`. |
 | `abandon(facts, scope, edge)` | Control leaves the finalizer by another edge. Called before the exit of `scope`, which is `w`. |
 
-**Ownership.** An error that arrives fills the slot, by its edge. At `resume` the slot is empty. If the finalizer is abandoned, `pending` is released with `w`, as any other slot. The result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. A `return` in the finalizer stores a new value and so releases the previous one, by the rule for `Write`.
+**Ownership.** An error that arrives fills the slot. The result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. If several returns wait with the same state, the finding names the first of them. A `return` in the finalizer stores a new value and so releases the previous one, by the rule for `Write`.
 
     try { return new Tx(1); } finally { return new Tx(2); }    // FINISH02 at the second return, related to the first
 
-**A flag of an abandoned result** can be read again: `break` in a finalizer, and a later `return`. So this holds for all targets: *a release that depends on a flag clears the flag*. It can be left out if the exit belongs to the scope of the flag, because nobody reads the flag afterwards. A release that `abandon` adds always names the flag.
+**A flag of an abandoned result** can be read again: `break` in a finalizer, and a later `return`. So this holds for all targets: *a release of an exit that depends on a flag clears the flag*. It can be left out if the exit belongs to the scope of the flag, because nobody reads the flag afterwards. The releases before a write do not do this: the changes on the edges of the write still ask for the flag. A release that `abandon` adds always names the flag.
 
 **Loans.** A waiting result is used at the end: when the return leaves the root scope, and also when it is abandoned. If the finalizer broke one of its loans, that is LOAN02 at the operation that broke it, related to the `return`.
 
     try { return n; } finally { n = 2; }    // LOAN02 at n = 2
+
+The return ends the scopes around it before the finalizer runs. That does not break the result: it can come from a local loan, but it depends only on what the caller has lent.
+
+    try { const m: mut<P> = p; return m.n; } finally { note(); }    // accepted
 
 **Continuations.** Each `arrive` at a finalizer is a row `Continuation { edge, slot }` of the `Protect`.
 
@@ -178,6 +185,7 @@ An edge from the walk of the join can wait at a finalizer further out. It is a m
 ## 9. Tests
 
 - `types/faults`: each operator, policy and width with every known and unknown operand near its limits, compared with the interpreter. If it says that an operation cannot fail, no operand makes it fail.
+- A finalizer in a finalizer where the inner one is left by a return that replaces the result, and one where the evaluation of the new result fails. Unequal groups in both, while the outer walk records no facts.
 - Random bodies with nested `Protect`, loops, returns, jumps and throws in every phase. The interpreter runs them with the facts of verify and checks that each owner is released exactly once. A second implementation of the rules, by enumeration of paths, gives the same findings.
 - Exact exits, flags and continuations of small bodies: a result that is replaced, one that is abandoned by `break` and by an error and then returned again, an error that waits, a finalizer in a finalizer with two groups each, a loop in a finalizer, a handler that throws, a handler that nothing reaches.
 - The 71 programs of the comparison with 0.2.0 on codes, positions and related positions, and the emitted JavaScript of those that are accepted, with an error at each operation that can fail.

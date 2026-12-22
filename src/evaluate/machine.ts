@@ -68,6 +68,11 @@ export class Machine {
 
     isSet(flag: FlagId): boolean { return this.flags.isSet(this.frame(), flag); }
 
+    clear(this: mut<Machine>, flag: FlagId): void {
+        const frame = this.frame();
+        this.flags.clear(frame, flag);
+    }
+
     // Control enters a scope of the running body.
     open(this: mut<Machine>, scope: ScopeId, body: Block): void {
         const frame = this.frame();

@@ -24,7 +24,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment | Destination, compound operation and result check | Write order |
-| typing/loops | Loop context and the written phases | Back edge of a core loop |
+| typing/exits | Continuing paths and the destinations of jumps | Back edge of a core loop |
 | typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
@@ -44,7 +44,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
 | verify/scan | Notes the own failures and the calls of one body | Propagation |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
-| verify/forward | One walk along control: joins, rounds of loops, ends of scopes | Decisions of a rule |
+| verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries | Application main and library exports | Repeating name resolution |
 | program/demand | Stable instance identities, queue and reachability | Overload ranking |

@@ -30,7 +30,6 @@ export function protects(draft: mut<Draft>, error: uint32, pending: uint32): voi
     if (error !== 0) handler = new Handler(slotAt(error - 1), lastBlock(draft));
     const body = lastBlock(draft);
     add(draft, new Protect(body, handler, finalizer));
-    draft.byHand = true;
 }
 export function raises(draft: mut<Draft>, error: uint32): void { add(draft, new Leave(new ThrowExit(slotAt(error)))); }
 export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, new SlotUse("error"), type, 2).position; }

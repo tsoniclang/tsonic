@@ -55,7 +55,9 @@ function terminal(records: Records, subject: SubjectId): boolean {
 // A temporary has no brace, so at the normal end of its scope the finding is where it was filled.
 function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const slot = records.subjects.root(subject);
-    const filler = records.body.rows.slots.at(slot).name === null ? records.scopes.filler(slot) : null;
+    const result = records.body.result;
+    const own = result !== null && result.same(slot) && records.returned !== null;
+    const filler = own || records.body.rows.slots.at(slot).name !== null ? null : records.scopes.filler(slot);
     const filled = filler === null ? call.site : records.span(filler);
     return new Loss(call.normal() ? filled : call.site, records.source(subject, filled));
 }
@@ -63,7 +65,7 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
 // Somebody had to finish this value before.
 function abandoned(records: mut<Records>, subject: SubjectId, call: Request): void {
     const loss = lossAt(records, subject, call);
-    records.journal.add(new Misuse(issueFINISH02, loss.site, loss.related));
+    records.blame(new Misuse(issueFINISH02, loss.site, loss.related));
 }
 
 // Adds the release of a slot or a field that can be there.
@@ -188,7 +190,7 @@ function lost(records: mut<Records>, missing: SubjectId, call: Request): void {
         const loss = lossAt(records, missing, call);
         records.misuse(issueMOVE02, loss.site, missing);
     }
-    records.holed = call.edge;
+    if (records.recording.findings) records.holed = call.edge;
 }
 
 // The hook of the receiver does not run and the object itself owes nothing. Only a field that has to be finished can be
@@ -205,7 +207,7 @@ function ending(records: mut<Records>, held: Holdings, object: SubjectId, before
 }
 
 // The caller owns the result.
-function given(records: Records, subject: SubjectId, edge: Edge): boolean {
+export function given(records: Records, subject: SubjectId, edge: Edge): boolean {
     const result = records.body.result;
     if (result === null || !records.subjects.root(subject).same(result)) return false;
     const operation = records.body.rows.operations.at(edge.operation).operation;
@@ -235,6 +237,17 @@ export function departing(records: mut<Records>, held: Holdings, scope: ScopeId,
     return list;
 }
 
+// A result that waited for a finalizer, and the edge goes on inside the body or carries an error.
+export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge): ListId {
+    const duty = records.subjects.duty(subject);
+    if (duty.same(dutyNothing)) return noReleases();
+    if (!duty.same(dutyFinish)) return records.lists.owner(noReleases(), subject, true);
+    const site = records.span(edge.operation);
+    const related = records.source(subject, site);
+    records.blame(new Misuse(issueFINISH02, site, related));
+    return noReleases();
+}
+
 // What a write to a slot or a field releases before it stores. The object has no hole.
 export function replaced(records: mut<Records>, held: Holdings, subject: SubjectId, operation: OperationId): ListId {
     const state = stateOf(records.subjects, held, subject);
@@ -243,7 +256,7 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     if (!duty.same(dutyFinish)) return records.lists.owner(noReleases(), subject, state.same(maybe()));
     const site = records.span(operation);
     const related = records.source(subject, site);
-    records.journal.add(new Misuse(issueFINISH02, site, related));
+    records.blame(new Misuse(issueFINISH02, site, related));
     return noReleases();
 }
 
@@ -253,6 +266,6 @@ export function replacedPart(records: mut<Records>, place: PlaceId, operation: O
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
     const site = records.span(operation);
-    records.journal.add(new Misuse(issueFINISH02, site, site));
+    records.blame(new Misuse(issueFINISH02, site, site));
     return noReleases();
 }

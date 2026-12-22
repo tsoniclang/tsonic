@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "../../bootstrap/client.mjs";
-import { build, describe, each, generate, repair } from "./bodies.mjs";
+import { build, describe, each, failure, generate, repair } from "./bodies.mjs";
 import { owners, TooMany } from "./owners.mjs";
 
 const most = 0xffff_ffff;
@@ -61,6 +61,9 @@ function exitsOf(answer, body) {
     return result;
 }
 
+// What waits for the finalizer: the operation and its way, and the slot with the error or the result.
+const waits = (answer, { id }) => count(client.waitCount(answer, id), i => [client.waitOperation(answer, id, i), client.waitWay(answer, id, i),
+    client.waitSlot(answer, id, i) - 1].join(" ")).sort();
 const count = (length, make) => Array.from({ length }, (_, i) => make(i));
 
 function steps(answer, list) {
@@ -321,9 +324,146 @@ test("nested loops start with what the last visit has learned", () => {
     }).join(", "));
 });
 
+// Blocks and slots of protected regions. `guard` gives the rows of one: `last` is the finalizer.
+function guards(first, kind = "result") {
+    const slots = [{ kind, type: first }, { kind: "input", type: 0 }], rest = { slots, scopes: 1, loops: 1 };
+    const add = (kind, type, scope = 0) => slots.push({ kind, type, scope }) - 1, scope = body => ({ kind: "scope", mark: rest.scopes++, body });
+    const guard = ({ body, handler, last }) => {
+        const row = { kind: "protect", body: [scope(body)] };
+        if (handler) {
+            row.handler = [scope(handler)];
+            row.error = add("error", failure, row.handler[0].mark);
+        }
+        if (!last) return row;
+        row.finalizer = [scope(last)];
+        const outer = scope([row]);
+        row.pending = add("pending", failure, outer.mark);
+        return Object.assign(outer, { row });
+    };
+    const make = type => { const to = add("temporary", type); return [{ kind: "call", to, instance: 0, inputs: [] }, to]; };
+    const give = () => { const [row, value] = make(first); return [row, { kind: "write", to: 0, value }, { kind: "return" }]; };
+    const loop = body => ({ kind: "loop", mark: 0, step: [], body: [scope(body)] }), leave = { kind: "break", mark: 0 };
+    const fail = instance => ({ kind: "call", instance, inputs: [] }), when = (yes, no = []) => ({ kind: "choose", test: 1, yes, no });
+    const throws = () => { const error = add("temporary", 0); return [{ kind: "set", to: error }, { kind: "throw", error }]; };
+    const run = (...operations) => { const body = { ...rest, operations }; return { ...check(body, instances), body }; };
+    return { slots, add, guard, make, give, loop, leave, fail, when, throws, run };
+}
+
+test("a result that a finalizer replaces or abandons is released once", () => {
+    // while (true) { try { return new T(); } finally { break; } } return new T();
+    const { guard, give, loop, leave, run } = guards(1), region = guard({ body: give(), last: [leave] });
+    const { finds, answer, body } = run(loop([region]), ...give());
+    assert.deepEqual(finds, []);
+    const jump = region.row.finalizer[0].body[0].id, back = region.row.body[0].body[2].id;
+    assert.deepEqual(waits(answer, region.row), [back + " left 0"]);
+    const { exit } = plain(answer, body);
+    assert.deepEqual(exit(region.mark, jump, "left"), [{ flag: 0, plain: false, place: [0] }]);
+    compare(body, {}, "abandoned by a break");
+
+    // try { return new T(); } finally { return new T(); }
+    const other = guards(1), second = other.guard({ body: other.give(), last: other.give() }), both = other.run(second);
+    assert.deepEqual(both.finds, []);
+    assert.deepEqual(plain(both.answer, both.body).previous(second.row.finalizer[0].body[1].id), [{ flag: null, plain: false, place: [0] }]);
+    compare(both.body, {}, "replaced");
+});
+
+test("a result that has to be finished cannot be abandoned", () => {
+    for (const [name, last] of Object.entries({ break: ({ leave }) => [leave], throw: ({ throws }) => throws(), return: ({ give }) => give(),
+        call: ({ fail }) => [fail(1)] })) {
+        const it = guards(7), region = it.guard({ body: it.give(), last: last(it) }), { finds } = it.run(it.loop([region]), ...it.give());
+        const stored = region.row.body[0].body[1].id, inside = region.row.finalizer[0].body, at = inside.at(name === "return" ? 1 : -1).id;
+        assert.deepEqual(finds, ["FINISH02 " + at + " " + stored], name);
+    }
+    // The second value fails to come, so the first one is abandoned.
+    const it = guards(7), { slots } = it, value = it.add("temporary", 7), next = { kind: "call", to: value, instance: 1, inputs: [] };
+    const region = it.guard({ body: it.give(), last: [next, { kind: "write", to: 0, value }, { kind: "return" }] }), { finds } = it.run(region);
+    const stored = region.row.body[0].body[1].id;
+    assert.deepEqual(finds, [next.id, next.id + 1].map(at => "FINISH02 " + at + " " + stored).sort());
+    assert.ok(slots.length > 3);
+});
+
+test("only the edge that still has an owner is a finding after a finalizer", () => {
+    // const tx = new Tx(); try { first(); finish(tx); second(); } finally { note(); }
+    const it = guards(7, "input"), taken = it.add("temporary", 7), [first, second] = [it.fail(1), it.fail(1)];
+    const region = it.guard({ body: [first, { kind: "move", to: taken, from: 0 }, { kind: "call", instance: 0, inputs: [taken] }, second], last: [it.fail(0)] });
+    const { finds } = it.run(region, { kind: "return" });
+    assert.deepEqual(finds, ["FINISH02 " + first.id + " s0"]);
+});
+
+test("a finalizer inside a finalizer keeps the results apart", () => {
+    // try { return a; } finally { try { if (c) return b; } finally { note(); } }
+    for (const type of [1, 7]) {
+        const it = guards(type), inner = it.guard({ body: [it.when(it.give())], last: [it.fail(0)] });
+        const { finds, body } = it.run(it.guard({ body: it.give(), last: [inner] }));
+        assert.equal(finds.length, type === 1 ? 0 : 1);
+        if (type === 1) compare(body, {}, "nested");
+    }
+});
+
+test("the states of an outer finalizer stay apart while an inner one is walked", () => {
+    // Slot 0 is moved on one way into the outer finalizer. Its inner region again has two states.
+    for (const type of [1, 7]) {
+        const it = guards(type, "input"), [a, b] = [it.add("temporary", type), it.add("temporary", type)], local = it.add("local", type);
+        const [make, value] = it.make(type), use = slot => ({ kind: "call", instance: 0, inputs: [slot] });
+        const inner = it.guard({ body: [it.fail(1), { kind: "move", to: b, from: local }, use(b), it.fail(1)], last: [it.fail(0)] });
+        const outer = it.guard({ body: [it.fail(1), { kind: "move", to: a, from: 0 }, use(a), it.fail(1)], last: [make, { kind: "write", to: local, value }, inner] });
+        const { finds, body } = it.run(outer, { kind: "return" });
+        const first = outer.row.body[0].body[0].id, [again, , , last] = inner.row.body[0].body.map(({ id }) => id);
+        assert.deepEqual(finds, type === 1 ? [] : [[first, 0], [again, 0], [again, local], [last, 0]].map(([at, slot]) => "FINISH02 " + at + " s" + slot).sort());
+        compare(body, {}, "two groups inside of two groups");
+    }
+});
+
+test("a handler that nothing reaches is not walked, and its error is there once", () => {
+    const it = guards(1, "input"), region = it.guard({ body: [it.fail(0)], handler: [it.fail(2)] });
+    const { answer, body } = it.run(region, { kind: "return" });
+    assert.equal(client.fails(answer, region.handler[0].body[0].id), false);
+    assert.equal(body.operations.length, 2);
+    const other = guards(1, "input"), to = other.add("temporary", failure), rows = [{ kind: "throw", error: to }];
+    const again = other.guard({ body: [other.fail(1)], handler: [other.when([{ kind: "move", to, from: 0 }]), ...rows] });
+    for (const row of again.handler[0].body[0].yes) row.from = [again.error];
+    again.handler[0].body.splice(1, 0, { kind: "move", to, from: [again.error] });
+    const { finds } = other.run(again, { kind: "return" });
+    assert.deepEqual(finds, ["LOCAL01 " + again.handler[0].body[1].id + " s" + again.error]);
+});
+
+test("an error that a handler catches does not leave the function", () => {
+    const summaries = client.createSummaries(), make = operations => {
+        const it = guards(0, "input");
+        return { slots: it.slots, scopes: 6, operations: operations(it) };
+    };
+    const bodies = [
+        it => it.throws(), it => [it.guard({ body: [it.fail(0)], handler: [] })], it => [it.guard({ body: [it.fail(0)], handler: [it.fail(1)] })],
+        it => [it.guard({ body: [it.fail(0)], handler: [it.fail(0)] })], it => [it.guard({ body: [it.fail(1)], last: [it.fail(0)] })],
+        it => [it.guard({ body: [it.fail(1)], handler: it.throws() })], it => [it.guard({ body: [it.fail(0)], last: [{ kind: "return" }] })],
+    ];
+    bodies.forEach(() => client.declare(summaries, true));
+    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, make(operations))));
+    const effects = client.solveAll(summaries);
+    // A handler counts as reached if anything in the body is called.
+    assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);
+});
+
+test("many edges into one finalizer, and many finalizers around one edge, cost little", () => {
+    const most = 400_000, wide = guards(1, "input");
+    assert.equal(check({ slots: wide.slots, scopes: 5, operations: [wide.guard({ body: count(1000, () => wide.fail(1)), last: [wide.fail(0)] })] }, instances, most).stopped, false);
+    const nest = (depth, last) => {
+        const it = guards(1, "input");
+        let body = [it.fail(1)];
+        for (let level = 0; level < depth; level += 1) body = [it.guard({ body, last: last(it) })];
+        return it.run(...body, { kind: "return" }).stopped;
+    };
+    assert.equal(nest(60, it => [it.fail(0)]), false);
+    assert.equal(nest(60, it => [it.fail(1)]), false);
+});
+
 // Compares everything about one body, and counts what it had.
 function compare(body, seen, name) {
-    const actual = check(body, instances), wanted = owners(body, instances);
+    const actual = check(body, instances), wanted = owners(body, instances), stores = new Set();
+    // Two returns with the same state wait together. The finding names one of them.
+    each(body.operations, ({ kind, to, id }) => { if (kind === "write" && to === 0 && body.slots[0].kind === "result") stores.add(String(id)); });
+    const one = item => { const [code, at, related] = item.split(" "); return code === "FINISH02" && stores.has(related) ? code + " " + at + " result" : item; };
+    for (const answer of [actual, wanted]) answer.finds = [...new Set(answer.finds.map(one))].sort();
     // It is not known which fields are there together. So an object can seem complete, or a field alone, that never is.
     const parts = ["0", "t" + body.slots[0].type + ".0"], unknown = item => body.building && item.startsWith("FINISH02") && parts.includes(item.split(" ")[2]);
     const loose = actual.finds.filter(item => !wanted.finds.includes(item) && unknown(item));
@@ -368,5 +508,21 @@ test("accepted random bodies release each owner once and in order", () => {
         for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
         return body;
     });
+    assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
+});
+
+test("random bodies with protected regions have the findings that real owners give", () => {
+    const seen = several(1, 4000, seed => generate(seed, false, true));
+    console.log(JSON.stringify(seen));
+    for (const code of ["FIELD01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
+});
+
+test("accepted random bodies with protected regions release each owner once and in order", () => {
+    const seen = several(1, 4000, seed => {
+        const body = generate(seed, true, true);
+        for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
+        return body;
+    });
+    console.log(JSON.stringify(seen));
     assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
 });

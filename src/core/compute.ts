@@ -1,13 +1,14 @@
 import type { TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
-import type { ArithmeticPolicy, CompareSubject, NumericOperation, Relation } from "../types/operators.js";
+import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
 import type { NumericDomain } from "../names/standard.js";
 import type { NumericOperator } from "../syntax/operators.js";
 import type { Operand, PlaceId } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
 
+// `fails` says whether the operation can fail with what is known about its operands. The decision is in types/faults.
 // The count of a shift is a uint32. Every other pair of operands has the domain of the result.
 export class Arithmetic implements ImplicitlyCopyable {
     readonly result: SlotId;
@@ -16,14 +17,16 @@ export class Arithmetic implements ImplicitlyCopyable {
     readonly policy: ArithmeticPolicy;
     readonly left: Operand;
     readonly right: Operand;
+    readonly fails: boolean;
 
-    constructor(result: SlotId, operation: NumericOperation, left: Operand, right: Operand) {
+    constructor(result: SlotId, operation: NumericOperation, left: Operand, right: Operand, fails: boolean) {
         this.result = result;
         this.operator = operation.operator;
         this.domain = operation.domain;
         this.policy = operation.policy;
         this.left = left;
         this.right = right;
+        this.fails = fails;
     }
 }
 
@@ -33,13 +36,15 @@ export class Unary implements ImplicitlyCopyable {
     readonly domain: NumericDomain;
     readonly policy: ArithmeticPolicy;
     readonly operand: Operand;
+    readonly fails: boolean;
 
-    constructor(result: SlotId, operation: NumericOperation, operand: Operand) {
+    constructor(result: SlotId, operation: NumericOperation, operand: Operand, fails: boolean) {
         this.result = result;
         this.operator = operation.operator;
         this.domain = operation.domain;
         this.policy = operation.policy;
         this.operand = operand;
+        this.fails = fails;
     }
 }
 
@@ -76,14 +81,16 @@ export class Convert implements ImplicitlyCopyable {
     readonly rule: ConversionRule;
     readonly policy: ArithmeticPolicy;
     readonly operand: Operand;
+    readonly fails: boolean;
 
-    constructor(result: SlotId, from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy, operand: Operand) {
+    constructor(result: SlotId, conversion: NumericConversion, operand: Operand, fails: boolean) {
         this.result = result;
-        this.from = from;
-        this.to = to;
-        this.rule = conversionRule(from, to);
-        this.policy = policy;
+        this.from = conversion.from;
+        this.to = conversion.to;
+        this.rule = conversionRule(conversion.from, conversion.to);
+        this.policy = conversion.policy;
         this.operand = operand;
+        this.fails = fails;
     }
 }
 

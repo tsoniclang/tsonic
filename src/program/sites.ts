@@ -6,16 +6,16 @@ import type { Target } from "../core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
-import type { Origin } from "../core/origin.js";
+import { type Origin, roleTransfer } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Member } from "../syntax/expression.js";
+import { Call, Member } from "../syntax/expression.js";
 import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
-import type { Node } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -63,13 +63,20 @@ export class BodyEvidence implements Evidence {
         this.constants = constants;
     }
 
+    private operand(origin: Origin): NodeId {
+        if (!origin.role.same(roleTransfer)) return origin.node;
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Missing explicit transfer");
+        return ungroup(this.syntax, this.syntax.child(origin.node, call.inputs.first));
+    }
+
     span(origin: Origin): Span {
-        const span = this.syntax.span(origin.node);
+        const span = this.syntax.span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
     }
 
     private projection(origin: Origin, depth: uint32 | null): Span {
-        let node = origin.node;
+        let node = this.operand(origin);
         const written = this.syntax.production(node);
         if (is<Assignment>(written)) node = written.target.of(node);
         let names = new IdList<Node>();
@@ -85,7 +92,9 @@ export class BodyEvidence implements Evidence {
         return this.syntax.span(names.at(names.count() - 1 - depth));
     }
 
-    filled(origin: Origin): Span { return this.span(origin); }
+    filled(origin: Origin): Span {
+        return origin.role.same(roleTransfer) ? this.syntax.span(origin.node) : this.span(origin);
+    }
     root(origin: Origin): Span { return this.projection(origin, null); }
     member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
 
@@ -116,7 +125,7 @@ export class BodyEvidence implements Evidence {
     loanCount(type: TypeId): uint32 { return this.demand.promises.loans.count(type); }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        return this.demand.promises.loans.at(type).at(position);
+        return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {

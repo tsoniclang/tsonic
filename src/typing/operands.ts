@@ -1,23 +1,25 @@
 import { issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { LocalValue, ParameterValue } from "../names/symbol.js";
+import { Absence, LocalValue, ParameterValue } from "../names/symbol.js";
 import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
-import { falseLiteral, Literal, literalThis, trueLiteral } from "../syntax/leaves.js";
+import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { Identifier, TextLiteral } from "../syntax/production.js";
-import { Kind, kindBoolean, kindNever, kindString, kindUnion } from "../types/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindNever, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { relationEqual, relationNotEqual } from "../types/operators.js";
-import { truth } from "../types/value.js";
+import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { receiver } from "./construction.js";
-import { choiceType, condition, equality } from "./conditions.js";
+import { absenceTest } from "./patterns.js";
+import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Read, ShortCircuit,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Present, Read, ShortCircuit,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
 
@@ -56,6 +58,9 @@ export class Request implements ImplicitlyCopyable {
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
         }
+        if (is<Literal>(data) && data.same(nullLiteral)) {
+            return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
+        }
         if (is<Literal>(data) && data.same(literalThis)) {
             const self = receiver(context, rows, this.node, reports);
             return self === null ? faulty(context, rows, this.node) : self;
@@ -63,9 +68,11 @@ export class Request implements ImplicitlyCopyable {
         if (!is<Identifier>(data)) return unwritten(this.node);
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);
         if (local === null) {
+            if (rows.locals.refused(value)) return faulty(context, rows, this.node);
             const related = is<LocalValue>(value) ? syntax.span(syntax.child(value.site, 0)) : null;
             reports.report(Finding.plain(issueLOCAL01, syntax.span(this.node), related));
             return faulty(context, rows, this.node);
@@ -102,7 +109,7 @@ export class Operands implements ImplicitlyCopyable {
         this.right = right;
     }
 
-    binary(context: Context, rows: mut<TypedRows>, request: Request, data: Binary, reports: mut<Reports>): ExpressionId {
+    binary(context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Binary, reports: mut<Reports>): ExpressionId {
         const first: TypedExpression = rows.expressions.at(this.left);
         const second: TypedExpression = rows.expressions.at(this.right);
         const node = request.node;
@@ -116,6 +123,19 @@ export class Operands implements ImplicitlyCopyable {
             return rows.expression(node, logical, new ShortCircuit(role.same(binaryLogicalOr), this.left, this.right));
         }
         if (role.same(binaryStrictEqual) || role.same(binaryStrictNotEqual)) {
+            const absentLeft = is<Scalar>(first.meaning) && first.meaning.kind.same(kindAbsence);
+            const absentRight = is<Scalar>(second.meaning) && second.meaning.kind.same(kindAbsence);
+            if (absentLeft || absentRight) {
+                const operand = absentLeft ? this.right : this.left;
+                const subject = rows.expressions.at(operand);
+                if (types.kind(subject.type).same(kindVoid)) {
+                    invalidOperand(context, subject, "Value", null, reports);
+                    return faulty(context, rows, node);
+                }
+                const test = absenceTest(context, rows, node, operand, reports);
+                if (test === null) return faulty(context, rows, node);
+                return role.same(binaryStrictEqual) ? test : rows.expression(node, logical, new Negation(test));
+            }
             const subject = equality(context, first, second, reports);
             if (subject === null) return faulty(context, rows, node);
             const relation = role.same(binaryStrictEqual) ? relationEqual : relationNotEqual;
@@ -139,9 +159,17 @@ export class Operands implements ImplicitlyCopyable {
         return rows.expression(node, result, new Calculation(operation, this.left, this.right));
     }
 
-    choice(context: Context, rows: mut<TypedRows>, node: NodeId, test: ExpressionId, reports: mut<Reports>): ExpressionId {
+    choice(context: mut<Context>, rows: mut<TypedRows>, request: Request, test: ExpressionId, reports: mut<Reports>): ExpressionId {
+        const node = request.node;
         const valid = condition(context, rows.expressions.at(test), reports);
-        const type = choiceType(context, node, rows.expressions.at(this.left), rows.expressions.at(this.right), reports);
+        const first = rows.expressions.at(this.left);
+        const second = rows.expressions.at(this.right);
+        if (is<Present>(first.meaning) && context.headers.types().kind(second.type).same(kindVoid)) {
+            invalidOperand(context, second, "Value", null, reports);
+            return faulty(context, rows, node);
+        }
+        const site = new ChoiceSite(node, request.expected);
+        const type = choiceType(context, site, first, second, reports);
         if (!valid || type === null) return faulty(context, rows, node);
         return rows.expression(node, type, new Choice(test, this.left, this.right));
     }

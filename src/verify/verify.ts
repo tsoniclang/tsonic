@@ -1,4 +1,6 @@
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Place, type Step } from "../core/place.js";
 import { Facts, Verified } from "../core/verified.js";
@@ -6,7 +8,8 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Region } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Course, Forward } from "./forward.js";
@@ -20,13 +23,50 @@ import type { State } from "./state.js";
 import type { Subject } from "./subjects.js";
 import type { Support } from "./supports.js";
 
+function sameSpan(left: Span | null, right: Span | null): boolean {
+    if (left === null || right === null) return left === null && right === null;
+    return left.start() === right.start() && left.end() === right.end();
+}
+
+// Several states of a finalizer can have the same mistake.
+class Told {
+    private last: PairIndex;
+    private entries: List<Misuse>;
+    private links: Uint32Vector;
+
+    constructor() {
+        this.last = new PairIndex();
+        this.entries = createList<Misuse>();
+        this.links = new Uint32Vector(0xffff_ffff);
+    }
+
+    // False if the same was told before. All sites belong to one function.
+    add(this: mut<Told>, entry: Misuse): boolean {
+        const count = rowCount(this.entries);
+        const first = this.last.insert(entry.site.start(), entry.site.end(), count);
+        let next: uint32 = first === null ? count : first;
+        while (next < count) {
+            const other: Misuse = rowAt(this.entries, next);
+            if (other.code.name === entry.code.name && sameSpan(other.related, entry.related)) return false;
+            const link = this.links.at(next);
+            if (link === 0) this.links.replace(next, count + 1);
+            next = link === 0 ? count : link - 1;
+        }
+        appendRow(this.entries, entry);
+        this.links.append(0);
+        return true;
+    }
+}
+
 // True if there is nothing to report.
 function clean(journal: Journal, reports: mut<Reports>): boolean {
     let result = true;
+    let told = new Told();
     for (let position: uint32 = 0; position < journal.count(); position += 1) {
         const entry = journal.at(position);
         if (!is<Misuse>(entry)) continue;
         result = false;
+        if (!told.add(entry)) continue;
         if (!reports.report(Finding.plain(entry.code, entry.site, entry.related))) return false;
     }
     return result;
