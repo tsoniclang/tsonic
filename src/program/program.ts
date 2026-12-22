@@ -1,0 +1,92 @@
+import { Arena } from "../base/arena.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Id } from "../base/id.js";
+import type { TypeId } from "../base/ids.js";
+import { Table } from "../base/table.js";
+import type { Constant } from "../core/constant.js";
+import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
+import { Pool } from "../core/pool.js";
+import type { Origin } from "../core/origin.js";
+import { move, type mut, type owned } from "../platform/core.js";
+import type { ModuleKey } from "../source/project.js";
+import type { Node } from "../syntax/node.js";
+import type { Types } from "../types/formation.js";
+import type { Delivery, Entry, External, Module, ModuleConstant, Site } from "./boundary.js";
+import type { Closure, Instance } from "./function.js";
+import type { ClassLayout, Cleanup, CleanupPart, Field } from "./layout.js";
+import type { Input } from "./signature.js";
+
+// The rows of a program while it is put together. All lists have the order of the sources.
+export class ProgramRows {
+    modules: Table<ModuleKey, Module>;
+    instances: Table<InstanceKey, Instance>;
+    closures: Table<ClosureKey, Closure>;
+    deliveries: Table<DeliveryKey, Delivery>;
+    externals: Table<ExternalKey, External>;
+    moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
+    constants: Arena<Constant>;
+    classes: Arena<ClassLayout>;
+    cleanups: Arena<Cleanup>;
+    fields: Arena<Field>;
+    parts: Arena<CleanupPart>;
+    inputs: Arena<Input>;
+    entries: Arena<Entry>;
+    pool: Pool;
+    private classOf: PairIndex;
+    private cleanupOf: PairIndex;
+
+    constructor() {
+        this.modules = new Table<ModuleKey, Module>();
+        this.instances = new Table<InstanceKey, Instance>();
+        this.closures = new Table<ClosureKey, Closure>();
+        this.deliveries = new Table<DeliveryKey, Delivery>();
+        this.externals = new Table<ExternalKey, External>();
+        this.moduleConstants = new Table<ModuleConstantKey, ModuleConstant>();
+        this.constants = new Arena<Constant>();
+        this.classes = new Arena<ClassLayout>();
+        this.cleanups = new Arena<Cleanup>();
+        this.fields = new Arena<Field>();
+        this.parts = new Arena<CleanupPart>();
+        this.inputs = new Arena<Input>();
+        this.entries = new Arena<Entry>();
+        this.pool = new Pool();
+        this.classOf = new PairIndex();
+        this.cleanupOf = new PairIndex();
+    }
+
+    addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
+        this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
+    }
+
+    addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
+        this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
+    }
+
+    classLayout(type: TypeId): ClassLayout | null {
+        const position = this.classOf.lookup(type.position, 0);
+        return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
+    }
+
+    cleanup(type: TypeId): Cleanup | null {
+        const position = this.cleanupOf.lookup(type.position, 0);
+        return position === null ? null : this.cleanups.at(new Id<Cleanup>(position));
+    }
+}
+
+// Everything that a backend reads. Nothing changes after it was made.
+export class Program {
+    readonly types: Types;
+    readonly rows: ProgramRows;
+    private readonly sites: Table<Node, Site>;
+    // The function that runs, or null for a library.
+    readonly main: InstanceId | null;
+
+    constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, main: InstanceId | null) {
+        this.types = move(types);
+        this.rows = move(rows);
+        this.sites = move(sites);
+        this.main = main;
+    }
+
+    site(origin: Origin): Site { return this.sites.at(origin.node); }
+}

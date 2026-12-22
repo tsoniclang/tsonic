@@ -1,0 +1,89 @@
+import type { TypeDomain, TypeId } from "../base/ids.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import type { ExternalId, InstanceId } from "./key.js";
+import type { Taken } from "./place.js";
+import type { Run } from "./run.js";
+import type { SlotId } from "./slot.js";
+
+// The function at this position of the interface of the first input.
+export class SlotTarget implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+// A function value. It was read before the inputs were evaluated.
+export class ValueTarget implements ImplicitlyCopyable {
+    readonly callee: Taken;
+
+    constructor(callee: Taken) { this.callee = callee; }
+}
+
+class BuiltIn implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: BuiltIn): boolean { return this.label === other.label; }
+}
+
+export type { BuiltIn };
+
+export const builtShared = new BuiltIn("create Shared");
+export const builtAtomic = new BuiltIn("create Atomic");
+export const builtMutex = new BuiltIn("create Mutex");
+export const builtError = new BuiltIn("create Error");
+export const builtWeaken = new BuiltIn("weaken");
+export const builtUpgrade = new BuiltIn("upgrade");
+export const builtLoad = new BuiltIn("load");
+export const builtStore = new BuiltIn("store");
+export const builtLock = new BuiltIn("lock");
+
+// `type` is the resource, for example `Shared<Item>`.
+export class BuiltInTarget implements ImplicitlyCopyable {
+    readonly operation: BuiltIn;
+    readonly type: TypeId;
+
+    constructor(operation: BuiltIn, type: TypeId) {
+        this.operation = operation;
+        this.type = type;
+    }
+}
+
+// A member that a constraint promises for an open type.
+export class RequirementTarget implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly requirement: DeclarationId;
+    readonly actuals: Run<TypeDomain>;
+
+    constructor(owner: TypeId, requirement: DeclarationId, actuals: Run<TypeDomain>) {
+        this.owner = owner;
+        this.requirement = requirement;
+        this.actuals = actuals;
+    }
+}
+
+// A compile-time request whose answer depends on open types.
+export class EvaluationTarget implements ImplicitlyCopyable {
+    readonly fragment: NodeId;
+
+    constructor(fragment: NodeId) { this.fragment = fragment; }
+}
+
+// Only templates contain an open target. `instances` replaces it.
+export type OpenTarget = RequirementTarget | EvaluationTarget;
+export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | BuiltInTarget | OpenTarget;
+
+// The receiver is the first input. A slot in `inputs` holds a value or a loan, as the target asks.
+export class Call implements ImplicitlyCopyable {
+    readonly result: SlotId | null;
+    readonly target: Target;
+    readonly inputs: Run<Taken>;
+
+    constructor(result: SlotId | null, target: Target, inputs: Run<Taken>) {
+        this.result = result;
+        this.target = target;
+        this.inputs = inputs;
+    }
+}

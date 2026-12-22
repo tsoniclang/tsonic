@@ -72,7 +72,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Questions about a closed type** have one place in `types`: does it contain a borrow, can it be copied bit by bit, can it move to another thread. A copy hook does not make a type copyable bit by bit.
 
-**Phases as types.** `Body<Lowered>`, `Body<Verified>`. Only `Body<Verified>` can be evaluated, instantiated or published. The constructor of the verified form is private to verify.
+**Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
 ## 4. Typing
 
@@ -88,7 +88,7 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expre
 - **Type errors** put `Faulty` in the typed tree. A body with a `Faulty` node is not lowered. Other bodies continue.
 - **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `Constants.value(fragment)` lowers, verifies and evaluates it. Module constants are fragments too.
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
-- **Generic requests.** In a template a request with open types stays in the core body as the operation `Evaluate` and is answered in each instance. Instances are keyed by declaration, owning type and all ordered arguments, including static values.
+- **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. Instances are keyed by declaration, owning type and all ordered arguments, including static values.
 
 ## 5. Core program
 
@@ -98,24 +98,22 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 
 | Operation | Meaning |
 | --- | --- |
-| Constant | store a constant |
 | Move, Copy, Borrow | take from a place; Copy names the operation used, Borrow is read or mut |
 | Write | store into a place; the first store or a replacement, decided by verify |
-| Compute | arithmetic, comparison, conversion, with domain and policy |
-| Bound | check an index against a length |
+| Arithmetic, Compare, Convert | with domain and policy |
+| Bound | check an index against a length. A constant is an operand, not an operation. |
 | Build | object, fixed array, closure environment, interface value, union arm |
 | Test | is a union arm active |
-| Call | target: function, method, requirement, interface slot, function value, external, built-in |
+| Call | target: function, method, requirement, interface slot, function value, external, built-in, or a compile-time request that depends on open types. The receiver is the first input. |
 | Suspend | await or yield |
 | Scope | region that owns places; its end, and every way out of it, releases what is still owned |
 | Choose | two regions, optional result |
 | Loop | body and step region |
 | Protect | body, handler, finalizer |
 | Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
-| Evaluate | a compile-time request that depends on open types; only in templates |
 | Complete | the fields of an object under construction become one object |
 
-**Releases.** Lowering says who owns what and until when, nothing more. Verify computes for every way out of a scope (end, return, break, continue, failure, close) an ordered `ReleasePlan`: place, hook, and always or if present. Owners are released in reverse order of acquisition. Fields under construction are separate owners until `Complete`, so a failure after `this.tx = new Tx()` sees `tx`, not the object. If two paths install fields in a different order and reach the same exit, the plan names the marker that tells them apart. Backends print the plan and compute nothing.
+**Releases.** Lowering says who owns what and until when, nothing more. Verify computes for every edge out of a scope (end, return, break, continue, the failure or close of a certain operation) an ordered list of releases: place, hook, and always or if present. Owners are released in reverse order of acquisition. Fields under construction are separate owners until `Complete`, so a failure after `this.tx = new Tx()` sees `tx`, not the object. If two paths install fields in a different order and reach the same exit, the plan names the marker that tells them apart. Backends print the plan and compute nothing.
 
 The plan lists every owner that ends, also one without a cleanup method, and marks those as plain storage. A garbage-collected target skips them. "If present" always names what decides: the arms of a nullable place, or a flag and the operations that change it. An order marker exists only at a join of incompatible orders.
 
@@ -134,7 +132,7 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 ## 6. Verification
 
     interface Rule<S> {
-        enter(body: Body<Lowered>): S;
+        enter(body: Body): S;
         apply(state: mut<S>, operation: Operation, findings: mut<Findings>): void;
         fail(state: mut<S>, operation: Operation): void;      // state on the error edge
         join(state: mut<S>, other: S): boolean;               // true if changed
@@ -172,7 +170,7 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 ## 8. The program that backends read
 
-`Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
+`Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
 
 `CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. For the other direction typing writes `SourceFacts`, a compact table by syntax node: type, selected declaration, instance. Editors, tools and the tests of the reader use the syntax trees, declarations and `SourceFacts`. Per program they answer: `typeAt`, `definitionAt`, `selectedAt`.
 

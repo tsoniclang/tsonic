@@ -174,7 +174,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
 | types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
-| types/value | Scalars, literal pool and closed constant alternatives | mutable evaluation frames |
+| types/value | Scalars and the literal pool | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
 
 `TypeId` indexes an interned row with its shape and derived facts about open variables and patterns. `Type` is the union of the following shapes.
 
