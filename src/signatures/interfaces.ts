@@ -83,7 +83,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (syntax.kind(method) !== "Method" || syntax.restricted(method)) return false;
     const requirement = syntax.definition(required.index());
     const arity = syntax.typeParameterCount(requirement);
-    if (formation.kinds.shape(required) !== formation.kinds.shape(candidate)) return false;
+    if (formation.work().kinds.shape(required) !== formation.work().kinds.shape(candidate)) return false;
     if (!formation.annotations.receiverAccess(syntax, method).same(formation.annotations.receiverAccess(syntax, requirement))) return false;
     const actual = formation.annotations.get(method);
     if (actual === null) return false;
@@ -99,14 +99,14 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
         if (types.threadBound(candidate, slot, "Shareable") && !types.threadBound(required, slot, "Shareable")) return false;
         argumentsList.append(types.parameter(candidate, slot));
     }
-    const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);
+    const rename = formation.editWork().substitutions.bind(types, required, argumentsList, reports, site);
     if (rename === null) return false;
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
         const parameter = types.parameter(required, slot);
-        if (!acceptsRestrictions(types, claims, formation.substitutions, parameter,
+        if (!acceptsRestrictions(types, claims, formation.editWork().substitutions, parameter,
             argumentsList.at(slot), parent.environment, rename, reports, site)) return false;
     }
-    const renamed = formation.substitutions.project(types, rename, signature, reports, site);
+    const renamed = formation.editWork().substitutions.project(types, rename, signature, reports, site);
     return renamed !== null && renamed.index() === actual.index();
 }
 
@@ -120,7 +120,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const name = bindings.nameNode(required);
     const expected = formation.annotations.get(bindings.definition(required));
     if (expected === null) return true;
-    const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
+    const signature = formation.editWork().substitutions.project(types, contract.environment, expected, reports, site);
     if (signature === null) return !reports.stopped();
     if (owner === null) {
         results.recordRequirement(head, required, signature);

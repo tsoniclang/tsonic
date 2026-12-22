@@ -1,4 +1,3 @@
-import type { Application } from "./kinds.js";
 import type { TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
@@ -103,7 +102,7 @@ export class Contracts {
         if (argumentsList === null) return !reports.stopped();
         const contract = formation.annotations.get(role.site);
         if (contract === null) throw new Error("Missing interface header");
-        const environment = formation.substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
+        const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
         if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new NodeId(duplicate))));
@@ -215,9 +214,9 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
 
 export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
     claims: Contracts, uses: mut<List<ThreadUse>>, reports: mut<Reports>): boolean {
-    const applications: borrow<List<Application>> = formation.kinds.applications;
-    for (let index: uint32 = 0; index < rowCount(applications); index += 1) {
-        const application = rowAt(applications, index);
+    const total = rowCount(formation.work().kinds.applications);
+    for (let index: uint32 = 0; index < total; index += 1) {
+        const application = rowAt(formation.work().kinds.applications, index);
         const target = application.target;
         const owner = application.owner;
         const parameters = syntax.typeParameters(syntax.definition(owner.index()));
@@ -240,7 +239,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
-            if (types.kind(actual) === "Variable") formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
+            if (types.kind(actual) === "Variable") formation.editWork().substitutions.requirements().value(types, actual, inputPosition, reports, site);
             if (types.kind(actual) === "Void"
                 || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
                 || !permitsTransfer(types, transfer, actual, reports, site)) {
@@ -250,7 +249,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             if (group === null) continue;
             const required = claims.group(group);
             if (context === null) {
-                context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
+                context = formation.editWork().substitutions.bind(types, owner, actuals, reports, syntax.span(target));
                 if (reports.stopped()) return false;
                 if (context === null) break;
             }
@@ -260,7 +259,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             for (let position: uint32 = 0; position < required.count(); position += 1) {
                 if (!reports.admitWork("conformance", 1, site)) return false;
                 const bound = claims.inGroup(required, position);
-                if (findClaim(types, formation.substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
+                if (findClaim(types, formation.editWork().substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
                     if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(bound.head)))) return false;
                 }
             }

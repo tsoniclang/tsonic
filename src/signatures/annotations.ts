@@ -4,7 +4,7 @@ import { staticLiteral } from "./static.js";
 import { type Bindings, extentInput, type StaticInput } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -212,40 +212,14 @@ export class BodyAnnotation implements ImplicitlyCopyable {
     }
 }
 
-export class SignatureFormation {
-    private delayed: List<BodyAnnotation>;
-    private byRoot: PairIndex;
-    private active: Uint32Vector;
-    private inputs: NodeList;
-
-    hasDeferred(): boolean { return rowCount(this.delayed) !== 0; }
-
-    deferred(root: NodeId): BodyAnnotation | null {
-        const index = this.byRoot.lookup(root.index(), 0);
-        return index === null ? null : rowAt(this.delayed, index);
-    }
-
-    input(range: BodyAnnotation, slot: uint32): NodeId {
-        if (slot >= range.count) invalidRange("Invalid annotation input");
-        return this.inputs.at(range.first + slot);
-    }
-
-    mark(): uint32 { return this.active.count(); }
-
-    rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        while (this.active.count() > mark) {
-            const range = rowAt(this.delayed, this.active.pop());
-            this.annotations.forget(range.root.index(), range.end);
-        }
-    }
-
-    open(this: mut<SignatureFormation>, range: BodyAnnotation): void {
-        this.active.append(range.position);
-    }
-
-    annotations: Annotations;
-    private items: TypeList;
+class SignatureWork {
+    delayed: List<BodyAnnotation>;
+    byRoot: PairIndex;
+    active: Uint32Vector;
+    inputs: NodeList;
+    items: TypeList;
     substitutions: Substitutions;
+    kinds: Kinds;
 
     constructor(nodes: uint32) {
         this.delayed = createList<BodyAnnotation>();
@@ -255,10 +229,63 @@ export class SignatureFormation {
         this.items = new TypeList();
         this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
+    }
+}
+
+export class SignatureFormation {
+    annotations: Annotations;
+    private pending: SignatureWork | null;
+
+    constructor(nodes: uint32) {
         this.annotations = new Annotations(nodes);
+        this.pending = new SignatureWork(nodes);
     }
 
-    kinds: Kinds;
+    work(): borrow<SignatureWork> {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending;
+    }
+
+    editWork(this: mut<SignatureFormation>): mut<SignatureWork> {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        return this.pending;
+    }
+
+    requireOpen(): void {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+    }
+
+    close(this: mut<SignatureFormation>): void {
+        this.requireOpen();
+        this.pending = null;
+    }
+
+    hasDeferred(): boolean { return rowCount(this.work().delayed) !== 0; }
+
+    deferred(root: NodeId): BodyAnnotation | null {
+        const work: borrow<SignatureWork> = this.work();
+        const index = work.byRoot.lookup(root.index(), 0);
+        return index === null ? null : rowAt(work.delayed, index);
+    }
+
+    input(range: BodyAnnotation, slot: uint32): NodeId {
+        if (slot >= range.count) invalidRange("Invalid annotation input");
+        return this.work().inputs.at(range.first + slot);
+    }
+
+    mark(): uint32 { return this.work().active.count(); }
+
+    rewind(this: mut<SignatureFormation>, mark: uint32): void {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        while (this.pending.active.count() > mark) {
+            const range = rowAt(this.pending.delayed, this.pending.active.pop());
+            this.annotations.forget(range.root.index(), range.end);
+        }
+    }
+
+    open(this: mut<SignatureFormation>, range: BodyAnnotation): void {
+        this.editWork().active.append(range.position);
+    }
 
     binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {
@@ -274,6 +301,7 @@ export class SignatureFormation {
 
     declareKinds(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         const list = syntax.typeParameters(bindings.definition(id));
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
@@ -294,11 +322,12 @@ export class SignatureFormation {
             }
             if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
         }
-        return this.kinds.declare(syntax, bindings, types, id, reports);
+        return this.pending.kinds.declare(syntax, bindings, types, id, reports);
     }
 
     declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, definition: NodeId, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         const contract = syntax.kind(definition) === "Interface";
         if (contract) {
             this.annotations.assign(definition, types.declareSelf(id));
@@ -316,10 +345,10 @@ export class SignatureFormation {
                 }
             }
         }
-        this.items.clear();
+        this.pending.items.clear();
         const arity = syntax.typeParameterCount(definition);
-        for (let slot: uint32 = 0; slot < arity; slot += 1) this.items.append(types.parameter(id, slot));
-        const template = types.nominal(id, this.items, contract ? "Interface" : "Nominal");
+        for (let slot: uint32 = 0; slot < arity; slot += 1) this.pending.items.append(types.parameter(id, slot));
+        const template = types.nominal(id, this.pending.items, contract ? "Interface" : "Nominal");
         if (contract) this.annotations.declareInterface(id, template);
         else this.annotations.assign(definition, template);
         return true;
@@ -327,6 +356,7 @@ export class SignatureFormation {
 
     private constructorArgument(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId,
         binder: NodeId, reports: mut<Reports>): TypeId | null {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         const target = bindings.typeBinding(node);
         const formal = this.annotations.get(binder);
         if (formal === null || target === null) return null;
@@ -338,7 +368,7 @@ export class SignatureFormation {
             if (target.position !== null) {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
-            } else if (syntax.kind(target.site) !== "Interface" && this.kinds.unrestricted(target.owner)
+            } else if (syntax.kind(target.site) !== "Interface" && this.pending.kinds.unrestricted(target.owner)
                 && types.kind(template) !== "Void") {
                 arity = syntax.typeParameterCount(target.site);
                 if (arity === expected) return types.constructorType(target.owner, arity, template);
@@ -350,8 +380,9 @@ export class SignatureFormation {
 
     private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
         types: mut<Types>, directInput: boolean, reports: mut<Reports>): TypeId | null {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         if (bindings.wildcardOwner(node) !== null) return types.wildcard();
-        const expected = this.kinds.binder(node);
+        const expected = this.pending.kinds.binder(node);
         if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
         const application = syntax.kind(node) === "TypeApplication";
         const head = application ? syntax.child(node, 0) : node;
@@ -370,7 +401,7 @@ export class SignatureFormation {
         if (application && this.annotations.loans.permits(syntax, node)) {
             const referent = syntax.child(node, 1);
             const type = this.annotations.get(referent);
-            if (type === null || !this.substitutions.requirements().value(types, type, inputPosition, reports, syntax.span(referent))) return null;
+            if (type === null || !this.pending.substitutions.requirements().value(types, type, inputPosition, reports, syntax.span(referent))) return null;
             return type;
         }
         if (target.kind === "OriginContract" || target.kind === "BorrowAccess" || target.kind === "MutableAccess" || target.kind === "OwnedAccess") {
@@ -391,7 +422,7 @@ export class SignatureFormation {
                 reports.report(Finding.arity(syntax.span(node), null, target.arity(), count));
                 return null;
             }
-            this.items.clear();
+            this.pending.items.clear();
             for (let index: uint32 = 1; index <= count; index += 1) {
                 const argument = syntax.child(node, index);
                 const actual = this.annotations.get(argument);
@@ -400,14 +431,14 @@ export class SignatureFormation {
                     reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.kind === "Collection" ? index !== count : target.name !== "Task") && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
-                this.items.append(actual);
+                if ((target.kind === "Collection" ? index !== count : target.name !== "Task") && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+                this.pending.items.append(actual);
             }
-            return types.library(target.name, this.items);
+            return types.library(target.name, this.pending.items);
         }
         const declared = syntax.span(syntax.definitionName(target.site));
         if (target.position !== null && bindings.staticBound(target.site) !== null
-            && !directInput && this.kinds.staticBinder(node) === null) {
+            && !directInput && this.pending.kinds.staticBinder(node) === null) {
             reports.report(Finding.staticArgument(syntax.span(node), declared));
             return null;
         }
@@ -422,7 +453,7 @@ export class SignatureFormation {
             const template = this.annotations.get(target.site);
             if (template === null) return null;
             if (target.position !== null) return template;
-            if (this.kinds.unrestricted(target.owner) && types.kind(template) !== "Void") {
+            if (this.pending.kinds.unrestricted(target.owner) && types.kind(template) !== "Void") {
                 return types.constructorType(target.owner, required, template);
             }
             if (!hasValue) reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
@@ -434,34 +465,35 @@ export class SignatureFormation {
         }
         const template = value ?? this.annotations.get(target.site);
         if (template === null || !application) return template;
-        this.items.clear();
+        this.pending.items.clear();
         for (let position: uint32 = 0; position < supplied; position += 1) {
             const actual = this.annotations.get(syntax.child(node, position + 1));
             if (actual === null) return null;
-            this.items.append(actual);
+            this.pending.items.append(actual);
         }
         if (target.position !== null) {
             if (!reports.admitWork("substitution", supplied, syntax.span(node))) return null;
             for (let index: uint32 = 0; index < supplied; index += 1) {
                 const site = syntax.span(syntax.child(node, index + 1));
-                if (!this.substitutions.requirements().value(types, this.items.at(index), inputPosition, reports, site)) return null;
+                if (!this.pending.substitutions.requirements().value(types, this.pending.items.at(index), inputPosition, reports, site)) return null;
             }
-            return types.application(template, this.items);
+            return types.application(template, this.pending.items);
         }
-        return this.substitutions.apply(types, target.owner, template, this.items, reports, syntax.span(node));
+        return this.pending.substitutions.apply(types, target.owner, template, this.pending.items, reports, syntax.span(node));
     }
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
         role: AnnotationRole | null): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         if (role !== null && role.local()) this.annotations.loans.authorize(syntax, bindings, new NodeId(start), false);
-        const first = this.inputs.count();
+        const first = this.pending.inputs.count();
         for (let index = start; index < end; index += 1) {
             const input = new NodeId(index);
             if (bindings.originTerm(input)) continue;
             const form = syntax.kind(input);
             if (role !== null && form === "TypeName" && bindings.staticInput(input) !== null) {
-                this.inputs.append(input);
+                this.pending.inputs.append(input);
             } else if (form === "Parameter" || form === "ArrowParameter" || form === "ReceiverParameter" || form === "SignatureInput") {
                 this.annotations.authorize(syntax, bindings, input);
             } else if (form === "FunctionType") {
@@ -469,16 +501,16 @@ export class SignatureFormation {
             } else if (form === "TypeApplication") {
                 const family = bindings.typeBinding(syntax.child(input, 0));
                 if (family !== null && family.kind === "Source" && family.position === null
-                    && !this.kinds.expect(syntax, types, input, family.owner, reports)) return false;
+                    && !this.pending.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
-        const count = this.inputs.count() - first;
+        const count = this.pending.inputs.count() - first;
         if (count === 0) return this.formRange(syntax, bindings, types, start, end, self, reports, direct, role);
         if (role === null) throw new Error("Missing delayed annotation role");
-        const position = rowCount(this.delayed);
+        const position = rowCount(this.pending.delayed);
         const range = new BodyAnnotation(position, new NodeId(start), end, self, role, direct, first, count);
-        if (this.byRoot.insert(start, 0, position) !== null) throw new Error("Duplicate delayed annotation");
-        appendRow(this.delayed, range);
+        if (this.pending.byRoot.insert(start, 0, position) !== null) throw new Error("Duplicate delayed annotation");
+        appendRow(this.pending.delayed, range);
         return true;
     }
 
@@ -490,12 +522,13 @@ export class SignatureFormation {
     private formRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
         role: AnnotationRole | null): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             if (bindings.originTerm(node)) continue;
             const kind = syntax.kind(node);
             if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead" || kind === "Magnitude") continue;
-            const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node);
+            const input = bindings.extentArgument(node) ? extentInput : this.pending.kinds.staticBinder(node);
             if (input !== null) {
                 if (this.annotations.get(node) !== null) continue;
                 if (bindings.wildcardOwner(node) !== null) {
@@ -523,7 +556,7 @@ export class SignatureFormation {
             }
             const type = kind === "TypeName" || kind === "TypeApplication"
                 ? this.named(syntax, bindings, node, types, direct !== null && direct.index() === node.index(), reports)
-                : resolve(syntax, bindings, node, types, this.annotations, this.items, this.substitutions.requirements(), reports);
+                : resolve(syntax, bindings, node, types, this.annotations, this.pending.items, this.pending.substitutions.requirements(), reports);
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
         }
@@ -531,7 +564,7 @@ export class SignatureFormation {
             const site = new NodeId(start);
             const type = this.annotations.get(site);
             if (type !== null && (role.local() || types.kind(type) === "Variable")) {
-                this.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
+                this.pending.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }
         }
@@ -540,11 +573,12 @@ export class SignatureFormation {
 
     constraintArguments(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         let argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
         const contract = bindings.typeBinding(syntax.child(claim, 0));
         if (contract === null || contract.kind !== "Source") throw new Error("Missing source constraint");
-        if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
+        if (!this.pending.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null, null)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
@@ -557,6 +591,7 @@ export class SignatureFormation {
 
     private bodyAnnotations(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, self: TypeId | null, start: uint32, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         const limit = bindings.extent(id);
         let pattern: NodeId | null = null;
         for (let position = start; position < limit; position += 1) {
@@ -594,7 +629,7 @@ export class SignatureFormation {
             if (form === "ConstructorTarget") {
                 const value = bindings.expressionValue(id, syntax.child(target, 0));
                 if (value !== "Absence" && value !== null && value.kind === "Constructor"
-                    && !this.kinds.expect(syntax, types, target, value.owner, reports)) return false;
+                    && !this.pending.kinds.expect(syntax, types, target, value.owner, reports)) return false;
             }
             const first = form === "TypeArguments" ? 0 : 1;
             for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
@@ -614,6 +649,7 @@ export class SignatureFormation {
 
     header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        if (this.pending === null) throw new Error("Signature formation already closed");
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
         const parent = bindings.parent(id);
@@ -631,7 +667,7 @@ export class SignatureFormation {
             }
             if (!this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null, null)) return null;
             const type = this.annotations.get(annotation);
-            if (type === null || !this.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
+            if (type === null || !this.pending.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
             this.annotations.assign(bindings.nameNode(id), type);
             return type;
