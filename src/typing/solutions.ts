@@ -8,7 +8,7 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindFloat64, kindInt32 } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
-import type { PartialCall } from "./callee.js";
+import { PartialCall } from "./callee.js";
 import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
 import type { Context } from "./context.js";
 import { Faulty, type TypedExpression } from "./expressions.js";
@@ -17,13 +17,11 @@ import { writtenNumber } from "./literals.js";
 
 // Only operands with no effects of their own can wait for a sibling's type.
 export class Solution {
-    private readonly invocation: Invocation;
-    private readonly call: PartialCall;
+    readonly invocation: Invocation;
     private typed: IdList<TypedExpression>;
 
-    constructor(invocation: Invocation, call: PartialCall) {
+    constructor(invocation: Invocation) {
         this.invocation = invocation;
-        this.call = call;
         this.typed = new IdList<TypedExpression>();
     }
 
@@ -35,17 +33,17 @@ export class Solution {
         }
     }
 
-    private conflict(context: Context, index: uint32, site: NodeId, reports: mut<Reports>): void {
+    private conflict(context: Context, call: PartialCall, index: uint32, site: NodeId, reports: mut<Reports>): void {
         if (reports.stopped()) return;
         const syntax = context.bindings.syntax();
-        const definition = context.bindings.definition(this.call.callee.declaration);
+        const definition = context.bindings.definition(call.callee.declaration);
         const inputs = parameters(syntax, definition);
         if (inputs === null) throw new Error("Missing argument declaration");
         const parameter = syntax.child(definition, inputs.first + index);
         reports.report(Finding.plain(issueCALL06, syntax.span(site), syntax.span(parameter)));
     }
 
-    private evidence(context: Context, rows: TypedRows, solution: mut<Inference>, reports: mut<Reports>): boolean {
+    private evidence(context: Context, rows: TypedRows, call: PartialCall, solution: mut<Inference>, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
         const count = this.invocation.count();
         let remaining = this.typed.count();
@@ -56,9 +54,9 @@ export class Solution {
             remaining -= 1;
             const value = rows.expressions.at(this.typed.at(remaining));
             if (is<Faulty>(value.meaning)) return false;
-            const input = this.call.input(context, i);
+            const input = call.input(context, i);
             if (!solution.match(context, input, value.type, node, reports)) {
-                this.conflict(context, i, node, reports);
+                this.conflict(context, call, i, node, reports);
                 return false;
             }
         }
@@ -68,22 +66,27 @@ export class Solution {
             const number = writtenNumber(syntax, node);
             if (number === null) continue;
             const type = types.existingPrimitive(number.floating ? kindFloat64 : kindInt32);
-            if (!solution.literal(types, this.call.input(context, i), type, node)) {
-                this.conflict(context, i, node, reports);
+            if (!solution.literal(types, call.input(context, i), type, node)) {
+                this.conflict(context, call, i, node, reports);
                 return false;
             }
         }
         return true;
     }
 
-    solve(context: mut<Context>, rows: mut<TypedRows>, given: mut<IdList<TypedExpression>>,
-        reports: mut<Reports>): DeclaredCall | null {
-        let solution = new Inference(context.headers.types(), this.call);
-        if (!this.evidence(context, rows, solution, reports)) return null;
+    private infer(context: mut<Context>, rows: TypedRows, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
+        let solution = new Inference(context.headers.types(), call);
+        if (!this.evidence(context, rows, call, solution, reports)) return null;
         const selected = solution.complete(context, this.invocation.node, reports);
         if (selected === null) return null;
         const type = context.headers.types().resultType(selected.header.signature);
-        const target = new DeclaredCall(selected, type, this.call.receiver);
+        return new DeclaredCall(selected, type, call.receiver);
+    }
+
+    solve(context: mut<Context>, rows: mut<TypedRows>, candidate: PartialCall | DeclaredCall,
+        given: mut<IdList<TypedExpression>>, reports: mut<Reports>): DeclaredCall | null {
+        const target = is<PartialCall>(candidate) ? this.infer(context, rows, candidate, reports) : candidate;
+        if (target === null) return null;
         const syntax = context.bindings.syntax();
         let used: uint32 = 0;
         for (let i = this.invocation.count(); i > 0; i -= 1) {
