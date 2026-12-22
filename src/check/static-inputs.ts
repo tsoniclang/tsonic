@@ -1,3 +1,4 @@
+import { issueLOCAL01 } from "../model/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
@@ -104,7 +105,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const source = builder.inputSource(input);
         if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local).same(formConst)
             && !locals.writes.readableLocal(source.local, true)) {
-            reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.local, 0))));
+            reports.report(Finding.local(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);

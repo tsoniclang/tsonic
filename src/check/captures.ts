@@ -1,3 +1,4 @@
+import { issueARROW02, issueLOCAL01 } from "../model/codes.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
     actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
     actLocalRead, actMethodCall, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
@@ -32,7 +33,7 @@ class Demand {
 }
 
 function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Reports>): boolean {
-    reports.report(Finding.access("ARROW02", syntax.span(site), syntax.span(origin)));
+    reports.report(Finding.access(issueARROW02, syntax.span(site), syntax.span(origin)));
     return false;
 }
 
@@ -277,7 +278,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
         const origin = syntax.span(capture.root);
         const inherited = locals.writes.captured(capture.root);
         if (!locals.writes.readableLocal(capture.root, inherited || !syntax.kind(capture.root).same(formUninitializedLet))) {
-            reports.report(Finding.local("LOCAL01", site, origin));
+            reports.report(Finding.local(issueLOCAL01, site, origin));
             return false;
         }
         if (locals.writes.live() && !locals.writes.available(place, false, site, reports)) return false;

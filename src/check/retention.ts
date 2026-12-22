@@ -1,3 +1,4 @@
+import { issueORIGIN02 } from "../model/codes.js";
 import { kindCallable, kindMutex, kindShared } from "../model/type-kinds.js";
 import { actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
@@ -80,7 +81,7 @@ export class Retention {
             const source = edge.source;
             const kind = syntax.kind(source);
             if (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod)) {
-                return reports.report(Finding.access("ORIGIN02", syntax.span(edge.argument), syntax.span(source)));
+                return reports.report(Finding.access(issueORIGIN02, syntax.span(edge.argument), syntax.span(source)));
             }
             if (required.insert(source.index(), 0, 0) !== null) continue;
             const slot = positions.lookup(source.index(), 0);
@@ -283,7 +284,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
         if (sameBacking(writes, syntax, bindings, headers, place, source, reports)) continue;
-        if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(value), syntax.span(source.site)));
+        if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(value), syntax.span(source.site)));
         return false;
     }
     return true;
@@ -294,7 +295,7 @@ function closedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
     if (!profile.borrows) return !reports.stopped();
-    if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(source), builder.instances.request(id).site));
+    if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(source), builder.instances.request(id).site));
     return false;
 }
 

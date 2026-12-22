@@ -1,3 +1,4 @@
+import { issueARROW02, issueFINISH02, issueORIGIN02 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNever,
     kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
@@ -310,7 +311,7 @@ export class Releases {
         const profile = this.profile(syntax, bindings, headers, substitutions, storage, source, reports);
         if (profile === null) return false;
         if (profile.borrows) {
-            reports.report(Finding.access("ORIGIN02", syntax.span(source), site));
+            reports.report(Finding.access(issueORIGIN02, syntax.span(source), site));
             return false;
         }
         // An open owner may become trivial. A known completion duty cannot
@@ -343,7 +344,7 @@ function unspent(syntax: Syntax, writes: Initialization, slot: ReleaseSlot): boo
 }
 
 function abandon(site: Span, source: Span, reports: mut<Reports>): boolean {
-    reports.report(Finding.release("FINISH02", site, source));
+    reports.report(Finding.release(issueFINISH02, site, source));
     return false;
 }
 
@@ -640,7 +641,7 @@ export class Resources {
             if (missing !== null) {
                 const origin = syntax.span(missing);
                 if (failing) return failures.protect(syntax, site, origin, captureRisk, reports);
-                reports.report(Finding.access("ARROW02", span, origin));
+                reports.report(Finding.access(issueARROW02, span, origin));
                 return false;
             }
         }

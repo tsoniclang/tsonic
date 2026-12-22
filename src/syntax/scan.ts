@@ -1,3 +1,4 @@
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, type LexicalCode } from "../model/codes.js";
 import { type Token, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenPipe, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenString,
@@ -9,37 +10,11 @@ import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import { SourceCursor } from "../model/source.js";
 import type { Reports } from "../model/issues.js";
-import type { LexicalCode } from "../model/limits.js";
 import { Span } from "../model/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { angleOperator, punctuation } from "./punctuation.js";
-
-class LexicalFailure implements ImplicitlyCopyable {
-    private readonly index: uint32;
-
-    constructor(index: uint32) {
-        if (index > 5) throw new Error("Invalid lexical failure");
-        this.index = index;
-    }
-
-    code(): LexicalCode {
-        if (this.index === 0) return "SYN01";
-        if (this.index === 1) return "SYN02";
-        if (this.index === 2) return "SYN07";
-        if (this.index === 3) return "SYN08";
-        if (this.index === 4) return "SYN09";
-        return "SYN10";
-    }
-}
-
-const unterminatedComment = new LexicalFailure(0);
-const nullCharacter = new LexicalFailure(1);
-const invalidIdentifier = new LexicalFailure(2);
-const invalidNumber = new LexicalFailure(3);
-const unterminatedString = new LexicalFailure(4);
-const invalidString = new LexicalFailure(5);
 
 class ArrowHead implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -284,12 +259,12 @@ export class Scanner {
         if (reports.stopped()) return false;
         const failure = this.readToken();
         if (failure === null) return true;
-        if (!reports.lexical(failure.code(), this.range(this.tokenStart, this.end()))) return false;
+        if (!reports.lexical(failure, this.range(this.tokenStart, this.end()))) return false;
         this.current = tokenError;
         return true;
     }
 
-    private readToken(this: mut<Scanner>): LexicalFailure | null {
+    private readToken(this: mut<Scanner>): LexicalCode | null {
         if (this.current !== null && this.current.same(tokenEnd)) return null;
         this.decoded = null;
         this.breakBefore = false;
@@ -317,20 +292,20 @@ export class Scanner {
                 if (next !== null && next === 0x2a) {
                     this.cursor.read();
                     if (this.blockComment()) continue;
-                    return unterminatedComment;
+                    return issueSYN01;
                 }
                 this.current = punctuation(this.source, this.cursor, scalar);
             } else if (scalar === 0) {
-                return nullCharacter;
+                return issueSYN02;
             } else if (scalar === 0x27 || scalar === 0x22) {
                 const quoted = quotedText(this.source, this.cursor, scalar);
-                if (quoted === null) return unterminatedString;
-                if (quoted.value === null) return invalidString;
+                if (quoted === null) return issueSYN09;
+                if (quoted.value === null) return issueSYN10;
                 this.decoded = quoted.value;
                 this.current = tokenString;
             } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
                 const floating = floatingToken(this.source, this.cursor, scalar);
-                if (floating === null) return invalidNumber;
+                if (floating === null) return issueSYN08;
                 this.current = floating ? tokenFloat : tokenInteger;
             } else if (scalar === 0x5c || identifierStart(scalar)) {
                 if (scalar !== 0x5c) {
@@ -346,7 +321,7 @@ export class Scanner {
                     this.cursor.read();
                 }
                 this.decoded = escapedName(this.source, this.cursor, this.tokenStart);
-                if (this.decoded === null) return invalidIdentifier;
+                if (this.decoded === null) return issueSYN07;
                 this.current = tokenWord;
             } else {
                 this.current = punctuation(this.source, this.cursor, scalar);

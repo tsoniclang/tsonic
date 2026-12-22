@@ -1,3 +1,4 @@
+import { issueBODY04, issueFIELD06, issueINDEX01, issueINDEX02 } from "../model/codes.js";
 import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -29,7 +30,7 @@ function ordinal(fact: Scalar | null): uint32 | null {
 function within(syntax: Syntax, types: Types, node: NodeId, extent: TypeId, value: uint32, reports: mut<Reports>): boolean {
     const size = types.size(extent);
     if (size === null || value < size) return true;
-    reports.report(Finding.bound("INDEX01", syntax.span(syntax.child(node, 1)), syntax.span(syntax.child(node, 0)), size, value));
+    reports.report(Finding.bound(issueINDEX01, syntax.span(syntax.child(node, 1)), syntax.span(syntax.child(node, 0)), size, value));
     return false;
 }
 
@@ -67,7 +68,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     if (storage === null || input === null) return null;
     const kind = headers.types().kind(storage);
     if (!kind.same(kindFixedArray)) {
-        reports.report(Finding.mismatch("INDEX02", syntax.span(base), null, "FixedArray", typeName(kind)));
+        reports.report(Finding.mismatch(issueINDEX02, syntax.span(base), null, "FixedArray", typeName(kind)));
         return null;
     }
     const extent = headers.types().extent(storage);
@@ -80,7 +81,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         index = ordinal(fact.number());
         if (index !== null && !within(syntax, headers.types(), node, extent, index, reports)) return null;
     } else if (!bounded) {
-        reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", typeName(domain)));
+        reports.report(Finding.mismatch(issueINDEX02, syntax.span(subscript), syntax.span(base), "UInt32", typeName(domain)));
         return null;
     }
     const array = builder.action(receiver);
@@ -92,12 +93,12 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     if (builder.preparation.trial()) return builder.ops.addIndexSelection(actIndexRead, view, element, place, index, bounded);
     if (position.destination()) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
-            reports.report(Finding.member("FIELD06", syntax.span(node), syntax.span(base)));
+            reports.report(Finding.member(issueFIELD06, syntax.span(node), syntax.span(base)));
             return null;
         }
     } else if (owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(base), "ImplicitlyCopyable", typeName(headers.types().kind(view))));
+            reports.report(Finding.mismatch(issueBODY04, syntax.span(node), syntax.span(base), "ImplicitlyCopyable", typeName(headers.types().kind(view))));
         }
         return null;
     }

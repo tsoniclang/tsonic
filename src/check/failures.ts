@@ -1,3 +1,4 @@
+import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../model/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { convertTruncateOrFault } from "../model/core.js";
 import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
@@ -161,11 +162,11 @@ class Risk implements ImplicitlyCopyable {
     wholeBody(): boolean { return this.code === 0; }
 
     finding(site: Span, origin: Span): Finding {
-        if (this.wholeBody()) return Finding.release("DROP03", site, origin);
-        if (this.code === 1) return Finding.release("FINISH02", site, origin);
-        if (this.code === 2) return Finding.access("MOVE02", site, origin);
-        if (this.code === 3) return Finding.access("ARROW02", site, origin);
-        return Finding.access("LOAN02", site, origin);
+        if (this.wholeBody()) return Finding.release(issueDROP03, site, origin);
+        if (this.code === 1) return Finding.release(issueFINISH02, site, origin);
+        if (this.code === 2) return Finding.access(issueMOVE02, site, origin);
+        if (this.code === 3) return Finding.access(issueARROW02, site, origin);
+        return Finding.access(issueLOAN02, site, origin);
     }
 }
 

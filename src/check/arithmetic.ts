@@ -1,3 +1,4 @@
+import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../model/codes.js";
 import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
@@ -73,7 +74,7 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     const destination = builder.actionType(first);
     if (destination === null) throw new Error("Missing update destination");
     if (!builder.fit(syntax, headers, node, destination, result, valueMode, reports)) {
-        if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
+        if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(node), syntax.span(first),
             typeName(headers.types().kind(destination)), typeName(headers.types().kind(result))));
         return null;
     }
@@ -90,7 +91,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
         if (place === null && (literals === null || !literals.hasLiteral(0))) return null;
         if (!builder.preparation.trial() && (place === null || (!place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace)
             && !place.kind.same(actLocalPlace) && !place.kind.same(actFieldPlace) && !place.kind.same(actParameterPlace)))) {
-            reports.report(Finding.member("FIELD06", syntax.span(first), null));
+            reports.report(Finding.member(issueFIELD06, syntax.span(first), null));
             return null;
         }
     }
@@ -116,12 +117,12 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
         if (domain === null && expected !== null && !comparison(operator)) domain = numeric(headers.types().kind(expected));
     }
     if (domain === null || (integerOnly(operator) && floating(domain))) {
-        reports.report(Finding.mismatch("BODY03", syntax.span(first), null, integerOnly(operator) ? "Integer" : "Numeric", typeName(firstKind)));
+        reports.report(Finding.mismatch(issueBODY03, syntax.span(first), null, integerOnly(operator) ? "Integer" : "Numeric", typeName(firstKind)));
         return null;
     }
     const required = shift(operator) ? kindUInt32 : domain.kind;
     if (second !== null && secondKind !== null && !secondKind.same(kindNever) && !secondKind.same(required)) {
-        reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first), typeName(required), typeName(secondKind)));
+        reports.report(Finding.mismatch(issueBODY03, syntax.span(second), syntax.span(first), typeName(required), typeName(secondKind)));
         return null;
     }
     const result = update ? kindVoid : comparison(operator) ? kindBoolean : domain.kind;
@@ -138,6 +139,6 @@ export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     if (!value.kind.same(kindUInt32)) throw new Error("Expected a uint32 count");
     const width = widthOf(domain);
     if (value.bits.low < width) return true;
-    reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));
+    reports.report(Finding.bound(issueNUM04, syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));
     return false;
 }

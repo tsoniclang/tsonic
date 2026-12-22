@@ -1,3 +1,4 @@
+import { issueACCESS02, issueCALL03 } from "../model/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
@@ -142,7 +143,7 @@ class ArgumentMismatch implements ImplicitlyCopyable {
 
     finding(syntax: Syntax): Finding {
         const related = this.parameter === null ? null : syntax.span(this.parameter);
-        return Finding.mismatch("CALL03", syntax.span(this.site), related, typeName(this.expected),
+        return Finding.mismatch(issueCALL03, syntax.span(this.site), related, typeName(this.expected),
             this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
     }
 }
@@ -392,8 +393,8 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
         if (!builder.fit(syntax, headers, argument, destination, actual,
             access.local(), reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
-                reports.report(access.mutable() ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
-                    : Finding.mismatch("CALL03", syntax.span(argument), null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
+                reports.report(access.mutable() ? Finding.access(issueACCESS02, syntax.span(argument), syntax.span(call))
+                    : Finding.mismatch(issueCALL03, syntax.span(argument), null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
             }
             return false;
         }

@@ -1,3 +1,4 @@
+import { issueSIG10 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "../model/type-kinds.js";
 import type { TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -28,7 +29,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
         const pattern = stack.pop();
         if (seen.insert(pattern.index(), 0, 0) !== null) continue;
         if (!concreteHead(types, pattern)) {
-            reports.report(Finding.simple("SIG10", site));
+            reports.report(Finding.simple(issueSIG10, site));
             return false;
         }
         const count = types.argumentCount(pattern);

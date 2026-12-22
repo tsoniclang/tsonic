@@ -1,3 +1,4 @@
+import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
@@ -423,7 +424,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
             else if (named && domain !== null) {
                 if (!builder.preparation.trial() && source.local !== null && !locals.writes.readableInput(node)) {
-                    return chooseRight<Candidate, Finding>(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.local, 0))));
+                    return chooseRight<Candidate, Finding>(Finding.local(issueLOCAL01, syntax.span(node), syntax.span(syntax.child(source.local, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === null) return null;
@@ -446,7 +447,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             parameters.append(arity > 0 ? actual : headers.editTypes().parameter(declaration, slot));
         } else {
             if (headers.types().binderArity(declaration, slot) !== 0) {
-                return chooseRight<Candidate, Finding>(Finding.member("CALL06", site, syntax.span(syntax.child(list, slot))));
+                return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, syntax.span(syntax.child(list, slot))));
             }
             parameters.append(headers.editTypes().parameter(declaration, slot));
         }
@@ -486,7 +487,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             }
             if (!matches) {
                 if (reports.stopped()) return null;
-                return chooseRight<Candidate, Finding>(Finding.member("CALL06", syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
+                return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
             }
         }
         if (deferred !== null && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
@@ -496,7 +497,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 const origin = syntax.span(syntax.child(call, first + slot));
                 const formal = headers.types().parameterType(domain, slot);
                 if (!solution.defaultLiteral(headers.editTypes(), formal, literals, first + slot, origin)) {
-                    return chooseRight<Candidate, Finding>(Finding.member("CALL06", origin, syntax.span(syntax.parameter(definition, slot))));
+                    return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, origin, syntax.span(syntax.parameter(definition, slot))));
                 }
             }
             if (deferred !== null && before !== solution.progress()
@@ -507,7 +508,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
-        if (actual === null) return chooseRight<Candidate, Finding>(Finding.member("CALL06", site, binder));
+        if (actual === null) return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, binder));
         if (!sameTypeId(headers.types().staticDomain(actual), headers.types().binderDomain(declaration, slot))) {
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
@@ -532,7 +533,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (!thread || !permitsTransfer(headers.types(), headers.types().transferBound(declaration, slot), actual, reports, origin)
             || (group !== null && headers.types().kind(actual).same(kindVoid))) {
             if (reports.stopped()) return null;
-            return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
+            return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(syntax.child(list, slot))));
         }
         if (group === null) continue;
         if (method !== null && method.access !== null && enclosing === null) {
@@ -548,7 +549,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (!reports.admitWork("conformance", 1, origin)) return null;
             if (headers.resolveClaim(builder.substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
-                return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(required.head)));
+                return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(required.head)));
             }
         }
     }

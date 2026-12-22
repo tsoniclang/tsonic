@@ -1,3 +1,4 @@
+import { issueCAP01, issueCAP02, issueCAP03 } from "../model/codes.js";
 import { formField, formInterface } from "../syntax/forms.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -41,7 +42,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 const source = bindings.sourceType(name);
                 if (role === null && (source === null || syntax.kind(source.site).same(formInterface))) continue;
                 const origin = source === null ? null : syntax.span(source.site);
-                if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return null;
+                if (!reports.report(Finding.capability(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
             }
             if (name.index() !== claimSite.index()) {
@@ -60,7 +61,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 decorator = syntax.decorator(syntax.definition(member));
             }
             if (decorator !== null) {
-                if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return null;
+                if (!reports.report(Finding.capability(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
             if (claim === null || !grantsTransfer(claim.requirement.grant, requirement)) {
@@ -87,7 +88,7 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             const site = syntax.span(syntax.fieldType(field));
             const mode = annotations.loans.access(syntax, bindings, syntax.fieldType(field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
-                if (reports.stopped() || !reports.report(Finding.capability("CAP03", site, syntax.span(claim.name)))) return false;
+                if (reports.stopped() || !reports.report(Finding.capability(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
         }
     }

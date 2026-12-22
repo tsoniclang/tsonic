@@ -1,3 +1,4 @@
+import { issueORIGIN01 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
@@ -55,7 +56,7 @@ export class LoanPositions {
 }
 
 function invalid(syntax: Syntax, site: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.access("ORIGIN01", syntax.span(site), null));
+    reports.report(Finding.access(issueORIGIN01, syntax.span(site), null));
     return null;
 }
 

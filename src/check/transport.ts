@@ -1,3 +1,4 @@
+import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../model/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
@@ -84,18 +85,18 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
             // A symbolic owned input still gets the structural transfer
             // check below. A local grant cannot cross the cut.
             if (rowAt(retained, index).carried) continue;
-            reports.report(Finding.suspension("SUSPEND03", at, origin));
+            reports.report(Finding.suspension(issueSUSPEND03, at, origin));
             return false;
         }
     }
     if (syntax.kind(source).same(formParameter) && syntax.isAsync(bindings.definition(owner))
         && !headers.parameterAccess(syntax, source).owned()) {
-        reports.report(Finding.suspension("SUSPEND03", at, origin));
+        reports.report(Finding.suspension(issueSUSPEND03, at, origin));
         return false;
     }
     if (headers.types().kind(storage).same(kindCallable) ? independentClosure(syntax, headers, builder, source, reports)
         : headers.permitsThread(syntax, storage, sendable, reports, at)) return true;
-    if (!reports.stopped()) reports.report(Finding.suspension("SEND01", at, origin));
+    if (!reports.stopped()) reports.report(Finding.suspension(issueSEND01, at, origin));
     return false;
 }
 
@@ -117,12 +118,12 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
         if (!reports.admitWork("flow", 1, site)) return false;
         if (!current.finalizing()) continue;
         if (current.onClose()) {
-            reports.report(Finding.release("CLOSE01", site, syntax.span(current.site)));
+            reports.report(Finding.release(issueCLOSE01, site, syntax.span(current.site)));
             return false;
         }
         const held = current.protectedOwner();
         if (held !== null) {
-            reports.report(Finding.release("FINISH02", site, syntax.span(held)));
+            reports.report(Finding.release(issueFINISH02, site, syntax.span(held)));
             return false;
         }
         const count = rowCount(current.transfers);
@@ -158,7 +159,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (action.kind.same(actAwait) || action.kind.same(actYield)) {
         const guard = writes.lastGuard();
         if (guard !== null) {
-            reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(guard)));
+            reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(guard)));
             return false;
         }
         return writes.suspend(node, syntax.span(node), reports);
@@ -349,9 +350,9 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                     const position = headers.external.lookup(target);
                     if (position !== null && syntax.external(position).affinity() === "Independent") continue;
                 }
-                return reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
+                return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(node)));
             }
-            if (graph.unproven !== null) return reports.report(Finding.suspension("SEND01", root.site, syntax.span(graph.unproven)));
+            if (graph.unproven !== null) return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(graph.unproven)));
         }
     }
     while (rowCount(headers.threadUses) > 0) popRow(headers.threadUses);

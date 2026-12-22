@@ -1,9 +1,10 @@
+import { issueCONST04, type EvaluationFailureCode } from "../model/codes.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
     actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
 import type { NodeId } from "../model/ids.js";
-import type { EvaluationFailureCode, EvaluationSite } from "../model/limits.js";
+import type { EvaluationSite } from "../model/limits.js";
 import type { Span } from "../model/span.js";
 import type { Fault } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -34,7 +35,7 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: St
     cause: EvaluationFailureCode, reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
-    if (trace !== null) reports.report(Finding.constant(cause, primary, trace.first, trace.trail, null));
+    if (trace !== null) reports.report(Finding.constant(cause.evaluationFailure, primary, trace.first, trace.trail, null));
     return null;
 }
 
@@ -93,7 +94,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
 }
 
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
-    reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
+    reports.report(Finding.constant(issueCONST04, primary, trace.first, trace.trail, reason));
     return false;
 }
 

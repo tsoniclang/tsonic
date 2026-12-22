@@ -1,3 +1,4 @@
+import { issueLOAN02 } from "../model/codes.js";
 import { exitClose, exitThrow } from "./control.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -13,7 +14,7 @@ import type { Initialization } from "./initialization.js";
 export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failures: mut<FailureChecks>,
     failing: boolean, reports: mut<Reports>): boolean {
     if (failing) return failures.protect(syntax, site, syntax.span(invalid), loanRisk, reports);
-    reports.report(Finding.access("LOAN02", syntax.span(site), syntax.span(invalid)));
+    reports.report(Finding.access(issueLOAN02, syntax.span(site), syntax.span(invalid)));
     return false;
 }
 

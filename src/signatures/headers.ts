@@ -1,3 +1,4 @@
+import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../model/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
     formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
@@ -79,7 +80,7 @@ export class Headers {
             || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
             || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || !this.table.kind(this.resultType(syntax, method)).same(kindVoid)) {
             const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
-            return reports.report(Finding.release(drop ? "DROP01" : "FINISH01", syntax.span(decorator), syntax.span(related)));
+            return reports.report(Finding.release(drop ? issueDROP01 : issueFINISH01, syntax.span(decorator), syntax.span(related)));
         }
         return true;
     }
@@ -361,13 +362,13 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     const name = syntax.span(bindings.nameNode(method));
     const containing = syntax.span(bindings.nameNode(owner));
     if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
-        return reports.report(Finding.operator("OP02", name, containing));
+        return reports.report(Finding.operator(issueOP02, name, containing));
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
         const type = types.parameterType(signature, slot);
         if (types.kind(type).same(kindNominal) && types.nominalOwner(type).index() === owner.index()) return true;
     }
-    return reports.report(Finding.operator("OP03", name, containing));
+    return reports.report(Finding.operator(issueOP03, name, containing));
 }
 
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Headers | null {

@@ -1,3 +1,4 @@
+import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueBODY04, issueSUSPEND03 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindNever, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -181,7 +182,7 @@ class Grants {
             const grant = rowAt(this.active, index);
             // Prepared owners are checked below as values, independently of their old slots.
             if (grant.region !== null || grant.access.transferred()) continue;
-            reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(grant.site)));
+            reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(grant.site)));
             return false;
         }
         if (this.prepared === null) return true;
@@ -253,7 +254,7 @@ class Grants {
             const distance = earlier < later ? later - earlier : earlier - later;
             if (!reports.admitWork("access", distance, site)) return false;
             if (prior.overlaps(paths, place)) {
-                reports.report(Finding.access("ACCESS03", site, syntax.span(prior.site)));
+                reports.report(Finding.access(issueACCESS03, site, syntax.span(prior.site)));
                 return false;
             }
         }
@@ -312,7 +313,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const type = closure.type;
     const site = syntax.span(arrow);
     if (writing && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
-        reports.report(Finding.access("ARROW02", site, task.origin === null ? null : syntax.span(task.origin)));
+        reports.report(Finding.access(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
         return false;
     }
     if (!reports.admitWork("access", count, site)) return false;
@@ -496,7 +497,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 task = new Operand(task.site, moved !== null ? transferAccess : exclusive ? mutAccess : readAccess, null, null, task.delivery,
                     null, false);
             } else if (exclusive) {
-                reports.report(Finding.access("ARROW02", site, syntax.span(input.kind.same(actLocalRead) ? builder.ops.local.get(input).local : node)));
+                reports.report(Finding.access(issueARROW02, site, syntax.span(input.kind.same(actLocalRead) ? builder.ops.local.get(input).local : node)));
                 return false;
             }
         }
@@ -527,7 +528,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                         : operand.kind.same(actConstantRead) ? bindings.nameNode(builder.ops.constantRead.get(operand).declaration)
                         : operand.kind.same(actIndexRead) || operand.kind.same(actPayloadRead) ? syntax.child(node, 0)
                         : syntax.receiver(definition) ?? definition;
-                    reports.report(Finding.mismatch("BODY04", site, syntax.span(source), "ImplicitlyCopyable",
+                    reports.report(Finding.mismatch(issueBODY04, site, syntax.span(source), "ImplicitlyCopyable",
                         typeName(headers.types().kind(type))));
                     return false;
                 }
@@ -546,7 +547,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const related = task.origin === null ? null : syntax.span(task.origin);
             if (place !== null && !reports.admitWork("access", place.depth, site)) return false;
             if (!writable(syntax, bindings, headers, owner, builder, node)) {
-                reports.report(Finding.access("ACCESS01", site, related));
+                reports.report(Finding.access(issueACCESS01, site, related));
                 return false;
             }
             const required = task.required ?? type;
@@ -554,7 +555,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 const kind = headers.types().kind(type);
                 if (required.index() !== type.index() || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
-                    reports.report(Finding.access("ACCESS02", site, related));
+                    reports.report(Finding.access(issueACCESS02, site, related));
                     return false;
                 }
                 builder.takePayload(task.site);

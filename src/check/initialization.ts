@@ -1,3 +1,4 @@
+import { issueFIELD01 } from "../model/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
@@ -1157,7 +1158,7 @@ export class Initialization {
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);
             if (!syntax.kind(bindings.definition(field)).same(formField) || this.field(field).ready()) continue;
-            if (!reports.report(Finding.member("FIELD01", syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
+            if (!reports.report(Finding.member(issueFIELD01, syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
         }
         return false;
     }

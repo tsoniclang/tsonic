@@ -1,3 +1,4 @@
+import { issueIMPL01, issueIMPL02 } from "../model/codes.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { formMethod } from "../syntax/forms.js";
 import { grantsTransfer, sendable, shareable } from "../model/core.js";
@@ -70,7 +71,7 @@ export class Conformance {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
-                if (!reports.report(Finding.member("IMPL02", site, syntax.span(syntax.definitionName(definition))))) return false;
+                if (!reports.report(Finding.member(issueIMPL02, site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
             }
         }
@@ -129,12 +130,12 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
         return true;
     }
     const candidate = bindings.instanceMember(owner, name);
-    if (candidate === null) return reports.report(Finding.member("IMPL01", site, syntax.span(name)));
+    if (candidate === null) return reports.report(Finding.member(issueIMPL01, site, syntax.span(name)));
     const member = bindings.definition(candidate);
     if (syntax.kind(member).same(formMethod) && formation.annotations.get(member) === null) return true;
     if (bindings.hasDropDecorator(candidate)
         || !matches(syntax, types, formation, required, signature, candidate, contracts, contract, reports)) {
-        return !reports.stopped() && reports.report(Finding.member("IMPL02",
+        return !reports.stopped() && reports.report(Finding.member(issueIMPL02,
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
     }
     results.implement(head, required, candidate, syntax.typeParameterCount(member) !== 0);

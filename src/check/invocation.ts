@@ -1,3 +1,4 @@
+import { issueFINISH02, issueLOOP01 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
@@ -129,7 +130,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bui
     if (exit.kind.same(exitThrow) && abandonedOwner !== null && locals.resources !== null) {
         if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), disposalRisk, reports)) return false;
     } else if (abandonedOwner !== null) {
-        reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
+        reports.report(Finding.release(issueFINISH02, syntax.span(exit.source), syntax.span(abandonedOwner)));
         scan.reject();
     }
     const recipient = locals.handlers.intercept(target);
@@ -280,7 +281,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const edge = jumpExit(form);
         if (edge !== null) {
             if (current === null) {
-                if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
+                if (!reports.report(Finding.simple(issueLOOP01, syntax.span(statement)))) return false;
                 scan.reject();
             } else {
                 builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node));

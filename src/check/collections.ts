@@ -1,3 +1,4 @@
+import { issueCALL03 } from "../model/codes.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
@@ -73,7 +74,7 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
         const actual = builder.actionType(operand);
         if (actual === null) return false;
         if (!builder.fit(syntax, headers, operand, required, actual, valueMode, reports)) {
-            if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
+            if (!reports.stopped()) reports.report(Finding.mismatch(issueCALL03, syntax.span(operand),
                 syntax.span(syntax.child(node, 0)), typeName(headers.types().kind(required)), typeName(headers.types().kind(actual))));
             return false;
         }

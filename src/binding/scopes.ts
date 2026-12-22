@@ -1,3 +1,4 @@
+import { issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../model/codes.js";
 import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, formConstructorName,
     formDecoratorName, formField, formFor, formFunctionType, formGroupedType, formInterface, formMember, formMethod,
     formModuleConstant, formOperatorBase, formOriginMap, formParameter, formStaticMethod, formThis, formTypeAlias,
@@ -134,7 +135,7 @@ export class Bindings {
         if (this.broken(key, false)) return null;
         const imported = this.symbols.importedType(key);
         reports.report(imported === null ? Finding.missingValue(syntax.span(node), syntax.spelling(node))
-            : Finding.link("LINK06", syntax.span(node), syntax.spelling(node), syntax.span(imported)));
+            : Finding.link(issueLINK06, syntax.span(node), syntax.spelling(node), syntax.span(imported)));
         return null;
     }
 
@@ -458,10 +459,10 @@ export class Bindings {
         if (table === null || !table.isOperatorTable()) {
             const first = binding.firstSource();
             const original = first === null ? null : this.nameNode(first);
-            return reports.report(Finding.operator("OP01", this.tree.span(base), original === null ? null : this.tree.span(original)));
+            return reports.report(Finding.operator(issueOP01, this.tree.span(base), original === null ? null : this.tree.span(original)));
         }
         const slot = operatorKey(this.tree.spelling(name));
-        if (slot === null) return reports.report(Finding.operator("OP01", this.tree.span(name), this.tree.span(base)));
+        if (slot === null) return reports.report(Finding.operator(issueOP01, this.tree.span(name), this.tree.span(base)));
         const next = rowCount(this.rows.operatorGroups);
         const known = this.rows.operators.insert(owner.index(), slot.position(), next);
         if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
@@ -565,7 +566,7 @@ export class Bindings {
                 continue;
             }
             if (kind.same(formOriginMap) && !this.originTerm(node)) {
-                if (!reports.report(Finding.simple("SIG08", this.tree.span(node)))) return false;
+                if (!reports.report(Finding.simple(issueSIG08, this.tree.span(node)))) return false;
                 const end = this.tree.subtreeEnd(node);
                 if (!reports.admitWork("binding", end - position, this.tree.span(node))) return false;
                 for (let term = position; term < end; term += 1) this.rows.originTerms.insert(term, 0, position);
@@ -638,7 +639,7 @@ export class Bindings {
                         }
                     }
                 } else if ((kind.same(formTypeName) || kind.same(formTypeHead)) && this.tree.spelling(node) === "_") {
-                    if (this.wildcardOwner(node) === null && !reports.report(Finding.simple("SIG10", this.tree.span(node)))) return false;
+                    if (this.wildcardOwner(node) === null && !reports.report(Finding.simple(issueSIG10, this.tree.span(node)))) return false;
                     this.rows.resolutions.append(0);
                     continue;
                 }

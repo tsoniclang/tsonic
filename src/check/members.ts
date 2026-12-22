@@ -1,3 +1,5 @@
+import { issueBODY02, issueBODY04, issueDROP02, issueFIELD02, issueFIELD03, issueFIELD04, issueFIELD05, issueFIELD06,
+    issueLOAN01, issueLOCAL01 } from "../model/codes.js";
 import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -28,20 +30,20 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const parent = bindings.parent(owner);
     const form = syntax.kind(bindings.definition(owner));
     if (parent === null || (!form.same(formMethod) && !(trial && form.same(formConstructor)) && (writes.owner === null || !position.receiver()))) {
-        reports.report(Finding.member("FIELD03", syntax.span(node), null));
+        reports.report(Finding.member(issueFIELD03, syntax.span(node), null));
         return null;
     }
     const type = headers.declaredType(syntax, parent);
     if (!trial && form.same(formMethod) && headers.receiverAccess(syntax, owner).owned()) {
         const definition = bindings.definition(owner);
         if (!writes.readableLocal(definition, true)) {
-            reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
+            reports.report(Finding.local(issueLOCAL01, syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
             return null;
         }
         if (!position.receiver() && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
     }
     if (!trial && owned && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
-        if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
+        if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY04, syntax.span(node),
             syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
         return null;
     }
@@ -136,7 +138,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const subjectType = base.type;
         const methods = requirements(syntax, bindings, headers, node, subjectType, builder, reports);
         if (reports.stopped() || builder.preparation.pending()) return null;
-        if (methods === null) reports.report(Finding.member("FIELD04", syntax.span(name), null));
+        if (methods === null) reports.report(Finding.member(issueFIELD04, syntax.span(name), null));
         else if (position.callee()) visit.selectMethods(methods);
         else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(bindings, 0)))));
         return null;
@@ -145,16 +147,16 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const owner = shared ? builder.ops.qualifier.get(base).declaration : kind.same(kindNominal) || kind.same(kindInterface) ? headers.types().nominalOwner(base.type) : null;
     const member = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (owner === null || member === null) {
-        reports.report(Finding.member("FIELD04", syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
+        reports.report(Finding.member(issueFIELD04, syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
         return null;
     }
     const related = syntax.span(bindings.nameNode(member));
     if (bindings.hasDropDecorator(member)) {
-        reports.report(Finding.release("DROP02", syntax.span(name), related));
+        reports.report(Finding.release(issueDROP02, syntax.span(name), related));
         return null;
     }
     if (syntax.restricted(bindings.definition(member)) && !sameDeclarationId(bindings.parent(caller), owner)) {
-        reports.report(Finding.member("FIELD02", syntax.span(name), related));
+        reports.report(Finding.member(issueFIELD02, syntax.span(name), related));
         return null;
     }
     if (!builder.preparation.requireHeader(syntax, headers.inputs, member, name, reports)) return null;
@@ -169,7 +171,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         if (base.kind.same(actReceiver) && constructing && !writes.readableReceiver()) {
-            reports.report(Finding.member("FIELD03", syntax.span(node), related));
+            reports.report(Finding.member(issueFIELD03, syntax.span(node), related));
             return null;
         }
         if (writes.live() && writes.holes().first() !== null) {
@@ -192,25 +194,25 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
         if (position.write() && state !== null && state.empty()) installation = access;
         if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && !access.value()) {
-            reports.report(Finding.access("LOAN01", syntax.span(node), related));
+            reports.report(Finding.access(issueLOAN01, syntax.span(node), related));
             return null;
         }
         if (base.kind.same(actReceiver) && constructing && position.update() && !writes.readableField(member)) {
-            reports.report(Finding.member("FIELD05", syntax.span(name), related));
+            reports.report(Finding.member(issueFIELD05, syntax.span(name), related));
             return null;
         }
         if (!builder.preparation.trial() && (state === null || !state.empty() || position.update())
             && (syntax.readonlyField(declaration) || access.read()
                 || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
-            reports.report(Finding.member("FIELD06", syntax.span(node), related));
+            reports.report(Finding.member(issueFIELD06, syntax.span(node), related));
             return null;
         }
     } else if (base.kind.same(actReceiver) && constructing && !writes.readableField(member)) {
-        reports.report(Finding.member("FIELD05", syntax.span(name), related));
+        reports.report(Finding.member(issueFIELD05, syntax.span(name), related));
         return null;
     } else if (!builder.preparation.trial() && owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", typeName(headers.types().kind(view))));
+            reports.report(Finding.mismatch(issueBODY04, syntax.span(node), related, "ImplicitlyCopyable", typeName(headers.types().kind(view))));
         }
         return null;
     }
@@ -225,7 +227,7 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
     const place = builder.action(projection);
     if (place === null) return null;
     if (!place.kind.same(actFieldPlace) && !place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace)) {
-        reports.report(Finding.member("FIELD06", syntax.span(left), null));
+        reports.report(Finding.member(issueFIELD06, syntax.span(left), null));
         return null;
     }
     const base = syntax.ungroup(syntax.child(projection, 0));
@@ -240,7 +242,7 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
     const payload = place.kind.same(actPayloadPlace);
     if (!builder.fit(syntax, headers, right, destination, value, access, reports)) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY02", syntax.span(right), related, typeName(headers.types().kind(destination)), typeName(headers.types().kind(value))));
+            reports.report(Finding.mismatch(issueBODY02, syntax.span(right), related, typeName(headers.types().kind(destination)), typeName(headers.types().kind(value))));
         }
         return null;
     }

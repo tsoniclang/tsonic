@@ -1,3 +1,4 @@
+import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -40,18 +41,18 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         if (file.parsed.complete()) {
             const end = file.parsed.unit().text().length;
             const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));
-            reports.report(Finding.simple("ENTRY01", span));
+            reports.report(Finding.simple(issueENTRY01, span));
         }
         return null;
     }
     const definition = bindings.definition(id);
     const list = syntax.typeParameters(definition);
     if (list !== null) {
-        reports.report(Finding.simple("ENTRY05", syntax.span(list)));
+        reports.report(Finding.simple(issueENTRY05, syntax.span(list)));
         return null;
     }
     if (syntax.parameterCount(definition) !== 0) {
-        reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
+        reports.report(Finding.simple(issueENTRY03, syntax.span(syntax.parameter(definition, 0))));
         return null;
     }
     const kind = headers.types().kind(headers.resultType(syntax, id));

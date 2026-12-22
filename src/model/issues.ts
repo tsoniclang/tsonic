@@ -1,13 +1,16 @@
+import { issueBIND01, issueBIND02, issueBIND03, issueBIND04, issueBIND05, issueBODY01, issueBODY05, issueCALL02,
+    issueCALL04, issueCALL05, issueENTRY02, issueENTRY04, issueKIND01, issueKIND02, issueKIND03, issueLOOP02,
+    issueSIG03, issueSIG04, issueSYN03, issueSYN04, issueSYN05, issueSYN06, type AccessCode, type BoundCode,
+    type CapabilityCode, type ConstantCode, type DiagnosticCode, type ExternalCode, type LexicalCode, type LinkCode,
+    type LocalCode, type MemberCode, type MismatchCode, type OperatorCode, type ReleaseCode, type ResourceCode,
+    type SimpleCode, type SuspensionCode } from "./codes.js";
 import { type Kind } from "./type-kinds.js";
 import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange, faultThrow, faultZeroDivisor, type Fault } from "./operators.js";
-import { unreachable } from "./core.js";
 import { typeName, type TypeKind } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Charge, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, type LexicalCode, LimitIssue, type LinkCode,
-    type SemanticCharge, type SourceCode, type SyntaxCharge, type SimpleCode, type OperatorCode, type CapabilityCode,
-    type AccessCode, type LocalCode, type MemberCode, type BoundCode, type MismatchCode, type ReleaseCode,
-    type SuspensionCode, type ResourceCode, type ExternalCode, type ConstantCode } from "./limits.js";
+import { Charge, codeName, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, LimitIssue,
+    type SemanticCharge, type SourceCode, type SyntaxCharge } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
@@ -30,7 +33,7 @@ export type Actual = EvaluationFault | TokenKind | TypeKind | "Fallthrough" | "T
 export type Expected = Expectation | "Value" | TypeKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
-    readonly code: SourceCode;
+    readonly code: DiagnosticCode;
     readonly span: Span;
     readonly related: Span | null;
     readonly trail: List<Span> | null;
@@ -40,7 +43,7 @@ export class Finding {
     readonly production: Production | null;
     readonly spelling: string | null;
 
-    private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
+    private constructor(code: DiagnosticCode, span: Span, related: Span | null, expected: Expected | null,
         actual: Actual | null, production: Production | null, spelling: string | null, trail: owned<List<Span> | null>) {
         this.requests = null;
         this.code = code;
@@ -55,143 +58,143 @@ export class Finding {
 
     static release(code: ReleaseCode,
         span: Span, related: Span | null): Finding {
-        return new Finding(code, span, related, null, null, null, null, null);
+        return new Finding(code.release, span, related, null, null, null, null, null);
     }
 
     static suspension(code: SuspensionCode, span: Span, related: Span | null): Finding {
-        return new Finding(code, span, related, null, null, null, null, null);
+        return new Finding(code.suspension, span, related, null, null, null, null, null);
     }
 
     static resource(code: ResourceCode, span: Span, related: Span | null): Finding {
-        return new Finding(code, span, related, null, null, null, null, null);
+        return new Finding(code.resource, span, related, null, null, null, null, null);
     }
 
     static external(code: ExternalCode, span: Span, related: Span | null): Finding {
-        return new Finding(code, span, related, null, null, null, null, null);
+        return new Finding(code.external, span, related, null, null, null, null, null);
     }
 
     static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
         let trail = createList<Span>();
         appendRow(trail, test);
-        return new Finding("LOOP02", call, dependency, null, null, null, null, trail);
+        return new Finding(issueLOOP02, call, dependency, null, null, null, null, trail);
     }
 
     static constant(code: ConstantCode, request: Span,
         origin: Span, trail: owned<List<Span>>, fault: Fault | null): Finding {
-        return new Finding(code, request, origin, null, fault === null ? null : faultName(fault), null, null, trail);
+        return new Finding(code.constant, request, origin, null, fault === null ? null : faultName(fault), null, null, trail);
     }
 
     static simple(code: SimpleCode, span: Span): Finding {
-        return new Finding(code, span, null, null, null, null, null, null);
+        return new Finding(code.simple, span, null, null, null, null, null, null);
     }
 
     static token(span: Span, expected: Expectation, actual: TokenKind): Finding {
-        return new Finding("SYN03", span, null, expected, actual, null, null, null);
+        return new Finding(issueSYN03, span, null, expected, actual, null, null, null);
     }
 
     static missingBody(span: Span, name: Span): Finding {
-        return new Finding("SYN04", span, name, "LBrace", null, null, null, null);
+        return new Finding(issueSYN04, span, name, "LBrace", null, null, null, null);
     }
 
     static reserved(span: Span, spelling: string): Finding {
-        return new Finding("SYN05", span, null, "BindingName", null, null, spelling, null);
+        return new Finding(issueSYN05, span, null, "BindingName", null, null, spelling, null);
     }
 
     static unsupported(span: Span, production: Production, actual: TokenKind): Finding {
-        return new Finding("SYN06", span, null, null, actual, production, null, null);
+        return new Finding(issueSYN06, span, null, null, actual, production, null, null);
     }
 
     static duplicate(span: Span, first: Span): Finding {
-        return new Finding("BIND01", span, first, null, null, null, null, null);
+        return new Finding(issueBIND01, span, first, null, null, null, null, null);
     }
 
     static link(code: LinkCode, span: Span, spelling: string, related: Span | null): Finding {
-        return new Finding(code, span, related, null, null, null, spelling, null);
+        return new Finding(code.link, span, related, null, null, null, spelling, null);
     }
 
     static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
-        return new Finding("BIND05", span, related, null, null, "Decorator", spelling, null);
+        return new Finding(issueBIND05, span, related, null, null, "Decorator", spelling, null);
     }
 
     static missingValue(span: Span, spelling: string): Finding {
-        return new Finding("BIND04", span, null, null, null, null, spelling, null);
+        return new Finding(issueBIND04, span, null, null, null, null, spelling, null);
     }
 
     static missingType(span: Span, spelling: string): Finding {
-        return new Finding("BIND02", span, null, null, null, null, spelling, null);
+        return new Finding(issueBIND02, span, null, null, null, null, spelling, null);
     }
 
     static cyclicAlias(span: Span, definition: Span): Finding {
-        return new Finding("BIND03", span, definition, null, null, null, null, null);
+        return new Finding(issueBIND03, span, definition, null, null, null, null, null);
     }
 
     static arity(span: Span, definition: Span | null, expected: uint32, actual: uint32): Finding {
-        return new Finding("SIG03", span, definition, expected, actual, null, null, null);
+        return new Finding(issueSIG03, span, definition, expected, actual, null, null, null);
     }
 
     static operator(code: OperatorCode, span: Span, origin: Span | null): Finding {
-        return new Finding(code, span, origin, null, null, null, null, null);
+        return new Finding(code.operator, span, origin, null, null, null, null, null);
     }
 
     static staticArgument(span: Span, binder: Span | null): Finding {
-        return new Finding("KIND03", span, binder, null, null, null, null, null);
+        return new Finding(issueKIND03, span, binder, null, null, null, null, null);
     }
 
     static kindBound(span: Span): Finding {
-        return new Finding("KIND01", span, null, null, null, null, null, null);
+        return new Finding(issueKIND01, span, null, null, null, null, null, null);
     }
 
     static kindArgument(span: Span, binder: Span, expected: uint32, actual: uint32): Finding {
-        return new Finding("KIND02", span, binder, expected, actual, null, null, null);
+        return new Finding(issueKIND02, span, binder, expected, actual, null, null, null);
     }
 
     static notConstructor(span: Span, definition: Span | null): Finding {
-        return new Finding("SIG04", span, definition, "TypeConstructor", "Type", null, null, null);
+        return new Finding(issueSIG04, span, definition, "TypeConstructor", "Type", null, null, null);
     }
 
     static overloadedEntry(span: Span, first: Span): Finding {
-        return new Finding("ENTRY04", span, first, null, null, null, null, null);
+        return new Finding(issueENTRY04, span, first, null, null, null, null, null);
     }
 
     static entryResult(span: Span, actual: Kind): Finding {
-        return new Finding("ENTRY02", span, null, "Void", typeName(actual), null, null, null);
+        return new Finding(issueENTRY02, span, null, "Void", typeName(actual), null, null, null);
     }
 
     static unselected(span: Span, declaration: Span | null): Finding {
-        return new Finding("BODY05", span, declaration, "Callable", null, null, null, null);
+        return new Finding(issueBODY05, span, declaration, "Callable", null, null, null, null);
     }
 
     static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
-        return new Finding("CALL02", span, origin, expected, actual, null, null, null);
+        return new Finding(issueCALL02, span, origin, expected, actual, null, null, null);
     }
 
     static capability(code: CapabilityCode, site: Span, related: Span | null): Finding {
-        return new Finding(code, site, related, null, null, null, null, null);
+        return new Finding(code.capability, site, related, null, null, null, null, null);
     }
 
     static access(code: AccessCode, site: Span, related: Span | null): Finding {
-        return new Finding(code, site, related, null, null, null, null, null);
+        return new Finding(code.access, site, related, null, null, null, null, null);
     }
 
     static local(code: LocalCode, site: Span, origin: Span): Finding {
-        return new Finding(code, site, origin, null, null, null, null, null);
+        return new Finding(code.local, site, origin, null, null, null, null, null);
     }
 
     static member(code: MemberCode,
         site: Span, related: Span | null): Finding {
-        return new Finding(code, site, related, null, null, null, null, null);
+        return new Finding(code.member, site, related, null, null, null, null, null);
     }
 
     static notConstructible(span: Span, origin: Span | null, spelling: string): Finding {
-        return new Finding("CALL05", span, origin, "Constructor", null, null, spelling, null);
+        return new Finding(issueCALL05, span, origin, "Constructor", null, null, spelling, null);
     }
 
     static ambiguousCall(span: Span, declaration: Span): Finding {
-        return new Finding("CALL04", span, declaration, null, null, null, null, null);
+        return new Finding(issueCALL04, span, declaration, null, null, null, null, null);
     }
 
     static bound(code: BoundCode, count: Span, operand: Span, limit: uint32, actual: uint32): Finding {
-        return new Finding(code, count, operand, limit, actual, null, null, null);
+        return new Finding(code.bound, count, operand, limit, actual, null, null, null);
     }
 
     trailCount(): uint32 { return this.trail === null ? 0 : rowCount(this.trail); }
@@ -205,11 +208,11 @@ export class Finding {
 
     static mismatch(code: MismatchCode, span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
-        return new Finding(code, span, origin, expected, actual, null, null, null);
+        return new Finding(code.mismatch, span, origin, expected, actual, null, null, null);
     }
 
     static fallthrough(span: Span, result: Span, expected: Kind): Finding {
-        return new Finding("BODY01", span, result, typeName(expected), "Fallthrough", null, null, null);
+        return new Finding(issueBODY01, span, result, typeName(expected), "Fallthrough", null, null, null);
     }
 }
 
@@ -285,7 +288,7 @@ export class Diagnostic {
     readonly #related: RelatedSites;
 
     constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
-        this.#code = finding.code;
+        this.#code = codeName(finding.code);
         this.#expected = finding.expected;
         this.#actual = finding.actual;
         this.#production = finding.production;
@@ -319,121 +322,6 @@ export class Diagnostics {
     at(position: owned<uint32>): borrow<Diagnostic> { return rowAt(this.#items, position); }
 }
 
-function rank(code: SourceCode): uint32 {
-    if (code === "SYN01") return 0;
-    if (code === "SYN02") return 1;
-    if (code === "SYN03") return 2;
-    if (code === "SYN04") return 3;
-    if (code === "SYN05") return 4;
-    if (code === "SYN06") return 5;
-    if (code === "SYN07") return 6;
-    if (code === "SYN08") return 7;
-    if (code === "SYN09") return 8;
-    if (code === "SYN10") return 9;
-    if (code === "BIND01") return 10;
-    if (code === "BIND02") return 11;
-    if (code === "BIND03") return 12;
-    if (code === "BIND04") return 13;
-    if (code === "SIG01") return 14;
-    if (code === "SIG02") return 15;
-    if (code === "SIG03") return 16;
-    if (code === "SIG04") return 17;
-    if (code === "ENTRY01") return 18;
-    if (code === "ENTRY02") return 19;
-    if (code === "ENTRY03") return 20;
-    if (code === "ENTRY04") return 21;
-    if (code === "ENTRY05") return 22;
-    if (code === "BODY01") return 23;
-    if (code === "BODY02") return 24;
-    if (code === "BODY03") return 25;
-    if (code === "BODY04") return 26;
-    if (code === "BODY05") return 27;
-    if (code === "LINK01") return 28;
-    if (code === "LINK02") return 29;
-    if (code === "LINK03") return 30;
-    if (code === "LINK04") return 31;
-    if (code === "LINK05") return 32;
-    if (code === "LINK06") return 33;
-    if (code === "CALL01") return 34;
-    if (code === "CALL02") return 35;
-    if (code === "CALL03") return 36;
-    if (code === "CALL04") return 37;
-    if (code === "NUM01") return 38;
-    if (code === "NUM02") return 39;
-    if (code === "NUM03") return 40;
-    if (code === "NUM04") return 41;
-    if (code === "BIND05") return 42;
-    if (code === "CALL05") return 43;
-    if (code === "SIG05") return 44;
-    if (code === "SIG06") return 45;
-    if (code === "FIELD01") return 46;
-    if (code === "FIELD02") return 47;
-    if (code === "FIELD03") return 48;
-    if (code === "FIELD04") return 49;
-    if (code === "FIELD05") return 50;
-    if (code === "FIELD06") return 51;
-    if (code === "SIG07") return 52;
-    if (code === "LOCAL01") return 53;
-    if (code === "LOCAL02") return 54;
-    if (code === "LOCAL03") return 55;
-    if (code === "SIG08") return 56;
-    if (code === "ACCESS01") return 57;
-    if (code === "ACCESS02") return 58;
-    if (code === "ACCESS03") return 59;
-    if (code === "CAP01") return 60;
-    if (code === "CAP02") return 61;
-    if (code === "CAP03") return 62;
-    if (code === "CAP04") return 63;
-    if (code === "SIG09") return 64;
-    if (code === "IMPL01") return 65;
-    if (code === "IMPL02") return 66;
-    if (code === "KIND01") return 67;
-    if (code === "KIND02") return 68;
-    if (code === "OP01") return 69;
-    if (code === "OP02") return 70;
-    if (code === "OP03") return 71;
-    if (code === "SIG10") return 72;
-    if (code === "BOUND01") return 73;
-    if (code === "CALL06") return 74;
-    if (code === "LOOP01") return 75;
-    if (code === "LOOP02") return 76;
-    if (code === "CONST01") return 77;
-    if (code === "CONST02") return 78;
-    if (code === "CONST03") return 79;
-    if (code === "CONST04") return 80;
-    if (code === "KIND03") return 81;
-    if (code === "MOVE01") return 82;
-    if (code === "MOVE02") return 83;
-    if (code === "INDEX01") return 84;
-    if (code === "INDEX02") return 85;
-    if (code === "ORIGIN01") return 88;
-    if (code === "ORIGIN02") return 89;
-    if (code === "LOAN01") return 90;
-    if (code === "LOAN02") return 91;
-    if (code === "DROP01") return 100;
-    if (code === "DROP02") return 101;
-    if (code === "DROP03") return 102;
-    if (code === "FINISH01") return 103;
-    if (code === "FINISH02") return 104;
-    if (code === "FINISH03") return 105;
-    if (code === "CLOSE01") return 106;
-    if (code === "ARROW01") return 86;
-    if (code === "ARROW02") return 87;
-    if (code === "EXTERNAL01") return 92;
-    if (code === "EXTERNAL02") return 93;
-    if (code === "UNSAFE01") return 94;
-    if (code === "UNSAFE02") return 95;
-    if (code === "UNSAFE03") return 96;
-    if (code === "RESOURCE01") return 97;
-    if (code === "LOCK01") return 98;
-    if (code === "LOCK02") return 99;
-    if (code === "SUSPEND01") return 120;
-    if (code === "SUSPEND02") return 121;
-    if (code === "SUSPEND03") return 122;
-    if (code === "SEND01") return 123;
-    return unreachable(code);
-}
-
 function compareSpans(first: Span, second: Span): int32 {
     const order = first.key().compare(second.key());
     if (order !== 0) return order;
@@ -445,7 +333,7 @@ function compareSpans(first: Span, second: Span): int32 {
 function compareFindings(first: Finding, second: Finding): int32 {
     const primary = compareSpans(first.span, second.span);
     if (primary !== 0) return primary;
-    if (first.code !== second.code) return rank(first.code) < rank(second.code) ? -1 : 1;
+    if (first.code.rank !== second.code.rank) return first.code.rank < second.code.rank ? -1 : 1;
     if (first.related === null) return second.related === null ? 0 : -1;
     if (second.related === null) return 1;
     return compareSpans(first.related, second.related);
@@ -518,7 +406,7 @@ export class Reports {
         if (this.flowDepth === 0) {
             for (let index = mark; index < rowCount(this.findings); index += 1) {
                 const finding = rowAt(this.findings, index);
-                if (!this.diagnostics.admitAt(1, finding.code, finding.span)) return false;
+                if (!this.diagnostics.admitDiagnostic(finding.code, finding.span)) return false;
             }
         }
         return true;
@@ -656,13 +544,13 @@ export class Reports {
 
     lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.report(Finding.simple(code, span));
+        return this.report(Finding.simple(code.lexical, span));
     }
 
     report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
-        if (this.flowDepth === 0 && !this.diagnostics.admitAt(1, finding.code, finding.span)) return false;
+        if (this.flowDepth === 0 && !this.diagnostics.admitDiagnostic(finding.code, finding.span)) return false;
         appendRow(this.findings, finding);
         return true;
     }

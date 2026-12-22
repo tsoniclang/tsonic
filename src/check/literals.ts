@@ -1,3 +1,4 @@
+import { issueNUM01, issueNUM02 } from "../model/codes.js";
 import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
@@ -43,7 +44,7 @@ export class PendingLiteral {
     read(this: mut<PendingLiteral>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
         const span = syntax.span(node);
         if (readLiteral(this.value, syntax.fileOf(node).parsed.unit().text(), span)) return true;
-        reports.report(Finding.mismatch("NUM01", span, null, "Numeric", this.form()));
+        reports.report(Finding.mismatch(issueNUM01, span, null, "Numeric", this.form()));
         return false;
     }
 
@@ -79,7 +80,7 @@ export class PendingLiteral {
         }
         if (!ambiguous && selected !== null) return selected;
         if (diagnose && !reports.stopped()) {
-            reports.report(Finding.mismatch(ambiguous ? "NUM02" : "NUM01", site, null, typeName(kind), this.form()));
+            reports.report(Finding.mismatch(ambiguous ? issueNUM02 : issueNUM01, site, null, typeName(kind), this.form()));
         }
         return null;
     }

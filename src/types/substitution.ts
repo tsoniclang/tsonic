@@ -1,3 +1,4 @@
+import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../model/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
     kindWildcard } from "../model/type-kinds.js";
@@ -18,9 +19,9 @@ class ValuePosition implements ImplicitlyCopyable {
     }
 
     missing(site: Span): Finding {
-        if (this.role === 0) return Finding.simple("SIG01", site);
-        if (this.role === 1) return Finding.simple("SIG02", site);
-        return Finding.simple("SIG05", site);
+        if (this.role === 0) return Finding.simple(issueSIG01, site);
+        if (this.role === 1) return Finding.simple(issueSIG02, site);
+        return Finding.simple(issueSIG05, site);
     }
 }
 
@@ -368,7 +369,7 @@ export class Substitutions {
             return true;
         }
         if (types.kind(head).same(kindWildcard)) {
-            reports.report(Finding.simple("SIG10", site));
+            reports.report(Finding.simple(issueSIG10, site));
             return false;
         }
         const target = types.constructorInfo(head);

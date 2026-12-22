@@ -1,3 +1,4 @@
+import { issueEXTERNAL01, issueEXTERNAL02 } from "../model/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
 import { type ExternalRules, ExternalSlot } from "../model/external.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -22,7 +23,7 @@ export class ExternalBindings {
         while (this.file < end) {
             const file = syntax.file(this.file);
             if (this.next !== file.parsed.unit().externalCount()
-                && !reports.report(Finding.external("EXTERNAL01", syntax.span(file.root()), null))) return false;
+                && !reports.report(Finding.external(issueEXTERNAL01, syntax.span(file.root()), null))) return false;
             this.file += 1;
             this.next = 0;
         }
@@ -34,10 +35,10 @@ export class ExternalBindings {
         if (!this.advance(syntax, file.position, reports)) return false;
         const source = file.parsed.unit();
         const slot = this.next;
-        if (slot >= source.externalCount()) return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
+        if (slot >= source.externalCount()) return reports.report(Finding.external(issueEXTERNAL01, syntax.span(node), null));
         this.next += 1;
         if (source.external(slot).start() !== syntax.span(node).start()) {
-            return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
+            return reports.report(Finding.external(issueEXTERNAL01, syntax.span(node), null));
         }
         if (this.slots === null) this.slots = new PairIndex();
         this.slots.insert(node.index(), 0, slot);
@@ -60,7 +61,7 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
     contract: ExternalRules, reports: mut<Reports>): boolean {
     const count = types.parameterCount(signature);
     const site = syntax.span(node);
-    if (count !== contract.parameterCount()) return reports.report(Finding.external("EXTERNAL02", site, null));
+    if (count !== contract.parameterCount()) return reports.report(Finding.external(issueEXTERNAL02, site, null));
     if (!reports.admitWork("headers", count, site)) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = contract.parameter(slot);
@@ -74,7 +75,7 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
             || (parameter.callback() === "Retained" && !parameter.retained())
             || (parameter.condition() === "ExcludeSignedMinimum" && !kind.same(kindInt8) && !kind.same(kindInt16)
                 && !kind.same(kindInt32) && !kind.same(kindInt64))) {
-            if (!reports.report(Finding.external("EXTERNAL02", syntax.span(syntax.parameter(node, slot)), site))) return false;
+            if (!reports.report(Finding.external(issueEXTERNAL02, syntax.span(syntax.parameter(node, slot)), site))) return false;
         }
     }
     return true;

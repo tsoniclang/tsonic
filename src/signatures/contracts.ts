@@ -1,3 +1,4 @@
+import { issueBOUND01 } from "../model/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
 import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
@@ -245,7 +246,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             if (types.kind(actual).same(kindVoid)
                 || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
                 || !permitsTransfer(types, transfer, actual, reports, site)) {
-                if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
+                if (reports.stopped() || !reports.report(Finding.member(issueBOUND01, site, syntax.span(binder)))) return false;
                 continue;
             }
             if (group === null) continue;
@@ -262,7 +263,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (!reports.admitWork("conformance", 1, site)) return false;
                 const bound = claims.inGroup(required, position);
                 if (findClaim(types, formation.editWork().substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
-                    if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(bound.head)))) return false;
+                    if (reports.stopped() || !reports.report(Finding.member(issueBOUND01, site, syntax.span(bound.head)))) return false;
                 }
             }
         }

@@ -1,3 +1,4 @@
+import { issueARROW01 } from "../model/codes.js";
 import { kindCallable, kindUnion } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
@@ -17,7 +18,7 @@ export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const union = expected !== null && headers.types().kind(expected).same(kindUnion) && needsContext(syntax, site);
     const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
-    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple("ARROW01", syntax.span(site)));
+    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple(issueARROW01, syntax.span(site)));
     return signature === null ? null : closureAction(syntax, builder, headers.types(), site, signature, moving);
 }
 
@@ -74,13 +75,13 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         } else if (context !== null) {
             inputs.append(headers.types().parameterType(context, slot), headers.types().parameterAccess(context, slot));
         } else {
-            reports.report(Finding.simple("ARROW01", syntax.span(parameter)));
+            reports.report(Finding.simple(issueARROW01, syntax.span(parameter)));
             return null;
         }
     }
     const annotation = syntax.arrowResult(site);
     if (annotation === null && context === null) {
-        reports.report(Finding.simple("ARROW01", syntax.span(site)));
+        reports.report(Finding.simple(issueARROW01, syntax.span(site)));
         return null;
     }
     const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : headers.types().resultType(context);

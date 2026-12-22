@@ -1,3 +1,4 @@
+import { issueDROP03, issueFINISH03 } from "../model/codes.js";
 import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstruct, actExplicitCopy, actExplicitMove, actExternalCall, actFieldPlace, actFieldRead,
     actFixedArrayElements, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace, actLocalRead, actMethodCall,
@@ -309,7 +310,7 @@ class ReplacementGraph {
                 const definition = bindings.definition(owner);
                 const role = bindings.decorator(owner);
                 if (path.whole() && role !== null) {
-                    return reports.report(Finding.release(role.isDropDecorator() ? "DROP03" : "FINISH03",
+                    return reports.report(Finding.release(role.isDropDecorator() ? issueDROP03 : issueFINISH03,
                         syntax.span(site), syntax.span(definition)));
                 }
                 if (!this.through(syntax, definition, path, reports)) return false;

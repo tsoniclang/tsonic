@@ -1,3 +1,4 @@
+import { issueSIG06 } from "../model/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -235,7 +236,7 @@ export class Storage {
                     continue;
                 }
                 if (!target.finished) {
-                    if (!reports.report(Finding.member("SIG06", origin, syntax.span(bindings.nameNode(next))))) return false;
+                    if (!reports.report(Finding.member(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
                     continue;
                 }
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;

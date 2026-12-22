@@ -1,3 +1,4 @@
+import { issueCONST01, issueCONST02 } from "../model/codes.js";
 import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
@@ -422,7 +423,7 @@ export class Preparation {
         }
         if (edge === null) edge = syntax.span(site);
         else appendRow(trail, syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail, null));
+        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, trail, null));
     }
 
     advance(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, instances: mut<Instances>): void {

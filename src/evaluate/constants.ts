@@ -1,3 +1,4 @@
+import { issueCONST02, issueCONST03 } from "../model/codes.js";
 import { actArithmetic, actBindLocal, actClosure, actCompound, actComptime, actConstantRead, actConstruct, actConvert,
     actDeclareLocal, actFieldPlace, actFixedArrayElements, actFixedArrayZero, actFunctionValue, actInitializeField,
     actLocalCopy, actLocalRead, actMethodCall, actParameterRead, actReceiver } from "../check/action-kinds.js";
@@ -186,7 +187,7 @@ export class ScalarFacts {
                 if (initial.kind.same(actComptime)) this.index.insert(root.index(), attempted, request.index());
             }
             if (!eligible(builder.ops, syntax, headers.types(), initial, request !== null, false, builder.instances, this.owner)) {
-                return request === null ? dynamicFact : failure(syntax, request, root, run.stack, "CONST03", reports);
+                return request === null ? dynamicFact : failure(syntax, request, root, run.stack, issueCONST03, reports);
             }
             if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
             run.stack.push(new Frame(builder.ops, run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
@@ -229,7 +230,7 @@ export class ScalarFacts {
                             const key = headers.types().sequence(null, receiver);
                             instance = key === null ? null : builder.instances.find(hook, key);
                             const state = builder.instances.state(instance);
-                            if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
+                            if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, issueCONST02, reports);
                             if (state.same(failedExpansion)) return null;
                             if (state.same(queuedExpansion)) {
                                 const signature = headers.callableType(syntax, hook);
@@ -256,7 +257,7 @@ export class ScalarFacts {
                     const action = builder.decision(child);
                     const specialization = run.calls.at(id).specialization;
                     if (!eligible(builder.ops, syntax, headers.types(), action, true, true, builder.instances, specialization)) {
-                        return failure(syntax, request, child, run.stack, "CONST03", reports);
+                        return failure(syntax, request, child, run.stack, issueCONST03, reports);
                     }
                     const active = frame.depth();
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
@@ -335,7 +336,7 @@ export class ScalarFacts {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
                 if (!prepareCallable(syntax, builder, headers.types(), run.calls, frame, reports)) {
                     if (reports.stopped()) return null;
-                    return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                    return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                 }
             }
             if (action.kind.same(actConstruct) && (frame.invocation === null
@@ -415,7 +416,7 @@ export class ScalarFacts {
                             instance = key === null ? null : builder.instances.find(target, key);
                         }
                         const state = builder.instances.state(instance);
-                        if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
+                        if (state.same(activeExpansion)) return failure(syntax, request, frame.node, run.stack, issueCONST02, reports);
                         if (state.same(failedExpansion)) return null;
                         if (state.same(queuedExpansion)) {
                             builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
@@ -465,7 +466,7 @@ export class ScalarFacts {
                 if (slot !== null) {
                     const fact = rowAt(this.values, slot);
                     if (request !== null && (fact.dynamic() || (enabled && fact.failed))) {
-                        return failure(syntax, request, child, run.stack, "CONST03", reports);
+                        return failure(syntax, request, child, run.stack, issueCONST03, reports);
                     }
                     if (fact.dynamic()) {
                         const delayed = this.index.lookup(child.index(), deferred) !== null;
@@ -480,7 +481,7 @@ export class ScalarFacts {
                     const declaration = builder.ops.constantRead.get(action).declaration;
                     const pending = this.index.insert(child.index(), requester, request.index());
                     if (pending !== null) {
-                        if (pending === request.index()) return failure(syntax, request, frame.node, run.stack, "CONST02", reports);
+                        if (pending === request.index()) return failure(syntax, request, frame.node, run.stack, issueCONST02, reports);
                         if (builder.preparation.active(declaration)) {
                             const execution = executionTrail(syntax, run.stack, frame.node, reports);
                             if (execution === null) return null;
@@ -496,7 +497,7 @@ export class ScalarFacts {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
                 if (!eligible(builder.ops, syntax, headers.types(), inputAction, request !== null && !staticInput, environment !== null, builder.instances, specialization)) {
-                    return request === null ? this.dynamic(run.stack, run.calls, builder.preparation.trial(), false) : failure(syntax, request, child, run.stack, "CONST03", reports);
+                    return request === null ? this.dynamic(run.stack, run.calls, builder.preparation.trial(), false) : failure(syntax, request, child, run.stack, issueCONST03, reports);
                 }
                 const active = liveDepth(frame);
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
@@ -537,7 +538,7 @@ export class ScalarFacts {
                 if (value === null && !failed) {
                     if (request === null) return this.dynamic(run.stack, run.calls, builder.preparation.trial(), false);
                     if (action.kind.same(actConstantRead)) return null;
-                    return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                    return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                 }
             }
             const copies = request !== null && frame.copies(builder.ops, action);
@@ -545,7 +546,7 @@ export class ScalarFacts {
                 && builder.ops.comptime.get(action).ready(instanceKey(frame.specialization)) === null;
             if (fault !== null) {
                 if (request !== null) {
-                    if (frame.staticInput) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                    if (frame.staticInput) return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                     if ((fault.same(faultShiftRange) || fault.same(faultBounds)) && frame.environment === null
                         && (this.initializers || this.owner !== null)) {
                         const input = syntax.child(frame.node, 1);
@@ -562,7 +563,7 @@ export class ScalarFacts {
                 failed = true;
             }
             if (failed) {
-                if (request !== null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                if (request !== null) return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                 const finished = run.stack.pop(run.calls);
                 if (run.stack.count() === 0) return failedFact;
                 let parent = run.stack.edit();
@@ -573,12 +574,12 @@ export class ScalarFacts {
                 continue;
             }
             if (value === null && frame.enabled && frame.environment === null && request !== null) {
-                return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
             }
             if (materialize && value !== null) {
                 const published = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (published === null) {
-                    return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                    return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 builder.resolveComptime(frame.node, frame.specialization, published);
@@ -586,7 +587,7 @@ export class ScalarFacts {
             }
             if (copies && value !== null) {
                 value = duplicateValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
-                if (value === null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                if (value === null) return failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
             }
             const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
             if (id !== null && value !== null && !absent(value)) {
@@ -647,7 +648,7 @@ export class ScalarFacts {
         if (request !== null && value !== null && (depth === 1 || readsConstant)) {
             const published = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
             if (published === null) {
-                failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                failure(syntax, request, frame.node, run.stack, issueCONST03, reports);
                 return false;
             }
             value = runtime(published);

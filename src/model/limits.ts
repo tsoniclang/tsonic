@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "./codes.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, requestWidth } from "../platform/input.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -8,35 +9,133 @@ import { readSpan, type Span } from "./span.js";
 export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances"
     | "evaluationSteps" | "evaluationFrames" | "evaluationBytes";
 
-export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
+export type SourceCode = "SYN01" | "SYN02" | "SYN03" | "SYN04" | "SYN05" | "SYN06" | "SYN07" | "SYN08" | "SYN09"
+    | "SYN10" | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "SIG01" | "SIG02" | "SIG03" | "SIG04" | "ENTRY01"
+    | "ENTRY02" | "ENTRY03" | "ENTRY04" | "ENTRY05" | "BODY01" | "BODY02" | "BODY03" | "BODY04" | "BODY05"
+    | "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06" | "CALL01" | "CALL02" | "CALL03" | "CALL04"
+    | "NUM01" | "NUM02" | "NUM03" | "NUM04" | "BIND05" | "CALL05" | "SIG05" | "SIG06" | "FIELD01" | "FIELD02"
+    | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06" | "SIG07" | "LOCAL01" | "LOCAL02" | "LOCAL03" | "SIG08"
+    | "ACCESS01" | "ACCESS02" | "ACCESS03" | "CAP01" | "CAP02" | "CAP03" | "CAP04" | "SIG09" | "IMPL01" | "IMPL02"
+    | "KIND01" | "KIND02" | "OP01" | "OP02" | "OP03" | "SIG10" | "BOUND01" | "CALL06" | "LOOP01" | "LOOP02"
+    | "CONST01" | "CONST02" | "CONST03" | "CONST04" | "KIND03" | "MOVE01" | "MOVE02" | "INDEX01" | "INDEX02"
+    | "ARROW01" | "ARROW02" | "ORIGIN01" | "ORIGIN02" | "LOAN01" | "LOAN02" | "EXTERNAL01" | "EXTERNAL02"
+    | "UNSAFE01" | "UNSAFE02" | "UNSAFE03" | "RESOURCE01" | "LOCK01" | "LOCK02" | "DROP01" | "DROP02" | "DROP03"
+    | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01" | "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01";
 
-export type LinkCode = "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06";
-
-export type EvaluationFailureCode = "CONST02" | "CONST03";
-export type ReleaseCode = "DROP01" | "DROP02" | "DROP03" | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01";
-export type SuspensionCode = "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01";
-export type ResourceCode = "RESOURCE01" | "LOCK01" | "LOCK02";
-export type ExternalCode = "EXTERNAL01" | "EXTERNAL02" | "UNSAFE01" | "UNSAFE02" | "UNSAFE03";
-export type ConstantCode = "CONST01" | EvaluationFailureCode | "CONST04";
-export type SimpleCode = "ARROW01" | "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01"
-    | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10";
-export type OperatorCode = "OP01" | "OP02" | "OP03";
-export type CapabilityCode = "CAP01" | "CAP02" | "CAP03" | "CAP04";
-export type AccessCode = "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02" | "ORIGIN01"
-    | "ORIGIN02" | "LOAN01" | "LOAN02";
-export type LocalCode = "LOCAL01" | "LOCAL02" | "LOCAL03";
-export type MemberCode = "CALL06" | "BOUND01" | "IMPL01" | "IMPL02" | "SIG07" | "SIG06" | "FIELD01" | "FIELD02"
-    | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06";
-export type BoundCode = "NUM04" | "INDEX01";
-export type MismatchCode = "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03";
-
-export type SourceCode =
-    | SimpleCode | LinkCode | OperatorCode | CapabilityCode | AccessCode | LocalCode | MemberCode
-    | BoundCode | MismatchCode | ReleaseCode | SuspensionCode | ResourceCode | ExternalCode | ConstantCode
-    | "SYN03" | "SYN04" | "SYN05" | "SYN06"
-    | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "BIND05"
-    | "SIG03" | "SIG04" | "KIND01" | "KIND02" | "KIND03"
-    | "ENTRY02" | "ENTRY04" | "BODY01" | "BODY05" | "LOOP02" | "CALL02" | "CALL04" | "CALL05";
+export function codeName(code: DiagnosticCode): SourceCode {
+    if (code.rank === 0) return "SYN01";
+    if (code.rank === 1) return "SYN02";
+    if (code.rank === 2) return "SYN03";
+    if (code.rank === 3) return "SYN04";
+    if (code.rank === 4) return "SYN05";
+    if (code.rank === 5) return "SYN06";
+    if (code.rank === 6) return "SYN07";
+    if (code.rank === 7) return "SYN08";
+    if (code.rank === 8) return "SYN09";
+    if (code.rank === 9) return "SYN10";
+    if (code.rank === 10) return "BIND01";
+    if (code.rank === 11) return "BIND02";
+    if (code.rank === 12) return "BIND03";
+    if (code.rank === 13) return "BIND04";
+    if (code.rank === 14) return "SIG01";
+    if (code.rank === 15) return "SIG02";
+    if (code.rank === 16) return "SIG03";
+    if (code.rank === 17) return "SIG04";
+    if (code.rank === 18) return "ENTRY01";
+    if (code.rank === 19) return "ENTRY02";
+    if (code.rank === 20) return "ENTRY03";
+    if (code.rank === 21) return "ENTRY04";
+    if (code.rank === 22) return "ENTRY05";
+    if (code.rank === 23) return "BODY01";
+    if (code.rank === 24) return "BODY02";
+    if (code.rank === 25) return "BODY03";
+    if (code.rank === 26) return "BODY04";
+    if (code.rank === 27) return "BODY05";
+    if (code.rank === 28) return "LINK01";
+    if (code.rank === 29) return "LINK02";
+    if (code.rank === 30) return "LINK03";
+    if (code.rank === 31) return "LINK04";
+    if (code.rank === 32) return "LINK05";
+    if (code.rank === 33) return "LINK06";
+    if (code.rank === 34) return "CALL01";
+    if (code.rank === 35) return "CALL02";
+    if (code.rank === 36) return "CALL03";
+    if (code.rank === 37) return "CALL04";
+    if (code.rank === 38) return "NUM01";
+    if (code.rank === 39) return "NUM02";
+    if (code.rank === 40) return "NUM03";
+    if (code.rank === 41) return "NUM04";
+    if (code.rank === 42) return "BIND05";
+    if (code.rank === 43) return "CALL05";
+    if (code.rank === 44) return "SIG05";
+    if (code.rank === 45) return "SIG06";
+    if (code.rank === 46) return "FIELD01";
+    if (code.rank === 47) return "FIELD02";
+    if (code.rank === 48) return "FIELD03";
+    if (code.rank === 49) return "FIELD04";
+    if (code.rank === 50) return "FIELD05";
+    if (code.rank === 51) return "FIELD06";
+    if (code.rank === 52) return "SIG07";
+    if (code.rank === 53) return "LOCAL01";
+    if (code.rank === 54) return "LOCAL02";
+    if (code.rank === 55) return "LOCAL03";
+    if (code.rank === 56) return "SIG08";
+    if (code.rank === 57) return "ACCESS01";
+    if (code.rank === 58) return "ACCESS02";
+    if (code.rank === 59) return "ACCESS03";
+    if (code.rank === 60) return "CAP01";
+    if (code.rank === 61) return "CAP02";
+    if (code.rank === 62) return "CAP03";
+    if (code.rank === 63) return "CAP04";
+    if (code.rank === 64) return "SIG09";
+    if (code.rank === 65) return "IMPL01";
+    if (code.rank === 66) return "IMPL02";
+    if (code.rank === 67) return "KIND01";
+    if (code.rank === 68) return "KIND02";
+    if (code.rank === 69) return "OP01";
+    if (code.rank === 70) return "OP02";
+    if (code.rank === 71) return "OP03";
+    if (code.rank === 72) return "SIG10";
+    if (code.rank === 73) return "BOUND01";
+    if (code.rank === 74) return "CALL06";
+    if (code.rank === 75) return "LOOP01";
+    if (code.rank === 76) return "LOOP02";
+    if (code.rank === 77) return "CONST01";
+    if (code.rank === 78) return "CONST02";
+    if (code.rank === 79) return "CONST03";
+    if (code.rank === 80) return "CONST04";
+    if (code.rank === 81) return "KIND03";
+    if (code.rank === 82) return "MOVE01";
+    if (code.rank === 83) return "MOVE02";
+    if (code.rank === 84) return "INDEX01";
+    if (code.rank === 85) return "INDEX02";
+    if (code.rank === 86) return "ARROW01";
+    if (code.rank === 87) return "ARROW02";
+    if (code.rank === 88) return "ORIGIN01";
+    if (code.rank === 89) return "ORIGIN02";
+    if (code.rank === 90) return "LOAN01";
+    if (code.rank === 91) return "LOAN02";
+    if (code.rank === 92) return "EXTERNAL01";
+    if (code.rank === 93) return "EXTERNAL02";
+    if (code.rank === 94) return "UNSAFE01";
+    if (code.rank === 95) return "UNSAFE02";
+    if (code.rank === 96) return "UNSAFE03";
+    if (code.rank === 97) return "RESOURCE01";
+    if (code.rank === 98) return "LOCK01";
+    if (code.rank === 99) return "LOCK02";
+    if (code.rank === 100) return "DROP01";
+    if (code.rank === 101) return "DROP02";
+    if (code.rank === 102) return "DROP03";
+    if (code.rank === 103) return "FINISH01";
+    if (code.rank === 104) return "FINISH02";
+    if (code.rank === 105) return "FINISH03";
+    if (code.rank === 106) return "CLOSE01";
+    if (code.rank === 120) return "SUSPEND01";
+    if (code.rank === 121) return "SUSPEND02";
+    if (code.rank === 122) return "SUSPEND03";
+    if (code.rank === 123) return "SEND01";
+    throw new Error("Unknown diagnostic code");
+}
 
 export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
 export type PassCharge = "binding" | "headers" | "bodies" | "publication";
@@ -268,7 +367,12 @@ export class Counter {
         return this.debit(request) || this.refuse(request, trail.refuse(site));
     }
 
-    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge | SourceCode, span: Span): boolean {
+    admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): boolean {
+        if (this.refusal !== null) return false;
+        return this.debit(1) || this.refuse(1, new Charge(span.key(), span, codeName(code), null, 0));
+    }
+
+    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge, span: Span): boolean {
         if (this.refusal !== null) return false;
         return this.debit(request) || this.refuse(request, new Charge(span.key(), span, operation, null, 0));
     }

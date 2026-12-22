@@ -1,3 +1,5 @@
+import { issueCALL01, issueCALL03, issueCAP04, issueFIELD02, issueFINISH03, issueMOVE01, issueNUM03, issueSIG01,
+    issueUNSAFE01, issueUNSAFE02 } from "../model/codes.js";
 import { kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actAcknowledgement, actCheckOverflow, actClosure, actConstruct, actConstructorName, actConstructorTarget,
@@ -63,7 +65,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     const initializer = bindings.initializer(classOwner);
     if (initializer !== null && syntax.restricted(bindings.definition(initializer))
         && !sameDeclarationId(bindings.parent(owner), classOwner)) {
-        reports.report(Finding.member("FIELD02", syntax.span(name), syntax.span(bindings.nameNode(initializer))));
+        reports.report(Finding.member(issueFIELD02, syntax.span(name), syntax.span(bindings.nameNode(initializer))));
         return null;
     }
     const count = syntax.childCount(node) - 1;
@@ -169,7 +171,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, hea
     if (signature === null) return null;
     const kind = headers.types().kind(signature);
     if (!kind.same(kindCallable)) {
-        reports.report(Finding.mismatch("CALL01", syntax.span(callee), null, "Callable", typeName(kind)));
+        reports.report(Finding.mismatch(issueCALL01, syntax.span(callee), null, "Callable", typeName(kind)));
         return null;
     }
     const count = headers.types().parameterCount(signature);
@@ -207,7 +209,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     parameters.append(argument, readPassing);
     if (operation.isCopyOperation()) {
         if (!builder.preparation.trial() && !supportsCopy(types, argument, explicitCopy, reports, syntax.span(node))) {
-            if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
+            if (!reports.stopped()) reports.report(Finding.capability(issueCAP04, syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
         }
         const binding = types.ownedBinding();
@@ -216,7 +218,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const kind = types.kind(argument);
     const source = numeric(kind);
     if (source === null) {
-        reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", typeName(kind)));
+        reports.report(Finding.mismatch(issueCALL03, syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", typeName(kind)));
         return null;
     }
     const target = types.primitive(operation.domain().kind);
@@ -244,7 +246,7 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     const pattern = headers.typeAt(annotation);
     if (pattern === null) return null;
     if (headers.types().kind(pattern).same(kindVoid)) {
-        reports.report(Finding.simple("SIG01", syntax.span(annotation)));
+        reports.report(Finding.simple(issueSIG01, syntax.span(annotation)));
         return null;
     }
     const node = syntax.argument(call, 0);
@@ -253,7 +255,7 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
         && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), node, null, reports)) return null;
     const subject = argumentType(builder, node);
     if (headers.types().kind(subject).same(kindVoid)) {
-        reports.report(Finding.mismatch("CALL03", syntax.span(node), callee, "Value", "Void"));
+        reports.report(Finding.mismatch(issueCALL03, syntax.span(node), callee, "Value", "Void"));
         return null;
     }
     let parameters = new ParameterList();
@@ -301,7 +303,7 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         if (position === null) return null;
         const contract = syntax.external(position);
         if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
-            reports.report(Finding.external(contract.unsafe() ? "UNSAFE01" : "UNSAFE02", syntax.span(call),
+            reports.report(Finding.external(contract.unsafe() ? issueUNSAFE01 : issueUNSAFE02, syntax.span(call),
                 syntax.span(bindings.nameNode(declaration))));
             return null;
         }
@@ -336,7 +338,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         if (operation === null) return null;
         const token = operation.kind.same(actExternalCall) ? builder.ops.externalCall.get(operation).acknowledgement : null;
         if (token === null || token.index() !== call.index()) {
-            reports.report(Finding.external("UNSAFE02", syntax.span(body), syntax.span(call)));
+            reports.report(Finding.external(issueUNSAFE02, syntax.span(body), syntax.span(call)));
             return null;
         }
         const result = operation.type;
@@ -396,7 +398,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             if (!trial) {
                 const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
                 if (operand !== null && operand.kind.same(actReceiver) && bindings.hasFinishDecorator(owner)) {
-                    reports.report(Finding.release("FINISH03", syntax.span(input), syntax.span(bindings.definition(owner))));
+                    reports.report(Finding.release(issueFINISH03, syntax.span(input), syntax.span(bindings.definition(owner))));
                     return null;
                 }
                 const fieldPlace = operand !== null && operand.kind.same(actFieldRead) ? builder.ops.field.get(operand).place : null;
@@ -408,7 +410,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
                     const terminal = locals.resources !== null && locals.resources.terminal(fieldPlace);
                     if (!locals.writes.extract(fieldPlace, syntax.span(input), syntax.span(bindings.nameNode(builder.ops.field.get(operand).field)), reports, terminal)) return null;
                 } else {
-                    if (!reports.stopped()) reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
+                    if (!reports.stopped()) reports.report(Finding.access(issueMOVE01, syntax.span(input), syntax.span(syntax.child(call, 0))));
                     return null;
                 }
             }
@@ -426,7 +428,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             return builder.ops.addComptime(target);
         }
         if (!protectedOperation) {
-            reports.report(Finding.simple("NUM03", syntax.span(call)));
+            reports.report(Finding.simple(issueNUM03, syntax.span(call)));
             return null;
         }
         const type = argumentType(builder, input);

@@ -1,3 +1,4 @@
+import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
 import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -42,7 +43,7 @@ export class Guards {
             for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
                 const held = rowAt(this.active, index);
                 if (held.definite === target) {
-                    reports.report(Finding.resource("LOCK02", site, syntax.span(held.binding)));
+                    reports.report(Finding.resource(issueLOCK02, site, syntax.span(held.binding)));
                     return false;
                 }
             }
@@ -61,7 +62,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
     if (action === null || !action.kind.same(actResourceCall) || !builder.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
-        if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
+        if (action !== null) reports.report(Finding.resource(issueLOCK01, syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;

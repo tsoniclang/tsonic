@@ -1,3 +1,4 @@
+import { issueLINK03, issueLINK04, issueLINK05 } from "../model/codes.js";
 import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
     formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
@@ -412,7 +413,7 @@ export class Links {
             }
             if (target !== null && rowAt(this.groups, target).resolving()) {
                 const first = rowAt(this.groups, target).first();
-                const issue = Finding.link("LINK04", syntax.span(edge.requested), syntax.spelling(edge.requested),
+                const issue = Finding.link(issueLINK04, syntax.span(edge.requested), syntax.spelling(edge.requested),
                     syntax.span(first));
                 if (!reports.report(issue)) return false;
                 editRow(this.groups, position).failed = true;
@@ -435,12 +436,12 @@ export class Links {
             if (source.file !== null && !syntax.file(source.file).parsed.complete()) return true;
             const hidden = edge.key === null ? null : heads.definition(syntax, heads.direct(syntax, edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
-            return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));
+            return reports.report(Finding.link(issueLINK03, syntax.span(edge.requested), syntax.spelling(edge.requested), related));
         }
         if (edge.typeOnly && available.type === 0) {
             group.failed = true;
             const original = firstSource(available.value);
-            return reports.report(Finding.link("LINK05", syntax.span(edge.requested), syntax.spelling(edge.requested),
+            return reports.report(Finding.link(issueLINK05, syntax.span(edge.requested), syntax.spelling(edge.requested),
                 original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.index())))));
         }
         const type = available.type;

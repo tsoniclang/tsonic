@@ -1,3 +1,4 @@
+import { issueARROW02, issueLOAN01, issueLOAN02, issueORIGIN02 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { implicitCopy } from "../model/core.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
@@ -171,7 +172,7 @@ export function readCallable(syntax: Syntax, sources: List<Support>, site: Span,
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
         if (!writer(syntax, source)) continue;
-        reports.report(Finding.access("ARROW02", site, syntax.span(source.place.root)));
+        reports.report(Finding.access(issueARROW02, site, syntax.span(source.place.root)));
         return false;
     }
     return true;
@@ -356,7 +357,7 @@ export class Loans {
         const invalid = this.invalid(writes, root, part, site, reports, cleanupOnly, destination);
         if (invalid === null) return !reports.stopped();
         const self = destination !== null && destination.index() === invalid.index();
-        reports.report(Finding.access(self ? "ORIGIN02" : "LOAN02", site, syntax.span(invalid)));
+        reports.report(Finding.access(self ? issueORIGIN02 : issueLOAN02, site, syntax.span(invalid)));
         return false;
     }
 
@@ -409,7 +410,7 @@ export class Loans {
             if (!reports.admitWork("access", place.depth + source.place.depth, site)) return false;
             if (!writes.placeTable().overlaps(place, source.place)) continue;
             if (loan.pending || syntax.kind(loan.local).same(formUsing) || syntax.kind(loan.local).same(formConstructor)) {
-                reports.report(Finding.access("LOAN02", site, syntax.span(loan.local)));
+                reports.report(Finding.access(issueLOAN02, site, syntax.span(loan.local)));
                 return false;
             }
             const local = loan.local;
@@ -464,7 +465,7 @@ export class Loans {
                 const alias = local !== null && local.kind.same(actBindLocal) && !builder.ops.local.get(local).access.value();
                 if (current.carried || binding === null || syntax.kind(root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
-                    reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
+                    reports.report(Finding.access(issueORIGIN02, site, syntax.span(root)));
                     return false;
                 }
                 const loan = graph.binding(binding);
@@ -662,7 +663,7 @@ export class Requirements {
 }
 
 function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.access("LOAN01", syntax.span(node), null));
+    reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
     return null;
 }
 
@@ -764,7 +765,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             const exclusiveCall = exclusiveInvocation(builder.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
-                reports.report(Finding.access("ARROW02", site, syntax.span(place === null ? node : place.root)));
+                reports.report(Finding.access(issueARROW02, site, syntax.span(place === null ? node : place.root)));
                 return null;
             }
         }
@@ -857,7 +858,7 @@ export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, 
     const access = types.resultBinding(signature).access;
     if (access.value()) return false;
     if (access.read() && supportsCopy(types, types.resultType(signature), implicitCopy, reports, syntax.span(node))) return true;
-    if (!reports.stopped()) reports.report(Finding.access("LOAN01", syntax.span(node), null));
+    if (!reports.stopped()) reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
     return null;
 }
 

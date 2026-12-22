@@ -1,3 +1,4 @@
+import { issueBOUND01, issueFINISH02 } from "../model/codes.js";
 import { kindInterface, kindNominal, kindVariable } from "../model/type-kinds.js";
 import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
     actFieldPlace, actFieldRead, actFixedArrayElements, actFixedArrayZero, actIndexCopy, actIndexPlace, actIndexRead,
@@ -181,7 +182,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);
     }
     if (head === null) {
-        if (!reports.stopped()) reports.report(Finding.member("BOUND01", site, syntax.span(supply.head)));
+        if (!reports.stopped()) reports.report(Finding.member(issueBOUND01, site, syntax.span(supply.head)));
         return false;
     }
     const claim = headers.contracts.atHead(head);
@@ -217,7 +218,7 @@ function automaticPayload(syntax: Syntax, headers: mut<Headers>, builder: mut<Bo
     const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, source, site, reports);
     if (profile === null) return false;
     if (!profile.mandatory) return true;
-    reports.report(Finding.release("FINISH02", syntax.span(site), syntax.span(head)));
+    reports.report(Finding.release(issueFINISH02, syntax.span(site), syntax.span(head)));
     return false;
 }
 
