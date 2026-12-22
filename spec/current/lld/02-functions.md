@@ -27,8 +27,8 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
 | typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
-| typing/operands (not written yet) | Complete a typed expression from its checked children | Traversal of syntax |
-| typing/spine (not written yet) | Iterative descent and return along expression chains | A second type decision |
+| typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
+| typing/spine | Iterative descent and return along expression chains | A second type decision |
 | typing/check (not written yet) | Traversal of a single callable in context | Lowering |
 | lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values (not written yet) | Scalar constants, reads, taken inputs and results | Type inference |

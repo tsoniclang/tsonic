@@ -19,6 +19,9 @@ import type { TypeId } from "../types/type-rows.js";
 import { type Context, unwritten } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { Destination } from "./findings.js";
+import type { TypedRows } from "./body.js";
+import type { ExpressionId } from "./expressions.js";
+import { fitNumber, type WrittenNumber } from "./literals.js";
 import type { Locals } from "./locals.js";
 
 export class DeclaredCall implements ImplicitlyCopyable {
@@ -119,5 +122,32 @@ export class Invocation implements ImplicitlyCopyable {
             return null;
         }
         return unwritten(name);
+    }
+}
+
+// A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
+export class LiteralInput implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly destination: Destination;
+    readonly number: WrittenNumber;
+
+    constructor(node: NodeId, destination: Destination, number: WrittenNumber) {
+        this.node = node;
+        this.destination = destination;
+        this.number = number;
+    }
+
+    fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        const mark = reports.beginTrial();
+        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
+        reports.discardTrial(mark);
+        if (reports.stopped()) return null;
+        if (value === null) {
+            this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
+            return null;
+        }
+        return rows.expression(this.node, types.existingPrimitive(value.kind), value);
     }
 }

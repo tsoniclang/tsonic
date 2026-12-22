@@ -14,9 +14,11 @@ import { widthOf } from "../types/numbers.js";
 import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
 import { typeName } from "../types/type-names.js";
+import type { NodeId } from "../syntax/node.js";
 import { Scalar } from "../types/value.js";
 import type { Context, Expectation } from "./context.js";
-import type { TypedExpression } from "./expressions.js";
+import type { TypedRows } from "./body.js";
+import type { ExpressionId, TypedExpression } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 
 export function binaryOperator(operator: BinaryOperator): NumericOperator | null {
@@ -64,16 +66,16 @@ export class ArithmeticRequest implements ImplicitlyCopyable {
     }
 }
 
-function shiftInRange(context: Context, domain: NumericDomain, left: TypedExpression, right: TypedExpression,
-    reports: mut<Reports>): boolean {
-    const count = right.meaning;
-    if (!is<Scalar>(count)) return true;
-    const width = widthOf(domain);
-    if (count.bits.low < width) return true;
+export function shiftInRange(context: Context, operation: NumericOperation, rows: TypedRows, site: NodeId,
+    right: ExpressionId): Finding | null {
+    if (!shift(operation.operator)) return null;
+    const count = rows.known.value(rows.expressions, right);
+    if (!is<Scalar>(count)) return null;
+    const width = widthOf(operation.domain);
+    if (count.bits.low < width) return null;
     const syntax = context.bindings.syntax();
-    reports.report(Finding.difference(issueNUM04, syntax.span(right.node), syntax.span(left.node),
-        width - 1, count.bits.low));
-    return false;
+    return Finding.difference(issueNUM04, syntax.span(syntax.child(site, 1)), syntax.span(syntax.child(site, 0)),
+        width - 1, count.bits.low);
 }
 
 export function arithmetic(context: Context, request: ArithmeticRequest, left: TypedExpression,
@@ -95,7 +97,6 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         if (!types.kind(right.type).same(required)) {
             return invalidOperand(context, right, typeName(required), left.node, reports);
         }
-        if (shift(operator) && !shiftInRange(context, domain, left, right, reports)) return null;
     }
     return new NumericOperation(operator, domain, policy(operator, domain, request.checked));
 }
