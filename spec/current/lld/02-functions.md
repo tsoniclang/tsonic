@@ -19,13 +19,13 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
 | typing/locals | Binding identity, declared type and mutability | Definite installation |
 | typing/literals | Signed literals, peer and destination evidence | Bit encoding |
-| typing/operators (not written yet) | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
+| typing/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions (not written yet) | Scalar constructor and explicit conversion rules | Implicit widening |
 | typing/calls (not written yet) | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions (not written yet) | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment (not written yet) | Destination, compound operation and result check | Write order |
 | typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
-| typing/findings (not written yet) | Body diagnostic details and related sites | Sorting |
+| typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/spine (not written yet) | Iterative descent and return along expression chains | A second type decision |
 | typing/check (not written yet) | Traversal of a single callable in context | Lowering |
 | lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
