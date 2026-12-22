@@ -39,7 +39,7 @@ export class SourceFacts<K> {
             const meaning = row.meaning;
             const definition = is<Read>(meaning) ? rows.locals.at(meaning.local).site
                 : is<Projection>(meaning) ? bindings.nameNode(meaning.field)
-                : is<DirectCall>(meaning) ? bindings.definition(meaning.target) : null;
+                : is<DirectCall>(meaning) ? bindings.definition(meaning.target.declaration) : null;
             this.nodes.exchange(row.node, new Observation<K>(row.type, definition, null));
         }
     }

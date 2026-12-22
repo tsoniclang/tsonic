@@ -81,6 +81,8 @@ export class TypeRange implements ImplicitlyCopyable {
     }
 }
 
+export const noArguments = new TypeRange(0, 0, 0, false, false);
+
 export class Input implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly access: PassingMode;

@@ -1,8 +1,7 @@
 import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type mut } from "../platform/core.js";
-import { CallableHeader } from "../signatures/publication.js";
+import { is, type mut } from "../platform/core.js";
 import { kindUnion } from "../types/domains.js";
 import { ownedPassing, PassingMode } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -32,8 +31,7 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<Present>(meaning)) return meaning.access;
     if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
     if (is<DirectCall>(meaning)) {
-        const header = context.headers.at(meaning.target);
-        if (!is<CallableHeader>(header)) throw new Error("Missing call signature");
+        const header = meaning.target.header;
         const mode = context.headers.types().resultBinding(header.signature).access;
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
     }

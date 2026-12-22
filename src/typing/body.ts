@@ -1,15 +1,15 @@
-import { PairIndex } from "../base/pair-index.js";
 import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { PairIndex } from "../base/pair-index.js";
 import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, DirectCall, type ExpressionId, type Meaning, TypedExpression } from "./expressions.js";
-import { Places } from "./paths.js";
-import { Locals } from "./locals.js";
 import { Known } from "./known.js";
+import { Locals } from "./locals.js";
+import { Places } from "./paths.js";
 import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
+import type { Selected } from "./targets.js";
 
 class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
@@ -75,7 +75,7 @@ export class TypedRows {
         return this.statements.add(new TypedStatement(node, action));
     }
 
-    call(this: mut<TypedRows>, target: DeclarationId, receiver: ExpressionId | null,
+    call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
         inputs: IdList<TypedExpression>): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);

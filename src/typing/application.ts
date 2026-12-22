@@ -63,7 +63,7 @@ export class Apply implements ImplicitlyCopyable {
         let inputs = new IdList<TypedExpression>();
         let valid = target.acceptsReceiver(context, rows, reports);
         const receiver = target.receiver;
-        const access = context.headers.receiverAccess(target.target);
+        const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
             const grant = target.grant(context, i);

@@ -11,7 +11,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | File | Owns | Excludes |
 | --- | --- | --- |
 | signatures/specialize (not written yet) | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
-| typing/targets (not written yet) | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
+| typing/targets | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
 | typing/candidates (not written yet) | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
 | typing/attempt (not written yet) | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/inference (not written yet) | Equations, solutions and pending equations with the source of each | Checking a contextual body |
@@ -19,7 +19,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
-| instances/keys (not written yet) | Intern a declaration, owner and ordered arguments by value | Reachability |
+| instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
 | instances/template (not written yet) | Verified source body, the meanings of its local target ids and the outstanding checks | Checking syntax |
 | instances/substitute (not written yet) | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize (not written yet) | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |

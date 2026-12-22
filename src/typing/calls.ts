@@ -1,10 +1,10 @@
 import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { libraryFixedArray } from "../names/standard.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
+import { libraryFixedArray } from "../names/standard.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
@@ -17,56 +17,54 @@ import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
-import type { TypeId } from "../types/type-rows.js";
-import { type Context, unwritten } from "./context.js";
+import { noArguments, type TypeId } from "../types/type-rows.js";
 import { array, type Collection, factory } from "./arrays.js";
-import { Pattern } from "./patterns.js";
-import { ScalarCall } from "./conversions.js";
-import { Destination } from "./findings.js";
 import type { TypedRows } from "./body.js";
+import { type Context, unwritten } from "./context.js";
+import { ScalarCall } from "./conversions.js";
 import { DefaultObject, type ExpressionId } from "./expressions.js";
+import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { Grant, Explicit } from "./transfers.js";
 import type { Locals } from "./locals.js";
+import { Pattern } from "./patterns.js";
+import { declaredOwner, Selected } from "./targets.js";
+import { Grant, Explicit } from "./transfers.js";
 
 export class DeclaredCall implements ImplicitlyCopyable {
-    readonly target: DeclarationId;
-    readonly signature: TypeId;
-
+    readonly target: Selected;
     readonly result: TypeId;
     readonly receiver: ExpressionId | null;
 
-    constructor(target: DeclarationId, signature: TypeId, result: TypeId, receiver: ExpressionId | null) {
+    constructor(target: Selected, result: TypeId, receiver: ExpressionId | null) {
         this.result = result;
         this.receiver = receiver;
         this.target = target;
-        this.signature = signature;
     }
 
     private parameter(context: Context, position: uint32): NodeId {
         const syntax = context.bindings.syntax();
-        const definition = context.bindings.definition(this.target);
+        const definition = context.bindings.definition(this.target.declaration);
         const inputs = parameters(syntax, definition);
         if (inputs === null) throw new Error("Missing parameters for selected function");
         return syntax.child(definition, inputs.first + position);
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.parameter(context.headers.types().parameterType(this.signature, position),
+        return Destination.parameter(context.headers.types().parameterType(this.target.header.signature, position),
             this.parameter(context, position));
     }
 
     grant(context: Context, position: uint32): Grant {
-        const input = context.headers.types().input(this.signature, position);
+        const input = context.headers.types().input(this.target.header.signature, position);
         return new Grant(input.access, input.type, this.parameter(context, position));
     }
 
     acceptsReceiver(context: Context, rows: TypedRows, reports: mut<Reports>): boolean {
         const receiver = this.receiver;
         if (receiver === null) return true;
-        const definition = context.bindings.definition(this.target);
+        const definition = context.bindings.definition(this.target.declaration);
         const data = context.bindings.syntax().production(definition);
-        const mode = context.headers.receiverAccess(this.target);
+        const mode = this.target.header.receiver;
         if (!is<Routine>(data) || mode === null) throw new Error("Missing method receiver");
         const written = data.parameters.receiver;
         const site = written === null ? definition : written.of(definition);
@@ -152,7 +150,9 @@ export class Invocation implements ImplicitlyCopyable {
         const types = context.headers.types();
         if (!this.arity(syntax, context.bindings.nameNode(id), types.parameterCount(header.signature), reports)) return null;
         const result = constructed ?? types.resultType(header.signature);
-        return new DeclaredCall(id, header.signature, result, receiver);
+        const owner = declaredOwner(context.bindings, context.headers, id);
+        const target = new Selected(id, owner, noArguments, header);
+        return new DeclaredCall(target, result, receiver);
     }
 
     factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
