@@ -613,8 +613,8 @@ export class SignatureFormation {
             if (form === "Call" && syntax.typeArguments(target) !== null) {
                 const name = syntax.ungroup(syntax.child(target, 0));
                 if (syntax.kind(name) === "ValueName") {
-                    const value = bindings.callTarget(id, target);
-                    if (value !== "Absence" && value !== null && value.kind === "PatternOperation") pattern = syntax.typeArguments(target);
+                    const value = bindings.coreValue(bindings.callTarget(id, target));
+                    if (value !== null && value.kind === "PatternOperation") pattern = syntax.typeArguments(target);
                 }
             }
             if (form === "Arrow") {
@@ -641,8 +641,8 @@ export class SignatureFormation {
             if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
             if (form === "ConstructorTarget") {
                 const value = bindings.expressionValue(id, syntax.child(target, 0));
-                if (value !== "Absence" && value !== null && value.kind === "Constructor"
-                    && !this.pending.kinds.expect(syntax, types, target, value.owner, reports)) return false;
+                const declared = value === null ? null : value.classOwner();
+                if (declared !== null && !this.pending.kinds.expect(syntax, types, target, declared, reports)) return false;
             }
             const first = form === "TypeArguments" ? 0 : 1;
             for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {

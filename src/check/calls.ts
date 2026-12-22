@@ -3,9 +3,8 @@ import { extractable, ownedRoot } from "./fragments.js";
 import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
-import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { unreachable, conversionRule, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
+import { unreachable, conversionRule, type CoreValue, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -25,35 +24,38 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
-    const value = bindings.expressionValue(owner, name);
-    if (value === null) return bindings.missingValue(name, reports);
-    if (value !== "Absence" && value.kind === "Resource") {
+    const binding = bindings.expressionValue(owner, name);
+    if (binding === null) return bindings.missingValue(name, reports);
+    const value = bindings.coreValue(binding);
+    if (value !== null && value.kind === "Resource") {
         return constructResource(syntax, headers, builder, node, value, reports);
     }
-    if (value !== "Absence" && value.kind === "Collection" && value.name === "FixedArray") {
+    if (value !== null && value.kind === "Collection" && value.name === "FixedArray") {
         return arrayTarget(syntax, headers, builder, node, value, reports);
     }
-    if (value === "Absence" || value.kind !== "Constructor") {
-        const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.first)
-            : value.kind === "Constant" ? bindings.nameNode(value.owner)
-            : value.kind === "Local" ? syntax.child(value.declaration, 0)
-            : value.kind === "StaticParameter" ? syntax.child(value.binder, 0)
-            : value.kind === "Parameter" ? syntax.child(syntax.parameter(bindings.definition(owner), value.slot), 0) : null;
+    const classOwner = binding.classOwner();
+    if (classOwner === null) {
+        const first = binding.firstSource();
+        const site = binding.local() ?? binding.binder();
+        const slot = binding.slot();
+        const original = first !== null ? bindings.nameNode(first)
+            : site !== null ? syntax.child(site, 0)
+            : slot !== null ? syntax.child(syntax.parameter(bindings.definition(owner), slot), 0) : null;
         reports.report(Finding.notConstructible(syntax.span(name), original === null ? null : syntax.span(original),
             syntax.spelling(name)));
         return null;
     }
-    const declaration = bindings.definition(value.owner);
-    const origin = syntax.span(bindings.nameNode(value.owner));
+    const declaration = bindings.definition(classOwner);
+    const origin = syntax.span(bindings.nameNode(classOwner));
     const required = syntax.typeParameterCount(declaration);
     const supplied = syntax.childCount(target) - 1;
     if (required !== supplied) {
         reports.report(Finding.arity(syntax.span(target), origin, required, supplied));
         return null;
     }
-    const initializer = bindings.initializer(value.owner);
+    const initializer = bindings.initializer(classOwner);
     if (initializer !== null && syntax.restricted(bindings.definition(initializer))
-        && !sameDeclarationId(bindings.parent(owner), value.owner)) {
+        && !sameDeclarationId(bindings.parent(owner), classOwner)) {
         reports.report(Finding.member("FIELD02", syntax.span(name), syntax.span(bindings.nameNode(initializer))));
         return null;
     }
@@ -64,23 +66,23 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         reports.report(Finding.callArity(syntax.span(node), declared, arity, count));
         return null;
     }
-    let type = headers.declaredType(syntax, value.owner);
+    let type = headers.declaredType(syntax, classOwner);
     if (supplied !== 0) {
         if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
         let argumentsList = new TypeList();
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
-            if (headers.types().constructorArity(argument) !== headers.types().binderArity(value.owner, index)) return null;
-            const reason = headers.requirement(value.owner, index);
+            if (headers.types().constructorArity(argument) !== headers.types().binderArity(classOwner, index)) return null;
+            const reason = headers.requirement(classOwner, index);
             if (reason !== null && headers.types().kind(argument) === "Void") {
                 reports.report(reason.missing(syntax.span(syntax.child(target, index + 1))));
                 return null;
             }
-            headers.forwardRequirement(value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
+            headers.forwardRequirement(classOwner, index, argument, syntax.span(syntax.child(target, index + 1)));
             argumentsList.append(argument);
         }
-        type = headers.editTypes().nominal(value.owner, argumentsList, "Nominal");
+        type = headers.editTypes().nominal(classOwner, argumentsList, "Nominal");
     }
     builder.decide(name, new EvaluationAction("ConstructorName", type));
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));
@@ -120,19 +122,14 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     return target;
 }
 
-export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
-    reports: mut<Reports>): Family | Intrinsic | null {
-    const binding = bindings.callTarget(owner, call);
-    if (binding === null) return bindings.finFactory(owner, call);
-    if (binding === "Absence") return null;
-    if (binding.kind === "Family") return reports.admitWork("candidate", binding.count(), syntax.span(call)) ? binding : null;
+export function intrinsicCallee(binding: CoreValue | null): Intrinsic | null {
+    if (binding === null) return null;
     if (binding.kind === "Scalar" || binding.kind === "PatternOperation" || binding.kind === "CopyOperation"
         || binding.kind === "MoveOperation" || binding.kind === "ComptimeOperation" || binding.kind === "OverflowScope"
         || binding.kind === "UnsafeOperation") {
         return binding;
     }
-    if (binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
-        || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "Collection"
+    if (binding.kind === "Collection"
         || binding.kind === "Resource" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator"
         || binding.kind === "DropDecorator" || binding.kind === "FinishDecorator") {
         return null;

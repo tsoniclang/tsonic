@@ -629,6 +629,12 @@ the test facts to its choice or discard them. The choice keeps its
 discriminator facts across both arms. A logical join returns the combined
 facts to the walk. A statement branch owns the facts used on its edges.
 
+Keep a pending split across a suspended child or argument inquiry. If
+the child fails and checking abandons the statement, unwind unfinished
+expression splits from inner to outer. Rewind changes to each split's
+entry mark and restore its reachability and enclosing boundary before
+checking the next statement. A failed arm supplies no normal join.
+
 Use one source cursor for body checking and exit validation. A Branch
 decision checks its discriminator once; its children after the test are
 statement edges, never extra arguments to that test. On an established

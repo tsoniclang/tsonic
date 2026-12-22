@@ -139,9 +139,9 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if ((role === null) !== (decorator === null)) throw new Error("Crossed declaration decorator");
         if (decorator !== null) {
             const site = syntax.child(decorator, 0);
-            const resolved = bindings.moduleValue(site);
+            const resolved = bindings.coreValue(bindings.moduleValue(site));
             if (bodies.useAt(decorator, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
-                || role === null || resolved === null || resolved === "Absence" || resolved.kind !== role.kind
+                || role === null || resolved === null || resolved.kind !== role.kind
                 || resolved.position !== role.position
                 || (role.kind === "ReferenceDecorator" ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
                 throw new Error("Invalid declaration decorator");
@@ -218,9 +218,9 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (key !== null) {
             const base = syntax.child(key, 0);
             const slot = bindings.operatorMethod(declaration);
-            const table = bindings.moduleValue(base);
+            const table = bindings.coreValue(bindings.moduleValue(base));
             if (parent === null || slot === null || !bindings.hasOperator(parent, slot)
-                || table === null || table === "Absence" || table.kind !== "OperatorTable" || table.position !== slot.tablePosition
+                || table === null || table.kind !== "OperatorTable" || table.position !== slot.tablePosition
                 || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
         } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null

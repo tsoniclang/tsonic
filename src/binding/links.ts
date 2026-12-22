@@ -1,5 +1,5 @@
 import { type StandardModule, CoreCatalog, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
-import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
+import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -22,13 +22,11 @@ export class TypeBinding implements ImplicitlyCopyable {
 }
 
 export class Family implements ImplicitlyCopyable {
-    readonly kind: "Family";
     readonly first: DeclarationId;
     private readonly tail: uint32 | null;
     private readonly width: uint32;
 
     private constructor(first: DeclarationId, tail: uint32 | null, width: uint32) {
-        this.kind = "Family";
         this.first = first;
         this.tail = tail;
         this.width = width;
@@ -54,32 +52,38 @@ export class Family implements ImplicitlyCopyable {
     }
 }
 
-export class Constructor implements ImplicitlyCopyable {
-    readonly kind: "Constructor";
-    readonly owner: DeclarationId;
+export class ValueBinding implements ImplicitlyCopyable {
+    private readonly role: uint32;
+    private readonly index: uint32;
+    readonly family: Family | null;
 
-    constructor(owner: DeclarationId) {
-        this.kind = "Constructor";
-        this.owner = owner;
+    private constructor(role: uint32, index: uint32, family: Family | null) {
+        this.role = role;
+        this.index = index;
+        this.family = family;
     }
+
+    static functions(family: Family): ValueBinding { return new ValueBinding(0, family.first.index(), family); }
+    static classValue(owner: DeclarationId): ValueBinding { return new ValueBinding(1, owner.index(), null); }
+    static moduleConstant(owner: DeclarationId): ValueBinding { return new ValueBinding(2, owner.index(), null); }
+    static standard(value: CoreValue): ValueBinding { return new ValueBinding(3, value.position, null); }
+    static absent(): ValueBinding { return new ValueBinding(4, 0, null); }
+    static localValue(site: NodeId): ValueBinding { return new ValueBinding(5, site.index(), null); }
+    static parameter(slot: uint32): ValueBinding { return new ValueBinding(6, slot, null); }
+    static staticParameter(site: NodeId): ValueBinding { return new ValueBinding(7, site.index(), null); }
+
+    firstSource(): DeclarationId | null { return this.role <= 2 ? new DeclarationId(this.index) : null; }
+    classOwner(): DeclarationId | null { return this.role === 1 ? new DeclarationId(this.index) : null; }
+    constant(): DeclarationId | null { return this.role === 2 ? new DeclarationId(this.index) : null; }
+    corePosition(): uint32 | null { return this.role === 3 ? this.index : null; }
+    absence(): boolean { return this.role === 4; }
+    local(): NodeId | null { return this.role === 5 ? new NodeId(this.index) : null; }
+    slot(): uint32 | null { return this.role === 6 ? this.index : null; }
+    binder(): NodeId | null { return this.role === 7 ? new NodeId(this.index) : null; }
 }
 
-export class Constant implements ImplicitlyCopyable {
-    readonly kind: "Constant";
-    readonly owner: DeclarationId;
-
-    constructor(owner: DeclarationId) {
-        this.kind = "Constant";
-        this.owner = owner;
-    }
-}
-
-type SourceValue = Family | Constructor | Constant;
-export type ModuleValue = SourceValue | CoreValue;
-
-function firstSource(value: ModuleValue | null): DeclarationId | null {
-    if (value !== null && (value.kind === "Constructor" || value.kind === "Constant")) return value.owner;
-    return value !== null && value.kind === "Family" ? value.first : null;
+function firstSource(value: ValueBinding | null): DeclarationId | null {
+    return value === null ? null : value.firstSource();
 }
 
 export class Heads {
@@ -87,15 +91,15 @@ export class Heads {
     private types: List<TypeBinding>;
     private typeNames: Uint32Vector;
     private values: Uint32Vector;
-    private sourceValues: List<SourceValue>;
+    private sourceValues: List<ValueBinding>;
     private tails: List<Uint32Vector> | null;
-    private published: List<SourceValue | null>;
+    private published: List<ValueBinding | null>;
 
     constructor(syntax: Syntax, prelude: boolean) {
         this.types = createList<TypeBinding>();
-        this.sourceValues = createList<SourceValue>();
+        this.sourceValues = createList<ValueBinding>();
         this.tails = null;
-        this.published = createList<SourceValue | null>();
+        this.published = createList<ValueBinding | null>();
         this.core = new CoreCatalog(prelude);
         this.typeNames = new Uint32Vector(syntax.nameCount());
         this.values = new Uint32Vector(syntax.nameCount());
@@ -142,21 +146,24 @@ export class Heads {
     intrinsic(module: StandardModule, name: string): Targets | null {
         const binding = this.core.lookup(module, name);
         if (binding === null) return null;
-        return new Targets(typeRole(binding) === null ? 0 : binding.position + 1, valueRole(binding));
+        const value = valueRole(binding);
+        return new Targets(typeRole(binding) === null ? 0 : binding.position + 1, value === null ? null : ValueBinding.standard(value));
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {
         const row = this.values.at(name.index());
         const head = syntax.kind(syntax.definition(id.index()));
         if (row === 0) {
-            appendRow(this.sourceValues, head === "Class" ? new Constructor(id)
-                : head === "ModuleConstant" ? new Constant(id) : Family.single(id));
+            appendRow(this.sourceValues, head === "Class" ? ValueBinding.classValue(id)
+                : head === "ModuleConstant" ? ValueBinding.moduleConstant(id) : ValueBinding.functions(Family.single(id)));
             this.values.replace(name.index(), rowCount(this.sourceValues));
         } else {
-            const prior: SourceValue = rowAt(this.sourceValues, row - 1);
-            if ((head !== "Function" && head !== "ExternalFunction") || prior.kind !== "Family") return firstSource(prior);
-            const extended = this.extend(prior, id, syntax.definitionCount());
-            replaceRow<SourceValue>(this.sourceValues, row - 1, extended);
+            const prior: ValueBinding = rowAt(this.sourceValues, row - 1);
+            const family = prior.family;
+            if (family === null) return prior.firstSource();
+            if (head !== "Function" && head !== "ExternalFunction") return family.first;
+            const extended = this.extend(family, id, syntax.definitionCount());
+            replaceRow<ValueBinding>(this.sourceValues, row - 1, ValueBinding.functions(extended));
         }
         return null;
     }
@@ -170,32 +177,38 @@ export class Heads {
         return family.extend(this.tails, id, maximum);
     }
 
-    private visible(this: mut<Heads>, syntax: Syntax, family: Family): Family | null {
+    private visible(this: mut<Heads>, syntax: Syntax, value: ValueBinding): ValueBinding | null {
+        const family = value.family;
+        if (family === null) {
+            const owner = value.firstSource();
+            if (owner === null) throw new Error("Missing declaration for source value");
+            return syntax.isExported(syntax.definition(owner.index())) ? value : null;
+        }
         let count: uint32 = 0;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
             if (syntax.isExported(syntax.definition(this.overload(family, slot).index()))) count += 1;
         }
         if (count === 0) return null;
-        if (count === family.count()) return family;
+        if (count === family.count()) return value;
         let subset: Family | null = null;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
             const id = this.overload(family, slot);
             if (!syntax.isExported(syntax.definition(id.index()))) continue;
             subset = subset === null ? Family.single(id) : this.extend(subset, id, syntax.definitionCount());
         }
-        return subset;
+        if (subset === null) throw new Error("Missing exported overload");
+        return ValueBinding.functions(subset);
     }
 
     close(this: mut<Heads>, syntax: Syntax): void {
         for (let row: uint32 = 0; row < rowCount(this.sourceValues); row += 1) {
-            const value: SourceValue = rowAt(this.sourceValues, row);
-            const exported = value.kind === "Family" ? this.visible(syntax, value)
-                : syntax.isExported(syntax.definition(value.owner.index())) ? value : null;
+            const value: ValueBinding = rowAt(this.sourceValues, row);
+            const exported = this.visible(syntax, value);
             appendRow(this.published, exported);
         }
     }
 
-    value(name: NameId, external: boolean): SourceValue | null {
+    value(name: NameId, external: boolean): ValueBinding | null {
         const row = this.values.at(name.index());
         if (row === 0) return null;
         return external ? rowAt(this.published, row - 1) : rowAt(this.sourceValues, row - 1);
@@ -216,9 +229,9 @@ export class Heads {
 
 class Targets implements ImplicitlyCopyable {
     readonly type: uint32;
-    readonly value: ModuleValue | null;
+    readonly value: ValueBinding | null;
 
-    constructor(type: uint32, value: ModuleValue | null) {
+    constructor(type: uint32, value: ValueBinding | null) {
         this.type = type;
         this.value = value;
     }
@@ -227,9 +240,9 @@ class Targets implements ImplicitlyCopyable {
 export class NamedLink implements ImplicitlyCopyable {
     readonly module: Destination;
     readonly type: uint32;
-    readonly value: ModuleValue | null;
+    readonly value: ValueBinding | null;
 
-    constructor(module: Destination, type: uint32, value: ModuleValue | null) {
+    constructor(module: Destination, type: uint32, value: ValueBinding | null) {
         if (type === 0 && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;
@@ -458,7 +471,7 @@ export class Links {
         return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
     }
 
-    value(heads: Heads, name: NameId, external: boolean): ModuleValue | null {
+    value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
         return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
     }

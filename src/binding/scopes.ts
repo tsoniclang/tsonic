@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { coreModule, unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, typeRole, valueRole } from "../model/core.js";
+import { coreModule, unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
-import { Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
+import { Family, Heads, Links, ValueBinding, type NamedLink, TypeBinding } from "./links.js";
 import { Captures, type CaptureUse, LexicalNames } from "./locals.js";
 
 export class StaticInput implements ImplicitlyCopyable {
@@ -18,36 +18,6 @@ export class StaticInput implements ImplicitlyCopyable {
 }
 
 export const extentInput = new StaticInput(null);
-
-class Local implements ImplicitlyCopyable {
-    readonly kind: "Local";
-    readonly declaration: NodeId;
-    constructor(declaration: NodeId) {
-        this.kind = "Local";
-        this.declaration = declaration;
-    }
-}
-
-class Parameter implements ImplicitlyCopyable {
-    readonly kind: "Parameter";
-    readonly slot: uint32;
-    constructor(slot: uint32) {
-        this.kind = "Parameter";
-        this.slot = slot;
-    }
-}
-
-class StaticParameter implements ImplicitlyCopyable {
-    readonly kind: "StaticParameter";
-    readonly owner: DeclarationId;
-    readonly binder: NodeId;
-
-    constructor(owner: DeclarationId, binder: NodeId) {
-        this.kind = "StaticParameter";
-        this.owner = owner;
-        this.binder = binder;
-    }
-}
 
 export class InputSource implements ImplicitlyCopyable {
     readonly local: NodeId | null;
@@ -67,7 +37,7 @@ export class InputSource implements ImplicitlyCopyable {
 
 const parameterInput = InputSource.parameter();
 
-export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
+const absentValue = ValueBinding.absent();
 
 export function sameOperatorFamily(left: Family, right: Family): boolean {
     return left.first.index() === right.first.index();
@@ -175,7 +145,7 @@ export class Bindings {
 
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.rows.heads, name, false);
-        return value !== null && value.kind === "Family" ? value : null;
+        return value === null ? null : value.family;
     }
 
     overload(family: Family, position: uint32): DeclarationId {
@@ -184,7 +154,7 @@ export class Bindings {
 
     exportedValue(name: NameId): Family | null {
         const value = this.symbols.value(this.rows.heads, name, true);
-        return value !== null && value.kind === "Family" ? value : null;
+        return value === null ? null : value.family;
     }
 
     moduleScope(id: DeclarationId): ScopeId {
@@ -285,11 +255,11 @@ export class Bindings {
         return this.rows.variables.lookup(parent, name.index());
     }
 
-    staticParameter(owner: DeclarationId, name: NameId): StaticParameter | null {
+    private staticParameter(owner: DeclarationId, name: NameId): TypeBinding | null {
         const code = this.variable(owner.index(), name);
         if (code === null) return null;
         const variable = this.rows.heads.sourceType(code);
-        return this.staticBound(variable.site) === null ? null : new StaticParameter(variable.owner, variable.site);
+        return this.staticBound(variable.site) === null ? null : variable;
     }
 
     staticBound(binder: NodeId): NodeId | null {
@@ -304,7 +274,7 @@ export class Bindings {
         const slot = this.signaturePosition(owner, name);
         if (slot !== null) return this.tree.parameter(this.definition(owner), slot);
         const input = this.staticParameter(owner, name);
-        return input !== null && input.owner.index() === owner.index() ? input.binder : null;
+        return input !== null && input.owner.index() === owner.index() ? input.site : null;
     }
 
     hasInputCandidates(): boolean { return this.rows.inputs.count() !== 0 && this.rows.inputBinders.count() !== 0; }
@@ -407,8 +377,8 @@ export class Bindings {
         if (syntax.kind(member) !== "Member" || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
         const base = syntax.ungroup(syntax.child(member, 0));
         if (syntax.kind(base) !== "ValueName") return null;
-        const value = this.expressionValue(owner, base);
-        return value !== "Absence" && value !== null && value.kind === "Collection" && value.name === "Fin" ? value : null;
+        const value = this.coreValue(this.expressionValue(owner, base));
+        return value !== null && value.kind === "Collection" && value.name === "Fin" ? value : null;
     }
 
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
@@ -420,7 +390,7 @@ export class Bindings {
             throw new Error("Expected value in this initializer");
         }
         const row = this.rows.resolutions.at(node.index());
-        return row === 0 ? this.moduleValue(node) : new Local(new NodeId(row - 1));
+        return row === 0 ? this.moduleValue(node) : ValueBinding.localValue(new NodeId(row - 1));
     }
 
     value(scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -431,23 +401,33 @@ export class Bindings {
             throw new Error("Expected value in this module");
         }
         const row = this.rows.resolutions.at(node.index());
-        if (row !== 0) return new Local(new NodeId(row - 1));
+        if (row !== 0) return ValueBinding.localValue(new NodeId(row - 1));
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
-        if (position !== null) return new Parameter(position);
-        return this.staticParameter(owner, name) ?? this.moduleValue(node);
+        if (position !== null) return ValueBinding.parameter(position);
+        const parameter = this.staticParameter(owner, name);
+        return parameter === null ? this.moduleValue(node) : ValueBinding.staticParameter(parameter.site);
     }
 
-    moduleValue(node: NodeId): ModuleValue | "Absence" | null {
+    coreValue(binding: ValueBinding | null): CoreValue | null {
+        const position = binding === null ? null : binding.corePosition();
+        if (position === null) return null;
+        const value = valueRole(this.core().at(position));
+        if (value === null) throw new Error("Type-only standard declaration");
+        return value;
+    }
+
+    moduleValue(node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const name = syntax.nameId(node);
         const value = this.symbols.value(this.rows.heads, name, false);
         if (value !== null) return value;
         if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
         const text = syntax.spelling(node);
-        if (text === "undefined") return "Absence";
+        if (text === "undefined") return absentValue;
         const core = this.core().prelude ? this.core().lookup(coreModule, text) : null;
-        return valueRole(core);
+        const role = valueRole(core);
+        return role === null ? null : ValueBinding.standard(role);
     }
 
     exported(id: DeclarationId): boolean {
@@ -461,17 +441,18 @@ export class Bindings {
 
     private bindOperator(this: mut<Bindings>, method: DeclarationId,
         base: NodeId, reports: mut<Reports>): boolean {
-        const table = this.moduleValue(base);
+        const binding = this.moduleValue(base);
         const name = this.nameNode(method);
         const owner = this.parent(method);
         if (owner === null) throw new Error("Operator outside a class");
-        if (table === null) {
+        if (binding === null) {
             this.missingValue(base, reports);
             return !reports.stopped();
         }
-        if (table === "Absence" || table.kind !== "OperatorTable") {
-            const original = table === "Absence" ? null : table.kind === "Constructor" || table.kind === "Constant" ? this.nameNode(table.owner)
-                : table.kind === "Family" ? this.nameNode(table.first) : null;
+        const table = this.coreValue(binding);
+        if (table === null || table.kind !== "OperatorTable") {
+            const first = binding.firstSource();
+            const original = first === null ? null : this.nameNode(first);
             return reports.report(Finding.operator("OP01", this.tree.span(base), original === null ? null : this.tree.span(original)));
         }
         const slot = operatorKey(this.tree.spelling(name));
@@ -505,8 +486,9 @@ export class Bindings {
                 if (this.staticParameter(owner, name) !== null) return;
             }
             const value = this.moduleValue(site);
-            if (value === "Absence" || value === null || value.kind !== "Constant") return;
-            source = InputSource.fromConstant(value.owner);
+            const constant = value === null ? null : value.constant();
+            if (constant === null) return;
+            source = InputSource.fromConstant(constant);
         }
         if (binder !== null) this.rows.inputBinders.insert(site.index(), 0, binder.index());
         this.rows.inputs.insert(site.index(), 0, rowCount(this.rows.sources));
@@ -562,8 +544,8 @@ export class Bindings {
                 && this.tree.kind(this.tree.ungroup(this.tree.child(node, 0))) === "ValueName"
                 && this.tree.kind(this.tree.ungroup(this.tree.argument(node, 0))) === "Arrow") inlineCall = node;
             if (kind === "Arrow") {
-                const target = inlineCall === null ? null : this.callTarget(this.declarationAt(next - 1), inlineCall);
-                if (target === "Absence" || target === null || target.kind !== "UnsafeOperation" || this.tree.parameterCount(node) !== 0) pendingArrow = node;
+                const target = inlineCall === null ? null : this.coreValue(this.callTarget(this.declarationAt(next - 1), inlineCall));
+                if (target === null || target.kind !== "UnsafeOperation" || this.tree.parameterCount(node) !== 0) pendingArrow = node;
                 inlineCall = null;
             }
             if (kind === "Catch") pendingCatch = node;
@@ -597,22 +579,24 @@ export class Bindings {
                 const name = this.tree.child(node, 0);
                 const binder = this.staticParameter(owner, this.tree.nameId(name));
                 if (binder !== null && binder.owner.index() === owner.index()
-                    && !reports.report(Finding.duplicate(this.tree.span(name), this.tree.span(this.tree.child(binder.binder, 0))))) return false;
+                    && !reports.report(Finding.duplicate(this.tree.span(name), this.tree.span(this.tree.child(binder.site, 0))))) return false;
             }
             if (kind === "OperatorBase") {
                 const method = this.declarationAt(next - 1);
                 if (!this.bindOperator(method, node, reports)) return false;
             }
             if (kind === "DecoratorName") {
-                const value = this.moduleValue(node);
+                const binding = this.moduleValue(node);
+                const value = this.coreValue(binding);
                 const name = this.tree.nameId(node);
                 const target = this.tree.kind(this.tree.definition(next - 1));
-                if (value !== "Absence" && ((value !== null && value.kind === "ReferenceDecorator" && target === "Class")
-                    || ((value !== null && (value.kind === "DropDecorator" || value.kind === "FinishDecorator")) && target === "Method"))) {
+                if (value !== null && ((value.kind === "ReferenceDecorator" && target === "Class")
+                    || ((value.kind === "DropDecorator" || value.kind === "FinishDecorator") && target === "Method"))) {
                     this.rows.decorators.insert(next - 1, 0, value.position);
                 } else if (!this.broken(name, false)) {
-                    const origin = value === "Absence" ? null : value !== null && value.kind === "Family" ? this.nameNode(value.first)
-                        : value !== null && (value.kind === "Constructor" || value.kind === "Constant") ? this.nameNode(value.owner) : this.symbols.importedType(name);
+                    const first = binding === null ? null : binding.firstSource();
+                    const origin = first !== null ? this.nameNode(first)
+                        : binding !== null && binding.absence() ? null : this.symbols.importedType(name);
                     if (!reports.report(Finding.invalidDecorator(this.tree.span(node), this.tree.spelling(node),
                         origin === null ? null : this.tree.span(origin)))) return false;
                 }
@@ -625,12 +609,13 @@ export class Bindings {
             let factory = false;
             if (kind === "TypeArguments" && pendingCall !== null) {
                 const owner = this.declarationAt(next - 1);
-                const value = this.callTarget(owner, pendingCall);
-                if (value !== "Absence" && value !== null && value.kind === "PatternOperation") {
+                const binding = this.callTarget(owner, pendingCall);
+                const value = this.coreValue(binding);
+                if (value !== null && value.kind === "PatternOperation") {
                     patternCall = pendingCall;
                     patternEnd = this.tree.subtreeEnd(node);
                 }
-                factory = value === null && this.tree.childCount(node) === 1 && this.finFactory(owner, pendingCall) !== null;
+                factory = binding === null && this.tree.childCount(node) === 1 && this.finFactory(owner, pendingCall) !== null;
                 pendingCall = null;
             }
             if (kind === "TypeArguments" && position >= patternEnd) {
@@ -695,21 +680,23 @@ export class Bindings {
                 if (kind === "ValueName" && arrows.count() !== 0) {
                     const owner = this.declarationAt(next - 1);
                     const value = this.expressionValue(owner, node);
-                    if (value !== null && value !== "Absence") {
-                        const root = value.kind === "Local" ? value.declaration
-                            : value.kind === "Parameter" ? this.tree.parameter(this.definition(owner), value.slot) : null;
+                    if (value !== null) {
+                        const slot = value.slot();
+                        const root = slot === null ? value.local() : this.tree.parameter(this.definition(owner), slot);
                         if (root !== null && !this.rows.captures.record(this.tree, arrows, node, root, reports)) return false;
                     }
                 }
                 if (kind === "ConstructorName") {
                     const owner = this.declarationAt(next - 1);
                     const binding = this.expressionValue(owner, node);
-                    if (binding !== "Absence" && binding !== null && binding.kind === "Constructor") {
-                        const parameters = this.tree.typeParameters(this.definition(binding.owner));
+                    const declared = binding === null ? null : binding.classOwner();
+                    const role = this.coreValue(binding);
+                    if (declared !== null) {
+                        const parameters = this.tree.typeParameters(this.definition(declared));
                         if (parameters !== null) this.bindInputs(locals, owner, new NodeId(position - 1), parameters);
-                    } else if (binding !== "Absence" && binding !== null && binding.kind === "Collection") {
+                    } else if (role !== null && role.kind === "Collection") {
                         const application = new NodeId(position - 1);
-                        if (this.tree.childCount(application) === binding.arity() + 1) {
+                        if (this.tree.childCount(application) === role.arity() + 1) {
                             this.bindExtent(locals, owner, application);
                         }
                     }

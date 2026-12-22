@@ -63,9 +63,10 @@ export class ModuleValues {
                 continue;
             }
             const target = bindings.expressionValue(owner, site);
-            if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(syntax, target.owner)) continue;
-            if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
-            builder.preparation.needType(syntax, target.owner, site, reports, null);
+            const constant = target === null ? null : target.constant();
+            if (constant === null || headers.resolved(syntax, constant)) continue;
+            if (syntax.localType(bindings.definition(constant)) !== null) continue;
+            builder.preparation.needType(syntax, constant, site, reports, null);
             if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
         }
         return true;

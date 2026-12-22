@@ -139,8 +139,8 @@ export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: Decla
     let site = syntax.ungroup(node);
     let movement: MoveOperation | null = null;
     if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
-        const operation = bindings.callTarget(owner, site);
-        if (operation === "Absence" || operation === null || operation.kind !== "MoveOperation") return null;
+        const operation = bindings.coreValue(bindings.callTarget(owner, site));
+        if (operation === null || operation.kind !== "MoveOperation") return null;
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }

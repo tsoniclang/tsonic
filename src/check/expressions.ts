@@ -16,7 +16,7 @@ import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./ref
 import { arithmetic, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, Candidates } from "./selection.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
-import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type Intrinsic } from "./calls.js";
+import { checkCall, checkConstruction, constructionTarget, fixedInput, intrinsicCallee, type Intrinsic } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
@@ -87,15 +87,17 @@ export class Visit {
         this.checked = checked;
         this.node = node;
         this.resultPosition = resultPosition;
-        const named = form === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
-        if (named !== null && named.kind === "Family") {
-            this.candidates = Candidates.declarations(named, null);
-            this.intrinsic = null;
-        } else this.intrinsic = named;
+        const named = form === "Call" ? bindings.callTarget(owner, node) : null;
+        const family = named === null ? null : named.family;
+        if (family !== null && reports.admitWork("candidate", family.count(), syntax.span(node))) {
+            this.candidates = Candidates.declarations(family, null);
+        }
+        this.intrinsic = form !== "Call" ? null : named === null ? bindings.finFactory(owner, node)
+            : intrinsicCallee(bindings.coreValue(named));
         this.next = form === "For" ? syntax.loopInitializer(node) === null ? 0 : 1
             : form === "UninitializedLet" || form === "Arrow" ? syntax.childCount(node)
             : form === "Let" || form === "Const" || form === "Using" ? syntax.childCount(node) - 1
-            : form === "Construct" || named !== null ? 1 : 0;
+            : form === "Construct" || this.candidates !== null || this.intrinsic !== null ? 1 : 0;
     }
 
     selectMethods(this: mut<Visit>, methods: owned<Candidates>): void {
@@ -214,6 +216,10 @@ export class Visit {
         return this.choice.compose(syntax, builder, owner, locals, headers, this.node, composed, reports);
     }
 
+    abandonArms(locals: mut<LocalFlow>, reports: mut<Reports>): void {
+        if (this.choice !== null) this.choice.abandon(locals.writes, reports);
+    }
+
     finishArms(this: mut<Visit>, headers: mut<Headers>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
         if (this.choice === null) return true;
         if (!this.choice.finish(locals, headers, reports)) return false;
@@ -238,35 +244,38 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const node = visit.node;
     const target = bindings.expressionValue(owner, node);
     if (target === null) return bindings.missingValue(node, reports);
-    if (target === "Absence") return new EvaluationAction("Absence", headers.editTypes().primitive("Absence"));
-    if (target.kind === "Local") {
-        return locals.access(syntax, headers.types(), builder, node, target.declaration,
+    if (target.absence()) return new EvaluationAction("Absence", headers.editTypes().primitive("Absence"));
+    const local = target.local();
+    if (local !== null) {
+        return locals.access(syntax, headers.types(), builder, node, local,
             visit.position, visit.resultPosition, reports);
     }
-    if (target.kind === "StaticParameter") {
-        const variable = headers.typeAt(target.binder);
+    const binder = target.binder();
+    if (binder !== null) {
+        const variable = headers.typeAt(binder);
         if (variable === null) return null;
         const domain = headers.types().staticDomain(variable);
         if (domain === null) return null;
         if (!builder.preparation.trial() && visit.position.destination()) {
-            reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(syntax.child(target.binder, 0))));
+            reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(syntax.child(binder, 0))));
             return null;
         }
         return new StaticRead(domain, variable);
     }
-    if (target.kind === "Constant") {
-        if (!builder.preparation.requireHeader(syntax, headers.inputs, target.owner, node, reports)) return null;
-        if (!headers.resolved(syntax, target.owner)) {
-            if (syntax.localType(bindings.definition(target.owner)) === null) {
+    const constant = target.constant();
+    if (constant !== null) {
+        if (!builder.preparation.requireHeader(syntax, headers.inputs, constant, node, reports)) return null;
+        if (!headers.resolved(syntax, constant)) {
+            if (syntax.localType(bindings.definition(constant)) === null) {
                 const active = builder.preparation.current();
                 if (active === null || !active.initializing) {
-                    builder.preparation.needType(syntax, target.owner, node, reports, null);
+                    builder.preparation.needType(syntax, constant, node, reports, null);
                 }
             }
             return null;
         }
-        const origin = bindings.nameNode(target.owner);
-        const type = headers.declaredType(syntax, target.owner);
+        const origin = bindings.nameNode(constant);
+        const type = headers.declaredType(syntax, constant);
         if (!builder.preparation.trial() && visit.position.destination()) {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
@@ -276,19 +285,12 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 syntax.span(origin), "ImplicitlyCopyable", headers.types().kind(type)));
             return null;
         }
-        return new ConstantRead(type, target.owner, bindings.definition(target.owner), visit.resultPosition);
+        return new ConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
     }
-    if (target.kind === "Constructor" && visit.position.receiver()) {
-        return new ClassQualifier(headers.editTypes().primitive("Void"), target.owner);
-    }
-    if (target.kind !== "Parameter" && target.kind !== "Family") {
-        reports.report(Finding.unselected(syntax.span(node), target.kind === "Constructor"
-            ? syntax.span(bindings.nameNode(target.owner)) : null));
-        return null;
-    }
-    if (target.kind === "Family") {
-        const first = target.first;
-        if (target.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
+    const family = target.family;
+    if (family !== null) {
+        const first = family.first;
+        if (family.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
             reports.report(Finding.unselected(syntax.span(node), syntax.span(bindings.nameNode(first))));
             return null;
         }
@@ -307,7 +309,15 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return new NamedFunction("FunctionValue", headers.callableType(syntax, first), first, 0, null);
     }
-    const position = target.slot;
+    const position = target.slot();
+    if (position === null) {
+        const classOwner = target.classOwner();
+        if (classOwner !== null && visit.position.receiver()) {
+            return new ClassQualifier(headers.editTypes().primitive("Void"), classOwner);
+        }
+        reports.report(Finding.unselected(syntax.span(node), classOwner === null ? null : syntax.span(bindings.nameNode(classOwner))));
+        return null;
+    }
     const signature = headers.callableType(syntax, owner);
     const storage = headers.types().parameterType(signature, position);
     const binding = syntax.parameter(bindings.definition(owner), position);

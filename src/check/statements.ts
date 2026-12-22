@@ -61,6 +61,13 @@ export class Statement {
         this.preview = null;
     }
 
+    abandon(this: mut<Statement>, locals: mut<LocalFlow>, reports: mut<Reports>): void {
+        while (rowCount(this.pending) !== 0 && !reports.stopped()) {
+            const visit = popRow(this.pending);
+            visit.abandonArms(locals, reports);
+        }
+    }
+
     paused(): boolean { return this.suspended !== null || this.inspect; }
 
     returnsValue(headers: Headers): boolean {
@@ -125,7 +132,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         cursor.failed = false;
         cursor.inspect = false;
         cursor.suspended = null;
-        while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
+        cursor.abandon(locals, reports);
         return null;
     }
     if (!cursor.paused()) {
@@ -156,7 +163,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     }
     cursor.inspect = false;
     const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, reports);
-    if (result === null && !cursor.paused()) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
+    if (result === null && !cursor.paused()) cursor.abandon(locals, reports);
     return result;
 }
 
@@ -287,16 +294,17 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (reports.stopped()) return null;
             continue;
         }
-        let visit = popRow(cursor.pending);
         let branch: Edges | null = null;
         if (kind === "LogicalAnd" || kind === "LogicalOr") {
-            composed = visit.compose(syntax, builder, definition, headers, locals, composed, reports);
+            composed = current.compose(syntax, builder, definition, headers, locals, composed, reports);
             if (composed === null) return null;
         } else if (kind !== "GroupedExpression" && kind !== "LogicalNot") {
             if (kind === "If" || kind === "For" || kind === "While") branch = composed;
             composed = null;
         }
-        if (!visit.finishArms(headers, locals, reports) || builder.preparation.pending()) return null;
+        if (!current.finishArms(headers, locals, reports)) return null;
+        let visit = popRow(cursor.pending);
+        if (builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;

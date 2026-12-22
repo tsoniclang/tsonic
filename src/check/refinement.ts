@@ -272,6 +272,12 @@ export class ExpressionChoice {
             this.first, this.second, this.site, reports);
     }
 
+    abandon(writes: mut<Initialization>, reports: mut<Reports>): void {
+        if (!writes.rewind(this.split.mark, this.site, reports)) return;
+        writes.restoreBoundary(this.split);
+        writes.enter(this.live);
+    }
+
     finish(this: mut<ExpressionChoice>, locals: mut<LocalFlow>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
         locals.writes.enter(this.live);

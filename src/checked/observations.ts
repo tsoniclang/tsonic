@@ -104,7 +104,8 @@ export class CheckedLink {
 
     valueCore(): CoreRef | null {
         const binding = this.#binding.value;
-        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" || binding.kind === "Constant" ? null : issueCredential(this.#data.refs.core, binding.position);
+        const position = binding === null ? null : binding.corePosition();
+        return position === null ? null : issueCredential(this.#data.refs.core, position);
     }
 
     typeDeclaration(): DeclarationRef | null {
@@ -115,17 +116,19 @@ export class CheckedLink {
     valueCount(): uint32 {
         const binding = this.#binding.value;
         if (binding === null) return 0;
-        if (binding.kind === "Constructor" || binding.kind === "Constant") return 1;
-        return binding.kind === "Family" ? binding.count() : 0;
+        if (binding.family !== null) return binding.family.count();
+        return binding.firstSource() === null ? 0 : 1;
     }
 
     valueAt(position: uint32): DeclarationRef {
-        const family = this.#binding.value;
-        if (family !== null && (family.kind === "Constructor" || family.kind === "Constant") && position === 0) {
-            return issueCredential(this.#data.refs.declaration, family.owner.index());
+        const binding = this.#binding.value;
+        if (binding === null) invalidRange("Missing source value");
+        if (binding.family !== null) {
+            return issueCredential(this.#data.refs.declaration, this.#data.bindings.overload(binding.family, position).index());
         }
-        if (family === null || family.kind !== "Family") invalidRange("Not a source family");
-        return issueCredential(this.#data.refs.declaration, this.#data.bindings.overload(family, position).index());
+        const first = binding.firstSource();
+        if (first === null || position !== 0) invalidRange("Not a source declaration");
+        return issueCredential(this.#data.refs.declaration, first.index());
     }
 }
 

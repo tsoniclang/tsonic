@@ -258,12 +258,12 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (kind !== "ValueName") continue;
         const binding = bindings.expressionValue(owner, node);
         if (binding === null) return false;
-        if (binding === "Absence") continue;
-        if (binding.kind === "StaticParameter" || binding.kind === "Constant") return false;
-        if (binding.kind === "Family") {
-            if (!reports.admitWork("dependency", binding.count(), syntax.span(node))) return false;
-            for (let slot: uint32 = 0; slot < binding.count(); slot += 1) {
-                if (syntax.isTemplate(bindings.overload(binding, slot).index())) return false;
+        if (binding.binder() !== null || binding.constant() !== null) return false;
+        const family = binding.family;
+        if (family !== null) {
+            if (!reports.admitWork("dependency", family.count(), syntax.span(node))) return false;
+            for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
+                if (syntax.isTemplate(bindings.overload(family, slot).index())) return false;
             }
         }
     }
