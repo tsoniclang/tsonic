@@ -36,14 +36,14 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/assignment (not written yet) | First store and compound read, compute and write | Deciding releases |
 | lowering/loops (not written yet) | Initializer, guarded body, step and targeted exits | Loop analysis |
 | lowering/lower (not written yet) | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/rule (not written yet) | Rule contract and caller-owned state slots | Scheduling |
-| verify/forward (not written yet) | Forward traversal, joins, failures and loop rounds | Specific rule decisions |
-| verify/backward (not written yet) | Reverse traversal with the same region and exit destinations | Specific rule decisions |
-| verify/initialization (not written yet) | Installation of inputs, locals and results, read validity | Mutability |
-| verify/liveness (not written yet) | Required slots before each use and across a block | Loan conflict checks |
-| verify/effects (not written yet) | Direct and transitive failure and completion | Target code |
-| verify/exits (not written yet) | Operation facts, scope exits and their order | Deciding whether a read is legal |
-| verify/verify (not written yet) | Run rules, finish facts and seal a body | Publishing a program |
+| verify/sites (not written yet) | `Sites`: the source position of an origin | Reports |
+| verify/effects (not written yet) | Own failures and calls of each body, and the summary for each instance | Target code |
+| verify/outcome (not written yet) | Whether one operation can fail and whether it can complete, given the effects | Reachability |
+| verify/rule (not written yet) | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
+| verify/forward (not written yet) | One walk along control: joins, rounds of loops, ends of scopes | Decisions of a rule |
+| verify/initialization (not written yet) | Which slots hold a value, and LOCAL01 | Mutability |
+| verify/exits (not written yet) | The releases for each scope and each edge out of it | Whether a read is legal |
+| verify/verify (not written yet) | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries (not written yet) | Application main and library exports | Repeating name resolution |
 | program/demand (not written yet) | Stable instance identities, queue and reachability | Overload ranking |
 | program/sites (not written yet) | Module rows and source locations for origins | Writing diagnostics |
@@ -71,7 +71,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 1. Find the application entry or each library export through the resolved bindings. Establish stable positions for roots, then enqueue direct callees at first demand. One position per closed declaration in this part, reserved before its body is translated. This also handles mutual recursion.
 2. `checkBody(context, declaration, reports): TypedBody | null` checks each selected definition once. Check both arms even after a constant condition. Dead paths cannot contribute flow facts. Use the shared literal reader, numeric domains and policy tables. Resolve an explicit conversion by the selected builtin declaration. Defer a literal when its peer supplies the missing evidence. Charge work for nodes, choices and fact updates even if their results are discarded.
 3. `lower(body, targets, constants, reports): Body | null` consumes the selected meanings. Record each call demand and the source of every generated operation. Traverse long chains iteratively. Drop the typed tree after lowering. After exhausting the root queue, check the remaining definitions with the same stages. Their private work cannot extend the published prefix. Charge instance limits on real demands only.
-4. Solve effects over the collected bodies, including recursive calls. `verify(body, effects, sites, reports): Verified | null` checks the body under these summaries. A faulty callee prevents publication. Only an accepted definition can enter an instance. Discard unreachable instances and their private constants. Backends follow the published roots and their dependencies only. The type table may contain additional interned rows from private work. No edge in the published rows exposes a type specific to an unreachable body, and walking the whole type table would violate the contract. The rows of modules, entries, arguments and sites have stable source identities independent of hash order.
+4. Solve effects over the collected bodies, including recursive calls, and verify each body as section 5 says. A faulty callee prevents publication. Only an accepted definition can enter an instance. Discard unreachable instances and their private constants. Backends follow the published roots and their dependencies only. The type table may contain additional interned rows from private work. No edge in the published rows exposes a type specific to an unreachable body, and walking the whole type table would violate the contract. The rows of modules, entries, arguments and sites have stable source identities independent of hash order.
 5. Finish program rows, transfer the type table from the consumed header owner, and construct `Program` exactly once. Every definition and every operation origin resolves through `site`. No syntax or header reader passes to the emitter.
 
 ## 4. Order and flow
@@ -86,11 +86,65 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 `Facts<K,V>` stores values by key id and remembers the previous presence and value of each change. A mark is a position in the undo log. A fork retains the changes of one path and restores the starting mark for the other. Joining visits changed keys, using the incoming value on an unchanged arm. A missing value is different from a dead path. A join with no continuing predecessor stays dead. Initialization intersects the ready sets of continuing paths. Liveness and effects take the union. Each rule supplies its merge including the case of a missing value on one side. Exits retain their destination and their facts separately. On scope exit forget local keys only. A round joins the entry with the continuing back edges and repeats only on change. A break contributes to the exit and never to the next round. Work is charged on every visit, findings only on settled paths.
 
-`Forward<S,R>` and `Backward<S,R>` borrow a concrete rule and its `Slots<S>`. The caller creates the initial state and storage. The driver uses slot identities, never an owned unconstrained state. The rule supplies transfer on a normal event, transfer on a failure and the merge of two values of the same key. The driver collects paths using the same facts implementation as typing. Backward traversal takes successors from the same structured control decisions. It solves requirements before an operation by removing definitions and adding uses. Initialization starts with the input slots ready. A write installs a slot. A read needs an installation on every continuing predecessor. A new execution of a lexical declaration starts without the previous iteration's installation.
+## 5. Verification
 
-Effects start with the operations that can fail by themselves. A queue of dependent callers propagates newly established failure through calls. An unreachable operation does not contribute an effect. A call with declared bottom result cannot supply a normal continuation. A source function with a value result must not reach the end without returning. For each operation record failure, normal completion and the facts from 00. A failing operation, a targeted leave and a normal end each name their own way out of every scope crossed. Releases due solely to cleanup enter with the ownership rules of part 3.
+The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above; liveness and the walk against control come with the first rule that needs them, in part 3.
 
-## 5. Rules and evidence
+**Interface.** The caller works through all bodies three times:
+
+1. When it reserves an instance: `summaries.declare(completes)`. `completes` is false if the declared result is `never`. The order is the order of the instances.
+2. When every body exists: `scan(summaries, instance, body, sites, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
+3. `verify(body, effects, sites, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
+
+`Effects` answers `fails(instance)` and `completes(instance)`. `Sites` is an interface with the one query `span(origin): Span`.
+
+**What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
+
+- `Builder.root` is the scope of the root block. No `Scope` operation has this mark. It owns the inputs and the result slot. Locals and temporaries can be in it as well.
+- A `Leave` with `ReturnExit` follows the write of the result slot, if there is one. A body with a result does not reach the end of its root block. Typing has reported BODY01 for a source that does, together with the other errors of that body: it follows reachability for narrowing already.
+- If typing knows the value of a test, the test is a constant operand. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
+- Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
+- A scope starts empty. Its slots hold nothing when control enters it again.
+- The end of a loop's body and step, of an arm and of a scope is the end of a block. No `Leave` stands for it.
+
+**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
+
+| Call | State | Used for |
+| --- | --- | --- |
+| `take(facts, operation)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |
+| `give(facts, operation)` | as on its `completed` edge | the result |
+| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out | releases; afterwards the slots of the scope hold nothing |
+| `merge(key, left, right)` | where paths meet | |
+
+`Facts` and `Paths` of `flow` keep the state and join it. The walk contains no second join. An arm that ends in a `Leave` contributes only to the destination of that `Leave`.
+
+**Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. Facts only move in one direction, from ready to not ready, so a finding in an early round is true in the last one, and it is reported at once; an operation reports at most one time. What `exits` and `outcome` record is replaced in each round, so the last round decides. A loop inside another one begins a new visit with the state of its previous visit joined with the new entry. Without that, `n` nested loops would need `2^n` rounds. `Paths` in `flow` gets the operation for this: `restart(facts, rule)`.
+
+**Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
+
+- A result is ready if everything the operation reads or takes is ready.
+- A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the origin of the operation, with the declaration of the slot as related position.
+- A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
+- Two paths meet in ready only if both are ready.
+
+**Outcome.** An operation can fail by itself if it is:
+
+| Operation | Fails |
+| --- | --- |
+| `Arithmetic` | in a checked domain; a shift; a division or a remainder of integers |
+| `Unary` | in a checked domain |
+| `Convert` | with the checked policy or a rule that faults |
+| `Bound`, `Await`, `Leave` with `ThrowExit` | always |
+| `Call` | as the target says: an instance by its effects, an external operation by its contract, `lock` always, `load` and `store` never, a function value, a slot of an interface and a requirement always |
+| others | never |
+
+Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
+
+**Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order of the operations. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
+
+**Work.** Each visit of an operation charges one unit at its origin, each key of a join one at the operation that joins.
+
+## 6. Rules and evidence
 
 The R numbers locate the comparison cases. Rules that have a later extension are listed here for their scalar cases.
 
@@ -106,6 +160,6 @@ The R numbers locate the comparison cases. Rules that have a later extension are
 
 Use hand-built bodies to check control, fork and undo, normal and failing edges, definite reads, liveness, slots and origins. Check a long flat expression and a deep structured one on the bounded host stack. Exercise exact work and instance limits. Compare source diagnostics and positions to the reference outside the compiler. Run both a library and an application through the published frontend entry, the real JavaScript entry, module loading and execution. Verify the library's result, the application's exit, faults and the files included. Stage checks alone cannot close this part.
 
-## 6. Open questions
+## 7. Open questions
 
 None. Generic choices, ownership and narrowing extend these same stages in the following parts.
