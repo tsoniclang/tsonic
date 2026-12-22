@@ -309,6 +309,24 @@ These results cover the listed observations on the seed pair. Remaining
 cross-checks include ownership and invalidation, foreign effects, suspension,
 provider conformance, repeat execution by the emitted compiler and costs.
 
+### Storage and cleanup checks on 2026-12-22
+
+The seed pair used frontend `2df67e2e0` and
+[target `3dad9dd`](https://github.com/tsoniclang/tsonic-javascript/tree/3dad9dd20e88f3d018db9f67df27d110e2846cfd/test).
+The strict builds passed along with 793 frontend checks, 639 of those
+checks repeated against the installed host and 67 JS checks.
+
+| Case group | Observation |
+| --- | --- |
+| B09, D01–04 | Assignment evaluated the address before the right operand and stopped at the first fault. A stored mutable result wrote into the chosen input. Two simultaneous grants changed only indices 2 and 65000. |
+| D05–09 | Closing a generic identity over a view preserved the declared loan fields. Both a named function and an arrow returned a live view. [Conversion checks](../../test/e2e/callback-retention.test.ts) rejected a target which additionally kept the input in a reference object, including through a relay or mutual recursion. A direct call kept the independent-storage requirement. |
+| D10 | A handler read 42 after a write and a fault. [Lifetime checks](../../test/e2e/location-contracts.test.ts) rejected a local backing installed either directly or through a returned mutable location. |
+| E01–03 | Throwing before either field, after b, and after both installations released nothing, b alone, and then the whole object followed by b and a. Commit, rollback and failed commit consumed a transaction once. Retrying, abandoning and overwriting it failed checking. |
+
+Further controls cover overlapping grants, guarded storage, drop hooks,
+worker ownership, suspension and provider contracts. The emitted compiler
+must independently reproduce these observations.
+
 ### Frontend completion run
 
 Start from the consolidated compiler, not empty phase directories. This
