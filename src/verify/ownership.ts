@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Begin, Complete } from "../core/build.js";
 import { Test } from "../core/compute.js";
@@ -62,8 +62,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.refused = false;
         this.abandoned = noReleases();
         this.stored = null;
-        this.writers = new Uint32Vector(body.rows.operations.count());
-        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) this.writers.append(0);
+        this.writers = zeros(body.rows.operations.count());
     }
 
     begin(this: mut<Ownership>, held: mut<Holdings>): void {
@@ -88,7 +87,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.records.misuse(code, site, subject);
     }
 
-    // One unit was charged for the operation. This is for the parts of the slots that it touches.
+    // One unit was charged for the operation. This is for the parts of the subjects that it touches.
     private charge(work: uint32, operation: OperationId, reports: mut<Reports>): boolean {
         return work === 0 || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
@@ -101,11 +100,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         let work: uint32 = 0;
         for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
             const slot = this.inputs.at(position).slot;
-            work += this.records.subjects.parts(slot);
+            if (this.inputs.at(position).taken) work += this.records.subjects.parts(this.records.subjects.slot(slot));
             if (!this.readable(held, slot)) this.miss(slot, operation);
         }
-        if (!this.charge(work, operation, reports)) return false;
         const read = readPlace(row);
+        work += this.touched(row, read);
+        if (!this.charge(work, operation, reports)) return false;
         if (read !== null) this.examine(held, read, operation, false);
         else if (is<Write>(row)) this.replace(held, row, operation);
         else if (is<Complete>(row)) this.complete(held, row.object, operation);
@@ -116,6 +116,14 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
         return true;
+    }
+
+    // The parts of the place that the operation reads or replaces, or of the object that it completes.
+    private touched(this: mut<Ownership>, row: Operation, read: PlaceId | null): uint32 {
+        if (is<Complete>(row)) return this.records.subjects.fieldCount(this.records.subjects.slot(row.object));
+        const place = is<Write>(row) ? row.place : read;
+        const target = place === null ? null : this.records.subjects.target(place);
+        return target === null ? 0 : this.records.subjects.parts(target.subject);
     }
 
     private miss(this: mut<Ownership>, slot: SlotId, operation: OperationId): void {
@@ -274,7 +282,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (!before.same(full())) setState(this.records.subjects, held, subject, maybe());
             return true;
         }
-        if (!this.charge(this.records.subjects.parts(this.records.subjects.root(subject)), operation, reports)) return false;
+        if (!this.charge(this.records.subjects.parts(subject), operation, reports)) return false;
         if (!before.same(full())) {
             if (!this.follow(held, subject, operation, reports)) return false;
             if (this.recorded(subject)) this.records.note(new Fill(subject, operation, before));
@@ -376,7 +384,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             const subject = this.records.scopes.all(scope).at(position);
             held.set(subject, null);
             settle(this.records.subjects, held, subject);
-            work += this.records.subjects.parts(this.records.subjects.root(subject));
+            work += this.records.subjects.parts(subject);
         }
         return this.charge(work, operation, reports);
     }

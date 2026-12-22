@@ -16,7 +16,7 @@ test("invalid seed numbers are rejected before an allocation, conversion or inde
         assert.throws(() => new Uint32Vector(value), RangeError);
         assert.throws(() => new TextIndex(value), RangeError);
         assert.throws(() => decodeSource(new Uint8Array(), value), RangeError);
-        assert.equal(vector.reserve(value), false);
+        assert.throws(() => vector.extend(value), RangeError);
         assert.throws(() => vector.append(value), RangeError);
         assert.throws(() => vector.at(value), RangeError);
         assert.equal(source.scalarAt(value), null);
@@ -41,18 +41,22 @@ test("source decoding retains actual text, distinguishes malformed input and ref
     }
 });
 
-test("packed storage reserves capacity without creating rows and preserves ordinals across growth", () => {
+test("a vector extends with zeros up to its limit and preserves ordinals across growth", () => {
     const empty = new Uint32Vector(0);
-    assert.equal(empty.reserve(0), true);
-    assert.equal(empty.reserve(1), false);
+    empty.extend(0);
+    assert.throws(() => empty.extend(1), RangeError);
     assert.throws(() => empty.append(0), RangeError);
     const vector = new Uint32Vector(65_537);
-    assert.equal(vector.reserve(3), true);
-    assert.equal(vector.count(), 0);
-    assert.throws(() => vector.at(0), RangeError);
+    vector.extend(3);
+    assert.equal(vector.count(), 3);
+    for (const row of [0, 1, 2]) assert.equal(vector.at(row), 0);
+    assert.throws(() => vector.at(3), RangeError);
+    vector.extend(2);
+    assert.equal(vector.count(), 3);
+    vector.clear();
     for (let row = 0; row < 65_537; row += 1) vector.append(maximum - row);
-    assert.equal(vector.reserve(65_537), true);
-    assert.equal(vector.reserve(65_538), false);
+    vector.extend(65_537);
+    assert.throws(() => vector.extend(65_538), RangeError);
     assert.throws(() => vector.append(0), RangeError);
     assert.throws(() => vector.at(65_537), RangeError);
     assert.equal(vector.count(), 65_537);

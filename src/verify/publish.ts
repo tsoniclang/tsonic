@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { Leave } from "../core/control.js";
 import { Edge, wayCompleted, wayFailed } from "../core/edge.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
@@ -31,12 +31,6 @@ export class NewPlace {
         this.steps = move(steps);
         this.type = type;
     }
-}
-
-function zeros(count: uint32): Uint32Vector {
-    let result = new Uint32Vector(count);
-    for (let position: uint32 = 0; position < count; position += 1) result.append(0);
-    return move(result);
 }
 
 // Entries of the journal that belong together. Each number is one more than a position, and zero ends a chain.

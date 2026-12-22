@@ -100,14 +100,14 @@ class Fields {
         return false;
     }
 
-    // How many fields can be missing, without counting this one.
-    unsure(without: uint32 | null): uint32 {
+    // How many fields can be missing.
+    unsure(): uint32 {
         let count: uint32 = 0;
-        for (let position: uint32 = 0; position < this.states.count(); position += 1) {
-            if (!(without !== null && position === without) && !this.states.at(position).same(full())) count += 1;
-        }
+        for (let position: uint32 = 0; position < this.states.count(); position += 1) if (this.missing(position)) count += 1;
         return count;
     }
+
+    missing(position: uint32): boolean { return !this.states.at(position).same(full()); }
 }
 
 function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fields {
@@ -149,11 +149,13 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
 function unfinishedObject(records: mut<Records>, held: Holdings, object: SubjectId, call: mut<Request>): ListId | null {
     const fields = fieldsOf(records, held, object);
     const duty = records.subjects.duty(object);
-    const whole = fields.unsure(null) === 0;
+    const unsure = fields.unsure();
+    const whole = unsure === 0;
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         // If only this field can be missing, it is there together with the whole object.
-        if (fields.unsure(position) === 0 || !present(fields.states.at(position))) continue;
+        const others = fields.missing(position) ? unsure - 1 : unsure;
+        if (others === 0 || !present(fields.states.at(position))) continue;
         if (records.subjects.duty(field).same(dutyFinish)) abandoned(records, field, call);
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
@@ -224,10 +226,11 @@ export function departing(records: mut<Records>, held: Holdings, scope: ScopeId,
     let list = noReleases();
     for (let position: uint32 = 0; position < count; position += 1) {
         const subject = records.scopes.owning(scope).at(position);
-        const work = 1 + records.subjects.parts(records.subjects.root(subject));
-        if (!call.reports.admitWork(chargeFlow, work, site)) return null;
         const state = stateOf(records.subjects, held, subject);
-        if (!present(state) || given(records, subject, edge)) continue;
+        const there = present(state) && !given(records, subject, edge);
+        const parts: uint32 = there ? records.subjects.parts(subject) : 0;
+        if (!call.reports.admitWork(chargeFlow, 1 + parts, site)) return null;
+        if (!there) continue;
         if (state.same(unfinished())) {
             const inside = unfinishedObject(records, held, subject, call);
             if (inside === null) return null;

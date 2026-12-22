@@ -35,9 +35,9 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
 | base/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
 | base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
-| base/uint32-vector | Bounded words with used length, append, replace and truncate | semantic sentinels |
+| base/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate and `extend`, which appends zeros. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
 | base/id-sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
-| base/pair-index | Exact ordered pairs, collision chains and replacement | interpreting a key |
+| base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |

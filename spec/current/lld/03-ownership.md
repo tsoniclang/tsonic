@@ -35,6 +35,16 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 **The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
+**Work of the rule for owners.** The walk charges one unit for each visit of an operation, and one for each scope that an edge leaves. The rule charges the rest, one unit for each subject that it looks at or changes:
+
+- an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
+- `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
+- an edge out of a scope: the owners of the scope, and for each one that is there its parts.
+- `forget`: the slots of the scope and their parts.
+- the order of arrival: see below.
+
+`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself.
+
 A refused local declaration still binds the name. Locals records that declaration without a slot. A later read propagates the failed expression. A read before the declaration still gives LOCAL01.
 
 A local loan has to outlive its initializer. Typing follows owned projections and direct origins of returned loans back to the storage that supports them. If any such path ends at a temporary it gives LOAN01 there, even if the local has no reads. A temporary can still be lent to an immediate reader. The verifier checks the actual loans carried inside values and their validity at use.
