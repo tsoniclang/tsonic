@@ -19,7 +19,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/slot | `Slot`, `SlotRole` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | arithmetic itself, which is in `types` |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen` | layout of a target |
 | core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
