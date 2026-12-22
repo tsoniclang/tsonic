@@ -51,14 +51,32 @@ export async function pack(directory, destination) {
     await writeFile(destination, gzipSync(JSON.stringify(rows), {level:9}), { flag: "wx" });
 }
 
+async function download() {
+    const result = await fetch(pin.url, {signal: AbortSignal.timeout(60000)});
+    if (!result.ok || !result.body) throw Error("Bootstrap download failed with HTTP " + result.status);
+    const bytes = Buffer.alloc(pin.archiveBytes);
+    let offset = 0;
+    for await (const chunk of result.body) {
+        if (chunk.length > bytes.length - offset) throw Error("Oversized bootstrap download");
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    if (offset !== bytes.length) throw Error("Incomplete bootstrap download");
+    return bytes;
+}
+
+async function local(path) {
+    if (!path) throw Error("TSONIC_BOOTSTRAP must name a local compiler archive");
+    const info = await stat(path);
+    if (!info.isFile() || info.size > pin.archiveBytes) throw Error("Invalid compiler archive size");
+    return readFile(path);
+}
+
 export async function unpack(parent, path = process.env.TSONIC_BOOTSTRAP) {
-    if (!path) throw Error("Set TSONIC_BOOTSTRAP to the local bootstrap-js-1.json.gz archive");
     for (const field of ["version", "arch", "platform"]) {
         if (process[field] !== pin[field === "version" ? "node" : field]) throw Error("Unsupported bootstrap host " + field);
     }
-    const info = await stat(path);
-    if (!info.isFile() || info.size > pin.bytes) throw Error("Invalid compiler archive size");
-    const bytes = await readFile(path);
+    const bytes = path === undefined ? await download() : await local(path);
     if (digest(bytes) !== pin.archive) throw Error("Unrecognized bootstrap archive");
     const rows = JSON.parse(gunzipSync(bytes, {maxOutputLength: pin.bytes * 2}).toString("utf8"));
     verify(rows);
