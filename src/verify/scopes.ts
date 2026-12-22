@@ -31,7 +31,7 @@ function isTemporary(slot: Slot): boolean {
 
 // The slots of each scope. None of this depends on the path.
 export class Scopes {
-    // All slots, and those with a release in the order of release.
+    // All slots, and those with a release. Both in the order of release.
     private slots: List<IdList<Subject>>;
     private owners: List<IdList<Subject>>;
     // One more than the `Scope` operation of each scope, or zero for the root.
@@ -72,7 +72,9 @@ export class Scopes {
             const slot = filled(body, new Id<OperationRow>(row - 1));
             if (slot === null || this.fillers.at(slot.position) !== row) continue;
             const known = body.rows.slots.at(slot);
-            if (isTemporary(known)) this.own(subjects.slot(slot), known.scope, subjects);
+            if (!isTemporary(known)) continue;
+            appendTo(this.slots, known.scope, subjects.slot(slot));
+            this.own(subjects.slot(slot), known.scope, subjects);
         }
     }
 
@@ -81,8 +83,10 @@ export class Scopes {
         for (let position = body.rows.slots.count(); position > 0; position -= 1) {
             const id = new Id<Slot>(position - 1);
             const slot = body.rows.slots.at(id);
+            // A temporary that nothing fills holds nothing.
+            if (isTemporary(slot) && this.fillers.at(id.position) !== 0) continue;
             appendTo(this.slots, slot.scope, subjects.slot(id));
-            if (!isTemporary(slot)) this.own(subjects.slot(id), slot.scope, subjects);
+            this.own(subjects.slot(id), slot.scope, subjects);
         }
     }
 
@@ -92,6 +96,12 @@ export class Scopes {
 
     all(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.slots, scope.position); }
     owning(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.owners, scope.position); }
+
+    // The operation of the scope, which comes after everything in it. Null for the root.
+    end(scope: ScopeId): Id<OperationRow> | null {
+        const entry = this.operations.at(scope.position);
+        return entry === 0 ? null : new Id<OperationRow>(entry - 1);
+    }
 
     // The closing brace of the block. The root scope is left only by operations of its own.
     closing(body: Body, scope: ScopeId): Origin {

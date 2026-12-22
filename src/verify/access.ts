@@ -1,0 +1,266 @@
+import { Id } from "../base/id.js";
+import { noMembers, type SetId } from "../base/id-sets.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Body } from "../core/body.js";
+import type { Constant } from "../core/constant.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import type { Facts } from "../flow/facts.js";
+import type { Region, RegionId } from "../flow/regions.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
+import type { Evidence } from "./evidence.js";
+import type { Scopes } from "./scopes.js";
+import { Storage } from "./storage.js";
+import { Entry, noSupport, type Support, type SupportId, Supports } from "./supports.js";
+
+export type Lending = Facts<Region, Support>;
+
+// A place that an operation gets to. The loans in the used cells have led there.
+export class Reached implements ImplicitlyCopyable {
+    readonly region: RegionId;
+    readonly used: SetId<Region>;
+
+    constructor(region: RegionId, used: SetId<Region>) {
+        this.region = region;
+        this.used = used;
+    }
+}
+
+export class Reach {
+    ends: List<Reached>;
+    // The loans on the way, each at its own place.
+    crossed: List<Reached>;
+    type: TypeId;
+    // Whether the place is a loan itself.
+    content: PassingMode;
+
+    constructor(start: RegionId, type: TypeId, content: PassingMode) {
+        this.ends = createList<Reached>();
+        this.crossed = createList<Reached>();
+        this.type = type;
+        this.content = content;
+        appendRow(this.ends, new Reached(start, noMembers<Region>()));
+    }
+
+    direct(): boolean { return rowCount(this.crossed) === 0; }
+}
+
+// All loans of a body, and which of them an access breaks.
+export class Ledger {
+    readonly body: borrow<Body, body>;
+    readonly evidence: borrow<Evidence, evidence>;
+    readonly scopes: borrow<Scopes, scopes>;
+    storage: origins<Storage, body | evidence>;
+    supports: Supports;
+    // For each root the cells whose loans can depend on it.
+    private dependents: List<Uint32Vector>;
+    private pairs: PairIndex;
+    // One if the pair is in the list of its root.
+    private present: Uint32Vector;
+    // The operation that is being looked at. A scope that ends before it in the text is over.
+    private now: uint32;
+    // What the current operation has cost.
+    work: uint32;
+
+    constructor(body: Body, evidence: Evidence, scopes: Scopes) {
+        this.body = body;
+        this.evidence = evidence;
+        this.scopes = scopes;
+        this.storage = new Storage(body, evidence);
+        this.supports = new Supports();
+        this.dependents = createList<Uint32Vector>();
+        this.pairs = new PairIndex();
+        this.present = new Uint32Vector(0xffff_ffff);
+        this.now = 0;
+        this.work = 0;
+        for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
+    }
+
+    rootOf(region: RegionId): SlotId { return new Id<Slot>(this.storage.regions.at(region).root); }
+
+    begin(this: mut<Ledger>, operation: OperationId): void {
+        this.now = operation.position;
+        this.work = 0;
+    }
+
+    // Without a row a cell has what the caller has put there, or nothing.
+    private usual(this: mut<Ledger>, cell: RegionId): SupportId {
+        if (!this.storage.given(this.storage.regions.at(cell).root)) return noSupport();
+        const changes = this.storage.lends(cell);
+        const target = this.storage.target(cell);
+        return this.supports.withEntry(noSupport(), new Entry(target, changes, noMembers<Region>()));
+    }
+
+    supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
+        const row = held.get(cell);
+        return row === null ? this.usual(cell) : row;
+    }
+
+    store(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, support: SupportId): void {
+        const normal = this.usual(cell);
+        held.set(cell, support.same(normal) ? null : support);
+        const count = this.supports.entryCount(support);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const entry = this.supports.entryAt(support, position);
+            const root = this.storage.regions.at(entry.region).root;
+            this.depend(root, cell);
+            const through = this.supports.cells.count(entry.through);
+            for (let step: uint32 = 0; step < through; step += 1) {
+                const other = this.supports.cells.at(entry.through, step);
+                const origin = this.storage.regions.at(other).root;
+                this.depend(origin, cell);
+            }
+            this.work += 1 + through;
+        }
+    }
+
+    // Where two paths meet.
+    joined(this: mut<Ledger>, cell: RegionId, left: SupportId | null, right: SupportId | null): SupportId | null {
+        const normal = this.usual(cell);
+        const support = this.supports.union(left === null ? normal : left, right === null ? normal : right);
+        return support.same(normal) ? null : support;
+    }
+
+    private depend(this: mut<Ledger>, root: uint32, cell: RegionId): void {
+        const next = this.present.count();
+        const known = this.pairs.insert(root, cell.position, next);
+        if (known === null) this.present.append(0);
+        const pair = known ?? next;
+        if (this.present.at(pair) !== 0) return;
+        this.present.replace(pair, 1);
+        let list: mut<Uint32Vector> = editRow(this.dependents, root);
+        list.append(pair);
+    }
+
+    private over(cell: RegionId): boolean {
+        const slot = this.body.rows.slots.at(new Id<Slot>(this.storage.regions.at(cell).root));
+        const end = this.scopes.end(slot.scope);
+        return end !== null && end.position < this.now;
+    }
+
+    // Follows the steps of a place. A loan leads to everything that it can refer to.
+    reach(this: mut<Ledger>, held: Lending, id: PlaceId): Reach | null {
+        const place: Place = this.body.rows.places.at(id);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) return null;
+        const slot: Slot = this.body.rows.slots.at(root);
+        const start = this.storage.slot(root);
+        let reach = new Reach(start, slot.type, slot.content);
+        for (let position: uint32 = 0; position < place.steps.count; position += 1) {
+            const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(place.steps, position));
+            if (is<TargetStep>(step)) this.follow(held, reach, step.type);
+            else this.descend(reach, step);
+        }
+        return move(reach);
+    }
+
+    private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
+        let content = ownedPassing;
+        if (is<FieldStep>(step)) content = this.evidence.field(reach.type, step.position).content;
+        const direct = reach.direct();
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            if (!direct && this.storage.closed(end.region)) continue;
+            const next = new Reached(this.below(end.region, step, content.owned()), end.used);
+            exchangeRow(reach.ends, position, next);
+        }
+        reach.type = typeOf(step);
+        reach.content = content;
+    }
+
+    private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean): RegionId {
+        if (is<FieldStep>(step)) return this.storage.field(region, step.position, owned ? step.type : null);
+        if (is<ElementStep>(step)) {
+            const index = step.index;
+            const known = is<Id<Constant>>(index) ? this.evidence.index(index) : null;
+            return this.storage.element(region, known, step.type);
+        }
+        return is<ArmStep>(step) ? region : this.storage.element(region, null, typeOf(step));
+    }
+
+    private follow(this: mut<Ledger>, held: Lending, reach: mut<Reach>, type: TypeId): void {
+        let ends = createList<Reached>();
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            const cell = this.storage.cell(end.region);
+            const support = this.supportOf(held, cell);
+            const used = this.supports.cells.add(end.used, cell);
+            appendRow(reach.crossed, new Reached(end.region, used));
+            const count = this.supports.entryCount(support);
+            for (let next: uint32 = 0; next < count; next += 1) {
+                const entry = this.supports.entryAt(support, next);
+                this.storage.know(entry.region, type);
+                const all = this.supports.cells.union(used, entry.through);
+                add(ends, new Reached(entry.region, all));
+            }
+            this.work += 1 + count;
+        }
+        reach.ends = move(ends);
+        reach.type = type;
+        reach.content = ownedPassing;
+    }
+
+    // Breaks the loans that do not allow this access. `whole` is false if only the loan in this place is read.
+    strike(this: mut<Ledger>, held: mut<Lending>, at: Reached, changes: boolean, whole: boolean): void {
+        const root = this.storage.regions.at(at.region).root;
+        const count = rowAt(this.dependents, root).count();
+        let kept: uint32 = 0;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const pair = rowAt(this.dependents, root).at(position);
+            const cell = new Id<Region>(this.pairs.rightAt(pair));
+            if (this.over(cell)) {
+                this.present.replace(pair, 0);
+                continue;
+            }
+            let list: mut<Uint32Vector> = editRow(this.dependents, root);
+            list.replace(kept, pair);
+            kept += 1;
+            if (!this.supports.cells.contains(at.used, cell)) this.test(held, cell, at, changes, whole);
+        }
+        let rest: mut<Uint32Vector> = editRow(this.dependents, root);
+        rest.truncate(kept);
+        this.work += count;
+    }
+
+    private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, changes: boolean, whole: boolean): void {
+        const support = held.get(cell);
+        if (support === null || this.supports.at(support).broken()) return;
+        const count = this.supports.entryCount(support);
+        this.work += count;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const entry = this.supports.entryAt(support, position);
+            if (!changes && !entry.changes) continue;
+            if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
+            held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
+            return;
+        }
+    }
+
+    // Whether the loan was made through a loan in this place.
+    private passes(entry: Entry, region: RegionId): boolean {
+        const count = this.supports.cells.count(entry.through);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (this.storage.regions.overlaps(this.supports.cells.at(entry.through, position), region)) return true;
+        }
+        return false;
+    }
+}
+
+function typeOf(step: Step): TypeId {
+    if (is<FieldStep>(step)) return step.type;
+    if (is<ElementStep>(step)) return step.type;
+    if (is<ArmStep>(step)) return step.type;
+    return is<TargetStep>(step) ? step.type : step.type;
+}
+
+function add(ends: mut<List<Reached>>, row: Reached): void {
+    for (let position: uint32 = 0; position < rowCount(ends); position += 1) {
+        const known = rowAt(ends, position);
+        if (known.region.same(row.region) && known.used.same(row.used)) return;
+    }
+    appendRow(ends, row);
+}

@@ -7,8 +7,9 @@ export const host = [
 ];
 export const portable = [
     "index.ts",
-    "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id.ts", "base/order.ts", "base/pair-index.ts",
-    "base/range.ts", "base/stack.ts", "base/table.ts", "base/text-index.ts", "base/uint32-vector.ts",
+    "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id-sets.ts", "base/id.ts", "base/order.ts",
+    "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts", "base/text-index.ts",
+    "base/uint32-vector.ts",
     "core/block.ts", "core/body.ts", "core/build.ts", "core/builder.ts", "core/call.ts", "core/compute.ts",
     "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/function.ts",
     "core/inputs.ts", "core/key.ts", "core/layout.ts", "core/marks.ts", "core/operation.ts", "core/origin.ts",
@@ -18,7 +19,7 @@ export const portable = [
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts",
     "diagnostics/finding.ts", "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/refusal.ts",
     "diagnostics/reports.ts", "diagnostics/trail.ts",
-    "flow/facts.ts", "flow/paths.ts", "flow/seeds.ts",
+    "flow/facts.ts", "flow/paths.ts", "flow/regions.ts", "flow/seeds.ts",
     "lowering/assignment.ts", "lowering/calls.ts", "lowering/conditions.ts", "lowering/construction.ts",
     "lowering/expressions.ts", "lowering/frame.ts", "lowering/loops.ts", "lowering/lower.ts",
     "lowering/operators.ts", "lowering/places.ts", "lowering/transfers.ts", "lowering/values.ts",
@@ -28,7 +29,8 @@ export const portable = [
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
     "platform/bits.ts", "platform/text.ts",
     "program/boundary.ts", "program/compile.ts", "program/declarations.ts", "program/demand.ts",
-    "program/entries.ts", "program/layouts.ts", "program/nesting.ts", "program/program.ts", "program/sites.ts",
+    "program/entries.ts", "program/layouts.ts", "program/loans.ts", "program/nesting.ts", "program/program.ts",
+    "program/promises.ts", "program/sites.ts",
     "project/check.ts", "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",
@@ -59,10 +61,12 @@ export const portable = [
     "typing/findings.ts", "typing/installation.ts", "typing/known.ts", "typing/literals.ts", "typing/locals.ts",
     "typing/loops.ts", "typing/members.ts", "typing/observations.ts", "typing/operands.ts",
     "typing/operators.ts", "typing/places.ts", "typing/spine.ts", "typing/statements.ts", "typing/transfers.ts",
-    "verify/arrival.ts", "verify/effects.ts", "verify/evidence.ts", "verify/forward.ts", "verify/holdings.ts",
-    "verify/journal.ts", "verify/lists.ts", "verify/outcome.ts", "verify/ownership.ts", "verify/publish.ts",
-    "verify/records.ts", "verify/release.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts",
-    "verify/state.ts", "verify/subjects.ts", "verify/verify.ts",
+    "verify/access.ts", "verify/arrival.ts", "verify/blame.ts", "verify/effects.ts", "verify/evidence.ts",
+    "verify/forward.ts", "verify/holdings.ts", "verify/journal.ts", "verify/lists.ts", "verify/loans.ts",
+    "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts", "verify/publish.ts", "verify/records.ts",
+    "verify/release.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts", "verify/state.ts",
+    "verify/storage.ts", "verify/subjects.ts", "verify/supply.ts", "verify/supports.ts", "verify/uses.ts",
+    "verify/verify.ts",
 ];
 
 const layers = new Map<string, string[]>([

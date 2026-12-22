@@ -16,6 +16,7 @@ import type { TypedBody, TypedRows } from "../typing/body.js";
 import { DirectCall, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { Layouts } from "./layouts.js";
+import { Promises } from "./promises.js";
 import type { ProgramRows } from "./program.js";
 
 // One instance per closed declaration. Reserve before checking the body, so recursion uses the same id.
@@ -23,6 +24,7 @@ export class Demand implements Targets {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly headers: borrow<Headers, headers>;
     layouts: origins<Layouts, bindings | headers>;
+    promises: Promises;
     private order: IdList<Declaration>;
     private positions: PairIndex;
     private published: uint32 | null;
@@ -31,6 +33,7 @@ export class Demand implements Targets {
         this.bindings = bindings;
         this.headers = headers;
         this.layouts = new Layouts(bindings, headers);
+        this.promises = new Promises();
         this.order = new IdList<Declaration>();
         this.positions = new PairIndex();
         this.published = null;
@@ -51,6 +54,7 @@ export class Demand implements Targets {
         if (previous !== null) return new Id<InstanceKey>(previous);
         const site = this.span(this.bindings.declaration(declaration).name);
         if (this.published === null && !reports.admitInstance(site)) return null;
+        if (!this.promises.declare(this.bindings, this.headers, declaration, reports)) return null;
         const position = this.order.count();
         this.positions.insert(declaration.position, 0, position);
         this.order.append(declaration);
@@ -73,6 +77,9 @@ export class Demand implements Targets {
         for (let i = start; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
             if (!this.layouts.expand(type, reports)) return false;
+            const owner = this.headers.types().nominalOwner(type);
+            const site = this.span(this.bindings.nameNode(owner));
+            if (!this.promises.loans.include(this.bindings, this.headers, type, site, reports)) return false;
             const hook = this.layouts.hook(type);
             if (hook !== null && this.reserve(hook, reports) === null) return false;
         }
