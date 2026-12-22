@@ -261,6 +261,13 @@ classes/operator-slots:right-owned-row-product-keeps-3
 closures/arrow-context:missing-invalid-arrow-context-never-3
 closures/arrow-context:missing-invalid-arrow-context-never-5
 closures/arrow-unions:leading-union-punctuation-keeps-semantic-2
+closures/callables:function-not-copied-or-compared-1
+closures/callables:function-not-copied-or-compared-2
+closures/callables:function-not-copied-or-compared-5
+closures/captures:returned-closure-lives-as-long-4
+closures/retention:function-can-keep-view-only-2
+closures/retention:function-hands-demand-callers-5
+closures/retention:object-with-identity-keeps-depends-7
 concurrency/atomic-domains:atomic-type-holds-boolean-integer-1
 concurrency/atomic-domains:atomic-type-holds-boolean-integer-2
 concurrency/atomic-domains:atomic-type-holds-boolean-integer-3
@@ -1066,6 +1073,7 @@ modules/aliases:alias-expansion-finishes-long-shared-2
 modules/aliases:cycles-missing-names-rejected-bodies-2
 modules/aliases:forward-alias-references-retain-each
 modules/block-scopes:branches-close-before-their-enclosing
+modules/block-scopes:later-enclosing-declaration-not-duplicate-2
 modules/block-scopes:later-enclosing-declaration-not-duplicate-3
 modules/block-scopes:nested-scopes-see-contiguous-suffix
 modules/block-scopes:one-terminal-shared-by-deep
@@ -1167,6 +1175,7 @@ modules/locals:declaration-storage-no-inhabitants-not-2
 modules/locals:deep-block-checking-uses-bounded-1
 modules/locals:deep-block-checking-uses-bounded-2
 modules/locals:local-slots-distinguish-declared-storage
+modules/locals:name-inner-block-outer-later-1
 modules/locals:nested-scopes-shadow-names-only
 modules/modules:all-work-node-denial-prefixes
 modules/modules:declaration-cycle-has-heads-before-1
