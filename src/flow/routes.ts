@@ -110,9 +110,10 @@ class Ending<K, V> {
         }
         this.changed = rowCount(keys);
         for (let i = start; i < facts.mark(); i += 1) {
-            const key = facts.keyAt(i);
+            const change = facts.changeAt(i);
+            const key = change.key;
             const value = facts.get(key);
-            if (sameFact<V>(facts.before(i), value)) continue;
+            if (sameFact<V>(change.before, value)) continue;
             appendRow(keys, key);
             appendRow(values, value);
         }

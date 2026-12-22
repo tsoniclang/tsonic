@@ -12,9 +12,10 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
 | verify/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/arrival | The release order of the fields of an unfinished object | Named owners |
-| verify/release | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/standing | For each scope the owners that are there and the list from each one to the end | What an owner contributes |
 | verify/scopes | The slots of each scope, and those with a release in the order of release | The state |
-| verify/lists | Release steps and lists, each stored once | Their order |
+| verify/lists | Release steps and lists, each stored once. A list is a step in front of another list | Their order |
 | verify/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
 | verify/records | What the rule and the releases of one body share | The walk |
 | verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
@@ -39,7 +40,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 - an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
 - `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
-- an edge out of a scope: the owners of the scope, and for each one that is there its parts.
+- an edge out of a scope: each owner that is looked at, for one that is there also its parts, and each list that is made again (section 3).
 - `forget`: the slots of the scope and their parts.
 - the order of arrival: see below.
 
@@ -127,6 +128,18 @@ The result slot has no release on a `ReturnExit`: the caller owns it. On other e
 | `Empty` | none |
 
 A type that must be finished has no release. If such a slot is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot. Part 4 adds the arms of a union: an arm that is known to be empty owes nothing, and `ByArm` can replace a flag.
+
+**Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
+
+1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: the result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
+2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
+3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
+
+Only an owner that is looked at, and a list that is made again, charge work. An owner that is `Empty` and was so before costs nothing. A `released` edge of a return releases only the result. It does not use what is kept, and does not change it.
+
+    const a = open(1);      // edge of open(1): nothing
+    const b = open(2);      // looks at a, and makes the list a
+    const c = open(3);      // looks at b, and makes the list b, a. `a` is not looked at.
 
 **Before a write.** `Write.previous` is the release of what the place holds: always, by flag, or nothing. The value is ready before; then the old one is released, then the new one is stored. If the state is `Maybe`, the write is a first store on some paths.
 

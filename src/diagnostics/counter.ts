@@ -34,7 +34,8 @@ export class Counter {
         this.consumed = count;
     }
 
-    private debit(this: mut<Counter>, request: uint32): boolean {
+    // False if the request does not fit. Then nothing is taken.
+    take(this: mut<Counter>, request: uint32): boolean {
         if (!isUint32(request)) invalidRange("Invalid counter request");
         if (!fits(this.consumed, request, this.ceiling)) return false;
         this.consumed += request;
@@ -48,19 +49,19 @@ export class Counter {
     }
 
     admit(this: mut<Counter>, request: uint32, site: owned<Charge>): LimitIssue | null {
-        return this.debit(request) ? null : this.refuse(request, move(site));
+        return this.take(request) ? null : this.refuse(request, move(site));
     }
 
     admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): LimitIssue | null {
-        return this.debit(request) ? null : this.refuse(request, trail.refuse(site));
+        return this.take(request) ? null : this.refuse(request, trail.refuse(site));
     }
 
     admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): LimitIssue | null {
-        return this.debit(1) ? null : this.refuse(1, Charge.diagnostic(code, span));
+        return this.take(1) ? null : this.refuse(1, Charge.diagnostic(code, span));
     }
 
     admitAt(this: mut<Counter>, request: uint32, operation: Activity, span: Span): LimitIssue | null {
-        return this.debit(request) ? null : this.refuse(request, Charge.at(span, operation));
+        return this.take(request) ? null : this.refuse(request, Charge.at(span, operation));
     }
 
     capacity(request: uint32, site: owned<Charge>): LimitIssue {

@@ -27,10 +27,11 @@ export class Delta<K, V> {
         this.rows = createList<Row<V>>();
         this.changed = 0;
         for (let index = mark; index < facts.mark(); index += 1) {
-            const key = facts.keyAt(index);
+            const change = facts.changeAt(index);
+            const key = change.key;
             if (this.keys.insert(key.position, 0, rowCount(this.rows)) !== null) continue;
             // The first change of a key remembers its value at the mark.
-            const row = new Row<V>(facts.before(index), facts.get(key));
+            const row = new Row<V>(change.before, facts.get(key));
             if (row.changed()) this.changed += 1;
             appendRow(this.rows, row);
         }
