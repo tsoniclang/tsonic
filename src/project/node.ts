@@ -127,8 +127,8 @@ export function privateBinding(packageInstance: string): SourceInput {
     library.operation("export declare function protect<" + bound
         + ">(domain: string, value: Value): origins<PrivateValue<Value>, value>;",
         [read, read], "MayFail");
-    library.operation("export declare function attach<Owner, " + bound + ">(owner: Owner, slot: PrivateValue<Value>): void;",
-        [read, read], "MayFail");
+    library.operation("export declare function attach<Owner, " + bound + ">(owner: Owner, slot: PrivateValue<Value>): boolean;",
+        [read, read], "Never");
     library.operation("export declare function attached<Owner, " + bound + ">(owner: Owner, slot: PrivateValue<Value>): boolean;",
         [read, read], "Never");
     library.operation("export declare function present<Owner>(owner: Owner, domain: string): boolean;", [read, read], "Never");
@@ -137,13 +137,13 @@ export function privateBinding(packageInstance: string): SourceInput {
         [read, read, read], "MayFail");
     library.operation("export declare function storeRecord<Value>(domain: string, value: owned<Value>)"
         + ": origins<PrivateRecord<Value>, value>;", [read, read], "MayFail");
-    library.operation("export declare function attachRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>): void;",
-        [read, read], "MayFail");
+    library.operation("export declare function attachRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>): boolean;",
+        [read, read], "Never");
     library.operation("export declare function attachedRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>): boolean;",
         [read, read], "Never");
     library.operation("export declare function readRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>,"
         + " domain: string): borrow<Value, slot>;", [read, read, read], "MayFail");
-    return library.input(packageInstance, "platform/private.ts", "platform-private-2");
+    return library.input(packageInstance, "platform/private.ts", "platform-private-3");
 }
 
 export function identityBinding(packageInstance: string): SourceInput {

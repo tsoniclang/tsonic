@@ -5,7 +5,7 @@ import { invalidRange, type ImplicitlyCopyable } from "./core.js";
 const seal = Symbol();
 const receivers = new WeakMap<object, Slot<unknown>>();
 
-export let attach: <Owner extends object, Value>(owner: Owner, slot: Slot<Value>) => void;
+export let attach: <Owner extends object, Value>(owner: Owner, slot: Slot<Value>) => boolean;
 export function attached<Owner extends object, Value>(owner: Owner, slot: Slot<Value>): boolean {
     return receivers.has(owner) && receivers.get(owner) === slot;
 }
@@ -27,9 +27,11 @@ class Slot<out Value> {
 
     static {
         attach = (owner, slot) => {
-            if (receivers.has(owner) || slot.#attached) invalidRange("Repeated private record");
+            if (owner === null || (typeof owner !== "object" && typeof owner !== "function") || receivers.has(owner)) return false;
+            if (slot === null || typeof slot !== "object" || !(#attached in slot) || slot.#attached) return false;
             slot.#attached = true;
             receivers.set(owner, slot);
+            return true;
         };
         present = (owner, domain) => {
             const record = receivers.get(owner);

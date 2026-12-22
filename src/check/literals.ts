@@ -217,10 +217,10 @@ class OperandRange<Value> {
         this.values = createList<Value | null>();
     }
 
-    append(this: mut<OperandRange<Value>>, slot: uint32, value: owned<Value>): void {
+    prepare(this: mut<OperandRange<Value>>, slot: owned<uint32>): mut<List<Value | null>> {
         const index = slot - this.first;
         while (rowCount(this.values) < index) appendRow<Value | null>(this.values, null);
-        appendRow<Value | null>(this.values, move(value));
+        return this.values;
     }
 
     extendsPast(limit: uint32): boolean { return rowCount(this.values) > limit - this.first; }
@@ -257,20 +257,20 @@ export class PendingOperands {
     addLiteral(this: mut<PendingOperands>, slot: uint32, value: owned<PendingLiteral>): void {
         this.advance(slot);
         if (this.literals === null) this.literals = new OperandRange<PendingLiteral>(slot);
-        this.literals.append(slot, move(value));
+        appendRow<PendingLiteral | null>(this.literals.prepare(slot), move(value));
     }
 
     addArrow(this: mut<PendingOperands>, slot: uint32, value: PendingArrow): void {
         this.advance(slot);
         if (this.arrows === null) this.arrows = new OperandRange<PendingArrow>(slot);
-        this.arrows.append(slot, value);
+        appendRow<PendingArrow | null>(this.arrows.prepare(slot), value);
     }
 
     addChoice(this: mut<PendingOperands>, slot: uint32, value: ChoiceArm): void {
         if (!value.nested()) throw new Error("Expected deferred pair");
         this.advance(slot);
         if (this.choices === null) this.choices = new OperandRange<ChoiceArm>(slot);
-        this.choices.append(slot, value);
+        appendRow<ChoiceArm | null>(this.choices.prepare(slot), value);
     }
 
     hasArrows(): boolean { return this.arrows !== null; }

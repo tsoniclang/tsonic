@@ -452,8 +452,12 @@ contract simply because a seed declaration lists its legal spellings.
 Use the private storage binding for typed records that cross the seed
 boundary. For a copyable record the sole slot holds one private value
 of that same type. Protect the value at construction and attach the
-slot once the receiver is initialized. Reject a second attachment, an
-unknown receiver, a substituted slot or a different record domain.
+slot once the receiver is initialized. Registration returns true for a
+fresh pair. It returns false for a repeated receiver or slot and leaves
+the original association intact. A constructor owns both fresh inputs,
+so registration has no exceptional exit after a payload transfer.
+Reject an unknown receiver, a substituted slot or a different record
+domain on projection.
 Before reading an untrusted input, check membership before inspecting
 its slot. The seed keeps that association in a weak table and stores the
 actual payload in a private field. Only module functions can inspect it.

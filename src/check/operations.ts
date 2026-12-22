@@ -708,13 +708,10 @@ class Column<Value> {
 
     accepts(kind: ActionKind): boolean { return kind.between(this.first, this.last); }
 
-    add(this: mut<Column<Value>>, history: mut<List<ActionKind>>, kind: ActionKind, type: TypeId, value: owned<Value>): Action {
+    prepare(this: mut<Column<Value>>, kind: owned<ActionKind>): mut<List<Value>> {
         if (!this.accepts(kind)) throw new Error("Wrong operation family");
         if (this.rows === null) this.rows = createList<Value>();
-        const position = rowCount(this.rows);
-        appendRow(history, kind);
-        appendRow(this.rows, move(value));
-        return new Action(kind, type, position);
+        return this.rows;
     }
 
     get(action: owned<Action>): borrow<Value> {
@@ -731,6 +728,14 @@ class Column<Value> {
         if (this.rows === null) throw new Error("Missing operation column");
         return popRow(this.rows);
     }
+}
+
+function record<Value>(rows: mut<List<Value>>, history: mut<List<ActionKind>>, kind: ActionKind,
+    type: TypeId, value: owned<Value>): Action {
+    const position = rowCount(rows);
+    appendRow(rows, move(value));
+    appendRow(history, kind);
+    return new Action(kind, type, position);
 }
 
 export class Actions {
@@ -909,212 +914,213 @@ export class Actions {
     }
 
     addStaticRead(this: mut<Actions>, type: TypeId, variable: TypeId): Action {
-        return this.staticRead.add(this.history, actStaticRead, type, new StaticRead(variable));
+        return record(this.staticRead.prepare(actStaticRead), this.history, actStaticRead, type, new StaticRead(variable));
     }
 
     addComptimeTarget(this: mut<Actions>, value: owned<ComptimeTarget>): Action {
         const type = value.type;
-        return this.comptimeTarget.add(this.history, actComptimeTarget, type, move(value));
+        return record(this.comptimeTarget.prepare(actComptimeTarget), this.history, actComptimeTarget, type, move(value));
     }
 
     addComptime(this: mut<Actions>, target: ComptimeTarget): Action {
-        return this.comptime.add(this.history, actComptime, target.type, new Comptime(target));
+        return record(this.comptime.prepare(actComptime), this.history, actComptime, target.type, new Comptime(target));
     }
 
     addModuleConstant(this: mut<Actions>, type: TypeId, value: ConstantValue): Action {
-        return this.constant.add(this.history, actModuleConstant, type, new ModuleConstant(value));
+        return record(this.constant.prepare(actModuleConstant), this.history, actModuleConstant, type, new ModuleConstant(value));
     }
 
     addConstantRead(this: mut<Actions>, type: TypeId, declaration: DeclarationId, definition: NodeId, owned: boolean): Action {
-        return this.constantRead.add(this.history, actConstantRead, type,
+        return record(this.constantRead.prepare(actConstantRead), this.history, actConstantRead, type,
             new ConstantRead(declaration, definition, owned));
     }
 
     addJump(this: mut<Actions>, reason: ExitReason, type: TypeId, target: NodeId): Action {
-        return this.jump.add(this.history, jumpKind(reason), type, new Jump(target));
+        const kind = jumpKind(reason);
+        return record(this.jump.prepare(kind), this.history, kind, type, new Jump(target));
     }
 
     addClassQualifier(this: mut<Actions>, type: TypeId, declaration: DeclarationId): Action {
-        return this.qualifier.add(this.history, actClassQualifier, type, new ClassQualifier(declaration));
+        return record(this.qualifier.prepare(actClassQualifier), this.history, actClassQualifier, type, new ClassQualifier(declaration));
     }
 
     addSlotCall(this: mut<Actions>, kind: ActionKind, type: TypeId, slot: SlotOperator,
         declaration: DeclarationId, signature: TypeId, actuals: Environment | null): Action {
-        return this.slot.add(this.history, kind, type, new SlotCall(slot, declaration, signature, actuals));
+        return record(this.slot.prepare(kind), this.history, kind, type, new SlotCall(slot, declaration, signature, actuals));
     }
 
     addCoalesce(this: mut<Actions>, result: TypeId, present: TypeId, outcome: BranchOutcome): Action {
-        return this.coalesce.add(this.history, actCoalesce, result, new Coalesce(present, outcome));
+        return record(this.coalesce.prepare(actCoalesce), this.history, actCoalesce, result, new Coalesce(present, outcome));
     }
 
     addConditional(this: mut<Actions>, kind: ActionKind, type: TypeId, outcome: BranchOutcome): Action {
-        return this.conditional.add(this.history, kind, type, new Conditional(outcome));
+        return record(this.conditional.prepare(kind), this.history, kind, type, new Conditional(outcome));
     }
 
     addTypeTest(this: mut<Actions>, type: TypeId, target: PatternTarget, partition: Partition): Action {
-        return this.test.add(this.history, actTypeTest, type, new TypeTest(target, partition));
+        return record(this.test.prepare(actTypeTest), this.history, actTypeTest, type, new TypeTest(target, partition));
     }
 
     addPatternTarget(this: mut<Actions>, value: owned<PatternTarget>): Action {
         const type = value.type;
-        return this.patternTarget.add(this.history, actPatternTarget, type, move(value));
+        return record(this.patternTarget.prepare(actPatternTarget), this.history, actPatternTarget, type, move(value));
     }
 
     addSuspension(this: mut<Actions>, kind: ActionKind, type: TypeId): Action {
-        return this.suspension.add(this.history, kind, type, new Suspension());
+        return record(this.suspension.prepare(kind), this.history, kind, type, new Suspension());
     }
 
     addResourceBuild(this: mut<Actions>, type: TypeId, resource: CoreDeclaration, signature: TypeId): Action {
-        return this.resource.add(this.history, actResourceBuild, type, new ResourceBuild(resource, signature));
+        return record(this.resource.prepare(actResourceBuild), this.history, actResourceBuild, type, new ResourceBuild(resource, signature));
     }
 
     addResourceTarget(this: mut<Actions>, value: owned<ResourceTarget>): Action {
         const type = value.type;
-        return this.resourceTarget.add(this.history, actResourceTarget, type, move(value));
+        return record(this.resourceTarget.prepare(actResourceTarget), this.history, actResourceTarget, type, move(value));
     }
 
     addResourceCall(this: mut<Actions>, type: TypeId, target: ResourceTarget): Action {
-        return this.resourceCall.add(this.history, actResourceCall, type, new ResourceCall(target));
+        return record(this.resourceCall.prepare(actResourceCall), this.history, actResourceCall, type, new ResourceCall(target));
     }
 
     addPayloadSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, storage: TypeId,
         place: Place | null, guard: NodeId | null): Action {
-        return this.payload.add(this.history, kind, type, new PayloadSelection(storage, place, guard));
+        return record(this.payload.prepare(kind), this.history, kind, type, new PayloadSelection(storage, place, guard));
     }
 
     addArrayBuild(this: mut<Actions>, type: TypeId, collection: CoreDeclaration, requiredExtent: uint32 | null): Action {
         const kind = requiredExtent === null || requiredExtent === 0 ? actFixedArrayZero : actFixedArrayElements;
-        return this.array.add(this.history, kind, type, new ArrayBuild(collection, requiredExtent));
+        return record(this.array.prepare(kind), this.history, kind, type, new ArrayBuild(collection, requiredExtent));
     }
 
     addCollectionHead(this: mut<Actions>, value: owned<CollectionHead>): Action {
         const kind = value.kind;
         const type = value.type;
-        return this.collection.add(this.history, kind, type, move(value));
+        return record(this.collection.prepare(kind), this.history, kind, type, move(value));
     }
 
     addFinFrom(this: mut<Actions>, value: owned<FinFrom>): Action {
         const type = value.type;
-        return this.finFrom.add(this.history, actFinFrom, type, move(value));
+        return record(this.finFrom.prepare(actFinFrom), this.history, actFinFrom, type, move(value));
     }
 
     addBranch(this: mut<Actions>, type: TypeId, value: owned<Branch>): Action {
-        return this.branch.add(this.history, actBranch, type, move(value));
+        return record(this.branch.prepare(actBranch), this.history, actBranch, type, move(value));
     }
 
     addProtection(this: mut<Actions>, type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean): Action {
-        return this.protection.add(this.history, actTry, type, new Protection(catches, finalizes, resumes, continues));
+        return record(this.protection.prepare(actTry), this.history, actTry, type, new Protection(catches, finalizes, resumes, continues));
     }
 
     addCopyTarget(this: mut<Actions>, value: owned<CopyTarget>): Action {
         const type = value.type;
-        return this.copyTarget.add(this.history, actCopyTarget, type, move(value));
+        return record(this.copyTarget.prepare(actCopyTarget), this.history, actCopyTarget, type, move(value));
     }
 
     addExplicitCopy(this: mut<Actions>, type: TypeId, target: CopyTarget): Action {
-        return this.explicitCopy.add(this.history, actExplicitCopy, type, new ExplicitCopy(target));
+        return record(this.explicitCopy.prepare(actExplicitCopy), this.history, actExplicitCopy, type, new ExplicitCopy(target));
     }
 
     addMoveTarget(this: mut<Actions>, value: owned<MoveTarget>): Action {
         const type = value.type;
-        return this.moveTarget.add(this.history, actMoveTarget, type, move(value));
+        return record(this.moveTarget.prepare(actMoveTarget), this.history, actMoveTarget, type, move(value));
     }
 
     addExplicitMove(this: mut<Actions>, target: MoveTarget, live: boolean): Action {
-        return this.explicitMove.add(this.history, actExplicitMove, target.type, new ExplicitMove(target, live));
+        return record(this.explicitMove.prepare(actExplicitMove), this.history, actExplicitMove, target.type, new ExplicitMove(target, live));
     }
 
     addLocalAction(this: mut<Actions>, kind: ActionKind, type: TypeId, local: NodeId, storage: TypeId, access: ResultMode): Action {
-        return this.local.add(this.history, kind, type, new LocalAction(local, storage, access));
+        return record(this.local.prepare(kind), this.history, kind, type, new LocalAction(local, storage, access));
     }
 
     addMethodCall(this: mut<Actions>, type: TypeId, target: MethodSelection): Action {
-        return this.methodCall.add(this.history, actMethodCall, type, new MethodCall(target));
+        return record(this.methodCall.prepare(actMethodCall), this.history, actMethodCall, type, new MethodCall(target));
     }
 
     addMethodSelection(this: mut<Actions>, value: owned<MethodSelection>): Action {
         const kind = value.kind;
         const type = value.type;
-        return this.method.add(this.history, kind, type, move(value));
+        return record(this.method.prepare(kind), this.history, kind, type, move(value));
     }
 
     addConstruction(this: mut<Actions>, type: TypeId, initializer: Initializer | null): Action {
-        return this.construction.add(this.history, actConstruct, type, new Construction(initializer));
+        return record(this.construction.prepare(actConstruct), this.history, actConstruct, type, new Construction(initializer));
     }
 
     addFieldAction(this: mut<Actions>, kind: ActionKind, type: TypeId, field: DeclarationId): Action {
-        return this.fieldWrite.add(this.history, kind, type, new FieldAction(field));
+        return record(this.fieldWrite.prepare(kind), this.history, kind, type, new FieldAction(field));
     }
 
     addIndexSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, storage: TypeId, place: Place | null,
         index: uint32 | null, bounded: boolean): Action {
-        return this.index.add(this.history, kind, type, new IndexSelection(storage, place, index, bounded));
+        return record(this.index.prepare(kind), this.history, kind, type, new IndexSelection(storage, place, index, bounded));
     }
 
     addFieldSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null,
         installation: ResultMode): Action {
-        return this.field.add(this.history, kind, type, new FieldSelection(field, storage, place, installation));
+        return record(this.field.prepare(kind), this.history, kind, type, new FieldSelection(field, storage, place, installation));
     }
 
     addArithmetic(this: mut<Actions>, kind: ActionKind, operator: NumericOperator, domain: NumericDomain, type: TypeId, checked: boolean): Action {
-        return this.arithmetic.add(this.history, kind, type, new Arithmetic(operator, domain, checked));
+        return record(this.arithmetic.prepare(kind), this.history, kind, type, new Arithmetic(operator, domain, checked));
     }
 
     addOverflowAction(this: mut<Actions>, kind: ActionKind, scope: CoreDeclaration, type: TypeId): Action {
-        return this.overflow.add(this.history, kind, type, new OverflowAction(scope));
+        return record(this.overflow.prepare(kind), this.history, kind, type, new OverflowAction(scope));
     }
 
     addNumericAction(this: mut<Actions>, type: TypeId, bits: NumericBits): Action {
-        return this.number.add(this.history, actNumeric, type, new NumericAction(bits));
+        return record(this.number.prepare(actNumeric), this.history, actNumeric, type, new NumericAction(bits));
     }
 
     addParameterAccess(this: mut<Actions>, kind: ActionKind, type: TypeId, parameter: uint32, storage: TypeId): Action {
-        return this.parameter.add(this.history, kind, type, new ParameterAccess(parameter, storage));
+        return record(this.parameter.prepare(kind), this.history, kind, type, new ParameterAccess(parameter, storage));
     }
 
     addNamedFunction(this: mut<Actions>, value: owned<NamedFunction>): Action {
         const kind = value.kind;
         const type = value.type;
-        return this.named.add(this.history, kind, type, move(value));
+        return record(this.named.prepare(kind), this.history, kind, type, move(value));
     }
 
     addSourceCall(this: mut<Actions>, result: TypeId, target: NamedFunction): Action {
-        return this.sourceCall.add(this.history, actSourceCall, result, new SourceCall(target));
+        return record(this.sourceCall.prepare(actSourceCall), this.history, actSourceCall, result, new SourceCall(target));
     }
 
     addExternalCall(this: mut<Actions>, type: TypeId, target: NamedFunction, acknowledgement: NodeId | null): Action {
-        return this.externalCall.add(this.history, actExternalCall, type, new ExternalCall(target, acknowledgement));
+        return record(this.externalCall.prepare(actExternalCall), this.history, actExternalCall, type, new ExternalCall(target, acknowledgement));
     }
 
     addUnsafeAction(this: mut<Actions>, kind: ActionKind, type: TypeId, operation: CoreDeclaration): Action {
-        return this.unsafe.add(this.history, kind, type, new UnsafeAction(operation));
+        return record(this.unsafe.prepare(kind), this.history, kind, type, new UnsafeAction(operation));
     }
 
     addValueCall(this: mut<Actions>, value: owned<ValueCall>): Action {
         const type = value.type;
-        return this.valueCall.add(this.history, actValueCall, type, move(value));
+        return record(this.valueCall.prepare(actValueCall), this.history, actValueCall, type, move(value));
     }
 
     addConversionTarget(this: mut<Actions>, value: owned<ConversionTarget>): Action {
         const type = value.type;
-        return this.conversionTarget.add(this.history, actConversionTarget, type, move(value));
+        return record(this.conversionTarget.prepare(actConversionTarget), this.history, actConversionTarget, type, move(value));
     }
 
     addConversion(this: mut<Actions>, result: TypeId, target: ConversionTarget, checked: boolean): Action {
-        return this.conversion.add(this.history, actConvert, result, new Conversion(target, checked));
+        return record(this.conversion.prepare(actConvert), this.history, actConvert, result, new Conversion(target, checked));
     }
 
     addArrowInput(this: mut<Actions>, kind: ActionKind, type: TypeId, local: NodeId,
         parameter: uint32, access: PassingMode): Action {
-        return this.arrow.add(this.history, kind, type, new ArrowInput(local, parameter, access));
+        return record(this.arrow.prepare(kind), this.history, kind, type, new ArrowInput(local, parameter, access));
     }
 
     addClosure(this: mut<Actions>, type: TypeId, moving: boolean): Action {
-        return this.closure.add(this.history, actClosure, type, new Closure(moving));
+        return record(this.closure.prepare(actClosure), this.history, actClosure, type, new Closure(moving));
     }
 
     addMoveClosure(this: mut<Actions>, target: MoveTarget): Action {
-        return this.moveClosure.add(this.history, actMoveClosure, target.type, new MoveClosure(target));
+        return record(this.moveClosure.prepare(actMoveClosure), this.history, actMoveClosure, target.type, new MoveClosure(target));
     }
 
     functionTarget(action: owned<Action>): borrow<NamedFunction> {
