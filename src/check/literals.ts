@@ -247,7 +247,7 @@ export class PendingOperands {
     addLiteral(this: mut<PendingOperands>, slot: uint32, value: owned<PendingLiteral>): void {
         this.advance(slot);
         if (this.literals === null) this.literals = new OperandRange<PendingLiteral>(slot);
-        this.literals.append(slot, value);
+        this.literals.append(slot, move(value));
     }
 
     addArrow(this: mut<PendingOperands>, slot: uint32, value: PendingArrow): void {

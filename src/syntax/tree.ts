@@ -4,7 +4,7 @@ import { Location, type Reports, type SourceIndex } from "../model/issues.js";
 import type { UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
-import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -211,7 +211,7 @@ export class SyntaxFile {
     readonly nameBase: uint32;
 
     constructor(parsed: owned<ParsedFile>, position: uint32, start: uint32, nameBase: uint32) {
-        this.parsed = parsed;
+        this.parsed = move(parsed);
         this.position = position;
         this.start = start;
         this.nameBase = nameBase;
@@ -259,6 +259,11 @@ export class Syntax implements SourceIndex {
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             names += file.rows.words.count();
             for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
+        }
+        this.names = names;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const start = rowAt(this.files, position).start;
+            const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             const rows: borrow<Uint32Vector> = file.rows.items;
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
@@ -282,7 +287,6 @@ export class Syntax implements SourceIndex {
                 this.ends.append(end);
             }
         }
-        this.names = names;
     }
 
     count(): uint32 { return this.units.count(); }
@@ -529,9 +533,11 @@ export class Syntax implements SourceIndex {
     }
 
     isTemplate(position: uint32): boolean {
+        const definition = this.definition(position);
+        if (this.typeParameterCount(definition) !== 0) return true;
         const parent = this.containingDeclaration(position);
-        return this.typeParameterCount(this.definition(position)) !== 0
-            || (parent !== null && this.kind(this.definition(position)) !== "StaticMethod" && this.typeParameterCount(this.definition(parent)) !== 0);
+        if (parent === null) return false;
+        return this.kind(definition) !== "StaticMethod" && this.typeParameterCount(this.definition(parent)) !== 0;
     }
 
     receiver(definition: NodeId): NodeId | null {

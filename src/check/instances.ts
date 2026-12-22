@@ -4,7 +4,7 @@ import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } fro
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Environment, Partition, Types } from "../types/formation.js";
@@ -133,7 +133,7 @@ export class Instance {
         if (closed === null) return;
         if (this.orders === null) this.orders = createList<NodeList>();
         if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
-        appendRow(this.orders, closed);
+        appendRow(this.orders, move(closed));
     }
 
     projectedOrder(block: owned<NodeId>): borrow<NodeList | null> {

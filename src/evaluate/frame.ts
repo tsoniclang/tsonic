@@ -433,7 +433,9 @@ export class Frame {
     }
 
     pendingConstruction(calls: Calls): boolean {
-        return this.role === "Construct" && this.running && this.invocation !== null && calls.at(this.invocation.id).hasReceiver();
+        if (this.role !== "Construct" || !this.running) return false;
+        if (this.invocation === null) return false;
+        return calls.at(this.invocation.id).hasReceiver();
     }
 
     copies(action: Action): boolean {

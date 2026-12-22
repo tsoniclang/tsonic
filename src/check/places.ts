@@ -157,8 +157,10 @@ export class Places {
     }
 
     supportKey(this: mut<Places>, path: SupportPath | null, cleanup: boolean, carried: boolean, exclusive: boolean): uint32 {
-        const flags: uint32 = (cleanup ? 4 : 0) + (carried ? 2 : 0) + (exclusive ? 1 : 0)
-            + (path === null || path.common ? 8 : 0);
+        let flags: uint32 = exclusive ? 1 : 0;
+        if (carried) flags += 2;
+        if (cleanup) flags += 4;
+        if (path === null || path.common) flags += 8;
         if (path === null || path.fieldCount() === 0) return flags;
         if (this.supports === null) throw new Error("Missing support paths");
         return this.supports.key(path, flags);

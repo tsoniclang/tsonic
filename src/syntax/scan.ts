@@ -95,8 +95,10 @@ export class Scanner {
     }
 
     stringValue(): string {
-        if (this.kind() !== "String" || this.decoded === null) throw new Error("Expected string literal");
-        return this.decoded;
+        if (this.kind() !== "String") throw new Error("Expected string literal");
+        const value = this.decoded;
+        if (value === null) throw new Error("Expected string literal");
+        return value;
     }
 
     infixKind(this: mut<Scanner>): TokenKind {

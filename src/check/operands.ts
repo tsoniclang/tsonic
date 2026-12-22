@@ -1,6 +1,6 @@
 import { NodeList } from "../model/id-lists.js";
 import type { NodeId, TypeId } from "../model/ids.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
 import type { BranchOutcome } from "./operations.js";
@@ -264,7 +264,7 @@ export class Schedule {
     exit(this: mut<Schedule>, value: owned<OperandExit>): void {
         if (this.exits === null) this.exits = createList<OperandExit>();
         appendRow(this.order, completeExit);
-        appendRow(this.exits, value);
+        appendRow(this.exits, move(value));
     }
 
     takeExit(this: mut<Schedule>): OperandExit {
