@@ -1,0 +1,108 @@
+// Independent inventory of the three roles in SELF-HOSTING.md.
+export const driver = "project/node.ts";
+export const host = [
+    "platform/choice.ts", "platform/core.ts", "platform/defaults.ts", "platform/ieee.ts",
+    "platform/identity.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts", "platform/private.ts",
+    "platform/strings.ts", "platform/unicode.ts", "platform/utf8.ts", "platform/vocabulary.ts",
+    "platform/wide.ts", "platform/words.ts",
+];
+export const portable = [
+    "index.ts",
+    "binding/binding-rows.ts", "binding/closure.ts", "binding/components.ts", "binding/links.ts",
+    "binding/locals.ts", "binding/modules.ts", "binding/paths.ts", "binding/relative.ts",
+    "binding/resolve-names.ts", "binding/scopes.ts", "binding/type-order.ts",
+    "check/access.ts", "check/action-columns.ts", "check/action-kinds.ts", "check/application.ts",
+    "check/argument-preview.ts", "check/arithmetic.ts", "check/bodies.ts", "check/body-data.ts",
+    "check/body-mark.ts", "check/call-actions.ts", "check/call-targets.ts", "check/calls.ts",
+    "check/captures.ts", "check/closures.ts", "check/collections.ts", "check/conditions.ts",
+    "check/contexts.ts", "check/continuations.ts", "check/control.ts", "check/dependencies.ts",
+    "check/effects.ts", "check/environment.ts", "check/expressions.ts", "check/external.ts",
+    "check/failures.ts", "check/flow-actions.ts", "check/flow-facts.ts", "check/flow-journal.ts",
+    "check/fragments.ts", "check/grants.ts", "check/guards.ts", "check/handlers.ts", "check/header-uses.ts",
+    "check/indexing.ts", "check/inference.ts", "check/initialization.ts", "check/inputs.ts",
+    "check/instances.ts", "check/interfaces.ts", "check/invocation.ts", "check/literals.ts",
+    "check/loan-sources.ts", "check/loans.ts", "check/locals.ts", "check/loops.ts", "check/members.ts",
+    "check/module-constants.ts", "check/operand-exits.ts", "check/operands.ts", "check/operations.ts",
+    "check/places.ts", "check/position.ts", "check/preparation.ts", "check/receiver.ts", "check/refinement.ts",
+    "check/release-profile.ts", "check/release.ts", "check/resources.ts", "check/retention.ts",
+    "check/scope-exits.ts", "check/selection.ts", "check/session.ts", "check/sites.ts", "check/specialize.ts",
+    "check/statements.ts", "check/static-inputs.ts", "check/storage-actions.ts", "check/transport.ts",
+    "check/witnesses.ts",
+    "checked/call-operations.ts", "checked/constant.ts", "checked/data.ts", "checked/declarations.ts",
+    "checked/exits.ts", "checked/finalize.ts", "checked/interface-delivery.ts", "checked/member-operations.ts",
+    "checked/observations.ts", "checked/operation-targets.ts", "checked/operations.ts", "checked/outcome.ts",
+    "checked/program.ts", "checked/references.ts", "checked/source.ts", "checked/type-observations.ts",
+    "checked/use-fields.ts", "checked/use-kinds.ts", "checked/use-targets.ts", "checked/use-values.ts",
+    "checked/use.ts",
+    "evaluate/cleanup.ts", "evaluate/collections.ts", "evaluate/constants.ts", "evaluate/continuations.ts",
+    "evaluate/delivery.ts", "evaluate/eligibility.ts", "evaluate/evaluation.ts", "evaluate/execute.ts",
+    "evaluate/facts.ts", "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/operands.ts",
+    "evaluate/release.ts", "evaluate/slots.ts", "evaluate/storage.ts",
+    "model/admission.ts", "model/charges.ts", "model/codes.ts", "model/core.ts", "model/diagnostics.ts",
+    "model/digits.ts", "model/external.ts", "model/id-lists.ts", "model/ids.ts", "model/issues.ts",
+    "model/limits.ts", "model/operators.ts", "model/order.ts", "model/project.ts", "model/range.ts",
+    "model/source.ts", "model/span.ts", "model/token.ts", "model/type-kinds.ts", "model/type-names.ts",
+    "platform/bits.ts", "platform/pair-index.ts", "platform/stack.ts", "platform/text-index.ts",
+    "platform/text.ts", "platform/uint32-vector.ts",
+    "project/contracts.ts", "project/input-data.ts", "project/input.ts",
+    "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts",
+    "signatures/external.ts", "signatures/headers.ts", "signatures/inputs.ts", "signatures/interfaces.ts",
+    "signatures/kinds.ts", "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/static.ts",
+    "signatures/storage.ts", "signatures/threads.ts", "signatures/type-syntax.ts",
+    "syntax/builder.ts", "syntax/characters.ts", "syntax/declarations.ts", "syntax/escapes.ts",
+    "syntax/events.ts", "syntax/expressions.ts", "syntax/forms.ts", "syntax/grammar.ts", "syntax/modules.ts",
+    "syntax/numbers.ts", "syntax/punctuation.ts", "syntax/scan.ts", "syntax/statements.ts", "syntax/tree.ts",
+    "syntax/types.ts",
+    "types/arithmetic.ts", "types/bounds.ts", "types/formation.ts", "types/literals.ts", "types/numbers.ts",
+    "types/origin-projection.ts", "types/origins.ts", "types/patterns.ts", "types/relations.ts", "types/substitution.ts",
+    "types/type-rows.ts", "types/value.ts",
+];
+
+// MODULES.md §1–2. Decisions flow from syntax and project input to the
+// session and publication. Only the session may ask for finalization.
+const layers = new Map<string, string[]>([
+    ["platform", ["platform"]],
+    ["model", ["platform", "model"]],
+    ["project", ["platform", "model", "project"]],
+    ["syntax", ["platform", "model", "syntax"]],
+    ["binding", ["platform", "model", "syntax", "project", "binding"]],
+    ["types", ["platform", "model", "types"]],
+    ["signatures", ["platform", "model", "syntax", "binding", "types", "signatures"]],
+    ["check", ["platform", "model", "syntax", "binding", "types", "signatures", "check", "evaluate"]],
+    ["evaluate", ["platform", "model", "syntax", "types", "signatures", "evaluate"]],
+    ["checked", ["platform", "model", "syntax", "binding", "types", "signatures", "check", "checked"]],
+    ["index.ts", ["platform", "model", "project", "checked"]],
+]);
+
+const evaluationFacts = new Set([
+    "binding/scopes.ts", "check/action-columns.ts", "check/action-kinds.ts", "check/call-targets.ts",
+    "check/contexts.ts", "check/control.ts", "check/environment.ts", "check/flow-actions.ts",
+    "check/instances.ts", "check/operations.ts", "check/preparation.ts", "check/storage-actions.ts",
+    "check/witnesses.ts",
+]);
+
+function layer(path: string): string {
+    return path.split("/", 1)[0] ?? "";
+}
+
+export function allowed(file: string, target: string, runtime: boolean): boolean {
+    if (file === target || target === driver || target === "index.ts") return false;
+    if (target.startsWith("node:")) return file === driver && (target === "node:fs" || target === "node:path");
+    if (file === "platform/defaults.ts") {
+        return target === "project/input-data.ts" || !runtime && [
+            "platform/input.ts", "model/project.ts", "project/contracts.ts",
+        ].includes(target);
+    }
+    if (target === "platform/defaults.ts") return file === "index.ts" || file === driver;
+    if (target === "check/session.ts") return file === "index.ts";
+    if (file === "check/session.ts" && ["project/input.ts", "project/input-data.ts", "checked/finalize.ts",
+        "checked/outcome.ts"].includes(target)) return true;
+    const from = layer(file);
+    const to = layer(target);
+    if (from === "binding" && to === "project") return target === "project/input.ts";
+    if (from === "check" && to === "evaluate") {
+        return target === "evaluate/constants.ts" || target === "evaluate/eligibility.ts";
+    }
+    if (from === "evaluate" && evaluationFacts.has(target)) return to !== "binding" || !runtime;
+    return layers.get(from)?.includes(to) ?? false;
+}

@@ -1,3 +1,4 @@
+import { OriginLayouts } from "./origin-projection.js";
 import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
 import { kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindFloat32, kindFloat64, kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
@@ -25,6 +26,7 @@ export function atomicDomain(kind: Kind): boolean {
 
 export class Types {
     bounds: TypeBounds;
+    layouts: OriginLayouts;
     private environments: Environments | null;
     private rows: List<TypeRow>;
     private selfOwners: List<DeclarationId>;
@@ -81,6 +83,7 @@ export class Types {
         this.signatures = new PairIndex();
         this.results = new PairIndex();
         this.bindings = new ResultBindings();
+        this.layouts = new OriginLayouts();
         this.modePrefixes = new PairIndex();
         this.callInputs = new PairIndex();
         this.modes = new Uint32Vector(0xffff_ffff);

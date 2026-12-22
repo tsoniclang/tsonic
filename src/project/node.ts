@@ -472,7 +472,7 @@ const frontendSources: readonly string[] = [
     "syntax/numbers.ts", "syntax/punctuation.ts", "syntax/scan.ts", "syntax/statements.ts", "syntax/tree.ts",
     "syntax/types.ts",
     "types/arithmetic.ts", "types/bounds.ts", "types/formation.ts", "types/literals.ts", "types/numbers.ts",
-    "types/origins.ts", "types/patterns.ts", "types/relations.ts", "types/substitution.ts",
+    "types/origin-projection.ts", "types/origins.ts", "types/patterns.ts", "types/relations.ts", "types/substitution.ts",
     "types/type-rows.ts", "types/value.ts",
 ];
 
