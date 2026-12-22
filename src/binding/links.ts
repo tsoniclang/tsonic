@@ -1,4 +1,4 @@
-import { type StandardModule, CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
+import { type StandardModule, CoreCatalog, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -86,7 +86,7 @@ function firstSource(value: ModuleValue | null): DeclarationId | null {
 
 export class Heads {
     readonly core: CoreCatalog;
-    private types: List<TypeBinding | CoreDeclaration>;
+    private types: List<TypeBinding>;
     private typeNames: Uint32Vector;
     private values: Uint32Vector;
     private sourceValues: List<SourceValue>;
@@ -94,12 +94,11 @@ export class Heads {
     private published: List<SourceValue | null>;
 
     constructor(syntax: Syntax, prelude: boolean) {
-        this.types = createList<TypeBinding | CoreDeclaration>();
+        this.types = createList<TypeBinding>();
         this.sourceValues = createList<SourceValue>();
         this.tails = null;
         this.published = createList<SourceValue | null>();
         this.core = new CoreCatalog(prelude);
-        for (let index: uint32 = 0; index < this.core.count(); index += 1) appendRow<TypeBinding | CoreDeclaration>(this.types, this.core.at(index));
         this.typeNames = new Uint32Vector(syntax.nameCount());
         this.values = new Uint32Vector(syntax.nameCount());
         for (let position: uint32 = 0; position < syntax.nameCount(); position += 1) {
@@ -119,22 +118,25 @@ export class Heads {
     }
 
     declareType(this: mut<Heads>, value: TypeBinding): uint32 {
-        appendRow<TypeBinding | CoreDeclaration>(this.types, value);
-        return rowCount(this.types);
+        const prefix = this.core.count();
+        if (rowCount(this.types) >= 0xffff_ffff - prefix) invalidRange("Type binding capacity exceeded");
+        appendRow(this.types, value);
+        return prefix + rowCount(this.types);
     }
 
     typeAt(code: uint32): TypeBinding | CoreType {
-        const binding = rowAt(this.types, code - 1);
-        if (binding.kind === "Source") return binding;
-        const role = typeRole(binding);
+        if (code === 0) invalidRange("Missing type binding");
+        const prefix = this.core.count();
+        if (code > prefix) return rowAt(this.types, code - prefix - 1);
+        const role = typeRole(this.core.at(code - 1));
         if (role === null) throw new Error("Value-only compiler operation");
         return role;
     }
 
     sourceType(code: uint32): TypeBinding {
-        const binding = this.typeAt(code);
-        if (binding.kind !== "Source") throw new Error("Expected source type");
-        return binding;
+        const prefix = this.core.count();
+        if (code <= prefix) throw new Error("Expected source type");
+        return rowAt(this.types, code - prefix - 1);
     }
 
     intrinsic(module: StandardModule, name: string): Targets | null {
