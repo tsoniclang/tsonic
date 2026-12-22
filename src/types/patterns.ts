@@ -33,7 +33,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
         const pattern = stack.pop();
         if (seen.insert(pattern.index(), 0, 0) !== null) continue;
         if (!concreteHead(types, pattern)) {
-            reports.report(Finding.simple(issueSIG10, site));
+            reports.report(Finding.plain(issueSIG10, site, null));
             return false;
         }
         const count = types.argumentCount(pattern);

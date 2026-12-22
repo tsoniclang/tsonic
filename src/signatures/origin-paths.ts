@@ -129,7 +129,7 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     const first = owner.index() + 1;
     let end = first;
     while (end < limit && syntax.belongsTo(end, owner.index())) {
-        if (!reports.admitWork(chargeHeaders.work, 1, syntax.span(root))) return false;
+        if (!reports.admitWork(chargeHeaders, 1, syntax.span(root))) return false;
         end += 1;
     }
     while (end > first) {
@@ -158,7 +158,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
     else if (!descend(syntax, bindings, constructing, null, false, walk, reports)) return null;
     const site = syntax.span(annotation);
     while (walk.more()) {
-        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
+        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
         const cursor = walk.next(syntax, bindings, empty);
         const node = cursor.node;
         const kind = syntax.kind(node);
@@ -169,7 +169,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
         }
         if (kind.same(formUnionType)) {
             const count = syntax.childCount(node);
-            if (!reports.admitWork(chargeHeaders.work, count, site)) return null;
+            if (!reports.admitWork(chargeHeaders, count, site)) return null;
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
@@ -188,7 +188,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                     }
                     let scope = walk.scope(actuals);
                     while (scope !== null && scope.owner.index() !== target.owner.index()) {
-                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
+                        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
                     if (scope !== null && kind.same(formTypeName) && syntax.childCount(scope.application) > target.position + 1) {
@@ -199,7 +199,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                     if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.index(), 0) !== null)) continue;
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
-                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
+                        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
                         if (scope.owner.index() === target.owner.index()) {
                             recursive = true;
                             break;
@@ -225,7 +225,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                 continue;
             } else continue;
         } else if (!kind.same(formFunctionType)) continue;
-        if (!reports.admitWork(chargeHeaders.work, walk.depth(), site)) return null;
+        if (!reports.admitWork(chargeHeaders, walk.depth(), site)) return null;
         walk.leaves += 1;
         let fields = new IdList<DeclarationDomain>();
         for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));

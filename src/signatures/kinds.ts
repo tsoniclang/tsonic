@@ -1,3 +1,4 @@
+import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeLiteral } from "../diagnostics/charges.js";
 import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
@@ -30,7 +31,7 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
             }
         }
     }
-    reports.report(Finding.kindBound(syntax.span(bound)));
+    reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
     return 0;
 }
 
@@ -86,7 +87,7 @@ export class Kinds {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
                         if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.index(), 0, 0);
-                        else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
                     if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
@@ -97,11 +98,12 @@ export class Kinds {
                         continue;
                     }
                     if (!role.isCapability() || head.index() !== bound.index()) {
-                        if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
                     const previous = this.first.insert(binder.index(), role.id.position, head.index());
-                    if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new Id<NodeDomain>(previous))))) return false;
+                    if (previous !== null && !reports.report(Finding.plain(issueBIND01,
+                        syntax.span(head), syntax.span(new Id<NodeDomain>(previous))))) return false;
                     const thread = role.threadRequirement();
                     if (thread !== null) {
                         this.constrained.insert(owner.index(), 0, 0);
@@ -146,7 +148,7 @@ export class Kinds {
             let site = syntax.child(target, slot + 1);
             while (syntax.kind(site).same(formGroupedType)) site = syntax.child(site, 0);
             if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.index(), 0, binder.index());
-            else if (!reports.report(Finding.kindArgument(syntax.span(site), syntax.span(binder), arity, 0))) return false;
+            else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;
     }

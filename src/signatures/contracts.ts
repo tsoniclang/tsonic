@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/charges.js";
-import { issueBOUND01 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBOUND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
 import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
@@ -101,8 +101,9 @@ export class Contracts {
         const site = syntax.span(claim);
         const arity = syntax.typeParameterCount(role.site);
         const count: uint32 = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
-        if (count !== 0 && arity === 0) return reports.report(Finding.notConstructor(syntax.span(head), declared));
-        if (count !== arity) return reports.report(Finding.arity(site, declared, arity, count));
+        if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
+            declared, "TypeConstructor", "Type"));
+        if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
         const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
         const parent = variable === null ? null : bindings.parent(variable.declaration);
         const self = parent !== null && variable !== null && !syntax.kind(bindings.definition(variable.declaration)).same(formStaticMethod)
@@ -114,7 +115,8 @@ export class Contracts {
         const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
-        if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new Id<NodeDomain>(duplicate))));
+        if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
+            site, syntax.span(new Id<NodeDomain>(duplicate))));
         const position = rowCount(this.claims);
         if (this.heads.insert(head.index(), 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
@@ -252,7 +254,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             if (types.kind(actual).same(kindVoid)
                 || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
                 || !permitsTransfer(types, transfer, actual, reports, site)) {
-                if (reports.stopped() || !reports.report(Finding.member(issueBOUND01, site, syntax.span(binder)))) return false;
+                if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
                 continue;
             }
             if (group === null) continue;
@@ -269,7 +271,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (!reports.admitWork(chargeConformance, 1, site)) return false;
                 const bound = claims.inGroup(required, position);
                 if (findClaim(types, formation.editWork().substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
-                    if (reports.stopped() || !reports.report(Finding.member(issueBOUND01, site, syntax.span(bound.head)))) return false;
+                    if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(bound.head)))) return false;
                 }
             }
         }

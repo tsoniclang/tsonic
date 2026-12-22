@@ -314,7 +314,7 @@ export class Releases {
         const profile = this.profile(syntax, bindings, headers, substitutions, storage, source, reports);
         if (profile === null) return false;
         if (profile.borrows) {
-            reports.report(Finding.access(issueORIGIN02, syntax.span(source), site));
+            reports.report(Finding.plain(issueORIGIN02, syntax.span(source), site));
             return false;
         }
         // An open owner may become trivial. A known completion duty cannot
@@ -343,6 +343,6 @@ export class Releases {
 }
 
 export function abandon(site: Span, source: Span, reports: mut<Reports>): boolean {
-    reports.report(Finding.release(issueFINISH02, site, source));
+    reports.report(Finding.plain(issueFINISH02, site, source));
     return false;
 }

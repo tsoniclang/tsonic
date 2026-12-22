@@ -1,3 +1,4 @@
+import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { formClass, formConstructor, formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
@@ -126,7 +127,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {
                 const first = syntax.definitionName(syntax.definition(previous));
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             }
             if (kind.same(formField)) continue;
         }
@@ -134,7 +135,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
             const previous = rows.heads.declareNamedType(syntax.nameId(name), new TypeBinding(id, definition, null));
             if (previous !== null) {
                 const first = syntax.definitionName(previous.site);
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
                 continue;
             }
             if (!kind.same(formClass)) continue;
@@ -143,7 +144,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
         const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);
         if (conflict !== null) {
             const first = syntax.definitionName(syntax.definition(conflict.index()));
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
     }
     rows.heads.close(syntax);
@@ -159,7 +160,7 @@ export function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declarati
         const prior = rows.variables.lookup(declaration.index(), key);
         if (prior !== null) {
             const first = syntax.child(rows.heads.sourceType(prior).site, 0);
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
         const code = rows.heads.declareType(new TypeBinding(declaration, site, slot));

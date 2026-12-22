@@ -16,7 +16,7 @@ import type { Initialization } from "./initialization.js";
 export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failures: mut<FailureChecks>,
     failing: boolean, reports: mut<Reports>): boolean {
     if (failing) return failures.protect(syntax, site, syntax.span(invalid), loanRisk, reports);
-    reports.report(Finding.access(issueLOAN02, syntax.span(site), syntax.span(invalid)));
+    reports.report(Finding.plain(issueLOAN02, syntax.span(site), syntax.span(invalid)));
     return false;
 }
 

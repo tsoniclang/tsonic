@@ -46,7 +46,7 @@ export class PendingLiteral {
     read(this: mut<PendingLiteral>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
         const span = syntax.span(node);
         if (readLiteral(this.value, syntax.fileOf(node).parsed.unit().text(), span)) return true;
-        reports.report(Finding.mismatch(issueNUM01, span, null, "Numeric", this.form()));
+        reports.report(Finding.difference(issueNUM01, span, null, "Numeric", this.form()));
         return false;
     }
 
@@ -82,7 +82,7 @@ export class PendingLiteral {
         }
         if (!ambiguous && selected !== null) return selected;
         if (diagnose && !reports.stopped()) {
-            reports.report(Finding.mismatch(ambiguous ? issueNUM02 : issueNUM01, site, null, typeName(kind), this.form()));
+            reports.report(Finding.difference(ambiguous ? issueNUM02 : issueNUM01, site, null, typeName(kind), this.form()));
         }
         return null;
     }

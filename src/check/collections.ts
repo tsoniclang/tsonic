@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeSubstitution } from "../diagnostics/charges.js";
-import { issueCALL03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueCALL03, issueSIG03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
@@ -27,7 +27,7 @@ export function checkArrayShape(types: Types, extent: TypeId, required: uint32 |
     if (required === null) return true;
     const size = types.size(extent);
     if (size === null || required === size) return true;
-    reports.report(Finding.callArity(site, origin, size, required));
+    reports.report(Finding.difference(issueCALL02, site, origin, size, required));
     return false;
 }
 
@@ -37,7 +37,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
     if (supplied !== collection.arity()) {
-        reports.report(Finding.arity(syntax.span(target), null, collection.arity(), supplied));
+        reports.report(Finding.difference(issueSIG03, syntax.span(target), null, collection.arity(), supplied));
         return null;
     }
     if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
@@ -82,7 +82,7 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
         const actual = builder.actionType(operand);
         if (actual === null) return false;
         if (!builder.fit(syntax, headers, operand, required, actual, valueMode, reports)) {
-            if (!reports.stopped()) reports.report(Finding.mismatch(issueCALL03, syntax.span(operand),
+            if (!reports.stopped()) reports.report(Finding.difference(issueCALL03, syntax.span(operand),
                 syntax.span(syntax.child(node, 0)), typeName(headers.types().kind(required)), typeName(headers.types().kind(actual))));
             return false;
         }
@@ -101,12 +101,13 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     const callee = syntax.child(call, 0);
     const list = syntax.typeArguments(call);
     if (list === null || syntax.childCount(list) !== 1) {
-        reports.report(Finding.arity(syntax.span(list ?? callee), null, 1, list === null ? 0 : syntax.childCount(list)));
+        reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee),
+            null, 1, list === null ? 0 : syntax.childCount(list)));
         return null;
     }
     const count = syntax.argumentCount(call);
     if (count !== 1) {
-        reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), 1, count));
+        reports.report(Finding.difference(issueCALL02, syntax.span(call), syntax.span(callee), 1, count));
         return null;
     }
     const term = syntax.child(list, 0);

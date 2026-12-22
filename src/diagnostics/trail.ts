@@ -51,7 +51,7 @@ export class EvaluationTrail {
     }
 
     refuse(this: mut<EvaluationTrail>, site: EvaluationSite): Charge {
-        if (site.depth === 0) return Charge.at(site.span, chargeConstant.semantic);
+        if (site.depth === 0) return Charge.at(site.span, chargeConstant);
         const active = rowCount(this.frames) - 1;
         const rows = exchangeRow<List<Span> | null>(this.frames, active, null);
         if (rows === null || rowCount(rows) < site.depth) throw new Error("Incomplete evaluation trail");

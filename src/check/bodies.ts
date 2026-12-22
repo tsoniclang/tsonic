@@ -349,7 +349,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         if (builder.preparation.waitingArrow() && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
-        if (!reports.admitWork(chargeBodies.work, end - root.index(), syntax.span(root))) return false;
+        if (!reports.admitWork(chargeBodies, end - root.index(), syntax.span(root))) return false;
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);

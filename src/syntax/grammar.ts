@@ -1,3 +1,4 @@
+import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { formBindingName, formMemberName } from "./forms.js";
 import { type Expectation, type Production } from "../platform/vocabulary.js";
 import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther, tokenVoid,
@@ -106,7 +107,7 @@ export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expec
     if (!kind.same(tokenError)) {
         const finding = unsupported || kind.same(tokenOther)
             ? Finding.unsupported(scanner.span(), production, tokenName(kind))
-            : Finding.token(scanner.span(), expected, tokenName(kind));
+            : Finding.difference(issueSYN03, scanner.span(), null, expected, tokenName(kind));
         reports.report(move(finding));
     }
     return false;
@@ -116,7 +117,7 @@ export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName", false);
     const name = scanner.span();
     if (reserved(scanner)) {
-        if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
+        if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) scanner.scan(reports);
         return false;
     }
     events.text(formBindingName, name, scanner.decodedName());

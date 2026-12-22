@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders, chargeSubstitution } from "../diagnostics/charges.js";
-import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09 } from "../diagnostics/codes.js";
+import { issueCAP01, issueKIND01, issueKIND02, issueKIND03, issueORIGIN01, issueRESOURCE01, issueSIG03,
+    issueSIG04, issueSIG07, issueSIG08, issueSIG09 } from "../diagnostics/codes.js";
 import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formArrow, formArrowParameter, formBindingName, formCall, formConst, formConstructor, formConstructorTarget,
     formExternalFunction, formField, formFunctionType, formGroupedType, formInterface, formLet, formMagnitude,
@@ -175,7 +176,7 @@ export class SignatureFormation {
                     }
                 }
             }
-            if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+            if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
         }
         return this.editWork().kinds.declare(syntax, bindings, types, id, reports);
     }
@@ -187,7 +188,7 @@ export class SignatureFormation {
         if (contract) {
             this.annotations.assign(definition, types.declareSelf(id));
             const end = syntax.subtreeEnd(definition);
-            if (!reports.admitWork(chargeHeaders.work, end - definition.index(), syntax.span(definition))) return false;
+            if (!reports.admitWork(chargeHeaders, end - definition.index(), syntax.span(definition))) return false;
             for (let index = id.index() + 1; index < bindings.count() && syntax.belongsTo(index, id.index()); index += 1) {
                 const method = syntax.definition(index);
                 if (syntax.typeParameterCount(method) !== 0) return true;
@@ -229,7 +230,7 @@ export class SignatureFormation {
                 if (arity === expected) return types.constructorType(target.owner, arity, template);
             }
         }
-        reports.report(Finding.kindArgument(syntax.span(node), syntax.span(binder), expected, arity));
+        reports.report(Finding.difference(issueKIND02, syntax.span(node), syntax.span(binder), expected, arity));
         return null;
     }
 
@@ -237,7 +238,7 @@ export class SignatureFormation {
         types: mut<Types>, application: boolean, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
         if (target.isComptimeOperation() || target.isConstructorBound() || target.isCapability()) {
-            reports.report(Finding.capability(issueCAP01, syntax.span(head), null));
+            reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }
         if (application && this.annotations.loans.permits(syntax, node)) {
@@ -248,20 +249,20 @@ export class SignatureFormation {
         }
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
             if (!application || syntax.childCount(node) !== 2 || target.isBorrowAccess() || target.isOriginContract() || !this.annotations.permits(node, target.isMutableAccess())) {
-                reports.report(Finding.simple(issueSIG08, syntax.span(node)));
+                reports.report(Finding.plain(issueSIG08, syntax.span(node), null));
                 return null;
             }
             return this.annotations.get(syntax.child(node, 1));
         }
         if (target.isScalar()) {
             if (!application) return types.primitive(target.domain().kind);
-            reports.report(Finding.notConstructor(syntax.span(head), null));
+            reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
         if (target.isCollection() || target.isResource()) {
             const count: uint32 = application ? syntax.childCount(node) - 1 : 0;
             if (count !== target.arity()) {
-                reports.report(Finding.arity(syntax.span(node), null, target.arity(), count));
+                reports.report(Finding.difference(issueSIG03, syntax.span(node), null, target.arity(), count));
                 return null;
             }
             this.pending.items.clear();
@@ -270,7 +271,7 @@ export class SignatureFormation {
                 const actual = this.annotations.get(argument);
                 if (actual === null) return null;
                 if (target.name === "Atomic" && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
-                    reports.report(Finding.resource(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
+                    reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
                 if ((target.isCollection() ? index !== count : target.name !== "Task") && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
@@ -301,19 +302,19 @@ export class SignatureFormation {
         const value = contract ? this.annotations.interfaceType(target.owner) : null;
         const declared = syntax.span(syntax.definitionName(target.site));
         if (contract && value === null) {
-            reports.report(Finding.capability(issueCAP01, syntax.span(head), declared));
+            reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
             return null;
         }
         if (target.position !== null && bindings.staticBound(target.site) !== null
             && !directInput && this.pending.kinds.staticBinder(node) === null) {
-            reports.report(Finding.staticArgument(syntax.span(node), declared));
+            reports.report(Finding.plain(issueKIND03, syntax.span(node), declared));
             return null;
         }
         const supplied: uint32 = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null
             ? syntax.typeParameterCount(target.site) : types.bounds.binderArity(target.owner, target.position);
         if (required === 0 && application) {
-            reports.report(Finding.notConstructor(syntax.span(head), declared));
+            reports.report(Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"));
             return null;
         }
         if (!contract && directInput && required > 0 && !application) {
@@ -323,11 +324,11 @@ export class SignatureFormation {
             if (this.pending.kinds.unrestricted(target.owner) && !types.kind(template).same(kindVoid)) {
                 return types.constructorType(target.owner, required, template);
             }
-            if (!hasValue) reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
+            if (!hasValue) reports.report(Finding.difference(issueKIND02, syntax.span(node), declared, required, 0));
             return null;
         }
         if (required !== supplied) {
-            reports.report(Finding.arity(syntax.span(node), declared, required, supplied));
+            reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, required, supplied));
             return null;
         }
         const template = value ?? this.annotations.get(target.site);
@@ -410,16 +411,18 @@ export class SignatureFormation {
                     : target !== null && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
-                else if (!reports.report(Finding.staticArgument(syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
+                else if (!reports.report(Finding.plain(issueKIND03,
+                    syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
                 continue;
             }
             if (syntax.staticLiteral(node)) {
-                if ((direct === null || direct.index() !== node.index()) && !reports.report(Finding.staticArgument(syntax.span(node), null))) return false;
+                if ((direct === null || direct.index() !== node.index()) && !reports.report(Finding.plain(issueKIND03,
+                    syntax.span(node), null))) return false;
                 continue;
             }
             if (kind.same(formSelfType)) {
                 if (self !== null) this.annotations.assign(node, self);
-                else if (!reports.report(Finding.simple(issueSIG09, syntax.span(node)))) return false;
+                else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) return false;
                 continue;
             }
             const type = kind.same(formTypeName) || kind.same(formTypeApplication)
@@ -530,7 +533,7 @@ export class SignatureFormation {
             if (annotation === null) return null;
             if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
                 && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
-                reports.report(Finding.access(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
+                reports.report(Finding.plain(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
                 return null;
             }
             if (!this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null, null)) return null;
@@ -556,7 +559,7 @@ export class SignatureFormation {
             const actual = this.annotations.get(receiver);
             if (actual === null) return null;
             if (self === null || actual.index() !== self.index()) {
-                reports.report(Finding.member(issueSIG07, syntax.span(receiver), syntax.span(bindings.nameNode(parent))));
+                reports.report(Finding.plain(issueSIG07, syntax.span(receiver), syntax.span(bindings.nameNode(parent))));
                 return null;
             }
         }

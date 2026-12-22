@@ -168,11 +168,11 @@ class Risk implements ImplicitlyCopyable {
     wholeBody(): boolean { return this.code === 0; }
 
     finding(site: Span, origin: Span): Finding {
-        if (this.wholeBody()) return Finding.release(issueDROP03, site, origin);
-        if (this.code === 1) return Finding.release(issueFINISH02, site, origin);
-        if (this.code === 2) return Finding.access(issueMOVE02, site, origin);
-        if (this.code === 3) return Finding.access(issueARROW02, site, origin);
-        return Finding.access(issueLOAN02, site, origin);
+        if (this.wholeBody()) return Finding.plain(issueDROP03, site, origin);
+        if (this.code === 1) return Finding.plain(issueFINISH02, site, origin);
+        if (this.code === 2) return Finding.plain(issueMOVE02, site, origin);
+        if (this.code === 3) return Finding.plain(issueARROW02, site, origin);
+        return Finding.plain(issueLOAN02, site, origin);
     }
 }
 

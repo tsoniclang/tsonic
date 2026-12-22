@@ -1,3 +1,4 @@
+import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/charges.js";
 import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
@@ -51,7 +52,7 @@ export class Captures {
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
             if (root.index() >= arrow.index() && root.index() < syntax.subtreeEnd(arrow)) break;
-            if (!reports.admitWork(chargeBinding.work, 1, syntax.span(occurrence))) return false;
+            if (!reports.admitWork(chargeBinding, 1, syntax.span(occurrence))) return false;
             const next = rowCount(this.rows);
             const slot = this.slots.insert(arrow.index(), 0, next);
             if (slot === null) appendRow(this.rows, createList<CaptureUse>());
@@ -110,7 +111,7 @@ export class LexicalNames {
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
             if (parameter !== null || (previous > scope.index() && previous <= end)) {
                 const prior = parameter ?? new Id<NodeDomain>(previous - 1);
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }
             appendRow(this.stack, new Shadow(end, key, previous));

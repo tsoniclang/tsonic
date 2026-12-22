@@ -22,7 +22,7 @@ export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const union = expected !== null && headers.types().kind(expected).same(kindUnion) && needsContext(syntax, site);
     const signature = expected !== null && union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
-    if (union && signature === null && !reports.stopped()) reports.report(Finding.simple(issueARROW01, syntax.span(site)));
+    if (union && signature === null && !reports.stopped()) reports.report(Finding.plain(issueARROW01, syntax.span(site), null));
     return signature === null ? null : closureAction(syntax, builder, headers.types(), site, signature, moving);
 }
 
@@ -79,13 +79,13 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         } else if (context !== null) {
             inputs.append(headers.types().parameterType(context, slot), headers.types().parameterAccess(context, slot));
         } else {
-            reports.report(Finding.simple(issueARROW01, syntax.span(parameter)));
+            reports.report(Finding.plain(issueARROW01, syntax.span(parameter), null));
             return null;
         }
     }
     const annotation = syntax.arrowResult(site);
     if (annotation === null && context === null) {
-        reports.report(Finding.simple(issueARROW01, syntax.span(site)));
+        reports.report(Finding.plain(issueARROW01, syntax.span(site), null));
         return null;
     }
     const result = annotation !== null ? headers.typeAt(annotation) : context === null ? null : headers.types().resultType(context);

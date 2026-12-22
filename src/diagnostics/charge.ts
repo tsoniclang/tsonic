@@ -4,7 +4,7 @@ import type { Operation } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
 import { readSpan, type Span } from "../source/span.js";
 import type { Activity } from "./charges.js";
-import type { DiagnosticCode } from "./codes.js";
+import type { DiagnosticCode } from "./detail.js";
 
 class Inventory {
     readonly operation: Operation;

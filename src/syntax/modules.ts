@@ -1,3 +1,4 @@
+import { issueSYN05 } from "../diagnostics/codes.js";
 import { chargeLink } from "../diagnostics/charges.js";
 import { type SyntaxForm, formImport, formLink, formLinkName, formModulePath, formTypeExport, formTypeImport,
     formTypeLink } from "./forms.js";
@@ -60,7 +61,7 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolea
         if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "ModuleList", false);
         if (scanner.wordIs("default")) return failure(scanner, reports, "BindingName", "ModuleList", true);
         if (importing && reserved(scanner)) {
-            reports.report(Finding.reserved(scanner.span(), scanner.spelling()));
+            reports.report(Finding.expectedName(issueSYN05, scanner.span(), null, "BindingName", scanner.spelling()));
             return false;
         }
         if (!reports.admitNodes(chargeLink, 1, scanner.span())) return false;
@@ -68,7 +69,7 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolea
         end = scanner.end();
         if (!scanner.scan(reports)) return false;
     } else if (importing && forbidden) {
-        reports.report(Finding.reserved(name, text ?? scanner.raw(name)));
+        reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", text ?? scanner.raw(name)));
         return false;
     }
     events.close(typeOnly ? formTypeLink : formLink, scanner.range(start, end), first);

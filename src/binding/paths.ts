@@ -76,11 +76,11 @@ class Directory {
             else high = mid;
         }
         if (low === rowCount(this.rows) || this.at(low).compare(owner, path) !== 0) {
-            reports.report(Finding.link(issueLINK01, site, text, null));
+            reports.report(Finding.named(issueLINK01, site, text, null));
             return null;
         }
         if (low + 1 < rowCount(this.rows) && this.at(low + 1).compare(owner, path) === 0) {
-            reports.report(Finding.link(issueLINK02, site, text, null));
+            reports.report(Finding.named(issueLINK02, site, text, null));
             return null;
         }
         return this.at(low).destination;
@@ -131,7 +131,7 @@ export class ModulePaths {
             const path = sourcePath(unit.logicalPath(), text);
             if (path !== null) return this.sources.find(owner, path, text, site, reports);
         } else if (validPackagePath(text)) return this.packages.find(owner, text, text, site, reports);
-        reports.report(Finding.link(issueLINK01, site, text, null));
+        reports.report(Finding.named(issueLINK01, site, text, null));
         return null;
     }
 }

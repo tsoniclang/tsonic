@@ -1,4 +1,4 @@
-import { issueCAP01, issueCAP02, issueCAP03 } from "../diagnostics/codes.js";
+import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
 import { formField, formInterface } from "../syntax/forms.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -43,16 +43,16 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 const source = bindings.sourceType(name);
                 if (role === null && (source === null || syntax.kind(source.site).same(formInterface))) continue;
                 const origin = source === null ? null : syntax.span(source.site);
-                if (!reports.report(Finding.capability(issueCAP01, syntax.span(name), origin))) return null;
+                if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
             }
             if (name.index() !== claimSite.index()) {
-                if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return null;
+                if (!reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"))) return null;
                 continue;
             }
             const previous = first.insert(index, role.id.position, slot);
             if (previous !== null) {
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
             if (requirement.moveOnly()) continue;
@@ -62,7 +62,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 decorator = syntax.decorator(syntax.definition(member));
             }
             if (decorator !== null) {
-                if (!reports.report(Finding.capability(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
+                if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
             if (claim === null || !grantsTransfer(claim.requirement.grant, requirement)) {
@@ -89,7 +89,7 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             const site = syntax.span(syntax.fieldType(field));
             const mode = annotations.loans.access(syntax, bindings, syntax.fieldType(field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
-                if (reports.stopped() || !reports.report(Finding.capability(issueCAP03, site, syntax.span(claim.name)))) return false;
+                if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
         }
     }

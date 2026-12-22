@@ -43,7 +43,7 @@ export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, heade
         const actual = signedWide(wideInteger(operand.bits), width);
         if (compareWide(actual, negateWide(shiftLeftWide(wideWord(1), width - 1))) === 0) {
             const definition = syntax.definition(target.declaration.index());
-            reports.report(Finding.external(issueUNSAFE03, syntax.span(input), syntax.span(syntax.parameter(definition, index))));
+            reports.report(Finding.plain(issueUNSAFE03, syntax.span(input), syntax.span(syntax.parameter(definition, index))));
             return false;
         }
     }

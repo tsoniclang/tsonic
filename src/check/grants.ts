@@ -167,7 +167,7 @@ export class Grants {
             const grant = rowAt(this.active, index);
             // Prepared owners are checked below as values, independently of their old slots.
             if (grant.region !== null || grant.access.transferred()) continue;
-            reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(grant.site)));
+            reports.report(Finding.plain(issueSUSPEND03, syntax.span(node), syntax.span(grant.site)));
             return false;
         }
         if (this.prepared === null) return true;
@@ -240,7 +240,7 @@ export class Grants {
             const distance = earlier < later ? later - earlier : earlier - later;
             if (!reports.admitWork(chargeAccess, distance, site)) return false;
             if (prior.overlaps(paths, place)) {
-                reports.report(Finding.access(issueACCESS03, site, syntax.span(prior.site)));
+                reports.report(Finding.plain(issueACCESS03, site, syntax.span(prior.site)));
                 return false;
             }
         }
@@ -270,7 +270,7 @@ export function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: 
     const type = closure.type;
     const site = syntax.span(arrow);
     if (writing && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
-        reports.report(Finding.access(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
+        reports.report(Finding.plain(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
         return false;
     }
     if (!reports.admitWork(chargeAccess, count, site)) return false;

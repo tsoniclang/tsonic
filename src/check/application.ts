@@ -1,6 +1,6 @@
 import { typeName } from "../model/type-names.js";
 import { chargeSelection } from "../diagnostics/charges.js";
-import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../diagnostics/codes.js";
+import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -29,7 +29,8 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
             if (!reports.admitWork(chargeSelection, 1, syntax.span(bindings.nameNode(other)))) return null;
             if (!headers.resolved(syntax, other)) return null;
             if (!headers.sameDomain(id, other)) {
-                reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
+                reports.report(Finding.plain(issueENTRY04,
+                    syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
                 break;
             }
         }
@@ -37,30 +38,31 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     }
     if (id !== null && exported !== null && exported.first.index() !== id.index()) {
         const other = syntax.span(bindings.nameNode(exported.first));
-        reports.report(Finding.overloadedEntry(other, syntax.span(bindings.nameNode(id))));
+        reports.report(Finding.plain(issueENTRY04, other, syntax.span(bindings.nameNode(id))));
         return null;
     }
     if (id === null || exported === null || syntax.kind(bindings.definition(id)).same(formExternalFunction)) {
         if (file.parsed.complete()) {
             const end = file.parsed.unit().text().length;
             const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));
-            reports.report(Finding.simple(issueENTRY01, span));
+            reports.report(Finding.plain(issueENTRY01, span, null));
         }
         return null;
     }
     const definition = bindings.definition(id);
     const list = syntax.typeParameters(definition);
     if (list !== null) {
-        reports.report(Finding.simple(issueENTRY05, syntax.span(list)));
+        reports.report(Finding.plain(issueENTRY05, syntax.span(list), null));
         return null;
     }
     if (syntax.parameterCount(definition) !== 0) {
-        reports.report(Finding.simple(issueENTRY03, syntax.span(syntax.parameter(definition, 0))));
+        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.parameter(definition, 0)), null));
         return null;
     }
     const kind = headers.types().kind(headers.resultType(syntax, id));
     if (!kind.same(kindVoid)) {
-        reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), typeName(kind)));
+        reports.report(Finding.difference(issueENTRY02, syntax.span(headers.annotation(syntax, id)),
+            null, "Void", typeName(kind)));
         return null;
     }
     return id;

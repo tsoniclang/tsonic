@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate } from "../diagnostics/charges.js";
-import { issueACCESS02, issueCALL03 } from "../diagnostics/codes.js";
+import { issueACCESS02, issueCALL02, issueCALL03, issueCALL04 } from "../diagnostics/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
@@ -147,8 +147,8 @@ class ArgumentMismatch implements ImplicitlyCopyable {
 
     finding(syntax: Syntax): Finding {
         const related = this.parameter === null ? null : syntax.span(this.parameter);
-        return Finding.mismatch(issueCALL03, syntax.span(this.site), related, typeName(this.expected),
-            this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
+        return Finding.difference(issueCALL03, syntax.span(this.site),
+            related, typeName(this.expected), this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
     }
 }
 
@@ -341,7 +341,8 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         else if (inference !== null) reports.report(move(inference));
         else {
             const first = syntax.definition(family.at(builder.bindings, 0).index());
-            reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
+            reports.report(Finding.difference(issueCALL02, site,
+                syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
         }
         return null;
     }
@@ -365,7 +366,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (dominates(syntax, call, builder, headers, signature, other.signature, literals, reports)) continue;
         if (!reports.stopped()) {
             const name = syntax.definitionName(syntax.definition(family.at(builder.bindings, other.position).index()));
-            reports.report(Finding.ambiguousCall(site, syntax.span(name)));
+            reports.report(Finding.plain(issueCALL04, site, syntax.span(name)));
         }
         return null;
     }
@@ -397,8 +398,9 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
         if (!builder.fit(syntax, headers, argument, destination, actual,
             access.local(), reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
-                reports.report(access.mutable() ? Finding.access(issueACCESS02, syntax.span(argument), syntax.span(call))
-                    : Finding.mismatch(issueCALL03, syntax.span(argument), null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
+                reports.report(access.mutable() ? Finding.plain(issueACCESS02, syntax.span(argument), syntax.span(call))
+                    : Finding.difference(issueCALL03, syntax.span(argument),
+                        null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
             }
             return false;
         }

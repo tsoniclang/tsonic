@@ -62,7 +62,7 @@ export class LoanPositions {
 }
 
 function invalid(syntax: Syntax, site: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.access(issueORIGIN01, syntax.span(site), null));
+    reports.report(Finding.plain(issueORIGIN01, syntax.span(site), null));
     return null;
 }
 
@@ -85,7 +85,7 @@ class OriginMaps {
         if (owner === null) throw new Error("Missing origin field owner");
         if (this.maps.insert(term.index(), 0, 0) === null) {
             const count = syntax.childCount(term);
-            if (!reports.admitWork(chargeHeaders.work, count, syntax.span(term))) return null;
+            if (!reports.admitWork(chargeHeaders, count, syntax.span(term))) return null;
             if (count === 0) return invalid(syntax, term, reports);
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const entry = syntax.child(term, slot);
@@ -138,11 +138,11 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
     term: NodeId | null, receiver: PassingMode | null, parameters: ParameterList, transferable: PairIndex,
     origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
     const count = parameters.types().count();
-    if (!reports.admitWork(chargeHeaders.work, count + 1, syntax.span(annotation))) return false;
+    if (!reports.admitWork(chargeHeaders, count + 1, syntax.span(annotation))) return false;
     let chosen = new PairIndex();
     if (term !== null) {
         const end = syntax.subtreeEnd(term);
-        if (!reports.admitWork(chargeHeaders.work, end - term.index(), syntax.span(term))) return false;
+        if (!reports.admitWork(chargeHeaders, end - term.index(), syntax.span(term))) return false;
         for (let position = term.index(); position < end; position += 1) {
             const leaf = new Id<NodeDomain>(position);
             const kind = syntax.kind(leaf);
@@ -160,12 +160,12 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
     for (let slot: uint32 = 0; slot <= count; slot += 1) {
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
             const carried = transferable.lookup(slot, 0) !== null;
-            if (carried && !reports.admitWork(chargeHeaders.work, path.fields.count(), syntax.span(annotation))) return false;
+            if (carried && !reports.admitWork(chargeHeaders, path.fields.count(), syntax.span(annotation))) return false;
             const depth = carried ? inputDepth(types, owner, path.fields, path.shape, slot === 0 ? null : parameters.types().at(slot - 1)) : null;
             const width = path.fields.count();
             if (width !== 0) {
-                if (first === origins.count() && !reports.admitWork(chargeHeaders.work, width, syntax.span(annotation))) return false;
-                if (!reports.admitWork(chargeHeaders.work, width, syntax.span(annotation))) return false;
+                if (first === origins.count() && !reports.admitWork(chargeHeaders, width, syntax.span(annotation))) return false;
+                if (!reports.admitWork(chargeHeaders, width, syntax.span(annotation))) return false;
             }
             origins.append(first, path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth);
         }
@@ -202,7 +202,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     let transferable = new PairIndex();
     const count = parameters.types().count();
-    if (!reports.admitWork(chargeHeaders.work, count, syntax.span(annotation))) return null;
+    if (!reports.admitWork(chargeHeaders, count, syntax.span(annotation))) return null;
     if (receiver !== null && receiver.owned() && owner !== null) {
         const fields = loanPaths(syntax, bindings, signature, owner, types.layouts, reports);
         if (fields === null) return null;

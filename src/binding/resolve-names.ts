@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeBinding } from "../diagnostics/charges.js";
-import { issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBIND02, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
 import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, formConstructorName,
     formDecoratorName, formFor, formFunctionType, formGroupedType, formMember, formMethod, formOperatorBase,
     formOriginMap, formParameter, formThis, formTypeApplication, formTypeArguments, formTypeHead, formTypeName,
@@ -33,10 +33,11 @@ function bindOperator(bindings: mut<Bindings>, method: DeclarationId,
     if (table === null || !table.isOperatorTable()) {
         const first = binding.firstSource();
         const original = first === null ? null : bindings.nameNode(first);
-        return reports.report(Finding.operator(issueOP01, bindings.tree.span(base), original === null ? null : bindings.tree.span(original)));
+        return reports.report(Finding.plain(issueOP01,
+            bindings.tree.span(base), original === null ? null : bindings.tree.span(original)));
     }
     const slot = operatorKey(bindings.tree.spelling(name));
-    if (slot === null) return reports.report(Finding.operator(issueOP01, bindings.tree.span(name), bindings.tree.span(base)));
+    if (slot === null) return reports.report(Finding.plain(issueOP01, bindings.tree.span(name), bindings.tree.span(base)));
     const next = rowCount(bindings.rows.operatorGroups);
     const known = bindings.rows.operators.insert(owner.index(), slot.position(), next);
     if (known === null) appendRow(bindings.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
@@ -140,9 +141,9 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             continue;
         }
         if (kind.same(formOriginMap) && !bindings.originTerm(node)) {
-            if (!reports.report(Finding.simple(issueSIG08, bindings.tree.span(node)))) return false;
+            if (!reports.report(Finding.plain(issueSIG08, bindings.tree.span(node), null))) return false;
             const end = bindings.tree.subtreeEnd(node);
-            if (!reports.admitWork(chargeBinding.work, end - position, bindings.tree.span(node))) return false;
+            if (!reports.admitWork(chargeBinding, end - position, bindings.tree.span(node))) return false;
             for (let term = position; term < end; term += 1) bindings.rows.originTerms.insert(term, 0, position);
         }
         if (bindings.originTerm(node)) {
@@ -159,7 +160,8 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             const name = bindings.tree.child(node, 0);
             const binder = bindings.staticParameter(owner, bindings.tree.nameId(name));
             if (binder !== null && binder.owner.index() === owner.index()
-                && !reports.report(Finding.duplicate(bindings.tree.span(name), bindings.tree.span(bindings.tree.child(binder.site, 0))))) return false;
+                && !reports.report(Finding.plain(issueBIND01,
+                    bindings.tree.span(name), bindings.tree.span(bindings.tree.child(binder.site, 0))))) return false;
         }
         if (kind.same(formOperatorBase)) {
             const method = bindings.declarationAt(next - 1);
@@ -213,7 +215,8 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                     }
                 }
             } else if ((kind.same(formTypeName) || kind.same(formTypeHead)) && bindings.tree.spelling(node) === "_") {
-                if (bindings.wildcardOwner(node) === null && !reports.report(Finding.simple(issueSIG10, bindings.tree.span(node)))) return false;
+                if (bindings.wildcardOwner(node) === null && !reports.report(Finding.plain(issueSIG10,
+                    bindings.tree.span(node), null))) return false;
                 bindings.rows.resolutions.append(0);
                 continue;
             }
@@ -229,7 +232,8 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             bindings.rows.resolutions.append(target);
             if (target === 0 && !bindings.symbols.broken(name, false)) {
                 if (bindings.rows.inputBinders.lookup(position, 0) !== null) missing.append(node);
-                else if (bindings.inputSource(node) === null && !reports.report(Finding.missingType(bindings.tree.span(node), bindings.tree.spelling(node)))) return false;
+                else if (bindings.inputSource(node) === null && !reports.report(Finding.named(issueBIND02, bindings.tree.span(node),
+                    bindings.tree.spelling(node), null))) return false;
             }
             if (kind.same(formTypeHead) && target !== 0 && position > 0) {
                 const application = new Id<NodeDomain>(position - 1);
@@ -239,7 +243,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                     || role.isOriginContract()) && bindings.tree.childCount(application) >= 3) {
                     const first = bindings.tree.child(application, 2).index();
                     const end = bindings.tree.subtreeEnd(application);
-                    if (!reports.admitWork(chargeBinding.work, end - first, bindings.tree.span(application))) return false;
+                    if (!reports.admitWork(chargeBinding, end - first, bindings.tree.span(application))) return false;
                     for (let term = first; term < end; term += 1) bindings.rows.originTerms.insert(term, 0, application.index());
                 }
                 const source = bindings.rows.heads.sourceAt(target);
@@ -290,13 +294,14 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             const previous = bindings.rows.parameters.insert(position, bindings.tree.nameId(binding).index(), slot);
             if (previous !== null && !kind.same(formArrow)) {
                 const first = bindings.tree.child(bindings.tree.parameter(node, previous), 0);
-                if (!reports.report(Finding.duplicate(bindings.tree.span(binding), bindings.tree.span(first)))) return false;
+                if (!reports.report(Finding.plain(issueBIND01, bindings.tree.span(binding), bindings.tree.span(first)))) return false;
             }
         }
     }
     for (let index: uint32 = 0; index < missing.count(); index += 1) {
         const node = missing.at(index);
-        if (bindings.staticInput(node) === null && !reports.report(Finding.missingType(bindings.tree.span(node), bindings.tree.spelling(node)))) return false;
+        if (bindings.staticInput(node) === null && !reports.report(Finding.named(issueBIND02, bindings.tree.span(node),
+            bindings.tree.spelling(node), null))) return false;
     }
     return true;
 }

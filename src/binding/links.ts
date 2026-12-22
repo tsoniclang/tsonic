@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
+import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
 import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
     formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
@@ -414,8 +414,8 @@ export class Links {
             }
             if (target !== null && rowAt(this.groups, target).resolving()) {
                 const first = rowAt(this.groups, target).first();
-                const issue = Finding.link(issueLINK04, syntax.span(edge.requested), syntax.spelling(edge.requested),
-                    syntax.span(first));
+                const issue = Finding.named(issueLINK04, syntax.span(edge.requested),
+                    syntax.spelling(edge.requested), syntax.span(first));
                 if (!reports.report(move(issue))) return false;
                 editRow(this.groups, position).failed = true;
                 continue;
@@ -437,20 +437,21 @@ export class Links {
             if (source.file !== null && !syntax.file(source.file).parsed.complete()) return true;
             const hidden = edge.key === null ? null : heads.definition(syntax, heads.direct(syntax, edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
-            return reports.report(Finding.link(issueLINK03, syntax.span(edge.requested), syntax.spelling(edge.requested), related));
+            return reports.report(Finding.named(issueLINK03, syntax.span(edge.requested),
+                syntax.spelling(edge.requested), related));
         }
         if (edge.typeOnly && available.type === 0) {
             group.failed = true;
             const original = firstSource(available.value);
-            return reports.report(Finding.link(issueLINK05, syntax.span(edge.requested), syntax.spelling(edge.requested),
-                original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.index())))));
+            return reports.report(Finding.named(issueLINK05, syntax.span(edge.requested),
+                syntax.spelling(edge.requested), original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.index())))));
         }
         const type = available.type;
         const value = edge.typeOnly ? null : available.value;
         const prior = type !== 0 && group.typeSite !== null ? group.typeSite : value !== null ? group.valueSite : null;
         if (prior !== null) {
             group.failed = true;
-            return reports.report(Finding.duplicate(syntax.span(edge.bound), syntax.span(prior)));
+            return reports.report(Finding.plain(issueBIND01, syntax.span(edge.bound), syntax.span(prior)));
         }
         if (type !== 0) group.typeSite = edge.bound;
         if (value !== null) group.valueSite = edge.bound;

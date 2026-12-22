@@ -46,7 +46,7 @@ export class Guards {
             for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
                 const held = rowAt(this.active, index);
                 if (held.definite !== null && held.definite.id.index() === target.id.index()) {
-                    reports.report(Finding.resource(issueLOCK02, site, syntax.span(held.binding)));
+                    reports.report(Finding.plain(issueLOCK02, site, syntax.span(held.binding)));
                     return false;
                 }
             }
@@ -65,7 +65,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
     if (action === null || !action.kind.same(actResourceCall) || !builder.output.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
-        if (action !== null) reports.report(Finding.resource(issueLOCK01, syntax.span(call), syntax.span(node)));
+        if (action !== null) reports.report(Finding.plain(issueLOCK01, syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;

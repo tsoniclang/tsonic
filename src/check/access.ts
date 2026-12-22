@@ -203,7 +203,8 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 task = new Operand(task.site, moved !== null ? transferAccess : exclusive ? mutAccess : readAccess, null, null, task.delivery,
                     null, false);
             } else if (exclusive) {
-                reports.report(Finding.access(issueARROW02, site, syntax.span(input.kind.same(actLocalRead) ? builder.output.ops.local.get(input).local : node)));
+                reports.report(Finding.plain(issueARROW02,
+                    site, syntax.span(input.kind.same(actLocalRead) ? builder.output.ops.local.get(input).local : node)));
                 return false;
             }
         }
@@ -234,8 +235,8 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                         : operand.kind.same(actConstantRead) ? bindings.nameNode(builder.output.ops.constantRead.get(operand).declaration)
                         : operand.kind.same(actIndexRead) || operand.kind.same(actPayloadRead) ? syntax.child(node, 0)
                         : syntax.receiver(definition) ?? definition;
-                    reports.report(Finding.mismatch(issueBODY04, site, syntax.span(source), "ImplicitlyCopyable",
-                        typeName(headers.types().kind(type))));
+                    reports.report(Finding.difference(issueBODY04, site,
+                        syntax.span(source), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
                     return false;
                 }
                 builder.copyInput(node);
@@ -253,7 +254,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const related = task.origin === null ? null : syntax.span(task.origin);
             if (place !== null && !reports.admitWork(chargeAccess, place.depth, site)) return false;
             if (!writable(syntax, bindings, headers, owner, builder, node)) {
-                reports.report(Finding.access(issueACCESS01, site, related));
+                reports.report(Finding.plain(issueACCESS01, site, related));
                 return false;
             }
             const required = task.required ?? type;
@@ -261,7 +262,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 const kind = headers.types().kind(type);
                 if (required.index() !== type.index() || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
-                    reports.report(Finding.access(issueACCESS02, site, related));
+                    reports.report(Finding.plain(issueACCESS02, site, related));
                     return false;
                 }
                 builder.takePayload(task.site);

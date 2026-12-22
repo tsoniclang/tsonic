@@ -1,6 +1,6 @@
 import { type Position } from "../source/position.js";
 import { Id } from "../base/id.js";
-import type { PassCharge } from "../diagnostics/charges.js";
+import type { Activity } from "../diagnostics/charges.js";
 import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, formCatch, formCatchParameter,
     formClass, formConst, formConstruct, formConstructor, formDecorator, formExpressionStatement,
     formExternalFunction, formFalseArgument, formField, formFinally, formFor, formForUpdate, formFunction,
@@ -167,10 +167,10 @@ export class Syntax implements SourceIndex {
     definitionCount(): uint32 { return this.definitions.count(); }
     definition(position: uint32): NodeId { return new Id<NodeDomain>(this.definitions.at(position)); }
 
-    admitPass(phase: PassCharge, reports: mut<Reports>): boolean {
+    admitPass(phase: Activity, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
             const file = this.file(position);
-            if (!reports.admitWork(phase.work, file.parsed.count(), this.span(file.root()))) return false;
+            if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
         }
         return true;
     }

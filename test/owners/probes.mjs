@@ -47,14 +47,14 @@ function call(m) {
 
 function free(m) {
     const args = m.args.map(p => p.id + ": " + p.type);
-    const expression = m.constant ? m.name : call(m);
+    const expression = m.name === "issueSYN03" ? "issueSYN03.diagnostic" : m.constant ? m.name : call(m);
     return "export function " + symbol(m) + "(" + args.join(", ") + "): " + m.result + " { return " + expression + "; }";
 }
 
 export async function probes(map) {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
+    const values = new Set(["issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -100,8 +100,11 @@ export async function probes(map) {
                 + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
         } else if (m.owner === "Finding") {
             lines.push(body(m, new Set())
-                .replace("span, result, expected)", "span, result, typeName(expected))")
-                .replace("span, actual)", "span, typeName(actual))"));
+                .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
+                .replace("Finding.fallthrough(span, result, expected)",
+                    'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
+                .replace("Finding.entryResult(span, actual)",
+                    'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))'));
         } else if (m.owner === "LineLookup") {
             const read = m.name === "ordinal" ? "is<Position>(view) ? view.line" : "is<BeyondScan>(view) ? view.limit";
             lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");

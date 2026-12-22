@@ -31,7 +31,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
         if (headers.types().kind(source).same(kindVoid)) {
-            reports.report(Finding.local(issueLOCAL03, syntax.span(root), syntax.span(bindings.nameNode(owner))));
+            reports.report(Finding.plain(issueLOCAL03, syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
         headers.inferConstant(syntax, owner, source);
@@ -39,7 +39,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     }
     const destination = headers.declaredType(syntax, owner);
     if (builder.fit(syntax, headers, root, destination, source, valueMode, reports)) return true;
-    if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(root),
+    if (!reports.stopped()) reports.report(Finding.difference(issueBODY02, syntax.span(root),
         syntax.span(annotation), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
     return false;
 }

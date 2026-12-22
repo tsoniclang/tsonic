@@ -338,7 +338,7 @@ export class Resources {
             if (missing !== null) {
                 const origin = syntax.span(missing);
                 if (failing) return failures.protect(syntax, site, origin, captureRisk, reports);
-                reports.report(Finding.access(issueARROW02, span, origin));
+                reports.report(Finding.plain(issueARROW02, span, origin));
                 return false;
             }
         }

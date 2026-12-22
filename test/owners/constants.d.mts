@@ -1,4 +1,4 @@
-import type { ActionKind, ArithmeticPolicy, Budget, DiagnosticCode, ExitReason, Fault, Kind, NumericDomain, NumericOperator, PassingMode, SyntaxCharge, SyntaxForm } from "./client.mjs";
+import type { ActionKind, ArithmeticPolicy, Budget, DiagnosticCode, ExitReason, Fault, Kind, NumericDomain, NumericOperator, PassingMode, Activity, SyntaxForm } from "./client.mjs";
 
 export const actParameterCopy: ActionKind;
 export const actReturn: ActionKind;
@@ -8,8 +8,8 @@ export const budgetDiagnostics: Budget;
 export const budgetModules: Budget;
 export const budgetNodes: Budget;
 export const budgetWork: Budget;
-export const chargeFunction: SyntaxCharge;
-export const chargeModule: SyntaxCharge;
+export const chargeFunction: Activity;
+export const chargeModule: Activity;
 export const domainFloat32: NumericDomain;
 export const domainFloat64: NumericDomain;
 export const domainInt16: NumericDomain;

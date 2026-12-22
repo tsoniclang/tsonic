@@ -1,4 +1,5 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, type LexicalCode } from "../diagnostics/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11 } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
     tokenLess, tokenPipe, tokenRBrace, tokenSemicolon,
@@ -185,7 +186,7 @@ export class Scanner {
         return true;
     }
 
-    private readToken(this: mut<Scanner>): LexicalCode | UnknownEscape | null {
+    private readToken(this: mut<Scanner>): DiagnosticCode | UnknownEscape | null {
         if (this.current !== null && this.kind().same(tokenEnd)) return null;
         this.breakBefore = false;
         while (true) {
@@ -216,7 +217,7 @@ export class Scanner {
         }
     }
 
-    private readSignificant(this: mut<Scanner>, scalar: uint32): LexicalCode | UnknownEscape | null {
+    private readSignificant(this: mut<Scanner>, scalar: uint32): DiagnosticCode | UnknownEscape | null {
         if (scalar === 0) return issueSYN02;
         if (scalar === 0x27 || scalar === 0x22) {
             const quoted = quotedText(this.source, this.cursor, scalar);
@@ -236,7 +237,7 @@ export class Scanner {
         return null;
     }
 
-    private readIdentifier(this: mut<Scanner>, initial: uint32): LexicalCode | null {
+    private readIdentifier(this: mut<Scanner>, initial: uint32): DiagnosticCode | null {
         if (initial !== 0x5c) {
             let following = this.peek();
             while (following !== null && identifierPart(following)) {

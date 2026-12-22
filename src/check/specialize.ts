@@ -146,7 +146,7 @@ function automaticPayload(syntax: Syntax, headers: mut<Headers>, builder: mut<Bo
     const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, source, site, reports);
     if (profile === null) return false;
     if (!profile.mandatory) return true;
-    reports.report(Finding.release(issueFINISH02, syntax.span(site), syntax.span(head)));
+    reports.report(Finding.plain(issueFINISH02, syntax.span(site), syntax.span(head)));
     return false;
 }
 

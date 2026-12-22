@@ -1,5 +1,5 @@
 import { chargeConstant } from "../diagnostics/charges.js";
-import { issueCONST04, type EvaluationFailureCode } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
@@ -36,12 +36,12 @@ function origin(syntax: Syntax, primary: Span, site: NodeId, stack: Steps, repor
 }
 
 export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Steps,
-    cause: EvaluationFailureCode, reports: mut<Reports>): null {
+    cause: DiagnosticCode, reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
     if (trace !== null) {
         const first = trace.first;
-        reports.report(Finding.constant(cause.evaluationFailure, primary, first, move(trace).takeTrail(), null));
+        reports.report(Finding.traced(cause, primary, first, move(trace).takeTrail()));
     }
     return null;
 }
@@ -112,7 +112,7 @@ function faultName(fault: Fault): EvaluationFault {
 
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
     const first = trace.first;
-    reports.report(Finding.constant(issueCONST04, primary, first, move(trace).takeTrail(), faultName(reason)));
+    reports.report(Finding.fault(primary, first, move(trace).takeTrail(), faultName(reason)));
     return false;
 }
 

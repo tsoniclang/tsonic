@@ -12,8 +12,8 @@ const zero = newSpan(key, 0, 0);
 const declaration = newSpan(key, 0, 8);
 const inventory = () => Charge.inventory();
 const decode = () => Charge.decode(key);
-const moduleSite = () => Charge.at(zero, chargeModule.syntax);
-const functionSite = () => Charge.at(declaration, chargeFunction.syntax);
+const moduleSite = () => Charge.at(zero, chargeModule);
+const functionSite = () => Charge.at(declaration, chargeFunction);
 const diagnostic = () => Charge.diagnostic(issueSYN03, declaration);
 
 function admission(bytes: number): Problems {

@@ -1,3 +1,4 @@
+import { issueBIND03 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
@@ -89,7 +90,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             const status = state.at(target.index());
             if (status === active) {
                 const first = syntax.span(bindings.nameNode(target));
-                if (!reports.report(Finding.cyclicAlias(syntax.span(site), first))) return null;
+                if (!reports.report(Finding.plain(issueBIND03, syntax.span(site), first))) return null;
             } else if (status === unseen) {
                 state.replace(target.index(), active);
                 appendRow(path, new Expansion(target, bindings, syntax));

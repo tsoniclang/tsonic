@@ -1,3 +1,4 @@
+import { issueBIND01, issueSYN04, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeClass, chargeDecorator, chargeInterface, chargeModule, chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formClass, formConstructor, formDecorator, formDecoratorName, formExportList,
     formExternalFunction, formField, formFunction, formImplements, formImport, formInterface, formMethod,
@@ -85,7 +86,7 @@ class Parser {
 
     private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (builtin(this.scanner) !== null) {
-            const issue = Finding.reserved(this.scanner.span(), this.scanner.spelling());
+            const issue = Finding.expectedName(issueSYN05, this.scanner.span(), null, "BindingName", this.scanner.spelling());
             if (reports.report(move(issue))) this.scanner.scan(reports);
             return false;
         }
@@ -143,7 +144,7 @@ class Parser {
             return !terminated || this.scanner.scan(reports);
         }
         if (this.scanner.kind().same(tokenSemicolon) || this.scanner.kind().same(tokenEnd)) {
-            reports.report(Finding.missingBody(this.scanner.span(), name));
+            reports.report(Finding.expected(issueSYN04, this.scanner.span(), name, "LBrace"));
             return false;
         }
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", "Block", false);
@@ -175,7 +176,7 @@ class Parser {
             const name = this.decorator(events, reports);
             if (name === null) return false;
             if (this.scanner.kind().same(tokenAt)) {
-                reports.report(Finding.duplicate(this.scanner.span(), name));
+                reports.report(Finding.plain(issueBIND01, this.scanner.span(), name));
                 return false;
             }
         }
@@ -283,7 +284,7 @@ class Parser {
                 if (!this.scanner.scan(reports)) return false;
             }
             if (this.scanner.kind().same(tokenAt)) {
-                reports.report(Finding.duplicate(this.scanner.span(), site));
+                reports.report(Finding.plain(issueBIND01, this.scanner.span(), site));
                 return false;
             }
             if (!keyword(this.scanner, "class")) return failure(this.scanner, reports, "Word", "Decorator", true);

@@ -1,3 +1,4 @@
+import { issueLOOP02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/charges.js";
 import { type NodeId, type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -178,7 +179,9 @@ export class Dependencies {
         while (true) {
             const edge = rowAt(this.waiting, index);
             if (edge.test === null || edge.cause === null) throw new Error("Broken selection cycle");
-            if (!reports.report(Finding.selectionCycle(edge.site, rowAt(this.waiting, edge.cause).site, edge.test))) return false;
+            let trail = createList<Span>();
+            appendRow(trail, edge.test);
+            if (!reports.report(Finding.traced(issueLOOP02, edge.site, rowAt(this.waiting, edge.cause).site, move(trail)))) return false;
             index = edge.cause;
             if (index === first) return true;
         }

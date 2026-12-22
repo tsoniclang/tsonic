@@ -1,5 +1,6 @@
 import { chargeCandidate } from "../diagnostics/charges.js";
-import { issueACCESS01, issueBODY02, issueBODY04, issueLOCAL01, issueLOCAL02, issueSUSPEND02, issueUNSAFE01 } from "../diagnostics/codes.js";
+import { issueACCESS01, issueBODY02, issueBODY04, issueBODY05, issueLOCAL01, issueLOCAL02, issueSUSPEND02,
+    issueUNSAFE01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -277,7 +278,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         const domain = headers.types().staticDomain(variable);
         if (domain === null) return null;
         if (!builder.preparation.trial() && visit.position.destination()) {
-            reports.report(Finding.local(issueLOCAL02, syntax.span(node), syntax.span(syntax.child(binder, 0))));
+            reports.report(Finding.plain(issueLOCAL02, syntax.span(node), syntax.span(syntax.child(binder, 0))));
             return null;
         }
         return builder.output.ops.addStaticRead(domain, variable);
@@ -297,11 +298,11 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         const origin = bindings.nameNode(constant);
         const type = headers.declaredType(syntax, constant);
         if (!builder.preparation.trial() && visit.position.destination()) {
-            reports.report(Finding.local(issueLOCAL02, syntax.span(node), syntax.span(origin)));
+            reports.report(Finding.plain(issueLOCAL02, syntax.span(node), syntax.span(origin)));
             return null;
         }
         if (!builder.preparation.trial() && visit.resultPosition && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
-            if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY04, syntax.span(node),
+            if (!reports.stopped()) reports.report(Finding.difference(issueBODY04, syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
             return null;
         }
@@ -311,7 +312,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (family !== null) {
         const first = family.first;
         if (family.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
-            reports.report(Finding.unselected(syntax.span(node), syntax.span(bindings.nameNode(first))));
+            reports.report(Finding.expected(issueBODY05, syntax.span(node), syntax.span(bindings.nameNode(first)), "Callable"));
             return null;
         }
         if (!builder.preparation.requireHeader(syntax, headers.inputs, first, node, reports)) return null;
@@ -322,7 +323,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             if (position === null) return null;
             const contract = syntax.external(position);
             if (contract.effects.unsafe && !builder.preparation.trial()) {
-                reports.report(Finding.external(issueUNSAFE01, syntax.span(node), syntax.span(bindings.nameNode(first))));
+                reports.report(Finding.plain(issueUNSAFE01, syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;
             }
             return builder.output.ops.addNamedFunction(new NamedFunction(actExternalValue, headers.callableType(syntax, first), first, 0, null));
@@ -335,7 +336,8 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         if (classOwner !== null && visit.position.receiver()) {
             return builder.output.ops.addClassQualifier(headers.editTypes().primitive(kindVoid), classOwner);
         }
-        reports.report(Finding.unselected(syntax.span(node), classOwner === null ? null : syntax.span(bindings.nameNode(classOwner))));
+        reports.report(Finding.expected(issueBODY05, syntax.span(node),
+            classOwner === null ? null : syntax.span(bindings.nameNode(classOwner)), "Callable"));
         return null;
     }
     const signature = headers.callableType(syntax, owner);
@@ -344,7 +346,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const mode = headers.types().parameterAccess(signature, position);
     if (!builder.preparation.trial() && mode.owned() && !visit.position.write()) {
         if (!locals.writes.readableLocal(binding, true)) {
-            reports.report(Finding.local(issueLOCAL01, syntax.span(node), syntax.span(binding)));
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(node), syntax.span(binding)));
             return null;
         }
         if (!visit.position.receiver()
@@ -353,7 +355,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const type = visit.position.write() ? storage : locals.writes.rootView(binding, storage);
     if (visit.position.destination()) {
         if (!builder.preparation.trial() && mode.read()) {
-            reports.report(Finding.access(issueACCESS01, syntax.span(node), syntax.span(binding)));
+            reports.report(Finding.plain(issueACCESS01, syntax.span(node), syntax.span(binding)));
             return null;
         }
         return builder.output.ops.addParameterAccess(actParameterPlace, type, position, storage);
@@ -362,8 +364,8 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
-            reports.report(Finding.mismatch(issueBODY04, syntax.span(node), syntax.span(parameter),
-                "ImplicitlyCopyable", typeName(headers.types().kind(type))));
+            reports.report(Finding.difference(issueBODY04, syntax.span(node),
+                syntax.span(parameter), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
         }
         return null;
     }
@@ -379,8 +381,8 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
     if (actual === null) return false;
     if (!builder.fit(syntax, headers, value, expected, actual, access, reports)) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch(issueBODY02, syntax.span(value), syntax.span(annotation),
-                typeName(headers.types().kind(expected)), typeName(headers.types().kind(actual))));
+            reports.report(Finding.difference(issueBODY02, syntax.span(value),
+                syntax.span(annotation), typeName(headers.types().kind(expected)), typeName(headers.types().kind(actual))));
         }
         return false;
     }
@@ -440,7 +442,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const storage = builder.output.ops.parameter.get(place).storage;
             const binding = syntax.parameter(bindings.definition(owner), parameter);
             if (!builder.fit(syntax, headers, right, destination, source, valueMode, reports)) {
-                if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(right),
+                if (!reports.stopped()) reports.report(Finding.difference(issueBODY02, syntax.span(right),
                     syntax.span(binding), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
                 return null;
             }
@@ -494,7 +496,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         const definition = bindings.definition(owner);
         const modifier = syntax.functionModifier(definition);
         if (locals.arrow !== null || modifier === null || !modifier.permits(kind)) {
-            reports.report(Finding.suspension(issueSUSPEND02, syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));
+            reports.report(Finding.plain(issueSUSPEND02,
+                syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));
             return null;
         }
         if (kind.same(formYield)) {
@@ -508,7 +511,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (task === null) return null;
         if (headers.types().kind(task.type).same(kindNever)) return builder.output.ops.addSuspension(actAwait, task.type);
         if (!headers.types().kind(task.type).same(kindTask)) {
-            reports.report(Finding.suspension(issueSUSPEND02, syntax.span(child), modifier.span));
+            reports.report(Finding.plain(issueSUSPEND02, syntax.span(child), modifier.span));
             return null;
         }
         return builder.output.ops.addSuspension(actAwait, headers.types().argument(task.type, 0));

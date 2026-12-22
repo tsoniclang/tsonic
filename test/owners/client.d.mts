@@ -304,7 +304,7 @@ export class Reports {
     stopped(): boolean;
     limit(this: owned<Reports>): LimitIssue;
     report(this: mut<Reports>, finding: owned<Finding>): boolean;
-    admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean;
+    admitNodes(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean;
     nodeCount(): uint32;
 }
 export class ResultBinding {
@@ -390,10 +390,6 @@ export class Syntax {
     result(definition: NodeId): NodeId;
     localType(node: NodeId): NodeId | null;
     arrowResult(node: NodeId): NodeId | null;
-}
-export class SyntaxCharge {
-    private constructor(); private readonly brand: void;
-    readonly syntax: Activity;
 }
 export class SyntaxFile {
     private constructor(); private readonly brand: void;

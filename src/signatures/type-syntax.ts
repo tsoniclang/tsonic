@@ -125,14 +125,14 @@ export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types
     if (modifier !== null) {
         const expected = !modifier.generator ? kindTask : kindSequence;
         if (!types.kind(result).same(expected) || binding.index() !== types.ownedBinding().index()) {
-            reports.report(Finding.suspension(issueSUSPEND01, syntax.span(syntax.result(node)), modifier.span));
+            reports.report(Finding.plain(issueSUSPEND01, syntax.span(syntax.result(node)), modifier.span));
             return null;
         }
         if (modifier.generator) {
             for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
                 const input = syntax.parameter(node, slot);
                 if (!annotations.access(syntax, input).owned()) {
-                    reports.report(Finding.suspension(issueSUSPEND01, syntax.span(input), modifier.span));
+                    reports.report(Finding.plain(issueSUSPEND01, syntax.span(input), modifier.span));
                     return null;
                 }
             }

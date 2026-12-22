@@ -129,7 +129,7 @@ export class Holes {
     complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
         const origin = this.outstanding(boundary, site, reports);
         if (origin === null) return !reports.stopped();
-        if (reports.admitWork(chargeFlow, 1, site)) reports.report(Finding.access(issueMOVE02, site, origin));
+        if (reports.admitWork(chargeFlow, 1, site)) reports.report(Finding.plain(issueMOVE02, site, origin));
         return false;
     }
 
@@ -143,7 +143,7 @@ export class Holes {
             const longer = place.depth < path.depth ? path : place;
             if (!reports.admitWork(chargeFlow, longer.depth - shorter.depth, site)) return false;
             if (paths.contains(shorter, longer)) {
-                reports.report(Finding.access(issueMOVE02, site, hole.origin));
+                reports.report(Finding.plain(issueMOVE02, site, hole.origin));
                 return false;
             }
         }

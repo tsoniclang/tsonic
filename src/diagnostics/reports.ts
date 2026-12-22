@@ -1,3 +1,6 @@
+// Reports collects findings, charges limits and publishes ordered diagnostics.
+// A finding holds the source detail. A diagnostic adds line positions and related locations.
+// Problems keeps the first refusal while the project inputs are being admitted.
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -5,8 +8,8 @@ import type { ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
 import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
-    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type SemanticCharge, type SyntaxCharge } from "./charges.js";
-import type { LexicalCode } from "./codes.js";
+    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type Activity } from "./charges.js";
+import type { DiagnosticCode } from "./detail.js";
 import { Counter } from "./counter.js";
 import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
@@ -214,7 +217,7 @@ export class Reports {
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        this.refusal = this.instances.admitAt(1, chargeSpecialization.semantic, span);
+        this.refusal = this.instances.admitAt(1, chargeSpecialization, span);
         return this.refusal === null;
     }
 
@@ -224,41 +227,41 @@ export class Reports {
         return this.refusal === null;
     }
 
-    admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
+    admitWork(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        this.refusal = this.work.admitAt(count, site.semantic, span);
+        this.refusal = this.work.admitAt(count, site, span);
         return this.refusal === null;
     }
 
-    checkDepth(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
+    checkDepth(this: mut<Reports>, operation: Activity, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         if (active >= this.depth) {
-            const site = Charge.at(span, operation.syntax);
+            const site = Charge.at(span, operation);
             this.refusal = LimitIssue.budget(new Usage(budgetDepth, active, this.depth), 1, move(site));
             return false;
         }
         return true;
     }
 
-    enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
+    enter(this: mut<Reports>, operation: Activity, active: uint32, span: Span): boolean {
         return this.checkDepth(operation, active, span) && this.admitNodes(operation, 1, span);
     }
 
-    admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
+    admitNodes(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        this.refusal = this.nodes.admitAt(count, site.syntax, span);
+        this.refusal = this.nodes.admitAt(count, site, span);
         return this.refusal === null;
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        this.refusal = this.nodes.capacity(1, Charge.at(span, chargeFunction.syntax));
+        this.refusal = this.nodes.capacity(1, Charge.at(span, chargeFunction));
         return false;
     }
 
-    lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
+    lexical(this: mut<Reports>, code: DiagnosticCode, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.report(Finding.simple(code.lexical, span));
+        return this.report(Finding.plain(code, span, null));
     }
 
     report(this: mut<Reports>, finding: owned<Finding>): boolean {

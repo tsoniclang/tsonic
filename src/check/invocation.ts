@@ -1,6 +1,6 @@
 import { typeName } from "../model/type-names.js";
 import { chargeFlow } from "../diagnostics/charges.js";
-import { issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js";
+import { issueBODY01, issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
@@ -137,7 +137,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bui
     if (exit.kind.same(exitThrow) && abandonedOwner !== null && locals.resources !== null) {
         if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), disposalRisk, reports)) return false;
     } else if (abandonedOwner !== null) {
-        reports.report(Finding.release(issueFINISH02, syntax.span(exit.source), syntax.span(abandonedOwner)));
+        reports.report(Finding.plain(issueFINISH02, syntax.span(exit.source), syntax.span(abandonedOwner)));
         scan.reject();
     }
     const recipient = locals.handlers.intercept(target);
@@ -288,7 +288,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (edge !== null) {
             const depth = rowCount(scan.loops);
             if (depth === 0) {
-                if (!reports.report(Finding.simple(issueLOOP01, syntax.span(statement)))) return false;
+                if (!reports.report(Finding.plain(issueLOOP01, syntax.span(statement), null))) return false;
                 scan.reject();
             } else {
                 const current = rowAt(scan.loops, depth - 1);
@@ -333,7 +333,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
-        if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), typeName(resultKind)))) return false;
+        if (!reports.report(Finding.difference(issueBODY01, new Span(bodySpan.key(), end - 1, end),
+            syntax.span(annotation), typeName(resultKind), "Fallthrough"))) return false;
         scan.reject();
     }
     return scan.valid;

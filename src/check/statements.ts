@@ -134,7 +134,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     const returnsValue = cursor.returnsValue(headers);
     if (rowCount(cursor.pending) === 0) {
         if (returnsValue) return true;
-        reports.report(Finding.release(issueFINISH02, syntax.span(source), syntax.span(source)));
+        reports.report(Finding.plain(issueFINISH02, syntax.span(source), syntax.span(source)));
         return false;
     }
     let parent = editLast(cursor.pending);
@@ -155,7 +155,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
         return true;
     }
     if ((kind.same(formLet) || kind.same(formConst) || kind.same(formAssign)) && parent.next === syntax.childCount(parent.node)) return true;
-    reports.report(Finding.release(issueFINISH02, syntax.span(parent.node), syntax.span(source)));
+    reports.report(Finding.plain(issueFINISH02, syntax.span(parent.node), syntax.span(source)));
     return false;
 }
 
@@ -179,7 +179,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const kind = syntax.kind(node);
         if (kind.same(formCall) && current.next === 1) {
             if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() && inlineOperand(syntax, node) === null) {
-                reports.report(Finding.external(issueUNSAFE02, syntax.span(node), null));
+                reports.report(Finding.plain(issueUNSAFE02, syntax.span(node), null));
                 return null;
             }
             current.next = syntax.firstArgument(node);
@@ -355,7 +355,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         if (!trial && fresh !== null && fresh.kind.same(actResourceCall) && builder.output.ops.resourceCall.get(fresh).target.operation.same(resourceLock)
             && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
-            reports.report(Finding.resource(issueLOCK01, syntax.span(node), null));
+            reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
             return null;
         }
         if (fresh !== null && fresh.kind.same(actComptime) && cursor.checkPlaces) {
@@ -410,7 +410,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 && (role.same(actYield) || role.same(actAwait)) && locals.resources !== null) {
                 const held = cursor.prepared === null ? null : cursor.prepared.first();
                 if (held !== null) {
-                    reports.report(Finding.release(issueFINISH02, syntax.span(node), syntax.span(held)));
+                    reports.report(Finding.plain(issueFINISH02, syntax.span(node), syntax.span(held)));
                     return null;
                 }
                 if (!suspendFinalizers(syntax, bindings, headers, builder, owner, locals.writes, node, locals.handlers, reports)) return null;
@@ -498,7 +498,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
             if (obligation !== null && kind.same(formMember) && visit.candidates === null) {
-                reports.report(Finding.release(issueFINISH02, syntax.span(node), syntax.span(obligation)));
+                reports.report(Finding.plain(issueFINISH02, syntax.span(node), syntax.span(obligation)));
                 return null;
             }
             if (obligation !== null && !deliver(syntax, headers, cursor, obligation, reports)) return null;

@@ -25,9 +25,9 @@ class ValuePosition implements ImplicitlyCopyable {
     }
 
     missing(site: Span): Finding {
-        if (this.role === 0) return Finding.simple(issueSIG01, site);
-        if (this.role === 1) return Finding.simple(issueSIG02, site);
-        return Finding.simple(issueSIG05, site);
+        if (this.role === 0) return Finding.plain(issueSIG01, site, null);
+        if (this.role === 1) return Finding.plain(issueSIG02, site, null);
+        return Finding.plain(issueSIG05, site, null);
     }
 }
 
@@ -375,7 +375,7 @@ export class Substitutions {
             return true;
         }
         if (types.kind(head).same(kindWildcard)) {
-            reports.report(Finding.simple(issueSIG10, site));
+            reports.report(Finding.plain(issueSIG10, site, null));
             return false;
         }
         const target = types.constructorInfo(head);

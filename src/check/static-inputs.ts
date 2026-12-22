@@ -1,5 +1,5 @@
 import { chargeDependency, chargeHeaders } from "../diagnostics/charges.js";
-import { issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
@@ -58,7 +58,8 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
             const term = moduleInput(syntax, headers, builder, owner, site, domain, reports);
             if (term === null) return false;
             if (term.type === null) {
-                reports.report(Finding.staticArgument(syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
+                reports.report(Finding.plain(issueKIND03,
+                    syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
                 return false;
             }
             headers.editFormation().annotations.assign(site, term.type);
@@ -96,7 +97,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     root: NodeId, reports: mut<Reports>): boolean {
     const range = headers.formation().deferred(root);
     if (range === null) return true;
-    if (!reports.admitWork(chargeHeaders.work, range.end - root.index(), syntax.span(root))) return false;
+    if (!reports.admitWork(chargeHeaders, range.end - root.index(), syntax.span(root))) return false;
     headers.editFormation().open(range);
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
         const input = headers.formation().input(range, slot);
@@ -107,13 +108,14 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const source = builder.inputSource(input);
         if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local).same(formConst)
             && !locals.writes.readableLocal(source.local, true)) {
-            reports.report(Finding.local(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
         if (term === null) return false;
         if (term.type === null) {
-            reports.report(Finding.staticArgument(syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
+            reports.report(Finding.plain(issueKIND03,
+                syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
             return false;
         }
         headers.editFormation().annotations.assign(input, term.type);

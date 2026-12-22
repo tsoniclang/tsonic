@@ -1,3 +1,4 @@
+import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formBindingName, formBooleanType, formFalseArgument, formFunctionType, formGroupedType,
     formIntegerArgument, formMagnitude, formNegativeArgument, formNeverType, formNullType, formOriginField,
@@ -103,7 +104,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
     while (true) {
         const name = scanner.span();
         if (builtin(scanner) !== null) {
-            if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
+            if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) scanner.scan(reports);
             return false;
         }
         if (!reports.admitNodes(chargeType, 2, name) || !binding(scanner, events, reports)) return false;
@@ -183,7 +184,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (scanner.kind().same(tokenColon)) {
                     if (!reports.admitNodes(chargeParameter, 3, span)) return false;
                     if (illegal !== null) {
-                        reports.report(Finding.reserved(span, illegal));
+                        reports.report(Finding.expectedName(issueSYN05, span, null, "BindingName", illegal));
                         return false;
                     }
                     events.text(formBindingName, span, decoded);
@@ -288,7 +289,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             const start = frame.start;
             const first = frame.first;
             if (rowAt(frames, level - 1).union) {
-                reports.report(Finding.token(scanner.range(start, start + 1), "Type", "LParen"));
+                reports.report(Finding.difference(issueSYN03, scanner.range(start, start + 1), null, "Type", "LParen"));
                 return false;
             }
             events.close(formFunctionType, scanner.range(start, end), first);

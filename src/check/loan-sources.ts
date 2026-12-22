@@ -213,7 +213,7 @@ export class Requirements {
 }
 
 function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
+    reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
     return null;
 }
 
@@ -315,7 +315,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             const exclusiveCall = exclusiveInvocation(builder.output.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
-                reports.report(Finding.access(issueARROW02, site, syntax.span(place === null ? node : place.root)));
+                reports.report(Finding.plain(issueARROW02, site, syntax.span(place === null ? node : place.root)));
                 return null;
             }
         }
@@ -408,7 +408,7 @@ export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, 
     const access = types.resultBinding(signature).access;
     if (access.value()) return false;
     if (access.read() && supportsCopy(types, types.resultType(signature), implicitCopy, reports, syntax.span(node))) return true;
-    if (!reports.stopped()) reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
+    if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
     return null;
 }
 

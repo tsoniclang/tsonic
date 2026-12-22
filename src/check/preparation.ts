@@ -426,7 +426,7 @@ export class Preparation {
         }
         if (edge === null) edge = syntax.span(site);
         else appendRow(trail, syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, move(trail), null));
+        reports.report(Finding.traced(typeCycle ? issueCONST01 : issueCONST02, root, edge, move(trail)));
     }
 
     advance(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, instances: mut<Instances>): void {

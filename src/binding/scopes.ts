@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/charges.js";
-import { issueLINK06 } from "../diagnostics/codes.js";
+import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
 import { formBlock, formClass, formConstructorName, formField, formFor, formMember, formModuleConstant,
     formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
@@ -45,8 +45,8 @@ export class Bindings {
         const key = syntax.nameId(node);
         if (this.broken(key, false)) return null;
         const imported = this.symbols.importedType(key);
-        reports.report(imported === null ? Finding.missingValue(syntax.span(node), syntax.spelling(node))
-            : Finding.link(issueLINK06, syntax.span(node), syntax.spelling(node), syntax.span(imported)));
+        reports.report(imported === null ? Finding.named(issueBIND04, syntax.span(node), syntax.spelling(node), null)
+            : Finding.named(issueLINK06, syntax.span(node), syntax.spelling(node), syntax.span(imported)));
         return null;
     }
 

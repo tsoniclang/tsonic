@@ -66,7 +66,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);
     }
     if (head === null) {
-        if (!reports.stopped()) reports.report(Finding.member(issueBOUND01, site, syntax.span(supply.head)));
+        if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, site, syntax.span(supply.head)));
         return false;
     }
     const claim = headers.contracts.atHead(head);

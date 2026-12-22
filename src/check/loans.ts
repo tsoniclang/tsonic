@@ -168,7 +168,7 @@ export function readCallable(syntax: Syntax, sources: List<Support>, site: Span,
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
         if (!writer(syntax, source)) continue;
-        reports.report(Finding.access(issueARROW02, site, syntax.span(source.place.root)));
+        reports.report(Finding.plain(issueARROW02, site, syntax.span(source.place.root)));
         return false;
     }
     return true;
@@ -354,7 +354,7 @@ export class Loans {
         const invalid = this.invalid(writes, root, part, site, reports, cleanupOnly, destination);
         if (invalid === null) return !reports.stopped();
         const self = destination !== null && destination.index() === invalid.index();
-        reports.report(Finding.access(self ? issueORIGIN02 : issueLOAN02, site, syntax.span(invalid)));
+        reports.report(Finding.plain(self ? issueORIGIN02 : issueLOAN02, site, syntax.span(invalid)));
         return false;
     }
 
@@ -407,7 +407,7 @@ export class Loans {
             if (!reports.admitWork(chargeAccess, place.depth + source.place.depth, site)) return false;
             if (!writes.placeTable().overlaps(place, source.place)) continue;
             if (loan.pending || syntax.kind(loan.local).same(formUsing) || syntax.kind(loan.local).same(formConstructor)) {
-                reports.report(Finding.access(issueLOAN02, site, syntax.span(loan.local)));
+                reports.report(Finding.plain(issueLOAN02, site, syntax.span(loan.local)));
                 return false;
             }
             const local = loan.local;
@@ -464,7 +464,7 @@ export class Loans {
                 const alias = local !== null && local.kind.same(actBindLocal) && !builder.output.ops.local.get(local).access.value();
                 if (current.carried || binding === null || syntax.kind(root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
-                    reports.report(Finding.access(issueORIGIN02, site, syntax.span(root)));
+                    reports.report(Finding.plain(issueORIGIN02, site, syntax.span(root)));
                     return false;
                 }
                 const loan = graph.binding(binding);

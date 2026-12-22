@@ -76,7 +76,7 @@ export class Conformance {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
-                if (!reports.report(Finding.member(issueIMPL02, site, syntax.span(syntax.definitionName(definition))))) return false;
+                if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
             }
         }
@@ -135,12 +135,12 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
         return true;
     }
     const candidate = bindings.instanceMember(owner, name);
-    if (candidate === null) return reports.report(Finding.member(issueIMPL01, site, syntax.span(name)));
+    if (candidate === null) return reports.report(Finding.plain(issueIMPL01, site, syntax.span(name)));
     const member = bindings.definition(candidate);
     if (syntax.kind(member).same(formMethod) && formation.annotations.get(member) === null) return true;
     if (bindings.hasDropDecorator(candidate)
         || !matches(syntax, types, formation, required, signature, candidate, contracts, contract, reports)) {
-        return !reports.stopped() && reports.report(Finding.member(issueIMPL02,
+        return !reports.stopped() && reports.report(Finding.plain(issueIMPL02,
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
     }
     results.implement(head, required, candidate, syntax.typeParameterCount(member) !== 0);

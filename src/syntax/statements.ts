@@ -216,7 +216,7 @@ class Body {
             if (!reports.admitNodes(chargeStatement, 1, site)) return false;
             if (returned && !scanner.scan(reports)) return false;
             if (returned && scanner.lineBefore() && startsExpression(scanner) && !usingDeclaration(scanner)) {
-                reports.report(Finding.simple(issueSYN12, scanner.span()));
+                reports.report(Finding.plain(issueSYN12, scanner.span(), null));
                 return false;
             }
             expression = !returned || (!scanner.lineBefore() && !scanner.kind().same(tokenSemicolon)

@@ -1,17 +1,28 @@
-import type { ActualText, EvaluationFault, ExpectedText, Production, TokenKind } from "../platform/vocabulary.js";
+import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production, TokenKind } from "../platform/vocabulary.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { issueBIND05, issueSYN06, type DiagnosticCode } from "./codes.js";
+// Priority is the public tie-breaker for findings with the same primary span.
+// It is independent of spelling and never decides which data a finding carries.
+export class DiagnosticCode implements ImplicitlyCopyable {
+    readonly name: SourceCode;
+    readonly priority: uint32;
+
+    constructor(name: SourceCode, priority: uint32) {
+        this.name = name;
+        this.priority = priority;
+    }
+}
+
+// Only findings that need additional data use a parameterized code.
+export class Code<Data> implements ImplicitlyCopyable {
+    readonly diagnostic: DiagnosticCode;
+
+    constructor(name: SourceCode, priority: uint32) {
+        this.diagnostic = new DiagnosticCode(name, priority);
+    }
+}
 
 export type Actual = ActualText | uint32;
 export type Expected = ExpectedText | uint32;
-
-export class Notice implements ImplicitlyCopyable {
-    readonly code: DiagnosticCode;
-
-    constructor(code: DiagnosticCode) {
-        this.code = code;
-    }
-}
 
 export class Reference implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
@@ -68,35 +79,39 @@ export class FaultReport implements ImplicitlyCopyable {
 }
 
 export class Decorator implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
     readonly spelling: string;
 
-    constructor(spelling: string) {
+    constructor(code: DiagnosticCode, spelling: string) {
+        this.code = code;
         this.spelling = spelling;
     }
 }
 
 export class Unsupported implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
     readonly production: Production;
     readonly actual: TokenKind;
 
-    constructor(production: Production, actual: TokenKind) {
+    constructor(code: DiagnosticCode, production: Production, actual: TokenKind) {
+        this.code = code;
         this.production = production;
         this.actual = actual;
     }
 }
 
-export type Detail = Notice | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unsupported;
+export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unsupported;
 
-function unsupportedCode(_failure: Unsupported): DiagnosticCode { return issueSYN06; }
+function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
 
 export function diagnosticCode(detail: Detail): DiagnosticCode {
-    if (is<Notice>(detail)) return detail.code;
+    if (is<DiagnosticCode>(detail)) return detail;
     if (is<Reference>(detail)) return detail.code;
     if (is<ExpectedName>(detail)) return detail.code;
     if (is<Wanted>(detail)) return detail.code;
     if (is<Difference>(detail)) return detail.code;
     if (is<FaultReport>(detail)) return detail.code;
-    if (is<Decorator>(detail)) return issueBIND05;
+    if (is<Decorator>(detail)) return detail.code;
     return unsupportedCode(detail);
 }
 

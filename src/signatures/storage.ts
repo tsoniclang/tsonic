@@ -143,7 +143,7 @@ export class Storage {
         const count = types.count();
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
-        if (!reports.admitWork(chargePublication.work, count, origin)) return false;
+        if (!reports.admitWork(chargePublication, count, origin)) return false;
         let pending = new IdList<TypeDomain>();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -158,12 +158,12 @@ export class Storage {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
             } else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
-                if (!reports.admitWork(chargePublication.work, width, origin)) return false;
+                if (!reports.admitWork(chargePublication, width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
             } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
-                if (!reports.admitWork(chargePublication.work, width, syntax.span(bindings.definition(owner)))) return false;
+                if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) {
                     const field = bindings.fieldAt(owner, slot);
                     const node = bindings.definition(field);
@@ -241,7 +241,7 @@ export class Storage {
                     continue;
                 }
                 if (!target.finished) {
-                    if (!reports.report(Finding.member(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
+                    if (!reports.report(Finding.plain(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
                     continue;
                 }
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
