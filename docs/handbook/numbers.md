@@ -37,7 +37,7 @@ export function example(): uint8 {
 }
 ```
 
-```text
+```errors
 return 256;
        ^ NUM01 expected UInt8 found Integer The numeric literal does not fit the required type.
 ```
@@ -81,7 +81,7 @@ export function example(x: int32): int32 {
 }
 ```
 
-```text
+```errors
 return x << 32;
             ^ NUM04 expected 31 found 32 The shift count is outside the operand width.
 ```
@@ -96,7 +96,7 @@ export function widen(x: uint32): uint64 {
 }
 ```
 
-```text
+```errors
 return x;
        ^ BODY02 expected UInt64 found UInt32 The return value does not match the declared result.
 ```
@@ -121,7 +121,7 @@ export function same(a: int32, b: float64): boolean {
 }
 ```
 
-```text
+```errors
 return a === b;
              ^ BODY03 expected Int32 found Float64 An operand has an incompatible type for this operation.
 ```

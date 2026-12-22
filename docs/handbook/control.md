@@ -63,7 +63,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 for (let i = 0; i < 2; i += 1) store(move(item));
                                           ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```

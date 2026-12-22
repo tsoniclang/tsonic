@@ -105,7 +105,7 @@ export class File {
 export function example(): void { const f = new File(1); }
 ```
 
-```text
+```errors
 end(this: mut<File>): void { close(this.id); }
                            ^ DROP03 A drop method must keep its receiver intact and prevent errors from escaping.
 ```

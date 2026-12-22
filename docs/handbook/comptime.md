@@ -54,7 +54,7 @@ const inputs: uint32 = channels(12);
 export function example(): uint32 { return inputs; }
 ```
 
-```text
+```errors
 const inputs: uint32 = channels(12);
       ^ CONST04 found Throw A required compile-time evaluation failed.
 ```
@@ -75,7 +75,7 @@ export function example(n: int32): int32 {
 }
 ```
 
-```text
+```errors
 return comptime(read(n));    // n is known only when the program runs
        ^ CONST03 This operation or result is unavailable during compile-time evaluation.
 ```
@@ -100,7 +100,7 @@ export function example(row: FixedArray<int32, 4>): int32 {
 }
 ```
 
-```text
+```errors
 return row[last];
            ^ INDEX01 expected 4 found 4 The index is outside the collection bounds.
 ```

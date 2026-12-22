@@ -34,7 +34,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const bad = product(b, a);
                        ^ CALL06 Generic arguments could not be determined consistently.
 ```

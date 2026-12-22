@@ -21,7 +21,7 @@ export function sign(n: int32): int32 {
 }
 ```
 
-```text
+```errors
 }
 ^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
 ```
@@ -74,7 +74,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const triple = n => n * 3;
                ^ ARROW01 Provide a compatible callable type for this arrow function.
 ```
@@ -106,7 +106,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 42;
 ^ SYN12 Start the return value on the same line as return, or write return; for a bare return.
 ```

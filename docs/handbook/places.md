@@ -77,7 +77,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 channel += 2;
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
@@ -97,7 +97,7 @@ function broken(n: mut<int32>): mut<int32> {
 export function example(): void { let n = 1; broken(n); }
 ```
 
-```text
+```errors
 return local;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```

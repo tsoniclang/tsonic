@@ -76,7 +76,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const b = a;
           ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
 ```

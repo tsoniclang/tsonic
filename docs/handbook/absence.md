@@ -18,7 +18,7 @@ export function half(n: int32): int32 {
 }
 ```
 
-```text
+```errors
 if (n % 2 !== 0) return null;
                         ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
 ```
@@ -42,7 +42,7 @@ export function next(last: int32 | null): int32 {
 }
 ```
 
-```text
+```errors
 return last + 1;
        ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation.
 ```
@@ -110,7 +110,7 @@ export function example(slot: mut<Slot>): int32 {
 }
 ```
 
-```text
+```errors
 return slot.value + 1;    // clear may have removed it
        ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation.
 ```

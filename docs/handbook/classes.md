@@ -38,7 +38,7 @@ export class Rectangle {
 }
 ```
 
-```text
+```errors
 constructor(width: int32) {
                           ^ FIELD01 Initialize every field on each successful constructor path.
 ```
@@ -61,7 +61,7 @@ class Rectangle {
 export function example(): int32 { return new Rectangle(2).height; }
 ```
 
-```text
+```errors
 constructor(side: int32) {
                          ^ FIELD01 Initialize every field on each successful constructor path.
 this.height = this.area();
@@ -131,7 +131,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 point.x = 2;
 ^ FIELD06 The field does not allow this write.
 ```
@@ -168,7 +168,7 @@ export class Person {
 }
 ```
 
-```text
+```errors
 parent: Person | null;
         ^ SIG06 This type contains a recursive path with no finite storage layout.
 ```

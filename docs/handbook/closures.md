@@ -50,7 +50,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 each(3, (n: int32): void => { sum += n; });
         ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```
@@ -78,7 +78,7 @@ export function counter(start: owned<int32>): () => int32 {
 }
 ```
 
-```text
+```errors
 return () => start + 1;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
@@ -128,7 +128,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const post = move((): void => { send(move(letter)); });
                               ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```

@@ -59,7 +59,7 @@ export function example(v: Vector): Vector {
 }
 ```
 
-```text
+```errors
 return 3 * v;
        ^ CALL03 expected Nominal found Integer The argument does not match its parameter.
 ```
@@ -86,7 +86,7 @@ export function example(a: Matrix<2, 3>, b: Matrix<4, 5>): void {
 }
 ```
 
-```text
+```errors
 const c = a * b;
               ^ CALL06 Generic arguments could not be determined consistently.
 ```

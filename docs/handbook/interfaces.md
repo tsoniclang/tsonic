@@ -45,7 +45,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 return measure(new Square());    // Square does not say that it is a Shape
                ^ CALL03 expected Interface found Nominal The argument does not match its parameter.
 ```
@@ -126,7 +126,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 step(counter);
      ^ ACCESS02 A mutable argument must match the storage type exactly.
 ```

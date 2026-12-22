@@ -50,7 +50,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 enlarge(font.value);
         ^ ACCESS01 This operation needs a writable location.
 ```

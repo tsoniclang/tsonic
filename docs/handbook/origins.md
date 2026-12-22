@@ -13,7 +13,7 @@ export function choose(a: Camera, b: Camera): borrow<Camera> {
 }
 ```
 
-```text
+```errors
 export function choose(a: Camera, b: Camera): borrow<Camera> {
                                               ^ ORIGIN01 The result needs a valid, unambiguous origin declaration.
 ```
@@ -61,7 +61,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 chosen.online = true;
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
@@ -99,7 +99,7 @@ export function find(row: mut<int32>, other: mut<int32>): mut<int32, row> {
 }
 ```
 
-```text
+```errors
 return other;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```

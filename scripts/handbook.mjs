@@ -1,15 +1,16 @@
 // Compiles and runs the code in docs/handbook. A fence is one of
 //   ```ts run example() = 42    compiled and called; the result is compared
 //   ```ts compiles              compiled; `ts compiles worker` for worker output
-//   ```ts fails LOCAL01         refused with these codes; a text fence with the errors follows
+//   ```ts fails LOCAL01         refused with these codes; an `errors` fence follows
 //   ```js file NAME             written to a folder of the chapter
 //   ```sh run                   run in that folder, in the order of the chapter
 //   ```ts sketch                shown only
 // Lines above "// ---" belong to the sample. The website does not show them.
 //
-//   TSONIC_JS=../tsonic-javascript/dist/driver.js node scripts/handbook.mjs [--write]
+//   TSONIC_JS=../tsonic-javascript/dist/driver.js node scripts/handbook.mjs [--write] [FOLDER]
 //
-// --write puts the errors of the compiler into the text.
+// --write puts the errors of the compiler into the text. FOLDER is docs/handbook
+// unless another one is given.
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -17,7 +18,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const book = join(root, "docs/handbook");
+const folder = process.argv.slice(2).find(argument => !argument.startsWith("--"));
+const book = folder === undefined ? join(root, "docs/handbook") : resolve(folder);
 const driver = resolve(process.env.TSONIC_JS ?? join(root, "../tsonic-javascript/dist/driver.js"));
 const write = process.argv.includes("--write");
 mkdirSync(join(root, ".temp"), { recursive: true });
@@ -60,14 +62,14 @@ export const wanted = await new Function("return WANTED")();
 `;
 
 async function check(sample) {
-    const { chapter, info, code, folder } = sample;
+    const { chapter, info, code, place } = sample;
     const [, mode, rest] = /^ts (\w+) ?(.*)$/.exec(info);
     const fail = why => failures.push(`${chapter}: ${info}\n${why}\n${code}`);
-    mkdirSync(folder);
-    writeFileSync(join(folder, "main.ts"), code);
+    mkdirSync(place);
+    writeFileSync(join(place, "main.ts"), code);
     const names = [...code.matchAll(/^export (?:async )?function\*? ?(\w+)/gm)].map(match => match[1]);
     if (names.length === 0) names.push("none");
-    const made = await run([driver, ...rest === "worker" ? ["--worker"] : [], "--out", "out", "--library", "main.ts", ...names.flatMap(name => ["--export", name])], folder);
+    const made = await run([driver, ...rest === "worker" ? ["--worker"] : [], "--out", "out", "--library", "main.ts", ...names.flatMap(name => ["--export", name])], place);
     if (mode === "fails") {
         const said = described(code, made.text);
         if (made.ok || said.codes !== rest) fail(made.text);
@@ -77,9 +79,9 @@ async function check(sample) {
     if (!made.ok) return fail(made.text);
     if (mode === "compiles") return;
     const [expression, wanted] = rest.split(" = ");
-    writeFileSync(join(folder, "call.mjs"), caller.replace("EXPRESSION", () => expression.replaceAll("\\", "\\\\").replaceAll('"', '\\"'))
+    writeFileSync(join(place, "call.mjs"), caller.replace("EXPRESSION", () => expression.replaceAll("\\", "\\\\").replaceAll('"', '\\"'))
         .replace("WANTED", () => wanted.replaceAll("\\", "\\\\").replaceAll('"', '\\"')) + `import { isDeepStrictEqual, inspect } from "node:util";\nif (!isDeepStrictEqual(result, wanted)) { console.error("is", inspect(result)); process.exitCode = 1; }\n`);
-    const ran = await run(["call.mjs"], folder);
+    const ran = await run(["call.mjs"], place);
     if (!ran.ok) fail(ran.text);
 }
 
@@ -105,7 +107,7 @@ for (const { name, parts } of chapters) {
             }
         } else if (/^ts (run|compiles|fails)\b/.test(info)) {
             part.chapter = name;
-            part.folder = join(project, "sample" + samples.length);
+            part.place = join(project, "sample" + samples.length);
             samples.push(part);
         } else if (/^ts\b/.test(info)) failures.push(`${name}: unknown kind of sample: ${info}`);
     }
@@ -120,8 +122,8 @@ for (const { name, parts } of chapters) {
         output.push(textOf(parts[i]));
         const { errors } = parts[i];
         if (errors === undefined) continue;
-        output.push("\n" + textOf({ info: "text", code: errors }));
-        if (parts[i + 1].text === "\n" && parts[i + 2]?.info === "text") i += 2;
+        output.push("\n" + textOf({ info: "errors", code: errors }));
+        if (parts[i + 1].text === "\n" && parts[i + 2]?.info === "errors") i += 2;
     }
     const text = output.join(""), old = readFileSync(join(book, name), "utf8");
     if (text === old) continue;

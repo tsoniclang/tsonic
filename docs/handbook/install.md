@@ -82,7 +82,7 @@ export function total(count: uint32, extra: int32): uint32 {
 }
 ```
 
-```text
+```errors
 return count + extra;
                ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
 ```

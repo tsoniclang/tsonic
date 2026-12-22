@@ -72,7 +72,7 @@ export function width(shape: Shape): float64 {
 }
 ```
 
-```text
+```errors
 return shape.width;       // a Point has no width
              ^ FIELD04 This receiver has no such member.
 ```
@@ -107,7 +107,7 @@ export function name(pet: Cat | Dog): string {
 }
 ```
 
-```text
+```errors
 return pet.name;
            ^ FIELD04 This receiver has no such member.
 ```
@@ -159,7 +159,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 clear(count);
       ^ ACCESS02 A mutable argument must match the storage type exactly.
 ```

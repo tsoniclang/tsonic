@@ -31,7 +31,7 @@ export function count(): int32 {
 }
 ```
 
-```text
+```errors
 let calls: int32 = 0;
 ^ SYN06 in Declaration found Word This syntax is unsupported in this position.
 ```
@@ -85,7 +85,7 @@ export function used(): int32 { return 1; }
 function unused(): int32 { return "one"; }
 ```
 
-```text
+```errors
 function unused(): int32 { return "one"; }
                                   ^ BODY02 expected Int32 found String The return value does not match the declared result.
 ```

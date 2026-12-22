@@ -63,7 +63,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 return reader.source;
        ^ LOAN02 This access conflicts with a loan that is still live.
 ```
@@ -109,7 +109,7 @@ export function example(): int32 {
 }
 ```
 
-```text
+```errors
 counter.add(1);
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```

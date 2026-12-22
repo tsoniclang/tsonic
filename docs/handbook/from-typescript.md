@@ -26,7 +26,7 @@ export function total(count: uint32, extra: int32): uint32 {
 }
 ```
 
-```text
+```errors
 return count + extra;
                ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
 ```
@@ -50,7 +50,7 @@ export function any(count: uint32): boolean {
 }
 ```
 
-```text
+```errors
 if (count) return true;
     ^ BODY03 expected Boolean found UInt32 An operand has an incompatible type for this operation.
 ```
@@ -97,7 +97,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 climb(new Feet(30.0));
       ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
 ```
@@ -120,7 +120,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const b = a;
           ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
 ```
@@ -157,7 +157,7 @@ export function mute(settings: Settings): void {
 }
 ```
 
-```text
+```errors
 settings.volume = 0;
 ^ FIELD06 The field does not allow this write.
 ```

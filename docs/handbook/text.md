@@ -20,7 +20,7 @@ export function greet(name: string): string {
 }
 ```
 
-```text
+```errors
 return "Hello " + name;
        ^ BODY03 expected Numeric found String An operand has an incompatible type for this operation.
 ```
@@ -46,7 +46,7 @@ export function pattern(): string {
 }
 ```
 
-```text
+```errors
 return "\d";
         ^ SYN11 Unknown string escape. Use the character directly or double the backslash.
 ```
@@ -77,7 +77,7 @@ export function example(name: string): int32 {
 }
 ```
 
-```text
+```errors
 return name ? 1 : 0;
        ^ BODY03 expected Boolean found String An operand has an incompatible type for this operation.
 ```

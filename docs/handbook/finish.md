@@ -47,7 +47,7 @@ export function save(amount: int32, accept: boolean): void {
 }
 ```
 
-```text
+```errors
 export function save(amount: int32, accept: boolean): void {
                                                            ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```
@@ -79,7 +79,7 @@ export function save(amount: int32): void {
 }
 ```
 
-```text
+```errors
 check(amount);            // can throw
 ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```

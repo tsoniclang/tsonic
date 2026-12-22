@@ -60,7 +60,7 @@ export function example(total: Mutex<int32>): void {
 }
 ```
 
-```text
+```errors
 const guard = total.lock();
               ^ LOCK01 Acquire and release this guard through its scoped using binding.
 ```
@@ -76,7 +76,7 @@ export function escape(total: Mutex<int32>): borrow<int32> {
 }
 ```
 
-```text
+```errors
 return guard.value;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```

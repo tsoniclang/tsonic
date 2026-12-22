@@ -33,7 +33,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 last = null;
        ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
 ```
@@ -67,7 +67,7 @@ export function sign(n: int32): int32 {
 }
 ```
 
-```text
+```errors
 return result;
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
@@ -109,7 +109,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 point.shift();
 ^ ACCESS01 This operation needs a writable location.
 ```

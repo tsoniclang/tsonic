@@ -47,7 +47,7 @@ export function tear(sheet: owned<Sheet>): Sheet {
 }
 ```
 
-```text
+```errors
 return move(sheet);
             ^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
 ```
@@ -75,7 +75,7 @@ export function take(sheet: mut<Sheet>): Page {
 }
 ```
 
-```text
+```errors
 return move(sheet.front);
             ^ MOVE01 The source does not grant ownership for this move.
 ```
@@ -110,7 +110,7 @@ export function change(sheet: owned<Sheet>, number: int32): Sheet {
 }
 ```
 
-```text
+```errors
 sheet.front = load(number);           // can throw
               ^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
 ```

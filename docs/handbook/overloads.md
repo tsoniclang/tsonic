@@ -46,7 +46,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 store(10);
 ^ CALL04 No single overload is a better match than all the others.
 ```
@@ -82,7 +82,7 @@ export function example(): string {
 }
 ```
 
-```text
+```errors
 return describe(int32(42));
        ^ CALL04 No single overload is a better match than all the others.
 ```

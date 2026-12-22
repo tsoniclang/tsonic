@@ -39,7 +39,7 @@ export function* count(range: Range): Sequence<uint32> {
 }
 ```
 
-```text
+```errors
 export function* count(range: Range): Sequence<uint32> {
                        ^ SUSPEND01 Check the suspended function's result type and input ownership.
 ```
@@ -62,7 +62,7 @@ export function* broken(): Sequence<int32> {
 }
 ```
 
-```text
+```errors
 yield 2;
 ^ CLOSE01 Cleanup reached while closing a sequence cannot suspend again.
 ```

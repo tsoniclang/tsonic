@@ -54,7 +54,7 @@ export function clear(account: Account): void {
 }
 ```
 
-```text
+```errors
 account.balance = 0;
 ^ FIELD06 The field does not allow this write.
 ```
@@ -100,7 +100,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 deposit(account, 50);
         ^ ACCESS01 This operation needs a writable location.
 ```
@@ -161,7 +161,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 close(account);
       ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
 ```
@@ -205,7 +205,7 @@ export function example(done: boolean): int64 {
 }
 ```
 
-```text
+```errors
 return account.balance;
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
@@ -252,7 +252,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 both(pair, pair.a);
            ^ ACCESS03 Overlapping accesses require incompatible permissions.
 ```

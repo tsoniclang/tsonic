@@ -16,7 +16,7 @@ export class Job implements Sendable {}
 export function example(): void { const job = new Job(); }
 ```
 
-```text
+```errors
 export class Job implements Sendable {}
                             ^ CAP01 This capability cannot be used or claimed here.
 ```

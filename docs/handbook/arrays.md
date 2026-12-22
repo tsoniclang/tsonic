@@ -34,7 +34,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const points = new FixedArray<Point, 4>();
                ^ CALL02 expected 4 found 0 No signature accepts this number of arguments.
 ```
@@ -68,7 +68,7 @@ export function example(row: FixedArray<int32, 3>): int32 {
 }
 ```
 
-```text
+```errors
 return row[3];
            ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
@@ -142,7 +142,7 @@ export function example(row: mut<FixedArray<int32, 3>>, i: uint32, j: uint32): v
 }
 ```
 
-```text
+```errors
 exchange(row[i], row[j]);    // i and j could be equal
                  ^ ACCESS03 Overlapping accesses require incompatible permissions.
 ```

@@ -56,7 +56,7 @@ export async function example(pixel: Pixel): Task<int32> {
 }
 ```
 
-```text
+```errors
 return n + pixel.red;
            ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
 ```
@@ -97,7 +97,7 @@ export async function update(total: owned<Mutex<int32>>): Task<int32> {
 }
 ```
 
-```text
+```errors
 await wait();
 ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
 ```

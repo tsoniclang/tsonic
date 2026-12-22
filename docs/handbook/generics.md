@@ -36,7 +36,7 @@ function area<T>(shape: T): int32 {
 export function example(): int32 { return area(3); }
 ```
 
-```text
+```errors
 return shape.area();
              ^ FIELD04 This receiver has no such member.
 ```
@@ -97,7 +97,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 this.item = move(next);    // what happens to the old item?
 ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```
@@ -122,7 +122,7 @@ export function example(): void {
 }
 ```
 
-```text
+```errors
 const box: Box<int32> = empty();
                         ^ CALL06 Generic arguments could not be determined consistently.
 ```

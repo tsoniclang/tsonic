@@ -87,7 +87,7 @@ type Twice<F extends typefn<1>, T> = F<F<T>>;
 export function example(value: Twice<Pair, int32>): void {}
 ```
 
-```text
+```errors
 export function example(value: Twice<Pair, int32>): void {}
                                      ^ KIND02 expected 1 found 2 The type constructor does not match the required kind or arity.
 ```
