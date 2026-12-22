@@ -87,6 +87,8 @@ arrays/index-reads:identical-subscript-distinct-union-arms
 arrays/index-reads:index-cannot-borrow-representation-another-1
 arrays/index-reads:index-cannot-borrow-representation-another-2
 arrays/index-reads:index-cannot-borrow-representation-another-3
+arrays/index-reads:known-out-range-index-closed-1
+arrays/index-reads:known-out-range-index-closed-2
 arrays/index-reads:last-element-of-each-instance
 arrays/index-reads:literal-dynamic-uint32-matching-fin
 arrays/index-reads:open-bound-becomes-constant-only
@@ -105,6 +107,9 @@ arrays/index-storage:present-value-of-an-element
 arrays/index-storage:reassigning-same-constant-cell-invalidates
 arrays/index-storage:stored-elements
 arrays/index-storage:writing-through-read-only-array
+arrays/selection:nested-applications-infer-element-single
+arrays/selection:repeated-extent-must-agree-even-1
+arrays/selection:repeated-extent-must-agree-even-2
 arrays/static-collections:only-initialized-active-payloads-leave
 arrays/storage:generic-storage-decision-cannot-be-1
 arrays/storage:generic-storage-decision-cannot-be-2
@@ -161,6 +166,7 @@ classes/constructed-slots:extents-of-instances
 classes/constructed-slots:let-parameter-slots-named-size-1
 classes/constructed-slots:let-parameter-slots-named-size-2
 classes/constructed-slots:literal-constructor-static-arguments-remain
+classes/field-flow:fallback-of-an-empty-box
 classes/field-flow:field-refinement-addresses-tested-payload
 classes/field-flow:grants-overlap-at-prefixes-not-1
 classes/field-flow:grants-overlap-at-prefixes-not-2
@@ -178,6 +184,7 @@ classes/field-flow:payload-updates-methods-cannot-switch-4
 classes/field-flow:payload-updates-methods-cannot-switch-7
 classes/field-flow:reset-after-an-update
 classes/field-flow:same-field-declaration-has-distinct-1
+classes/field-flow:same-field-declaration-has-distinct-2
 classes/field-flow:stopping-before-projected-grant-prefix
 classes/field-flow:writes-overlapping-prefixes-mutable-receivers-1
 classes/field-flow:writes-overlapping-prefixes-mutable-receivers-10
@@ -412,6 +419,7 @@ closures/callables:value-local-on-each-path-6
 closures/callables:value-local-on-each-path-7
 closures/callback-retention:covering-only-one-field-owned
 closures/callback-retention:explicit-independent-input-remains-legal
+closures/callback-retention:owned-scalar-may-be-stored
 closures/callback-retention:retaining-callback-rejected-at-conversion
 closures/callback-retention:retaining-callback-rejected-at-conversion-more
 closures/callback-retention:retaining-callback-rejected-at-conversion-more-more
@@ -823,6 +831,7 @@ functions/loops:never-each-for-part-has-1
 functions/loops:never-each-for-part-has-2
 functions/loops:never-each-for-part-has-3
 functions/loops:never-each-for-part-has-4
+functions/loops:repeated-local-uses-final-inferred
 functions/loops:update-after-continue
 functions/loops:zero-iterations-continue-step-constructor-1
 functions/loops:zero-iterations-continue-step-constructor-10
@@ -945,13 +954,27 @@ generics/annotation-types:invalid-signature-prerequisites-do-not-8
 generics/annotation-types:invalid-signature-prerequisites-do-not-9
 generics/annotation-types:right-nested-signatures-resolve-on
 generics/annotation-types:union-construction-flattens-deduplicates-never
+generics/calls:callback-equations-rejected-trials-generic-2
+generics/calls:constructor-identities-survive-equal-expanded-1
+generics/calls:constructor-identities-survive-equal-expanded-2
+generics/calls:constructor-identities-survive-equal-expanded-3
 generics/calls:constructor-identities-survive-equal-expanded-4
+generics/calls:domain-of-an-inferred-literal
+generics/calls:generic-requirements-resolve-method-both-2
+generics/calls:literal-domains-wait-for-typed-1
+generics/calls:literal-domains-wait-for-typed-2
+generics/calls:literal-domains-wait-for-typed-3
+generics/calls:literal-domains-wait-for-typed-4
+generics/calls:literal-domains-wait-for-typed-5
 generics/calls:literal-domains-wait-for-typed-6
+generics/calls:literal-domains-wait-for-typed-7
+generics/calls:literal-domains-wait-for-typed-8
 generics/calls:literal-domains-wait-for-typed-9
 generics/calls:recursive-demand-deduplicates-exact-arguments-1
 generics/calls:recursive-demand-deduplicates-exact-arguments-2
 generics/calls:void-permitted-as-result-but-1
 generics/calls:void-permitted-as-result-but-2
+generics/calls:void-permitted-as-result-but-3
 generics/calls:void-permitted-as-result-but-4
 generics/calls:void-permitted-as-result-but-5
 generics/capabilities:change-of-a-copy
@@ -997,6 +1020,8 @@ generics/instances:instance-work-ceilings-deny-first-2
 generics/instances:single-template-yields-distinct-closed
 generics/instances:static-call-not-demand-on
 generics/kinds:combined-constructor-ordinary-static-key
+generics/kinds:size-dependent-violation-identifies-symbolic-1
+generics/kinds:size-dependent-violation-identifies-symbolic-2
 generics/kinds:type-and-width-of-an-instance
 generics/kinds:unrestricted-constructor-must-admit-arbitrary-1
 generics/kinds:unrestricted-constructor-must-admit-arbitrary-2
@@ -1004,8 +1029,15 @@ generics/kinds:unrestricted-constructor-must-admit-arbitrary-4
 generics/kinds:unrestricted-constructor-must-admit-arbitrary-5
 generics/local-pattern-inputs:extent-in-a-type-test
 generics/local-pattern-inputs:named-immutable-integer-supplies-nested
+generics/origins:generic-forwarder-cannot-return-view-1
+generics/origins:generic-forwarder-cannot-return-view-2
+generics/origins:live-view-passes-through-pass-1
+generics/origins:live-view-passes-through-pass-2
+generics/origins:owned-nested-views-keep-input
+generics/origins:substituted-callable-environment-written-common
 generics/origins:two-eligible-roots-require-named-1
 generics/origins:two-eligible-roots-require-named-2
+generics/origins:view-after-generic-calls
 generics/partitions:all-cuts-through-real-partition
 generics/partitions:alternatives-with-equal-numbers
 generics/partitions:exclusive-access-distinguishes-case-payload-1
@@ -1056,6 +1088,7 @@ generics/static-arguments:bounds-value-namespace-ordinary-types-5
 generics/static-arguments:bounds-value-namespace-ordinary-types-6
 generics/static-arguments:bounds-value-namespace-ordinary-types-7
 generics/static-arguments:bounds-value-namespace-ordinary-types-8
+generics/static-arguments:closed-shifts-reusable-runtime-calls-1
 generics/static-arguments:literal-fitting-exact-for-signed-10
 generics/static-arguments:literal-fitting-exact-for-signed-13
 generics/static-arguments:literal-fitting-exact-for-signed-14
@@ -1069,6 +1102,8 @@ generics/static-arguments:literal-fitting-exact-for-signed-29
 generics/static-arguments:literal-fitting-exact-for-signed-30
 generics/static-arguments:literal-fitting-exact-for-signed-33
 generics/static-arguments:literal-fitting-exact-for-signed-9
+generics/static-arguments:same-static-term-flows-through-1
+generics/static-arguments:same-static-term-flows-through-2
 generics/static-arguments:same-static-term-flows-through-3
 generics/static-arguments:same-static-term-flows-through-4
 generics/static-arguments:static-argument-of-the-receiver
@@ -1087,6 +1122,7 @@ generics/static-patterns:one-template-test-node-resolves
 generics/static-patterns:pattern-in-each-instance
 generics/static-patterns:static-nominal-patterns-partition-by
 generics/static-signatures:module-value-hides-alias-only-2
+generics/static-signatures:named-extent-supplies-nominal-static-1
 generics/templates:comparison-charges-only-input-renaming
 generics/templates:generic-overload-domains-compare-positions-1
 generics/templates:generic-overload-domains-compare-positions-2
@@ -1116,6 +1152,7 @@ generics/transfer-bounds:check-all-applications-including-explicit-6
 generics/transfer-bounds:check-all-applications-including-explicit-7
 generics/transfer-bounds:check-all-applications-including-explicit-8
 generics/transfer-bounds:check-all-applications-including-explicit-9
+generics/transfer-bounds:explicit-copy-in-a-generic-function
 generics/transfer-bounds:generic-requirements-cannot-gain-new-4
 generics/transfer-bounds:generic-requirements-cannot-gain-new-5
 generics/transfer-bounds:no-cut-through-constrained-applications
@@ -2264,6 +2301,7 @@ ownership/nested-fields:nested-field-holes-reject-ancestor-2
 ownership/nested-fields:nested-field-holes-reject-ancestor-3
 ownership/nested-fields:nested-field-holes-reject-ancestor-4
 ownership/nested-fields:nested-mutable-fields-keep-disjoint
+ownership/open-ownership:value-open-type-can-be-handed-on-1
 ownership/open-ownership:value-open-type-may-need-1
 ownership/open-ownership:value-open-type-may-need-2
 ownership/open-ownership:value-open-type-may-need-3
@@ -2713,6 +2751,9 @@ unions/moved-arms:moved-arm-keeps-its-value-6
 unions/moved-arms:moved-arm-keeps-its-value-7
 unions/moved-arms:moved-arm-keeps-its-value-8
 unions/moved-arms:moved-arm-keeps-its-value-9
+unions/never:nested-never-neither-yields-another-1
+unions/never:nested-never-neither-yields-another-2
+unions/never:value-containing-never-supplies-exact-1
 unions/type-tests:committed-type-lists-obey-actual
 unions/type-tests:exact-applied-pattern-uses-resolved
 unions/type-tests:lookahead-does-not-publish-diagnostic-1

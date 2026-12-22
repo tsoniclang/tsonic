@@ -18,6 +18,7 @@ import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, Receiver, type Selection, ungroup } from "./calls.js";
+import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
@@ -203,9 +204,14 @@ class Spine {
         this.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
-            if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
+            const position = remaining - 1;
+            if (is<PartialCall>(target)) {
+                if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
+                const pattern = target.input(context, position);
+                const known = context.headers.types().open(pattern) ? null : pattern;
+                this.push(new Request(node, known, invocation.checked));
+            } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
             else if (is<DeclaredCall | FunctionValue | NewError>(target)) {
-                const position = remaining - 1;
                 const input = is<NewError>(target) ? target.input
                     : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);

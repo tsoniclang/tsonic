@@ -15,8 +15,9 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/callee | Bind the written arguments of a known declaration to its receiver and signature | Storing a body |
 | typing/candidates (not written yet) | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
 | typing/attempt (not written yet) | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
-| typing/inference (not written yet) | Equations, solutions and pending equations with the source of each | Checking a contextual body |
+| typing/inference | Equations, solutions and pending equations with the source of each | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
+| typing/solutions | Assemble a call from its written prefix, structural evidence and numeric defaults | Enumerating candidates |
 | typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
@@ -25,6 +26,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
+| instances/numbers | Recover numeric results of closed scalar operations and prove absence of faults | Evaluating user functions or mutable reads |
 | instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |
 | program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
@@ -52,6 +54,8 @@ A direct literal in a call has no default type. Decode it under the selected sta
 4. Supply literal defaults after the typed evidence, retry pending equations and check contextual arrows whose inputs are known. A written return annotation is evidence. A desired outer result or a guess about the body of the arrow cannot solve a missing input. A failing arrow body can remove an otherwise compatible candidate. Part 6 owns the body and captures.
 5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
 6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
+
+A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
 
 A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
 
@@ -91,6 +95,10 @@ In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index wi
 
 For a count mismatch that depends on specialization, CALL02 points at the construction and relates the first call that requested that closed key. Carry this site across forwarding in a template. It has no part in key equality. A count already known in the source continues to relate the constructor head.
 
+### Calculated operands
+
+For each body, walk the original operations in their stored order. A scalar operand, a closed static term or the unprojected result of a numeric calculation can give exact bits. Keep these facts only for fresh numeric temporaries. A conversion or arithmetic fault gives no value. Read an unknown place as unknown even if a nearby store wrote a literal. Use the same numeric domain operations as typing. A closed shift outside its width gives NUM04 at the count with the left operand and first requesting call as related sites. A computed index such as `N - 1` retains its source span. Keep the original operations and all operand evaluations. Clear an existing failure flag only when the shared fault rules or the checked bounds prove it safe.
+
 ## 6. Interface calls
 
 An implementation is the one proved for a particular claim and requirement by part 1. Bind the owner and actuals before projecting the implementation signature. A forwarded bound must entail the requested bound. There is no search for another member of the same name.
@@ -110,4 +118,4 @@ For conversion to an interface, record the concrete type, applied interface and 
 
 ## 8. Review points
 
-The first implementation covers application identity, explicit arguments and template substitution. The second adds inference, overloads and loop dependencies. The third closes interface deliveries and declared operators. Contextual bodies and capture storage use part 6. Evaluation requests use part 7. Identity, remapping and full closed verification are agreed. Selection, loop dependencies and delivery await the next review.
+The first implementation covers application identity, explicit arguments and template substitution. The second adds inference, overloads and loop dependencies. The third closes interface deliveries and declared operators. Contextual bodies and capture storage use part 6. Evaluation requests use part 7. Identity, remapping and full closed verification are agreed. Selection, loop dependencies and delivery are approved for implementation.
