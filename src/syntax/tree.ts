@@ -44,8 +44,9 @@ export class FunctionModifier implements ImplicitlyCopyable {
 
 const firstModifier: uint32 = 2;
 
-class TreeRows {
+export class TreeRows {
     readonly source: UnitSource;
+    complete: boolean;
     kinds: List<SyntaxForm>;
     starts: Uint32Vector;
     ends: Uint32Vector;
@@ -64,7 +65,8 @@ class TreeRows {
         this.modifiers = createList<FunctionModifier>();
         const extent = new Span(source.key(), 0, source.text().length);
         const limit = extent.end() + 1;
-        this.source = source;
+        this.complete = false;
+        this.source = move(source);
         this.starts = new Uint32Vector(limit);
         this.ends = new Uint32Vector(limit);
         this.payloads = new Uint32Vector(limit);
@@ -111,7 +113,7 @@ export class SyntaxBuilder {
 
     constructor(unit: owned<UnitSource>) {
         const limit = unit.text().length + 1;
-        this.rows = new TreeRows(unit);
+        this.rows = new TreeRows(move(unit));
         this.pending = new Uint32Vector(limit);
     }
 
@@ -171,23 +173,23 @@ export class SyntaxBuilder {
         return true;
     }
 
-    finish(this: owned<SyntaxBuilder>, cursor: owned<SourceCursor>, complete: boolean): ParsedFile {
-        const rows = this.rows;
-        if (rows === null || cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
+    finish(this: owned<SyntaxBuilder>, complete: boolean): TreeRows {
+        let rows = move(this.rows);
         this.rows = null;
-        return new ParsedFile(rows, cursor, complete);
+        if (rows === null) throw new Error("Closed syntax");
+        rows.complete = complete;
+        return move(rows);
     }
 }
 
 export class ParsedFile {
     readonly rows: TreeRows;
     private readonly cursor: SourceCursor;
-    private readonly intact: boolean;
 
-    constructor(rows: owned<TreeRows>, cursor: owned<SourceCursor>, complete: boolean) {
-        this.rows = rows;
-        this.cursor = cursor;
-        this.intact = complete;
+    constructor(rows: owned<TreeRows>, cursor: owned<SourceCursor>) {
+        if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
+        this.rows = move(rows);
+        this.cursor = move(cursor);
     }
 
     pathCount(): uint32 { return this.rows.paths.count(); }
@@ -203,7 +205,7 @@ export class ParsedFile {
 
     unit(): borrow<UnitSource> { return this.rows.source; }
     count(): uint32 { return rowCount(this.rows.kinds); }
-    complete(): boolean { return this.intact; }
+    complete(): boolean { return this.rows.complete; }
     location(span: Span): Location {
         return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
     }

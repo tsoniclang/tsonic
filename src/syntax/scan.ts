@@ -7,8 +7,8 @@ import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } fro
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
-import type { ModuleKey, UnitSource } from "../model/project.js";
-import { SourceCursor } from "../model/source.js";
+import type { ModuleKey } from "../model/project.js";
+import type { SourceCursor } from "../model/source.js";
 import type { Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
@@ -38,7 +38,7 @@ const otherHead = new ArrowHead(3);
 export class Scanner {
     private readonly key: ModuleKey;
     private readonly source: SourceText;
-    private cursor: SourceCursor;
+    private cursor: mut<SourceCursor>;
     private current: Token | null;
     private decoded: string | null;
     private tokenStart: uint32;
@@ -47,10 +47,10 @@ export class Scanner {
     private angleStart: uint32;
     private angleBreak: boolean;
 
-    constructor(unit: UnitSource) {
-        this.key = unit.key();
-        this.source = unit.text();
-        this.cursor = new SourceCursor(this.source);
+    constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
+        this.key = key;
+        this.source = source;
+        this.cursor = cursor;
         this.current = null;
         this.decoded = null;
         this.tokenStart = 0;
@@ -352,11 +352,6 @@ export class Scanner {
         if (this.source.matches(this.tokenStart, this.end(), "void")) return tokenVoid;
         if (this.source.matches(this.tokenStart, this.end(), "boolean")) return tokenBooleanType;
         return tokenWord;
-    }
-
-    finish(this: owned<Scanner>): SourceCursor {
-        while (this.cursor.read() !== null) continue;
-        return this.cursor;
     }
 
     private isTrivia(scalar: uint32): boolean {

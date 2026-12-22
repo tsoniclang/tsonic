@@ -8,16 +8,17 @@ import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, token
     tokenLBracket, tokenLParen, tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenStar, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
+import { SourceCursor } from "../model/source.js";
 import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
-import type { mut, owned, uint32 } from "../platform/core.js";
+import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
-import { FunctionModifier, type ParsedFile, SyntaxBuilder } from "./tree.js";
+import { FunctionModifier, ParsedFile, SyntaxBuilder, type TreeRows } from "./tree.js";
 
 function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean {
     const next = scanner.followingWord(allowLineBreak);
@@ -27,28 +28,27 @@ function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean 
 class Parser {
     private scanner: Scanner;
     private builder: SyntaxBuilder;
-    private complete: boolean;
     private depth: uint32;
 
-    constructor(unit: owned<UnitSource>) {
-        this.complete = true;
+    constructor(unit: owned<UnitSource>, cursor: mut<SourceCursor>) {
         this.depth = 0;
-        this.scanner = new Scanner(unit);
-        this.builder = new SyntaxBuilder(unit);
+        this.scanner = new Scanner(unit.key(), unit.text(), cursor);
+        this.builder = new SyntaxBuilder(move(unit));
     }
 
-    parse(this: owned<Parser>, reports: mut<Reports>): ParsedFile | null {
+    parse(this: owned<Parser>, reports: mut<Reports>): TreeRows | null {
+        let complete = true;
         if (!this.scanner.scan(reports)) return null;
         while (!this.scanner.kind().same(tokenEnd)) {
             this.depth = 0;
             if (!this.declaration(reports)) {
                 if (reports.stopped()) return null;
-                this.complete = false;
+                complete = false;
                 if (!this.recover(reports)) break;
             }
         }
         if (reports.stopped()) return null;
-        return this.builder.finish(this.scanner.finish(), this.complete);
+        return this.builder.finish(complete);
     }
 
     private parameters(this: mut<Parser>, events: mut<Completions>, receiver: boolean, reports: mut<Reports>): boolean {
@@ -375,5 +375,9 @@ class Parser {
 
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
     if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
-    return new Parser(unit).parse(reports);
+    let cursor = new SourceCursor(unit.text());
+    const rows = new Parser(move(unit), cursor).parse(reports);
+    if (rows === null) return null;
+    while (cursor.read() !== null) continue;
+    return new ParsedFile(move(rows), move(cursor));
 }
