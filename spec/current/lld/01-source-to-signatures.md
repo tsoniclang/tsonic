@@ -175,7 +175,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
 | types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
-| types/value | Scalars and the literal pool | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
+| types/value | Exact scalar values and their domains | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
 
 `TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
 
@@ -194,7 +194,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
-A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. A runtime location or an unfinished aggregate cannot become a published constant. Interpreter frames, unfinished aggregates and runtime locations do not exist in the type store. Part 7 defines the evaluator over core constants.
+A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. Its syntax node already provides a stable identity. A static argument is interned in the type store with its domain. An ordinary typed value goes into the core constant pool during lowering. A runtime location or an unfinished aggregate cannot become a published constant. Interpreter frames, unfinished aggregates and runtime locations do not exist in the type store. Part 7 defines the evaluator over core constants.
 
 `types/properties` alone answers the three questions for a closed type. `signatures/capabilities` checks the capability a declaration claims. `signatures/threads` collects the thread guarantees a declaration requires from its components and callers.
 
@@ -250,7 +250,7 @@ Publication is below all of these files and imports none of them. Annotations ke
 
 A declaration and a binder domain are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
 
-Header construction owns the type store, open annotation work, declarations and the task queue. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
+Header construction owns the type store, open annotation work, declarations and the task queue. The capabilities pass checks the hook against the completed candidate signature before publication. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
 
 An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
 
@@ -267,7 +267,7 @@ complete(tasks: mut<HeaderTasks>, id: HeaderId, answer: PrerequisiteAnswer,
 
 Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. Completed records are published once. `Headers` is the immutable completed set. The driver owns the remaining tasks and publishes an extended set after new results, without changing a previously published record. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
 
-The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declared type and access. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
+The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. Component lookup checks that the field belongs to the receiver before reading a type. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
 
 First form the headers and their origin layouts. Check applications and inline storage under substitution. Check the public requirement against the complete candidate set. Reject duplicate domains after binder renaming, invalid operator ownership and incompatible hooks. Validate `Task` and `Sequence` returns and the input ownership required by a generator. Resolve each external against the exact admitted operation.
 
@@ -303,21 +303,22 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `input(signature, slot)` | Input type and passing mode |
 | | `resultBinding(id)` | Access and origins |
 | | `alternative(union, slot)` | Member type id |
-| | `environment(id)` | Substitution environment |
+| | `receiverEnvironment(receiver), substitutionArgument(environment, slot)` | Substitution environment or actual type |
 | | `open(type), patterned(type)` | Presence of variables or holes |
-| | `bounds(variable)` | Declared requirements |
+| | `bounds` | Declared requirements indexed by owner and binder |
 | | `properties(type)` | `Properties { borrows, bitwise, sendable, shareable }` for a published closed value type |
-| | `literal(id)` | Pooled literal |
+| | `staticDomain(term), staticValue(term)` | Domain id if static, exact scalar for a closed argument |
 | Headers | `types()` | Type store for the published signatures |
 | | `at(declaration)` | Published header? |
 | | `typeAt(annotation)` | Formed type id? |
 | | `receiverAccess(declaration)` | Passing mode? |
 | | `loanAccess(annotation)` | Access convention |
 | | `bodyResult(declaration)` | Expected body result type |
-| | `implementation(receiver, requirement)` | Checked implementation? |
-| | `dropHook(type), requiresFinish(type)` | Hook declaration? or obligation |
+| | `implementation(head, member), requirement(head, member)` | Selected method for a class or substituted signature for a bound |
+| | `dropHook(declaration), requiresFinish(declaration)` | Hook declaration? or obligation |
 | | `external(declaration)` | External slot? |
-| | `domain(declaration)` | Canonical input domain |
+| | `domain(declaration)` | Input domain of a callable, if applicable |
+| | `component(type, field)` | Field type under this receiver, if present |
 
 ## 9. Rule references and acceptance
 
