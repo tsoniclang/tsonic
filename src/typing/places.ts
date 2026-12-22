@@ -1,4 +1,7 @@
-import { Error, is } from "../platform/core.js";
+import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Error, is, type mut } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { ownedPassing, PassingMode } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -21,4 +24,25 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
     }
     return new Rights(value.node, ownedPassing, false, false);
+}
+
+export function writable(context: Context, rows: TypedRows, left: TypedExpression, reports: mut<Reports>): boolean {
+    const syntax = context.bindings.syntax();
+    const access = rights(context, rows, left);
+    const place = left.meaning;
+    const site = syntax.span(left.node);
+    if (is<Read>(place)) {
+        const self = rows.locals.self();
+        if (self === null || !self.same(place.local)) {
+            if (access.writable) return true;
+            const parameter = place.local.position < rows.locals.parameterCount();
+            const code = parameter || !access.content.owned() ? issueACCESS01 : issueLOCAL02;
+            reports.report(Finding.plain(code, site, syntax.span(access.site)));
+            return false;
+        }
+    }
+    if (is<Projection>(place) && access.writable) return true;
+    const related = is<Projection>(place) ? syntax.span(access.site) : null;
+    reports.report(Finding.plain(issueFIELD06, site, related));
+    return false;
 }

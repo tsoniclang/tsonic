@@ -21,6 +21,7 @@ import { condition } from "./conditions.js";
 import { type Context, unwritten } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { installations } from "./installation.js";
 import { Reach } from "./loops.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
@@ -184,6 +185,8 @@ export function checkBody(context: Context, reports: mut<Reports>): TypedBody | 
         const closing = new Span(span.key(), span.end() - 1, span.end());
         reports.report(Finding.difference(issueBODY01, closing, syntax.span(annotation), typeName(kind), "Fallthrough"));
     }
+    if (reports.stopped() || reports.findingCount() !== before) return null;
+    if (output.constructing) installations(context, checker.rows, root, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const empty = new TypedRows();
     const rows = move(checker.rows);

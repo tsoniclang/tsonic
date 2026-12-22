@@ -1,3 +1,4 @@
+import { PairIndex } from "../base/pair-index.js";
 import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -12,6 +13,7 @@ import { type Action, Sequence, type StatementId, TypedStatement } from "./state
 export class TypedRows {
     locals: Locals;
     known: Known;
+    installations: PairIndex;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -20,6 +22,7 @@ export class TypedRows {
     constructor() {
         this.locals = new Locals();
         this.known = new Known();
+        this.installations = new PairIndex();
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();

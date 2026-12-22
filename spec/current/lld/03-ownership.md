@@ -249,7 +249,7 @@ If the place is certainly one whole slot or field, the new entries replace the o
 | typing/members | Field and method selection from a class and its published header | Instance numbering |
 | typing/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
 | typing/construction | Constructor selection, receiver and result context | Field initialization on a path |
-| typing/installation (not written yet) | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
+| typing/installation | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
