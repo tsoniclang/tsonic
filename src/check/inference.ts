@@ -1,13 +1,14 @@
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate, chargeConformance } from "../model/charges.js";
-import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../model/codes.js";
+import { chargeCandidate, chargeConformance } from "../diagnostics/charges.js";
+import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
 import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

@@ -1,7 +1,7 @@
 import type { Bindings } from "../binding/scopes.js";
 import { type TypeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
@@ -62,7 +62,7 @@ class Traversal {
 
     static open(working: mut<AggregateTable>, constants: AggregateTable, id: AggregateId, duplicate: boolean,
         site: EvaluationSite, active: uint32, reports: mut<Reports>): Traversal | null {
-        if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
+        if (!reports.admitEvaluation(site, active, duplicate ? 48 : 32)) return null;
         const source: borrow<Aggregate> = id.published ? constants.at(id) : working.at(id);
         if (!source.complete() || (source.fields !== null && !source.fields.materializable)
             || (source.fill === null && source.stored() !== source.count)) return null;

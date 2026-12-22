@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { chargeFlow, chargeStorage } from "../model/charges.js";
-import { issueARROW02 } from "../model/codes.js";
+import { chargeFlow, chargeStorage } from "../diagnostics/charges.js";
+import { issueARROW02 } from "../diagnostics/codes.js";
 import { kindMutex, kindNever, kindNominal, kindShared, kindUnion } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
     actConditionalParameterWrite, actConstruct, actDeclareLocal, actExplicitCopy, actExplicitMove, actExternalCall,
@@ -13,7 +13,8 @@ import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeList } from "../base/id-lists.js";
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

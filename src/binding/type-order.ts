@@ -1,8 +1,9 @@
 import { Id } from "../base/id.js";
-import { chargeDependency } from "../model/charges.js";
+import { chargeDependency } from "../diagnostics/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
 import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";

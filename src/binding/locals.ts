@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
-import { chargeBinding } from "../model/charges.js";
+import { chargeBinding } from "../diagnostics/charges.js";
 import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
     formUsing } from "../syntax/forms.js";
 import { type NodeList } from "../base/id-lists.js";
 import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

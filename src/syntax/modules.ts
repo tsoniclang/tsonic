@@ -1,9 +1,10 @@
-import { chargeLink } from "../model/charges.js";
+import { chargeLink } from "../diagnostics/charges.js";
 import { type SyntaxForm, formImport, formLink, formLinkName, formModulePath, formTypeExport, formTypeImport,
     formTypeLink } from "./forms.js";
 import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "../model/token.js";
 import type { Span } from "../source/span.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { failure, keyword, reserved, word } from "./grammar.js";

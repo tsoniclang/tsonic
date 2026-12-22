@@ -1,13 +1,14 @@
 import { Id } from "../base/id.js";
-import { chargeBinding } from "../model/charges.js";
-import { issueLINK06 } from "../model/codes.js";
+import { chargeBinding } from "../diagnostics/charges.js";
+import { issueLINK06 } from "../diagnostics/codes.js";
 import { formBlock, formClass, formConstructorName, formField, formFor, formMember, formModuleConstant,
     formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
 import { type DeclarationId, type NameId, type NodeId, type ScopeId, type DeclarationDomain,
     type NodeDomain, type ScopeDomain } from "../base/ids.js";
 import type { SlotOperator } from "../model/operators.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

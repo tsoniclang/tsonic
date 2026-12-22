@@ -1,10 +1,12 @@
-import { chargeSelection } from "../model/charges.js";
-import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../model/codes.js";
+import { typeName } from "../model/type-names.js";
+import { chargeSelection } from "../diagnostics/charges.js";
+import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -58,7 +60,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     }
     const kind = headers.types().kind(headers.resultType(syntax, id));
     if (!kind.same(kindVoid)) {
-        reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), kind));
+        reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), typeName(kind)));
         return null;
     }
     return id;

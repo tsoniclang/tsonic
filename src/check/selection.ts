@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate } from "../model/charges.js";
-import { issueACCESS02, issueCALL03 } from "../model/codes.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
+import { issueACCESS02, issueCALL03 } from "../diagnostics/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
@@ -13,7 +13,8 @@ import type { MethodSelection } from "./call-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
 import { type DeclarationId, type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

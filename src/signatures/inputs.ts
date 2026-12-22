@@ -1,10 +1,10 @@
 import { Id } from "../base/id.js";
-import { chargeDependency } from "../model/charges.js";
+import { chargeDependency } from "../diagnostics/charges.js";
 import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
     formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

@@ -1,12 +1,13 @@
-import { chargeDependency, chargeHeaders } from "../model/charges.js";
-import { issueLOCAL01 } from "../model/codes.js";
+import { chargeDependency, chargeHeaders } from "../diagnostics/charges.js";
+import { issueLOCAL01 } from "../diagnostics/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/eligibility.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { HeaderId } from "../signatures/inputs.js";

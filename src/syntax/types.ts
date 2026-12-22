@@ -1,4 +1,4 @@
-import { chargeParameter, chargeType } from "../model/charges.js";
+import { chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formBindingName, formBooleanType, formFalseArgument, formFunctionType, formGroupedType,
     formIntegerArgument, formMagnitude, formNegativeArgument, formNeverType, formNullType, formOriginField,
     formOriginMap, formSelfType, formSignatureInput, formStringType, formTrueArgument, formTypeApplication,
@@ -7,7 +7,8 @@ import { type SyntaxForm, formBindingName, formBooleanType, formFalseArgument, f
 import { type TypeProduction, tokenName, tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater,
     tokenInteger, tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,
     tokenVoid, tokenWord } from "../model/token.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { editLast } from "../base/stack.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";

@@ -1,5 +1,5 @@
-import { chargeCandidate, chargeFlow, chargeLiteral } from "../model/charges.js";
-import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../model/codes.js";
+import { chargeCandidate, chargeFlow, chargeLiteral } from "../diagnostics/charges.js";
+import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../diagnostics/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
     actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
@@ -19,7 +19,8 @@ import { bindLoan, resultNeedsCopy } from "./loan-sources.js";
 import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { shift, modeChecked } from "../model/operators.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

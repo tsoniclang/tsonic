@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
-import { chargeHeaders } from "../model/charges.js";
-import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../model/codes.js";
+import { chargeHeaders } from "../diagnostics/charges.js";
+import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
     formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
@@ -15,7 +15,8 @@ import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
 import { type DeclarationId, type NodeId, type TypeId, type DeclarationDomain, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

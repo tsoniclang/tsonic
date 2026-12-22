@@ -101,10 +101,10 @@ export class Calculation {
 }
 export class Charge {
     private constructor(); private readonly brand: void;
-    static at(key: ModuleKey | null, span: Span | null, operation: Activity, requests: owned<List<Span> | null>, depth: uint32): Charge;
+    static inventory(): Charge;
+    static decode(key: ModuleKey): Charge;
+    static at(span: Span, operation: Activity): Charge;
     static diagnostic(code: DiagnosticCode, span: Span): Charge;
-    readonly span: Span | null;
-    readonly key: ModuleKey | null;
 }
 export class CheckedBody {
     private constructor(); private readonly brand: void;

@@ -1,7 +1,8 @@
 import { formBindingName, formMemberName } from "./forms.js";
 import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
     tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import type { Scanner } from "./scan.js";

@@ -1,8 +1,8 @@
-import { chargeFlow } from "../model/charges.js";
+import { chargeFlow } from "../diagnostics/charges.js";
 import { actBranch } from "./action-kinds.js";
 import { formFor } from "../syntax/forms.js";
 import { type DeclarationId, type NodeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
@@ -140,7 +140,9 @@ export class Repetition {
         if (backLive && !locals.writes.journal.arrive(back, headers.editTypes(), site, reports)) return null;
         if (!locals.writes.journal.rewindIteration(site, reports)) return null;
         const status = locals.writes.journal.feedback(back, headers.editTypes(), site, reports);
-        if (status === null || !reports.settleFlow(this.round.diagnostics, status.stable())) return null;
+        if (status === null) return null;
+        if (!status.stable()) reports.discardFlow(this.round.diagnostics);
+        else if (!reports.commitFlow(this.round.diagnostics)) return null;
         if (status.cycle()) {
             this.valid = false;
             if (!locals.writes.journal.diagnoseChoices(reports)) return null;

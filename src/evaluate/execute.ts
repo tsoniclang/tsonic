@@ -1,10 +1,10 @@
-import { chargeConstant } from "../model/charges.js";
+import { chargeConstant } from "../diagnostics/charges.js";
 import { formBlock, formFor, formIf, formReturn, formThrow, formTry, formWhile } from "../syntax/forms.js";
 import { type ExitReason, exitNormal, exitBreak, exitThrow, exitReturn, jumpExit } from "../check/control.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type CaptureId, type NodeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
@@ -191,7 +191,7 @@ export class Activation {
     private enter(this: mut<Activation>, syntax: Syntax, site: NodeId, origin: EvaluationSite, depth: uint32,
         reports: mut<Reports>): boolean {
         const edge = reports.induced(syntax.span(site), origin);
-        if (!reports.admitOperation(edge) || !reports.admitEvaluation(edge, depth + this.depth(), true, 16)) return false;
+        if (!reports.admitOperation(edge) || !reports.admitEvaluation(edge, depth + this.depth(), 16)) return false;
         appendRow(this.control, new Cursor(site));
         return true;
     }

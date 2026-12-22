@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { issueSUSPEND01 } from "../model/codes.js";
+import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
 import { formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType, formMethod,
     formNeverType, formNullType, formParameter, formReceiverParameter, formRequirement, formSignatureInput,
@@ -8,7 +8,8 @@ import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
 import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";

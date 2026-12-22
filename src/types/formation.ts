@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { OriginLayouts } from "./origin-projection.js";
-import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
+import { chargeAlternatives, chargeOrdering } from "../diagnostics/charges.js";
 import { primitiveCount, primitiveSlot, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
@@ -10,7 +10,7 @@ import { LiteralValues, callable, constantAggregate, constantFin, constantScalar
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
 import { libraryArity, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import type { Span } from "../source/span.js";
 import { move, Error, Fin, FixedArray, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";

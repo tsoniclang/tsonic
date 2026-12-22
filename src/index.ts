@@ -22,10 +22,14 @@ export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRe
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeKind, NodeRange, SourceUnit } from "./checked/source.js";
 export type { ResourceOperation } from "./checked/use.js";
-export type { InputCode, InputIssue } from "./model/admission.js";
-export type { Actual, Expected } from "./model/issues.js";
-export type { Diagnostic, Diagnostics, Location, RelatedSites } from "./model/diagnostics.js";
-export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";
+export type { InputCode, InputIssue } from "./diagnostics/input.js";
+export type { Actual, Expected } from "./diagnostics/detail.js";
+export type { Diagnostic, Diagnostics } from "./diagnostics/diagnostics.js";
+export type { Location } from "./diagnostics/location.js";
+export type { RelatedSites } from "./diagnostics/related.js";
+export type { ChargeSite } from "./diagnostics/site.js";
+export type { Dimension, SourceCode } from "./platform/vocabulary.js";
+export type { LimitIssue } from "./diagnostics/limits.js";
 export type { Span } from "./source/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { ConversionRule } from "./checked/use.js";

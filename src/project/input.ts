@@ -1,8 +1,9 @@
 import { AdmittedProject, Catalog, Route, Selection } from "../source/catalog.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
-    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../model/charges.js";
+    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../diagnostics/charges.js";
 import { admitContracts } from "./contracts.js";
-import { type DescriptorField, InputIssue, type Problems } from "../model/admission.js";
+import { type DescriptorField, InputIssue } from "../diagnostics/input.js";
+import { type Problems } from "../diagnostics/admission.js";
 import { OrderedPositions } from "../base/order.js";
 import { EvaluationLimits, ProjectLimits } from "../source/limits.js";
 import { ModuleKey, SourcePaths, validFlag } from "../source/project.js";

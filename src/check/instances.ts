@@ -1,11 +1,11 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeOrdering, chargeSpecialization } from "../model/charges.js";
+import { chargeOrdering, chargeSpecialization } from "../diagnostics/charges.js";
 import { type NodeList } from "../base/id-lists.js";
 import { Interfaces } from "./interfaces.js";
 import { type InstanceId, type TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId,
     type InstanceDomain, type NodeDomain, type TypeDomain } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import type { Span } from "../source/span.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

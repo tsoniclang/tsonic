@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../model/charges.js";
-import { issueARROW02, issueLOCAL01 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueARROW02, issueLOCAL01 } from "../diagnostics/codes.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
     actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
     actLocalRead, actMethodCall, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
@@ -11,7 +11,8 @@ import { formConst, formConstructor, formGroupedExpression, formIndex, formMembe
 import type { Bindings } from "../binding/scopes.js";
 
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

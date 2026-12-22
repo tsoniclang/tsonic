@@ -1,12 +1,13 @@
 import { IdList } from "../base/id-list.js";
-import { issueBODY04, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01 } from "../model/codes.js";
+import { issueBODY04, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01 } from "../diagnostics/codes.js";
 import { atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import { implicitCopy, type CoreDeclaration } from "../model/core.js";
 import { type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

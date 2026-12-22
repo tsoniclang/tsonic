@@ -1,5 +1,5 @@
-import { chargeCandidate } from "../model/charges.js";
-import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../model/codes.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
+import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../diagnostics/codes.js";
 import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
@@ -17,7 +17,8 @@ import { type Alternatives, argumentsReady, Candidates, commitSelection, rankCan
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
 import { type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from
     "../model/operators.js";

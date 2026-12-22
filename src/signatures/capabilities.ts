@@ -1,9 +1,10 @@
-import { issueCAP01, issueCAP02, issueCAP03 } from "../model/codes.js";
+import { issueCAP01, issueCAP02, issueCAP03 } from "../diagnostics/codes.js";
 import { formField, formInterface } from "../syntax/forms.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

@@ -54,7 +54,7 @@ function free(m) {
 export async function probes(map) {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
+    const values = new Set(["chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -93,7 +93,16 @@ export async function probes(map) {
     lines.push(helpers);
     for (const m of methods) {
         if (!m.owner) lines.push(free(m));
-        else if (m.owner === "LineLookup") {
+        else if (m.owner === "Problems" && m.name === "issue") {
+            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
+                + " const failure = move(view).issue();"
+                + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"
+                + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
+        } else if (m.owner === "Finding") {
+            lines.push(body(m, new Set())
+                .replace("span, result, expected)", "span, result, typeName(expected))")
+                .replace("span, actual)", "span, typeName(actual))"));
+        } else if (m.owner === "LineLookup") {
             const read = m.name === "ordinal" ? "is<Position>(view) ? view.line" : "is<BeyondScan>(view) ? view.limit";
             lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
         } else if (m.owner === "UnitSource" && m.ctor) {

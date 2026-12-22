@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../model/charges.js";
-import { issueARROW02, issueLOAN01 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueARROW02, issueLOAN01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { implicitCopy } from "../model/core.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
@@ -12,7 +12,8 @@ import { formArrowParameter, formLet, formMethod, formParameter, formUsing } fro
 import { type NodeList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

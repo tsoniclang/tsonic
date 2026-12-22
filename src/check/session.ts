@@ -1,6 +1,5 @@
-import { chargePublication } from "../model/charges.js";
-import { move, type owned } from "../platform/core.js";
-import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
+import { chargePublication } from "../diagnostics/charges.js";
+import { is, move, type owned } from "../platform/core.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Closure } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
@@ -8,9 +7,10 @@ import { selectRoots } from "../binding/modules.js";
 import { bindProject } from "../binding/scopes.js";
 import { finish } from "../checked/finalize.js";
 import { Outcome } from "../checked/outcome.js";
-import { Problems } from "../model/admission.js";
+import { type InputIssue } from "../diagnostics/input.js";
+import { Problems } from "../diagnostics/admission.js";
 import { type DeclarationId } from "../base/ids.js";
-import { Reports } from "../model/issues.js";
+import { Reports } from "../diagnostics/reports.js";
 import { admit } from "../project/input.js";
 import type { SourceProject } from "../project/input-data.js";
 import { resolveHeaders } from "../signatures/headers.js";
@@ -19,7 +19,8 @@ import { checkBodies } from "./bodies.js";
 
 function failedInput(problems: owned<Problems>): Outcome {
     const failure = move(problems).issue();
-    return isLeft(failure) ? Outcome.invalid(takeLeft(move(failure))) : Outcome.limited(takeRight(move(failure)));
+    if (is<InputIssue>(failure)) return Outcome.invalid(move(failure));
+    return Outcome.limited(move(failure));
 }
 
 export function checkSource(project: SourceProject): Outcome {

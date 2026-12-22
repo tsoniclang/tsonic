@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeConformance, chargeRelation } from "../model/charges.js";
+import { chargeConformance, chargeRelation } from "../diagnostics/charges.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actAwait, actClosure, actCoalesce, actComptime, actConditional, actExternalCall, actGroup, actMethodCall,
     actSourceCall, actUnsafe, actValueCall, actYield } from "./action-kinds.js";
@@ -27,7 +27,7 @@ import { Releases, type ReleaseSlot } from "./release-profile.js";
 import type { Capture, CapturePlan } from "./environment.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { InputSource } from "../binding/binding-rows.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Initialization } from "./initialization.js";
 import { Replacements } from "./receiver.js";
 import type { ConstantValue } from "../types/value.js";

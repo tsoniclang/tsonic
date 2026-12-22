@@ -1,12 +1,13 @@
-import { chargeCandidate } from "../model/charges.js";
-import { issueARROW01 } from "../model/codes.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
+import { issueARROW01 } from "../diagnostics/codes.js";
 import { kindCallable, kindUnion } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

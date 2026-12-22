@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeBinding } from "../model/charges.js";
-import { issueOP01, issueSIG08, issueSIG10 } from "../model/codes.js";
+import { chargeBinding } from "../diagnostics/charges.js";
+import { issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
 import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, formConstructorName,
     formDecoratorName, formFor, formFunctionType, formGroupedType, formMember, formMethod, formOperatorBase,
     formOriginMap, formParameter, formThis, formTypeApplication, formTypeArguments, formTypeHead, formTypeName,
@@ -10,7 +10,8 @@ import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, 
 import { coreModule, typeRole } from "../model/core.js";
 import { type DeclarationId, type NodeId, type DeclarationDomain, type NodeDomain } from "../base/ids.js";
 import { operatorKey } from "../model/operators.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { Family } from "./links.js";

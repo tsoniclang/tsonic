@@ -1,5 +1,5 @@
-import { chargeCandidate } from "../model/charges.js";
-import { issueACCESS01, issueBODY02, issueBODY04, issueLOCAL01, issueLOCAL02, issueSUSPEND02, issueUNSAFE01 } from "../model/codes.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
+import { issueACCESS01, issueBODY02, issueBODY04, issueLOCAL01, issueLOCAL02, issueSUSPEND02, issueUNSAFE01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -18,7 +18,8 @@ import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../model/operators.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

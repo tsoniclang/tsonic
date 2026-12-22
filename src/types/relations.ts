@@ -1,10 +1,10 @@
 import { IdList } from "../base/id-list.js";
-import { chargeRelation } from "../model/charges.js";
+import { chargeRelation } from "../diagnostics/charges.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "../model/type-kinds.js";
 import { grantsTransfer, type CopyRequirement } from "../model/core.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 

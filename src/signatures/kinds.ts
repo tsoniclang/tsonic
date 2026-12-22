@@ -1,12 +1,13 @@
 import { Id } from "../base/id.js";
-import { chargeLiteral } from "../model/charges.js";
+import { chargeLiteral } from "../diagnostics/charges.js";
 import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";

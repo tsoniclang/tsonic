@@ -1,4 +1,4 @@
-import { chargeExpression, chargeParameter, chargeType } from "../model/charges.js";
+import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formAdd, formArrow, formArrowParameter, formAwait, formBindingName, formBitAnd, formBitOr,
     formBitXor, formCall, formCoalesce, formComplement, formConditional, formConstruct, formConstructorName,
     formConstructorTarget, formDivide, formFalseLiteral, formFloatLiteral, formGreater, formGreaterEqual,
@@ -11,7 +11,7 @@ import { type Token, tokenAmp, tokenAnd, tokenArrow, tokenBang, tokenCoalesce, t
     tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr, tokenPercent, tokenPipe, tokenPlus, tokenQuestion,
     tokenRBracket, tokenRParen, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenString, tokenTilde,
     tokenXor, tokenName } from "../model/token.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Completions } from "./events.js";
@@ -149,8 +149,11 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     reports.beginSyntaxTrial();
     const closer = reports.admitNodes(chargeType, 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
     const commit = closer !== null && scanner.kind().same(tokenLParen);
-    reports.settleSyntaxTrial(commit);
-    if (!commit) scanner.restore(saved);
+    if (commit) reports.commitSyntaxTrial();
+    else {
+        reports.discardSyntaxTrial();
+        scanner.restore(saved);
+    }
     if (closer !== null && commit) events.close(formTypeArguments, scanner.range(start, closer), first);
     else events.discard(first, text);
     return commit;

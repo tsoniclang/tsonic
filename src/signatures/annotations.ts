@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeHeaders, chargeSubstitution } from "../model/charges.js";
-import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09 } from "../model/codes.js";
+import { chargeHeaders, chargeSubstitution } from "../diagnostics/charges.js";
+import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09 } from "../diagnostics/codes.js";
 import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formArrow, formArrowParameter, formBindingName, formCall, formConst, formConstructor, formConstructorTarget,
     formExternalFunction, formField, formFunctionType, formGroupedType, formInterface, formLet, formMagnitude,
@@ -15,7 +15,8 @@ import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { extentInput } from "../binding/binding-rows.js";
 import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

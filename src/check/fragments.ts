@@ -1,10 +1,11 @@
-import { chargeAccess, chargeFlow } from "../model/charges.js";
-import { issueMOVE02 } from "../model/codes.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/charges.js";
+import { issueMOVE02 } from "../diagnostics/codes.js";
 import { actArrowParameter, actFieldRead, actLocalRead, actParameterRead, actReceiver } from "./action-kinds.js";
 import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";

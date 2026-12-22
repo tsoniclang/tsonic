@@ -1,5 +1,5 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueORIGIN02 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueORIGIN02 } from "../diagnostics/codes.js";
 import { kindCallable, kindMutex, kindSequence, kindShared, kindTask, kindVariable } from "../model/type-kinds.js";
 import { actClosure, actExternalValue, actFunctionValue, actValueCall, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
@@ -13,7 +13,8 @@ import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

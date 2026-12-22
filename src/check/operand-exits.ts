@@ -1,8 +1,9 @@
-import { chargeFlow } from "../model/charges.js";
-import { issueLOAN02 } from "../model/codes.js";
+import { chargeFlow } from "../diagnostics/charges.js";
+import { issueLOAN02 } from "../diagnostics/codes.js";
 import { exitClose, exitThrow } from "./control.js";
 import { type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { type FailureChecks, loanRisk } from "./failures.js";

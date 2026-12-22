@@ -4,7 +4,7 @@ import { type NodeList } from "../base/id-lists.js";
 import type { Types } from "../types/formation.js";
 import type { Interfaces } from "./interfaces.js";
 import type { ReleaseSlot } from "./release-profile.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { AggregateTable } from "../types/value.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { type ContextId, type DeclarationId, type EntryId, type NodeId, type TypeId, type InstanceId,

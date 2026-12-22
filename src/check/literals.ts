@@ -1,5 +1,5 @@
-import { chargeAlternatives, chargeCandidate } from "../model/charges.js";
-import { issueNUM01, issueNUM02 } from "../model/codes.js";
+import { chargeAlternatives, chargeCandidate } from "../diagnostics/charges.js";
+import { issueNUM01, issueNUM02 } from "../diagnostics/codes.js";
 import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
@@ -8,7 +8,8 @@ import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpres
 import type { Headers } from "../signatures/headers.js";
 import { floating } from "../model/core.js";
 import { type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { NumericToken } from "../model/token.js";
 import type { Span } from "../source/span.js";

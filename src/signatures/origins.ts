@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeHeaders } from "../model/charges.js";
-import { issueORIGIN01 } from "../model/codes.js";
+import { chargeHeaders } from "../diagnostics/charges.js";
+import { issueORIGIN01 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
@@ -10,7 +10,8 @@ import type { Bindings } from "../binding/scopes.js";
 import { inputDepth, type LoanPath } from "../types/origin-projection.js";
 import { loanPaths } from "./origin-paths.js";
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

@@ -1,12 +1,14 @@
-import { chargeFlow } from "../model/charges.js";
-import { issueFINISH02, issueLOOP01 } from "../model/codes.js";
+import { typeName } from "../model/type-names.js";
+import { chargeFlow } from "../diagnostics/charges.js";
+import { issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
 import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -331,7 +333,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
-        if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), resultKind))) return false;
+        if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), typeName(resultKind)))) return false;
         scan.reject();
     }
     return scan.valid;

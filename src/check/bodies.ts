@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeBodies, chargeCandidate, chargeDependency } from "../model/charges.js";
+import { chargeBodies, chargeCandidate, chargeDependency } from "../diagnostics/charges.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
@@ -21,7 +21,7 @@ import { ModuleValues, settleInitializer } from "./module-constants.js";
 import { type DeclarationId, type NodeId, type DeclarationDomain, type InstanceDomain, type NodeDomain } from "../base/ids.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type Reports, type TrialFindings } from "../model/issues.js";
+import { type Reports, type TrialFindings } from "../diagnostics/reports.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";

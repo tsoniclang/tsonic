@@ -1,9 +1,9 @@
-import { chargeFlow } from "../model/charges.js";
+import { chargeFlow } from "../diagnostics/charges.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";

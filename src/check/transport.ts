@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess, chargeFlow } from "../model/charges.js";
-import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../model/codes.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/charges.js";
+import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
@@ -13,7 +13,8 @@ import { exitThrow, exitReturn } from "./control.js";
 
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

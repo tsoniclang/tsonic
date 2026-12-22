@@ -1,4 +1,4 @@
-import { chargeClass, chargeDecorator, chargeInterface, chargeModule, chargeParameter, chargeType } from "../model/charges.js";
+import { chargeClass, chargeDecorator, chargeInterface, chargeModule, chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formClass, formConstructor, formDecorator, formDecoratorName, formExportList,
     formExternalFunction, formField, formFunction, formImplements, formImport, formInterface, formMethod,
     formOperatorBase, formOperatorKey, formParameter, formPrivate, formPublic, formReadonly, formReceiverName,
@@ -7,7 +7,8 @@ import { type SyntaxForm, formClass, formConstructor, formDecorator, formDecorat
 import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenExport, tokenFunction, tokenLBrace,
     tokenLBracket, tokenLParen, tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenStar, tokenWord } from "../model/token.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { SourceCursor } from "../source/cursor.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../source/project.js";

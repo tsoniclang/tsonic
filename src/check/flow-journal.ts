@@ -1,10 +1,10 @@
-import { chargeFlow } from "../model/charges.js";
+import { chargeFlow } from "../diagnostics/charges.js";
 import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Holes } from "./fragments.js";
 import { Dependencies, type Feedback, type InputId, repeatRound, stableRound, View } from "./dependencies.js";
 import type { Place } from "./places.js";
 import { type NodeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";

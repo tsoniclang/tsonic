@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
-import { issueLINK03, issueLINK04, issueLINK05 } from "../model/codes.js";
+import { issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
 import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
     formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { type DeclarationId, type NameId, type NodeId, type DeclarationDomain, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

@@ -1,6 +1,6 @@
 import { type Position } from "../source/position.js";
 import { Id } from "../base/id.js";
-import type { PassCharge } from "../model/charges.js";
+import type { PassCharge } from "../diagnostics/charges.js";
 import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, formCatch, formCatchParameter,
     formClass, formConst, formConstruct, formConstructor, formDecorator, formExpressionStatement,
     formExternalFunction, formFalseArgument, formField, formFinally, formFor, formForUpdate, formFunction,
@@ -11,8 +11,9 @@ import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, fo
     formTypeParameters, formUninitializedLet, formUsing, formWhile } from "./forms.js";
 import type { ExternalRules, ExternalSlot } from "../source/external.js";
 import { type NameId, type NodeId, type NameDomain, type NodeDomain } from "../base/ids.js";
-import { Location } from "../model/diagnostics.js";
-import type { Reports, SourceIndex } from "../model/issues.js";
+import { Location } from "../diagnostics/location.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { SourceIndex } from "../diagnostics/location.js";
 import type { UnitSource } from "../source/project.js";
 import type { SourceCursor } from "../source/cursor.js";
 import { Span } from "../source/span.js";

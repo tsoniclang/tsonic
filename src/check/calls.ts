@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
+import { chargeCandidate, chargeSubstitution } from "../diagnostics/charges.js";
 import { issueCALL01, issueCALL03, issueCAP04, issueFIELD02, issueFINISH03, issueMOVE01, issueNUM03, issueSIG01,
-    issueUNSAFE01, issueUNSAFE02 } from "../model/codes.js";
+    issueUNSAFE01, issueUNSAFE02 } from "../diagnostics/codes.js";
 import { kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actAcknowledgement, actCheckOverflow, actClosure, actConstruct, actConstructorName, actConstructorTarget,
@@ -17,7 +17,8 @@ import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import { conversionRule, explicitCopy, type CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

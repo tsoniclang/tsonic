@@ -1,11 +1,11 @@
 import { Id } from "../base/id.js";
-import { chargeSpecialization } from "../model/charges.js";
+import { chargeSpecialization } from "../diagnostics/charges.js";
 import { formBlock, formFor } from "../syntax/forms.js";
 import { type ExitReason, exitNormal } from "./control.js";
 import { type NodeList } from "../base/id-lists.js";
 import type { ReleaseSlot } from "./release-profile.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Instances, type Instance } from "./instances.js";
 import { type DeclarationId, type NodeId, type ScopeId, type InstanceId, type NodeDomain } from "../base/ids.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

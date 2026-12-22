@@ -1,8 +1,8 @@
-import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../model/charges.js";
+import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/charges.js";
 import { type SyntaxForm, formArrow, formAwait, formBlock, formCatch, formClass, formExportList, formExternalFunction,
     formFinally, formFor, formFunction, formIf, formImport, formInterface, formModule, formModuleConstant,
     formModulePath, formStringLiteral, formTry, formTypeAlias, formTypeExport, formTypeImport, formWhile, formYield } from "./forms.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

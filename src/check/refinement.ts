@@ -1,4 +1,4 @@
-import { chargeFlow } from "../model/charges.js";
+import { chargeFlow } from "../diagnostics/charges.js";
 import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
 import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
@@ -6,7 +6,7 @@ import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLog
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
 import { type NodeId, type TypeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { PairIndex } from "../base/pair-index.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

@@ -1,4 +1,4 @@
-import { issueBODY04, issueFIELD06, issueINDEX01, issueINDEX02 } from "../model/codes.js";
+import { issueBODY04, issueFIELD06, issueINDEX01, issueINDEX02 } from "../diagnostics/codes.js";
 import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -8,7 +8,8 @@ import type { Bindings } from "../binding/scopes.js";
 import { type Scalar } from "../types/value.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

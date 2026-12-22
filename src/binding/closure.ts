@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
-import { chargeResolution } from "../model/charges.js";
+import { chargeResolution } from "../diagnostics/charges.js";
 import { standardModule, type StandardModule } from "../model/core.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";

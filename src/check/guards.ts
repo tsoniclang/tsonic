@@ -1,10 +1,11 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueLOCK01, issueLOCK02 } from "../diagnostics/codes.js";
 import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./storage-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";

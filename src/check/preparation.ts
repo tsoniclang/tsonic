@@ -1,13 +1,14 @@
 import { IdList } from "../base/id-list.js";
-import { chargeConstant } from "../model/charges.js";
-import { issueCONST01, issueCONST02 } from "../model/codes.js";
+import { chargeConstant } from "../diagnostics/charges.js";
+import { issueCONST01, issueCONST02 } from "../diagnostics/codes.js";
 import { type NodeList } from "../base/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
 import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { type Environment } from "../types/type-rows.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

@@ -1,11 +1,11 @@
 import { IdList } from "../base/id-list.js";
-import { chargeHeaders } from "../model/charges.js";
+import { chargeHeaders } from "../diagnostics/charges.js";
 import { formClass, formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
 import { type DeclarationList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";

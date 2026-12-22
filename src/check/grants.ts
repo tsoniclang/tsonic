@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../model/charges.js";
-import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/forms.js";
@@ -13,7 +13,8 @@ import { Loans, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";

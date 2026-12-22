@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeSpecialization } from "../model/charges.js";
-import { issueFINISH02 } from "../model/codes.js";
+import { chargeSpecialization } from "../diagnostics/charges.js";
+import { issueFINISH02 } from "../diagnostics/codes.js";
 import { kindInterface } from "../model/type-kinds.js";
 import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
     actFieldPlace, actFieldRead, actFixedArrayElements, actFixedArrayZero, actIndexCopy, actIndexPlace, actIndexRead,
@@ -15,7 +15,8 @@ import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import type { InterfaceSupply } from "./interfaces.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

@@ -1,8 +1,8 @@
-import { issueCONST03 } from "../model/codes.js";
+import { issueCONST03 } from "../diagnostics/codes.js";
 import { actConstantRead, actLocalCopy, actLocalRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type NodeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

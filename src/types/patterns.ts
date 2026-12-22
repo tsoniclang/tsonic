@@ -1,9 +1,10 @@
 import { IdList } from "../base/id-list.js";
-import { chargeRelation } from "../model/charges.js";
-import { issueSIG10 } from "../model/codes.js";
+import { chargeRelation } from "../diagnostics/charges.js";
+import { issueSIG10 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "../model/type-kinds.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";

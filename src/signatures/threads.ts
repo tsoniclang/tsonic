@@ -1,11 +1,11 @@
-import { chargeRelation } from "../model/charges.js";
+import { chargeRelation } from "../diagnostics/charges.js";
 import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard } from "../model/type-kinds.js";
 import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";

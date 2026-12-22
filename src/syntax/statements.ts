@@ -1,11 +1,12 @@
-import { chargeExpression, chargeStatement, chargeType } from "../model/charges.js";
+import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formArrow, formBlock, formBreak, formCatch, formCatchParameter, formConst, formContinue,
     formExpressionStatement, formFinally, formFor, formForUpdate, formIf, formLet, formModuleConstant, formReturn,
     formThrow, formTry, formUninitializedLet, formUsing, formWhile, formYield } from "./forms.js";
 import { type Production, tokenAssign,
     tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen, tokenSemicolon } from "../model/token.js";
-import { issueSYN12 } from "../model/codes.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { issueSYN12 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";

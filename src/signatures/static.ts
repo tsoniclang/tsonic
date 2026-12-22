@@ -1,8 +1,8 @@
-import { chargeLiteral } from "../model/charges.js";
+import { chargeLiteral } from "../diagnostics/charges.js";
 import { domainFloat32, domainFloat64, kindBoolean, numeric } from "../model/type-kinds.js";
 import { formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/forms.js";
 import { type NodeId, type TypeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";

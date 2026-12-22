@@ -1,5 +1,6 @@
 import { attachRecord, attachedRecord, present, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { InputIssue, type Problems } from "../model/admission.js";
+import { InputIssue } from "../diagnostics/input.js";
+import { type Problems } from "../diagnostics/admission.js";
 import { ExternalRules } from "../source/external.js";
 import { ExcludeSignedMinimum, ExternalParameter, ParameterRule, Residual } from "../source/parameter.js";
 import { duringCall, noCallback, OperationEffects, payload, read, retainedCall, whole,

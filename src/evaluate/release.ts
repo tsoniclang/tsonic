@@ -1,10 +1,10 @@
-import { chargeConstant } from "../model/charges.js";
+import { chargeConstant } from "../diagnostics/charges.js";
 import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
 import { type CaptureId, type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { editLast } from "../base/stack.js";
@@ -200,7 +200,7 @@ export class Release {
         if (this.pendingHook === null || this.invocation !== null || receiver === null || receiver.array) {
             throw new Error("Invalid release invocation");
         }
-        if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return false;
+        if (!reports.admitEvaluation(this.site, this.active, frameBytes)) return false;
         this.invocation = new Activation(calls);
         let storage = calls.edit(this.invocation.id);
         storage.specialization = instance;
@@ -267,7 +267,7 @@ export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node:
         owner = variantRight<AggregateId, CaptureId>(value.environment);
     }
     const site = reports.induced(syntax.span(node), origin);
-    if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
+    if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, 48)) return null;
     let order: OrderedPositions | null = null;
     if (id !== null && id.array) {
         const array = calls.products.at(id);

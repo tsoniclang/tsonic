@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
-import { InputIssue, type Problems } from "../model/admission.js";
+import { InputIssue } from "../diagnostics/input.js";
+import { type Problems } from "../diagnostics/admission.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../base/uint32-vector.js";

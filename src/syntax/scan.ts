@@ -1,4 +1,4 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, type LexicalCode } from "../model/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, type LexicalCode } from "../diagnostics/codes.js";
 import { type Token, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenPipe, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenString,
@@ -9,7 +9,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey } from "../source/project.js";
 import type { SourceCursor, CursorMark } from "../source/cursor.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText, UnknownEscape } from "./escapes.js";

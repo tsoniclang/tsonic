@@ -1,10 +1,11 @@
-import { chargeCandidate } from "../model/charges.js";
-import { issueUNSAFE03 } from "../model/codes.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
+import { issueUNSAFE03 } from "../diagnostics/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { type NodeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import type { Syntax } from "../syntax/tree.js";

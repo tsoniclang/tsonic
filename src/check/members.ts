@@ -1,6 +1,6 @@
-import { chargeCandidate } from "../model/charges.js";
+import { chargeCandidate } from "../diagnostics/charges.js";
 import { issueBODY02, issueBODY04, issueDROP02, issueFIELD02, issueFIELD03, issueFIELD04, issueFIELD05, issueFIELD06,
-    issueLOAN01, issueLOCAL01 } from "../model/codes.js";
+    issueLOAN01, issueLOCAL01 } from "../diagnostics/codes.js";
 import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -14,7 +14,8 @@ import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Candidates } from "./selection.js";
 import { move, type mut, type uint32 } from "../platform/core.js";

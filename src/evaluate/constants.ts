@@ -1,5 +1,5 @@
-import { chargeSpecialization } from "../model/charges.js";
-import { issueCONST02, issueCONST03 } from "../model/codes.js";
+import { chargeSpecialization } from "../diagnostics/charges.js";
+import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { actArithmetic, actBindLocal, actClosure, actCompound, actComptime, actConstantRead, actConstruct, actConvert,
     actDeclareLocal, actFieldPlace, actFixedArrayElements, actFixedArrayZero, actFunctionValue, actInitializeField,
     actLocalCopy, actLocalRead, actMethodCall, actParameterRead, actReceiver } from "../check/action-kinds.js";
@@ -11,8 +11,8 @@ import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/call-targets.js";
 import { instanceKey, type InstanceId, type NodeId } from "../base/ids.js";
-import { EvaluationSite } from "../model/limits.js";
-import type { Reports } from "../model/issues.js";
+import { EvaluationSite } from "../diagnostics/trail.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { faultBounds, faultShiftRange } from "../model/operators.js";
 import { Calculation } from "../types/arithmetic.js";
@@ -119,7 +119,7 @@ export class ScalarFacts {
             if (!eligible(builder.output.ops, syntax, headers.types(), initial, request !== null, false, builder.output.instances, this.owner)) {
                 return request === null ? dynamicFact : failure(syntax, request, root, run.stack, issueCONST03, reports);
             }
-            if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
+            if (!reports.admitEvaluation(site, 0, frameBytes)) return null;
             run.stack.push(new Frame(builder.output.ops, run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
         }
         const result = this.execute(syntax, builder, headers, run, reports, request, truth);
@@ -228,7 +228,7 @@ export class ScalarFacts {
                             && (place.kind.same(actLocalRead) || place.kind.same(actParameterRead)
                             || place.kind.same(actReceiver))) {
                             const input = reports.induced(syntax.span(child), frame.site);
-                            if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
+                            if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, scalarBytes)) return null;
                             const address = run.calls.at(frame.environment).address(builder.output.ops, place);
                             run.calls.edit(frame.invocation.id).argument(indirect(address));
                             frame.next += 1;
@@ -364,7 +364,9 @@ export class ScalarFacts {
                     return request === null ? this.dynamic(run.stack, run.calls, builder.preparation.trial(), false) : failure(syntax, request, child, run.stack, issueCONST03, reports);
                 }
                 const active = liveDepth(frame);
-                if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
+                if (enabled) {
+                    if (!reports.admitEvaluation(input, active, frameBytes)) return null;
+                } else if (!reports.admitFrame(input, active, frameBytes)) return null;
                 const start = frame.running || frame.role.same(actConstantRead) || frame.role.same(actComptime)
                     ? temporaryCount(run.temporaries) : null;
                 const next = new Frame(builder.output.ops, run.calls, child, inputAction, enabled, input, staticInput, active + 1, environment,

@@ -1,5 +1,5 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueACCESS01, issueACCESS02, issueARROW02, issueBODY04 } from "../model/codes.js";
+import { chargeAccess } from "../diagnostics/charges.js";
+import { issueACCESS01, issueACCESS02, issueARROW02, issueBODY04 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindNever, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -19,7 +19,8 @@ import { exclusiveInvocation } from "./loans.js";
 import { resultNeedsCopy, dependencies, Requirements } from "./loan-sources.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import type { PairIndex } from "../base/pair-index.js";

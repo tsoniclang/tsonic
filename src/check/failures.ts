@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeFlow } from "../model/charges.js";
-import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../model/codes.js";
+import { chargeFlow } from "../diagnostics/charges.js";
+import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../diagnostics/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { convertTruncateOrFault } from "../model/core.js";
 import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
@@ -13,7 +13,8 @@ import { type NodeList } from "../base/id-lists.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { type NodeId, type NodeDomain } from "../base/ids.js";
 import type { Headers } from "../signatures/headers.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { shift, opDivide, opRemainder, opShiftRight, modeChecked, modeIEEE } from "../model/operators.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

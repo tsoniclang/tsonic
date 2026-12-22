@@ -1,14 +1,17 @@
-import { chargeConstant } from "../model/charges.js";
-import { issueCONST04, type EvaluationFailureCode } from "../model/codes.js";
+import { chargeConstant } from "../diagnostics/charges.js";
+import { issueCONST04, type EvaluationFailureCode } from "../diagnostics/codes.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
     actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
 import { type NodeId } from "../base/ids.js";
-import type { EvaluationSite } from "../model/limits.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import type { Span } from "../source/span.js";
-import type { Fault } from "../model/operators.js";
-import { Finding, type Reports } from "../model/issues.js";
+import type { EvaluationFault } from "../platform/vocabulary.js";
+import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange,
+    faultThrow, faultZeroDivisor, type Fault } from "../model/operators.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -97,9 +100,19 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     return escaped(primary, move(fresh), reason, reports);
 }
 
+function faultName(fault: Fault): EvaluationFault {
+    if (fault.same(faultOverflow)) return "Overflow";
+    if (fault.same(faultZeroDivisor)) return "ZeroDivisor";
+    if (fault.same(faultShiftRange)) return "ShiftRange";
+    if (fault.same(faultConversionRange)) return "ConversionRange";
+    if (fault.same(faultBounds)) return "Bounds";
+    if (fault.same(faultThrow)) return "Throw";
+    throw new Error("Unknown evaluation fault");
+}
+
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
     const first = trace.first;
-    reports.report(Finding.constant(issueCONST04, primary, first, move(trace).takeTrail(), reason));
+    reports.report(Finding.constant(issueCONST04, primary, first, move(trace).takeTrail(), faultName(reason)));
     return false;
 }
 

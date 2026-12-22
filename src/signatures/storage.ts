@@ -1,12 +1,13 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargePublication, chargeStorage } from "../model/charges.js";
-import { issueSIG06 } from "../model/codes.js";
+import { chargePublication, chargeStorage } from "../diagnostics/charges.js";
+import { issueSIG06 } from "../diagnostics/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";

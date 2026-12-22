@@ -1,13 +1,14 @@
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
-import { issueCALL03 } from "../model/codes.js";
+import { chargeCandidate, chargeSubstitution } from "../diagnostics/charges.js";
+import { issueCALL03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import type { CoreDeclaration } from "../model/core.js";
 import { type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { chargeAccess, chargeCandidate, chargeFlow } from "../model/charges.js";
-import { issueFIELD01 } from "../model/codes.js";
+import { chargeAccess, chargeCandidate, chargeFlow } from "../diagnostics/charges.js";
+import { issueFIELD01 } from "../diagnostics/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
@@ -19,7 +19,8 @@ import type { Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";

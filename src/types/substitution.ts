@@ -1,13 +1,14 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { projectedBinding } from "./origin-projection.js";
-import { chargeSubstitution } from "../model/charges.js";
-import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../model/codes.js";
+import { chargeSubstitution } from "../diagnostics/charges.js";
+import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
     kindWildcard } from "../model/type-kinds.js";
 import { type DeclarationId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
