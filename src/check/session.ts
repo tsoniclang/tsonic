@@ -1,9 +1,9 @@
 import { chargePublication } from "../diagnostics/dimensions.js";
 import { is, move, type owned } from "../platform/core.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { Closure } from "../binding/closure.js";
-import { ModulePaths } from "../binding/paths.js";
-import { selectRoots } from "../binding/modules.js";
+import { Closure } from "../names/closure.js";
+import { ModulePaths } from "../names/paths.js";
+import { selectRoots } from "../names/modules.js";
 import { bindProject } from "../binding/scopes.js";
 import { finish } from "../checked/finalize.js";
 import { Outcome } from "../checked/outcome.js";

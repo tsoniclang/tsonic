@@ -4,7 +4,8 @@ import { legacyBody, legacyConstantValue, legacyConstraintHead, legacyIsExported
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
-import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
+import { coreModule } from "../names/standard.js";
+import { type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
 import { type DeclarationId, type ScopeId, type DeclarationDomain, type ScopeDomain } from "../base/ids.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
@@ -14,7 +15,7 @@ import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned,
 import { rowAt } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Closure } from "./closure.js";
+import type { Closure } from "../names/closure.js";
 import { Family, Links, ValueBinding, type NamedLink, TypeBinding } from "./links.js";
 import type { CaptureUse } from "./locals.js";
 import { StaticInput, extentInput, type InputSource, absentValue, sameOperatorFamily, type OperatorGroup, BindingRows,

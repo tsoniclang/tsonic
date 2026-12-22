@@ -1,37 +1,29 @@
 import { Id } from "../base/id.js";
 import { chargeResolution } from "../diagnostics/dimensions.js";
-import { standardModule, type StandardModule } from "../model/core.js";
+import { standardModule, type StandardModule } from "./standard.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
+import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { AdmittedProject } from "../source/catalog.js";
 import { parseModule } from "../syntax/declarations.js";
-import { type ParsedFile } from "../syntax/file.js";
+import { type ParsedFile, type SyntaxFile } from "../syntax/file.js";
 import { Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
-export class Destination implements ImplicitlyCopyable {
-    readonly file: uint32 | null;
-    readonly library: StandardModule | null;
-
-    private constructor(file: uint32 | null, library: StandardModule | null) {
-        this.file = file;
-        this.library = library;
-    }
-
-    static source(position: uint32): Destination { return new Destination(position, null); }
-    static standard(module: StandardModule): Destination { return new Destination(null, module); }
-}
-
+// Discovery follows catalog keys. A reached file only gets its final id after ordering.
+type Request = ModuleId | StandardModule | null;
+export type Destination = Id<SyntaxFile> | StandardModule;
 export type ModuleTarget = Destination | null;
 
 export class Closure {
-    private edges: List<List<ModuleTarget>>;
+    private edges: List<List<Request>>;
+    private order: Uint32Vector;
 
     constructor() {
-        this.edges = createList<List<ModuleTarget>>();
+        this.edges = createList<List<Request>>();
+        this.order = new Uint32Vector(0);
     }
 
     discover(this: mut<Closure>, input: owned<AdmittedProject>, roots: Uint32Vector, paths: ModulePaths,
@@ -43,34 +35,37 @@ export class Closure {
         for (let position: uint32 = 0; position < discovery.count(); position += 1) {
             const file = parseModule(input.takeUnit(discovery.module(position)), reports);
             if (file === null) return null;
-            let row = createList<ModuleTarget>();
+            let row = createList<Request>();
             for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
                 const site = file.pathSpan(slot);
                 if (!reports.admitWork(chargeResolution, 1, site)) return null;
                 const text = file.pathText(slot);
                 const standard = standardModule(text);
                 if (standard !== null) {
-                    appendRow<ModuleTarget>(row, Destination.standard(standard));
+                    appendRow<Request>(row, standard);
                     continue;
                 }
                 const destination = paths.resolveSource(file.unit(), text, site, reports);
                 if (destination === null) {
                     if (reports.stopped()) return null;
-                    appendRow<ModuleTarget>(row, null);
+                    appendRow<Request>(row, null);
                 } else {
-                    appendRow<ModuleTarget>(row, Destination.source(destination.position));
+                    appendRow<Request>(row, destination);
                     discovery.enqueue(destination);
                 }
             }
             appendRow(files, move(file));
             appendRow(this.edges, move(row));
         }
-        discovery.close(roots, input.rootCount(), files, this.edges, positions);
+        this.order = move(discovery).close(roots, input.rootCount(), files, this.edges, positions);
         return new Syntax(move(files));
     }
 
     target(file: uint32, edge: uint32): ModuleTarget {
-        return rowAt(rowAt(this.edges, file), edge);
+        const request = rowAt(rowAt(this.edges, file), edge);
+        if (request === null) return null;
+        if (is<StandardModule>(request)) return request;
+        return new Id<SyntaxFile>(this.order.at(request.position) - 1);
     }
 }
 
@@ -99,8 +94,8 @@ class Discovery {
         this.order.replace(id.position, this.queue.count());
     }
 
-    close(this: mut<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,
-        edges: mut<List<List<ModuleTarget>>>, positions: mut<Uint32Vector>): void {
+    close(this: owned<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,
+        edges: mut<List<List<Request>>>, positions: mut<Uint32Vector>): Uint32Vector {
         for (let index: uint32 = 0; index < rootCount; index += 1) positions.append(0);
         let next: uint32 = 0;
         for (let index: uint32 = 0; index < this.order.count(); index += 1) {
@@ -119,15 +114,6 @@ class Discovery {
             next += 1;
             this.order.replace(index, next);
         }
-        for (let position: uint32 = 0; position < rowCount(files); position += 1) {
-            let row = editRow(edges, position);
-            for (let slot: uint32 = 0; slot < rowCount(row); slot += 1) {
-                const target = rowAt(row, slot);
-                if (target !== null && target.file !== null) {
-                    const destination = this.order.at(target.file) - 1;
-                    if (destination !== target.file) replaceRow<ModuleTarget>(row, slot, Destination.source(destination));
-                }
-            }
-        }
+        return move(this.order);
     }
 }

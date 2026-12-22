@@ -1,10 +1,10 @@
 // Explicit private test roots. The public reader has only the package mapping.
 export const modules = {
-    "binding/closure.ts": "Closure",
-    "binding/components.ts": "Components",
+    "names/closure.ts": "Closure",
+    "names/components.ts": "Components",
     "binding/links.ts": "Family ValueBinding",
-    "binding/modules.ts": "selectRoots",
-    "binding/paths.ts": "ModulePaths",
+    "names/modules.ts": "selectRoots",
+    "names/paths.ts": "ModulePaths",
     "binding/scopes.ts": "Bindings bindProject",
     "check/action-columns.ts": "Action",
     "check/action-kinds.ts": "ActionKind actParameterCopy actReturn actString",

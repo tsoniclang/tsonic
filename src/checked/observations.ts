@@ -11,10 +11,10 @@ import { ExternalContract } from "../source/external.js";
 import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CheckedBody } from "../check/body-data.js";
-import { collectionsModule, coreModule, definingModule, resourcesModule, type CoreDeclaration,
-    type StandardModule as Library } from "../model/core.js";
+import { collectionsModule, coreModule, resourcesModule, type StandardModule as Library } from "../names/standard.js";
+import { definingModule, type CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type EntryId } from "../base/ids.js";
-import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { is, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 import { resultAccess } from "./type-observations.js";
@@ -126,15 +126,15 @@ export class CheckedLink {
     private attach(): void { attachRecord(this, this.slot); }
 
     standardModule(): StandardModule | null {
-        const library = readRecord(this, this.slot, "CheckedLink").binding.module.library;
-        return library === null ? null : standardName(library);
+        const library = readRecord(this, this.slot, "CheckedLink").binding.module;
+        return is<Library>(library) ? standardName(library) : null;
     }
 
     source(): ModuleRef {
         const view = readRecord(this, this.slot, "CheckedLink");
-        const file = view.binding.module.file;
-        if (file === null) throw new Error("Not a source module");
-        return issueCredential(view.data.refs.module, file);
+        const file = view.binding.module;
+        if (is<Library>(file)) throw new Error("Not a source module");
+        return issueCredential(view.data.refs.module, file.position);
     }
 
     typeCore(): CoreRef | null {

@@ -1,20 +1,22 @@
+import type { SyntaxFile } from "../syntax/file.js";
 import { legacyDefinitionName, legacyIsExported, legacyKind, legacyNameId, legacySpelling, formClass,
     formExportList, formExternalFunction, formFunction, formImport, formModuleConstant, formModulePath,
     formTypeExport, formTypeImport, formTypeLink } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
-import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
+import { type StandardModule } from "../names/standard.js";
+import { CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Closure, Destination, type ModuleTarget } from "./closure.js";
-import { Components } from "./components.js";
+import { type Closure, type Destination, type ModuleTarget } from "../names/closure.js";
+import { Components } from "../names/components.js";
 
 export class TypeBinding implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -273,7 +275,8 @@ class Edge implements ImplicitlyCopyable {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly;
-        this.key = source === null || source.file === null ? null : syntax.file(source.file).findName(legacySpelling(syntax, this.requested));
+        this.key = source === null || is<StandardModule>(source) ? null
+            : syntax.file(source.position).findName(legacySpelling(syntax, this.requested));
     }
 }
 
@@ -376,7 +379,7 @@ export class Links {
             const typed = kind.same(formTypeImport) || kind.same(formTypeExport);
             const count = syntax.childCount(item);
             const remote = legacyKind(syntax, syntax.child(item, count - 1)).same(formModulePath);
-            const source = remote ? closure.target(position, path) : Destination.source(position);
+            const source: ModuleTarget = remote ? closure.target(position, path) : new Id<SyntaxFile>(position);
             if (remote) path += 1;
             const end = remote ? count - 1 : count;
             for (let slot: uint32 = 0; slot < end; slot += 1) {
@@ -422,8 +425,9 @@ export class Links {
                 editRow(this.groups, position).failed = true;
                 continue;
             }
-            const answer = edge.source.library !== null
-                ? heads.intrinsic(edge.source.library, legacySpelling(syntax, edge.requested))
+            const source = edge.source;
+            const answer = is<StandardModule>(source)
+                ? heads.intrinsic(source, legacySpelling(syntax, edge.requested))
                 : target !== null ? rowAt(this.groups, target).answer
                 : edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
             if (!this.join(syntax, heads, position, edge, edge.source, answer, reports)) return false;
@@ -436,7 +440,7 @@ export class Links {
         let group = editRow(this.groups, position);
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
-            if (source.file !== null && !syntax.file(source.file).parsed.complete()) return true;
+            if (!is<StandardModule>(source) && !syntax.file(source.position).parsed.complete()) return true;
             const hidden = edge.key === null ? null : heads.definition(syntax, heads.direct(syntax, edge.key, false));
             const related = hidden === null ? null : syntax.span(legacyDefinitionName(syntax, hidden));
             return reports.report(Finding.named(issueLINK03, syntax.span(edge.requested),

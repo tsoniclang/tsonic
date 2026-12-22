@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { issueLINK01, issueLINK02 } from "../diagnostics/codes.js";
 import { InputIssue } from "../diagnostics/input.js";
 import { type Problems } from "../diagnostics/admission.js";
-import { standardModule } from "../model/core.js";
+import { standardModule } from "./standard.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

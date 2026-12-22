@@ -1,3 +1,4 @@
+import { type StandardModule, coreModule, collectionsModule, resourcesModule } from "../names/standard.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
     domainUInt64, domainUInt8, kindAtomic, kindError, kindFin, kindFixedArray, kindGuard, kindMutex, kindSequence,
     kindShared, kindTask, kindWeak, type Kind, type NumericDomain } from "./type-kinds.js";
@@ -8,29 +9,6 @@ import { TextIndex } from "../base/text-index.js";
 
 export function unreachable(_alternative: never): never {
     throw new Error("Unhandled alternative");
-}
-
-export class StandardModule implements ImplicitlyCopyable {
-    private readonly code: uint32;
-
-    private constructor(code: uint32) { this.code = code; }
-
-    static core(): StandardModule { return new StandardModule(0); }
-    static collections(): StandardModule { return new StandardModule(1); }
-    static resources(): StandardModule { return new StandardModule(2); }
-
-    same(other: StandardModule): boolean { return this.code === other.code; }
-}
-
-export const coreModule = StandardModule.core();
-export const collectionsModule = StandardModule.collections();
-export const resourcesModule = StandardModule.resources();
-
-export function standardModule(specifier: string): StandardModule | null {
-    if (specifier === "tsonic/core") return coreModule;
-    if (specifier === "tsonic/resources") return resourcesModule;
-    if (specifier === "tsonic/collections") return collectionsModule;
-    return null;
 }
 
 export function libraryArity(kind: Kind): uint32 {
