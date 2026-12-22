@@ -10,8 +10,8 @@ import { Error, is, move, type mut, type owned, type uint32 } from "../platform/
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { resolveHeaders } from "../signatures/headers.js";
 import type { Headers } from "../signatures/publication.js";
-import { Routine } from "../syntax/declaration.js";
-import { routineFunction } from "../syntax/declaration-roles.js";
+import { Constructor, Routine } from "../syntax/declaration.js";
+import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import { kindNever } from "../types/domains.js";
 import { checkConstructors } from "../typing/construction.js";
 import { checkBody } from "../typing/check.js";
@@ -28,10 +28,13 @@ import { BodyEvidence, sites } from "./sites.js";
 function translate(context: Context, demand: mut<Demand>, constants: mut<Arena<Constant>>, reports: mut<Reports>): Body | null {
     const node = context.bindings.definition(context.declaration);
     const data = context.bindings.syntax().production(node);
-    if (!is<Routine>(data) || !data.modifiers.role.same(routineFunction) || data.modifiers.suspension !== null
-        || data.parameters.typeParameters !== null) return unwritten(node);
+    if (is<Routine>(data)) {
+        const role = data.modifiers.role;
+        if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) return unwritten(node);
+        if (data.modifiers.suspension !== null || data.parameters.typeParameters !== null) return unwritten(node);
+    } else if (!is<Constructor>(data)) return unwritten(node);
     const typed = checkBody(context, reports);
-    if (typed === null || !demand.calls(typed.rows, reports)) return null;
+    if (typed === null || !demand.calls(typed, reports)) return null;
     return lower(typed, demand, constants, reports);
 }
 
@@ -64,6 +67,7 @@ class Bodies {
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         if (!this.drain(bindings, headers, demand, rows.constants, reports)) return false;
         this.published = demand.close();
+        demand.publish(rows);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (headers.bodyResult(id) !== null && demand.reserve(id, reports) === null) return false;
@@ -86,8 +90,9 @@ class Bodies {
             const body = rowAt(this.pending, i);
             if (body === null) continue;
             const instance = new Id<InstanceKey>(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
-                : new BodyEvidence(syntax, this.privateConstants);
+            const id = demand.at(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand.layouts, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand.layouts, id);
             if (!scan(summaries, instance, body, evidence, reports)) return null;
         }
         return solve(move(summaries));
@@ -101,8 +106,9 @@ class Bodies {
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const body = exchangeRow<Body | null>(this.pending, i, null);
             if (body === null) continue;
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
-                : new BodyEvidence(syntax, this.privateConstants);
+            const id = demand.at(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand.layouts, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand.layouts, id);
             const checked = verify(move(body), effects, evidence, reports);
             if (reports.stopped()) return;
             if (checked === null || i >= this.published || reports.hasErrors()) continue;

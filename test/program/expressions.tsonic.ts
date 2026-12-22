@@ -32,7 +32,7 @@ import { verify } from "../../src/verify/verify.js";
 // Check a single body with the declared completion of its direct callees.
 function verified(context: Context, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
     const instance = demand.reserve(context.declaration, reports);
-    if (instance === null || !demand.calls(body.rows, reports)) throw new Error("Stopped reserving a function");
+    if (instance === null || !demand.calls(body, reports)) throw new Error("Stopped reserving a function");
     const count = demand.close();
     let constants = new Arena<Constant>();
     const lowered = lower(body, demand, constants, reports);
@@ -43,7 +43,7 @@ function verified(context: Context, body: TypedBody, demand: mut<Demand>, report
         if (result === null) throw new Error("Missing result");
         summaries.declare(!demand.kind(result).same(kindNever));
     }
-    const evidence = new BodyEvidence(context.bindings.syntax(), constants);
+    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand.layouts, context.declaration);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     const checked = verify(move(lowered), effects, evidence, reports);

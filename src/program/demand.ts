@@ -6,19 +6,23 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Targets } from "../lowering/frame.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, type Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Kind } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
-import type { TypedRows } from "../typing/body.js";
+import type { TypedBody, TypedRows } from "../typing/body.js";
 import { DirectCall, type TypedExpression } from "../typing/expressions.js";
+import type { Local } from "../typing/locals.js";
+import { Layouts } from "./layouts.js";
+import type { ProgramRows } from "./program.js";
 
-// One closed instance per scalar function. Reserve before checking the body, so recursion uses the same id.
+// One instance per closed declaration. Reserve before checking the body, so recursion uses the same id.
 export class Demand implements Targets {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly headers: borrow<Headers, headers>;
+    layouts: origins<Layouts, bindings | headers>;
     private order: IdList<Declaration>;
     private positions: PairIndex;
     private published: uint32 | null;
@@ -26,6 +30,7 @@ export class Demand implements Targets {
     constructor(bindings: Bindings, headers: Headers) {
         this.bindings = bindings;
         this.headers = headers;
+        this.layouts = new Layouts(bindings, headers);
         this.order = new IdList<Declaration>();
         this.positions = new PairIndex();
         this.published = null;
@@ -52,12 +57,36 @@ export class Demand implements Targets {
         return new Id<InstanceKey>(position);
     }
 
-    calls(this: mut<Demand>, rows: TypedRows, reports: mut<Reports>): boolean {
+    calls(this: mut<Demand>, body: TypedBody, reports: mut<Reports>): boolean {
+        const start = this.layouts.count();
+        this.layouts.include(body.result.type);
+        const rows: borrow<TypedRows> = body.rows;
+        for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
+            this.layouts.include(rows.locals.at(new Id<Local>(i)).type);
+        }
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
-            const meaning = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
+            const row = rows.expressions.at(new Id<TypedExpression>(i));
+            this.layouts.include(row.type);
+            const meaning = row.meaning;
             if (is<DirectCall>(meaning) && this.reserve(meaning.target, reports) === null) return false;
         }
+        for (let i = start; i < this.layouts.count(); i += 1) {
+            const type = this.layouts.at(i);
+            if (!this.layouts.expand(type, reports)) return false;
+            const hook = this.layouts.hook(type);
+            if (hook !== null && this.reserve(hook, reports) === null) return false;
+        }
+        this.layouts.propagate();
         return true;
+    }
+
+    publish(rows: mut<ProgramRows>): void {
+        for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
+            const type = this.layouts.at(i);
+            const hook = this.layouts.hook(type);
+            const instance = hook === null ? null : this.instance(hook);
+            this.layouts.publish(type, instance, rows);
+        }
     }
 
     instance(declaration: DeclarationId): InstanceId {

@@ -36,7 +36,7 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
         if (self === null || !self.same(place.local)) {
             if (access.writable) return true;
             const parameter = place.local.position < rows.locals.parameterCount();
-            const code = parameter || !access.content.owned() ? issueACCESS01 : issueLOCAL02;
+            const code = parameter || access.content.read() ? issueACCESS01 : issueLOCAL02;
             reports.report(Finding.plain(code, site, syntax.span(access.site)));
             return false;
         }

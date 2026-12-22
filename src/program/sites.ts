@@ -12,7 +12,9 @@ import { Span } from "../source/span.js";
 import type { Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { TypeId } from "../types/type-rows.js";
-import { type Duty, dutyNothing, type Evidence } from "../verify/evidence.js";
+import type { Duty, Evidence } from "../verify/evidence.js";
+import type { Layouts } from "./layouts.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -37,7 +39,12 @@ export class BodyEvidence implements Evidence {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly constants: borrow<Arena<Constant>, constants>;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>) {
+    private readonly layouts: borrow<Layouts, layouts>;
+    private readonly finishing: boolean;
+
+    constructor(syntax: Syntax, constants: Arena<Constant>, layouts: Layouts, declaration: DeclarationId) {
+        this.layouts = layouts;
+        this.finishing = layouts.terminal(declaration);
         this.syntax = syntax;
         this.constants = constants;
     }
@@ -60,9 +67,8 @@ export class BodyEvidence implements Evidence {
         return value;
     }
 
-    // Only scalar values are lowered so far. They owe nothing and have no fields.
-    terminal(): boolean { return false; }
-    duty(type: TypeId): Duty { return dutyNothing; }
-    fieldCount(type: TypeId): uint32 { return 0; }
-    field(type: TypeId, position: uint32): Field { throw new Error("A scalar type has no fields"); }
+    terminal(): boolean { return this.finishing; }
+    duty(type: TypeId): Duty { return this.layouts.duty(type); }
+    fieldCount(type: TypeId): uint32 { return this.layouts.fieldCount(type); }
+    field(type: TypeId, position: uint32): Field { return this.layouts.field(type, position); }
 }
