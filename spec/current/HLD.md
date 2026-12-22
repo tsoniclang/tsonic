@@ -41,6 +41,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
 | project | input inventory, limits, external contracts | - |
+| public (not written yet) | rows of the result for a caller in JavaScript | kind of result |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
 
