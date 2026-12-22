@@ -183,7 +183,7 @@ class Expressions {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.
             if (op.retain) this.put(source);
-            value = tested(frame, rows.expressions.at(op.subject).node, op, source);
+            value = tested(frame, rows.expressions.at(op.subject), op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
             const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
             const yes = presentArm(frame, rows, row, fork, this.values);

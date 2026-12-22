@@ -1,17 +1,19 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "../core/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { Error, is, type uint32 } from "../platform/core.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 
 // A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
+    matches: PairIndex;
     private readonly source: Run<Constant>;
     private readonly first: uint32;
 
@@ -20,6 +22,7 @@ export class Relocation {
         this.first = first;
         this.types = new PairIndex();
         this.targets = new PairIndex();
+        this.matches = new PairIndex();
     }
 
     type(id: TypeId): TypeId {
@@ -52,7 +55,14 @@ export class Relocation {
         return target;
     }
 
-    value(row: Constant): Constant {
+    value(types: Types, row: Constant): Constant {
+        if (is<StaticConstant>(row)) {
+            const term = this.type(row.term);
+            const type = this.type(row.type);
+            const domain = types.staticDomain(term);
+            if (domain === null || !domain.same(type) || types.open(term)) throw new Error("Unresolved static operand");
+            return new ScalarConstant(type, types.staticValue(term));
+        }
         if (is<TextConstant>(row)) return row;
         if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
         if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));

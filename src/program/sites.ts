@@ -10,10 +10,11 @@ import { type Origin, roleReceiver, roleTransfer } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Locations, type Sites } from "../instances/checks.js";
 import type { Headers } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Call, Member } from "../syntax/expression.js";
+import { Call, Construct, Index, Member } from "../syntax/expression.js";
 import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -39,6 +40,29 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
         }
     }
     return move(rows);
+}
+
+// Recover written spans only when a delayed check produces a finding.
+export class DimensionSites implements Sites {
+    private readonly syntax: borrow<Syntax, syntax>;
+
+    constructor(syntax: Syntax) { this.syntax = syntax; }
+
+    index(origin: Origin): Locations {
+        const node = origin.node;
+        const data = this.syntax.production(node);
+        if (!is<Index>(data)) throw new Error("Expected an indexed expression");
+        const index = ungroup(this.syntax, data.index.of(node));
+        const base = ungroup(this.syntax, data.receiver.of(node));
+        return new Locations(this.syntax.span(index), this.syntax.span(base));
+    }
+
+    array(origin: Origin): Locations {
+        const node = origin.node;
+        const data = this.syntax.production(node);
+        if (!is<Construct>(data)) throw new Error("Expected an array construction");
+        return new Locations(this.syntax.span(node), this.syntax.span(data.target.of(node)));
+    }
 }
 
 export class BodyEvidence implements Evidence {

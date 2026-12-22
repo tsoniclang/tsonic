@@ -63,6 +63,7 @@ export class Templates {
             if (definition !== null) ranges.append(new Run<Constant>(first, this.constants.count() - first));
             else if (source !== null) this.helpers.insert(id.position, 0, this.sources.add(move(source)).position);
         }
+        if (!headers.finishRequirements(reports)) return false;
         pending.published = group.count();
         return group.contracts(headers, reports);
     }

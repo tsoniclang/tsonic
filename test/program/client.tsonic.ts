@@ -94,7 +94,7 @@ export function compare(writer: mut<Writer>, result: uint32, left: uint32, right
 }
 
 export function bound(writer: mut<Writer>, index: uint32, length: uint32): uint32 {
-    return add(writer, new Bound(placeAt(index), placeAt(length)), false);
+    return add(writer, new Bound(placeAt(index), placeAt(length), true), false);
 }
 
 export function call(writer: mut<Writer>, result: uint32): uint32 {

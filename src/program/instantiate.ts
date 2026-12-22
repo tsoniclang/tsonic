@@ -6,6 +6,7 @@ import type { Constant } from "../core/constant.js";
 import type { InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { checks, Dimensions } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
 import { substitute } from "../instances/substitute.js";
 import type { References, Template } from "../instances/template.js";
@@ -15,6 +16,7 @@ import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { bind, project } from "./applications.js";
 import type { Demand } from "./demand.js";
+import { DimensionSites } from "./sites.js";
 
 export class Expansion {
     private readonly template: borrow<Template, template>;
@@ -66,6 +68,9 @@ export class Expansion {
             map.types.insert(type.position, 0, result.position);
             demand.layouts.include(headers, result);
         }
+        const sites = new DimensionSites(demand.bindings.syntax());
+        const dimensions = new Dimensions(this.constants, sites, this.site);
+        if (!checks(headers.editTypes(), rows, map, dimensions, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
         return substitute(headers.types(), this.template, map, this.constants, output);

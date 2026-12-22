@@ -10,6 +10,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
+import { inputPosition, type ValuePosition } from "../types/requirements.js";
 import type { Substitutions } from "../types/substitution.js";
 import { ClassType, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 import type { Annotations } from "./type-syntax.js";
@@ -148,6 +149,18 @@ export class Headers {
         this.declarations = rows;
         this.annotations = annotations;
         this.evidence = evidence;
+    }
+
+    valueRequirement(declaration: DeclarationId, position: uint32): ValuePosition | null {
+        return this.substitutions.requirement(declaration, position);
+    }
+
+    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        return this.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
+    }
+
+    finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
+        return this.substitutions.requirements().finishRequirements(this.table, reports);
     }
 
     bind(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>,

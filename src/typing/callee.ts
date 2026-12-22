@@ -1,13 +1,15 @@
 import { IdList } from "../base/id-list.js";
-import { issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
+import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameters } from "../names/inputs.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { permitsTransfer } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindVoid } from "../types/domains.js";
 import { noArguments, sameTypeId, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Context, unwritten } from "./context.js";
 import { Selected } from "./targets.js";
@@ -29,6 +31,13 @@ class WrittenArguments implements ImplicitlyCopyable {
         if (actual === null) return unwritten(site);
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
+        if (types.kind(actual).same(kindVoid)) {
+            const reason = context.headers.valueRequirement(this.declaration, index);
+            if (reason !== null) {
+                reports.report(reason.missing(syntax.span(site)));
+                return null;
+            }
+        }
         const arity = types.bounds.binderArity(this.declaration, index);
         const found = types.constructorArity(actual);
         if (arity !== found) {
@@ -38,6 +47,11 @@ class WrittenArguments implements ImplicitlyCopyable {
         const domain = types.bounds.binderDomain(this.declaration, index);
         if (!sameTypeId(domain, types.staticDomain(actual))) {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+            return null;
+        }
+        const permission = types.bounds.transferBound(this.declaration, index);
+        if (!permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
+            if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }
         return actual;

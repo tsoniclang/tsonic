@@ -25,7 +25,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
-| instances/checks (not written yet) | Discharge delayed length, index, numeric and construction checks | Running a verifier rule |
+| instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |
 | program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
 | program/pending | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |
@@ -76,6 +76,10 @@ Only a verified body can supply an instance. Use the body and discard the open p
 3. Normalize unions with the type interner. Compare projected arms before removing duplicates, including when an argument itself becomes a union. Repartition tests and presence, remove redundant arm steps and identity conversions, and keep the original order, storage access and origins. For `T | U` with both arguments `A`, a test for `T` succeeds for the whole value. A test that becomes constant still evaluates the operand.
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
 5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
+
+### Lengths and indices
+
+In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` as the related place. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
 
 ## 6. Interface calls
 

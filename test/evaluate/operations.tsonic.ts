@@ -138,7 +138,7 @@ export function converts(draft: mut<Draft>, result: uint32, from: string, to: st
 export function bounds(draft: mut<Draft>): void {
     const length = popRow(draft.operands);
     const index = popRow(draft.operands);
-    add(draft, new Bound(index, length));
+    add(draft, new Bound(index, length, true));
 }
 export function compares(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
