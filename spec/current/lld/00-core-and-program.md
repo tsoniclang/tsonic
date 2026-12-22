@@ -88,7 +88,7 @@ A temporary is written once on every path and taken once at most.
 | `Convert` | result, from, to, rule, policy, operand | | by rule |
 | `Bound` | index, length | continues only if the index is below the length | yes |
 | `Test` | result, place, arms | is one of the arms active | |
-| `Begin` | result: Slot, type | an object under construction. Its fields are written as places. | |
+| `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | all fields are written: from here it is one object | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
@@ -193,7 +193,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1, including [closed value properties](01-source-to-signatures.md#6-types). Types of closed bodies contain no variables. |
 | `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
-| `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. |
+| `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, or `CallableValue` |
 | `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
