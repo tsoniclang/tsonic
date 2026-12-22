@@ -203,6 +203,15 @@ The three closed-type queries use component data supplied by the declaration pas
 
 For every closed value type that reaches a body or the program boundary, publish one immutable `Properties` row. Its `borrows` flag includes stored views in nonempty aggregates. Its `bitwise` flag permits a copy without any operation on a component, including retention of a handle. The `sendable` and `shareable` flags give independent guarantees for transferring ownership and sharing access. All four answers apply to the type as a whole. A particular closure may need additional facts about its captures. An open type or a pattern has no published row. The driver completes the component analysis before publishing a closed body.
 
+### Publishing closed facts
+
+`Types` owns one table indexed by `TypeId`. The driver supplies each closed class layout, the access of each stored field and any restrictions from cleanup and method effects. `types/properties` receives only type ids and component facts. In particular it never reads a syntax node, a body or a program row. At publication a work list carries restrictions from a component to its containers. A row can only acquire a borrow or lose one of the three permissions. Recursive groups terminate without recursion or a preset number of passes. No reader sees the intermediate rows.
+
+- A union combines the restrictions of its arms. A nonempty fixed array includes its element. A read view carries origins and may itself be duplicated. An exclusive view also prevents duplication. Neither view permits detached transfer.
+- A handle is never a bitwise copy. `Shared` and `Weak` need both thread guarantees of their payload for either guarantee of the handle. A mutex needs only transfer of its payload. A task or sequence can transfer a transferable result or item but cannot be shared. A guard carries a borrow and grants neither permission.
+- A function or interface alone does not prove the properties of captured state or a hidden receiver. Keep the conservative answer until that evidence is available. Enforce declared copy permissions separately from the physical operation of copying.
+- A driver can provide the same component facts to verify before publishing the program. The backend can query only the completed table. The program tests include a recursive group, zero and positive extents, stored loans, a type with a hook, handles and a restriction from an operation.
+
 ## 7. Signatures
 
 | File | Data and work | Excludes |

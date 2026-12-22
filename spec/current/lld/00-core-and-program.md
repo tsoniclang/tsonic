@@ -37,7 +37,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | program/boundary | `Delivery`, `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | program/nesting | which temporaries can be written at their use | |
-| program/program | `ProgramRows`, which are filled once, and `Program`, which owns them | |
+| program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
 ## 2. Slots and places
 
