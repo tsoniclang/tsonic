@@ -154,10 +154,13 @@ Bind its invariant key to the corresponding model ID or core catalog
 declaration at construction. Issuance and validation both select this
 same authority. No call site can supply a free domain name or widen the
 key to fit an unrelated reference. The authority carries the domain.
-The credential has only a private authority and ordinal. The
-self-build models the authority as an owned reference and each credential
-as an implicitly copyable value borrowing that issuer. The position is
-an owned scalar. It contributes no origin. Use `createAuthority` once per
+The credential is an implicitly copyable opaque value. It holds a private
+immutable issuer stamp, domain and position, with no loan or path back to
+the authority or program. Create a fresh stamp per authority. Node uses
+a unique symbol. Compare credentials inside the provider with
+`sameCredential` so private branding and equality work in emitted code.
+Keeping a credential after a program is released permits comparison only.
+Use `createAuthority` once per
 domain, `issueCredential` for a requested position and `inspectCredential`
 for validation. Its left arm holds the position. Its right arm reports
 whether a genuine credential had the expected domain but a different
@@ -220,7 +223,6 @@ types. `Read` always carries the declared success type or a ReferenceIssue.
 | --- | --- |
 | `root()` | `CheckedRoot.kind()` selects the arm. For an application, `module()` and `entry()` return the selected ModuleRef and EntryRef. For a library, see [library roots](../P02/MODULES.md). |
 | `modules()` | Range of ModuleRef in canonical source order |
-| `nodeAt(uint32, uint32)` | NodeRef borrowed from this program for a position in `modules()` and a position in the corresponding source's `nodes()`. Check both public range bounds as for `at`. The result has the same identity without depending on an intermediate reader. |
 | `source(ModuleRef)` | `Read<SourceUnit>` with key, logical and diagnostic paths, exact text, line/column, `root()` NodeRef, `nodes()` range of NodeRef and `node(NodeRef)` checked read |
 | `declaration(DeclarationRef)` | `Read<CheckedDeclaration>`: defining module, definition and name nodes, spelling, export bit, declared type and function result |
 | `type(TypeRef)` | `Read<CheckedType>`: Void or callable with zero parameters and actual result TypeRef on accepted inputs |

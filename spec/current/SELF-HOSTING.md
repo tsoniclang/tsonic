@@ -488,8 +488,9 @@ Only a public contract observation needs the names again.
 
 Supply `identityBinding(packageInstance)` with the choice library for
 the private issuer operations in [Publication](implementation/P01/PUBLICATION.md).
-A credential is a read view of one domain authority with a position.
-Its lifetime follows the authority, never the caller's position argument.
+A credential is an independent identity value with a private owner stamp,
+domain and position. The provider compares these values via `sameCredential`.
+Only a validated read supplies a view borrowing the completed program.
 The program owns the authorities independently of movable row storage.
 The provider validates identity and domain. Bounds, table relationships
 and reference diagnostics remain portable reader decisions.

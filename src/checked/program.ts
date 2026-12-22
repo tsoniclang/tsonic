@@ -1,6 +1,6 @@
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { Bindings } from "../binding/scopes.js";
-import { invalidRange, isUint32, move, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
+import { move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
 import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
@@ -25,17 +25,6 @@ export class CheckedProgram {
     modules(): ModuleRange {
         const view = readRecord(this, this.slot, "CheckedProgram");
         return new ReferenceRange<ModuleId>(view.refs.module, 0, view.bindings.syntax().fileCount());
-    }
-
-    // Same public positions as modules().at and SourceUnit.nodes().at.
-    // The resulting credential depends only on this program.
-    nodeAt(modulePosition: owned<uint32>, nodePosition: owned<uint32>): NodeRef {
-        const view = readRecord(this, this.slot, "CheckedProgram");
-        const syntax = view.bindings.syntax();
-        if (!isUint32(modulePosition) || modulePosition >= syntax.fileCount()) invalidRange("Invalid module position");
-        const file = syntax.file(modulePosition);
-        if (!isUint32(nodePosition) || nodePosition >= file.parsed.count()) invalidRange("Invalid node position");
-        return issueCredential(view.refs.node, file.start + nodePosition);
     }
 
     source(module: ModuleRef): origins<Read<SourceUnit>, this> {
@@ -76,7 +65,7 @@ export class CheckedProgram {
         return Read.success(new CheckedDeclaration(view, id));
     }
 
-    implementation(head: NodeRef, requirement: DeclarationRef): origins<Read<DeclarationRef>, this> {
+    implementation(head: NodeRef, requirement: DeclarationRef): Read<DeclarationRef> {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const site = validate(view.refs.node, head, view.bindings.syntax().count());
         if (!site.ok()) return Read.failure<DeclarationRef>(site.issue());

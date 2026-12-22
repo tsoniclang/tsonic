@@ -152,26 +152,22 @@ export function privateBinding(packageInstance: string): SourceInput {
 }
 
 export function identityBinding(packageInstance: string): SourceInput {
-    const library = new Library('import type { ImplicitlyCopyable, borrow, owned, uint32 } from "tsonic/core";\n'
+    const library = new Library('import type { ImplicitlyCopyable, owned, uint32 } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'
         + 'import type { Choice } from "./choice.js";\n'
         + 'export @reference class Authority<Key> { private constructor() {} }\n'
         + 'export class Credential<Key> implements ImplicitlyCopyable {\n'
-        + '    private readonly issuer: borrow<Authority<Key>, owner>;\n'
-        + '    private readonly position: uint32;\n'
-        + '    private constructor(owner: Authority<Key>, position: owned<uint32>) {\n'
-        + '        this.issuer = owner; this.position = position;\n'
-        + '    }\n'
-        + '    same(other: Credential<Key>): boolean {\n'
-        + '        return this.issuer === other.issuer && this.position === other.position;\n'
-        + '    }\n'
+        + '    private constructor() {}\n'
+        + '    same(other: Credential<Key>): boolean { return sameCredential(this, other); }\n'
         + '}\n');
+    library.operation("export declare function sameCredential<Key>(left: Credential<Key>, right: Credential<Key>): boolean;",
+        [read, read], "Never");
     library.operation("export declare function createAuthority<Key>(domain: string): Authority<Key>;", [read], "MayFail");
     library.operation("export declare function issueCredential<Key>(owner: Authority<Key>, position: owned<uint32>): Credential<Key>;",
         [read, read], "MayFail");
     library.operation("export declare function inspectCredential<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, boolean>;",
         [read, read], "Never");
-    return library.input(packageInstance, "platform/identity.ts", "platform-identity-1");
+    return library.input(packageInstance, "platform/identity.ts", "platform-identity-2");
 }
 
 export function choiceBinding(packageInstance: string): SourceInput {
