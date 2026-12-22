@@ -5,7 +5,7 @@
 **22 December 2026.** The self-hosted compiler passed all 52 cases
 through G05. The 17 parts of G04 count as one case. The current
 source build passed 918 frontend checks and 117 JavaScript checks. These
-cover [unknown escapes](language.md#writing-backslashes), [split returns](language.md#returning-a-value-across-lines)
+cover [unknown escapes](../handbook/text.md), [split returns](../handbook/functions.md)
 and their exact diagnostic locations. The frontend suite also covers
 download and local tarball refusals. At the earlier
 cutover a consumer installed the packed host and repeated 751 checks.
@@ -169,9 +169,9 @@ seconds for one seed run. The separate check allocated 4.10 GB against
 ## Known limits
 
 - **Platform.** The measured system was Linux x64 with Node 26.13.1. The packaged CLI and API also passed the pixel and source checks on Node 22.18.0, 22.24.0 and 24.24.0 on Linux x64.
-- **Workers.** [Only documented handles](javascript.md#dedicated-workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
+- **Workers.** [Only documented handles](../handbook/embedding.md#workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
 - **Build input.** The build verifies a [pinned npm tarball](rebuild.md#starting-compiler). Offline builds need a local copy.
-- **Origins.** A generic [pair with ambiguous inputs](ownership.md#stored-views-and-replacement) needs explicit field origins. A returned callable or interface may retain an input. Use `owned<boolean>` for a factory flag when its result must be independent.
-- **Sequences and errors.** The [JavaScript host](javascript.md) advances and closes sequences and inspects error details. Source can catch and propagate an opaque `Error`.
+- **Origins.** A generic [pair with ambiguous inputs](../handbook/views.md) needs explicit field origins. A returned callable or interface may retain an input. Use `owned<boolean>` for a factory flag when its result must be independent.
+- **Sequences and errors.** The [JavaScript host](../handbook/embedding.md) advances and closes sequences and inspects error details. Source can catch and propagate an opaque `Error`.
 - **Fixed arrays.** Construction, move, indexing and cleanup work. The checker refuses implicit and explicit array copies.
 - **Scope.** The historical TypeScript build remains available for recovery and comparison. Dynamic `dyn` dispatch, CIL, Mojo and native compiler hosting are outside this JavaScript run.

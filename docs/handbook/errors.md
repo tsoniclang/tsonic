@@ -1,0 +1,208 @@
+# Compiler errors
+
+An error has the position of the code it is about, a code and one line of text. `related` lines point to other places that matter, such as the earlier `move` or the declaration of a parameter.
+
+One mistake can cause several errors. Start with the first. `LOCAL01` in particular often follows from another error in the line that declares the variable.
+
+## Input
+
+The files and options given to the compiler.
+
+| Code | Meaning |
+| --- | --- |
+| `IN01` | The project has an invalid root, input list or limit configuration. |
+| `IN02` | A project budget must be an unsigned 32-bit integer. |
+| `IN03` | A source input has a missing or invalid field. |
+| `IN04` | Two inputs have the same package and module key. |
+| `IN05` | The source bytes are not valid UTF-8. |
+| `IN06` | The requested root has no matching source input. |
+| `IN07` | A library root was supplied more than once. |
+| `IN08` | Check the module mapping, its package and its destination. |
+| `IN09` | The external contract does not match this source input. |
+
+## Syntax
+
+See [everything Tsonic leaves out](restrictions.md).
+
+| Code | Meaning |
+| --- | --- |
+| `SYN01` | Close the block comment with */. |
+| `SYN02` | This character cannot start a token here. |
+| `SYN03` | The next token does not match the required syntax. |
+| `SYN04` | Provide a body for this function. |
+| `SYN05` | Choose a binding name that is not reserved. |
+| `SYN06` | This syntax is unsupported in this position. |
+| `SYN07` | Check the Unicode escape and its position in the identifier. |
+| `SYN08` | Check the digits and separators in this numeric literal. |
+| `SYN09` | Close the string literal before the end of the line. |
+| `SYN10` | Use a valid escape sequence in this string. |
+| `SYN11` | Unknown string escape. Use the character directly or double the backslash. |
+| `SYN12` | Start the return value on the same line as return, or write return; for a bare return. |
+
+Version 0.2.0 does not have `SYN11` and `SYN12` yet. It accepts an unknown escape such as `"\d"`, and reports a value below `return` as `BODY02`.
+
+## Names and modules
+
+See [modules and programs](modules.md).
+
+| Code | Meaning |
+| --- | --- |
+| `BIND01` | This name is already declared in the same scope. |
+| `BIND02` | No type with this name is visible here. |
+| `BIND03` | Expanding this type alias leads back to its own definition. |
+| `BIND04` | No value with this name is visible here. |
+| `BIND05` | Check the decorator identity and where it is allowed. |
+| `LINK01` | The module path does not resolve to an available source. |
+| `LINK02` | More than one source matches this module path. |
+| `LINK03` | The selected module does not export this name. |
+| `LINK04` | Following this re-export leads back to the same binding. |
+| `LINK05` | The requested type-only binding supplies only a value. |
+| `LINK06` | Import the value before using it at runtime. |
+| `ENTRY01` | Export a main function from the application root. |
+| `ENTRY02` | The application entry must return void. |
+| `ENTRY03` | The application entry cannot take parameters. |
+| `ENTRY04` | The application needs a single unambiguous main function. |
+| `ENTRY05` | The application entry cannot have type parameters. |
+
+## Types and declarations
+
+See [generics](generics.md), [interfaces](interfaces.md) and [operators](operators.md).
+
+| Code | Meaning |
+| --- | --- |
+| `SIG01` | An input needs a value type such as int32 or boolean. |
+| `SIG02` | Each union arm must have a value type. |
+| `SIG03` | Supply the number of type arguments required by this declaration. |
+| `SIG04` | This type cannot be applied as a type constructor. |
+| `SIG05` | This storage position requires a value type. |
+| `SIG06` | This type contains a recursive path with no finite storage layout. |
+| `SIG07` | Check the receiver type, access mode and position. |
+| `SIG08` | This access convention is invalid in this position. |
+| `SIG09` | The self type is unavailable in this context. |
+| `SIG10` | Check the placement and expansion of the wildcard type. |
+| `KIND01` | Use a valid generic parameter kind and compatible bounds. |
+| `KIND02` | The type constructor does not match the required kind or arity. |
+| `KIND03` | Supply a compile-time value of the required type. |
+| `BOUND01` | The supplied type does not meet its declared bound. |
+| `IMPL01` | An interface member has no matching public instance member. |
+| `IMPL02` | The implementation signature does not match the interface requirement. |
+| `OP01` | Use a recognized operator declaration and key. |
+| `OP02` | Check the visibility and modifiers of the operator. |
+| `OP03` | The operator signature does not match its operands or result. |
+
+## Expressions and calls
+
+See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.md).
+
+| Code | Meaning |
+| --- | --- |
+| `BODY01` | A reachable path ends without returning a value. |
+| `BODY02` | The return value does not match the declared result. |
+| `BODY03` | An operand has an incompatible type for this operation. |
+| `BODY04` | This use requires an implicit copy that the value does not support. |
+| `BODY05` | Select a concrete callable before using it as a value. |
+| `CALL01` | This expression cannot be called. |
+| `CALL02` | No signature accepts this number of arguments. |
+| `CALL03` | The argument does not match its parameter. |
+| `CALL04` | No single overload is a better match than all the others. |
+| `CALL05` | This value cannot be used as a constructor. |
+| `CALL06` | Generic arguments could not be determined consistently. |
+| `NUM01` | The numeric literal does not fit the required type. |
+| `NUM02` | More than one numeric type fits this literal equally well. |
+| `NUM03` | This arithmetic scope has no applicable operation. |
+| `NUM04` | The shift count is outside the operand width. |
+| `INDEX01` | The index is outside the collection bounds. |
+| `INDEX02` | Use an index type valid for this collection and length. |
+| `LOOP01` | This jump has no enclosing loop in the current function. |
+| `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
+
+## Compile time
+
+See [running code in the compiler](comptime.md).
+
+| Code | Meaning |
+| --- | --- |
+| `CONST01` | Constant type inference depends on itself. |
+| `CONST02` | Evaluating this constant requires its own unfinished value. |
+| `CONST03` | This operation or result is unavailable during compile-time evaluation. |
+| `CONST04` | A required compile-time evaluation failed. |
+
+## Fields and variables
+
+See [classes](classes.md) and [variables](variables.md).
+
+| Code | Meaning |
+| --- | --- |
+| `FIELD01` | Initialize every field on each successful constructor path. |
+| `FIELD02` | This member or constructor is inaccessible here. |
+| `FIELD03` | The receiver is unavailable or would escape before initialization. |
+| `FIELD04` | This receiver has no such member. |
+| `FIELD05` | Initialize the field before reading it. |
+| `FIELD06` | The field does not allow this write. |
+| `LOCAL01` | This binding may be uninitialized or already consumed. |
+| `LOCAL02` | This binding cannot be assigned here. |
+| `LOCAL03` | The initializer must produce a value. |
+
+## Ownership
+
+See [owning, reading and changing](ownership.md), [copying](copying.md), [origins](origins.md) and [closures](closures.md).
+
+| Code | Meaning |
+| --- | --- |
+| `ACCESS01` | This operation needs a writable location. |
+| `ACCESS02` | A mutable argument must match the storage type exactly. |
+| `ACCESS03` | Overlapping accesses require incompatible permissions. |
+| `CAP01` | This capability cannot be used or claimed here. |
+| `CAP02` | This declaration cannot supply the claimed capability. |
+| `CAP03` | The stored fields do not support the claimed capability. |
+| `CAP04` | The value does not support the requested copy. |
+| `MOVE01` | The source does not grant ownership for this move. |
+| `MOVE02` | Restore the moved part before using the containing value or leaving it for cleanup. |
+| `ARROW01` | Provide a compatible callable type for this arrow function. |
+| `ARROW02` | The captured value cannot be used with this closure lifetime or access. |
+| `ORIGIN01` | The result needs a valid, unambiguous origin declaration. |
+| `ORIGIN02` | This value may outlive its backing storage or violate the declared origin. |
+| `LOAN01` | The location does not grant the required loan or implicit copy. |
+| `LOAN02` | This access conflicts with a loan that is still live. |
+
+## Resources
+
+See [cleanup](cleanup.md), [values that must be finished](finish.md) and [locks](locks.md).
+
+| Code | Meaning |
+| --- | --- |
+| `RESOURCE01` | Check the resource type, payload and construction arguments. |
+| `LOCK01` | Acquire and release this guard through its scoped using binding. |
+| `LOCK02` | The same mutex is already held in this scope. |
+| `DROP01` | Check the drop method declaration and receiver. |
+| `DROP02` | A drop method is invoked by cleanup and cannot be called directly. |
+| `DROP03` | A drop method must keep its receiver intact and prevent errors from escaping. |
+| `FINISH01` | Check the finish method declaration and consuming receiver. |
+| `FINISH02` | Consume the required owner on every path, including failure and cancellation. |
+| `FINISH03` | This use violates the consuming finish contract. |
+
+## Suspension and threads
+
+See [async functions](async.md), [sequences](sequences.md) and [threads](threads.md).
+
+| Code | Meaning |
+| --- | --- |
+| `CLOSE01` | Cleanup reached while closing a sequence cannot suspend again. |
+| `SUSPEND01` | Check the suspended function's result type and input ownership. |
+| `SUSPEND02` | This suspension operation is invalid in the enclosing function. |
+| `SUSPEND03` | A live loan or guard cannot cross this suspension point. |
+| `SEND01` | The value or its cleanup cannot cross this transfer boundary. |
+
+## External functions
+
+See [external functions and unsafe](external.md).
+
+| Code | Meaning |
+| --- | --- |
+| `EXTERNAL01` | Match the external declaration with its supplied contract. |
+| `EXTERNAL02` | The external operation requires a stronger grant or longer lifetime. |
+| `UNSAFE01` | Acknowledge this unsafe operation at the call site. |
+| `UNSAFE02` | The unsafe acknowledgement must cover an eligible operation directly. |
+| `UNSAFE03` | A known argument violates the unsafe operation's precondition. |
+
+Codes that start with `JS_` come from the JavaScript target. See [Targets](targets.md).

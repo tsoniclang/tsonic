@@ -1,0 +1,112 @@
+# Modules and programs
+
+Every file is a module. A module can contain imports, exports, functions, classes, interfaces, type aliases and constants.
+
+```ts sketch
+import { Pixel } from "./pixel.js";
+import { brighten as lighten } from "./colour.js";
+import type { Palette } from "./palette.js";
+
+export { Pixel } from "./pixel.js";
+export function apply(pixel: mut<Pixel>, palette: Palette): void {
+    lighten(pixel.red, palette.step);
+}
+```
+
+Paths are written as in Node: relative, with the ending `.js`. The compiler finds `pixel.ts` for `./pixel.js`.
+
+- `import type` brings in a name that can only be used as a type.
+- `export { X } from` passes on a name from another module.
+- Exports always have a name. There is no default export.
+
+## Importing does nothing
+
+A module has no statements at its top level.
+
+```ts fails SYN06
+let calls: int32 = 0;
+
+export function count(): int32 {
+    return 1;
+}
+```
+
+```errors
+let calls: int32 = 0;
+^ SYN06 in Declaration found Word This syntax is unsupported in this position.
+```
+
+There are no variables of a module, only constants. Their values are worked out by the compiler, so nothing runs when a module is loaded, and it does not matter in which order modules are imported. Two modules can import each other.
+
+```ts run circumference(2.0) = 12.566370614359172
+const pi: float64 = 3.141592653589793;
+const twoPi: float64 = 2.0 * pi;
+
+export function circumference(radius: float64): float64 {
+    return twoPi * radius;
+}
+```
+
+A constant can call ordinary functions. See [Running code in the compiler](comptime.md).
+
+State that several functions use is an object. Make it in `main` and pass it to the functions that need it.
+
+## The order of declarations
+
+Functions, classes and types can be used before the line on which they are declared.
+
+```ts run isEven(10) = true
+export function isEven(n: uint32): boolean {
+    return n === 0 ? true : isOdd(n - 1);
+}
+
+function isOdd(n: uint32): boolean {
+    return n === 0 ? false : isEven(n - 1);
+}
+```
+
+## Programs and libraries
+
+A program starts at the exported function `main` of the module given with `--app`. It takes nothing and returns nothing.
+
+```ts compiles
+export function main(): void {}
+```
+
+A library has no start. Its exported functions are called from outside.
+
+## Every file is checked
+
+The compiler reports the errors in all files it is given, including functions that nobody calls.
+
+```ts fails BODY02
+export function used(): int32 { return 1; }
+
+function unused(): int32 { return "one"; }
+```
+
+```errors
+function unused(): int32 { return "one"; }
+                                  ^ BODY02 expected Int32 found String The return value does not match the declared result.
+```
+
+## Names that are always there
+
+The number types and words such as `mut`, `owned`, `move`, `copy`, `is` and `comptime` can be used without an import. They come from the module `tsonic/core`, and can also be imported from there, under another name if you like.
+
+```ts run example() = 7
+import { int32 as Word } from "tsonic/core";
+
+export function example(): Word {
+    const n: Word = 7;
+    return n;
+}
+```
+
+The other standard modules are `tsonic/collections` and `tsonic/resources`. See [Standard modules](library.md).
+
+## Restrictions
+
+- There is no `export default`, `export *`, `import * as` or dynamic `import()`.
+- A name can be declared once in a module. Only functions can share a name, as [overloads](overloads.md).
+- `import type` cannot be used for a value that the program needs when it runs.

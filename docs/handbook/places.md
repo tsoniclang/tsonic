@@ -1,0 +1,130 @@
+# Returning a place
+
+A place is somewhere a value is stored: a variable, a field, or an element of an array. A function can return a place instead of a value.
+
+```ts run example() = 5
+class Levels {
+    left: int32;
+    right: int32;
+    constructor(left: int32, right: int32) { this.left = left; this.right = right; }
+}
+
+function quieter(levels: mut<Levels>): mut<int32> {
+    return levels.left < levels.right ? levels.left : levels.right;
+}
+
+export function example(): int32 {
+    let levels = new Levels(3, 8);
+    let channel: mut<int32> = quieter(levels);
+    channel += 2;
+    return levels.left;       // 5
+}
+```
+
+`quieter` decides which field is meant. The caller changes that field, and does not need to know which one it is.
+
+| Result type | The caller gets |
+| --- | --- |
+| `T` | a value of its own |
+| `borrow<T>` | a place to read |
+| `mut<T>` | a place to read and change |
+
+## Reading without a copy
+
+A method can give access to a large field without copying it.
+
+```ts run example() = 7
+class Address {
+    readonly number: int32;
+    constructor(number: int32) { this.number = number; }
+}
+
+class Person {
+    private address: Address;
+    constructor(address: owned<Address>) { this.address = move(address); }
+
+    home(): borrow<Address> { return this.address; }
+}
+
+export function example(): int32 {
+    const person = new Person(new Address(7));
+    return person.home().number;
+}
+```
+
+## The rest is locked
+
+While you use a place, the object it belongs to cannot be changed in another way. The compiler looks at the last use of the place, not at the end of the block.
+
+```ts fails LOAN02
+class Levels {
+    left: int32;
+    right: int32;
+    constructor(left: int32, right: int32) { this.left = left; this.right = right; }
+}
+
+function quieter(levels: mut<Levels>): mut<int32> {
+    return levels.left < levels.right ? levels.left : levels.right;
+}
+
+// ---
+export function example(): int32 {
+    let levels = new Levels(3, 8);
+    let channel: mut<int32> = quieter(levels);
+    levels.left = 0;
+    channel += 2;
+    return levels.left;
+}
+```
+
+```errors
+channel += 2;
+^ LOAN02 This access conflicts with a loan that is still live.
+```
+
+If the two lines are exchanged, the program is correct: `channel` is no longer used when `levels.left` is written.
+
+## A place needs an owner that stays
+
+A function cannot return a place in one of its own variables. The variable is gone when the function ends.
+
+```ts fails ORIGIN02
+function broken(n: mut<int32>): mut<int32> {
+    let local = 5;
+    return local;
+}
+// ---
+export function example(): void { let n = 1; broken(n); }
+```
+
+```errors
+return local;
+       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+The place has to come from a parameter. If there are several, the type says which. See [Origins](origins.md).
+
+## Storing the value
+
+To keep the value and not the place, copy it.
+
+```ts run example() = 3
+class Levels {
+    left: int32;
+    constructor(left: int32) { this.left = left; }
+    level(this: mut<Levels>): mut<int32> { return this.left; }
+}
+
+export function example(): int32 {
+    let levels = new Levels(3);
+    const before = copy(levels.level());
+    levels.left = 9;
+    return before;            // 3
+}
+```
+
+## Restrictions
+
+- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `FixedArray<mut<int32>, 2>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
+- A place in a union exists only after a [test](unions.md#changing-the-inside).
+- There are no pointers and no address arithmetic.

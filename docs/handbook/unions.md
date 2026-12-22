@@ -1,0 +1,190 @@
+# Unions and narrowing
+
+A union type lists the types a value can have.
+
+```ts run [example(true), example(false)] = [12.56, 6]
+class Circle {
+    readonly radius: float64;
+    constructor(radius: float64) { this.radius = radius; }
+}
+
+class Rectangle {
+    readonly width: float64;
+    readonly height: float64;
+    constructor(width: float64, height: float64) { this.width = width; this.height = height; }
+}
+
+type Shape = Circle | Rectangle;
+
+function area(shape: Shape): float64 {
+    if (is<Circle>(shape)) return 3.14 * shape.radius * shape.radius;
+    return shape.width * shape.height;
+}
+
+export function example(round: boolean): float64 {
+    if (round) return area(new Circle(2.0));
+    return area(new Rectangle(2.0, 3.0));
+}
+```
+
+`is<T>(value)` asks which member it is. The compiler remembers the answer: in the first `return` the shape is a `Circle`, and in the second only `Rectangle` is left.
+
+## What can be in a union
+
+Any types: classes, numbers, strings, functions, `null`. Members do not need a common field such as `kind`. The value itself knows which member it is, so two number types can be told apart even if they hold the same number.
+
+```ts run [kind(true), kind(false)] = [1, 2]
+function test(value: int32 | float64): int32 {
+    return is<int32>(value) ? 1 : 2;
+}
+// ---
+export function kind(whole: boolean): int32 {
+    if (whole) return test(int32(3));
+    return test(float64(3));
+}
+```
+
+A union is flat. `(A | B) | A` is `A | B`. `undefined` and `null` are the same member.
+
+## All cases
+
+A union is closed: the compiler knows all its members. When every member but one has been tested, the value has the type of the last one. If a member is added later, the code after the last test no longer fits, and the compiler reports it.
+
+```ts fails FIELD04
+class Circle {
+    readonly radius: float64;
+    constructor(radius: float64) { this.radius = radius; }
+}
+
+class Rectangle {
+    readonly width: float64;
+    constructor(width: float64) { this.width = width; }
+}
+
+class Point {}
+
+// ---
+type Shape = Circle | Rectangle | Point;
+
+export function width(shape: Shape): float64 {
+    if (is<Circle>(shape)) return 2.0 * shape.radius;
+    return shape.width;       // a Point has no width
+}
+```
+
+```errors
+return shape.width;       // a Point has no width
+             ^ FIELD04 This receiver has no such member.
+```
+
+This is the way to write what other languages do with an enumeration. A case without data is a class without fields.
+
+```ts run example() = "b"
+class Low {}
+class Middle {}
+class High {}
+type Level = Low | Middle | High;
+
+function letter(level: Level): string {
+    if (is<Low>(level)) return "c";
+    if (is<Middle>(level)) return "b";
+    return "a";
+}
+
+export function example(): string { return letter(new Middle()); }
+```
+
+## Common operations
+
+A member of a union cannot be used before the test, even if all types have it.
+
+```ts fails FIELD04
+class Cat { name: string; constructor() { this.name = "cat"; } }
+class Dog { name: string; constructor() { this.name = "dog"; } }
+
+export function name(pet: Cat | Dog): string {
+    return pet.name;
+}
+```
+
+```errors
+return pet.name;
+           ^ FIELD04 This receiver has no such member.
+```
+
+If the types have an operation in common, describe it with an [interface](interfaces.md).
+
+## How long a test holds
+
+The result of a test belongs to a place: a variable, or a field of one. It holds until something may have changed that place.
+
+```ts run example(3) = 4
+class Reading {
+    value: int32 | null;
+    constructor(value: int32 | null) { this.value = value; }
+}
+
+function next(reading: Reading): int32 {
+    if (reading.value === null) return 0;
+    return reading.value + 1;
+}
+
+export function example(n: int32): int32 { return next(new Reading(n)); }
+```
+
+The result of a call is not a place. Store it first, then test the variable.
+
+## Changing the inside
+
+A union that can be written to can be changed in place after a test. The member itself is changed, not a copy.
+
+```ts run example() = 8
+function add(value: mut<int32>, n: int32): void { value += n; }
+
+export function example(): int32 {
+    let total: int32 | null = 5;
+    if (total !== null) add(total, 3);
+    return total ?? 0;        // 8
+}
+```
+
+A `mut` parameter of a union type needs a place of exactly that type. A place that only holds an `int32` cannot be passed as `mut<int32 | null>`, because the function could store `null`.
+
+```ts fails ACCESS02
+function clear(value: mut<int32 | null>): void { value = null; }
+
+export function example(): void {
+    let count = 5;
+    clear(count);
+}
+```
+
+```errors
+clear(count);
+      ^ ACCESS02 A mutable argument must match the storage type exactly.
+```
+
+## Moving out
+
+If the union is owned, a tested member can be moved out of it. The whole union is then used up.
+
+```ts run example() = 7
+class Letter {
+    page: int32;
+    constructor(page: int32) { this.page = page; }
+}
+
+function open(letter: owned<Letter>): int32 { return letter.page; }
+
+export function example(): int32 {
+    const post: Letter | null = new Letter(7);
+    if (post === null) return 0;
+    return open(move(post));
+}
+```
+
+## Restrictions
+
+- The members are types. A union of values, such as `"left" | "right"` or `1 | 2`, does not exist.
+- A function cannot return a type as its result, as `x is T` does in TypeScript. Test where you need the answer.
+- Only an exact member can be tested. `is<Shape>(x)` for an interface asks if the union was declared with that interface as a member. It does not look into the object.
