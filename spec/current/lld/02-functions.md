@@ -36,7 +36,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/assignment (not written yet) | First store and compound read, compute and write | Deciding releases |
 | lowering/loops (not written yet) | Initializer, guarded body, step and targeted exits | Loop analysis |
 | lowering/lower (not written yet) | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/sites (not written yet) | `Sites`: the source position of an origin | Reports |
+| verify/evidence (not written yet) | `Evidence`: what verify asks about the source and about constants | Reports |
 | verify/effects (not written yet) | Own failures and calls of each body, and the summary for each instance | Target code |
 | verify/outcome (not written yet) | Whether one operation can fail and whether it can complete, given the effects | Reachability |
 | verify/rule (not written yet) | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
@@ -93,16 +93,16 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 **Interface.** The caller works through all bodies three times:
 
 1. When it reserves an instance: `summaries.declare(completes)`. `completes` is false if the declared result is `never`. The order is the order of the instances.
-2. When every body exists: `scan(summaries, instance, body, sites, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
-3. `verify(body, effects, sites, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
+2. When every body exists: `scan(summaries, instance, body, evidence, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
+3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Sites` is an interface with the one query `span(origin): Span`.
+`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. The same object serves both calls.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
 - `Builder.root` is the scope of the root block. No `Scope` operation has this mark. It owns the inputs and the result slot. Locals and temporaries can be in it as well.
 - A `Leave` with `ReturnExit` follows the write of the result slot, if there is one. A body with a result does not reach the end of its root block. Typing has reported BODY01 for a source that does, together with the other errors of that body: it follows reachability for narrowing already.
-- If typing knows the value of a test, the test is a constant operand. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
+- If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
 - A scope starts empty. Its slots hold nothing when control enters it again.
 - The end of a loop's body and step, of an arm and of a scope is the end of a block. No `Leave` stands for it.
@@ -113,19 +113,20 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 | --- | --- | --- |
 | `take(facts, operation)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |
 | `give(facts, operation)` | as on its `completed` edge | the result |
-| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out | releases; afterwards the slots of the scope hold nothing |
+| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out | releases |
+| `forget(facts, scope)` | where control goes on outside the scope | its slots hold nothing |
 | `merge(key, left, right)` | where paths meet | |
 
 `Facts` and `Paths` of `flow` keep the state and join it. The walk contains no second join. An arm that ends in a `Leave` contributes only to the destination of that `Leave`.
 
-**Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. Facts only move in one direction, from ready to not ready, so a finding in an early round is true in the last one, and it is reported at once; an operation reports at most one time. What `exits` and `outcome` record is replaced in each round, so the last round decides. A loop inside another one begins a new visit with the state of its previous visit joined with the new entry. Without that, `n` nested loops would need `2^n` rounds. `Paths` in `flow` gets the operation for this: `restart(facts, rule)`.
+**Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. What `exits` and the walk record is replaced in each round, so the last round decides. In this part one round is enough: nothing makes a slot not ready again except a new execution of its scope. The successors of an operation are fixed before the walk and the transfer of installation is monotone: a slot that is not ready in an early round is not ready in the last one. So a finding is reported at once, and at most one time for an operation. Part 3 brings moves, and with them a second round and the rule that keeps nested loops from repeating each other's rounds.
 
 **Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
 
 - A result is ready if everything the operation reads or takes is ready.
 - A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the origin of the operation, with the declaration of the slot as related position.
 - A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
-- Two paths meet in ready only if both are ready.
+- Where two paths meet, a slot is ready only if it is ready on both.
 
 **Outcome.** An operation can fail by itself if it is:
 
@@ -134,15 +135,16 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 | `Arithmetic` | in a checked domain; a shift; a division or a remainder of integers |
 | `Unary` | in a checked domain |
 | `Convert` | with the checked policy or a rule that faults |
-| `Bound`, `Await`, `Leave` with `ThrowExit` | always |
-| `Call` | as the target says: an instance by its effects, an external operation by its contract, `lock` always, `load` and `store` never, a function value, a slot of an interface and a requirement always |
+| `Bound`, `Await` | always |
+| `Leave` with `ThrowExit` | always. Its edge is `left`, as for every `Leave`; it has no `failed` edge. |
+| `Call` | as the target says: an instance by its effects, an external operation by its contract (from part 9 on; until then as if it can fail), `lock` always, `load` and `store` never, a function value, a slot of an interface and a requirement always |
 | others | never |
 
 Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
 
 **Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order of the operations. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
 
-**Work.** Each visit of an operation charges one unit at its origin, each key of a join one at the operation that joins.
+**Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 
 ## 6. Rules and evidence
 
