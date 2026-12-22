@@ -56,7 +56,8 @@ export class Request implements ImplicitlyCopyable {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
         }
         if (!is<Identifier>(data)) return unwritten(this.node);
-        const value = context.bindings.value(this.node);
+        const value = context.bindings.requireValue(this.node, reports);
+        if (value === null) return faulty(context, rows, this.node);
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);
         if (local === null) {
