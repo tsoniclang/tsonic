@@ -1,40 +1,67 @@
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
 import { Capture, ClosureBuild } from "../core/build.js";
+import type { ClosureId } from "../core/key.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import { Borrow, Move } from "../core/transfer.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import type { NodeId } from "../syntax/node.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { type ArrowValue, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression } from "../typing/expressions.js";
 import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "./frame.js";
 import { named, projected, rootOf } from "./places.js";
 
-export class LoweredClosure {
-    readonly arrow: NodeId;
-    readonly type: TypeId;
-    readonly body: Body;
+// The arrows of a group, by the number of the closure.
+export class Arrows {
+    private nodes: IdList<Node>;
+    private types: IdList<TypeRow>;
 
-    constructor(arrow: NodeId, type: TypeId, body: owned<Body>) {
-        this.arrow = arrow;
-        this.type = type;
-        this.body = move(body);
+    constructor() {
+        this.nodes = new IdList<Node>();
+        this.types = new IdList<TypeRow>();
     }
+
+    count(): uint32 { return this.nodes.count(); }
+
+    add(this: mut<Arrows>, node: NodeId, type: TypeId): void {
+        this.nodes.append(node);
+        this.types.append(type);
+    }
+
+    // The same in the order of the nodes. A contextual arrow can be typed after a later argument.
+    insert(this: mut<Arrows>, node: NodeId, type: TypeId): void {
+        this.add(node, type);
+        for (let at = this.nodes.count() - 1; at > 0 && this.nodes.at(at - 1).position > node.position; at -= 1) {
+            const later = this.nodes.at(at - 1);
+            const other = this.types.at(at - 1);
+            this.nodes.replace(at, later);
+            this.types.replace(at, other);
+            this.nodes.replace(at - 1, node);
+            this.types.replace(at - 1, type);
+        }
+    }
+
+    append(this: mut<Arrows>, other: Arrows): void {
+        for (let i: uint32 = 0; i < other.nodes.count(); i += 1) this.add(other.nodes.at(i), other.types.at(i));
+    }
+
+    node(closure: ClosureId): NodeId { return this.nodes.at(closure.position); }
+    type(closure: ClosureId): TypeId { return this.types.at(closure.position); }
 }
 
-// The body of a function and those of all arrows inside, in the order of their nodes.
+// The body of a function, and those of all arrows inside in the order of their nodes.
 export class Lowered {
-    body: Body;
-    closures: List<LoweredClosure>;
+    readonly arrows: Arrows;
+    bodies: List<Body>;
 
-    constructor(body: owned<Body>, closures: owned<List<LoweredClosure>>) {
-        this.body = move(body);
-        this.closures = move(closures);
+    constructor(arrows: owned<Arrows>, bodies: owned<List<Body>>) {
+        this.arrows = move(arrows);
+        this.bodies = move(bodies);
     }
 }
 

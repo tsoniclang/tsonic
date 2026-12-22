@@ -80,6 +80,7 @@ export interface Targets {
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
+    open(type: TypeId): boolean;
     receiver(node: NodeId): NodeId | null;
     span(node: NodeId): Span;
 }

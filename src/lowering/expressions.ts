@@ -1,5 +1,5 @@
 import { Arena } from "../base/arena.js";
-import { CallableConstant } from "../core/constant.js";
+import { CallableConstant, StaticConstant } from "../core/constant.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
@@ -8,7 +8,7 @@ import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, Negation, Read,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, Negation, Read, StaticRead,
     ShortCircuit, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -46,6 +46,10 @@ class Expressions {
         const op = row.meaning;
         if (is<Scalar>(op) || is<string>(op)) {
             this.put(constant(frame, row.type, op));
+            return;
+        }
+        if (is<StaticRead>(op)) {
+            this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
             return;
         }
         if (is<DefaultObject>(op)) {
@@ -209,7 +213,7 @@ class Expressions {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.
             if (op.retain) this.put(source);
-            value = tested(frame, rows.expressions.at(op.subject).node, op, source);
+            value = tested(frame, rows.expressions.at(op.subject), op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
             const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
             const yes = presentArm(frame, rows, row, fork, this.values);

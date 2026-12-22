@@ -30,7 +30,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of a function value whose body is known (part 6) | if this body can let an error out |
 | `Call` of another function value, an interface or an open target | always |
 | `Call` of a built-in operation | `lock` |
-| `Bound`, `Await` | always. An index that is known to be inside has no `Bound`. |
+| `Await` | always |
+| `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
 
 `Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.

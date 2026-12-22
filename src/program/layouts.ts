@@ -12,7 +12,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../platform/li
 import { ClassHeader, FieldHeader, type Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import { kindFixedArray, kindNominal, kindUnion } from "../types/domains.js";
+import { kindCallable, kindFixedArray, kindNominal, kindUnion } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -117,7 +117,7 @@ export class Layouts {
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !kind.same(kindCallable)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -138,6 +138,11 @@ export class Layouts {
         const kind = types.kind(type);
         if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
         if (reports.stopped()) return false;
+        if (kind.same(kindCallable)) {
+            // Only the value knows what it owns.
+            this.releases.mark(type);
+            return reports.admitWork(chargePublication, 1, site);
+        }
         if (kind.same(kindUnion)) {
             const count = types.alternativeCount(type);
             if (!reports.admitWork(chargePublication, count, site)) return false;
@@ -177,7 +182,7 @@ export class Layouts {
             let parts = new IdList<CleanupPart>();
             if (kind.same(kindFixedArray)) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
-            } else {
+            } else if (kind.same(kindUnion)) {
                 for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));

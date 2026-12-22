@@ -14,7 +14,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/pool | `Pool` stores lists of identities of any row type | meaning of a row |
 | core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
-| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable; `ChangedElement` | literals without a type |
+| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable and template-only static terms, plus `ChangedElement` | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
@@ -73,6 +73,8 @@ There are two kinds of input to an operation:
 
 A temporary is written once on every path and taken once at most.
 
+A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `FixedArray<int32, N>`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
+
 ## 3. Operations
 
 `Operation` is a union. Every operation has an `Origin`. "May fail" means that the operation itself can leave through the error edge.
@@ -90,7 +92,7 @@ A temporary is written once on every path and taken once at most.
 | `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
-| `Bound` | index, length | continues only if the index is below the length | yes |
+| `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
 | `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |

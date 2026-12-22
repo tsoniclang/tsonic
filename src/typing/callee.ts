@@ -1,15 +1,18 @@
 import { IdList } from "../base/id-list.js";
-import { issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
+import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameters } from "../names/inputs.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { permitsTransfer } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindVoid } from "../types/domains.js";
 import { noArguments, sameTypeId, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Context, unwritten } from "./context.js";
+import { writtenType } from "./static.js";
 import { Selected } from "./targets.js";
 
 // A class head starts with its name. A call's type argument list starts with the first argument.
@@ -24,26 +27,38 @@ class WrittenArguments implements ImplicitlyCopyable {
         this.first = first;
     }
 
-    private argument(context: Context, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
-        const actual = context.headers.typeAt(site);
-        if (actual === null) return unwritten(site);
+    private argument(context: mut<Context>, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
+        const domain = context.headers.types().bounds.binderDomain(this.declaration, index);
+        const actual = writtenType(context, site, binder, domain, reports);
+        if (actual === null) return null;
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
+        if (types.kind(actual).same(kindVoid)) {
+            const reason = context.headers.valueRequirement(this.declaration, index);
+            if (reason !== null) {
+                reports.report(reason.missing(syntax.span(site)));
+                return null;
+            }
+        }
         const arity = types.bounds.binderArity(this.declaration, index);
         const found = types.constructorArity(actual);
         if (arity !== found) {
             reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, found));
             return null;
         }
-        const domain = types.bounds.binderDomain(this.declaration, index);
         if (!sameTypeId(domain, types.staticDomain(actual))) {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+            return null;
+        }
+        const permission = types.bounds.transferBound(this.declaration, index);
+        if (!permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
+            if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }
         return actual;
     }
 
-    read(context: Context, reports: mut<Reports>): IdList<TypeRow> | null {
+    read(context: mut<Context>, reports: mut<Reports>): IdList<TypeRow> | null {
         const syntax = context.bindings.syntax();
         const parameters = typeParameters(syntax, context.bindings.definition(this.declaration));
         const expected: uint32 = parameters === null ? 0 : syntax.childCount(parameters);
@@ -56,8 +71,9 @@ class WrittenArguments implements ImplicitlyCopyable {
         let actuals = new IdList<TypeRow>();
         if (parameters !== null) {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const node = syntax.child(this.supplied, slot + this.first);
-                const type = this.argument(context, slot, node, syntax.child(parameters, slot), reports);
+                const node = context.bindings.syntax().child(this.supplied, slot + this.first);
+                const binder = context.bindings.syntax().child(parameters, slot);
+                const type = this.argument(context, slot, node, binder, reports);
                 if (type === null) return null;
                 actuals.append(type);
             }
@@ -72,7 +88,7 @@ export function constructed(context: mut<Context>, id: DeclarationId, type: Type
     if (syntax.childCount(target) === 1 && !context.headers.types().open(type)) return type;
     const actuals = new WrittenArguments(id, target, 1).read(context, reports);
     if (actuals === null) return null;
-    const site = syntax.span(target);
+    const site = context.bindings.syntax().span(target);
     const projection = new Application(id, null).bind(context.headers, actuals, site, reports);
     return projection === null ? null : projection.project(context.headers, type, site, reports);
 }
@@ -101,7 +117,7 @@ export class Callee implements ImplicitlyCopyable {
         }
         const actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);
         if (actuals === null) return null;
-        const site = syntax.span(node);
+        const site = context.bindings.syntax().span(node);
         const application = new Application(id, owner);
         const projection = application.bind(context.headers, actuals, site, reports);
         if (projection === null) return null;

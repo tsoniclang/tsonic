@@ -5,7 +5,7 @@ import type { BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
 import { Test } from "../core/compute.js";
-import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, TextConstant } from "../core/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { type Place, type Step, stepType } from "../core/place.js";
@@ -50,7 +50,10 @@ export class References {
         }
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const row = constants.at(new Id<Constant>(run.first + i));
-            if (is<ScalarConstant>(row)) this.types.append(row.type);
+            if (is<StaticConstant>(row)) {
+                this.types.append(row.type);
+                this.types.append(row.term);
+            } else if (is<ScalarConstant>(row)) this.types.append(row.type);
             else if (is<AbsentConstant>(row)) this.types.append(row.type);
             else if (is<CallableConstant>(row)) {
                 this.types.append(row.type);

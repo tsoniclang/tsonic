@@ -1,6 +1,5 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { PairIndex } from "../base/pair-index.js";
 import type { BodyRows } from "../core/body.js";
 import { Widen } from "../core/build.js";
 import { Test } from "../core/compute.js";
@@ -9,25 +8,21 @@ import type { Pool } from "../core/pool.js";
 import { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
-import { kindUnion } from "../types/domains.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { kindNever, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeRow } from "../types/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
 // A type parameter can become a union, or coincide with another arm.
-export function test(types: Types, map: Relocation, source: Pool, row: Test, pool: mut<Pool>): Test {
-    let seen = new PairIndex();
+export function test(types: Types, map: Relocation, row: Test, pool: mut<Pool>): Test {
+    const result = map.matches.lookup(row.result.position, 0);
+    if (result === null) throw new Error("Missing closed test");
+    const matched = new Id<TypeRow>(result);
     let arms = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < row.arms.count; i += 1) {
-        const type = map.type(source.at(row.arms, i));
-        const union = types.kind(type).same(kindUnion);
-        const count: uint32 = union ? types.alternativeCount(type) : 1;
-        for (let j: uint32 = 0; j < count; j += 1) {
-            const arm = union ? types.alternative(type, j) : type;
-            if (seen.insert(arm.position, 0, 0) === null) arms.append(arm);
-        }
-    }
+    if (types.kind(matched).same(kindUnion)) {
+        for (let i: uint32 = 0; i < types.alternativeCount(matched); i += 1) arms.append(types.alternative(matched, i));
+    } else if (!types.kind(matched).same(kindNever)) arms.append(matched);
     return new Test(row.result, row.place, pool.run(arms));
 }
 

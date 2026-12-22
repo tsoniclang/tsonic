@@ -63,4 +63,59 @@ export function checkTemplates(client, check, accepted) {
         ` };
         assert.equal(client().instanceCount(accepted(check(files))), 3);
     });
+
+    test("a type test requires a value type at the written argument, including through another template", () => {
+        const probe = "function probe<T>(): boolean { return is<T>(1); }";
+        const relay = "function relay<U>(): boolean { return probe<U>(); }";
+        const root = "export function run(): boolean { return relay<void>(); }";
+        for (const text of [probe + relay + root, root + relay + probe]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start]), [["SIG01", text.indexOf("void")]]);
+        }
+    });
+
+    test("explicit copy permission is insufficient for an implicit copy bound in a call", () => {
+        const declaration = "class Item implements Copyable {} function f<T extends ImplicitlyCopyable>(): void {}";
+        const root = "export function run(): void { f<Item>(); }";
+        for (const text of [declaration + root, root + declaration]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]]);
+        }
+    });
+
+    test("a generic fixed index is checked against each concrete extent at the source index", () => {
+        const source = (length) => `
+            import { FixedArray } from "tsonic/collections";
+            function first<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[0]; }
+            export function run(a: FixedArray<int32, ${length}>): int32 { return first<${length}>(a); }
+        `;
+        const text = source(0);
+        const rejected = check({ "entry.ts": text });
+        const index = text.indexOf("a[0]");
+        assert.equal(rejected.program, null);
+        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
+            [["INDEX01", index + 2, index, 0, 0]]);
+        const acceptedOne = accepted(check({ "entry.ts": source(1) }));
+        assert.equal(client().instanceCount(acceptedOne), 2);
+    });
+
+    test("explicit static arguments use the binder domain and share identical closed applications", () => {
+        const source = (argument) => `
+            function number<N extends comptime<int8>>(): int8 { return N; }
+            function flag<B extends comptime<boolean>>(): boolean { return B; }
+            export function run(): int8 { return flag<false>() ? number<-128>() : number<${argument}>(); }
+        `;
+        const program = accepted(check({ "entry.ts": source("-128") }));
+        assert.equal(client().instanceCount(program), 3);
+        for (const argument of ["-129", "128", "true"]) {
+            const text = source(argument);
+            const rejected = check({ "entry.ts": text });
+            assert.equal(rejected.program, null);
+            assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]]);
+        }
+    });
 }

@@ -1,7 +1,7 @@
 import type { Arena } from "../base/arena.js";
-import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { Reports } from "../diagnostics/reports.js";
+import type { Lowered } from "../lowering/closures.js";
 import { lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
@@ -34,9 +34,12 @@ export class Source {
     }
 
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
-        reports: mut<Reports>): Body | null {
+        reports: mut<Reports>): Lowered | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) return null;
-        return lower(this.body, new ResolvedTargets(headers, demand), constants, reports);
+        const first = demand.arrows.count();
+        const lowered = lower(this.body, first, new ResolvedTargets(headers, demand), constants, reports);
+        if (lowered !== null) demand.arrows.append(lowered.arrows);
+        return move(lowered);
     }
 }
 

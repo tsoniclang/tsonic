@@ -99,7 +99,10 @@ export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
     readonly length: Operand;
 
-    constructor(index: Operand, length: Operand) {
+    readonly fails: boolean;
+
+    constructor(index: Operand, length: Operand, fails: boolean) {
+        this.fails = fails;
         this.index = index;
         this.length = length;
     }

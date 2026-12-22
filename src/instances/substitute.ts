@@ -9,7 +9,6 @@ import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";
 import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type Step, type Taken, TargetStep } from "../core/place.js";
-import type { Pool } from "../core/pool.js";
 import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -27,7 +26,7 @@ function step(map: Relocation, row: Step): Step {
     return new PayloadStep(map.type(row.type));
 }
 
-function operation(types: Types, map: Relocation, pool: Pool, op: Operation, rows: mut<BodyRows>): Operation {
+function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>): Operation {
     if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
     if (is<Call>(op)) return new Call(op.result, map.target(op.target), op.inputs);
     if (is<Arithmetic>(op)) {
@@ -44,8 +43,12 @@ function operation(types: Types, map: Relocation, pool: Pool, op: Operation, row
         const conversion = new NumericConversion(op.from, op.to, op.policy);
         return new Convert(op.result, conversion, map.operand(op.operand), op.fails);
     }
-    if (is<Bound>(op)) return new Bound(map.operand(op.index), map.operand(op.length));
-    if (is<Test>(op)) return test(types, map, pool, op, rows.pool);
+    if (is<Bound>(op)) {
+        // checks has rejected any invalid constant pair.
+        const known = is<Id<Constant>>(op.index) && is<Id<Constant>>(op.length);
+        return new Bound(map.operand(op.index), map.operand(op.length), op.fails && !known);
+    }
+    if (is<Test>(op)) return test(types, map, op, rows.pool);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
@@ -69,7 +72,7 @@ export function substitute(types: Types, template: Template, map: Relocation, co
     let result = new BodyRows();
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < template.constants.count; i += 1) {
-        output.add(map.value(constants.at(new Id<Constant>(template.constants.first + i))));
+        output.add(map.value(types, constants.at(new Id<Constant>(template.constants.first + i))));
     }
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
@@ -87,7 +90,7 @@ export function substitute(types: Types, template: Template, map: Relocation, co
     }
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const closed = operation(types, map, rows.pool, row.operation, result);
+        const closed = operation(types, map, row.operation, result);
         result.operations.add(new OperationRow(row.origin, closed));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
