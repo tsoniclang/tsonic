@@ -181,6 +181,20 @@ export class HeaderTasks {
         return this.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
     }
 
+    // Only the completed records of the prerequisites are visible while checking their consumers.
+    available(this: mut<HeaderTasks>, request: NeedConstant): origins<Headers, this> {
+        this.signatures.requireOpen();
+        if (this.inputs.pending(request.constant)) throw new Error("Pending initializer type");
+        return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence);
+    }
+
+    term(id: DeclarationId): TypeId | null { return this.rows.term(id); }
+
+    answer(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId, term: TypeId): void {
+        if (!this.resolved(syntax, id)) this.inferConstant(syntax, id, type);
+        this.rows.answer(id, term);
+    }
+
     taskCount(): uint32 { return this.inputs.count(); }
     state(key: HeaderId): HeaderState { return this.inputs.state(key); }
     dependency(id: DeclarationId): HeaderId | null { return this.inputs.forDeclaration(id); }

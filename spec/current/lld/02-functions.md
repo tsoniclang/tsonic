@@ -50,6 +50,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | program/demand | Stable instance identities, queue and reachability | Overload ranking |
 | program/sites | Module rows and source locations for origins | Writing diagnostics |
 | program/declarations | Callable definitions, signatures and body annotations | Computing a type again |
+| program/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
 | program/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
 | project/check | Project admission through final outcome | Public host representation |
 

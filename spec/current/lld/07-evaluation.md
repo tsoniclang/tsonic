@@ -235,4 +235,35 @@ The tests:
 
 ## 12. Open questions
 
-None for the interpreter. The driver part is written with part 7.
+The interpreter has no open decisions. Section 13 specifies the driver.
+
+## 13. Driver
+
+The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after the last answer and validation. The assertion against pending tasks stays in signatures.
+
+| Owner | Responsibility |
+| --- | --- |
+| program/prerequisites | Walk the header and constant dependencies, submit each answer once, distinguish cycles and propagate the original failure |
+| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to the result slot |
+| program/fragments | Lower and verify the request and its callees in a private group |
+| program/evaluation | Read the verified rows on behalf of the machine |
+| program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
+
+### Prerequisites
+
+Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.
+
+The driver asks for a view of completed records while other records wait. The type of the request is `NeedConstant`. The signature stage checks its own declaration dependency and the open phase. The view returned by `HeaderTasks.available(request)` has the type `origins<Headers, this>`, so a live view excludes updates through the original task owner. A delayed annotation can resume within a completed record in either phase. Only the global `publish` path can hand the finished program builder a view after storage closes. It must first obtain the records used by the request. A view has the lifetime of one request and never crosses an update to the headers. The global publication boundary remains closed until all headers have passed validation, domains and storage. An inferred declaration gets its type once. An answer used as a static argument must have the required domain. A use of the same constant in an ordinary expression sees its original value and type.
+
+### Fragments
+
+Check the expression in its declaration context, using the declared type as an expectation if present. Form an ordinary owned return. A request uses a private zero-input signature and has no source-visible callable name. The private group reserves the request first, then follows calls. Each request reserves its reachable callees before evaluation. Verification includes both arms of a branch even when evaluation takes only one. The machine reads module values on demand, and a read of a missing value returns `NeededConstant`. A call whose instance is still missing returns `NeededInstance`. The driver supplies the row before resuming the same machine. Reuse the body queue, effect solver, verifier, retention solver and row writer. The request does not spend a published instance slot. Code used only during evaluation contributes no public entries, constants, layouts or functions. Only a verified request can reach the interpreter.
+
+Read all storage through the same `Source` interface. Share one evaluation account across the project. The result of a scalar request keeps its exact bits. Use the constant writer for structured data. A second request for a type on its active inference path is CONST01. A read of an unfinished value on its active evaluation path is CONST02. A typed dependency can provide a type before its value is demanded. An operation that the compiler cannot run is CONST03. An escaping error is CONST04 with the operation, call chain and requesting site. A limit has its own report and publishes no partial result.
+
+
+### Sharing across requests and publication
+
+One project owns one set of private rows and one account. Adding a request reserves only the new body and the callees whose keys are missing. A second call of the same closed application reads the same verified code. A declaration owns one typed source and one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run.
+
+The entry graph fixes public ids in first-use order. Private ids can differ because an initializer may have reached a helper earlier. The same verified body can be taken over directly only if every referenced instance, closure, constant and layout has the same id. Otherwise publish the reachable rows with their references relocated through the instance remapping walk. Keep the existing proof and its findings. Never publish a private request, expose an unused helper, or select a call again.

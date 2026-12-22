@@ -1,13 +1,14 @@
+import { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill } from "../core/build.js";
 import { Bound, Compare, Convert } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import { ElementStep, type Taken } from "../core/place.js";
-import type { SlotId } from "../core/slot.js";
+import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
@@ -63,7 +64,7 @@ export class Snapshot implements ImplicitlyCopyable {
         const part = this.element;
         const row = rows.expressions.at(this.id);
         unpin(frame, row.node, this.hold);
-        const index = part.known === null ? value : unsigned(frame, part.known);
+        const index = part.known === null || !is<Id<Slot>>(value) ? value : unsigned(frame, part.known);
         const bound = part.bound;
         if (bound !== null) {
             const length = lengthOf(frame, bound);

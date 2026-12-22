@@ -10,12 +10,12 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import type { CallableHeader } from "../signatures/publication.js";
+import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindNominal } from "../types/domains.js";
-import { noArguments } from "../types/type-rows.js";
+import { noArguments, ParameterList, type TypeId } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
@@ -109,8 +109,24 @@ export class Demand {
         return this.keys.intern(key);
     }
 
+    // A fragment returns its value by ownership and has no source-visible callable declaration.
+    fragment(this: mut<Demand>, headers: mut<Headers>, id: DeclarationId, result: TypeId,
+        reports: mut<Reports>): InstanceId | null {
+        if (this.count() !== 0) throw new Error("Expected a private group for evaluation");
+        const key = new InstanceKey(id, null, noArguments);
+        const site = this.span(this.bindings.nameNode(id));
+        const root = this.enter(key, site, false, reports);
+        if (root === null) return null;
+        let types = headers.editTypes();
+        const binding = types.ownedBinding();
+        const signature = types.callable(new ParameterList(), result, binding);
+        this.signatures.append(new CallableHeader(signature, null, result, null));
+        const target = this.selected(root.position);
+        return this.promises.declare(this.bindings, headers, target, reports) ? root : null;
+    }
+
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.count(); i += 1) {
+        for (let i = this.signatures.count(); i < this.count(); i += 1) {
             const key = this.key(i);
             const site = this.span(this.bindings.nameNode(key.declaration));
             const header = signature(headers, key, site, reports);

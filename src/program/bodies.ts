@@ -1,0 +1,125 @@
+import type { Source } from "./translation.js";
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import type { Constant } from "../core/constant.js";
+import { ClosureKey, InstanceKey } from "../core/key.js";
+import { issueDROP03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { GroupCode } from "../instances/template.js";
+import type { Bindings } from "../names/scopes.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/completed.js";
+import { Routine } from "../syntax/declaration.js";
+import type { Selected } from "../typing/targets.js";
+import type { Effects } from "../verify/effects.js";
+import { Demands } from "../verify/demands.js";
+import { publish, publishClosure } from "./declarations.js";
+import { Demand } from "./demand.js";
+import { Groups } from "./groups.js";
+import { ProgramRows } from "./program.js";
+import { Facts, Pending } from "./pending.js";
+import { Templates } from "./templates.js";
+
+// The function, then its arrows in the order of their numbers.
+function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
+    let rest = move(code);
+    publish(bindings, facts.headers, target, rest.take(), rows);
+    while (rest.count() !== 0) {
+        const arrow = new Id<ClosureKey>(rows.closures.count());
+        const type = facts.demand.arrows.type(arrow);
+        publishClosure(facts.headers, facts.demand.arrows.node(arrow), type, rest.take(), rows);
+    }
+}
+
+export class Bodies {
+    private pending: Pending;
+    // The constants of bodies that are only checked.
+    private hidden: Arena<Constant>;
+    private templates: Templates;
+
+    constructor() {
+        this.pending = new Pending();
+        this.hidden = new Arena<Constant>();
+        this.templates = new Templates();
+    }
+
+    private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
+        reports: mut<Reports>): boolean {
+        while (this.pending.count() < demand.count()) {
+            const first = demand.arrows.count();
+            const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
+            if (reports.stopped()) return false;
+            this.pending.add(first, move(bodies));
+        }
+        return true;
+    }
+
+    // The root is a checked expression. Each subsequent request is a declaration selected by its body.
+    fragment(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, source: Source,
+        rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+        const first = source.translate(headers, demand, rows.constants, reports);
+        if (first === null) return false;
+        this.pending.add(0, move(first));
+        return this.publish(headers, demand, rows, reports);
+    }
+
+    private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
+        if (!this.drain(headers, demand, rows.constants, reports)) return false;
+        this.pending.published = demand.close();
+        demand.publish(headers, rows);
+        return true;
+    }
+
+    collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
+        rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+        if (!this.templates.prove(bindings, headers, reports)) return false;
+        if (!this.publish(headers, demand, rows, reports)) return false;
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (headers.bodyResult(id) === null || this.templates.has(id)) continue;
+            if (demand.reserveDefinition(headers, id, reports) === null) return false;
+        }
+        let constants = new Arena<Constant>();
+        if (!this.drain(headers, demand, constants, reports)) return false;
+        this.hidden = move(constants);
+        return true;
+    }
+
+    finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
+        rows: mut<ProgramRows>, reports: mut<Reports>): void {
+        const facts = new Facts(headers, demand);
+        const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
+        if (effects === null) return;
+        const groups = new Groups(facts, effects);
+        let demands = new Demands();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const open = this.pending.take(i);
+            if (open === null) continue;
+            const published = i < this.pending.published;
+            const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, reports);
+            if (reports.stopped()) return;
+            if (code === null || !published || reports.hasErrors()) continue;
+            const target = demand.selected(i);
+            deliver(bindings, facts, target, move(code), rows);
+        }
+        groups.convert(rows.constants, demands);
+        if (this.hooks(bindings, demand, effects, reports)) demands.solve(reports);
+    }
+
+    // A cleanup method lets no error out. Nobody could catch it.
+    private hooks(bindings: Bindings, demand: Demand, effects: Effects, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const id = demand.at(i);
+            if (!demand.layouts.hooked(id) || !effects.fails(new Id<InstanceKey>(i))) continue;
+            const node = bindings.definition(id);
+            const data = syntax.production(node);
+            if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
+            const block = syntax.span(data.body.of(node));
+            if (!reports.report(Finding.plain(issueDROP03, block, demand.layouts.definition(id)))) return false;
+        }
+        return true;
+    }
+}
