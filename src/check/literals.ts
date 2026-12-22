@@ -1,10 +1,11 @@
-import { chargeAlternatives, chargeCandidate } from "../diagnostics/charges.js";
+import { legacyKind, legacyUngroup, formAssign, formCoalesce, formConditional, formConst,
+    formGroupedExpression, formIndex, formLet, formReturn, formStrictEqual, formStrictNotEqual,
+    formUnaryMinus, formUnaryPlus } from "../syntax/legacy.js";
+import { chargeAlternatives, chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueNUM01, issueNUM02 } from "../diagnostics/codes.js";
 import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
-import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpression, formIndex, formLet,
-    formReturn, formStrictEqual, formStrictNotEqual, formUnaryMinus, formUnaryPlus } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { floating } from "../model/core.js";
 import { type NodeId } from "../syntax/node.js";
@@ -106,9 +107,9 @@ export class PendingLiteral {
         if (selected === null || reports.stopped()) return false;
         const type = types.primitive(selected.domain.kind);
         let cursor = node;
-        while (syntax.kind(cursor).same(formGroupedExpression) || syntax.kind(cursor).same(formUnaryMinus)
-            || syntax.kind(cursor).same(formUnaryPlus)) {
-            const action = syntax.kind(cursor).same(formGroupedExpression) ? actGroup : actLiteralSign;
+        while (legacyKind(syntax, cursor).same(formGroupedExpression) || legacyKind(syntax, cursor).same(formUnaryMinus)
+            || legacyKind(syntax, cursor).same(formUnaryPlus)) {
+            const action = legacyKind(syntax, cursor).same(formGroupedExpression) ? actGroup : actLiteralSign;
             builder.decide(cursor, evaluation(action, type));
             cursor = syntax.child(cursor, 0);
         }
@@ -176,7 +177,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
     static joined(syntax: Syntax, builder: BodyBuilder, types: Types, site: NodeId, actual: TypeId,
         formal: TypeId): ChoiceArms | null {
         if (!builder.preparation.inspectingArguments() || !types.kind(actual).same(kindUnion) || !types.kind(formal).same(kindUnion)) return null;
-        const node = syntax.ungroup(site);
+        const node = legacyUngroup(syntax, site);
         const action = builder.action(node);
         if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.position !== actual.position) return null;
         return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.output.ops.coalesce.get(action).present : null, null);
@@ -324,7 +325,7 @@ export class PendingOperands {
 
 export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, site: NodeId,
     pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
-    const kind = syntax.kind(site);
+    const kind = legacyKind(syntax, site);
     const count = syntax.childCount(site);
     const equality = kind.same(formStrictEqual) || kind.same(formStrictNotEqual);
     let context = kind.same(formLet) || kind.same(formConst) || kind.same(formAssign) || kind.same(formReturn)

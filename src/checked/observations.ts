@@ -1,8 +1,10 @@
+import { legacyDecorator, legacyFieldType, legacyFunctionModifier, legacyKind, legacyReadonlyField,
+    legacyRestricted, legacySpelling, legacyTypeParameterCount, legacyTypeParameters, formField,
+    formStaticMethod } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ResultAccess, StandardModule,
     CoreKind, RootKind, FunctionKind } from "../platform/vocabulary.js";
 import { numericName, type NumericKind } from "../model/type-names.js";
-import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { ExternalContract } from "../source/external.js";
@@ -205,7 +207,7 @@ export class CheckedDeclaration {
     }
     functionKind(): FunctionKind {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const modifier = view.data.bindings.syntax().functionModifier(view.data.bindings.definition(view.id));
+        const modifier = legacyFunctionModifier(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
         return modifier === null ? "Ordinary" : modifier.generator ? "Generator" : "Async";
     }
     external(): ExternalContract | null {
@@ -224,17 +226,17 @@ export class CheckedDeclaration {
         const bindings: borrow<Bindings> = view.data.bindings;
         const syntax = bindings.syntax();
         const field = bindings.definition(view.id);
-        if (!syntax.kind(field).same(formField)) throw new Error("Not a field declaration");
-        return resultAccess(view.data.headers.loanAccess(bindings, syntax.fieldType(field)));
+        if (!legacyKind(syntax, field).same(formField)) throw new Error("Not a field declaration");
+        return resultAccess(view.data.headers.loanAccess(bindings, legacyFieldType(syntax, field)));
     }
     typeParameterCount(): uint32 {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().typeParameterCount(view.data.bindings.definition(view.id));
+        return legacyTypeParameterCount(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     typeParameter(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const list = view.data.bindings.syntax().typeParameters(view.data.bindings.definition(view.id));
+        const list = legacyTypeParameters(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
         if (list === null) invalidRange("No type parameters");
         return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(list, position).position);
     }
@@ -247,17 +249,17 @@ export class CheckedDeclaration {
 
     isPrivate(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().restricted(view.data.bindings.definition(view.id));
+        return legacyRestricted(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     isReadonlyField(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().readonlyField(view.data.bindings.definition(view.id));
+        return legacyReadonlyField(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     decorator(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const site = view.data.bindings.syntax().decorator(view.data.bindings.definition(view.id));
+        const site = legacyDecorator(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
         return site === null ? null : issueCredential(view.data.refs.node, site.position);
     }
 
@@ -267,7 +269,7 @@ export class CheckedDeclaration {
     }
     name(): string {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().spelling(view.data.bindings.nameNode(view.id));
+        return legacySpelling(view.data.bindings.syntax(), view.data.bindings.nameNode(view.id));
     }
     exported(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
@@ -304,7 +306,7 @@ export class CheckedEntry {
     name(): string {
         const view = readRecord(this, this.slot, "CheckedEntry");
         const name = view.data.bindings.nameNode(view.record.declaration());
-        return view.data.bindings.syntax().spelling(name);
+        return legacySpelling(view.data.bindings.syntax(), name);
     }
 
     declaration(): DeclarationRef {
@@ -355,7 +357,7 @@ export class CheckedEntry {
         const view = readRecord(this, this.slot, "CheckedEntry");
         const declaration = view.record.declaration();
         const parent = view.data.bindings.parent(declaration);
-        if (parent === null || view.data.bindings.syntax().kind(view.record.functionNode()).same(formStaticMethod)) return null;
+        if (parent === null || legacyKind(view.data.bindings.syntax(), view.record.functionNode()).same(formStaticMethod)) return null;
         const context = view.data.bodies.context(view.data.bodies.contextOf(view.id));
         const key = context.specialization;
         const receiver = key === null ? view.data.headers.declaredType(view.data.bindings.syntax(), parent) : view.data.bodies.instance(key).receiver;

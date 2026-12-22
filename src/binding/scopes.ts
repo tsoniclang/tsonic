@@ -1,8 +1,9 @@
+import { legacyBody, legacyConstantValue, legacyConstraintHead, legacyIsExported, legacyKind, legacyNameId,
+    legacyParameter, legacySpelling, legacyUngroup, formBlock, formClass, formConstructorName, formField,
+    formFor, formMember, formModuleConstant, formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { chargeBinding } from "../diagnostics/charges.js";
+import { chargeBinding } from "../diagnostics/dimensions.js";
 import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
-import { formBlock, formClass, formConstructorName, formField, formFor, formMember, formModuleConstant,
-    formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
 import { type DeclarationId, type ScopeId, type DeclarationDomain, type ScopeDomain } from "../base/ids.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
@@ -42,11 +43,11 @@ export class Bindings {
     broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
     missingValue(node: NodeId, reports: mut<Reports>): null {
         const syntax = this.syntax();
-        const key = syntax.nameId(node);
+        const key = legacyNameId(syntax, node);
         if (this.broken(key, false)) return null;
         const imported = this.symbols.importedType(key);
-        reports.report(imported === null ? Finding.named(issueBIND04, syntax.span(node), syntax.spelling(node), null)
-            : Finding.named(issueLINK06, syntax.span(node), syntax.spelling(node), syntax.span(imported)));
+        reports.report(imported === null ? Finding.named(issueBIND04, syntax.span(node), legacySpelling(syntax, node), null)
+            : Finding.named(issueLINK06, syntax.span(node), legacySpelling(syntax, node), syntax.span(imported)));
         return null;
     }
 
@@ -87,7 +88,7 @@ export class Bindings {
     }
 
     fieldCount(owner: DeclarationId): uint32 {
-        if (!this.tree.kind(this.definition(owner)).same(formClass)) throw new Error("Expected a class layout");
+        if (!legacyKind(this.tree, this.definition(owner)).same(formClass)) throw new Error("Expected a class layout");
         return this.rows.fieldSlots.at(owner.position);
     }
 
@@ -99,7 +100,7 @@ export class Bindings {
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
-        if (!this.tree.kind(this.definition(field)).same(formField) || !this.tree.belongsTo(field.position, owner.position)) {
+        if (!legacyKind(this.tree, this.definition(field)).same(formField) || !this.tree.belongsTo(field.position, owner.position)) {
             throw new Error("Field outside receiver class");
         }
         return this.rows.fieldSlots.at(field.position);
@@ -122,18 +123,18 @@ export class Bindings {
         const syntax = this.syntax();
         const destination = syntax.fileOf(this.definition(owner));
         const name = syntax.fileOf(site).position === destination.position
-            ? syntax.nameId(site) : destination.findName(syntax.spelling(site));
+            ? legacyNameId(syntax, site) : destination.findName(legacySpelling(syntax, site));
         if (name === null) return null;
         const member = members.lookup(owner.position, name.position + 1);
         return member === null ? null : this.declarationAt(member);
     }
 
     blockScope(id: DeclarationId): ScopeId {
-        return this.scopeOf(this.tree.body(this.definition(id)));
+        return this.scopeOf(legacyBody(this.tree, this.definition(id)));
     }
 
     scopeOf(block: NodeId): ScopeId {
-        const kind = this.tree.kind(block);
+        const kind = legacyKind(this.tree, block);
         if (!kind.same(formBlock) && !kind.same(formFor)) throw new Error("Expected lexical scope");
         return new Id<ScopeDomain>(this.rows.resolutions.at(block.position));
     }
@@ -158,7 +159,7 @@ export class Bindings {
         const local = this.rows.variables.lookup(owner, name.position);
         if (local !== null) return local;
         const parent = syntax.containingDeclaration(owner);
-        if (parent === null || syntax.kind(syntax.definition(owner)).same(formStaticMethod)) return null;
+        if (parent === null || legacyKind(syntax, syntax.definition(owner)).same(formStaticMethod)) return null;
         return this.rows.variables.lookup(parent, name.position);
     }
 
@@ -173,13 +174,13 @@ export class Bindings {
         const syntax = this.syntax();
         if (syntax.childCount(binder) !== 2) return null;
         const bound = syntax.child(binder, 1);
-        const binding = this.coreType(syntax.constraintHead(bound));
+        const binding = this.coreType(legacyConstraintHead(syntax, bound));
         return binding !== null && binding.isComptimeOperation() ? bound : null;
     }
 
     valueParameter(owner: DeclarationId, name: NameId): NodeId | null {
         const slot = this.signaturePosition(owner, name);
-        if (slot !== null) return this.tree.parameter(this.definition(owner), slot);
+        if (slot !== null) return legacyParameter(this.tree, this.definition(owner), slot);
         const input = this.staticParameter(owner, name);
         return input !== null && input.owner.position === owner.position ? input.site : null;
     }
@@ -208,11 +209,11 @@ export class Bindings {
     }
 
     originParameter(signature: NodeId, name: NodeId): uint32 | null {
-        return this.rows.parameters.lookup(signature.position, this.tree.nameId(name).position);
+        return this.rows.parameters.lookup(signature.position, legacyNameId(this.tree, name).position);
     }
 
     private typeCode(site: NodeId): uint32 {
-        const form = this.tree.kind(site);
+        const form = legacyKind(this.tree, site);
         if (!form.same(formTypeHead) && !form.same(formTypeName)) throw new Error("Not a type occurrence");
         return this.rows.resolutions.at(site.position);
     }
@@ -284,16 +285,16 @@ export class Bindings {
 
     callTarget(owner: DeclarationId, call: NodeId): ValueBinding | null {
         const syntax = this.syntax();
-        const name = syntax.ungroup(syntax.child(call, 0));
-        return syntax.kind(name).same(formValueName) ? this.expressionValue(owner, name) : null;
+        const name = legacyUngroup(syntax, syntax.child(call, 0));
+        return legacyKind(syntax, name).same(formValueName) ? this.expressionValue(owner, name) : null;
     }
 
     finFactory(owner: DeclarationId, call: NodeId): CoreDeclaration | null {
         const syntax = this.syntax();
-        const member = syntax.ungroup(syntax.child(call, 0));
-        if (!syntax.kind(member).same(formMember) || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
-        const base = syntax.ungroup(syntax.child(member, 0));
-        if (!syntax.kind(base).same(formValueName)) return null;
+        const member = legacyUngroup(syntax, syntax.child(call, 0));
+        if (!legacyKind(syntax, member).same(formMember) || legacySpelling(syntax, syntax.child(member, 1)) !== "from") return null;
+        const base = legacyUngroup(syntax, syntax.child(member, 0));
+        if (!legacyKind(syntax, base).same(formValueName)) return null;
         const value = this.coreValue(this.expressionValue(owner, base));
         return value !== null && value.isCollection() && value.name === "Fin" ? value : null;
     }
@@ -301,9 +302,9 @@ export class Bindings {
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const definition = this.definition(owner);
-        if (!syntax.kind(definition).same(formModuleConstant)) return this.value(this.blockScope(owner), node);
-        if ((!syntax.kind(node).same(formValueName) && !syntax.kind(node).same(formConstructorName))
-            || node.position < syntax.constantValue(definition).position || node.position >= this.extent(owner)) {
+        if (!legacyKind(syntax, definition).same(formModuleConstant)) return this.value(this.blockScope(owner), node);
+        if ((!legacyKind(syntax, node).same(formValueName) && !legacyKind(syntax, node).same(formConstructorName))
+            || node.position < legacyConstantValue(syntax, definition).position || node.position >= this.extent(owner)) {
             throw new Error("Expected value in this initializer");
         }
         const row = this.rows.resolutions.at(node.position);
@@ -313,13 +314,13 @@ export class Bindings {
     value(scope: ScopeId, node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const owner = this.ownerOf(scope);
-        if (owner === null || (!syntax.kind(node).same(formValueName) && !syntax.kind(node).same(formConstructorName))
+        if (owner === null || (!legacyKind(syntax, node).same(formValueName) && !legacyKind(syntax, node).same(formConstructorName))
             || node.position <= this.blockNode(scope).position || node.position >= syntax.subtreeEnd(this.blockNode(scope))) {
             throw new Error("Expected value in this module");
         }
         const row = this.rows.resolutions.at(node.position);
         if (row !== 0) return ValueBinding.localValue(new Id<Node>(row - 1));
-        const name = syntax.nameId(node);
+        const name = legacyNameId(syntax, node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return ValueBinding.parameter(position);
         const parameter = this.staticParameter(owner, name);
@@ -336,11 +337,11 @@ export class Bindings {
 
     moduleValue(node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
-        const name = syntax.nameId(node);
+        const name = legacyNameId(syntax, node);
         const value = this.symbols.value(this.rows.heads, name, false);
         if (value !== null) return value;
         if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
-        const text = syntax.spelling(node);
+        const text = legacySpelling(syntax, node);
         if (text === "undefined") return absentValue;
         const core = this.core().prelude ? this.core().lookup(coreModule, text) : null;
         const role = valueRole(core);
@@ -348,7 +349,7 @@ export class Bindings {
     }
 
     exported(id: DeclarationId): boolean {
-        return this.tree.isExported(this.definition(id));
+        return legacyIsExported(this.tree, this.definition(id));
     }
 
     static resolve(syntax: owned<Syntax>, rows: owned<BindingRows>, symbols: owned<Links>, reports: mut<Reports>): Bindings | null {

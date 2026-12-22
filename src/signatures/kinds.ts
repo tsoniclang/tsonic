@@ -1,7 +1,8 @@
+import { legacyConstraintHead, legacyKind, legacyTypeParameters, formGroupedType, formIntegerArgument,
+    formInterface, formTypeName } from "../syntax/legacy.js";
 import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
-import { chargeLiteral } from "../diagnostics/charges.js";
-import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
+import { chargeLiteral } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
 import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
@@ -17,12 +18,12 @@ import type { Types } from "../types/formation.js";
 import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
 function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
-    const head = syntax.constraintHead(bound);
+    const head = legacyConstraintHead(syntax, bound);
     const binding = bindings.coreType(head);
     if (binding === null) return 0;
     if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
-        if (syntax.kind(argument).same(formIntegerArgument)) {
+        if (legacyKind(syntax, argument).same(formIntegerArgument)) {
             const span = syntax.span(argument);
             if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return 0;
             let value = new Literal(false);
@@ -71,7 +72,7 @@ export class Kinds {
 
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
-        const parameters = syntax.typeParameters(bindings.definition(owner));
+        const parameters = legacyTypeParameters(syntax, bindings.definition(owner));
         if (parameters === null) return true;
         let shape: uint32 = 0;
         for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
@@ -82,12 +83,12 @@ export class Kinds {
                 let transfer: TransferCapability | null = null;
                 for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                     const bound = syntax.child(binder, index);
-                    const head = syntax.constraintHead(bound);
+                    const head = legacyConstraintHead(syntax, bound);
                     const role = bindings.coreType(head);
                     if (role === null) {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
-                        if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
+                        if (legacyKind(syntax, source.site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
                         else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
@@ -134,7 +135,7 @@ export class Kinds {
     expect(this: mut<Kinds>, syntax: Syntax, types: Types, target: NodeId, owner: DeclarationId,
         reports: mut<Reports>): boolean {
         if (this.restricted.lookup(owner.position, 0) === null) return true;
-        const parameters = syntax.typeParameters(syntax.definition(owner.position));
+        const parameters = legacyTypeParameters(syntax, syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
         if (this.constrained.lookup(owner.position, 0) !== null) appendRow(this.applications, new Application(owner, target));
@@ -147,8 +148,8 @@ export class Kinds {
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
-            while (syntax.kind(site).same(formGroupedType)) site = syntax.child(site, 0);
-            if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.position, 0, binder.position);
+            while (legacyKind(syntax, site).same(formGroupedType)) site = syntax.child(site, 0);
+            if (legacyKind(syntax, site).same(formTypeName)) this.requests.insert(site.position, 0, binder.position);
             else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;

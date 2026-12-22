@@ -1,6 +1,6 @@
+import { legacyKind, legacyLoopBody, legacyLoopStep, legacyLoopTest, formBlock, formFor } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { chargeSpecialization } from "../diagnostics/charges.js";
-import { formBlock, formFor } from "../syntax/forms.js";
+import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { type ExitReason, exitNormal } from "./control.js";
 import { type NodeList } from "../syntax/node.js";
 import type { ReleaseSlot } from "./release-profile.js";
@@ -188,11 +188,11 @@ export class CheckedScopes {
             this.bySite.pop();
             popRow(this.releases);
         }
-        const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
+        const start = legacyLoopTest(syntax, loop) ?? legacyLoopStep(syntax, loop) ?? legacyLoopBody(syntax, loop);
         const end = syntax.subtreeEnd(loop);
         for (let position = start.position; position < end; position += 1) {
             const node = new Id<Node>(position);
-            const kind = syntax.kind(node);
+            const kind = legacyKind(syntax, node);
             if (!kind.same(formBlock) && !kind.same(formFor)) continue;
             const slot = bindings.scopeOf(node).position - this.first().position;
             if (slot < rowCount(this.ranges)) replaceRow<ScopeExits | null>(this.ranges, slot, null);

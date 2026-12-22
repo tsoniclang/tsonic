@@ -1,4 +1,5 @@
-import { chargeFlow } from "../diagnostics/charges.js";
+import { legacyCatchBody, legacyCatchClause, legacyCatchParameter, legacyFinallyBody, legacyTryBody } from "../syntax/legacy.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
@@ -54,7 +55,7 @@ class Handler {
         this.finalMark = 0;
         this.catches = false;
         this.finalizes = false;
-        this.section = syntax.tryBody(site);
+        this.section = legacyTryBody(syntax, site);
         this.closing = false;
         this.pendingOwner = null;
         this.site = site;
@@ -63,7 +64,7 @@ class Handler {
         this.pending = pending;
         this.outer = outer;
         this.split = writes.journal.split(site);
-        this.finalizer = syntax.finallyBody(site);
+        this.finalizer = legacyFinallyBody(syntax, site);
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: mut<Headers>, writes: mut<Initialization>, exit: Completion,
@@ -85,9 +86,9 @@ class Handler {
     }
 
     boundary(syntax: Syntax, block: NodeId): NodeId {
-        const body = syntax.catchBody(this.site);
+        const body = legacyCatchBody(syntax, this.site);
         if (body !== null && body.position === this.section.position && body.position === block.position) {
-            return syntax.catchParameter(this.site) ?? block;
+            return legacyCatchParameter(syntax, this.site) ?? block;
         }
         return block;
     }
@@ -119,8 +120,8 @@ class Handler {
             if (this.finalizer !== null && !writes.journal.collect(this.split.mark, this.site.position, this.combined, headers.editTypes(), span, reports)) return null;
         }
         if (!writes.journal.rewind(this.split.mark, span, reports)) return null;
-        const clause = syntax.catchClause(this.site);
-        const body = syntax.catchBody(this.site);
+        const clause = legacyCatchClause(syntax, this.site);
+        const body = legacyCatchBody(syntax, this.site);
         if (clause !== null && body !== null && this.section.position !== body.position) {
             this.section = body;
             let failures = new Incoming();
@@ -140,7 +141,7 @@ class Handler {
             this.catches = failures.paths !== 0;
             if (!writes.journal.resume(failures, headers.editTypes(), span, reports)) return null;
             builder.decide(clause, evaluation(actCatch, headers.editTypes().primitive(kindVoid)));
-            const parameter = syntax.catchParameter(this.site);
+            const parameter = legacyCatchParameter(syntax, this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
                 const catchParameter = builder.output.ops.addLocalAction(actCatchParameter, error, parameter, error, valueMode);

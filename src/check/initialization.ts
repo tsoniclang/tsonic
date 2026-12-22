@@ -1,11 +1,11 @@
+import { legacyKind, legacyLocalType, legacyParameter, legacyUngroup, formField } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess, chargeCandidate, chargeFlow } from "../diagnostics/charges.js";
+import { chargeAccess, chargeCandidate, chargeFlow } from "../diagnostics/dimensions.js";
 import { issueFIELD01 } from "../diagnostics/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy } from "./action-kinds.js";
-import { formField } from "../syntax/forms.js";
 import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
 import { type NodeList } from "../syntax/node.js";
@@ -77,7 +77,7 @@ export class Initialization {
         if (owner === null) return;
         this.end = owner.position + 1;
         while (this.end < syntax.definitionCount() && syntax.belongsTo(this.end, owner.position)) {
-            if (syntax.kind(syntax.definition(this.end)).same(formField)) this.fields += 1;
+            if (legacyKind(syntax, syntax.definition(this.end)).same(formField)) this.fields += 1;
             this.end += 1;
         }
     }
@@ -227,7 +227,7 @@ export class Initialization {
             return this.places().root(ops.local.get(action).local, ops.local.get(action).storage);
         }
         if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
-            return this.places().root(syntax.parameter(owner, ops.parameter.get(action).parameter), ops.parameter.get(action).storage);
+            return this.places().root(legacyParameter(syntax, owner, ops.parameter.get(action).parameter), ops.parameter.get(action).storage);
         }
         if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) return this.places().root(owner, action.type);
         if (action.kind.same(actPayloadRead) || action.kind.same(actPayloadCopy) || action.kind.same(actPayloadPlace)
@@ -285,8 +285,8 @@ export class Initialization {
         const count = rowCount(this.journal.iterations);
         if (count === 0 || !this.reachable) return;
         const top = count - 1;
-        if (action.kind.same(actBindLocal) && syntax.localType(node) === null) {
-            const value = this.journal.iterationRead(syntax.ungroup(syntax.child(node, 1)));
+        if (action.kind.same(actBindLocal) && legacyLocalType(syntax, node) === null) {
+            const value = this.journal.iterationRead(legacyUngroup(syntax, syntax.child(node, 1)));
             if (value !== null) editRow(this.journal.iterations, top).observe(node, value);
             return;
         }
@@ -495,7 +495,7 @@ export class Initialization {
         if (!reports.admitWork(chargeFlow, this.end - start, syntax.span(exit))) return false;
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);
-            if (!syntax.kind(bindings.definition(field)).same(formField) || this.field(field).ready()) continue;
+            if (!legacyKind(syntax, bindings.definition(field)).same(formField) || this.field(field).ready()) continue;
             if (!reports.report(Finding.plain(issueFIELD01, syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
         }
         return false;

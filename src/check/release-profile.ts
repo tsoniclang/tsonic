@@ -1,9 +1,9 @@
+import { legacyFieldType, legacyKind, formField } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeStorage } from "../diagnostics/charges.js";
+import { chargeStorage } from "../diagnostics/dimensions.js";
 import { issueORIGIN02, issueFINISH02 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
-import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
@@ -244,8 +244,8 @@ export class Releases {
                 for (let index = owner.position + 1; index < end && syntax.belongsTo(index, owner.position); index += 1) {
                     if (!reports.admitWork(chargeStorage, 1, site)) return null;
                     const field = syntax.definition(index);
-                    if (!syntax.kind(field).same(formField)) continue;
-                    if (!headers.loanAccess(bindings, syntax.fieldType(field)).value()) {
+                    if (!legacyKind(syntax, field).same(formField)) continue;
+                    if (!headers.loanAccess(bindings, legacyFieldType(syntax, field)).value()) {
                         if (!detached && !reference) {
                             if (contingent) possible = true;
                             else borrows = true;

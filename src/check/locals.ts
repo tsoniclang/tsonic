@@ -1,10 +1,10 @@
+import { legacyKind, legacyLocalType, formConst, formUninitializedLet, formUsing } from "../syntax/legacy.js";
 import { issueACCESS01, issueBODY02, issueBODY04, issueLOAN01, issueLOCAL01, issueLOCAL02, issueLOCAL03, issueLOCK01 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actConditionalLocalWrite, actDeclareLocal,
     actInitializeLocal, actLocalCopy, actLocalName, actLocalPlace, actLocalRead, actReplaceLocal } from "./action-kinds.js";
-import { formConst, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { type ResultMode, valueMode } from "../types/origins.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Resources } from "./release.js";
@@ -29,10 +29,10 @@ import { selectedSignature } from "./call-targets.js";
 export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     reports: mut<Reports>): Action | null {
     const name = syntax.child(node, 0);
-    const annotation = syntax.localType(node);
+    const annotation = legacyLocalType(syntax, node);
     const declared = annotation === null ? null : headers.typeAt(annotation);
     if (annotation !== null && declared === null) return null;
-    const empty = syntax.kind(node).same(formUninitializedLet);
+    const empty = legacyKind(syntax, node).same(formUninitializedLet);
     const source = empty ? null : syntax.child(node, syntax.childCount(node) - 1);
     const value = source === null ? null : builder.actionType(source);
     if (source !== null && value === null) return null;
@@ -109,7 +109,7 @@ export class LocalFlow {
         const origin = syntax.child(local, 0);
         const trial = builder.preparation.trial();
         const captured = this.writes.captured(local);
-        if (!trial && syntax.kind(local).same(formUsing) && (captured || position.destination() || !position.receiver())) {
+        if (!trial && legacyKind(syntax, local).same(formUsing) && (captured || position.destination() || !position.receiver())) {
             reports.report(Finding.plain(issueLOCK01, syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -126,7 +126,7 @@ export class LocalFlow {
             reports.report(Finding.plain(issueACCESS01, syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!trial && position.destination() && syntax.kind(local).same(formConst)) {
+        if (!trial && position.destination() && legacyKind(syntax, local).same(formConst)) {
             reports.report(Finding.plain(issueLOCAL02, syntax.span(node), syntax.span(origin)));
             return null;
         }

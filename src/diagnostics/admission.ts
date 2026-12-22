@@ -3,10 +3,10 @@ import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import type { ProjectLimits } from "../source/limits.js";
 import type { ModuleKey } from "../source/project.js";
 import { Charge } from "./charge.js";
-import { budgetBytes, budgetModules, budgetWork } from "./charges.js";
+import { budgetBytes, budgetModules, budgetWork } from "./dimensions.js";
 import { Counter } from "./counter.js";
 import type { InputIssue } from "./input.js";
-import { LimitIssue } from "./limits.js";
+import { LimitIssue } from "./refusal.js";
 
 class Inventory {
     work: Counter;

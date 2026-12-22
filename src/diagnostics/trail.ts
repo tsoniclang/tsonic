@@ -2,7 +2,7 @@ import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Charge } from "./charge.js";
-import { chargeConstant } from "./charges.js";
+import { chargeConstant } from "./dimensions.js";
 
 export class EvaluationSite implements ImplicitlyCopyable {
     readonly span: Span;

@@ -1,4 +1,4 @@
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

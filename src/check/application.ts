@@ -1,8 +1,8 @@
+import { legacyKind, legacyParameter, legacyParameterCount, legacyTypeParameters, formExternalFunction } from "../syntax/legacy.js";
 import { typeName } from "../model/type-names.js";
-import { chargeSelection } from "../diagnostics/charges.js";
+import { chargeSelection } from "../diagnostics/dimensions.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
-import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -42,7 +42,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         reports.report(Finding.plain(issueENTRY04, other, syntax.span(bindings.nameNode(id))));
         return null;
     }
-    if (id === null || exported === null || syntax.kind(bindings.definition(id)).same(formExternalFunction)) {
+    if (id === null || exported === null || legacyKind(syntax, bindings.definition(id)).same(formExternalFunction)) {
         if (file.parsed.complete()) {
             const end = file.parsed.unit().text().length;
             const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));
@@ -51,13 +51,13 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         return null;
     }
     const definition = bindings.definition(id);
-    const list = syntax.typeParameters(definition);
+    const list = legacyTypeParameters(syntax, definition);
     if (list !== null) {
         reports.report(Finding.plain(issueENTRY05, syntax.span(list), null));
         return null;
     }
-    if (syntax.parameterCount(definition) !== 0) {
-        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.parameter(definition, 0)), null));
+    if (legacyParameterCount(syntax, definition) !== 0) {
+        reports.report(Finding.plain(issueENTRY03, syntax.span(legacyParameter(syntax, definition, 0)), null));
         return null;
     }
     const kind = headers.types().kind(headers.resultType(syntax, id));

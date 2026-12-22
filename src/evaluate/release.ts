@@ -1,4 +1,4 @@
-import { chargeConstant } from "../diagnostics/charges.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
 import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";

@@ -1,5 +1,6 @@
+import { legacyKind, legacyLoopBody, legacyTryBody, type SyntaxForm, formBlock, formBreak, formContinue,
+    formFor, formTry, formWhile } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { type SyntaxForm, formBlock, formBreak, formContinue, formFor, formTry, formWhile } from "../syntax/forms.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -192,7 +193,7 @@ export class Control {
     point(syntax: Syntax): ControlPoint {
         if (this.index > this.limit) throw new Error("Skipped control edge");
         if (this.index === this.limit) return this.edge;
-        const kind = syntax.kind(this.statement());
+        const kind = legacyKind(syntax, this.statement());
         if (kind.same(formTry)) return startTry;
         if (kind.same(formWhile) || kind.same(formFor)) return openLoop;
         return kind.same(formBlock) ? enterBlock : nextSource;
@@ -200,7 +201,7 @@ export class Control {
 
     protect(this: mut<Control>, syntax: Syntax): void {
         const node = this.statement();
-        const body = syntax.tryBody(node);
+        const body = legacyTryBody(syntax, node);
         if (this.regions === null) this.regions = createList<Protection>();
         appendRow(this.regions, new Protection(node, body, this.proof, this.edge, this.limit));
         this.index = body.position;
@@ -244,7 +245,7 @@ export class Control {
         this.limit = syntax.subtreeEnd(node);
         this.reachable = reached && outcome.first;
         this.proof = this.reachable ? nextStatement | nextOrBreak : 0;
-        this.index = syntax.loopBody(node).position;
+        this.index = legacyLoopBody(syntax, node).position;
     }
 
     jump(this: mut<Control>, kind: ExitReason): void {

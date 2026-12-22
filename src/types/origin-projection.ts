@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { chargeSubstitution } from "../diagnostics/charges.js";
+import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import { type DeclarationList } from "../base/id-lists.js";
 import { type DeclarationId, type TypeId, type DeclarationDomain } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";

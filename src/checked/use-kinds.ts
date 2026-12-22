@@ -1,6 +1,6 @@
+import { type SyntaxForm } from "../syntax/legacy.js";
 import type { NodeKind, UseKind } from "../platform/vocabulary.js";
 import { Error, Fin, FixedArray } from "../platform/core.js";
-import type { SyntaxForm } from "../syntax/forms.js";
 import type { Bodies } from "../check/body-data.js";
 import { type ContextId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

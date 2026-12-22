@@ -4,7 +4,7 @@ import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operati
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
 import { arrowBeforeAlternative, beginsArrow } from "./arrow-lookahead.js";
-import { chargeExpression, chargeParameter } from "../diagnostics/charges.js";
+import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenQuestion, tokenRBracket, tokenRParen, tokenName } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";

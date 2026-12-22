@@ -1,6 +1,6 @@
-import { chargeLiteral } from "../diagnostics/charges.js";
+import { legacyKind, formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/legacy.js";
+import { chargeLiteral } from "../diagnostics/dimensions.js";
 import { domainFloat32, domainFloat64, kindBoolean, numeric } from "../model/type-kinds.js";
-import { formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/forms.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -13,7 +13,7 @@ import { Scalar, truth } from "../types/value.js";
 
 export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, domain: TypeId,
     reports: mut<Reports>): TypeId | null {
-    const form = syntax.kind(node);
+    const form = legacyKind(syntax, node);
     if (form.same(formTrueArgument) || form.same(formFalseArgument)) {
         return types.kind(domain).same(kindBoolean) ? types.constant(truth(form.same(formTrueArgument))) : null;
     }

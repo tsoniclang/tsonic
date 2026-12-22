@@ -1,8 +1,8 @@
-import { chargeRelation } from "../diagnostics/charges.js";
+import { legacyFieldType, legacyKind, formField, formMethod } from "../syntax/legacy.js";
+import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard } from "../model/type-kinds.js";
-import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
 import { type DeclarationId, type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
@@ -107,13 +107,13 @@ class Derivation {
                 && syntax.belongsTo(member, target.position); member += 1) {
                 if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
-                if (syntax.kind(field).same(formMethod) && (demand.capability.send
+                if (legacyKind(syntax, field).same(formMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
-                if (!syntax.kind(field).same(formField)) continue;
+                if (!legacyKind(syntax, field).same(formField)) continue;
                 const type = annotations.get(field);
-                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, legacyFieldType(syntax, field)))) return false;
                 this.demand(next, type, demand.capability);
             }
         }

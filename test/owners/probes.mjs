@@ -36,6 +36,12 @@ class Origin {
 }
 `;
 
+function legacyMethod(method) {
+    if (method.owner !== "Syntax") return null;
+    const name = "legacy" + method.name[0].toUpperCase() + method.name.slice(1);
+    return modules["syntax/legacy.ts"].split(" ").includes(name) ? name : null;
+}
+
 function call(m) {
     switch (m.name) {
         case "useKind": return "new KindNames().use(bodies, site, context)";
@@ -84,6 +90,10 @@ export async function probes(map) {
             }
         }
     }
+    for (const method of methods) {
+        const name = legacyMethod(method);
+        if (name) values.add(name);
+    }
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@owners/" + path.slice(0,-3);
         map(specifier,path);
@@ -93,7 +103,9 @@ export async function probes(map) {
     lines.push(helpers);
     for (const m of methods) {
         if (!m.owner) lines.push(free(m));
-        else if (m.owner === "Problems" && m.name === "issue") {
+        else if (legacyMethod(m)) {
+            lines.push(body(m, new Set()).replace("view." + m.name + "(", legacyMethod(m) + "(view, "));
+        } else if (m.owner === "Problems" && m.name === "issue") {
             lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
                 + " const failure = move(view).issue();"
                 + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"

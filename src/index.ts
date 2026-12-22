@@ -29,7 +29,7 @@ export type { Location } from "./diagnostics/location.js";
 export type { RelatedSites } from "./diagnostics/related.js";
 export type { ChargeSite } from "./diagnostics/site.js";
 export type { Dimension, SourceCode } from "./platform/vocabulary.js";
-export type { LimitIssue } from "./diagnostics/limits.js";
+export type { LimitIssue } from "./diagnostics/refusal.js";
 export type { Span } from "./source/span.js";
 export type { Expectation, Production, TokenKind } from "./platform/vocabulary.js";
 export type { ConversionRule } from "./checked/use.js";

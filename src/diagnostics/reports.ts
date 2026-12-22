@@ -8,12 +8,12 @@ import type { ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
 import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
-    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type Activity } from "./charges.js";
+    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type Activity } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 import { Counter } from "./counter.js";
 import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
-import { LimitIssue, Usage } from "./limits.js";
+import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
 import { type EvaluationSite, EvaluationTrail, type TrailMark } from "./trail.js";
 

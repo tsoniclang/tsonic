@@ -1,3 +1,4 @@
+import { legacyFunctionModifier, legacyIsExported, legacyKind, legacySpelling, legacyStringValue } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { NodeKind } from "../platform/vocabulary.js";
@@ -67,7 +68,7 @@ export class CheckedNode {
 
     kind(): NodeKind {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.names.node(view.data.bindings.syntax().kind(view.node));
+        return view.data.names.node(legacyKind(view.data.bindings.syntax(), view.node));
     }
     span(): Span {
         const view = readRecord(this, this.slot, "CheckedNode");
@@ -75,7 +76,7 @@ export class CheckedNode {
     }
     functionModifier(): Span | null {
         const view = readRecord(this, this.slot, "CheckedNode");
-        const modifier = view.data.bindings.syntax().functionModifier(view.node);
+        const modifier = legacyFunctionModifier(view.data.bindings.syntax(), view.node);
         return modifier === null ? null : readSpan(modifier.span);
     }
     children(): ChildRange {
@@ -84,15 +85,15 @@ export class CheckedNode {
     }
     exported(): boolean {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().isExported(view.node);
+        return legacyIsExported(view.data.bindings.syntax(), view.node);
     }
     stringValue(): string {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().stringValue(view.node);
+        return legacyStringValue(view.data.bindings.syntax(), view.node);
     }
     name(): string {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().spelling(view.node);
+        return legacySpelling(view.data.bindings.syntax(), view.node);
     }
 }
 

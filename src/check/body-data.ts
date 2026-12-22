@@ -1,3 +1,4 @@
+import { legacyIsTemplate } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import type { HeaderUse } from "./header-uses.js";
 import { type NodeList } from "../syntax/node.js";
@@ -58,7 +59,7 @@ export class Definition implements ImplicitlyCopyable {
         this.declaration = declaration;
         this.body = body;
         this.inventory = inventory;
-        this.executable = body !== null && !syntax.isTemplate(declaration.position);
+        this.executable = body !== null && !legacyIsTemplate(syntax, declaration.position);
     }
 }
 

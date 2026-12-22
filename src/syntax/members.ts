@@ -5,7 +5,7 @@ import { RoutineRole, routineExternalFunction, routineMethod, routineStaticMetho
 import { routine, parameter, operatorKey, field, constructorMember, decorator } from "./declaration-data.js";
 import { type FunctionModifier } from "./modifier.js";
 import { issueBIND01, issueSYN04 } from "../diagnostics/codes.js";
-import { chargeClass, chargeDecorator, chargeInterface, chargeParameter } from "../diagnostics/charges.js";
+import { chargeClass, chargeDecorator, chargeInterface, chargeParameter } from "../diagnostics/dimensions.js";
 import { tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";

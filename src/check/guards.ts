@@ -1,4 +1,5 @@
-import { chargeAccess } from "../diagnostics/charges.js";
+import { legacyUngroup } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueLOCK01, issueLOCK02 } from "../diagnostics/codes.js";
 import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./storage-actions.js";
@@ -63,14 +64,14 @@ export class Guards {
 
 export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
-    const call = syntax.ungroup(syntax.child(node, 1));
+    const call = legacyUngroup(syntax, syntax.child(node, 1));
     const action = builder.action(call);
     if (action === null || !action.kind.same(actResourceCall) || !builder.output.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
         if (action !== null) reports.report(Finding.plain(issueLOCK01, syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;
-    const receiver = syntax.ungroup(builder.output.ops.resourceCall.get(action).target.base);
+    const receiver = legacyUngroup(syntax, builder.output.ops.resourceCall.get(action).target.base);
     const type = builder.actionType(receiver);
     if (type === null) throw new Error("Missing lock receiver");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, type, reports, Requirements.lock());

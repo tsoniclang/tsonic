@@ -1,12 +1,13 @@
+import { legacyArgument, legacyArgumentCount, legacyFieldType, legacyKind, legacyParameter,
+    formArrowParameter, formExternalFunction } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueDROP03, issueFINISH03 } from "../diagnostics/codes.js";
 import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstruct, actExplicitCopy, actExplicitMove, actExternalCall, actFieldPlace, actFieldRead,
     actFixedArrayElements, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace, actLocalRead, actMethodCall,
     actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReplaceField,
     actReplaceLocal, actReplaceParameter, actSourceCall, actValueCall } from "./action-kinds.js";
-import { formArrowParameter, formExternalFunction } from "../syntax/forms.js";
 import { type DeclarationList } from "../base/id-lists.js";
 import type { Span } from "../source/span.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -240,14 +241,14 @@ class ReplacementGraph {
             if (target !== null) this.connect(target, new Source(owner, builder.output.ops.methodCall.get(action).target.base));
             else if (builder.output.ops.methodCall.get(action).target.mutatesReceiver()) this.demand(owner, builder.output.ops.methodCall.get(action).target.base, whole);
         }
-        const external = target !== null && syntax.kind(target).same(formExternalFunction);
+        const external = target !== null && legacyKind(syntax, target).same(formExternalFunction);
         const binding = target !== null && external ? headers.external.lookup(target) : null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
             if (mode.read()) continue;
-            const argument = syntax.argument(node, slot);
+            const argument = legacyArgument(syntax, node, slot);
             if (target !== null && !external) {
-                this.connect(syntax.parameter(target, slot), new Source(owner, argument));
+                this.connect(legacyParameter(syntax, target, slot), new Source(owner, argument));
                 continue;
             }
             if (!mode.mutable()) continue;
@@ -323,12 +324,12 @@ class ReplacementGraph {
                 continue;
             }
             if (action.kind.same(actParameterPlace) || action.kind.same(actParameterRead)) {
-                if (!this.through(syntax, syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter), path, reports)) return false;
+                if (!this.through(syntax, legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter), path, reports)) return false;
                 continue;
             }
             if (action.kind.same(actLocalPlace) || action.kind.same(actLocalRead)) {
                 const local = builder.output.ops.local.get(action).local;
-                if (syntax.kind(local).same(formArrowParameter)) {
+                if (legacyKind(syntax, local).same(formArrowParameter)) {
                     if (!this.through(syntax, local, path, reports)) return false;
                     continue;
                 }
@@ -341,14 +342,14 @@ class ReplacementGraph {
             }
             if (action.kind.same(actFieldPlace) || action.kind.same(actFieldRead)) {
                 const field = builder.output.ops.field.get(action).field;
-                if (path.whole() && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).mutable()) continue;
+                if (path.whole() && !headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(field))).mutable()) continue;
                 const base = syntax.child(site, 0);
                 const projection = this.field(field, path);
                 this.demand(owner, base, projection);
                 continue;
             }
             if (action.kind.same(actExplicitMove) || action.kind.same(actExplicitCopy)) {
-                if (!path.whole()) this.demand(owner, syntax.argument(site, 0), path);
+                if (!path.whole()) this.demand(owner, legacyArgument(syntax, site, 0), path);
                 continue;
             }
             if (action.kind.same(actConditional) || action.kind.same(actCoalesce)) {
@@ -362,9 +363,9 @@ class ReplacementGraph {
                 continue;
             }
             if (action.kind.same(actFixedArrayElements)) {
-                const count = syntax.argumentCount(site);
+                const count = legacyArgumentCount(syntax, site);
                 if (!reports.admitWork(chargeFlow, count, syntax.span(site))) return false;
-                for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, syntax.argument(site, slot), path);
+                for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, legacyArgument(syntax, site, slot), path);
                 continue;
             }
             const signature = selectedSignature(builder.output.ops, action);
@@ -389,7 +390,7 @@ class ReplacementGraph {
                     if (!origin.access.mutable()) continue;
                     rest = whole;
                 }
-                if (origin.parameter !== null) this.demand(owner, syntax.argument(site, origin.parameter), rest);
+                if (origin.parameter !== null) this.demand(owner, legacyArgument(syntax, site, origin.parameter), rest);
                 else if (action.kind.same(actMethodCall)) this.demand(owner, builder.output.ops.methodCall.get(action).target.base, rest);
             }
         }
@@ -454,7 +455,7 @@ export class Replacements {
             return !ops.local.get(action).access.value() || this.hold(syntax, owner, writes, node, ops.local.get(action).local, reports);
         }
         if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy)) {
-            return this.hold(syntax, owner, writes, node, syntax.parameter(bindings.definition(owner), ops.parameter.get(action).parameter), reports);
+            return this.hold(syntax, owner, writes, node, legacyParameter(syntax, bindings.definition(owner), ops.parameter.get(action).parameter), reports);
         }
         if (action.kind.same(actSourceCall) || action.kind.same(actExternalCall) || action.kind.same(actValueCall)
             || action.kind.same(actConstruct) || action.kind.same(actMethodCall)) {

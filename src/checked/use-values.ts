@@ -1,3 +1,4 @@
+import { legacyFieldType } from "../syntax/legacy.js";
 import type { ConversionRule, BranchOutcome, NumericOperator, ReleaseRole } from "../platform/vocabulary.js";
 import { scalarConstant } from "../types/value.js";
 import { actAndThen, actArithmetic, actArrowParameter, actArrowParameterName, actBindLocal, actBranch,
@@ -121,7 +122,7 @@ export function selectedFieldAccess(view: CheckedUseFields): ResultAccess {
             && !action.kind.same(actFieldPlace) && !action.kind.same(actConditionalFieldWrite)
             && !action.kind.same(actInitializeField) && !action.kind.same(actReplaceField))) throw new Error("Not a field selection");
     const field = view.data.bindings.definition(view.data.bodies.ops.fieldOf(action));
-    return resultAccess(view.data.headers.loanAccess(view.data.bindings, view.data.bindings.syntax().fieldType(field)));
+    return resultAccess(view.data.headers.loanAccess(view.data.bindings, legacyFieldType(view.data.bindings.syntax(), field)));
 }
 
 export function selectedCopiesResult(view: CheckedUseFields): boolean {

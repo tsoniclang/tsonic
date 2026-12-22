@@ -3,7 +3,7 @@ import { ModuleAction, moduleImport, moduleTypeImport, moduleTypeExport, ordinar
 import { ModulePath } from "./production.js";
 import { moduleList, moduleLink } from "./declaration-data.js";
 import { issueSYN05 } from "../diagnostics/codes.js";
-import { chargeLink } from "../diagnostics/charges.js";
+import { chargeLink } from "../diagnostics/dimensions.js";
 import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "./terminals.js";
 import type { Span } from "../source/span.js";
 import { Finding } from "../diagnostics/finding.js";

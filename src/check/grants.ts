@@ -1,9 +1,9 @@
+import { legacyKind, formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../diagnostics/charges.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/forms.js";
 import type { Span } from "../source/span.js";
 import { editLast } from "../base/stack.js";
 import { type NodeList } from "../syntax/node.js";
@@ -297,12 +297,12 @@ export function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: 
                 if (!reports.admitWork(chargeAccess, rowCount(retained), site)) return false;
                 for (let position: uint32 = 0; position < rowCount(retained); position += 1) {
                     const support = rowAt(retained, position);
-                    if (syntax.kind(support.place.root).same(formArrow)) continue;
+                    if (legacyKind(syntax, support.place.root).same(formArrow)) continue;
                     appendRow(sources, new Support(support.place, support.site, support.carried, support.exclusive,
                         null, profile.usesLoans || support.cleanup));
                 }
             } else {
-                const kind = syntax.kind(place.root);
+                const kind = legacyKind(syntax, place.root);
                 if (writes.captured(place.root) || kind.same(formParameter) || kind.same(formArrowParameter) || kind.same(formMethod)) {
                     appendRow(sources, new Support(place, capture.site, true, capture.writes, null, profile.usesLoans));
                 }

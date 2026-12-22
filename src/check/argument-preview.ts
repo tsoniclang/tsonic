@@ -1,4 +1,4 @@
-import { chargeCandidate } from "../diagnostics/charges.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";

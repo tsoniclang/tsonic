@@ -1,3 +1,4 @@
+import { legacyUngroup } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actFunctionValue, actIndexCopy, actIndexPlace,
@@ -103,7 +104,7 @@ export class CaptureStore {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
             if (this.path === null) this.path = new IdList<Node>();
             this.path.append(node);
-            node = syntax.ungroup(syntax.child(node, 0));
+            node = legacyUngroup(syntax, syntax.child(node, 0));
         }
         return node;
     }

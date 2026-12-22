@@ -1,5 +1,6 @@
+import { legacyIsTemplate } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { chargeConformance, chargeSpecialization } from "../diagnostics/charges.js";
+import { chargeConformance, chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable } from "../model/type-kinds.js";
 import { type DeclarationId, type InstanceId, type TypeId, type DeclarationDomain } from "../base/ids.js";
@@ -88,7 +89,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         const declared = headers.callableType(syntax, requirement);
         const signature = builder.substitutions.member(headers.editTypes(), destination, declared, reports, site);
         if (signature === null) return false;
-        const target = syntax.isTemplate(declaration.position)
+        const target = legacyIsTemplate(syntax, declaration.position)
             ? requestInstance(headers, builder, declaration, source, null, signature, reports, site, specialization)
             : new Destination(declaration, null);
         if (target === null) return false;

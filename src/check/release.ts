@@ -1,5 +1,8 @@
+import { legacyFieldType, legacyFirstArgument, legacyFunctionModifier, legacyKind, legacyParameter,
+    legacyUngroup, formArrow, formConstructor, formField, formMethod, formModuleConstant,
+    formUninitializedLet, formUsing } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeFlow, chargeStorage } from "../diagnostics/charges.js";
+import { chargeFlow, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueARROW02 } from "../diagnostics/codes.js";
 import { kindMutex, kindNever, kindNominal, kindShared, kindUnion } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
@@ -8,7 +11,6 @@ import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actCondit
     actInitializeParameter, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actReplaceField,
     actReplaceIndex, actReplaceLocal, actReplaceParameter, actReplacePayload, actResourceBuild, actResourceCall,
     actSourceCall, actValueCall } from "./action-kinds.js";
-import { formArrow, formConstructor, formField, formMethod, formModuleConstant, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeList } from "../syntax/node.js";
@@ -39,7 +41,7 @@ import { type ReleaseRole, bindingRelease, temporaryRelease, installationRelease
     guardRelease, ReleaseSlot, abandon } from "./release-profile.js";
 
 function unspent(syntax: Syntax, writes: Initialization, slot: ReleaseSlot): boolean {
-    return !writes.ownerState(slot.source, !syntax.kind(slot.source).same(formUninitializedLet)).empty();
+    return !writes.ownerState(slot.source, !legacyKind(syntax, slot.source).same(formUninitializedLet)).empty();
 }
 
 class PendingInput {
@@ -74,7 +76,7 @@ export class PreparedInputs {
             if (rowAt(this.held, rowCount(this.held) - 1).call.position !== site.position) break;
             if (!reports.admitWork(chargeFlow, 1, syntax.span(site))) return false;
             const input = popRow(this.held);
-            const first = syntax.firstArgument(site);
+            const first = legacyFirstArgument(syntax, site);
             const signature = selectedSignature(ops, action);
             if (input.slot < first) {
                 if (action.kind.same(actMethodCall) && ops.methodCall.get(action).target.takesReceiver()) continue;
@@ -174,7 +176,7 @@ export class Resources {
 
     register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, role: ReleaseRole, region: NodeId, reports: mut<Reports>): boolean {
-        const guard = syntax.kind(source).same(formUsing);
+        const guard = legacyKind(syntax, source).same(formUsing);
         const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
         if (!guard && profile === null) return false;
         const duty = profile === null ? guardRelease : profile.duty;
@@ -194,7 +196,7 @@ export class Resources {
     start(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, writes: mut<Initialization>, reports: mut<Reports>): boolean {
         const scope = this.root;
-        const kind = syntax.kind(scope);
+        const kind = legacyKind(syntax, scope);
         if (kind.same(formModuleConstant)) return true;
         const arrow = kind.same(formArrow) ? builder.action(scope) : null;
         const signature = arrow !== null && arrow.kind.same(actClosure) ? arrow.type : headers.callableType(syntax, owner);
@@ -215,7 +217,7 @@ export class Resources {
                 for (let index = parent.position + 1; index < end && syntax.belongsTo(index, parent.position); index += 1) {
                     if (!reports.admitWork(chargeStorage, 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
-                    if (!syntax.kind(field).same(formField) || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
+                    if (!legacyKind(syntax, field).same(formField) || !headers.loanAccess(bindings, legacyFieldType(syntax, field)).value()) continue;
                     const storage = headers.typeAt(field);
                     if (storage === null) return false;
                     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, field, reports);
@@ -231,10 +233,10 @@ export class Resources {
                 bindingRelease, scope, reports)) return false;
         }
         const count = headers.types().parameterCount(signature);
-        const modifier = syntax.functionModifier(scope);
+        const modifier = legacyFunctionModifier(syntax, scope);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (!headers.types().parameterAccess(signature, slot).owned()) continue;
-            const source = syntax.parameter(scope, slot);
+            const source = legacyParameter(syntax, scope, slot);
             const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, bindingRelease, scope, reports)) return false;
@@ -264,7 +266,7 @@ export class Resources {
         if (action.kind.same(actReplaceLocal) || action.kind.same(actConditionalLocalWrite) || action.kind.same(actInitializeLocal)
             || action.kind.same(actReplaceParameter) || action.kind.same(actConditionalParameterWrite)
             || action.kind.same(actInitializeParameter)) {
-            const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            const target = builder.action(legacyUngroup(syntax, syntax.child(node, 0)));
             if (target === null) return false;
             const place = this.cases === null || !headers.types().kind(target.type).same(kindUnion)
                 ? null : writes.locate(builder.output.ops, syntax, definition, target);
@@ -277,14 +279,14 @@ export class Resources {
         if (action.kind.same(actReplacePayload) || action.kind.same(actReplaceIndex) || action.kind.same(actReplaceField)
             || action.kind.same(actInitializeField) || action.kind.same(actConditionalFieldWrite)
             || action.kind.same(actOperatorUpdate)) {
-            const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            const left = builder.action(legacyUngroup(syntax, syntax.child(node, 0)));
             if (left === null) return false;
             if (left.kind.same(actFieldPlace) && !builder.output.ops.field.get(left).installation.value()) return true;
             const type = left.type;
             const conditional = action.kind.same(actConditionalFieldWrite);
             const location = left.kind.same(actFieldPlace) ? builder.output.ops.field.get(left).place : null;
             const installation = (action.kind.same(actInitializeField) || conditional)
-                && syntax.kind(this.root).same(formConstructor) && left.kind.same(actFieldPlace)
+                && legacyKind(syntax, this.root).same(formConstructor) && left.kind.same(actFieldPlace)
                 && location !== null && location.root.position === this.root.position && location.depth === 1 ? location : null;
             if (installation === null && action.kind.same(actInitializeField)) return true;
             const field = left.kind.same(actFieldPlace) && !action.kind.same(actOperatorUpdate)
@@ -333,7 +335,7 @@ export class Resources {
         failures: mut<FailureChecks>, failing: boolean, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.position === this.root.position;
-        if (leaving && syntax.kind(this.root).same(formArrow)) {
+        if (leaving && legacyKind(syntax, this.root).same(formArrow)) {
             const missing = writes.missingCapture(span, reports);
             if (reports.stopped()) return false;
             if (missing !== null) {

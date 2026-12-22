@@ -1,6 +1,6 @@
-import { chargeFlow } from "../diagnostics/charges.js";
+import { legacyKind, legacyLoopBody, legacyLoopInitializer, legacyLoopStep, formFor } from "../syntax/legacy.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { actBranch } from "./action-kinds.js";
-import { formFor } from "../syntax/forms.js";
 import { type DeclarationId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -69,7 +69,7 @@ export class Repetition {
         const node = this.node;
         const site = syntax.span(node);
         if (this.before) {
-            const initial = syntax.loopInitializer(node);
+            const initial = legacyLoopInitializer(syntax, node);
             if (initial !== null) {
                 if (!cursor.paused()) locals.writes.enter(control.live());
                 const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports);
@@ -84,7 +84,7 @@ export class Repetition {
             this.valid = this.initialValid;
             if (this.initialStop !== null && control.live()) builder.editScopes().record(this.exits, new Completion(exitNoReturn, this.initialStop,
                 null));
-            if (!locals.writes.journal.beginIteration(syntax.loopBody(node), site, reports)) return false;
+            if (!locals.writes.journal.beginIteration(legacyLoopBody(syntax, node), site, reports)) return false;
             this.round = new Round(builder, headers, reports, locals);
             locals.writes.enter(reached);
         }
@@ -126,7 +126,7 @@ export class Repetition {
             if (!locals.writes.journal.rewindIteration(site, reports) || !locals.writes.journal.resume(this.round.steps, headers.editTypes(), site, reports)) return null;
         }
         let backLive = control.stepLive();
-        const step = syntax.loopStep(this.node);
+        const step = legacyLoopStep(syntax, this.node);
         if (step !== null) {
             if (!cursor.paused()) locals.writes.enter(backLive);
             const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports);
@@ -149,7 +149,7 @@ export class Repetition {
             if (!locals.writes.journal.diagnoseChoices(reports)) return null;
         }
         if (status.stable() && !locals.writes.journal.resume(this.round.exits, headers.editTypes(), site, reports)) return null;
-        if (!locals.writes.journal.endIteration(syntax.loopBody(this.node), status.repeat(), site, reports)) return null;
+        if (!locals.writes.journal.endIteration(legacyLoopBody(syntax, this.node), status.repeat(), site, reports)) return null;
         if (status.repeat()) {
             const end = syntax.subtreeEnd(this.node);
             if (!reports.admitWork(chargeFlow, end - this.node.position, site)) return null;
@@ -167,7 +167,7 @@ export class Repetition {
         this.round = null;
         const terminals = builder.activeScopes().terminalCount(this.exits);
         if (!reports.admitWork(chargeFlow, terminals, site)) return null;
-        const scope = syntax.kind(this.node).same(formFor) && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
+        const scope = legacyKind(syntax, this.node).same(formFor) && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
         for (let index: uint32 = 0; index < terminals; index += 1) {
             const edge = builder.activeScopes().terminal(this.exits, index);
             if (edge.kind.same(exitContinue)) continue;

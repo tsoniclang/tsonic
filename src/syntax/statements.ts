@@ -6,7 +6,7 @@ import { Child } from "./children.js";
 import { forLoop, protection, localBinding, write } from "./statement-data.js";
 import { Block, Branch, Evaluation, Finalizer, Handler, Local, Return, Statement, Uninitialized, WhileLoop } from "./statement.js";
 import { ModuleConstant } from "./declaration.js";
-import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/charges.js";
+import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/dimensions.js";
 import { type Production } from "../platform/vocabulary.js";
 import { tokenAssign, tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen,
     tokenSemicolon } from "./terminals.js";

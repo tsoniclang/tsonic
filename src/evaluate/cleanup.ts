@@ -1,4 +1,5 @@
-import { chargeSpecialization } from "../diagnostics/charges.js";
+import { legacyIsTemplate } from "../syntax/legacy.js";
+import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
@@ -32,7 +33,7 @@ export function advanceCleanup(syntax: Syntax, builder: mut<BodyBuilder>, header
         }
         if (frame.invocation === null) {
             let instance: InstanceId | null = null;
-            if (syntax.isTemplate(hook.position)) {
+            if (legacyIsTemplate(syntax, hook.position)) {
                 if (!reports.admitWork(chargeSpecialization, 1, syntax.span(frame.node))) return null;
                 const receiver = frame.receiverType();
                 const key = headers.types().sequence(null, receiver);

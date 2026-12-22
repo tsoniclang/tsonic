@@ -1,13 +1,17 @@
+import { legacyAliasTarget, legacyArgument, legacyArrowBody, legacyArrowResult, legacyConstantValue,
+    legacyConstraintHead, legacyDefinitionName, legacyFieldType, legacyImplementations, legacyIsTemplate,
+    legacyKind, legacyLocalType, legacyNamePosition, legacyOperatorKey, legacyParameter,
+    legacyParameterCount, legacyReceiver, legacyResult, legacyStaticLiteral, legacyTypeParameters,
+    legacyUngroup, formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional,
+    formConst, formConstructorTarget, formDecorator, formExternalFunction, formField, formGroupedExpression,
+    formInterface, formLet, formMagnitude, formNegativeArgument, formRequirement, formSignatureInput,
+    formTypeAlias, formTypeArguments, formTypeHead, formTypeName, formUninitializedLet } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeConformance, chargeRelation } from "../diagnostics/charges.js";
+import { chargeConformance, chargeRelation } from "../diagnostics/dimensions.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actAwait, actClosure, actCoalesce, actComptime, actConditional, actExternalCall, actGroup, actMethodCall,
     actSourceCall, actUnsafe, actValueCall, actYield } from "./action-kinds.js";
-import { formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional, formConst,
-    formConstructorTarget, formDecorator, formExternalFunction, formField, formGroupedExpression, formInterface,
-    formLet, formMagnitude, formNegativeArgument, formRequirement, formSignatureInput, formTypeAlias,
-    formTypeArguments, formTypeHead, formTypeName, formUninitializedLet } from "../syntax/forms.js";
 import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArityLiteral, headerBlock, headerClass,
     headerConstraintApplication, headerConstructorBound, headerDecoratorName, headerDefiningName,
     headerExternalFunction, headerField, headerImplements, headerInterface, headerMagnitude, headerOperatorBase,
@@ -107,9 +111,9 @@ export class BodyBuilder {
         declaration: DeclarationId, slot: uint32 | null): void {
         for (let index = start.position; index < end; index += 1) {
             const type = new Id<Node>(index);
-            const kind = syntax.kind(type);
+            const kind = legacyKind(syntax, type);
             if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
-            else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
+            else if (legacyStaticLiteral(syntax, type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
             else if (kind.same(formTypeName)) this.associate(type, headerTypeName, declaration, slot);
             else if (kind.same(formTypeHead)) this.associate(type, headerTypeHead, declaration, slot);
             else if (kind.same(formMagnitude)) this.associate(type, headerMagnitude, declaration, slot);
@@ -122,20 +126,20 @@ export class BodyBuilder {
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         kind: HeaderUse | null): void {
         this.associate(definition, kind, declaration, null);
-        const count = syntax.namePosition(definition);
+        const count = legacyNamePosition(syntax, definition);
         for (let index: uint32 = 0; index < count; index += 1) {
             const modifier = syntax.child(definition, index);
-            const form = syntax.kind(modifier);
+            const form = legacyKind(syntax, modifier);
             this.associate(modifier, modifierUse(form), declaration, null);
             if (form.same(formDecorator)) this.associate(syntax.child(modifier, 0), headerDecoratorName, declaration, null);
         }
-        const key = syntax.operatorKey(definition);
+        const key = legacyOperatorKey(syntax, definition);
         if (key !== null) {
             this.associate(key, headerOperatorKey, declaration, null);
             this.associate(syntax.child(key, 0), headerOperatorBase, declaration, null);
         }
-        this.associate(syntax.definitionName(definition), headerDefiningName, declaration, null);
-        const list = syntax.typeParameters(definition);
+        this.associate(legacyDefinitionName(syntax, definition), headerDefiningName, declaration, null);
+        const list = legacyTypeParameters(syntax, definition);
         if (list !== null) {
             this.associate(list, headerTypeParameters, declaration, null);
             for (let position: uint32 = 0; position < syntax.childCount(list); position += 1) {
@@ -144,7 +148,7 @@ export class BodyBuilder {
                 this.associate(syntax.child(binder, 0), headerTypeParameterName, declaration, null);
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     const bound = syntax.child(binder, slot);
-                    if (syntax.kind(bound).same(formTypeHead)) {
+                    if (legacyKind(syntax, bound).same(formTypeHead)) {
                         this.associate(bound, headerTypeHead, declaration, null);
                         continue;
                     }
@@ -163,17 +167,17 @@ export class BodyBuilder {
 
     private signature(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, limit: uint32): void {
-        const receiver = syntax.receiver(definition);
+        const receiver = legacyReceiver(syntax, definition);
         if (receiver !== null) {
             this.associate(receiver, headerReceiverParameter, declaration, null);
             this.associate(syntax.child(receiver, 0), headerReceiverName, declaration, null);
             this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
         }
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-            const parameter = syntax.parameter(definition, slot);
+        for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, definition); slot += 1) {
+            const parameter = legacyParameter(syntax, definition, slot);
             this.associate(parameter, headerParameter, declaration, slot);
             this.associate(syntax.child(parameter, 0), headerParameterName, declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.position : syntax.parameter(definition, slot + 1).position;
+            const end = slot + 1 === legacyParameterCount(syntax, definition) ? annotation === null ? limit : annotation.position : legacyParameter(syntax, definition, slot + 1).position;
             this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
         if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
@@ -183,7 +187,7 @@ export class BodyBuilder {
         valid: boolean): void {
         if (rowCount(this.definitions) !== declaration.position) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         let role: HeaderUse;
         if (kind.same(formInterface)) role = headerInterface;
         else if (kind.same(formExternalFunction)) role = headerExternalFunction;
@@ -193,29 +197,29 @@ export class BodyBuilder {
         else if (kind.same(formClass)) role = headerClass;
         else throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, role);
-        const implementations = syntax.implementations(definition);
+        const implementations = legacyImplementations(syntax, definition);
         if (implementations !== null) {
             this.associate(implementations, headerImplements, declaration, null);
             for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
                 const claim = syntax.child(implementations, index);
-                const head = syntax.constraintHead(claim);
+                const head = legacyConstraintHead(syntax, claim);
                 if (head.position !== claim.position) this.associate(claim, headerConstraintApplication, declaration, null);
                 this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
         if (kind.same(formRequirement) || kind.same(formExternalFunction)) {
-            this.signature(syntax, declaration, definition, syntax.result(definition), end);
+            this.signature(syntax, declaration, definition, legacyResult(syntax, definition), end);
         }
-        if (kind.same(formField)) this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
-        if (kind.same(formTypeAlias)) this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
+        if (kind.same(formField)) this.annotation(syntax, legacyFieldType(syntax, definition), end, declaration, null);
+        if (kind.same(formTypeAlias)) this.annotation(syntax, legacyAliasTarget(syntax, definition), end, declaration, null);
     }
 
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
         if (rowCount(this.definitions) !== declaration.position) throw new Error("Constant outside declaration order");
         appendRow<Definition | null>(this.definitions, null);
         this.head(syntax, declaration, definition, null);
-        const start = syntax.constantValue(definition).position;
-        const annotation = syntax.localType(definition);
+        const start = legacyConstantValue(syntax, definition).position;
+        const annotation = legacyLocalType(syntax, definition);
         if (annotation !== null) this.annotation(syntax, annotation, start, declaration, null);
         this.expressions(syntax, declaration, start, end);
     }
@@ -223,9 +227,9 @@ export class BodyBuilder {
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
         if (rowCount(this.definitions) !== declaration.position) throw new Error("Body outside declaration order");
-        const template = syntax.isTemplate(declaration.position);
+        const template = legacyIsTemplate(syntax, declaration.position);
         appendRow<Definition | null>(this.definitions, null);
-        const form = syntax.kind(definition);
+        const form = legacyKind(syntax, definition);
         this.head(syntax, declaration, definition, callableUse(form, template));
         this.signature(syntax, declaration, definition, annotation, block.position);
         this.associate(block, headerBlock, declaration, null);
@@ -236,24 +240,24 @@ export class BodyBuilder {
         let position = start;
         while (position < extent) {
             const node = new Id<Node>(position);
-            const form = syntax.kind(node);
+            const form = legacyKind(syntax, node);
             this.associate(node, form.same(formBlock) ? headerBlock : form.same(formTypeArguments) ? headerTypeArguments : null, declaration, null);
             position += 1;
             if (form.same(formArrow)) {
-                for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-                    const parameter = syntax.parameter(node, slot);
+                for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
+                    const parameter = legacyParameter(syntax, node, slot);
                     this.associate(parameter, null, declaration, null);
                     this.associate(syntax.child(parameter, 0), null, declaration, null);
-                    const annotation = syntax.localType(parameter);
+                    const annotation = legacyLocalType(syntax, parameter);
                     if (annotation !== null) this.annotation(syntax, annotation, syntax.subtreeEnd(parameter), declaration, slot);
                 }
-                const result = syntax.arrowResult(node);
-                position = syntax.arrowBody(node).position;
+                const result = legacyArrowResult(syntax, node);
+                position = legacyArrowBody(syntax, node).position;
                 if (result !== null) this.annotation(syntax, result, position, declaration, null);
             } else if (form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet)) {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
-                const annotation = syntax.localType(node);
+                const annotation = legacyLocalType(syntax, node);
                 if (annotation !== null) {
                     position = syntax.subtreeEnd(annotation);
                     this.annotation(syntax, annotation, position, declaration, null);
@@ -262,9 +266,9 @@ export class BodyBuilder {
                 position = syntax.subtreeEnd(node);
                 for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
                     const argument = syntax.child(node, index);
-                    if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
+                    if (legacyStaticLiteral(syntax, argument) || this.bindings.inputSource(argument) !== null) {
                         this.associate(argument, null, declaration, null);
-                        if (syntax.kind(argument).same(formNegativeArgument)) {
+                        if (legacyKind(syntax, argument).same(formNegativeArgument)) {
                             this.associate(syntax.child(argument, 0), headerMagnitude, declaration, null);
                         }
                     } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
@@ -314,7 +318,7 @@ export class BodyBuilder {
         const kind = headers.types().kind(source);
         if (!kind.same(kindInterface) && !kind.same(kindUnion)) return true;
         const root = this.delivered(syntax, node);
-        const form = syntax.kind(root);
+        const form = legacyKind(syntax, root);
         if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
         // Commit only after the enclosing use has selected its convention.
         let pending = new IdList<Node>();
@@ -334,7 +338,7 @@ export class BodyBuilder {
                 const actual = slot === start && present !== null ? present : value;
                 if (!this.fitSource(syntax, headers, operand, result, actual, access, reports)) return false;
                 const child = this.delivered(syntax, operand);
-                if (syntax.kind(child).same(formConditional) || syntax.kind(child).same(formCoalesce)) pending.append(child);
+                if (legacyKind(syntax, child).same(formConditional) || legacyKind(syntax, child).same(formCoalesce)) pending.append(child);
             }
         }
         return true;
@@ -380,7 +384,7 @@ export class BodyBuilder {
     templateSite(syntax: Syntax, node: NodeId): boolean {
         const owner = this.output.declarations.at(node.position);
         if (owner === 0) throw new Error("Demand outside declaration");
-        return syntax.isTemplate(owner - 1);
+        return legacyIsTemplate(syntax, owner - 1);
     }
 
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
@@ -390,7 +394,7 @@ export class BodyBuilder {
 
     groups(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, type: TypeId): NodeId {
         let current = node;
-        while (syntax.kind(current).same(formGroupedExpression)) {
+        while (legacyKind(syntax, current).same(formGroupedExpression)) {
             this.decide(current, evaluation(actGroup, type));
             current = syntax.child(current, 0);
         }
@@ -433,11 +437,11 @@ export class BodyBuilder {
     }
 
     delivered(syntax: Syntax, source: NodeId): NodeId {
-        const site = syntax.ungroup(source);
+        const site = legacyUngroup(syntax, source);
         const action = this.action(site);
         if (action === null || !action.kind.same(actUnsafe)) return site;
-        const literal = syntax.ungroup(syntax.argument(site, 0));
-        return syntax.ungroup(syntax.arrowBody(literal));
+        const literal = legacyUngroup(syntax, legacyArgument(syntax, site, 0));
+        return legacyUngroup(syntax, legacyArrowBody(syntax, literal));
     }
 
     copyInput(this: mut<BodyBuilder>, node: NodeId): void {
@@ -570,7 +574,7 @@ export class BodyBuilder {
         const declaration = scopes.declaration;
         if (rowAt(this.definitions, declaration.position) !== null) throw new Error("Already completed body");
         if (body !== null && body.declaration().position !== declaration.position) throw new Error("Crossed body inventory");
-        if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.position)) {
+        if (scopes.releaseCount() > 0 && !legacyIsTemplate(syntax, declaration.position)) {
             if (this.releaseRoots === null) this.releaseRoots = new IdList<DeclarationDomain>();
             this.releaseRoots.append(declaration);
         }

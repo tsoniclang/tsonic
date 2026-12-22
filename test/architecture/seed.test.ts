@@ -116,7 +116,7 @@ test("only the checked source contract is exported", async () => {
 
 test("the grammar and operator labels match the reader vocabulary", () => {
     for (const [file, prefix, value, count] of [
-        ["forms", "form", "SyntaxForm", 130],
+        ["legacy", "form", "SyntaxForm", 130],
         ["operators", "op", "NumericOperator", 17],
         ["terminals", "token", "Terminal", 56],
     ] as const) {

@@ -1,9 +1,11 @@
+import { legacyDecorator, legacyDefinitionName, legacyFieldType, legacyFunctionModifier, legacyKind,
+    legacyLocalType, legacyNameId, legacyParameterCount, legacyRestricted, legacyResult,
+    legacyTypeParameterCount, formClass, formConstructor, formExternalFunction, formField, formFunction,
+    formInterface, formMethod, formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { chargeHeaders } from "../diagnostics/charges.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
-import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
-    formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
 import type { Span } from "../source/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
@@ -77,7 +79,7 @@ export class Headers {
         const parent = bindings.parent(method);
         const syntax = bindings.syntax();
         const definition = bindings.definition(method);
-        const decorator = syntax.decorator(definition);
+        const decorator = legacyDecorator(syntax, definition);
         if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
         const drop = role.isDropDecorator();
         const index = parent.position;
@@ -85,7 +87,7 @@ export class Headers {
         const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.position);
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
-            || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
+            || legacyTypeParameterCount(syntax, definition) !== 0 || legacyParameterCount(syntax, definition) !== 0
             || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || !this.table.kind(this.resultType(syntax, method)).same(kindVoid)) {
             const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
             return reports.report(Finding.plain(drop ? issueDROP01 : issueFINISH01,
@@ -162,12 +164,12 @@ export class Headers {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
-            if (syntax.kind(definition).same(formExternalFunction) && !this.external.bind(syntax, definition, reports)) return false;
-            if (syntax.kind(definition).same(formField)) {
-                this.signatures.annotations.loans.authorize(syntax, bindings, syntax.fieldType(definition), true);
+            if (legacyKind(syntax, definition).same(formExternalFunction) && !this.external.bind(syntax, definition, reports)) return false;
+            if (legacyKind(syntax, definition).same(formField)) {
+                this.signatures.annotations.loans.authorize(syntax, bindings, legacyFieldType(syntax, definition), true);
             }
             this.signatures.binders(syntax, definition, id, this.table);
-            if (syntax.kind(definition).same(formClass) || syntax.kind(definition).same(formInterface)) {
+            if (legacyKind(syntax, definition).same(formClass) || legacyKind(syntax, definition).same(formInterface)) {
                 if (!this.signatures.declareAggregate(syntax, bindings, definition, id, this.table, reports)) return false;
             }
         }
@@ -177,13 +179,13 @@ export class Headers {
             const id = bindings.declarationAt(order.at(position));
             if (!this.inputs.domains(syntax, bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(syntax, bindings, id, this.table, reports)) return false;
-            if (!syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
+            if (!legacyKind(syntax, bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
+            if (legacyKind(syntax, bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
@@ -194,7 +196,7 @@ export class Headers {
 
     private form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const kind = syntax.kind(bindings.definition(id));
+        const kind = legacyKind(syntax, bindings.definition(id));
         if (!kind.same(formClass) && !kind.same(formInterface)) {
             const signature = this.signatures.header(syntax, bindings, id, this.table, reports);
             if (signature !== null && kind.same(formMethod) && !this.hook(bindings, id, reports)) return false;
@@ -227,7 +229,7 @@ export class Headers {
         if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)).same(formMethod) && bindings.decorator(id) !== null) this.hasHooks = true;
+            if (legacyKind(syntax, bindings.definition(id)).same(formMethod) && bindings.decorator(id) !== null) this.hasHooks = true;
             if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
@@ -285,7 +287,7 @@ export class Headers {
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {
         const definition = syntax.definition(id.position);
-        const type = syntax.kind(definition).same(formInterface)
+        const type = legacyKind(syntax, definition).same(formInterface)
             ? this.signatures.annotations.interfaceType(id) : this.signatures.annotations.get(definition);
         if (type === null) throw new Error("No declared value type");
         return type;
@@ -293,15 +295,15 @@ export class Headers {
 
     inferConstant(this: mut<Headers>, syntax: Syntax, id: DeclarationId, type: TypeId): void {
         const node = syntax.definition(id.position);
-        if (!syntax.kind(node).same(formModuleConstant) || syntax.localType(node) !== null
+        if (!legacyKind(syntax, node).same(formModuleConstant) || legacyLocalType(syntax, node) !== null
             || this.resolved(syntax, id)) throw new Error("Not an inferred constant header");
         let formation = this.editFormation();
         formation.annotations.assign(node, type);
-        formation.annotations.assign(syntax.definitionName(node), type);
+        formation.annotations.assign(legacyDefinitionName(syntax, node), type);
     }
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {
-        const kind = syntax.kind(syntax.definition(id.position));
+        const kind = legacyKind(syntax, syntax.definition(id.position));
         if (!kind.callable() && !kind.same(formConstructor)) throw new Error("Not a function");
         return this.declaredType(syntax, id);
     }
@@ -318,7 +320,7 @@ export class Headers {
 
     private signatureResult(syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId | null {
         const result = this.table.resultType(signature);
-        const modifier = syntax.functionModifier(syntax.definition(id.position));
+        const modifier = legacyFunctionModifier(syntax, syntax.definition(id.position));
         if (modifier === null) return result;
         return modifier.generator ? null : this.table.argument(result, 0);
     }
@@ -337,7 +339,7 @@ export class Headers {
         return result === null ? this.table.kind(actual).same(kindVoid) : result.position === actual.position;
     }
 
-    annotation(syntax: Syntax, id: DeclarationId): NodeId { return syntax.result(syntax.definition(id.position)); }
+    annotation(syntax: Syntax, id: DeclarationId): NodeId { return legacyResult(syntax, syntax.definition(id.position)); }
 
     sameDomain(left: DeclarationId, right: DeclarationId): boolean {
         return this.domains.at(left.position) === this.domains.at(right.position);
@@ -371,7 +373,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     if (owner === null) throw new Error("Operator outside a class");
     const name = syntax.span(bindings.nameNode(method));
     const containing = syntax.span(bindings.nameNode(owner));
-    if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
+    if (legacyRestricted(syntax, definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
         return reports.report(Finding.plain(issueOP02, name, containing));
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
@@ -400,16 +402,16 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         const operator = kind.same(formStaticMethod) ? bindings.operatorMethod(id) : null;
         if (!kind.same(formFunction) && !kind.same(formExternalFunction) && operator === null) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);
-        const arity = syntax.typeParameterCount(definition);
+        const arity = legacyTypeParameterCount(syntax, definition);
         if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return false;
         const shape = formation.work().kinds.shape(id);
-        const prior = operator === null ? families.insert(syntax.nameId(name).position, shape, position)
+        const prior = operator === null ? families.insert(legacyNameId(syntax, name).position, shape, position)
             : operators.insert(operator.family.first.position, shape, position);
         const group = prior ?? position;
         const domain = formation.editWork().substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),

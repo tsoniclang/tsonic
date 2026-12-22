@@ -4,7 +4,7 @@ import { arrowParameterRole, sequenceTypeArguments, sequenceConstructorTarget } 
 import { TextLiteral } from "./production.js";
 import { parameter } from "./declaration-data.js";
 import { sequence } from "./type-data.js";
-import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/charges.js";
+import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenFloat, tokenGreater, tokenInteger,
     tokenLParen, tokenLess, tokenRParen, tokenString } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";

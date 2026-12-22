@@ -3,7 +3,7 @@ import { move, type owned, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
 import type { Dimension, RefusalKind } from "../platform/vocabulary.js";
 import type { Charge } from "./charge.js";
-import type { Budget } from "./charges.js";
+import type { Budget } from "./dimensions.js";
 import { ChargeSite } from "./site.js";
 
 export class Usage {

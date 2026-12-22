@@ -1,8 +1,8 @@
-import { chargeAccess } from "../diagnostics/charges.js";
+import { legacyFieldType, legacyKind, legacyParameter, formArrow, formConstructor, formUsing } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueLOAN02, issueORIGIN02 } from "../diagnostics/codes.js";
 import { actBindLocal, actClosure, actFieldRead, actLocalRead, actParameterRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { formArrow, formConstructor, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -85,7 +85,7 @@ function samePath(binding: ResultBinding, left: uint32, right: uint32): boolean 
 function throughLoan(places: Places, syntax: Syntax, builder: BodyBuilder, headers: Headers, place: Place): boolean {
     for (let part: Place | null = place; part !== null; part = places.parent(part)) {
         if (part.field !== null && !headers.loanAccess(builder.bindings,
-            syntax.fieldType(builder.bindings.definition(part.field))).value()) return true;
+            legacyFieldType(syntax, builder.bindings.definition(part.field))).value()) return true;
     }
     return false;
 }
@@ -152,15 +152,15 @@ export function exclusiveInvocation(ops: Actions, syntax: Syntax, bindings: Bind
         const captures: borrow<CapturePlan | null> = ops.closure.get(action).captures;
         return captures !== null && captures.writes;
     }
-    if (action.kind.same(actParameterRead)) return headers.parameterAccess(syntax, syntax.parameter(owner, ops.parameter.get(action).parameter)).mutable();
+    if (action.kind.same(actParameterRead)) return headers.parameterAccess(syntax, legacyParameter(syntax, owner, ops.parameter.get(action).parameter)).mutable();
     if (action.kind.same(actLocalRead)) return ops.local.get(action).access.mutable() || writes.writingCallback(syntax, ops.local.get(action).local, site, reports);
-    if (action.kind.same(actFieldRead)) return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(ops.field.get(action).field))).mutable();
+    if (action.kind.same(actFieldRead)) return headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(ops.field.get(action).field))).mutable();
     const signature = selectedSignature(ops, action);
     return signature !== null && headers.types().resultBinding(signature).access.mutable();
 }
 
 function writer(syntax: Syntax, source: Support): boolean {
-    return source.exclusive && syntax.kind(source.place.root).same(formArrow);
+    return source.exclusive && legacyKind(syntax, source.place.root).same(formArrow);
 }
 
 export function readCallable(syntax: Syntax, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
@@ -406,7 +406,7 @@ export class Loans {
             if (!writes.journal.granted(loan.local, child.slot)) continue;
             if (!reports.admitWork(chargeAccess, place.depth + source.place.depth, site)) return false;
             if (!writes.placeTable().overlaps(place, source.place)) continue;
-            if (loan.pending || syntax.kind(loan.local).same(formUsing) || syntax.kind(loan.local).same(formConstructor)) {
+            if (loan.pending || legacyKind(syntax, loan.local).same(formUsing) || legacyKind(syntax, loan.local).same(formConstructor)) {
                 reports.report(Finding.plain(issueLOAN02, site, syntax.span(loan.local)));
                 return false;
             }
@@ -451,7 +451,7 @@ export class Loans {
                     }
                     previous = position;
                     const parameter = expected.parameter;
-                    const input = parameter === null ? owner : syntax.parameter(owner, parameter);
+                    const input = parameter === null ? owner : legacyParameter(syntax, owner, parameter);
                     if (input.position !== root.position) continue;
                     const depth = expected.inputDepth;
                     if (!expected.carried || (current.carried && (depth === null
@@ -462,7 +462,7 @@ export class Loans {
                 const binding = graph.position(root);
                 const local = builder.action(root);
                 const alias = local !== null && local.kind.same(actBindLocal) && !builder.output.ops.local.get(local).access.value();
-                if (current.carried || binding === null || syntax.kind(root).same(formUsing)
+                if (current.carried || binding === null || legacyKind(syntax, root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.plain(issueORIGIN02, site, syntax.span(root)));
                     return false;

@@ -1,10 +1,11 @@
-import { chargeSpecialization } from "../diagnostics/charges.js";
+import { legacyArrowBody, legacyConstantValue, legacyDefinitionName, legacyFirstArgument, legacyIsTemplate,
+    legacyKind, legacyUngroup, formArrow } from "../syntax/legacy.js";
+import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { actArithmetic, actBindLocal, actClosure, actCompound, actComptime, actConstantRead, actConstruct, actConvert,
     actDeclareLocal, actFieldPlace, actFixedArrayElements, actFixedArrayZero, actFunctionValue, actInitializeField,
     actLocalCopy, actLocalRead, actMethodCall, actParameterRead, actReceiver } from "../check/action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm } from "../check/control.js";
-import { formArrow } from "../syntax/forms.js";
 import { linkInterface } from "../check/witnesses.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
@@ -189,7 +190,7 @@ export class ScalarFacts {
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
             if (action.kind.same(actInitializeField) && child !== null && frame.next === 1) {
-                const target = builder.decision(syntax.ungroup(syntax.child(frame.node, 0)));
+                const target = builder.decision(legacyUngroup(syntax, syntax.child(frame.node, 0)));
                 if (!target.kind.same(actFieldPlace)) throw new Error("Missing initialized field");
                 if (!builder.output.ops.field.get(target).installation.value()) selected = bindingInput;
             }
@@ -217,13 +218,13 @@ export class ScalarFacts {
                 const binding = headers.types().resultBinding(signature);
                 frame.invocation.loan = !action.kind.same(actConstruct) && !binding.access.value();
                 if (child !== null) {
-                    const first = syntax.firstArgument(frame.node);
+                    const first = legacyFirstArgument(syntax, frame.node);
                     const passing = frame.next < first ? null : headers.types().parameterAccess(signature, frame.next - first);
                     if ((passing !== null && passing.owned())
                         || (passing === null && action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver())) {
                         selected = ownerInput;
                     } else if (passing !== null && passing.mutable()) {
-                        const actual = syntax.ungroup(child);
+                        const actual = legacyUngroup(syntax, child);
                         const place = builder.decision(actual);
                         if (frame.environment !== null && run.calls.at(frame.environment).captures === null
                             && (place.kind.same(actLocalRead) || place.kind.same(actParameterRead)
@@ -240,7 +241,7 @@ export class ScalarFacts {
                     else if (passing === null && action.kind.same(actMethodCall) && !builder.output.ops.methodCall.get(action).target.takesReceiver()
                         && (builder.output.ops.methodCall.get(action).target.mutatesReceiver() || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                } else if (frame.callable !== null && syntax.kind(frame.callable.site).same(formArrow)) {
+                } else if (frame.callable !== null && legacyKind(syntax, frame.callable.site).same(formArrow)) {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
                         run.calls.edit(frame.invocation.id).specialization = frame.callable.creator;
@@ -249,7 +250,7 @@ export class ScalarFacts {
                         frame.running = true;
                     }
                     if (frame.invocation === null) throw new Error("Missing running invocation");
-                    child = frame.invocation.next(run.calls, syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
+                    child = frame.invocation.next(run.calls, syntax, builder, legacyArrowBody(syntax, arrow), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 } else {
                     const linked = frame.witness !== null && action.kind.same(actMethodCall)
@@ -264,7 +265,7 @@ export class ScalarFacts {
                         builder.preparation.need(syntax, target, frame.node, reports, null);
                         return run.suspend(this.initializers || this.owner !== null, builder, reports);
                     }
-                    if (!frame.running && syntax.isTemplate(target.position)) {
+                    if (!frame.running && legacyIsTemplate(syntax, target.position)) {
                         const actuals = indirect !== null && indirect.kind.same(actFunctionValue) ? builder.output.ops.named.get(indirect).actuals
                             : action.kind.same(actConstruct) ? null : selectedTypeArguments(builder.output.ops, action);
                         const receiver = action.kind.same(actConstruct) ? action.type
@@ -394,7 +395,7 @@ export class ScalarFacts {
             let failed = frame.faulted();
             if (fault === null && value === null && frame.needsValue()) {
                 if (action.kind.same(actConstantRead) && this.initializers) {
-                    const initializer = syntax.constantValue(builder.output.ops.constantRead.get(action).definition);
+                    const initializer = legacyConstantValue(syntax, builder.output.ops.constantRead.get(action).definition);
                     const slot = this.index.lookup(initializer.position, answer);
                     if (slot !== null) {
                         const fact = rowAt(this.values, slot);
@@ -513,8 +514,8 @@ export class ScalarFacts {
 
     require(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, definition: NodeId,
         reports: mut<Reports>): ConstantValue | null {
-        const node = syntax.constantValue(definition);
-        const request = syntax.definitionName(definition);
+        const node = legacyConstantValue(syntax, definition);
+        const request = legacyDefinitionName(syntax, definition);
         const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(request), 0));
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.position, answer);

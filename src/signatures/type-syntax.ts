@@ -1,9 +1,10 @@
+import { legacyFunctionModifier, legacyKind, legacyParameter, legacyParameterCount, legacyReceiver,
+    legacyResult, formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType,
+    formMethod, formNeverType, formNullType, formParameter, formReceiverParameter, formRequirement,
+    formSignatureInput, formStringType, formTypeApplication, formUndefinedType, formUnionType, formVoidType } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
-import { formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType, formMethod,
-    formNeverType, formNullType, formParameter, formReceiverParameter, formRequirement, formSignatureInput,
-    formStringType, formTypeApplication, formUndefinedType, formUnionType, formVoidType } from "../syntax/forms.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
@@ -67,7 +68,7 @@ export class Annotations {
 
     authorize(this: mut<Annotations>, syntax: Syntax, bindings: Bindings, parameter: NodeId): void {
         const application = inputRoot(syntax, parameter);
-        if (!syntax.kind(application).same(formTypeApplication)) return;
+        if (!legacyKind(syntax, application).same(formTypeApplication)) return;
         const head = syntax.child(application, 0);
         const binding = bindings.coreType(head);
         if (binding === null) return;
@@ -90,10 +91,10 @@ export class Annotations {
     }
 
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
-        if (!syntax.kind(definition).same(formMethod) && !syntax.kind(definition).same(formRequirement)) {
+        if (!legacyKind(syntax, definition).same(formMethod) && !legacyKind(syntax, definition).same(formRequirement)) {
             throw new Error("Not an instance method");
         }
-        const receiver = syntax.receiver(definition);
+        const receiver = legacyReceiver(syntax, definition);
         return receiver === null ? readPassing : this.access(syntax, receiver);
     }
 
@@ -109,29 +110,29 @@ function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
 
 export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: Annotations,
     reports: mut<Reports>, owner: DeclarationId | null): TypeId | null {
-    const result = syntax.kind(node).same(formConstructor) ? types.primitive(kindVoid) : annotations.get(syntax.result(node));
+    const result = legacyKind(syntax, node).same(formConstructor) ? types.primitive(kindVoid) : annotations.get(legacyResult(syntax, node));
     if (result === null) return null;
     let items = new ParameterList();
-    for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-        const parameter = syntax.parameter(node, slot);
+    for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
+        const parameter = legacyParameter(syntax, node, slot);
         const type = annotations.get(parameter);
         if (type === null) return null;
         items.append(type, annotations.access(syntax, parameter));
     }
-    const receiver = syntax.kind(node).same(formMethod) || syntax.kind(node).same(formRequirement)
+    const receiver = legacyKind(syntax, node).same(formMethod) || legacyKind(syntax, node).same(formRequirement)
         ? annotations.receiverAccess(syntax, node) : null;
     const binding = resultBinding(syntax, bindings, types, annotations.loans, node, receiver, items, result, owner, reports);
     if (binding === null) return null;
-    const modifier = syntax.functionModifier(node);
+    const modifier = legacyFunctionModifier(syntax, node);
     if (modifier !== null) {
         const expected = !modifier.generator ? kindTask : kindSequence;
         if (!types.kind(result).same(expected) || binding.index() !== types.ownedBinding().index()) {
-            reports.report(Finding.plain(issueSUSPEND01, syntax.span(syntax.result(node)), modifier.span));
+            reports.report(Finding.plain(issueSUSPEND01, syntax.span(legacyResult(syntax, node)), modifier.span));
             return null;
         }
         if (modifier.generator) {
-            for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-                const input = syntax.parameter(node, slot);
+            for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
+                const input = legacyParameter(syntax, node, slot);
                 if (!annotations.access(syntax, input).owned()) {
                     reports.report(Finding.plain(issueSUSPEND01, syntax.span(input), modifier.span));
                     return null;
@@ -158,7 +159,7 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 
 export function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
-    const kind = syntax.kind(node);
+    const kind = legacyKind(syntax, node);
     if (kind.same(formVoidType)) return types.primitive(kindVoid);
     if (kind.same(formBooleanType)) return types.primitive(kindBoolean);
     if (kind.same(formStringType)) return types.primitive(kindString);

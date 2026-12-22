@@ -3,7 +3,7 @@ import type { OutcomeKind } from "../platform/vocabulary.js";
 export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../diagnostics/input.js";
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
-import type { LimitIssue } from "../diagnostics/limits.js";
+import type { LimitIssue } from "../diagnostics/refusal.js";
 import { Error, is, move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 

@@ -1,3 +1,4 @@
+import { legacyArgument, legacyConstantValue, legacyFirstArgument, legacyStringValue, legacyUngroup } from "../syntax/legacy.js";
 import { numeric } from "../model/type-kinds.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
@@ -199,7 +200,7 @@ export class Frame {
         }
         if (action.kind.same(actMethodCall) && this.next === 0) return builder.output.ops.methodCall.get(action).target.base;
         if ((action.kind.same(actSourceCall) || action.kind.same(actMethodCall) || action.kind.same(actTypeTest) || action.kind.same(actFinFrom))
-            && this.next === 1) this.next = syntax.firstArgument(this.node);
+            && this.next === 1) this.next = legacyFirstArgument(syntax, this.node);
         if (action.kind.same(actFieldRead) || action.kind.same(actFieldPlace) || action.kind.same(actFieldCopy)) {
             return this.next === 0 ? syntax.child(this.node, 0) : null;
         }
@@ -209,7 +210,7 @@ export class Frame {
             || builder.output.ops.comptime.get(action).ready(instanceKey(this.specialization)) !== null)) return null;
         if (action.kind.same(actConstantRead)) {
             const definition = builder.output.ops.constantRead.get(action).definition;
-            return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
+            return required && initializers && this.next === 0 && builder.action(definition) === null ? legacyConstantValue(syntax, definition) : null;
         }
         if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) {
             if (this.environment !== null) return null;
@@ -332,7 +333,7 @@ export class Frame {
             calls.replace(this.environment, builder.output.ops.parameter.get(action).parameter, value);
             return null;
         }
-        const place = builder.decision(syntax.ungroup(syntax.child(this.node, 0)));
+        const place = builder.decision(legacyUngroup(syntax, syntax.child(this.node, 0)));
         if (place.kind.same(actParameterPlace)) calls.replace(this.environment, builder.output.ops.parameter.get(place).parameter, value);
         else if (place.kind.same(actLocalPlace)) calls.assign(this.environment, builder.output.ops.local.get(place).local, value);
         else throw new Error("Missing update destination");
@@ -343,7 +344,7 @@ export class Frame {
         if (this.cell !== null) return calls.readAt(builder.output.constants, this.cell);
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.role.same(actOperatorUpdate)
-            ? builder.decision(syntax.ungroup(syntax.child(this.node, 0))) : builder.decision(this.node);
+            ? builder.decision(legacyUngroup(syntax, syntax.child(this.node, 0))) : builder.decision(this.node);
         return calls.prior(builder.output.ops, builder.output.constants, this.environment, action);
     }
 
@@ -453,7 +454,7 @@ export class Frame {
         if (action.kind.same(actExplicitMove)) {
             if (this.environment === null) throw new Error("Missing move activation");
             const owner = this.cell === null
-                ? calls.edit(this.environment).consume(builder.output.ops, builder.decision(syntax.ungroup(syntax.argument(this.node, 0))))
+                ? calls.edit(this.environment).consume(builder.output.ops, builder.decision(legacyUngroup(syntax, legacyArgument(syntax, this.node, 0))))
                 : calls.take(this.cell);
             if (owner === null) throw new Error("Missing moved owner");
             this.cell = null;
@@ -494,7 +495,7 @@ export class Frame {
             return constant !== null && constant.kind.same(actModuleConstant) ? runtime(builder.output.ops.constant.get(constant).value) : null;
         }
         if (action.kind.same(actTrue) || action.kind.same(actFalse)) return types.literals.logical(action.kind.same(actTrue));
-        if (action.kind.same(actString)) return textValue(syntax.stringValue(this.node));
+        if (action.kind.same(actString)) return textValue(legacyStringValue(syntax, this.node));
         if (action.kind.same(actAbsence)) return types.literals.absence;
         if (action.kind.same(actLocalRead) || action.kind.same(actLocalPlace) || action.kind.same(actLocalCopy)) {
             return this.environment === null ? right : calls.local(builder.output.constants, this.environment, builder.output.ops.local.get(action).local);

@@ -1,14 +1,18 @@
+import { legacyAliasTarget, legacyArrowBody, legacyArrowResult, legacyBody, legacyConstantValue,
+    legacyDefinitionName, legacyFieldType, legacyKind, legacyLocalType, legacyParameter,
+    legacyParameterCount, legacyReceiver, legacyResult, legacyStaticLiteral, legacyTypeArguments,
+    legacyTypeParameterCount, legacyTypeParameters, legacyUngroup, formArrow, formArrowParameter,
+    formBindingName, formCall, formConst, formConstructor, formConstructorTarget, formExternalFunction,
+    formField, formFunctionType, formGroupedType, formInterface, formLet, formMagnitude, formModuleConstant,
+    formParameter, formReceiverName, formReceiverParameter, formRequirement, formSelfType,
+    formSignatureInput, formStaticMethod, formTypeAlias, formTypeApplication, formTypeArguments,
+    formTypeHead, formTypeName, formUninitializedLet, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeHeaders, chargeSubstitution } from "../diagnostics/charges.js";
+import { chargeHeaders, chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCAP01, issueKIND01, issueKIND02, issueKIND03, issueORIGIN01, issueRESOURCE01, issueSIG03,
     issueSIG04, issueSIG07, issueSIG08, issueSIG09 } from "../diagnostics/codes.js";
 import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
-import { formArrow, formArrowParameter, formBindingName, formCall, formConst, formConstructor, formConstructorTarget,
-    formExternalFunction, formField, formFunctionType, formGroupedType, formInterface, formLet, formMagnitude,
-    formModuleConstant, formParameter, formReceiverName, formReceiverParameter, formRequirement, formSelfType,
-    formSignatureInput, formStaticMethod, formTypeAlias, formTypeApplication, formTypeArguments, formTypeHead,
-    formTypeName, formUninitializedLet, formValueName } from "../syntax/forms.js";
 import type { CoreDeclaration } from "../model/core.js";
 import { type NodeList } from "../syntax/node.js";
 import { conventionRoot } from "./origins.js";
@@ -146,7 +150,7 @@ export class SignatureFormation {
 
     binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {
-        const list = syntax.typeParameters(definition);
+        const list = legacyTypeParameters(syntax, definition);
         if (list === null) return;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
@@ -159,13 +163,13 @@ export class SignatureFormation {
     declareKinds(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        const list = syntax.typeParameters(bindings.definition(id));
+        const list = legacyTypeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));
             if (bound === null) continue;
             const argument = syntax.childCount(bound) === 2 ? syntax.child(bound, 1) : null;
-            if (argument !== null && !syntax.staticLiteral(argument)) {
+            if (argument !== null && !legacyStaticLiteral(syntax, argument)) {
                 if (!this.resolveRange(syntax, bindings, types, argument.position, syntax.subtreeEnd(bound), null, reports, null,
                     null)) return false;
                 const domain = this.annotations.get(argument);
@@ -185,25 +189,25 @@ export class SignatureFormation {
     declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, definition: NodeId, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        const contract = syntax.kind(definition).same(formInterface);
+        const contract = legacyKind(syntax, definition).same(formInterface);
         if (contract) {
             this.annotations.assign(definition, types.declareSelf(id));
             const end = syntax.subtreeEnd(definition);
             if (!reports.admitWork(chargeHeaders, end - definition.position, syntax.span(definition))) return false;
             for (let index = id.position + 1; index < bindings.count() && syntax.belongsTo(index, id.position); index += 1) {
                 const method = syntax.definition(index);
-                if (syntax.typeParameterCount(method) !== 0) return true;
-                const receiver = syntax.receiver(method);
+                if (legacyTypeParameterCount(syntax, method) !== 0) return true;
+                const receiver = legacyReceiver(syntax, method);
                 const start = receiver === null ? method.position : syntax.subtreeEnd(receiver);
                 const limit = syntax.subtreeEnd(method);
                 for (let position = start; position < limit; position += 1) {
                     const node = new Id<Node>(position);
-                    if (syntax.kind(node).same(formSelfType) && !bindings.originTerm(node)) return true;
+                    if (legacyKind(syntax, node).same(formSelfType) && !bindings.originTerm(node)) return true;
                 }
             }
         }
         this.pending.items.clear();
-        const arity = syntax.typeParameterCount(definition);
+        const arity = legacyTypeParameterCount(syntax, definition);
         for (let slot: uint32 = 0; slot < arity; slot += 1) this.pending.items.append(types.parameter(id, slot));
         const template = types.nominal(id, this.pending.items, contract ? kindInterface : kindNominal);
         if (contract) this.annotations.declareInterface(id, template);
@@ -225,9 +229,9 @@ export class SignatureFormation {
             if (target.position !== null) {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
-            } else if (!syntax.kind(target.site).same(formInterface) && this.pending.kinds.unrestricted(target.owner)
+            } else if (!legacyKind(syntax, target.site).same(formInterface) && this.pending.kinds.unrestricted(target.owner)
                 && !types.kind(template).same(kindVoid)) {
-                arity = syntax.typeParameterCount(target.site);
+                arity = legacyTypeParameterCount(syntax, target.site);
                 if (arity === expected) return types.constructorType(target.owner, arity, template);
             }
         }
@@ -289,7 +293,7 @@ export class SignatureFormation {
         if (bindings.wildcardOwner(node) !== null) return types.wildcard();
         const expected = this.pending.kinds.binder(node);
         if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
-        const application = syntax.kind(node).same(formTypeApplication);
+        const application = legacyKind(syntax, node).same(formTypeApplication);
         const head = application ? syntax.child(node, 0) : node;
         const hasValue = directInput && !application && bindings.inputSource(node) !== null;
         const target = bindings.sourceType(head);
@@ -298,10 +302,10 @@ export class SignatureFormation {
             if (role === null || (hasValue && !role.isScalar())) return null;
             return this.standard(syntax, node, head, role, types, application, reports);
         }
-        const contract = syntax.kind(target.site).same(formInterface);
+        const contract = legacyKind(syntax, target.site).same(formInterface);
         if (hasValue && contract) return null;
         const value = contract ? this.annotations.interfaceType(target.owner) : null;
-        const declared = syntax.span(syntax.definitionName(target.site));
+        const declared = syntax.span(legacyDefinitionName(syntax, target.site));
         if (contract && value === null) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
             return null;
@@ -313,7 +317,7 @@ export class SignatureFormation {
         }
         const supplied: uint32 = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null
-            ? syntax.typeParameterCount(target.site) : types.bounds.binderArity(target.owner, target.position);
+            ? legacyTypeParameterCount(syntax, target.site) : types.bounds.binderArity(target.owner, target.position);
         if (required === 0 && application) {
             reports.report(Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"));
             return null;
@@ -360,14 +364,14 @@ export class SignatureFormation {
         for (let index = start; index < end; index += 1) {
             const input = new Id<Node>(index);
             if (bindings.originTerm(input)) continue;
-            const form = syntax.kind(input);
+            const form = legacyKind(syntax, input);
             if (role !== null && form.same(formTypeName) && bindings.staticInput(input) !== null) {
                 this.pending.inputs.append(input);
             } else if (form.same(formParameter) || form.same(formArrowParameter)
                 || form.same(formReceiverParameter) || form.same(formSignatureInput)) {
                 this.annotations.authorize(syntax, bindings, input);
             } else if (form.same(formFunctionType)) {
-                this.annotations.loans.authorize(syntax, bindings, syntax.result(input), true);
+                this.annotations.loans.authorize(syntax, bindings, legacyResult(syntax, input), true);
             } else if (form.same(formTypeApplication)) {
                 const family = bindings.sourceType(syntax.child(input, 0));
                 if (family !== null && family.position === null
@@ -396,7 +400,7 @@ export class SignatureFormation {
             if (this.pending === null) throw new Error("Signature formation already closed");
             const node = new Id<Node>(after - 1);
             if (bindings.originTerm(node)) continue;
-            const kind = syntax.kind(node);
+            const kind = legacyKind(syntax, node);
             if (kind.same(formBindingName) || kind.same(formReceiverName) || kind.same(formTypeHead) || kind.same(formMagnitude)) continue;
             const input = bindings.extentArgument(node) ? extentInput : this.pending.kinds.staticBinder(node);
             if (input !== null) {
@@ -408,7 +412,7 @@ export class SignatureFormation {
                 const domain = this.annotations.inputDomain(types, input);
                 if (domain === null) throw new Error("Missing static domain");
                 const target = kind.same(formTypeName) ? bindings.sourceType(node) : null;
-                const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
+                const term = legacyStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
@@ -416,7 +420,7 @@ export class SignatureFormation {
                     syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
                 continue;
             }
-            if (syntax.staticLiteral(node)) {
+            if (legacyStaticLiteral(syntax, node)) {
                 if ((direct === null || direct.position !== node.position) && !reports.report(Finding.plain(issueKIND03,
                     syntax.span(node), null))) return false;
                 continue;
@@ -447,7 +451,7 @@ export class SignatureFormation {
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
         let argumentsList = new IdList<TypeDomain>();
-        if (!syntax.kind(claim).same(formTypeApplication)) return move(argumentsList);
+        if (!legacyKind(syntax, claim).same(formTypeApplication)) return move(argumentsList);
         const contract = bindings.sourceType(syntax.child(claim, 0));
         if (contract === null) throw new Error("Missing source constraint");
         if (!this.pending.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
@@ -468,29 +472,29 @@ export class SignatureFormation {
         let pattern: NodeId | null = null;
         for (let position = start; position < limit; position += 1) {
             const target = new Id<Node>(position);
-            const form = syntax.kind(target);
-            if (form.same(formCall) && syntax.typeArguments(target) !== null) {
-                const name = syntax.ungroup(syntax.child(target, 0));
-                if (syntax.kind(name).same(formValueName)) {
+            const form = legacyKind(syntax, target);
+            if (form.same(formCall) && legacyTypeArguments(syntax, target) !== null) {
+                const name = legacyUngroup(syntax, syntax.child(target, 0));
+                if (legacyKind(syntax, name).same(formValueName)) {
                     const value = bindings.coreValue(bindings.callTarget(id, target));
-                    if (value !== null && value.isPatternOperation()) pattern = syntax.typeArguments(target);
+                    if (value !== null && value.isPatternOperation()) pattern = legacyTypeArguments(syntax, target);
                 }
             }
             if (form.same(formArrow)) {
-                for (let slot: uint32 = 0; slot < syntax.parameterCount(target); slot += 1) {
-                    const parameter = syntax.parameter(target, slot);
-                    if (syntax.localType(parameter) !== null && !this.resolveRange(syntax, bindings, types,
+                for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, target); slot += 1) {
+                    const parameter = legacyParameter(syntax, target, slot);
+                    if (legacyLocalType(syntax, parameter) !== null && !this.resolveRange(syntax, bindings, types,
                         parameter.position, syntax.subtreeEnd(parameter), self, reports, null, argumentRole)) return false;
                 }
-                const result = syntax.arrowResult(target);
+                const result = legacyArrowResult(syntax, target);
                 if (result !== null) this.annotations.loans.authorize(syntax, bindings, result, true);
                 if (result !== null && !this.resolveRange(syntax, bindings, types,
                     result.position, syntax.subtreeEnd(result), self, reports, null, argumentRole)) return false;
-                position = syntax.arrowBody(target).position - 1;
+                position = legacyArrowBody(syntax, target).position - 1;
                 continue;
             }
             if (form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet)) {
-                const annotation = syntax.localType(target);
+                const annotation = legacyLocalType(syntax, target);
                 if (annotation === null) continue;
                 const after = syntax.subtreeEnd(annotation);
                 if (!this.resolveRange(syntax, bindings, types, annotation.position, after, self, reports, null, localRole)) return false;
@@ -507,11 +511,11 @@ export class SignatureFormation {
             for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
                 const argument = syntax.child(target, slot);
                 let direct = argument;
-                while (syntax.kind(direct).same(formGroupedType)) direct = syntax.child(direct, 0);
+                while (legacyKind(syntax, direct).same(formGroupedType)) direct = syntax.child(direct, 0);
                 const after = syntax.subtreeEnd(argument);
                 if (!this.resolveRange(syntax, bindings, types, argument.position, after, self, reports,
                     form.same(formTypeArguments) && (pattern === null || pattern.position !== target.position)
-                        && (argument.position === direct.position || !syntax.staticLiteral(direct)) ? direct : null,
+                        && (argument.position === direct.position || !legacyStaticLiteral(syntax, direct)) ? direct : null,
                     pattern !== null && pattern.position === target.position ? patternRole : argumentRole)) return false;
                 position = after - 1;
             }
@@ -523,14 +527,14 @@ export class SignatureFormation {
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
         const definition = bindings.definition(id);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         const parent = bindings.parent(id);
         const self = parent === null || kind.same(formStaticMethod) ? null : this.annotations.get(bindings.definition(parent));
         if (kind.same(formField) || kind.same(formModuleConstant)) {
             const constant = kind.same(formModuleConstant);
-            const end = constant ? syntax.constantValue(definition).position : bindings.extent(id);
+            const end = constant ? legacyConstantValue(syntax, definition).position : bindings.extent(id);
             if (constant && !this.bodyAnnotations(syntax, bindings, id, types, null, end, reports)) return null;
-            const annotation = constant ? syntax.localType(definition) : syntax.fieldType(definition);
+            const annotation = constant ? legacyLocalType(syntax, definition) : legacyFieldType(syntax, definition);
             if (annotation === null) return null;
             if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
                 && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
@@ -544,15 +548,15 @@ export class SignatureFormation {
             this.annotations.assign(bindings.nameNode(id), type);
             return type;
         }
-        const receiver = syntax.receiver(definition);
+        const receiver = legacyReceiver(syntax, definition);
         const alias = kind.same(formTypeAlias);
-        const start = alias ? syntax.aliasTarget(definition).position
+        const start = alias ? legacyAliasTarget(syntax, definition).position
             : receiver !== null ? receiver.position
-            : syntax.parameterCount(definition) > 0 ? syntax.parameter(definition, 0).position
-            : kind.same(formConstructor) ? syntax.body(definition).position : syntax.result(definition).position;
+            : legacyParameterCount(syntax, definition) > 0 ? legacyParameter(syntax, definition, 0).position
+            : kind.same(formConstructor) ? legacyBody(syntax, definition).position : legacyResult(syntax, definition).position;
         const bodyless = alias || kind.same(formRequirement) || kind.same(formExternalFunction);
-        if (!alias && !kind.same(formConstructor)) this.annotations.loans.authorize(syntax, bindings, syntax.result(definition), true);
-        const end = bodyless ? bindings.extent(id) : syntax.body(definition).position;
+        if (!alias && !kind.same(formConstructor)) this.annotations.loans.authorize(syntax, bindings, legacyResult(syntax, definition), true);
+        const end = bodyless ? bindings.extent(id) : legacyBody(syntax, definition).position;
         if (!this.resolveRange(syntax, bindings, types, start, end, self, reports, null, null)) return null;
         if (!bodyless && !this.bodyAnnotations(syntax, bindings, id, types, self, end + 1, reports)) return null;
         if (receiver !== null) {
@@ -564,7 +568,7 @@ export class SignatureFormation {
                 return null;
             }
         }
-        const result = alias ? this.annotations.get(syntax.aliasTarget(definition))
+        const result = alias ? this.annotations.get(legacyAliasTarget(syntax, definition))
             : callable(syntax, bindings, definition, types, this.annotations, reports, parent);
         if (result !== null) this.annotations.assign(definition, result);
         return result;

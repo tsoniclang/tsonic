@@ -1,4 +1,6 @@
-import { chargeCandidate } from "../diagnostics/charges.js";
+import { legacyFieldType, legacyKind, legacyReadonlyField, legacyReceiver, legacyRestricted,
+    legacyTypeParameterCount, legacyUngroup, formConst, formConstructor, formField, formMethod } from "../syntax/legacy.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueBODY02, issueBODY04, issueBODY05, issueDROP02, issueFIELD02, issueFIELD03, issueFIELD04,
     issueFIELD05, issueFIELD06, issueLOAN01, issueLOCAL01 } from "../diagnostics/codes.js";
 import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
@@ -8,7 +10,6 @@ import { actArrowParameter, actClassQualifier, actConditionalFieldWrite, actFiel
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actLocalPlace, actLocalRead, actMethodTarget,
     actOperationName, actParameterPlace, actParameterRead, actPayloadName, actPayloadPlace, actPayloadRead,
     actReceiver, actReceiverCopy, actReplaceField, actReplaceIndex, actReplacePayload, actResourceTarget } from "./action-kinds.js";
-import { formConst, formConstructor, formField, formMethod } from "../syntax/forms.js";
 import type { Visit } from "./expressions.js";
 import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
@@ -33,7 +34,7 @@ import { selectedSignature } from "./call-targets.js";
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
     position: ExpressionPosition, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): Action | null {
     const parent = bindings.parent(owner);
-    const form = syntax.kind(bindings.definition(owner));
+    const form = legacyKind(syntax, bindings.definition(owner));
     if (parent === null || (!form.same(formMethod) && !(trial && form.same(formConstructor)) && (writes.owner === null || !position.receiver()))) {
         reports.report(Finding.plain(issueFIELD03, syntax.span(node), null));
         return null;
@@ -43,7 +44,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         const definition = bindings.definition(owner);
         if (!writes.readableLocal(definition, true)) {
             reports.report(Finding.plain(issueLOCAL01,
-                syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
+                syntax.span(node), syntax.span(legacyReceiver(syntax, definition) ?? definition)));
             return null;
         }
         if (!position.receiver() && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
@@ -63,7 +64,7 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         const base = builder.action(node);
         if (base !== null && (base.kind.same(actPayloadRead) || base.kind.same(actPayloadPlace))) return builder.output.ops.payload.get(base).guard !== null;
         if (base !== null && base.kind.same(actReceiver)) {
-            return syntax.kind(bindings.definition(caller)).same(formConstructor) || !headers.receiverAccess(syntax, caller).read();
+            return legacyKind(syntax, bindings.definition(caller)).same(formConstructor) || !headers.receiverAccess(syntax, caller).read();
         }
         if (base !== null && (base.kind.same(actParameterRead) || base.kind.same(actParameterPlace))) {
             return !headers.types().parameterAccess(headers.callableType(syntax, caller), builder.output.ops.parameter.get(base).parameter).read();
@@ -71,7 +72,7 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         if (base !== null && (base.kind.same(actLocalRead) || base.kind.same(actLocalPlace))) {
             const binding = builder.action(builder.output.ops.local.get(base).local);
             return binding !== null && binding.kind.same(actArrowParameter) ? !builder.output.ops.arrow.get(binding).access.read()
-                : !syntax.kind(builder.output.ops.local.get(base).local).same(formConst) && !builder.output.ops.local.get(base).access.read();
+                : !legacyKind(syntax, builder.output.ops.local.get(base).local).same(formConst) && !builder.output.ops.local.get(base).access.read();
         }
         const signature = base === null ? null : selectedSignature(builder.output.ops, base);
         if (signature !== null) return headers.types().resultBinding(signature).access.mutable();
@@ -80,8 +81,8 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
             continue;
         }
         if ((base === null || (!base.kind.same(actFieldRead) && !base.kind.same(actFieldPlace)))
-            || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(base).field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(base).field))).read()) return false;
+            || legacyReadonlyField(syntax, bindings.definition(builder.output.ops.field.get(base).field))
+            || headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(builder.output.ops.field.get(base).field))).read()) return false;
         node = builder.delivered(syntax, syntax.child(node, 0));
     }
 }
@@ -105,7 +106,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
             builder.preparation.requireWitness(claim.head, member, name);
             return null;
         }
-        if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.position)) === 0) {
+        if (group.count() > 1 && legacyTypeParameterCount(syntax, syntax.definition(member.position)) === 0) {
             if (fixed === null) fixed = new PairIndex();
             if (fixed.insert(member.position, signature.position, 0) !== null) continue;
         }
@@ -165,7 +166,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         reports.report(Finding.plain(issueDROP02, syntax.span(name), related));
         return null;
     }
-    if (syntax.restricted(bindings.definition(member)) && !sameDeclarationId(bindings.parent(caller), owner)) {
+    if (legacyRestricted(syntax, bindings.definition(member)) && !sameDeclarationId(bindings.parent(caller), owner)) {
         reports.report(Finding.plain(issueFIELD02, syntax.span(name), related));
         return null;
     }
@@ -175,7 +176,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const declared = headers.declaredType(syntax, member);
     const type = shared ? declared : builder.substitutions.member(headers.editTypes(), base.type, declared, reports, syntax.span(name));
     if (type === null) return null;
-    if (!syntax.kind(declaration).same(formField)) {
+    if (!legacyKind(syntax, declaration).same(formField)) {
         if (!position.callee()) {
             reports.report(Finding.expected(issueBODY05, syntax.span(name), related, "Callable"));
             return null;
@@ -201,7 +202,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     let installation: ResultMode = valueMode;
     if (position.destination()) {
         const state = base.kind.same(actReceiver) && constructing ? writes.field(member) : null;
-        const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
+        const access = headers.loanAccess(bindings, legacyFieldType(syntax, declaration));
         if (position.write() && state !== null && state.empty()) installation = access;
         if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && !access.value()) {
             reports.report(Finding.plain(issueLOAN01, syntax.span(node), related));
@@ -212,7 +213,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         if (!builder.preparation.trial() && (state === null || !state.empty() || position.update())
-            && (syntax.readonlyField(declaration) || access.read()
+            && (legacyReadonlyField(syntax, declaration) || access.read()
                 || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.plain(issueFIELD06, syntax.span(node), related));
             return null;
@@ -235,14 +236,14 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
 export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, node: NodeId, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, reports: mut<Reports>): Action | null {
     const left = syntax.child(node, 0);
-    const projection = syntax.ungroup(left);
+    const projection = legacyUngroup(syntax, left);
     const place = builder.action(projection);
     if (place === null) return null;
     if (!place.kind.same(actFieldPlace) && !place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace)) {
         reports.report(Finding.plain(issueFIELD06, syntax.span(left), null));
         return null;
     }
-    const base = syntax.ungroup(syntax.child(projection, 0));
+    const base = legacyUngroup(syntax, syntax.child(projection, 0));
     const field = place.kind.same(actFieldPlace) ? builder.output.ops.field.get(place).field : null;
     const related = syntax.span(field === null ? base : bindings.nameNode(field));
     const right = syntax.child(node, 1);

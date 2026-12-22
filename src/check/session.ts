@@ -1,4 +1,4 @@
-import { chargePublication } from "../diagnostics/charges.js";
+import { chargePublication } from "../diagnostics/dimensions.js";
 import { is, move, type owned } from "../platform/core.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Closure } from "../binding/closure.js";

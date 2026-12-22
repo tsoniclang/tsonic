@@ -1,5 +1,7 @@
+import { legacyArgument, legacyArgumentCount, legacyKind, legacyUngroup, formArrowParameter, formLet,
+    formMethod, formParameter, formUsing } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../diagnostics/charges.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueLOAN01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { implicitCopy } from "../model/core.js";
@@ -8,7 +10,6 @@ import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead,
     actFunctionValue, actIndexCopy, actIndexRead, actLocalCopy, actMethodCall, actMoveClosure, actOperatorUpdate,
     actParameterCopy, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { formArrowParameter, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type TypeId } from "../base/ids.js";
@@ -156,7 +157,7 @@ export class Requirements {
             const exclusive = origin.access.mutable() && !origin.carried;
             if (parameter !== null) {
                 const carrier = origin.carried ? types.parameterType(signature, parameter) : null;
-                appendRow(this.pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
+                appendRow(this.pending, new Requirement(legacyArgument(syntax, node, parameter), exclusive, carrier, transfer));
             } else if (action.kind.same(actMethodCall)) {
                 appendRow(this.pending, new Requirement(ops.methodCall.get(action).target.base, exclusive, origin.carried ? action.type : null, transfer));
             } else throw new Error("Missing origin receiver");
@@ -282,7 +283,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (profile === null || reports.stopped()) return null;
             if (!profile.canCarry()) continue;
             if (action.kind.same(actMoveClosure) || action.kind.same(actExplicitMove) || action.kind.same(actExplicitCopy)) {
-                pending.add(new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
+                pending.add(new Requirement(legacyArgument(syntax, node, 0), demand.exclusive, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind.same(actClosure)) {
@@ -302,11 +303,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (action.kind.same(actFunctionValue) || action.kind.same(actExternalValue) || action.kind.same(actConstantRead)
                 || action.kind.same(actFixedArrayZero) || (action.kind.same(actConstruct) && builder.output.ops.construction.get(action).initializer === null)) continue;
             if (action.kind.same(actFixedArrayElements)) {
-                const count = syntax.argumentCount(node);
+                const count = legacyArgumentCount(syntax, node);
                 if (!reports.admitWork(chargeAccess, count, site)) return null;
                 const elements = pending.group(demand.transfer);
                 for (let slot = count; slot > 0; slot -= 1) {
-                    pending.add(new Requirement(syntax.argument(node, slot - 1), demand.exclusive, demand.required, elements));
+                    pending.add(new Requirement(legacyArgument(syntax, node, slot - 1), demand.exclusive, demand.required, elements));
                 }
                 continue;
             }
@@ -348,7 +349,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!pending.forwardBinding(headers.types(), writes, sources, binding, place, demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const kind = syntax.kind(place.root);
+                const kind = legacyKind(syntax, place.root);
                 if (!writes.captured(place.root) && !kind.same(formParameter) && !kind.same(formArrowParameter)
                     && !kind.same(formMethod) && !kind.same(formUsing)) continue;
             } else if (action.kind.same(actLocalCopy) || action.kind.same(actParameterCopy) || action.kind.same(actFieldCopy)
@@ -434,7 +435,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (reports.stopped()) return false;
     const environment = access.value();
     if (environment) {
-        const type = builder.actionType(syntax.ungroup(operand));
+        const type = builder.actionType(legacyUngroup(syntax, operand));
         if (type === null) return true;
         const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, operand, reports);
         if (profile === null) return false;
@@ -452,7 +453,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             sources, syntax.span(operand), reports, result)) return false;
         protection = move(result).takeProtection();
     }
-    const mutableCallback = local && syntax.kind(node).same(formLet) && headers.types().kind(storage).same(kindCallable);
+    const mutableCallback = local && legacyKind(syntax, node).same(formLet) && headers.types().kind(storage).same(kindCallable);
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;

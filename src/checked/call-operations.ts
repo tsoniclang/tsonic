@@ -1,11 +1,11 @@
-import type { SyntaxForm } from "../syntax/forms.js";
+import { legacyArgument, legacyArgumentCount, legacyFunctionModifier, legacyKind, legacyTypeArguments,
+    legacyUngroup, type SyntaxForm, formAwait, formCall, formYield, permitsSuspension } from "../syntax/legacy.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindSequence, kindTask, kindUInt32, kindUnion, kindVoid } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actCatchParameter, actCheckOverflow, actComptime, actComptimeTarget,
     actConversionTarget, actConvert, actCopyTarget, actDeclareLocal, actExplicitCopy, actExternalCall,
     actExternalTarget, actExternalValue, actFinFactory, actFinFrom, actFunctionTarget, actFunctionValue,
     actMethodCall, actOverflowTarget, actPatternTarget, actResourceCall, actReturn, actSourceCall, actTypeTest,
     actValueCall, actYield } from "../check/action-kinds.js";
-import { formAwait, formCall, formYield, permitsSuspension } from "../syntax/forms.js";
 import { headerParameter } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
@@ -22,7 +22,7 @@ export function checkSuspension(syntax: Syntax, bindings: Bindings, headers: Hea
     declaration: DeclarationId, context: ContextId, site: NodeId, operation: Action, form: SyntaxForm,
     arrow: NodeId | null, body: CheckedBody | null): void {
     if (operation.kind.same(actAwait) || operation.kind.same(actYield)) {
-        const modifier = syntax.functionModifier(bindings.definition(declaration));
+        const modifier = legacyFunctionModifier(syntax, bindings.definition(declaration));
         const operand = bodies.actionAt(syntax.child(site, 0));
         const types = headers.types();
         if (!form.same(operation.kind.same(actAwait) ? formAwait : formYield) || arrow !== null || body === null || operand === null
@@ -62,11 +62,11 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
     declaration: DeclarationId, site: NodeId, operation: Action): void {
     if (operation.kind.same(actMethodCall) || operation.kind.same(actSourceCall) || operation.kind.same(actExternalCall) || operation.kind.same(actResourceCall) || operation.kind.same(actValueCall)
         || operation.kind.same(actTypeTest) || operation.kind.same(actExplicitCopy) || operation.kind.same(actConvert) || operation.kind.same(actFinFrom)) {
-        if (!syntax.kind(site).same(formCall)) throw new Error("Not a call site");
+        if (!legacyKind(syntax, site).same(formCall)) throw new Error("Not a call site");
         const callee = syntax.child(site, 0);
         const signature = operation.kind.same(actValueCall) ? bodies.ops.valueCall.get(operation).signature : bodies.ops.targetType(operation);
         if (!sameTypeId(bodies.actionTypeAt(callee), signature)
-            || headers.types().parameterCount(signature) !== syntax.argumentCount(site)
+            || headers.types().parameterCount(signature) !== legacyArgumentCount(syntax, site)
             || headers.types().resultType(signature).position !== operation.type.position) {
             throw new Error("Crossed invocation signature");
         }
@@ -82,11 +82,11 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             }
         }
         if (operation.kind.same(actFinFrom)) {
-            const list = syntax.typeArguments(site);
+            const list = legacyTypeArguments(syntax, site);
             const types = headers.types();
             if (list === null || syntax.childCount(list) !== 1 || !bodies.ops.finFrom.get(operation).target.kind.same(actFinFactory)
                 || !sameCore(bindings.finFactory(declaration, site), bodies.ops.finFrom.get(operation).target.collection)
-                || syntax.argumentCount(site) !== 1 || !types.kind(types.parameterType(signature, 0)).same(kindUInt32)
+                || legacyArgumentCount(syntax, site) !== 1 || !types.kind(types.parameterType(signature, 0)).same(kindUInt32)
                 || !types.kind(operation.type).same(kindUnion) || types.alternativeCount(operation.type) !== 2) {
                 throw new Error("Invalid Fin factory call");
             }
@@ -97,7 +97,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             if (!types.kind(types.alternative(operation.type, absent)).same(kindAbsence) || !types.kind(bounded).same(kindFin)
                 || extent === null || types.argument(bounded, 0).position !== extent.position) throw new Error("Crossed Fin extent");
         }
-        if (!operation.kind.same(actValueCall) && !sameCallee(bodies.ops, bodies.actionAt(syntax.ungroup(callee)), operation)) {
+        if (!operation.kind.same(actValueCall) && !sameCallee(bodies.ops, bodies.actionAt(legacyUngroup(syntax, callee)), operation)) {
             throw new Error("Wrong source endpoint");
         }
         if (operation.kind.same(actExternalCall)
@@ -105,7 +105,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             throw new Error("Crossed external call");
         }
         if (operation.kind.same(actMethodCall) || operation.kind.same(actSourceCall) || operation.kind.same(actExternalCall)) {
-            const list = syntax.typeArguments(site);
+            const list = legacyTypeArguments(syntax, site);
             if (list !== null) {
                 const actuals = selectedTypeArguments(bodies.ops, operation);
                 for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
@@ -129,8 +129,8 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         const required: uint32 = template ? bodies.width(context) - 1 : 1;
         if (!form.same(formCall) || syntax.childCount(site) !== 2 || (bodies.ops.comptime.get(operation).ready(0) === null) !== template
             || bodies.ops.comptime.get(operation).resolvedCount() !== required
-            || !sameCallee(bodies.ops, bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)
-            || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), operation.type)) {
+            || !sameCallee(bodies.ops, bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0))), operation)
+            || !sameTypeId(bodies.actionTypeAt(legacyArgument(syntax, site, 0)), operation.type)) {
             throw new Error("Unresolved comptime expression");
         }
     }
@@ -138,7 +138,7 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         throw new Error("Crossed overflow intrinsic");
     }
     if (operation.kind.same(actCheckOverflow)) {
-        const callee = syntax.ungroup(syntax.child(site, 0));
+        const callee = legacyUngroup(syntax, syntax.child(site, 0));
         const target = bodies.actionAt(callee);
         if (target === null || !target.kind.same(actOverflowTarget) || !bodies.ops.overflow.get(target).scope.same(bodies.ops.overflow.get(operation).scope)
             || syntax.childCount(site) !== 2 || !sameTypeId(bodies.actionTypeAt(syntax.child(site, 1)), operation.type)) {
@@ -146,13 +146,13 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         }
     }
     if (operation.kind.same(actTypeTest)) {
-        const list = syntax.typeArguments(site);
+        const list = legacyTypeArguments(syntax, site);
         const signature = bodies.ops.test.get(operation).target.type;
         if (list === null || syntax.childCount(list) !== 1
             || !sameTypeId(headers.typeAt(syntax.child(list, 0)), bodies.ops.test.get(operation).target.pattern)
             || !headers.types().kind(operation.type).same(kindBoolean)
-            || syntax.argumentCount(site) !== 1 || !headers.types().parameterAccess(signature, 0).read()
-            || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), headers.types().parameterType(signature, 0))) {
+            || legacyArgumentCount(syntax, site) !== 1 || !headers.types().parameterAccess(signature, 0).read()
+            || !sameTypeId(bodies.actionTypeAt(legacyArgument(syntax, site, 0)), headers.types().parameterType(signature, 0))) {
             throw new Error("Crossed type test");
         }
     }

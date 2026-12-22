@@ -1,8 +1,8 @@
+import { legacyKind, formLogicalAnd, formLogicalNot, formStrictEqual } from "../syntax/legacy.js";
 import { issueBODY03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindString, kindUnion, kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actAndThen, actConditional, actEqual, actNot, actNotEqual, actOrElse } from "./action-kinds.js";
-import { formLogicalAnd, formLogicalNot, formStrictEqual } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
@@ -29,7 +29,7 @@ export function condition(syntax: Syntax, builder: BodyBuilder, types: Types, no
 
 export function logical(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit, reports: mut<Reports>): Action | null {
     const node = visit.node;
-    const kind = syntax.kind(node);
+    const kind = legacyKind(syntax, node);
     const left = condition(syntax, builder, types, syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
     if (kind.same(formLogicalNot)) return left ? evaluation(actNot, types.primitive(kindBoolean)) : null;
@@ -63,7 +63,7 @@ export function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilde
             return null;
         }
     }
-    const operation = syntax.kind(node).same(formStrictEqual) ? actEqual : actNotEqual;
+    const operation = legacyKind(syntax, node).same(formStrictEqual) ? actEqual : actNotEqual;
     return evaluation(operation, types.primitive(kindBoolean));
 }
 

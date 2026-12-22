@@ -1,5 +1,7 @@
+import { legacyArrowResult, legacyDefinitionName, legacyFirstArgument, legacyLocalType, legacyParameter,
+    legacyParameterCount, legacyStaticLiteral, legacyTypeArguments, legacyTypeParameters } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate, chargeConformance } from "../diagnostics/charges.js";
+import { chargeCandidate, chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBOUND01, issueCALL06, issueKIND02, issueKIND03, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import type { ThreadUse } from "../signatures/threads.js";
@@ -195,7 +197,7 @@ class Solutions {
         argument: PendingArrow, reports: mut<Reports>, scan: mut<Match>): boolean {
         const arrow = argument.site;
         if (!headers.types().kind(formal).same(kindCallable) || (scan.proposal === null && !headers.types().open(formal))) return true;
-        const count = syntax.parameterCount(arrow);
+        const count = legacyParameterCount(syntax, arrow);
         if (count !== headers.types().parameterCount(formal)) return true;
         if (!reports.admitWork(chargeCandidate, count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
@@ -206,12 +208,12 @@ class Solutions {
             }
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const parameter = syntax.parameter(arrow, slot);
-            if (syntax.localType(parameter) === null) continue;
+            const parameter = legacyParameter(syntax, arrow, slot);
+            if (legacyLocalType(syntax, parameter) === null) continue;
             const actual = headers.typeAt(parameter);
             if (actual === null || !this.match(headers.types(), headers.types().parameterType(formal, slot), actual, syntax.span(parameter), reports, scan)) return false;
         }
-        const result = syntax.arrowResult(arrow);
+        const result = legacyArrowResult(syntax, arrow);
         if (result === null) return true;
         const actual = headers.typeAt(result);
         return actual !== null && this.match(headers.types(), headers.types().resultType(formal), actual, syntax.span(result), reports, scan);
@@ -343,7 +345,7 @@ class CallableEquation {
 
     private uniqueArm(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>,
         reports: mut<Reports>): Arm | null {
-        const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : syntax.parameterCount(this.arrow.site);
+        const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : legacyParameterCount(syntax, this.arrow.site);
         const count = headers.types().alternativeCount(this.formal);
         if (!reports.admitWork(chargeCandidate, count, this.site)) return null;
         let found: Arm | null = null;
@@ -419,14 +421,14 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
     literals: PendingOperands | null, locals: mut<LocalFlow>, reports: mut<Reports>): Trial | null {
     const definition = syntax.definition(declaration.position);
-    const list = syntax.typeParameters(definition);
-    const supplied = syntax.typeArguments(call);
+    const list = legacyTypeParameters(syntax, definition);
+    const supplied = legacyTypeArguments(syntax, call);
     const explicit: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
     const count: uint32 = list === null ? 0 : syntax.childCount(list);
     const site = syntax.span(call);
     if (supplied !== null && explicit > count) {
         return chooseRight<Candidate, Finding>(Finding.difference(issueSIG03, syntax.span(supplied),
-            syntax.span(syntax.definitionName(definition)), count, explicit));
+            syntax.span(legacyDefinitionName(syntax, definition)), count, explicit));
     }
     if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
     if (!reports.admitWork(chargeCandidate, count, site)) return null;
@@ -437,7 +439,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (supplied !== null && slot < explicit) {
             const node = syntax.child(supplied, slot);
             const domain = headers.types().bounds.binderDomain(declaration, slot);
-            const literal = syntax.staticLiteral(node);
+            const literal = legacyStaticLiteral(syntax, node);
             const source = builder.inputSource(node);
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
@@ -479,7 +481,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (domain === null) return null;
         const inputs = headers.types().parameterCount(domain);
         if (!reports.admitWork(chargeCandidate, inputs, site)) return null;
-        const first = syntax.firstArgument(call);
+        const first = legacyFirstArgument(syntax, call);
         let direct = new Match(false);
         let deferred: List<CallableEquation> | null = null;
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
@@ -510,7 +512,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (!matches) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06,
-                    syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
+                    syntax.span(node), syntax.span(legacyParameter(syntax, definition, slot))));
             }
         }
         if (deferred !== null && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
@@ -521,7 +523,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 const formal = headers.types().parameterType(domain, slot);
                 if (!solution.defaultLiteral(headers.editTypes(), formal, literals, first + slot, origin)) {
                     return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06,
-                        origin, syntax.span(syntax.parameter(definition, slot))));
+                        origin, syntax.span(legacyParameter(syntax, definition, slot))));
                 }
             }
             if (deferred !== null && before !== solution.progress()

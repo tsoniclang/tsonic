@@ -1,6 +1,6 @@
 import { AdmittedProject, Catalog, Route, Selection } from "../source/catalog.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
-    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../diagnostics/charges.js";
+    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../diagnostics/dimensions.js";
 import { admitContracts } from "./contracts.js";
 import { type DescriptorField, InputIssue } from "../diagnostics/input.js";
 import { type Problems } from "../diagnostics/admission.js";

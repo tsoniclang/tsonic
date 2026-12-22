@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { projectedBinding } from "./origin-projection.js";
-import { chargeSubstitution } from "../diagnostics/charges.js";
+import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,

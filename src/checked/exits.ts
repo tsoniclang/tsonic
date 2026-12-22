@@ -1,8 +1,9 @@
+import { legacyCatchBody, legacyFinallyBody, legacyKind, legacyLoopInitializer, legacyLoopStep,
+    legacyTryBody, formFor, formIf, formReturn, formThrow } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 export type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 import { actBranch, actTry } from "../check/action-kinds.js";
-import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
 import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { issueCredential } from "../platform/identity.js";
@@ -79,7 +80,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (point.same(startTry)) {
             const statement = control.statement();
             appendRow(protectedRanges, new ProtectedRange(active, next, stream, rowCount(loops)));
-            active = bindings.scopeOf(syntax.tryBody(statement));
+            active = bindings.scopeOf(legacyTryBody(syntax, statement));
             next = 0;
             stream = 0;
             control.protect(syntax);
@@ -92,9 +93,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             let region = editLast(protectedRanges);
             if (action === null || !action.kind.same(actTry) || frame.body.position !== root.block.position
                 || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
-            const caught = syntax.catchBody(frame.node);
-            const finalizer = syntax.finallyBody(frame.node);
-            const first = frame.body.position === syntax.tryBody(frame.node).position;
+            const caught = legacyCatchBody(syntax, frame.node);
+            const finalizer = legacyFinallyBody(syntax, frame.node);
+            const first = frame.body.position === legacyTryBody(syntax, frame.node).position;
             const last = finalizer !== null && frame.body.position === finalizer.position;
             if (!last && control.live()) region.normal = true;
             for (let position: uint32 = 0; position < next; position += 1) {
@@ -135,7 +136,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         }
         if (point.same(openLoop)) {
             const node = control.statement();
-            if (syntax.kind(node).same(formFor)) {
+            if (legacyKind(syntax, node).same(formFor)) {
                 const scope = bindings.scopeOf(node);
                 if (bindings.blockNode(scope).position !== node.position
                     || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong loop binding");
@@ -143,7 +144,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             }
             appendRow(loops, new LoopRange(stream, next));
             stream = 0;
-            const initial = syntax.loopInitializer(node);
+            const initial = legacyLoopInitializer(syntax, node);
             const stop = initial !== null && next < root.exitCount() && ranges.exit(root, next).source.position === initial.position;
             if (stop) {
                 if (!control.live() || !ranges.exit(root, next).kind.same(exitNoReturn)) throw new Error("Invalid initializer exit");
@@ -165,13 +166,13 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const node = control.loop();
             if (node === null) throw new Error("Missing loop");
             const range = popRow(loops);
-            const step = syntax.loopStep(node);
+            const step = legacyLoopStep(syntax, node);
             if (step !== null && next < root.exitCount() && ranges.exit(root, next).source.position === step.position) {
                 if (!control.stepLive() || !ranges.exit(root, next).kind.same(exitNoReturn)) throw new Error("Invalid loop update exit");
                 next += 1;
             }
             const terminals = next - range.first;
-            if (syntax.kind(node).same(formFor)) {
+            if (legacyKind(syntax, node).same(formFor)) {
                 const scope = ranges.exits(bindings.scopeOf(node));
                 if (scope.block.position !== node.position || scope.first !== 0
                     || scope.after !== terminals + range.breaks || scope.normal !== control.skips()) throw new Error("Crossed loop exits");
@@ -208,7 +209,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         }
         if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = control.statement();
-        const kind = syntax.kind(statement);
+        const kind = legacyKind(syntax, statement);
         const edge = jumpExit(kind);
         if (edge !== null) {
             const action = bodies.actionAt(statement);

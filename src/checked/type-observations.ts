@@ -1,3 +1,4 @@
+import { legacyIsTemplate } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ThreadCapability, TransferCapability, ArgumentAccess, OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { type TypeKind, typeName } from "../model/type-names.js";
@@ -103,7 +104,7 @@ export class CheckedType {
         if (hook === null || types.open(view.id)) return null;
         const bodies: borrow<Bodies> = view.data.bodies;
         let entry = bodies.entryFor(hook);
-        if (view.data.bindings.syntax().isTemplate(hook.position)) {
+        if (legacyIsTemplate(view.data.bindings.syntax(), hook.position)) {
             const key = types.sequence(null, view.id);
             entry = key === null ? null : bodies.instanceEntry(hook, key);
         }

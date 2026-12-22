@@ -1,11 +1,12 @@
+import { legacyConstantValue, legacyKind, legacyLocalType, formArrow, formBlock, formIndex, formShiftLeft,
+    formShiftRight, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeConstant } from "../diagnostics/charges.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
 import { issueBODY02, issueLOCAL03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
-import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../syntax/node.js";
 import { checkIndex } from "./indexing.js";
@@ -26,8 +27,8 @@ import type { BodyBuilder } from "./contexts.js";
 export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
-    const annotation = syntax.localType(definition);
-    const root = syntax.constantValue(definition);
+    const annotation = legacyLocalType(syntax, definition);
+    const root = legacyConstantValue(syntax, definition);
     const source = builder.actionType(root);
     if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
@@ -62,7 +63,7 @@ export class ModuleValues {
             const site = new Id<Node>(frame.next);
             if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
-            const form = syntax.kind(site);
+            const form = legacyKind(syntax, site);
             if (!form.same(formValueName)) {
                 if (form.same(formBlock) && frame.firstBlock === null) frame.firstBlock = site;
                 if (form.same(formArrow) && site.position >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
@@ -74,7 +75,7 @@ export class ModuleValues {
             const target = bindings.expressionValue(owner, site);
             const constant = target === null ? null : target.constant();
             if (constant === null || headers.resolved(syntax, constant)) continue;
-            if (syntax.localType(bindings.definition(constant)) !== null) continue;
+            if (legacyLocalType(syntax, bindings.definition(constant)) !== null) continue;
             builder.preparation.needType(syntax, constant, site, reports, null);
             if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
         }

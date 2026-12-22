@@ -3,7 +3,7 @@ import type { RowField, EnvelopeField, InvalidField, InputCode } from "../platfo
 export type { DescriptorField, InputCode } from "../platform/vocabulary.js";
 import { is, move, type owned } from "../platform/core.js";
 import type { ModuleKey } from "../source/project.js";
-import type { Budget } from "./charges.js";
+import type { Budget } from "./dimensions.js";
 
 class FieldProblem {
     readonly code: InputCode;

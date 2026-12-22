@@ -1,3 +1,4 @@
+import { legacyArgumentCount } from "../syntax/legacy.js";
 import type { ResourceOperation, InvocationEndpoint, CallReceiver } from "../platform/vocabulary.js";
 import { actArrayName, actArrayTarget, actCheckOverflow, actClassQualifier, actComptime, actComptimeTarget,
     actConditionalFieldWrite, actConstantRead, actConstruct, actConversionTarget, actConvert, actCopyTarget,
@@ -211,7 +212,7 @@ export function selectedArgumentCount(view: CheckedUseFields): uint32 {
         && view.role !== "MethodCall" && view.role !== "SourceCall" && view.role !== "ExternalCall" && view.role !== "ValueCall" && view.role !== "TypeTest" && view.role !== "ExplicitCopy" && view.role !== "Convert"
         && view.role !== "Construct" && view.role !== "FixedArrayZero" && view.role !== "FixedArrayElements"
         && view.role !== "ResourceBuild" && view.role !== "ResourceCall" && view.role !== "FinFrom") throw new Error("Not an invocation");
-    return view.data.bindings.syntax().argumentCount(view.node);
+    return legacyArgumentCount(view.data.bindings.syntax(), view.node);
 }
 
 export function selectedInterfaceType(view: CheckedUseFields): TypeRef {

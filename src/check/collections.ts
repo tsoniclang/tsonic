@@ -1,5 +1,6 @@
+import { legacyArgumentCount, legacyFirstArgument, legacyStaticLiteral, legacyTypeArguments } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeCandidate, chargeSubstitution } from "../diagnostics/charges.js";
+import { chargeCandidate, chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCALL02, issueCALL03, issueSIG03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -46,7 +47,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     const element = headers.typeAt(first);
     const extent = headers.typeAt(syntax.child(target, 2));
     if (element === null || extent === null || !headers.requireInput(element, reports, syntax.span(first))) return null;
-    const count = syntax.argumentCount(node);
+    const count = legacyArgumentCount(syntax, node);
     const kind = headers.types().kind(element);
     let implicit = false;
     if (count === 0 && !headers.types().emptyExtent(extent)) {
@@ -71,9 +72,9 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
 
 function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     required: TypeId, literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    const count = syntax.argumentCount(node);
+    const count = legacyArgumentCount(syntax, node);
     if (!reports.admitWork(chargeCandidate, count, syntax.span(node))) return false;
-    const first = syntax.firstArgument(node);
+    const first = legacyFirstArgument(syntax, node);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const operand = syntax.child(node, first + slot);
         if (literals !== null && literals.hasLiteral(first + slot)) {
@@ -100,13 +101,13 @@ export function checkArray(syntax: Syntax, headers: mut<Headers>, builder: mut<B
 export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
     collection: CoreDeclaration, literals: PendingOperands | null, reports: mut<Reports>): FinFrom | null {
     const callee = syntax.child(call, 0);
-    const list = syntax.typeArguments(call);
+    const list = legacyTypeArguments(syntax, call);
     if (list === null || syntax.childCount(list) !== 1) {
         reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee),
             null, 1, list === null ? 0 : syntax.childCount(list)));
         return null;
     }
-    const count = syntax.argumentCount(call);
+    const count = legacyArgumentCount(syntax, call);
     if (count !== 1) {
         reports.report(Finding.difference(issueCALL02, syntax.span(call), syntax.span(callee), 1, count));
         return null;
@@ -128,6 +129,6 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     const binding = headers.types().ownedBinding();
     const signature = headers.editTypes().callable(parameters, result, binding);
     const target = new CollectionHead(actFinFactory, signature, collection);
-    if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, evaluation(actStaticArgument, extent));
+    if (legacyStaticLiteral(syntax, term) || builder.inputSource(term) !== null) builder.decide(term, evaluation(actStaticArgument, extent));
     return new FinFrom(result, target);
 }

@@ -1,11 +1,12 @@
-import { chargeCandidate } from "../diagnostics/charges.js";
+import { legacyUngroup, type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign,
+    formPlusAssign, formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign,
+    formXorAssign } from "../syntax/legacy.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../diagnostics/codes.js";
 import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
     actParameterPlace, actPayloadPlace } from "./action-kinds.js";
-import { type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign, formPlusAssign,
-    formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign, formXorAssign } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -91,7 +92,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
     const first = syntax.child(node, 0);
     if (update) {
-        const place = builder.action(syntax.ungroup(first));
+        const place = builder.action(legacyUngroup(syntax, first));
         if (place === null && (literals === null || !literals.hasLiteral(0))) return null;
         if (!builder.preparation.trial() && (place === null || (!place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace)
             && !place.kind.same(actLocalPlace) && !place.kind.same(actFieldPlace) && !place.kind.same(actParameterPlace)))) {

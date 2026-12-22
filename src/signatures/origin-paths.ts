@@ -1,7 +1,8 @@
+import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCount, formClass, formField,
+    formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication, formTypeName,
+    formUnionType } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeHeaders } from "../diagnostics/charges.js";
-import { formClass, formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
-    formTypeName, formUnionType } from "../syntax/forms.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { type DeclarationList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
@@ -86,7 +87,7 @@ class Traversal {
             const scope = rowAt(this.scopes, this.scopeCount);
             if (scope.start !== this.leaves) continue;
             const definition = bindings.definition(scope.owner);
-            if (syntax.kind(definition).same(formClass) && syntax.typeParameterCount(definition) === 0) {
+            if (legacyKind(syntax, definition).same(formClass) && legacyTypeParameterCount(syntax, definition) === 0) {
                 empty.insert(scope.owner.position, 0, 0);
             }
         }
@@ -137,8 +138,8 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
         end -= 1;
         const field = bindings.declarationAt(end);
         const definition = bindings.definition(field);
-        if (!syntax.kind(definition).same(formField)) continue;
-        walk.visit(syntax.fieldType(definition), field, actuals, opaque);
+        if (!legacyKind(syntax, definition).same(formField)) continue;
+        walk.visit(legacyFieldType(syntax, definition), field, actuals, opaque);
     }
     return true;
 }
@@ -162,7 +163,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
         const cursor = walk.next(syntax, bindings, empty);
         const node = cursor.node;
-        const kind = syntax.kind(node);
+        const kind = legacyKind(syntax, node);
         const actuals = cursor.actuals;
         if (kind.same(formGroupedType)) {
             walk.visit(syntax.child(node, 0), null, actuals, cursor.opaque);
@@ -196,7 +197,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         walk.visit(syntax.child(scope.application, target.position + 1), null, scope.outer, cursor.opaque);
                         continue;
                     }
-                } else if (!syntax.kind(target.site).same(formInterface)) {
+                } else if (!legacyKind(syntax, target.site).same(formInterface)) {
                     if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.position, 0) !== null)) continue;
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
@@ -211,8 +212,8 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         continue;
                     }
                     const scope = walk.enter(target.owner, node, actuals);
-                    if (syntax.kind(target.site).same(formTypeAlias)) {
-                        walk.visit(syntax.aliasTarget(target.site), null, scope, cursor.opaque);
+                    if (legacyKind(syntax, target.site).same(formTypeAlias)) {
+                        walk.visit(legacyAliasTarget(syntax, target.site), null, scope, cursor.opaque);
                     } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
@@ -246,11 +247,11 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
     for (let end = bindings.count(); end > 0; end -= 1) {
         const owner = bindings.declarationAt(end - 1);
         const definition = bindings.definition(owner);
-        if (syntax.kind(definition).same(formField)) {
+        if (legacyKind(syntax, definition).same(formField)) {
             const parent = bindings.parent(owner);
             if (parent !== null) layouts.field(owner, parent);
         }
-        if (!syntax.kind(definition).same(formClass)) continue;
+        if (!legacyKind(syntax, definition).same(formClass)) continue;
         if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.position, 0) !== null)) {
             layouts.markEmpty(owner);
             continue;

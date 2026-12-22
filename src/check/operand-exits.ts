@@ -1,4 +1,4 @@
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueLOAN02 } from "../diagnostics/codes.js";
 import { exitClose, exitThrow } from "./control.js";
 import { type NodeId } from "../syntax/node.js";

@@ -1,7 +1,8 @@
-import { chargeAccess, chargeFlow } from "../diagnostics/charges.js";
+import { legacyFieldType, legacyKind, legacyParameter, legacyReadonlyField, legacyUngroup, formConst,
+    formMethod } from "../syntax/legacy.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/dimensions.js";
 import { issueMOVE02 } from "../diagnostics/codes.js";
 import { actArrowParameter, actFieldRead, actLocalRead, actParameterRead, actReceiver } from "./action-kinds.js";
-import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
@@ -23,9 +24,9 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
         return binding !== null && binding.kind.same(actArrowParameter) && !builder.output.ops.arrow.get(binding).access.owned() ? null : builder.output.ops.local.get(action).local;
     }
     if (action.kind.same(actParameterRead) && headers.types().parameterAccess(headers.callableType(syntax, owner), builder.output.ops.parameter.get(action).parameter).owned()) {
-        return syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        return legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
     }
-    if (action.kind.same(actReceiver) && syntax.kind(bindings.definition(owner)).same(formMethod)
+    if (action.kind.same(actReceiver) && legacyKind(syntax, bindings.definition(owner)).same(formMethod)
         && headers.receiverAccess(syntax, owner).owned()) return bindings.definition(owner);
     return null;
 }
@@ -33,7 +34,7 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
 export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, input: NodeId,
     reports: mut<Reports>): boolean {
     const site = syntax.span(input);
-    const leaf = syntax.ungroup(input);
+    const leaf = legacyUngroup(syntax, input);
     let current = leaf;
     while (true) {
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
@@ -41,13 +42,13 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         if (action === null) return false;
         if (!action.kind.same(actFieldRead)) {
             const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
-            return root !== null && !syntax.kind(root).same(formConst) && (action.kind.same(actReceiver)
+            return root !== null && !legacyKind(syntax, root).same(formConst) && (action.kind.same(actReceiver)
                 || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.position === builder.output.ops.storageOf(action).position));
         }
         if ((current.position !== leaf.position && action.type.position !== builder.output.ops.field.get(action).storage.position)
-            || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(action).field))
-            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
-        current = syntax.ungroup(syntax.child(current, 0));
+            || legacyReadonlyField(syntax, bindings.definition(builder.output.ops.field.get(action).field))
+            || !headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
+        current = legacyUngroup(syntax, syntax.child(current, 0));
     }
 }
 

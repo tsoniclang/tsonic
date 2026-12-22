@@ -1,8 +1,9 @@
-import { chargeCandidate } from "../diagnostics/charges.js";
+import { legacyArgument, legacyArgumentCount, legacyArrowResult, legacyKind, legacyLocalType,
+    legacyParameter, legacyParameterCount, legacyTypeArguments, legacyUngroup, formArrow, formCall } from "../syntax/legacy.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueARROW01 } from "../diagnostics/codes.js";
 import { kindCallable, kindUnion } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
-import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type TypeId } from "../base/ids.js";
@@ -28,16 +29,16 @@ export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 }
 
 function needsContext(syntax: Syntax, site: NodeId): boolean {
-    if (syntax.arrowResult(site) === null) return true;
-    for (let slot: uint32 = 0; slot < syntax.parameterCount(site); slot += 1) {
-        if (syntax.localType(syntax.parameter(site, slot)) === null) return true;
+    if (legacyArrowResult(syntax, site) === null) return true;
+    for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, site); slot += 1) {
+        if (legacyLocalType(syntax, legacyParameter(syntax, site, slot)) === null) return true;
     }
     return false;
 }
 
 function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, arm: TypeId,
     reports: mut<Reports>): TypeId | null {
-    if (!reports.admitWork(chargeCandidate, syntax.parameterCount(site) + 1, syntax.span(site))) return null;
+    if (!reports.admitWork(chargeCandidate, legacyParameterCount(syntax, site) + 1, syntax.span(site))) return null;
     const findings = reports.beginTrial();
     const formed = arrowSignature(syntax, bindings, headers, site, arm, reports);
     const clean = reports.discardTrial(findings);
@@ -48,7 +49,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     reports: mut<Reports>): TypeId | null {
     const union = headers.types().kind(expected).same(kindUnion);
     const count: uint32 = union ? headers.types().alternativeCount(expected) : 1;
-    const parameters = syntax.parameterCount(site);
+    const parameters = legacyParameterCount(syntax, site);
     const span = syntax.span(site);
     if (union && !reports.admitWork(chargeCandidate, count, span)) return null;
     let context: TypeId | null = null;
@@ -67,13 +68,13 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
 
 function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId | null,
     reports: mut<Reports>): TypeId | null {
-    const count = syntax.parameterCount(site);
+    const count = legacyParameterCount(syntax, site);
     const context = expected !== null && headers.types().kind(expected).same(kindCallable)
         && headers.types().parameterCount(expected) === count ? expected : null;
     let inputs = new ParameterList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const parameter = syntax.parameter(site, slot);
-        if (syntax.localType(parameter) !== null) {
+        const parameter = legacyParameter(syntax, site, slot);
+        if (legacyLocalType(syntax, parameter) !== null) {
             const type = headers.typeAt(parameter);
             if (type === null) return null;
             inputs.append(type, headers.parameterAccess(syntax, parameter));
@@ -84,7 +85,7 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
             return null;
         }
     }
-    const annotation = syntax.arrowResult(site);
+    const annotation = legacyArrowResult(syntax, site);
     if (annotation === null && context === null) {
         reports.report(Finding.plain(issueARROW01, syntax.span(site), null));
         return null;
@@ -97,9 +98,9 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
 }
 
 export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Action {
-    const count = syntax.parameterCount(site);
+    const count = legacyParameterCount(syntax, site);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const parameter = syntax.parameter(site, slot);
+        const parameter = legacyParameter(syntax, site, slot);
         const input = types.parameterType(type, slot);
         const access = types.parameterAccess(type, slot);
         const binding = builder.output.ops.addArrowInput(actArrowParameter, input, parameter, slot, access);
@@ -140,7 +141,7 @@ export class PendingArrow implements ImplicitlyCopyable {
             builder.decide(site, operation);
             const moved = builder.output.ops.addMoveClosure(target);
             builder.decide(leaf, moved);
-            leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
+            leaf = builder.groups(syntax, legacyArgument(syntax, leaf, 0), type);
         }
         if (leaf.position !== this.site.position) throw new Error("Crossed arrow literal");
         const closure = closureAction(syntax, builder, types, this.site, type, this.movement !== null);
@@ -149,14 +150,14 @@ export class PendingArrow implements ImplicitlyCopyable {
 }
 
 export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId): PendingArrow | null {
-    let site = syntax.ungroup(node);
+    let site = legacyUngroup(syntax, node);
     let movement: CoreDeclaration | null = null;
-    if (syntax.kind(site).same(formCall) && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
+    if (legacyKind(syntax, site).same(formCall) && legacyTypeArguments(syntax, site) === null && legacyArgumentCount(syntax, site) === 1) {
         const operation = bindings.coreValue(bindings.callTarget(owner, site));
         if (operation === null || !operation.isMoveOperation()) return null;
         movement = operation;
-        site = syntax.ungroup(syntax.argument(site, 0));
+        site = legacyUngroup(syntax, legacyArgument(syntax, site, 0));
     }
-    return syntax.kind(site).same(formArrow) && needsContext(syntax, site)
+    return legacyKind(syntax, site).same(formArrow) && needsContext(syntax, site)
         ? new PendingArrow(site, movement) : null;
 }

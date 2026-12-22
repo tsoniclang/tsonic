@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { OriginLayouts } from "./origin-projection.js";
-import { chargeAlternatives, chargeOrdering } from "../diagnostics/charges.js";
+import { chargeAlternatives, chargeOrdering } from "../diagnostics/dimensions.js";
 import { primitiveCount, primitiveSlot, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";

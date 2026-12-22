@@ -3,9 +3,9 @@ import { move, Error, invalidRange, isUint32, type mut, type owned, type uint32 
 import { requestWidth } from "../platform/input.js";
 import type { Span } from "../source/span.js";
 import { Charge } from "./charge.js";
-import { budgetDiagnostics, budgetNodes, type Activity, type Budget } from "./charges.js";
+import { budgetDiagnostics, budgetNodes, type Activity, type Budget } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
-import { LimitIssue, Usage } from "./limits.js";
+import { LimitIssue, Usage } from "./refusal.js";
 import type { EvaluationSite, EvaluationTrail } from "./trail.js";
 
 export class Counter {

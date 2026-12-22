@@ -1,11 +1,12 @@
+import { legacyArrowBody, legacyBody, legacyConstantValue, legacyIsTemplate, legacyKind, legacyLocalType,
+    formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
+    formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias,
+    formTypeArguments, formTypeHead, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeBodies, chargeCandidate, chargeDependency } from "../diagnostics/charges.js";
+import { chargeBodies, chargeCandidate, chargeDependency } from "../diagnostics/dimensions.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
-import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
-    formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias, formTypeArguments,
-    formTypeHead, formValueName } from "../syntax/forms.js";
 
 import { closeFailures } from "./failures.js";
 import { checkAffinity } from "./transport.js";
@@ -49,7 +50,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.position);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         if (kind.same(formModuleConstant)) {
             builder.constant(syntax, id, definition, bindings.extent(id));
             constants.append(id);
@@ -65,7 +66,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
         }
-        if (scheduled && !syntax.isTemplate(id.position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
+        if (scheduled && !legacyIsTemplate(syntax, id.position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
             return false;
         }
         const annotation = kind.same(formConstructor) ? null : headers.annotation(syntax, id);
@@ -121,13 +122,13 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (!builder.preparation.pending() && !reports.stopped()) return move(builder).finish(headers.editTypes(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
-                if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
+                if (headers.inputs.failed(id)) values.unavailable(legacyConstantValue(syntax, bindings.definition(id)));
                 else {
                     let frame = cursors.initializer(id);
                     if (!values.prepare(syntax, bindings, headers, builder, frame, reports)) return false;
                     if (!builder.preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, frame, reports)) return false;
                 }
-            } else if (syntax.kind(bindings.definition(current.declaration)).same(formModuleConstant)) {
+            } else if (legacyKind(syntax, bindings.definition(current.declaration)).same(formModuleConstant)) {
                 if (!builder.preparation.typed(current.declaration)) builder.preparation.needType(syntax, current.declaration, current.source, reports,
                     null);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
@@ -161,7 +162,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             const id = bindings.declarationAt(declaration);
             declaration += 1;
             if (!builder.preparation.settled(id) && builder.needsBody(id) && headers.resolved(syntax, id)
-                && !syntax.kind(bindings.definition(id)).same(formModuleConstant)) {
+                && !legacyKind(syntax, bindings.definition(id)).same(formModuleConstant)) {
                 builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
@@ -270,7 +271,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
     if (!reports.admitWork(chargeDependency, end - site.position, syntax.span(site))) return false;
     for (let index = site.position; index < end; index += 1) {
         const node = new Id<Node>(index);
-        const kind = syntax.kind(node);
+        const kind = legacyKind(syntax, node);
         if (kind.same(formThis) || kind.same(formSelfType) || kind.same(formMember) || kind.same(formConstructorName)
             || kind.same(formTypeArguments) || kind.same(formTypeHead) || bindings.inputSource(node) !== null) return false;
         if (!kind.same(formValueName)) continue;
@@ -281,7 +282,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (family !== null) {
             if (!reports.admitWork(chargeDependency, family.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
-                if (syntax.isTemplate(bindings.overload(family, slot).position)) return false;
+                if (legacyIsTemplate(syntax, bindings.overload(family, slot).position)) return false;
             }
         }
     }
@@ -302,7 +303,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const closure = closureAction(syntax, builder, headers.types(), site, context.signature, context.moving);
         builder.decide(site, closure);
         builder.openScopes(id, null);
-        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, reports);
+        const valid = checkInvocation(syntax, bindings, headers, builder, id, legacyArrowBody(syntax, site), site, reports);
         builder.takeScopes();
         if (reports.stopped()) return false;
         if (builder.preparation.waitingArrow()) continue;
@@ -326,14 +327,14 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
 function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     id: DeclarationId, values: mut<ModuleValues>, initializer: Initializer | null, reports: mut<Reports>): boolean {
     const definition = bindings.definition(id);
-    const root = initializer === null ? syntax.body(definition) : syntax.constantValue(definition);
+    const root = initializer === null ? legacyBody(syntax, definition) : legacyConstantValue(syntax, definition);
     const first = initializer === null ? root : initializer.firstBlock;
     const mark = builder.beginAttempt();
     const requirements = headers.mark();
     while (true) {
         const findings = reports.bodyCheckpoint();
         builder.openScopes(id, first === null ? null : bindings.scopeOf(first));
-        const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(syntax, id))
+        const complete = (initializer === null || legacyLocalType(syntax, definition) === null || headers.resolved(syntax, id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, reports);
         const scopes = builder.takeScopes();
         if (reports.stopped()) return false;

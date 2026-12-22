@@ -6,7 +6,7 @@ import { parameter as signatureInput } from "./declaration-data.js";
 import { sequence, signature, groupedType, application, negativeArgument, unionType, typeParameter } from "./type-data.js";
 import { FunctionType } from "./type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
-import { chargeParameter, chargeType } from "../diagnostics/charges.js";
+import { chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Expectation, type TypeProduction } from "../platform/vocabulary.js";
 import { tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
     tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,

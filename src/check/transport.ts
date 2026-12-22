@@ -1,6 +1,8 @@
+import { legacyArrowBody, legacyBody, legacyIsAsync, legacyKind, legacyParameter, legacyParameterCount,
+    formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess, chargeFlow } from "../diagnostics/charges.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/dimensions.js";
 import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
@@ -8,7 +10,6 @@ import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actCondit
     actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
     actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead,
     actReplaceLocal, actReplaceParameter, actSourceCall, actYield } from "./action-kinds.js";
-import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
 import { exitThrow, exitReturn } from "./control.js";
 
 import type { Bindings } from "../binding/scopes.js";
@@ -31,7 +32,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 
 function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): InvocationTarget | null {
-    const value = syntax.kind(source).same(formConst) ? syntax.child(source, syntax.childCount(source) - 1) : source;
+    const value = legacyKind(syntax, source).same(formConst) ? syntax.child(source, syntax.childCount(source) - 1) : source;
     return callableSource(syntax, builder, value, reports);
 }
 
@@ -50,7 +51,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         if (selected === null || selected.definition === null) return false;
         const initializer = selected.definition;
         if (seen.insert(initializer.position, 0, 0) !== null) continue;
-        const kind = syntax.kind(initializer);
+        const kind = legacyKind(syntax, initializer);
         if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
             if (position === null || !syntax.external(position).effects.independent) return false;
@@ -94,7 +95,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
             return false;
         }
     }
-    if (syntax.kind(source).same(formParameter) && syntax.isAsync(bindings.definition(owner))
+    if (legacyKind(syntax, source).same(formParameter) && legacyIsAsync(syntax, bindings.definition(owner))
         && !headers.parameterAccess(syntax, source).owned()) {
         reports.report(Finding.plain(issueSUSPEND03, at, origin));
         return false;
@@ -135,7 +136,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
         if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const exit = rowAt(current.transfers, index).exit;
-            if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !syntax.kind(exit.source).same(formThrow))) continue;
+            if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !legacyKind(syntax, exit.source).same(formThrow))) continue;
             if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
                 writes, cut, syntax.child(exit.source, 0), reports)) return false;
         }
@@ -176,12 +177,12 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter)
         || action.kind.same(actConditionalParameterWrite)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        const source = legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (headers.parameterAccess(syntax, source).owned()) writes.journal.establish(source);
         return true;
     }
     if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        const source = legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (action.kind.same(actParameterPlace) && headers.parameterAccess(syntax, source).owned()) return true;
         const storage = builder.output.ops.parameter.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
@@ -271,7 +272,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.position, instanceKey(instance), 0) !== null) return true;
+            if (!legacyKind(syntax, target).same(formArrow) || this.environments.insert(target.position, instanceKey(instance), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(closure).captures;
@@ -284,7 +285,7 @@ class Affinity {
             return true;
         }
         let actual = storage;
-        if (syntax.kind(source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
+        if (legacyKind(syntax, source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.output.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = builder.output.instances.interfaces.table(witness).source;
@@ -313,14 +314,14 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const invocation = popRow(graph.pending);
             const source = invocation.definition;
             const instance = invocation.specialization;
-            const body = syntax.kind(source).same(formArrow) ? syntax.arrowBody(source) : syntax.body(source);
+            const body = legacyKind(syntax, source).same(formArrow) ? legacyArrowBody(syntax, source) : legacyBody(syntax, source);
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {
-                const count = syntax.parameterCount(source);
+                const count = legacyParameterCount(syntax, source);
                 if (!reports.admitWork(chargeFlow, count, root.site)
                     || !graph.cleanup(syntax, bindings, headers, builder, source, instance, reports)) return false;
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
-                    if (!graph.cleanup(syntax, bindings, headers, builder, syntax.parameter(source, slot), instance, reports)) return false;
+                    if (!graph.cleanup(syntax, bindings, headers, builder, legacyParameter(syntax, source, slot), instance, reports)) return false;
                 }
             }
             const end = syntax.subtreeEnd(body);
@@ -347,8 +348,8 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 if (reports.stopped()) return false;
                 if (selected === null) continue;
                 const target = selected.definition;
-                if (target !== null && !syntax.kind(target).same(formExternalFunction)) {
-                    graph.call(target, syntax.kind(target).same(formArrow) ? invocation.specialization : null);
+                if (target !== null && !legacyKind(syntax, target).same(formExternalFunction)) {
+                    graph.call(target, legacyKind(syntax, target).same(formArrow) ? invocation.specialization : null);
                     continue;
                 }
                 if (target !== null) {

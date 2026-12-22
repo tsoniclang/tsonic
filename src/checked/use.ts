@@ -1,3 +1,5 @@
+import { legacyArgument, legacyKind, legacyLoopBody, legacyLoopInitializer, legacyLoopStep, legacyLoopTest,
+    formFor } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
     ReceiverAccess, InvocationEndpoint, ReleaseRole, IndexMode, CallableAccess, CallReceiver, PlacePart, LiveRole, CallArgument } from "../platform/vocabulary.js";
@@ -5,7 +7,6 @@ import { numericName, type NumericKind } from "../model/type-names.js";
 import { actArithmetic, actBreak, actCoalesce, actCompound, actContinue, actConvert, actExplicitMove, actFieldPlace,
     actFixedArrayElements, actMethodCall, actMoveClosure, actNumeric, actPatternTarget, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actStaticRead, actTypeTest } from "../check/action-kinds.js";
-import { formFor } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { argumentAccess, resultAccess } from "./type-observations.js";
@@ -166,7 +167,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const init = syntax.loopInitializer(view.node);
+        const init = legacyLoopInitializer(syntax, view.node);
         return init === null ? null : issueCredential(view.data.refs.node, init.position);
     }
 
@@ -174,7 +175,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const test = syntax.loopTest(view.node);
+        const test = legacyLoopTest(syntax, view.node);
         return test === null ? null : issueCredential(view.data.refs.node, test.position);
     }
 
@@ -182,7 +183,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const step = syntax.loopStep(view.node);
+        const step = legacyLoopStep(syntax, view.node);
         return step === null ? null : issueCredential(view.data.refs.node, step.position);
     }
 
@@ -190,7 +191,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        return issueCredential(view.data.refs.node, syntax.loopBody(view.node).position);
+        return issueCredential(view.data.refs.node, legacyLoopBody(syntax, view.node).position);
     }
 
     jumpTarget(): NodeRef {
@@ -405,7 +406,7 @@ export class CheckedUse {
     argumentAt(slot: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
-        return issueCredential(view.data.refs.node, view.data.bindings.syntax().argument(view.node, slot).position);
+        return issueCredential(view.data.refs.node, legacyArgument(view.data.bindings.syntax(), view.node, slot).position);
     }
 
     receiverPlace(): PlacePart {
@@ -425,7 +426,7 @@ export class CheckedUse {
     argumentPlace(slot: uint32): PlacePart {
         const view = readRecord(this, this.slot, "CheckedUse");
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
-        const actual = view.data.bindings.syntax().argument(view.node, slot);
+        const actual = legacyArgument(view.data.bindings.syntax(), view.node, slot);
         return view.data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
@@ -502,7 +503,7 @@ export class CheckedUse {
 
     scope(): ScopeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        if ((view.role !== "Block" && !view.data.bindings.syntax().kind(view.node).same(formFor)) || view.owner.inventory === null) {
+        if ((view.role !== "Block" && !legacyKind(view.data.bindings.syntax(), view.node).same(formFor)) || view.owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
         return issueCredential(view.data.refs.scope, view.data.bindings.scopeOf(view.node).position);

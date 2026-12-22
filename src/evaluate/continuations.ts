@@ -1,4 +1,5 @@
-import { chargeConstant } from "../diagnostics/charges.js";
+import { legacyUngroup } from "../syntax/legacy.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
@@ -128,7 +129,7 @@ export function captured(syntax: Syntax, builder: BodyBuilder, stack: mut<Steps>
     if (key === null) return true;
     if (calls.captures === null) throw new Error("Missing capture storage");
     const plan = builder.capturePlan(calls.captures.site(key));
-    const site = replacement(frame.role) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
+    const site = replacement(frame.role) ? legacyUngroup(syntax, syntax.child(frame.node, 0)) : frame.node;
     const slot = plan.position(site);
     if (slot === null) return true;
     if (!reports.admitEvaluationBytes(frame.site, 16)) return false;

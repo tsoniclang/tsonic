@@ -1,13 +1,14 @@
+import { legacyArgument, legacyArrowBody, legacyFieldType, legacyKind, legacyNameId, legacyReadonlyField,
+    legacyUngroup, formConst, formConstructor, formGroupedExpression, formIndex, formMember, formMethod,
+    formParameter, formUninitializedLet, formUsing } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeAccess } from "../diagnostics/charges.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueLOCAL01 } from "../diagnostics/codes.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
     actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
     actLocalRead, actMethodCall, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actValueCall } from "./action-kinds.js";
-import { formConst, formConstructor, formGroupedExpression, formIndex, formMember, formMethod, formParameter,
-    formUninitializedLet, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 
 import { type DeclarationId, type TypeId } from "../base/ids.js";
@@ -45,13 +46,13 @@ function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Repo
 }
 
 function mark(uses: mut<PairIndex>, syntax: Syntax, site: NodeId, transfer: boolean): void {
-    uses.insert(syntax.ungroup(site).position, 0, transfer ? 1 : 0);
+    uses.insert(legacyUngroup(syntax, site).position, 0, transfer ? 1 : 0);
 }
 
 function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow: NodeId, reports: mut<Reports>): PairIndex | null {
     let uses = new PairIndex();
     const types = headers.types();
-    const body = syntax.arrowBody(arrow);
+    const body = legacyArrowBody(syntax, arrow);
     const end = syntax.subtreeEnd(body);
     for (let position = body.position; position < end; position += 1) {
         const site = new Id<Node>(position);
@@ -63,7 +64,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             continue;
         }
         if (action.kind.same(actExplicitMove)) {
-            mark(uses, syntax, syntax.argument(site, 0), true);
+            mark(uses, syntax, legacyArgument(syntax, site, 0), true);
             continue;
         }
         if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.mutatesReceiver()) mark(uses, syntax, builder.output.ops.methodCall.get(action).target.base, false);
@@ -79,7 +80,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
         const count = types.parameterCount(signature);
         if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, syntax.argument(site, slot), false);
+            if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, legacyArgument(syntax, site, slot), false);
         }
     }
     return move(uses);
@@ -124,7 +125,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             return place;
         }
         steps.append(cursor);
-        cursor = syntax.ungroup(syntax.child(cursor, 0));
+        cursor = legacyUngroup(syntax, syntax.child(cursor, 0));
     }
 }
 
@@ -162,7 +163,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
                 transfer = grant === 1;
             }
             const parent = new Id<Node>(cursor.position - 1);
-            const kind = syntax.kind(parent);
+            const kind = legacyKind(syntax, parent);
             if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
             if (syntax.child(parent, 0).position !== cursor.position) break;
             cursor = parent;
@@ -200,8 +201,8 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const item = demand(syntax, bindings, builder, arrow, slot, uses, places, builder.output.ops.closure.get(closure).moving, reports);
         if (item === null) return false;
-        if (syntax.kind(item.place.root).same(formConstructor)) return invalid(syntax, item.site, bindings.nameNode(owner), reports);
-        if (syntax.kind(item.place.root).same(formUsing) && (item.place.depth === 0 || builder.output.ops.closure.get(closure).moving)) {
+        if (legacyKind(syntax, item.place.root).same(formConstructor)) return invalid(syntax, item.site, bindings.nameNode(owner), reports);
+        if (legacyKind(syntax, item.place.root).same(formUsing) && (item.place.depth === 0 || builder.output.ops.closure.get(closure).moving)) {
             return invalid(syntax, item.site, item.place.root, reports);
         }
         selected.insert(item.place.id.index(), 0, slot);
@@ -241,11 +242,11 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
 function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
     owner: DeclarationId, capture: Capture, place: Place): boolean {
     const root = capture.root;
-    const kind = syntax.kind(root);
+    const kind = legacyKind(syntax, root);
     if (kind.same(formMethod)) {
         if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasFinishDecorator(owner)) return false;
     } else if (kind.same(formParameter)) {
-        const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
+        const slot = bindings.signaturePosition(owner, legacyNameId(syntax, syntax.child(root, 0)));
         if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;
     } else {
         const binding = builder.action(root);
@@ -261,9 +262,9 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         const part = builder.action(site);
         if (part !== null && (part.kind.same(actPayloadRead) || part.kind.same(actPayloadPlace) || part.kind.same(actPayloadCopy))) return false;
         if (part === null || (!part.kind.same(actFieldRead) && !part.kind.same(actFieldPlace) && !part.kind.same(actFieldCopy))) break;
-        if (syntax.readonlyField(bindings.definition(builder.output.ops.field.get(part).field))
-            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(part).field))).value()) return false;
-        site = syntax.ungroup(syntax.child(site, 0));
+        if (legacyReadonlyField(syntax, bindings.definition(builder.output.ops.field.get(part).field))
+            || !headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(builder.output.ops.field.get(part).field))).value()) return false;
+        site = legacyUngroup(syntax, syntax.child(site, 0));
     }
     return true;
 }
@@ -284,7 +285,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
         if (place === null) return false;
         const origin = syntax.span(capture.root);
         const inherited = locals.writes.captured(capture.root);
-        if (!locals.writes.readableLocal(capture.root, inherited || !syntax.kind(capture.root).same(formUninitializedLet))) {
+        if (!locals.writes.readableLocal(capture.root, inherited || !legacyKind(syntax, capture.root).same(formUninitializedLet))) {
             reports.report(Finding.plain(issueLOCAL01, site, origin));
             return false;
         }

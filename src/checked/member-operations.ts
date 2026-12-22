@@ -1,5 +1,6 @@
+import { legacyArgumentCount, legacyKind, legacyReadonlyField, legacyRestricted, legacyUngroup,
+    type SyntaxForm, formAssign, formIndex, formRequirement, formThis, numericOperator } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import type { SyntaxForm } from "../syntax/forms.js";
 import { kindFin, kindFixedArray, kindGuard, kindInterface, kindNever, kindNominal, kindShared, kindUInt32,
     kindVariable, kindVoid } from "../model/type-kinds.js";
 import { actArrayName, actArrayTarget, actClassQualifier, actCompound, actConditionalFieldWrite,
@@ -11,7 +12,6 @@ import { actArrayName, actArrayTarget, actClassQualifier, actCompound, actCondit
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actReplaceField, actReplaceIndex, actReplaceLocal,
     actReplaceParameter, actReplacePayload, actResourceBuild, actResourceConstructor, actResourceName,
     actResourceTarget, actSourceCall } from "../check/action-kinds.js";
-import { formAssign, formIndex, formRequirement, formThis } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
@@ -20,14 +20,13 @@ import { type ContextId, type DeclarationId, sameDeclarationId, sameTypeId, type
 import { type NodeId } from "../syntax/node.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import { numericOperator } from "../syntax/operator-forms.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAnnotation } from "./declarations.js";
 import { captures, sameMethod, selectedArguments, checkSourceEndpoint } from "./operation-targets.js";
 
 export function checkMember(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies, site: NodeId,
     operation: Action): void {
-    const base = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+    const base = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0)));
     const selector = syntax.child(site, 1);
     const member = bodies.actionAt(selector);
     if (operation.kind.same(actResourceTarget)) {
@@ -81,7 +80,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, headers: Headers
 
 export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     context: ContextId, site: NodeId, operation: Action, form: SyntaxForm, template: boolean): void {
-    if (operation.kind.same(actMethodCall) && syntax.kind(bindings.definition(bodies.ops.methodCall.get(operation).target.declaration)).same(formRequirement)) {
+    if (operation.kind.same(actMethodCall) && legacyKind(syntax, bindings.definition(bodies.ops.methodCall.get(operation).target.declaration)).same(formRequirement)) {
         const types = headers.types();
         const method = bodies.ops.methodCall.get(operation).target;
         const base = bodies.actionAt(method.base);
@@ -155,14 +154,14 @@ export function checkDestination(syntax: Syntax, bindings: Bindings, headers: He
         } else if (!types.kind(index.type).same(kindUInt32) && !types.kind(index.type).same(kindNever)) throw new Error("Invalid array index");
     }
     if (operation.kind.same(actCompound) || operation.kind.same(actOperatorUpdate)) {
-        const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+        const place = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0)));
         if ((place === null || (!place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace) && !place.kind.same(actFieldPlace)
                  && !place.kind.same(actLocalPlace) && !place.kind.same(actParameterPlace)))
             || (operation.kind.same(actCompound) && !headers.types().kind(place.type).same(bodies.ops.arithmetic.get(operation).domain.kind))
             || !headers.types().kind(operation.type).same(kindVoid)) throw new Error("Invalid compound assignment");
     }
     if (form.same(formAssign)) {
-        const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+        const place = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0)));
         if (place !== null && place.kind.same(actParameterPlace)) {
             if ((!operation.kind.same(actReplaceParameter) && !operation.kind.same(actInitializeParameter) && !operation.kind.same(actConditionalParameterWrite))
                 || bodies.ops.parameter.get(operation).parameter !== bodies.ops.parameter.get(place).parameter || bodies.ops.parameter.get(place).storage.position !== bodies.ops.parameter.get(operation).storage.position
@@ -183,7 +182,7 @@ export function checkDestination(syntax: Syntax, bindings: Bindings, headers: He
             if (!operation.kind.same(actReplaceIndex) || !headers.types().kind(operation.type).same(kindVoid)) throw new Error("Invalid element write");
         } else if (place === null || !place.kind.same(actFieldPlace) || (!operation.kind.same(actInitializeField) && !operation.kind.same(actConditionalFieldWrite) && !operation.kind.same(actReplaceField))
             || bodies.ops.field.get(place).field.position !== bodies.ops.fieldWrite.get(operation).field.position || !headers.types().kind(operation.type).same(kindVoid)
-            || (!operation.kind.same(actInitializeField) && syntax.readonlyField(bindings.definition(bodies.ops.field.get(place).field)))) {
+            || (!operation.kind.same(actInitializeField) && legacyReadonlyField(syntax, bindings.definition(bodies.ops.field.get(place).field)))) {
             throw new Error("Invalid field write");
         }
     }
@@ -219,7 +218,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
         if (resource === null || !resource.isResource() || !resource.id.same(bodies.ops.resource.get(operation).resource)
             || !resource.resourceKind().same(bodies.ops.resource.get(operation).resourceKind) || !selected.kind.same(actResourceConstructor) || !identifier.kind.same(actResourceName)
             || !bodies.ops.resource.get(operation).resourceKind.same(types.kind(operation.type)) || types.resultType(bodies.ops.resource.get(operation).signature).position !== operation.type.position
-            || syntax.argumentCount(site) !== 1 || !types.parameterAccess(bodies.ops.resource.get(operation).signature, 0).owned()) {
+            || legacyArgumentCount(syntax, site) !== 1 || !types.parameterAccess(bodies.ops.resource.get(operation).signature, 0).owned()) {
             throw new Error("Crossed resource constructor");
         }
     } else if (operation.kind.same(actFixedArrayZero) || operation.kind.same(actFixedArrayElements)) {
@@ -228,7 +227,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
             || !collection.id.same(bodies.ops.array.get(operation).collection) || !types.kind(operation.type).same(kindFixedArray)
             || !selected.kind.same(actArrayTarget) || !identifier.kind.same(actArrayName)
             || !bodies.ops.collection.get(selected).collection.same(bodies.ops.array.get(operation).collection) || !bodies.ops.collection.get(identifier).collection.same(bodies.ops.array.get(operation).collection)
-            || (operation.kind.same(actFixedArrayZero)) !== (syntax.argumentCount(site) === 0)) {
+            || (operation.kind.same(actFixedArrayZero)) !== (legacyArgumentCount(syntax, site) === 0)) {
             throw new Error("Crossed array construction");
         }
     } else {
@@ -244,7 +243,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
         } else if (actual === null || actual.declaration.position !== initializer.position
             || types.parameterCount(actual.signature) !== syntax.childCount(site) - 1
             || !types.kind(types.resultType(actual.signature)).same(kindVoid)
-            || (syntax.restricted(bindings.definition(initializer)) && (parent === null || parent.position !== owner.position))
+            || (legacyRestricted(syntax, bindings.definition(initializer)) && (parent === null || parent.position !== owner.position))
             || (types.argumentCount(operation.type) === 0
                 && actual.signature.position !== headers.callableType(syntax, initializer).position)) {
             throw new Error("Wrong class initializer");

@@ -1,4 +1,11 @@
-import { chargeCandidate } from "../diagnostics/charges.js";
+import { legacyFunctionModifier, legacyKind, legacyLiteralOnly, legacyLocalType, legacyLoopInitializer,
+    legacyLoopTest, legacyParameter, legacyTypeParameterCount, legacyUngroup, formArrow, formAssign,
+    formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formExpressionStatement,
+    formExternalFunction, formFalseLiteral, formFor, formForUpdate, formGroupedExpression, formIf, formIndex,
+    formLet, formLogicalAnd, formLogicalNot, formLogicalOr, formMember, formNullLiteral, formReturn,
+    formStrictEqual, formStrictNotEqual, formStringLiteral, formThis, formThrow, formTrueLiteral,
+    formUninitializedLet, formUsing, formValueName, formWhile, formYield, permitsSuspension, numericOperator } from "../syntax/legacy.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueACCESS01, issueBODY02, issueBODY04, issueBODY05, issueLOCAL01, issueLOCAL02, issueSUSPEND02,
     issueUNSAFE01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
@@ -8,11 +15,6 @@ import { actAbsence, actAwait, actConditionalParameterWrite, actConstruct, actDi
     actFunctionValue, actGroup, actInitializeParameter, actLocalPlace, actParameterCopy, actParameterPlace,
     actParameterRead, actReplaceParameter, actResourceBuild, actReturn, actString, actThrow, actTrue, actYield } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, eitherArm, neitherArm } from "./control.js";
-import { formArrow, formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct,
-    formExpressionStatement, formExternalFunction, formFalseLiteral, formFor, formForUpdate, formGroupedExpression,
-    formIf, formIndex, formLet, formLogicalAnd, formLogicalNot, formLogicalOr, formMember, formNullLiteral,
-    formReturn, formStrictEqual, formStrictNotEqual, formStringLiteral, formThis, formThrow, formTrueLiteral,
-    formUninitializedLet, formUsing, formValueName, formWhile, formYield, permitsSuspension } from "../syntax/forms.js";
 import type { ExpressionPosition } from "./position.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
@@ -25,7 +27,6 @@ import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../syntax/operators.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import { numericOperator } from "../syntax/operator-forms.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
@@ -90,17 +91,17 @@ export class Visit {
         this.choice = null;
         this.present = null;
         this.position = position;
-        this.construction = syntax.kind(node).same(formConstruct)
+        this.construction = legacyKind(syntax, node).same(formConstruct)
             ? constructionTarget(syntax, bindings, owner, node, headers, builder, reports) : null;
-        const update = updateOperator(syntax.kind(node));
+        const update = updateOperator(legacyKind(syntax, node));
         this.update = update !== null;
-        this.operator = update ?? numericOperator(syntax.kind(node));
+        this.operator = update ?? numericOperator(legacyKind(syntax, node));
         let dependent: uint32 | null = null;
-        const form = syntax.kind(node);
+        const form = legacyKind(syntax, node);
         if (form.same(formStrictEqual) || form.same(formStrictNotEqual)
             || (this.operator !== null && !shift(this.operator) && syntax.childCount(node) === 2)) {
-            const left = !this.update && syntax.literalOnly(syntax.child(node, 0));
-            const right = syntax.literalOnly(syntax.child(node, 1));
+            const left = !this.update && legacyLiteralOnly(syntax, syntax.child(node, 0));
+            const right = legacyLiteralOnly(syntax, syntax.child(node, 1));
             if (left !== right) dependent = left ? 0 : 1;
         }
         this.dependent = dependent;
@@ -115,7 +116,7 @@ export class Visit {
         }
         this.intrinsic = !form.same(formCall) ? null : named === null ? bindings.finFactory(owner, node)
             : intrinsicCallee(bindings.coreValue(named));
-        this.next = form.same(formFor) ? syntax.loopInitializer(node) === null ? 0 : 1
+        this.next = form.same(formFor) ? legacyLoopInitializer(syntax, node) === null ? 0 : 1
             : form.same(formUninitializedLet) || form.same(formArrow) ? syntax.childCount(node)
             : form.same(formLet) || form.same(formConst) || form.same(formUsing) ? syntax.childCount(node) - 1
             : form.same(formConstruct) || this.candidates !== null || this.intrinsic !== null ? 1 : 0;
@@ -134,7 +135,7 @@ export class Visit {
 
     childType(this: mut<Visit>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         reports: mut<Reports>): TypeId | null {
-        const kind = syntax.kind(this.node);
+        const kind = legacyKind(syntax, this.node);
         if (kind.same(formIndex) && this.next === 1) return headers.editTypes().primitive(kindUInt32);
         if (kind.same(formCoalesce)) return this.expected ?? this.present;
         if (kind.same(formThrow) || kind.same(formReturn) || kind.same(formYield) || kind.same(formLet) || kind.same(formConst)
@@ -155,10 +156,10 @@ export class Visit {
             if (this.candidates.count() !== 1) return null;
             const only = this.candidates.at(bindings, 0);
             if (!builder.preparation.requireHeader(syntax, headers.inputs, only, this.node, reports)) return null;
-            if (!headers.resolved(syntax, only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
+            if (!headers.resolved(syntax, only) || legacyTypeParameterCount(syntax, bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(syntax, only), this.dependent);
         }
-        if (operatorSlot(this.operator) !== null && !syntax.literalOnly(this.node)) return null;
+        if (operatorSlot(this.operator) !== null && !legacyLiteralOnly(syntax, this.node)) return null;
         if ((kind.same(formAssign) || this.update) && this.next === 1) {
             if (this.operator !== null && shift(this.operator)) return headers.editTypes().primitive(kindUInt32);
             return builder.actionType(syntax.child(this.node, 0));
@@ -213,7 +214,7 @@ export class Visit {
             return;
         }
         if (this.next !== 1) return;
-        const order = armOrder(syntax.kind(this.node));
+        const order = armOrder(legacyKind(syntax, this.node));
         if (order === null) return;
         const test = syntax.child(this.node, 0);
         const site = syntax.span(this.node);
@@ -288,7 +289,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (constant !== null) {
         if (!builder.preparation.requireHeader(syntax, headers.inputs, constant, node, reports)) return null;
         if (!headers.resolved(syntax, constant)) {
-            if (syntax.localType(bindings.definition(constant)) === null) {
+            if (legacyLocalType(syntax, bindings.definition(constant)) === null) {
                 const active = builder.preparation.current();
                 if (active === null || !active.initializing) {
                     builder.preparation.needType(syntax, constant, node, reports, null);
@@ -312,13 +313,13 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const family = target.family;
     if (family !== null) {
         const first = family.first;
-        if (family.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
+        if (family.count() !== 1 || legacyTypeParameterCount(syntax, bindings.definition(first)) !== 0) {
             reports.report(Finding.expected(issueBODY05, syntax.span(node), syntax.span(bindings.nameNode(first)), "Callable"));
             return null;
         }
         if (!builder.preparation.requireHeader(syntax, headers.inputs, first, node, reports)) return null;
         if (!headers.resolved(syntax, first)) return null;
-        if (syntax.kind(bindings.definition(first)).same(formExternalFunction)) {
+        if (legacyKind(syntax, bindings.definition(first)).same(formExternalFunction)) {
             const definition = bindings.definition(first);
             const position = headers.external.lookup(definition);
             if (position === null) return null;
@@ -343,7 +344,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     }
     const signature = headers.callableType(syntax, owner);
     const storage = headers.types().parameterType(signature, position);
-    const binding = syntax.parameter(bindings.definition(owner), position);
+    const binding = legacyParameter(syntax, bindings.definition(owner), position);
     const mode = headers.types().parameterAccess(signature, position);
     if (!builder.preparation.trial() && mode.owned() && !visit.position.write()) {
         if (!locals.writes.readableLocal(binding, true)) {
@@ -364,7 +365,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (!visit.resultPosition) return builder.output.ops.addParameterAccess(actParameterRead, type, position, storage);
     if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            const parameter = syntax.parameter(bindings.definition(owner), position);
+            const parameter = legacyParameter(syntax, bindings.definition(owner), position);
             reports.report(Finding.difference(issueBODY04, syntax.span(node),
                 syntax.span(parameter), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
         }
@@ -375,7 +376,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, annotation: NodeId, node: NodeId,
     expected: TypeId, reports: mut<Reports>, access: ResultMode): boolean {
-    const statement = syntax.kind(node).same(formReturn) || syntax.kind(node).same(formYield);
+    const statement = legacyKind(syntax, node).same(formReturn) || legacyKind(syntax, node).same(formYield);
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
     const actual = bare ? headers.editTypes().primitive(kindVoid) : builder.actionType(value);
@@ -400,9 +401,9 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         return arithmetic(syntax, builder, headers, node, operator, visit.literals,
             visit.expected, visit.checked, visit.update, visit.candidates, locals, reports);
     }
-    const kind = syntax.kind(node);
+    const kind = legacyKind(syntax, node);
     if (kind.same(formWhile) || kind.same(formFor) || kind.same(formIf)) {
-        const test = kind.same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
+        const test = kind.same(formIf) ? syntax.child(node, 0) : legacyLoopTest(syntax, node);
         const result = headers.editTypes().primitive(kindVoid);
         if (test === null) return builder.output.ops.addBranch(result, new Branch(thenOnly, null));
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
@@ -432,7 +433,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         return declareLocal(syntax, bindings, headers, builder, node, reports);
     }
     if (kind.same(formAssign)) {
-        const site = syntax.ungroup(syntax.child(node, 0));
+        const site = legacyUngroup(syntax, syntax.child(node, 0));
         const place = builder.action(site);
         if (place !== null && place.kind.same(actParameterPlace)) {
             const right = syntax.child(node, 1);
@@ -441,7 +442,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const destination = place.type;
             const parameter = builder.output.ops.parameter.get(place).parameter;
             const storage = builder.output.ops.parameter.get(place).storage;
-            const binding = syntax.parameter(bindings.definition(owner), parameter);
+            const binding = legacyParameter(syntax, bindings.definition(owner), parameter);
             if (!builder.fit(syntax, headers, right, destination, source, valueMode, reports)) {
                 if (!reports.stopped()) reports.report(Finding.difference(issueBODY02, syntax.span(right),
                     syntax.span(binding), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
@@ -495,7 +496,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     }
     if (kind.same(formYield) || kind.same(formAwait)) {
         const definition = bindings.definition(owner);
-        const modifier = syntax.functionModifier(definition);
+        const modifier = legacyFunctionModifier(syntax, definition);
         if (locals.arrow !== null || modifier === null || !permitsSuspension(modifier, kind)) {
             reports.report(Finding.plain(issueSUSPEND02,
                 syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));

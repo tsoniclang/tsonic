@@ -1,7 +1,8 @@
+import { legacyBody, legacyConstantValue, legacyKind, legacyTypeParameters, formConstructor, formFunction,
+    formMethod, formModuleConstant, formStaticMethod, formTypeAlias, formTypeHead, formTypeName,
+    formTypeParameter } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { chargeDependency } from "../diagnostics/charges.js";
-import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
-    formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
@@ -110,13 +111,13 @@ export class HeaderInputs {
         domain: boolean, first: uint32, end: uint32, reports: mut<Reports>): boolean {
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
-        const kind = syntax.kind(definition);
-        const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).position
+        const kind = legacyKind(syntax, definition);
+        const body = kind.same(formModuleConstant) ? legacyConstantValue(syntax, definition).position
             : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
-                ? syntax.body(definition).position : end;
+                ? legacyBody(syntax, definition).position : end;
         for (let position = first; position < end; position += 1) {
             const site = new Id<Node>(position);
-            const form = syntax.kind(site);
+            const form = legacyKind(syntax, site);
             if (!domain && form.same(formTypeParameter) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
@@ -129,7 +130,7 @@ export class HeaderInputs {
             }
             const target = bindings.sourceType(site);
             if (target === null || target.position !== null) continue;
-            const dependency = syntax.kind(target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
+            const dependency = legacyKind(syntax, target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
                 : this.lookup(target.owner, true);
             if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));
         }
@@ -138,7 +139,7 @@ export class HeaderInputs {
 
     domains(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;
-        const list = syntax.typeParameters(bindings.definition(id));
+        const list = legacyTypeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));

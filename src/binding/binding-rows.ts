@@ -1,6 +1,7 @@
+import { legacyDefinitionName, legacyKind, legacyNameId, legacyOperatorKey, formClass, formConstructor,
+    formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/legacy.js";
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
-import { formClass, formConstructor, formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
@@ -110,9 +111,9 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
     const count = syntax.definitionCount();
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.definition(position);
-        const name = syntax.definitionName(definition);
+        const name = legacyDefinitionName(syntax, definition);
         rows.names.append(name.position);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         const id = new Id<DeclarationDomain>(position);
         const parent = syntax.containingDeclaration(position);
         if (parent !== null && kind.same(formField)) {
@@ -122,29 +123,29 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
             rows.fieldSlots.replace(parent, slot + 1);
         } else rows.fieldSlots.append(0);
         if (parent !== null) {
-            if (syntax.operatorKey(definition) !== null) continue;
-            const slot: uint32 = kind.same(formConstructor) ? 0 : syntax.nameId(name).position + 1;
+            if (legacyOperatorKey(syntax, definition) !== null) continue;
+            const slot: uint32 = kind.same(formConstructor) ? 0 : legacyNameId(syntax, name).position + 1;
             const previous = kind.same(formStaticMethod) ? rows.staticMembers.insert(parent, slot, position)
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {
-                const first = syntax.definitionName(syntax.definition(previous));
+                const first = legacyDefinitionName(syntax, syntax.definition(previous));
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             }
             if (kind.same(formField)) continue;
         }
         if (kind.same(formTypeAlias) || kind.same(formInterface) || kind.same(formClass)) {
-            const previous = rows.heads.declareNamedType(syntax.nameId(name), new TypeBinding(id, definition, null));
+            const previous = rows.heads.declareNamedType(legacyNameId(syntax, name), new TypeBinding(id, definition, null));
             if (previous !== null) {
-                const first = syntax.definitionName(previous.site);
+                const first = legacyDefinitionName(syntax, previous.site);
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
                 continue;
             }
             if (!kind.same(formClass)) continue;
         }
         if (parent !== null) continue;
-        const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);
+        const conflict = rows.heads.declare(syntax, legacyNameId(syntax, name), id);
         if (conflict !== null) {
-            const first = syntax.definitionName(syntax.definition(conflict.position));
+            const first = legacyDefinitionName(syntax, syntax.definition(conflict.position));
             if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
     }
@@ -157,7 +158,7 @@ export function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declarati
     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
         const site = syntax.child(list, slot);
         const name = syntax.child(site, 0);
-        const key = syntax.nameId(name).position;
+        const key = legacyNameId(syntax, name).position;
         const prior = rows.variables.lookup(declaration.position, key);
         if (prior !== null) {
             const first = syntax.child(rows.heads.sourceType(prior).site, 0);

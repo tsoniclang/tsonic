@@ -4,7 +4,7 @@ import { sequence } from "./type-data.js";
 import { alias, group } from "./declaration-data.js";
 import { Members, Opening } from "./members.js";
 import { issueBIND01, issueSYN05 } from "../diagnostics/codes.js";
-import { chargeClass, chargeModule, chargeType } from "../diagnostics/charges.js";
+import { chargeClass, chargeModule, chargeType } from "../diagnostics/dimensions.js";
 import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
     tokenOther, tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";

@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { chargeRelation } from "../diagnostics/charges.js";
+import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "../model/type-kinds.js";
 import { grantsTransfer, type CopyRequirement } from "../model/core.js";

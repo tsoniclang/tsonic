@@ -1,3 +1,4 @@
+import { legacyKind, formFor, formWhile } from "../syntax/legacy.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
 import { type NumericOperator as NumericOperatorKey } from "../syntax/operators.js";
 import type { UseKind, NumericOperator, ArithmeticPolicy, ReceiverAccess } from "../platform/vocabulary.js";
@@ -5,7 +6,6 @@ import { kindInterface } from "../model/type-kinds.js";
 import { actAwait, actClosure, actExternalCall, actExternalTarget, actExternalValue, actFunctionTarget,
     actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actMethodCall, actMethodName, actMethodTarget,
     actSourceCall, actTry, actValueCall, actYield } from "../check/action-kinds.js";
-import { formFor, formWhile } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bodies, CheckedContext } from "../check/body-data.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
@@ -64,7 +64,7 @@ export function elementOrdinal(bodies: Bodies, owner: CheckedContext, node: Node
 }
 
 export function requireLoop(syntax: Syntax, node: NodeId): void {
-    const form = syntax.kind(node);
+    const form = legacyKind(syntax, node);
     if (!form.same(formWhile) && !form.same(formFor)) throw new Error("Not a loop");
 }
 

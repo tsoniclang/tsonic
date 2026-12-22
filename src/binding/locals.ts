@@ -1,8 +1,8 @@
+import { legacyBody, legacyKind, legacyNameId, formArrowParameter, formCatchParameter, formConst, formLet,
+    formModuleConstant, formUninitializedLet, formUsing } from "../syntax/legacy.js";
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
-import { chargeBinding } from "../diagnostics/charges.js";
-import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
-    formUsing } from "../syntax/forms.js";
+import { chargeBinding } from "../diagnostics/dimensions.js";
 import { type NodeList } from "../syntax/node.js";
 import { type DeclarationId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
@@ -99,17 +99,17 @@ export class LexicalNames {
     enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
         bindings: Bindings, reports: mut<Reports>, scope: NodeId): boolean {
         const definition = bindings.definition(owner);
-        const outer = !syntax.kind(definition).same(formModuleConstant) && syntax.body(definition).position === block.position;
+        const outer = !legacyKind(syntax, definition).same(formModuleConstant) && legacyBody(syntax, definition).position === block.position;
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
             const item = syntax.child(block, index);
-            const form = syntax.kind(item);
+            const form = legacyKind(syntax, item);
             if (!form.same(formLet) && !form.same(formConst) && !form.same(formUninitializedLet) && !form.same(formArrowParameter)
                 && !form.same(formCatchParameter) && !form.same(formUsing)) continue;
             const name = syntax.child(item, 0);
-            const key = syntax.nameId(name).position;
+            const key = legacyNameId(syntax, name).position;
             const previous = this.resolve(key);
-            const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
+            const parameter = outer ? bindings.valueParameter(owner, legacyNameId(syntax, name)) : null;
             if (parameter !== null || (previous > scope.position && previous <= end)) {
                 const prior = parameter ?? new Id<Node>(previous - 1);
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;

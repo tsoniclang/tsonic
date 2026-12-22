@@ -1,9 +1,11 @@
+import { legacyArrowBody, legacyArrowResult, legacyCatchBody, legacyCatchParameter, legacyFinallyBody,
+    legacyFunctionModifier, legacyKind, legacyLoopBody, legacyParameter, legacyParameterCount, legacyTryBody,
+    formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/legacy.js";
 import { typeName } from "../model/type-names.js";
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueBODY01, issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
-import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
 import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../base/ids.js";
@@ -61,10 +63,10 @@ export class Invocation {
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         owner: DeclarationId, root: NodeId, site: NodeId | null) {
-        this.cursor = new Statement(site === null && syntax.kind(bindings.definition(owner)).same(formModuleConstant));
+        this.cursor = new Statement(site === null && legacyKind(syntax, bindings.definition(owner)).same(formModuleConstant));
         this.root = root;
-        this.scan = syntax.kind(root).same(formBlock) ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
-        const constructor = site === null && syntax.kind(bindings.definition(owner)).same(formConstructor);
+        this.scan = legacyKind(syntax, root).same(formBlock) ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
+        const constructor = site === null && legacyKind(syntax, bindings.definition(owner)).same(formConstructor);
         let arrow: ArrowBody | null = null;
         if (site !== null) {
             const closure = builder.action(site);
@@ -79,10 +81,10 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     owner: DeclarationId, root: NodeId, site: NodeId | null, reports: mut<Reports>): boolean {
     let frame = new Invocation(syntax, bindings, headers, builder, owner, root, site);
     const definition = bindings.definition(owner);
-    if (site === null && syntax.functionModifier(definition) !== null) {
-        const count = syntax.parameterCount(definition);
+    if (site === null && legacyFunctionModifier(syntax, definition) !== null) {
+        const count = legacyParameterCount(syntax, definition);
         if (!reports.admitWork(chargeFlow, count, syntax.span(definition))) return false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.journal.establish(syntax.parameter(definition, slot));
+        for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.journal.establish(legacyParameter(syntax, definition, slot));
     }
     while (true) {
         const arrow = frame.locals.arrow === null ? null : frame.locals.arrow.site;
@@ -112,7 +114,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         const next = frame.cursor.suspended;
         if (next !== null) {
             const creators = Initialization.suspend(move(frame));
-            frame = new Invocation(syntax, bindings, headers, builder, owner, syntax.arrowBody(next), next);
+            frame = new Invocation(syntax, bindings, headers, builder, owner, legacyArrowBody(syntax, next), next);
             frame.locals.writes.restoreCreators(move(creators));
             continue;
         }
@@ -143,7 +145,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bui
     }
     const recipient = locals.handlers.intercept(target);
     const boundary = recipient === null ? (target === null ? definition
-        : exit.kind.same(exitBreak) ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
+        : exit.kind.same(exitBreak) ? target : legacyLoopBody(syntax, target)) : locals.handlers.at(recipient).site;
     if (exit.kind.same(exitThrow)) {
         if (locals.resources !== null && !releaseFailure(syntax, headers.types(), builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!locals.writes.holes().complete(boundary, syntax.span(exit.source), reports)
@@ -170,8 +172,8 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     if (entered === null) return false;
     if (entered) {
         const site = locals.handlers.at(depth - 1).site;
-        const caught = syntax.catchParameter(site);
-        if (caught !== null && previous.position === syntax.tryBody(site).position && scan.control.live()
+        const caught = legacyCatchParameter(syntax, site);
+        if (caught !== null && previous.position === legacyTryBody(syntax, site).position && scan.control.live()
             && locals.resources !== null) {
             const error = headers.editTypes().errorType();
             if (!locals.resources.register(syntax, bindings, headers, builder,
@@ -191,8 +193,8 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
             if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, transfer.exit, reports)) return false;
         }
     }
-    const protectedExit = syntax.catchBody(handler.site) === null ? null : syntax.tryBody(handler.site);
-    const finalizer = syntax.finallyBody(handler.site);
+    const protectedExit = legacyCatchBody(syntax, handler.site) === null ? null : legacyTryBody(syntax, handler.site);
+    const finalizer = legacyFinallyBody(syntax, handler.site);
     const terminals = builder.activeScopes().terminalCount(inner);
     if (!reports.admitWork(chargeFlow, terminals, syntax.span(handler.site))) return false;
     for (let index: uint32 = 0; index < terminals; index += 1) {
@@ -284,7 +286,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         }
         if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = scan.control.statement();
-        const form = syntax.kind(statement);
+        const form = legacyKind(syntax, statement);
         const edge = jumpExit(form);
         if (edge !== null) {
             const depth = rowCount(scan.loops);
@@ -330,8 +332,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (reports.stopped()) return false;
     }
     if (scan.control.provesFallthrough() && !resultKind.same(kindVoid)) {
-        const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
-            : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
+        const annotation = locals.arrow !== null ? legacyArrowResult(syntax, locals.arrow.site) ?? locals.arrow.site
+            : legacyKind(syntax, definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
         if (!reports.report(Finding.difference(issueBODY01, new Span(bodySpan.key(), end - 1, end),

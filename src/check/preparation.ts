@@ -1,5 +1,6 @@
+import { legacyConstantValue, legacyDefinitionName } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
-import { chargeConstant } from "../diagnostics/charges.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
 import { issueCONST01, issueCONST02 } from "../diagnostics/codes.js";
 import { type NodeList } from "../syntax/node.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
@@ -77,7 +78,7 @@ export class Initializer {
         this.firstBlock = null;
         this.arrowEnd = 0;
         this.declaration = declaration;
-        this.next = syntax.constantValue(syntax.definition(declaration.position)).position;
+        this.next = legacyConstantValue(syntax, syntax.definition(declaration.position)).position;
     }
 }
 
@@ -406,7 +407,7 @@ export class Preparation {
         const head = rowAt(this.stack, first);
         let typeCycle = typeEdge && head.initializing;
         const root = syntax.span(head.initializing && head.declaration !== null
-            ? syntax.definitionName(syntax.definition(head.declaration.position)) : head.source);
+            ? legacyDefinitionName(syntax, syntax.definition(head.declaration.position)) : head.source);
         if (!reports.admitWork(chargeConstant, rowCount(this.stack) - first, root)) return;
         let trail = createList<Span>();
         let edge: Span | null = null;

@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { chargeResolution } from "../diagnostics/charges.js";
+import { chargeResolution } from "../diagnostics/dimensions.js";
 import { standardModule, type StandardModule } from "../model/core.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Reports } from "../diagnostics/reports.js";

@@ -1,9 +1,9 @@
+import { legacyFieldType, legacyKind, formClass, formField } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargePublication, chargeStorage } from "../diagnostics/charges.js";
+import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
-import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -71,10 +71,10 @@ class Frame {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
-            if (!syntax.kind(node).same(formField)) continue;
+            if (!legacyKind(syntax, node).same(formField)) continue;
             const type = annotations.get(node);
             if (type === null) continue;
-            const access = annotations.loans.access(syntax, bindings, syntax.fieldType(node));
+            const access = annotations.loans.access(syntax, bindings, legacyFieldType(syntax, node));
             return new Projection(field, access.value() ? type : null, schema.specialized);
         }
         return null;
@@ -127,7 +127,7 @@ export class Storage {
         reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
-            if (!syntax.kind(definition).same(formClass)) continue;
+            if (!legacyKind(syntax, definition).same(formClass)) continue;
             const instance = annotations.get(definition);
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(syntax, bindings, types, annotations, instance, reports)) return false;
@@ -176,7 +176,7 @@ export class Storage {
                         continue;
                     }
                     output.insert(type.position, field.position, actual.position);
-                    if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
+                    if (!annotations.loans.access(syntax, bindings, legacyFieldType(syntax, node)).value()) continue;
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.position >= count) pending.append(actual);
                 }
@@ -214,7 +214,7 @@ export class Storage {
                 popRow(pending);
                 continue;
             }
-            const origin = syntax.span(syntax.fieldType(bindings.definition(item.field)));
+            const origin = syntax.span(legacyFieldType(syntax, bindings.definition(item.field)));
             if (!reports.admitWork(chargeStorage, 1, origin)) return false;
             if (item.type === null) continue;
             const current = schema.instance;

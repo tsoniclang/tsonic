@@ -1,9 +1,10 @@
+import { legacyIsTemplate, legacyKind, legacyReadonlyField, legacyTypeParameterCount, legacyUngroup,
+    formConst, formMethod } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { actArrowParameter, actClosure, actComptime, actComptimeTarget, actConversionTarget, actConvert,
     actCopyTarget, actExplicitCopy, actExplicitMove, actExternalCall, actFieldRead, actFinFactory, actFinFrom,
     actLocalRead, actMethodCall, actMethodTarget, actMoveClosure, actMoveTarget, actParameterRead, actPatternTarget,
     actReceiver, actResourceCall, actResourceTarget, actSourceCall, actTypeTest } from "../check/action-kinds.js";
-import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { CapturePlan } from "../check/environment.js";
@@ -71,7 +72,7 @@ export function sameCallee(ops: Actions, actual: Action | null, call: Action): b
 }
 
 export function selectedArguments(syntax: Syntax, bindings: Bindings, declaration: DeclarationId, actuals: Environment | null): boolean {
-    const arity = syntax.typeParameterCount(bindings.definition(declaration));
+    const arity = legacyTypeParameterCount(syntax, bindings.definition(declaration));
     if (actuals === null) return arity === 0;
     return actuals.owner.position === declaration.position && actuals.self === null && actuals.count === arity;
 }
@@ -79,13 +80,13 @@ export function selectedArguments(syntax: Syntax, bindings: Bindings, declaratio
 export function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, context: ContextId, site: NodeId,
     declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: Environment | null): void {
     const types = headers.types();
-    const generic = syntax.isTemplate(declaration.position);
+    const generic = legacyIsTemplate(syntax, declaration.position);
     const width: uint32 = generic ? bodies.width(context) : 1;
     for (let slot: uint32 = 0; slot < width; slot += 1) {
         const caller = bodies.context(new Id<ContextDomain>(context.position + slot));
         const selected = bodies.selectedEntry(site, caller, declaration);
         const source = caller.specialization;
-        if (generic && source === null && syntax.isTemplate(caller.declaration.position)) {
+        if (generic && source === null && legacyIsTemplate(syntax, caller.declaration.position)) {
             if (selected !== null) throw new Error("Executable entry in symbolic call");
             continue;
         }
@@ -122,12 +123,12 @@ export function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Hea
         if (selection === null) throw new Error("Missing move owner");
         if (selection.kind.same(actFieldRead)) {
             if (bodies.ops.field.get(selection).place === null || (projected && selection.type.position !== bodies.ops.field.get(selection).storage.position)
-                || syntax.readonlyField(bindings.definition(bodies.ops.field.get(selection).field))) throw new Error("Invalid field move");
-            node = syntax.ungroup(syntax.child(node, 0));
+                || legacyReadonlyField(syntax, bindings.definition(bodies.ops.field.get(selection).field))) throw new Error("Invalid field move");
+            node = legacyUngroup(syntax, syntax.child(node, 0));
             continue;
         }
         if (selection.kind.same(actReceiver)) {
-            if (!syntax.kind(bindings.definition(declaration)).same(formMethod) || !headers.receiverAccess(syntax, declaration).owned()) {
+            if (!legacyKind(syntax, bindings.definition(declaration)).same(formMethod) || !headers.receiverAccess(syntax, declaration).owned()) {
                 throw new Error("Borrowed receiver move");
             }
             return;
@@ -142,7 +143,7 @@ export function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Hea
             if (binding !== null && binding.kind.same(actArrowParameter) && !bodies.ops.arrow.get(binding).access.owned()) throw new Error("Borrowed arrow input move");
         }
         if (projected && (selection.type.position !== bodies.ops.storageOf(selection).position
-            || (selection.kind.same(actLocalRead) && syntax.kind(bodies.ops.local.get(selection).local).same(formConst)))) throw new Error("Invalid field owner");
+            || (selection.kind.same(actLocalRead) && legacyKind(syntax, bodies.ops.local.get(selection).local).same(formConst)))) throw new Error("Invalid field owner");
         return;
     }
 }

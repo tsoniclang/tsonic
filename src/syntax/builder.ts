@@ -1,6 +1,6 @@
 import { routineExternalFunction, contractClass } from "./declaration-roles.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/charges.js";
+import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";

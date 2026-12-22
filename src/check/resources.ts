@@ -1,3 +1,4 @@
+import { legacyArgumentCount, legacySpelling } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { issueBODY04, issueBODY05, issueCALL02, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01,
     issueSIG03 } from "../diagnostics/codes.js";
@@ -32,8 +33,8 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
         reports.report(Finding.difference(issueSIG03, syntax.span(target), null, resource.arity(), supplied));
         return null;
     }
-    if (syntax.argumentCount(node) !== 1) {
-        reports.report(Finding.difference(issueCALL02, syntax.span(node), syntax.span(target), 1, syntax.argumentCount(node)));
+    if (legacyArgumentCount(syntax, node) !== 1) {
+        reports.report(Finding.difference(issueCALL02, syntax.span(node), syntax.span(target), 1, legacyArgumentCount(syntax, node)));
         return null;
     }
     let inputs = new IdList<TypeDomain>();
@@ -87,7 +88,7 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
     subject: NodeId, trial: boolean, writes: mut<Initialization>, position: ExpressionPosition,
     owned: boolean, reports: mut<Reports>): Action | null {
     const name = syntax.child(node, 1);
-    const key = syntax.spelling(name);
+    const key = legacySpelling(syntax, name);
     const family = types.kind(base.type);
     if (key === "value" && (family.same(kindGuard) || family.same(kindShared))) {
         return payloadValue(builder, syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);

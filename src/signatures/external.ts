@@ -1,4 +1,5 @@
-import { chargeHeaders } from "../diagnostics/charges.js";
+import { legacyParameter } from "../syntax/legacy.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
 import { type ExternalRules } from "../source/external.js";
@@ -79,7 +80,7 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
             || (parameter.callback.retains() && !parameter.retained)
             || (parameter.excludesMinimum() && !kind.same(kindInt8) && !kind.same(kindInt16)
                 && !kind.same(kindInt32) && !kind.same(kindInt64))) {
-            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(syntax.parameter(node, slot)), site))) return false;
+            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(legacyParameter(syntax, node, slot)), site))) return false;
         }
     }
     return true;

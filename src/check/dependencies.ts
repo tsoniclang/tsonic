@@ -1,5 +1,5 @@
 import { issueLOOP02 } from "../diagnostics/codes.js";
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";

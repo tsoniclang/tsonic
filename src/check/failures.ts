@@ -1,6 +1,9 @@
+import { legacyArgument, legacyArrowBody, legacyBody, legacyCatchBody, legacyFinallyBody,
+    legacyFunctionModifier, legacyKind, legacyTryBody, legacyUngroup, formArrow, formConst,
+    formExternalFunction, formRequirement } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../diagnostics/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { convertTruncateOrFault } from "../model/core.js";
@@ -8,7 +11,6 @@ import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConv
     actExternalCall, actExternalValue, actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy,
     actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
     actThrow, actTry, actValueCall } from "./action-kinds.js";
-import { formArrow, formConst, formExternalFunction, formRequirement } from "../syntax/forms.js";
 import { type NodeList } from "../syntax/node.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { type NodeId, type Node } from "../syntax/node.js";
@@ -57,7 +59,7 @@ function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action):
     }
     if (action.kind.same(actAwait)) return directEffect;
     if (action.kind.same(actSourceCall)) {
-        return syntax.functionModifier(syntax.definition(ops.sourceCall.get(action).target.declaration.position)) === null
+        return legacyFunctionModifier(syntax, syntax.definition(ops.sourceCall.get(action).target.declaration.position)) === null
             ? invocationEffect : null;
     }
     if (action.kind.same(actMethodCall)) return invocationEffect;
@@ -93,7 +95,7 @@ export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: No
     }
     if (action.kind.same(actMethodCall)) {
         const target = syntax.definition(builder.output.ops.methodCall.get(action).target.declaration.position);
-        return syntax.kind(target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
+        return legacyKind(syntax, target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
     }
     if (action.kind.same(actExternalCall) || action.kind.same(actSourceCall)) {
         return new InvocationTarget(syntax.definition(builder.output.ops.functionTarget(action).declaration.position));
@@ -104,7 +106,7 @@ export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: No
 
 export function callableSource(syntax: Syntax, builder: BodyBuilder, expression: NodeId,
     reports: mut<Reports>): InvocationTarget | null {
-    let node = syntax.ungroup(expression);
+    let node = legacyUngroup(syntax, expression);
     while (true) {
         if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
         const action = builder.action(node);
@@ -113,14 +115,14 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
         }
         if (action !== null && action.kind.same(actClosure)) return new InvocationTarget(node);
         if (action !== null && (action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure) || action.kind.same(actExplicitCopy))) {
-            node = syntax.ungroup(syntax.argument(node, 0));
+            node = legacyUngroup(syntax, legacyArgument(syntax, node, 0));
             continue;
         }
         if ((action === null || (!action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)))
-            || !syntax.kind(builder.output.ops.local.get(action).local).same(formConst)) return opaqueTarget;
+            || !legacyKind(syntax, builder.output.ops.local.get(action).local).same(formConst)) return opaqueTarget;
         const source = syntax.child(builder.output.ops.local.get(action).local, syntax.childCount(builder.output.ops.local.get(action).local) - 1);
         if (syntax.subtreeEnd(source) > node.position) throw new Error("Unbound callable initializer");
-        node = syntax.ungroup(source);
+        node = legacyUngroup(syntax, source);
     }
 }
 
@@ -246,13 +248,13 @@ class FailureGraph {
             if (selected === null) return null;
             const source = selected.definition;
             if (source === null) return directFailure;
-            const kind = syntax.kind(source);
+            const kind = legacyKind(syntax, source);
             if (kind.same(formExternalFunction)) {
                 const position = headers.external.lookup(source);
                 return position !== null && !syntax.external(position).effects.mayFail ? null : directFailure;
             }
-            if (kind.same(formArrow)) return this.summary(syntax.arrowBody(source));
-            return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
+            if (kind.same(formArrow)) return this.summary(legacyArrowBody(syntax, source));
+            return legacyFunctionModifier(syntax, source) === null ? this.summary(legacyBody(syntax, source)) : null;
         }
         const types = headers.types();
         if (action.kind.same(actConvert) && builder.output.ops.conversion.get(action).policy.same(modeChecked)) {
@@ -309,8 +311,8 @@ class FailureGraph {
                 const node = new Id<Node>(position);
                 const action = builder.action(node);
                 if (action !== null && action.kind.same(actTry)) {
-                    if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
-                    const finalizer = syntax.finallyBody(node);
+                    if (legacyCatchBody(syntax, node) !== null) position = syntax.subtreeEnd(legacyTryBody(syntax, node)) - 1;
+                    const finalizer = legacyFinallyBody(syntax, node);
                     if (finalizer !== null && !builder.output.ops.protection.get(action).resumes) position = builder.output.ops.protection.get(action).finalizes
                         ? finalizer.position - 1 : syntax.subtreeEnd(node) - 1;
                     continue;

@@ -1,7 +1,7 @@
+import { legacyKind, legacyParameter, formMethod, formParameter } from "../syntax/legacy.js";
 import { actConditionalLocalWrite, actConditionalParameterWrite, actLocalCopy, actLocalPlace, actLocalRead,
     actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReceiverCopy, actReplaceLocal,
     actReplaceParameter } from "../check/action-kinds.js";
-import { formMethod, formParameter } from "../syntax/forms.js";
 import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/action-columns.js";
@@ -202,7 +202,7 @@ export class CallStorage {
         this.locals = new PairIndex();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return false;
-            this.locals.insert(syntax.parameter(arrow, slot).position, 0, slot);
+            this.locals.insert(legacyParameter(syntax, arrow, slot).position, 0, slot);
         }
         return true;
     }
@@ -263,7 +263,7 @@ export class CallStorage {
     }
 
     withdraw(this: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, source: NodeId): RuntimeValue | null {
-        const kind = syntax.kind(source);
+        const kind = legacyKind(syntax, source);
         let slot: uint32;
         if (kind.same(formMethod)) slot = 0;
         else if (kind.same(formParameter)) {

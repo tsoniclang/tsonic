@@ -1,9 +1,10 @@
+import { legacyConstraintHead, legacyImplementations, legacyKind, legacyTypeParameterCount,
+    legacyTypeParameters, formInterface, formStaticMethod, formTypeApplication } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { chargeConformance } from "../diagnostics/charges.js";
+import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueBOUND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
-import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
 import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
@@ -95,19 +96,19 @@ export class Contracts {
 
     private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
-        const head = syntax.constraintHead(claim);
+        const head = legacyConstraintHead(syntax, claim);
         const role = bindings.sourceType(head);
-        if (role === null || !syntax.kind(role.site).same(formInterface)) return true;
+        if (role === null || !legacyKind(syntax, role.site).same(formInterface)) return true;
         const declared = syntax.span(bindings.nameNode(role.owner));
         const site = syntax.span(claim);
-        const arity = syntax.typeParameterCount(role.site);
-        const count: uint32 = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
+        const arity = legacyTypeParameterCount(syntax, role.site);
+        const count: uint32 = legacyKind(syntax, claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
         if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
         const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
         const parent = variable === null ? null : bindings.parent(variable.declaration);
-        const self = parent !== null && variable !== null && !syntax.kind(bindings.definition(variable.declaration)).same(formStaticMethod)
+        const self = parent !== null && variable !== null && !legacyKind(syntax, bindings.definition(variable.declaration)).same(formStaticMethod)
             ? formation.annotations.get(bindings.definition(parent)) : null;
         const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
@@ -131,7 +132,7 @@ export class Contracts {
     collect(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const definition = syntax.definition(index);
-        const parameters = syntax.typeParameters(definition);
+        const parameters = legacyTypeParameters(syntax, definition);
         if (parameters !== null) {
             for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
                 const binder = syntax.child(parameters, position);
@@ -142,7 +143,7 @@ export class Contracts {
                 }
             }
         }
-        const list = syntax.implementations(definition);
+        const list = legacyImplementations(syntax, definition);
         if (list === null) return true;
         const receiver = formation.annotations.get(definition);
         if (receiver === null) throw new Error("Missing class header");
@@ -231,7 +232,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         const application = rowAt(formation.work().kinds.applications, index);
         const target = application.target;
         const owner = application.owner;
-        const parameters = syntax.typeParameters(syntax.definition(owner.position));
+        const parameters = legacyTypeParameters(syntax, syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;

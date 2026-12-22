@@ -1,3 +1,9 @@
+import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyIsTemplate, legacyKind, legacyLocalType,
+    legacyLoopTest, legacyParameter, legacyParameterCount, legacyStaticLiteral, legacyUngroup, formArrow,
+    formAssign, formBlock, formCall, formCatch, formCatchParameter, formCoalesce, formConditional, formConst,
+    formConstruct, formFinally, formFloatLiteral, formFor, formIf, formIntegerLiteral, formLet,
+    formLogicalAnd, formLogicalOr, formMember, formNegativeArgument, formThrow, formTry, formTypeArguments,
+    formUnaryMinus, formUnaryPlus, formUninitializedLet, formUsing, formValueName, formWhile } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { kindBoolean, kindCallable, kindError, kindGuard, kindInterface, kindNever, kindStaticValue, kindUnion,
@@ -10,10 +16,6 @@ import { actAcknowledgement, actAndThen, actArrowParameter, actArrowParameterNam
     actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy, actPayloadPlace, actPayloadRead,
     actReplaceParameter, actResourceCall, actStaticArgument, actStaticRead, actThrow, actTry, actTypeName, actUnsafe,
     actUnsafeTarget } from "../check/action-kinds.js";
-import { formArrow, formAssign, formBlock, formCall, formCatch, formCatchParameter, formCoalesce, formConditional,
-    formConst, formConstruct, formFinally, formFloatLiteral, formFor, formIf, formIntegerLiteral, formLet,
-    formLogicalAnd, formLogicalOr, formMember, formNegativeArgument, formThrow, formTry, formTypeArguments,
-    formUnaryMinus, formUnaryPlus, formUninitializedLet, formUsing, formValueName, formWhile } from "../syntax/forms.js";
 import { headerBlock, headerMagnitude, headerTypeArguments } from "../check/header-uses.js";
 import { type NodeList } from "../syntax/node.js";
 import { inlineOperand } from "../check/external.js";
@@ -65,7 +67,7 @@ function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, ar
                     && !action.kind.same(actIndexCopy) && !action.kind.same(actIndexPlace))) {
                 throw new Error("Invalid capture projection");
             }
-            root = syntax.ungroup(syntax.child(root, 0));
+            root = legacyUngroup(syntax, syntax.child(root, 0));
         }
         const position = plan.position(root);
         if (position === null || position !== slot) throw new Error("Crossed capture root");
@@ -77,11 +79,11 @@ function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, ar
 function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     context: ContextId, site: NodeId, signature: TypeId): void {
     const types = headers.types();
-    if (!types.kind(signature).same(kindCallable) || types.parameterCount(signature) !== syntax.parameterCount(site)) {
+    if (!types.kind(signature).same(kindCallable) || types.parameterCount(signature) !== legacyParameterCount(syntax, site)) {
         throw new Error("Missing arrow signature");
     }
-    for (let slot: uint32 = 0; slot < syntax.parameterCount(site); slot += 1) {
-        const parameter = syntax.parameter(site, slot);
+    for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, site); slot += 1) {
+        const parameter = legacyParameter(syntax, site, slot);
         const name = syntax.child(parameter, 0);
         const binding = bodies.actionIn(parameter, context);
         const named = bodies.actionIn(name, context);
@@ -93,20 +95,20 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
             || binding.type.position !== type.position || named.type.position !== type.position) {
             throw new Error("Crossed arrow input");
         }
-        const annotation = syntax.localType(parameter);
+        const annotation = legacyLocalType(syntax, parameter);
         if (annotation !== null) {
             if (!headers.parameterAccess(syntax, parameter).same(access)) throw new Error("Wrong arrow access");
             checkAnnotation(bindings, headers, bodies, annotation, syntax.subtreeEnd(annotation), context, slot, type);
         }
     }
-    const result = syntax.arrowResult(site);
+    const result = legacyArrowResult(syntax, site);
     if (result !== null) checkAnnotation(bindings, headers, bodies, result, syntax.subtreeEnd(result), context, null, types.resultType(signature));
 }
 
 export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     declaration: DeclarationId, context: ContextId, start: uint32, end: uint32): uint32 {
     const parent = bindings.parent(declaration);
-    const template = syntax.isTemplate(declaration.position);
+    const template = legacyIsTemplate(syntax, declaration.position);
     const unit = bodies.context(context);
     const body = unit.body;
     const inventory = unit.inventory;
@@ -118,17 +120,17 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         const site = new Id<Node>(index);
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
-        if (syntax.kind(site).same(formBlock) || syntax.kind(site).same(formFor)) {
+        if (legacyKind(syntax, site).same(formBlock) || legacyKind(syntax, site).same(formFor)) {
             if (inventory === null || bindings.scopeOf(site).position !== bodies.scopes(inventory).first().position + ordinal) {
                 throw new Error("Wrong lexical scope");
             }
             ordinal += 1;
         }
-        if (syntax.kind(site).same(formBlock)) {
+        if (legacyKind(syntax, site).same(formBlock)) {
             if (!bodies.hasHeader(site, context, headerBlock)) throw new Error("Missing nested block");
             continue;
         }
-        if (syntax.kind(site).same(formTypeArguments)) {
+        if (legacyKind(syntax, site).same(formTypeArguments)) {
             if (!bodies.hasHeader(site, context, headerTypeArguments)) throw new Error("Missing call type arguments");
             const last = syntax.subtreeEnd(site);
             for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
@@ -137,16 +139,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const argument = bodies.actionIn(root, context);
                 if (source !== null && argument !== null && argument.kind.same(actStaticArgument)) {
                     const origin = source.constant !== null ? bindings.definition(source.constant)
-                        : source.local !== null && syntax.kind(source.local).same(formConst) ? source.local : null;
+                        : source.local !== null && legacyKind(syntax, source.local).same(formConst) ? source.local : null;
                     const domain = headers.types().staticDomain(argument.type);
                     if (origin === null || domain === null || !sameTypeId(domain, bodies.actionTypeAt(origin))) {
                         throw new Error("Wrong static input");
                     }
                     continue;
                 }
-                if (syntax.staticLiteral(root)) {
+                if (legacyStaticLiteral(syntax, root)) {
                     if (argument === null || !argument.kind.same(actStaticArgument) || !headers.types().kind(argument.type).same(kindStaticValue)
-                        || (syntax.kind(root).same(formNegativeArgument) && !bodies.hasHeader(syntax.child(root, 0), context, headerMagnitude))) {
+                        || (legacyKind(syntax, root).same(formNegativeArgument) && !bodies.hasHeader(syntax.child(root, 0), context, headerMagnitude))) {
                         throw new Error("Missing static argument");
                     }
                     continue;
@@ -190,10 +192,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
             }
         }
-        const form = syntax.kind(site);
+        const form = legacyKind(syntax, site);
         if (operation.kind.same(actAcknowledgement)) {
-            if (!form.same(formArrow) || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
-                || !sameTypeId(bodies.actionTypeAt(syntax.arrowBody(site)), operation.type)) throw new Error("Invalid acknowledgement");
+            if (!form.same(formArrow) || legacyParameterCount(syntax, site) !== 0 || legacyArrowResult(syntax, site) !== null
+                || !sameTypeId(bodies.actionTypeAt(legacyArrowBody(syntax, site)), operation.type)) throw new Error("Invalid acknowledgement");
             continue;
         }
         if (operation.kind.same(actUnsafeTarget) && !sameCore(bindings.coreValue(bindings.expressionValue(declaration, site)), bodies.ops.unsafe.get(operation).operation)) {
@@ -201,12 +203,12 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind.same(actUnsafe)) {
             const input = inlineOperand(syntax, site);
-            const target = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-            const selected = input === null ? null : bodies.actionAt(syntax.ungroup(input));
+            const target = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0)));
+            const selected = input === null ? null : bodies.actionAt(legacyUngroup(syntax, input));
             if (target === null || !target.kind.same(actUnsafeTarget) || !bodies.ops.unsafe.get(target).operation.same(bodies.ops.unsafe.get(operation).operation)) {
                 throw new Error("Invalid unsafe operation");
             }
-            const acknowledgement = bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)));
+            const acknowledgement = bodies.actionAt(legacyUngroup(syntax, legacyArgument(syntax, site, 0)));
             const token = selected !== null && selected.kind.same(actExternalCall)
                 ? bodies.ops.externalCall.get(selected).acknowledgement : null;
             if (acknowledgement === null || !acknowledgement.kind.same(actAcknowledgement)
@@ -219,8 +221,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             moving = null;
             checkArrow(syntax, bindings, headers, bodies, context, site, operation.type);
             checkEnvironment(syntax, bindings, bodies, site);
-            const root = syntax.arrowBody(site);
-            if (syntax.kind(root).same(formBlock)) {
+            const root = legacyArrowBody(syntax, site);
+            if (legacyKind(syntax, root).same(formBlock)) {
                 if (inventory === null) throw new Error("Missing arrow scope");
                 const scopes = bodies.scopes(inventory);
                 const scope = bindings.scopeOf(root);
@@ -237,7 +239,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             throw new Error("Numeric payload outside its source literal");
         }
         if (form.same(formIf) || form.same(formFor) || form.same(formWhile)) {
-            const condition = form.same(formIf) ? syntax.child(site, 0) : syntax.loopTest(site);
+            const condition = form.same(formIf) ? syntax.child(site, 0) : legacyLoopTest(syntax, site);
             const test = condition === null ? null : bodies.actionAt(condition);
             const type = test === null ? null : headers.types().kind(test.type);
             if (!operation.kind.same(actBranch)) throw new Error("Missing branch");
@@ -282,11 +284,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Missing local declaration");
             }
             if (form.same(formUsing)) {
-                const lock = bodies.actionAt(syntax.ungroup(syntax.child(site, 1)));
+                const lock = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 1)));
                 if (lock === null || !lock.kind.same(actResourceCall) || !bodies.ops.resourceCall.get(lock).target.operation.same(resourceLock)
                     || !headers.types().kind(operation.type).same(kindGuard)) throw new Error("Invalid guard source");
             }
-            const annotation = syntax.localType(site);
+            const annotation = legacyLocalType(syntax, site);
             if (annotation !== null) {
                 const after = syntax.subtreeEnd(annotation);
                 checkAnnotation(bindings, headers, bodies, annotation, after, context, null, operation.type);
@@ -321,7 +323,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || (arrow !== null && bodies.ops.local.get(operation).local.position < arrow.position && !captures(bodies, arrow, site, bodies.ops.local.get(operation).local))
                 || (operation.kind.same(actLocalPlace) && bodies.ops.local.get(operation).access.read())
                 || (operation.kind.same(actLocalPlace) && local.kind.same(actArrowParameter) && bodies.ops.arrow.get(local).access.read())
-                || (operation.kind.same(actLocalPlace) && syntax.kind(bodies.ops.local.get(operation).local).same(formConst))) {
+                || (operation.kind.same(actLocalPlace) && legacyKind(syntax, bodies.ops.local.get(operation).local).same(formConst))) {
                 throw new Error("Crossed local use");
             }
         }
@@ -334,7 +336,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind.same(actLiteralSign)) {
             if (!form.same(formUnaryPlus) && !form.same(formUnaryMinus)) throw new Error("Missing source sign");
-            const operand = syntax.ungroup(syntax.child(site, 0));
+            const operand = legacyUngroup(syntax, syntax.child(site, 0));
             const literal = bodies.actionAt(operand);
             if (literal === null || !literal.kind.same(actNumeric) || operation.type.position !== literal.type.position) {
                 throw new Error("Sign without its selected literal");
@@ -347,14 +349,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind.same(actExplicitMove) || operation.kind.same(actMoveClosure)) {
             if (!form.same(formCall) || syntax.childCount(site) !== 2
-                || !sameCallee(bodies.ops, bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)) {
+                || !sameCallee(bodies.ops, bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0))), operation)) {
                 throw new Error("Wrong move target");
             }
-            const leaf = syntax.ungroup(syntax.argument(site, 0));
+            const leaf = legacyUngroup(syntax, legacyArgument(syntax, site, 0));
             if (operation.kind.same(actMoveClosure)) {
                 const selection = bodies.actionAt(leaf);
                 if (selection === null || selection.type.position !== operation.type.position) throw new Error("Wrong move operand");
-                if (!selection.kind.same(actClosure) || !bodies.ops.closure.get(selection).moving || !syntax.kind(leaf).same(formArrow)) {
+                if (!selection.kind.same(actClosure) || !bodies.ops.closure.get(selection).moving || !legacyKind(syntax, leaf).same(formArrow)) {
                     throw new Error("Missing moving literal");
                 }
                 moving = leaf;
@@ -366,7 +368,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if ((operation.kind.same(actReplaceParameter) || operation.kind.same(actInitializeParameter) || operation.kind.same(actConditionalParameterWrite))
             && !form.same(formAssign)) throw new Error("Crossed parameter replacement");
         if (operation.kind.same(actParameterRead) || operation.kind.same(actParameterCopy) || operation.kind.same(actParameterPlace)) {
-            if (body === null || (arrow !== null && !captures(bodies, arrow, site, syntax.parameter(bindings.definition(declaration), bodies.ops.parameter.get(operation).parameter)))) {
+            if (body === null || (arrow !== null && !captures(bodies, arrow, site, legacyParameter(syntax, bindings.definition(declaration), bodies.ops.parameter.get(operation).parameter)))) {
                 throw new Error("Unexpected declaration parameter");
             }
             if (operation.kind.same(actParameterPlace)

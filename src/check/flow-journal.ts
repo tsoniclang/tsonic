@@ -1,4 +1,4 @@
-import { chargeFlow } from "../diagnostics/charges.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Holes } from "./fragments.js";
 import { Dependencies, type Feedback, type InputId, repeatRound, stableRound, View } from "./dependencies.js";
