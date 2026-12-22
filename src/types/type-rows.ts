@@ -187,8 +187,6 @@ export class StaticValue {
     }
 }
 
-export const primitiveCount: uint32 = 15;
-
 export class Environment implements ImplicitlyCopyable {
     readonly scope: uint32;
     readonly domain: uint32;

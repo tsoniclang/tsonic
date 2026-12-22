@@ -20,6 +20,9 @@ function inspect(value, output) {
         if (!Number.isSafeInteger(number) || BigInt(number) !== value) throw RangeError("Inexact test counter");
         return number;
     }
+    if (output === "uint32 | ReferenceIssue") {
+        return typeof value === "number" ? value : inspect(value, "ReferenceIssue");
+    }
     if (output.startsWith("Choice<")) {
         choices.set(value,output.slice(7,-1).split(", "));
         return value;

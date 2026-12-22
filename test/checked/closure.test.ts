@@ -1,4 +1,4 @@
-import { References, checkBodies, finish, issueCredential, leftValue, rightValue, validate } from "../owners/client.mjs";
+import { References, checkBodies, finish, issueCredential, validate } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
@@ -40,9 +40,12 @@ test("only positions belonging to the actual syntax table are admitted", () => {
     const refs = new References();
     const count = syntax.count();
     assert.equal(count, 5);
-    assert.equal(leftValue(validate(refs.node, issueCredential(refs.node, 4), count)), 4);
-    assert.equal(rightValue(validate(refs.node, issueCredential(refs.node, 5), count)).code(), "REF03");
-    assert.equal(rightValue(validate(refs.node, issueCredential(new References().node, 5), count)).code(), "REF02");
+    assert.equal(validate(refs.node, issueCredential(refs.node, 4), count), 4);
+    const outside = validate(refs.node, issueCredential(refs.node, 5), count);
+    const crossed = validate(refs.node, issueCredential(new References().node, 5), count);
+    assert.ok(typeof outside !== "number" && typeof crossed !== "number");
+    assert.equal(outside.code(), "REF03");
+    assert.equal(crossed.code(), "REF02");
 });
 
 test("recovered headers and body errors cannot reach a completed checked program", () => {

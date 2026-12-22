@@ -7,6 +7,7 @@ import { appendRow, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
+import type { ExitReason } from "./control.js";
 import { Initialization } from "./initialization.js";
 import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
@@ -35,10 +36,14 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
     let inquiry = new Statement(false);
     inquiry.preview = new Alternatives();
     appendRow(inquiry.pending, move(call));
+    let result: ExitReason | null;
     builder.preparation.beginArguments();
-    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
-    if (established) frame.locals.writes.restorePlaces(move(trial));
-    builder.preparation.endArguments();
+    try {
+        result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
+        if (established) frame.locals.writes.restorePlaces(move(trial));
+    } finally {
+        builder.preparation.endArguments();
+    }
     if (reports.stopped() || builder.preparation.pending()) return move(frame);
     if (!reports.admitWork(chargeCandidate, builder.since(mark), site)) return move(frame);
     builder.rewind(mark);

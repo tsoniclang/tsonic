@@ -38,6 +38,7 @@ class Origin {
 
 function call(m) {
     switch (m.name) {
+        case "useKind": return "new KindNames().use(bodies, site, context)";
         case "newSpan": return "new Span(key, start, end)";
         case "unitRejection": return "reports.rejection(new Lines(move(unit), move(cursor)))";
         default: return m.name + "(" + m.args.map(p => p.type.startsWith("owned<") ? "move("+p.id+")" : p.id).join(", ") + ")";
@@ -53,7 +54,7 @@ function free(m) {
 export async function probes(map) {
     const methods = [], fields = {};
     const lines = ['import { move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["Span", "Location"]);
+    const values = new Set(["Span", "Location", "KindNames"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);

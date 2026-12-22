@@ -19,7 +19,7 @@ export const modules = {
     "checked/finalize.ts": "finish",
     "checked/program.ts": "CheckedProgram",
     "checked/references.ts": "ReferenceIssue References validate",
-    "checked/use-kinds.ts": "useKind",
+    "checked/use-kinds.ts": "KindNames",
     "model/admission.ts": "InputIssue Problems",
     "model/charges.ts": "Activity Budget SyntaxCharge budgetBytes budgetDiagnostics budgetModules budgetNodes budgetWork chargeDecode chargeFunction chargeInventory chargeModule",
     "model/codes.ts": "DiagnosticCode issueSYN03",

@@ -32,7 +32,7 @@ function dependencies(file: string, source: string): Map<string, boolean> {
 function importsOf(file: string, source: string): string[] {
     const runtime: string[] = [];
     for (const [path, value] of dependencies(file, source)) {
-        if (path === "tsonic/core" || path === "tsonic/resources") { assert.ok(host.includes(file)); continue; }
+        if (path === "tsonic/core" || path === "tsonic/resources" || path === "tsonic/collections") { assert.ok(host.includes(file)); continue; }
         const local = /^\.\.?\//.test(path) && path.endsWith(".js");
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
         assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target, value),
@@ -111,5 +111,32 @@ test("only the checked source contract is exported", async () => {
     for (const specifier of ["@tsonic/host/dist/model/source.js", "@tsonic/host/dist/project/node.js",
         "@tsonic/host/dist/checked/program.js", "@tsonic/host/package.json"]) {
         assert.throws(() => import.meta.resolve(specifier), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+    }
+});
+
+test("every checked name occupies the slot defined by its nominal tag", () => {
+    const tables = readFileSync("src/checked/use-kinds.ts", "utf8");
+    for (const [path, prefix, name, size] of [
+        ["syntax/forms", "form", "forms", 130],
+        ["check/action-kinds", "act", "actions", 115],
+        ["check/header-uses", "header", "headers", 45],
+    ] as const) {
+        const source = readFileSync("src/" + path + ".ts", "utf8");
+        const codes = new Map([...source.matchAll(/export const (code\w+): uint32 = (\d+);/g)]
+            .map(match => [match[1], match[2]]));
+        const marker = "this." + name + " = new FixedArray<string, " + size + ">(";
+        assert.ok(tables.includes(marker));
+        const contents = tables.slice(tables.indexOf(marker) + marker.length);
+        const labels = [...contents.slice(0, contents.indexOf(");")).matchAll(/"(\w+)"/g)].map(row => row[1]);
+        assert.equal(labels.length, size);
+        const seen = new Set<number>();
+        for (const [, tag, key] of source.matchAll(/export const (\w+) = new \w+\((\w+)\);/g)) {
+            assert.ok(tag && tag.startsWith(prefix));
+            const index = Number(codes.get(key) ?? key);
+            assert.equal(labels[index], tag.slice(prefix.length));
+            assert.equal(seen.has(index), false);
+            seen.add(index);
+        }
+        assert.equal(seen.size, size);
     }
 });

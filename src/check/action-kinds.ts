@@ -8,6 +8,7 @@ export class ActionKind implements ImplicitlyCopyable {
         this.code = code;
     }
 
+    ordinal(): uint32 { return this.code; }
     same(other: ActionKind): boolean { return this.code === other.code; }
     inRange(first: uint32, last: uint32): boolean { return this.code >= first && this.code <= last; }
     between(first: ActionKind, last: ActionKind): boolean {

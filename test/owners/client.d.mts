@@ -489,4 +489,4 @@ export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Token): TokenKind;
 export function typeName(kind: Kind): TypeKind;
 export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null;
-export function validate(authority: Authority<NodeId>, reference: Credential<NodeId>, count: uint32): Choice<uint32, ReferenceIssue>;
+export function validate(authority: Authority<NodeId>, reference: Credential<NodeId>, count: uint32): uint32 | ReferenceIssue;

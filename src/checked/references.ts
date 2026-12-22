@@ -78,15 +78,15 @@ export class References {
     }
 }
 
-export function validate<Key>(authority: Authority<Key>, reference: Credential<Key>, count: uint32): Choice<uint32, ReferenceIssue> {
+export function validate<Key>(authority: Authority<Key>, reference: Credential<Key>, count: uint32): uint32 | ReferenceIssue {
     const credential = inspectCredential(authority, reference);
     if (!isLeft(credential)) {
         const otherOwner = rightValue(credential);
-        return chooseRight<uint32, ReferenceIssue>(new ReferenceIssue(otherOwner ? "REF02" : "REF01"));
+        return new ReferenceIssue(otherOwner ? "REF02" : "REF01");
     }
     const position = leftValue(credential);
-    if (position >= count) return chooseRight<uint32, ReferenceIssue>(new ReferenceIssue("REF03"));
-    return chooseLeft<uint32, ReferenceIssue>(position);
+    if (position >= count) return new ReferenceIssue("REF03");
+    return position;
 }
 
 class ReferenceRangeFields<Key> {
