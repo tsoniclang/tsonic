@@ -49,7 +49,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         const kind = syntax.kind(initializer);
         if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
-            if (position === null || syntax.external(position).affinity() !== "Independent") return false;
+            if (position === null || !syntax.external(position).independent) return false;
             continue;
         }
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
@@ -349,7 +349,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 }
                 if (target !== null) {
                     const position = headers.external.lookup(target);
-                    if (position !== null && syntax.external(position).affinity() === "Independent") continue;
+                    if (position !== null && syntax.external(position).independent) continue;
                 }
                 return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(node)));
             }

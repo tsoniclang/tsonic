@@ -47,3 +47,13 @@ export type PrivateValue<Value extends ImplicitlyCopyable> = Slot<Value>;
 export function protect<Value extends ImplicitlyCopyable>(domain: string, value: Value): PrivateValue<Value> {
     return new Slot<Value>(seal, domain, value);
 }
+
+// An owned record uses the same receiver check. Its projection lends the
+// contents of the slot, so callers cannot copy or consume an owner.
+export type PrivateRecord<Value> = Slot<Value>;
+
+export function storeRecord<Value>(domain: string, value: Value): PrivateRecord<Value> {
+    return new Slot<Value>(seal, domain, value);
+}
+
+export { attach as attachRecord, attached as attachedRecord, inspect as readRecord };

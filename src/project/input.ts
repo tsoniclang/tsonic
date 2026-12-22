@@ -6,7 +6,7 @@ import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputBytes } from "../platform/input.js";
 import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
@@ -50,7 +50,7 @@ export class AdmittedProject {
     takeUnit(this: mut<AdmittedProject>, id: ModuleId): UnitSource {
         const source = exchangeRow<UnitSource | null>(this.rows, id.index(), null);
         if (source === null) throw new Error("Repeated source discovery");
-        return source;
+        return move(source);
     }
 }
 

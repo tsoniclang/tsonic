@@ -1,7 +1,7 @@
 import { attach, attached, inspect, present, protect, type PrivateValue } from "../platform/private.js";
 import type { ExternalRules } from "./external.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import { invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import { move, invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
 
@@ -163,7 +163,7 @@ export class UnitSource {
         this.path = logicalPath;
         this.display = diagnosticPath;
         this.content = text;
-        this.contracts = contracts;
+        this.contracts = move(contracts);
     }
 
     id(): ModuleId {

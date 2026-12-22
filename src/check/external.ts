@@ -28,7 +28,7 @@ export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, heade
     const count = contract.parameterCount();
     if (!reports.admitWork(chargeCandidate, count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (contract.parameter(index).condition() !== "ExcludeSignedMinimum") continue;
+        if (!contract.parameter(index).excludesMinimum) continue;
         const input = syntax.argument(site, index);
         const fact = facts.operand(syntax, builder, headers, input, reports);
         if (fact === null) return false;

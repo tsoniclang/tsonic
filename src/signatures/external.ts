@@ -68,13 +68,13 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
         const parameter = contract.parameter(slot);
         const access = types.parameterAccess(signature, slot);
         const kind = types.kind(types.parameterType(signature, slot));
-        const writes = parameter.normalWrite() !== "None" || parameter.failureWrite() !== "None";
+        const writes = parameter.normal.changes() || parameter.failure.changes();
         if ((writes && !access.mutable())
-            || (contract.failure() === "Never" && parameter.failureWrite() !== "None")
-            || (parameter.retained() && !access.owned())
-            || (parameter.callback() !== "Never" && !kind.same(kindCallable))
-            || (parameter.callback() === "Retained" && !parameter.retained())
-            || (parameter.condition() === "ExcludeSignedMinimum" && !kind.same(kindInt8) && !kind.same(kindInt16)
+            || (!contract.mayFail && parameter.failure.changes())
+            || (parameter.retained && !access.owned())
+            || (parameter.callback.invokes() && !kind.same(kindCallable))
+            || (parameter.callback.retains() && !parameter.retained)
+            || (parameter.excludesMinimum && !kind.same(kindInt8) && !kind.same(kindInt16)
                 && !kind.same(kindInt32) && !kind.same(kindInt64))) {
             if (!reports.report(Finding.external(issueEXTERNAL02, syntax.span(syntax.parameter(node, slot)), site))) return false;
         }

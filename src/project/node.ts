@@ -107,10 +107,15 @@ export function vocabularyBinding(packageInstance: string): SourceInput {
 }
 
 export function privateBinding(packageInstance: string): SourceInput {
-    const library = new Library('import type { ImplicitlyCopyable, origins } from "tsonic/core";\n'
+    const library = new Library('import type { ImplicitlyCopyable, origins, borrow, owned } from "tsonic/core";\n'
+        + 'import { move } from "tsonic/core";\n'
         + 'export class PrivateValue<Value extends ImplicitlyCopyable> implements ImplicitlyCopyable {\n'
         + '    private readonly value: Value;\n'
         + '    private constructor(value: Value) { this.value = value; }\n'
+        + '}\n'
+        + 'export class PrivateRecord<Value> {\n'
+        + '    private readonly value: Value;\n'
+        + '    private constructor(value: owned<Value>) { this.value = move(value); }\n'
         + '}\n');
     const bound = "Value extends ImplicitlyCopyable";
     library.operation("export declare function protect<" + bound
@@ -124,7 +129,15 @@ export function privateBinding(packageInstance: string): SourceInput {
     library.operation("export declare function inspect<Owner, " + bound
         + ">(owner: Owner, slot: PrivateValue<Value>, domain: string): origins<Value, slot>;",
         [read, read, read], "MayFail");
-    return library.input(packageInstance, "platform/private.ts", "platform-private-1");
+    library.operation("export declare function storeRecord<Value>(domain: string, value: owned<Value>)"
+        + ": origins<PrivateRecord<Value>, value>;", [read, read], "MayFail");
+    library.operation("export declare function attachRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>): void;",
+        [read, read], "MayFail");
+    library.operation("export declare function attachedRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>): boolean;",
+        [read, read], "Never");
+    library.operation("export declare function readRecord<Owner, Value>(owner: Owner, slot: PrivateRecord<Value>,"
+        + " domain: string): borrow<Value, slot>;", [read, read, read], "MayFail");
+    return library.input(packageInstance, "platform/private.ts", "platform-private-2");
 }
 
 export function identityBinding(packageInstance: string): SourceInput {

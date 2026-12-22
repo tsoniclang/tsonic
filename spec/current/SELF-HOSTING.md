@@ -453,6 +453,15 @@ On a host with private value storage, the slot is the value itself and
 a valid typed copy preserves its domain. The record carries the origins
 of its payload alone. Branding never changes an origin.
 
+Use a private record for a reader or descriptor with an owned payload.
+Its constructor consumes the contents. Only their existing dependencies
+can be carried into the record. Projecting a record borrows the stored
+value from the slot. Neither the receiver check nor the domain supplies
+a second origin. A record operation has no mutable or consuming read.
+Validate external write, callback, failure and affinity names once on
+input. Keep typed write modes and admitted effects through checking.
+Only a public contract observation needs the names again.
+
 Supply `identityBinding(packageInstance)` with the choice library for
 the private issuer operations in [Publication](implementation/P01/PUBLICATION.md).
 A credential is a read view of one domain authority with a position.

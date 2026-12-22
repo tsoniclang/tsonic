@@ -249,8 +249,8 @@ class ReplacementGraph {
             if (binding !== null) {
                 const contract = syntax.external(binding);
                 const parameter = contract.parameter(slot);
-                if (parameter.normalWrite() !== "Replace"
-                    && (contract.failure() === "Never" || parameter.failureWrite() !== "Replace")) continue;
+                if (!parameter.normal.whole()
+                    && (!contract.mayFail || !parameter.failure.whole())) continue;
             }
             this.demand(owner, argument, whole);
         }

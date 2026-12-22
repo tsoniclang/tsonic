@@ -1,7 +1,7 @@
 import { chargeFlow } from "../model/charges.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
-import type { ExternalWrite } from "../model/external.js";
+import { payload, read, whole, type Write } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -15,23 +15,6 @@ import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 import type { Place, PlaceId } from "./places.js";
 import type { Candidates, ViableCandidates } from "./selection.js";
-
-class Write implements ImplicitlyCopyable {
-    private readonly level: uint32;
-
-    constructor(level: uint32) {
-        if (level > 2) throw new Error("Unknown mutation");
-        this.level = level;
-    }
-
-    changes(): boolean { return this.level !== 0; }
-    whole(): boolean { return this.level === 2; }
-    exceeds(other: Write): boolean { return this.level > other.level; }
-}
-
-const read = new Write(0);
-const payload = new Write(1);
-const whole = new Write(2);
 
 class Effects {
     readonly place: PlaceId;
@@ -69,9 +52,8 @@ const pendingWrite = new ChoiceEffect(1);
 const pendingExit = new ChoiceEffect(2);
 
 function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
-    writes: ExternalWrite | null): Write {
-    if (writes === "None") return read;
-    if (writes === "Contents") return payload;
+    writes: Write | null): Write {
+    if (writes !== null && !writes.whole()) return writes;
     return place.storage.index() === types.parameterType(signature, slot).index() ? whole : payload;
 }
 
@@ -98,10 +80,10 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
         const place = writes.locate(builder.ops, syntax, owner, argument);
         if (place === null) continue;
-        let rule: ExternalWrite | null = null;
+        let rule: Write | null = null;
         if (external !== null) {
             const parameter = syntax.external(external).parameter(slot);
-            rule = failure ? parameter.failureWrite() : parameter.normalWrite();
+            rule = failure ? parameter.failure : parameter.normal;
         }
         const mode = mutation(types, signature, slot, place, rule);
         if (mode.changes() && !writes.invalidate(place, mode.whole(), syntax.span(node), reports, null)) return false;
@@ -159,7 +141,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             }
             const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
             const position = headers.external.lookup(definition);
-            const rule = position === null ? null : syntax.external(position).parameter(slot).normalWrite();
+            const rule = position === null ? null : syntax.external(position).parameter(slot).normal;
             effect.include(mutation(types, signature, slot, place, rule));
         }
         if (distinct) {

@@ -47,7 +47,7 @@ function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action):
     if (action.kind.same(actResourceCall)) return ops.resourceCall.get(action).target.operation.same(resourceLock) ? directEffect : null;
     if (action.kind.same(actExternalCall)) {
         const external = headers.external.selected(syntax, ops.externalCall.get(action).target.declaration);
-        return syntax.external(external).failure() === "Never" ? null : directEffect;
+        return !syntax.external(external).mayFail ? null : directEffect;
     }
     if (action.kind.same(actAwait)) return directEffect;
     if (action.kind.same(actSourceCall)) {
@@ -243,7 +243,7 @@ class FailureGraph {
             const kind = syntax.kind(source);
             if (kind.same(formExternalFunction)) {
                 const position = headers.external.lookup(source);
-                return position !== null && syntax.external(position).failure() === "Never" ? null : directFailure;
+                return position !== null && !syntax.external(position).mayFail ? null : directFailure;
             }
             if (kind.same(formArrow)) return this.summary(syntax.arrowBody(source));
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;

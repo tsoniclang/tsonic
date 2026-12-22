@@ -107,7 +107,7 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot:
     if (syntax.kind(target).same(formExternalFunction)) {
         const position = headers.external.lookup(target);
         if (position === null) throw new Error("Missing external retention contract");
-        return syntax.external(position).parameter(slot).retained();
+        return syntax.external(position).parameter(slot).retained;
     }
     return syntax.isGenerator(target);
 }
