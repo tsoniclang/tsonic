@@ -1,9 +1,10 @@
+import type { Target } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 // What the owner of a value has to do at its end.
 class Duty implements ImplicitlyCopyable {
@@ -23,15 +24,64 @@ export const dutyRelease = new Duty("release");
 // Somebody has to finish the value. It cannot be released.
 export const dutyFinish = new Duty("finish");
 
+// A place in a type that holds a loan. `depth` is the number of fields on the way.
+export class LoanPosition implements ImplicitlyCopyable {
+    // Owned for a function value and for an interface value, which can hold loans of any kind.
+    readonly access: PassingMode;
+    // The release of the whole value runs a hook that can reach the loan.
+    readonly cleanup: boolean;
+    readonly depth: uint32;
+
+    constructor(access: PassingMode, cleanup: boolean, depth: uint32) {
+        this.access = access;
+        this.cleanup = cleanup;
+        this.depth = depth;
+    }
+}
+
+// What a declared origin says: a loan in the result depends on an input. `result` is a loan position of the result, or
+// null if the result is a loan itself. `source` is a loan position of the input, or null for its storage.
+export class OriginPromise implements ImplicitlyCopyable {
+    readonly result: uint32 | null;
+    readonly input: uint32;
+    readonly source: uint32 | null;
+    readonly access: PassingMode;
+
+    constructor(result: uint32 | null, input: uint32, source: uint32 | null, access: PassingMode) {
+        this.result = result;
+        this.input = input;
+        this.source = source;
+        this.access = access;
+    }
+}
+
 // What a body does not say by itself. There is one object for each body.
 export interface Evidence {
     span(origin: Origin): Span;
+    // The name in the source at the root of the place that the origin names, and the name of the field at this depth
+    // below the root. If there is none, the same as `span`.
+    root(origin: Origin): Span;
+    member(origin: Origin, depth: uint32): Span;
+    // The whole declaration of the slot with this name.
+    declaration(name: Origin): Span;
     // The value of a constant that is a test.
     truth(constant: ConstantId): boolean;
+    // The value of a constant that is an index.
+    index(constant: ConstantId): uint32;
     // Whether this is the body of a `@finish` method.
     terminal(): boolean;
     duty(type: TypeId): Duty;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
+    // The loans in a value of the type, and the fields on the way to each one.
+    loanCount(type: TypeId): uint32;
+    loan(type: TypeId, position: uint32): LoanPosition;
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32;
+    // The origins that the target of a call declares. `callee` is the type of a function value or of an interface.
+    promiseCount(target: Target, callee: TypeId | null): uint32;
+    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise;
+    // Those of this body.
+    ownPromiseCount(): uint32;
+    ownPromise(position: uint32): OriginPromise;
 }

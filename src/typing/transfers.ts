@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { issueACCESS01, issueACCESS02, issueBODY04, issueCAP04, issueFINISH03, issueLOAN01, issueMOVE01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -8,7 +9,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, type ExpressionId, Faulty, Projection, Read, Transfer, type TypedExpression } from "./expressions.js";
+import { Building, Choice, DirectCall, type ExpressionId, Faulty, Projection, Read, Transfer, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -51,13 +52,18 @@ export class Explicit implements ImplicitlyCopyable {
     }
 }
 
-export function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
+function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
     const form = value.meaning;
     const access = rights(context, rows, value);
     if (access.content.owned() && !is<Read | Building | Projection>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
+    if (is<DirectCall>(form)) {
+        if (access.content.read() && supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
+        if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, site, null));
+        return false;
+    }
     if (supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
     if (!reports.stopped()) {
         reports.report(Finding.difference(issueBODY04, site, syntax.span(access.site),
@@ -78,6 +84,29 @@ export class Grant implements ImplicitlyCopyable {
     }
 
     accepts(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
+        const choice = value.meaning;
+        if (!is<Choice>(choice) || (this.parameter !== null && !this.mode.owned())) {
+            return this.direct(context, rows, value, reports);
+        }
+        let alternatives = new IdList<TypedExpression>();
+        alternatives.append(choice.no);
+        alternatives.append(choice.yes);
+        let valid = true;
+        while (alternatives.count() !== 0) {
+            const arm = rows.expressions.at(alternatives.pop());
+            const next = arm.meaning;
+            if (is<Choice>(next)) {
+                alternatives.append(next.no);
+                alternatives.append(next.yes);
+            } else if (!this.direct(context, rows, arm, reports)) {
+                valid = false;
+                if (reports.stopped() || this.parameter !== null || !this.mode.owned()) return false;
+            }
+        }
+        return valid;
+    }
+
+    private direct(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
         if (is<Faulty>(value.meaning)) return false;
         if (this.mode.owned()) return ownedValue(context, rows, value, reports);
         const syntax = context.bindings.syntax();

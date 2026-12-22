@@ -1,0 +1,369 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { noMembers } from "../base/id-sets.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Body } from "../core/body.js";
+import { Call } from "../core/call.js";
+import { Test } from "../core/compute.js";
+import { Leave, ReturnExit } from "../core/control.js";
+import type { Edge } from "../core/edge.js";
+import { Inputs, resultOf } from "../core/inputs.js";
+import type { ScopeId } from "../core/marks.js";
+import type { OperationId } from "../core/operation.js";
+import type { PlaceId } from "../core/place.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { issueORIGIN02 } from "../diagnostics/codes.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Merge } from "../flow/paths.js";
+import type { Region } from "../flow/regions.js";
+import { type borrow, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { Ledger, type Lending, type Reach, Reached } from "./access.js";
+import { Blame, declared, filledAt, spanOf } from "./blame.js";
+import type { Evidence } from "./evidence.js";
+import { Misuse } from "./journal.js";
+import { Installation, Origins, settled } from "./origins.js";
+import type { Rule } from "./rule.js";
+import type { Scopes } from "./scopes.js";
+import { join, pooled, promised } from "./supply.js";
+import { Entry, noSupport, type Support, type SupportId } from "./supports.js";
+import { loansIn } from "./uses.js";
+
+// Whether any slot of the body can hold a loan.
+export function lends(body: Body, evidence: Evidence): boolean {
+    for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+        const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+        if (!slot.content.owned() || evidence.loanCount(slot.type) !== 0) return true;
+    }
+    return false;
+}
+
+// Whether the release of a slot runs a hook that can reach a loan.
+function cleans(slot: Slot, evidence: Evidence): boolean {
+    if (!slot.content.owned()) return false;
+    for (let position: uint32 = 0; position < evidence.loanCount(slot.type); position += 1) {
+        if (evidence.loan(slot.type, position).cleanup) return true;
+    }
+    return false;
+}
+
+// What each loan depends on, and whether it can still be used.
+export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
+    private readonly body: borrow<Body, body>;
+    private readonly evidence: borrow<Evidence, evidence>;
+    private readonly scopes: borrow<Scopes, scopes>;
+    private ledger: origins<Ledger, body | evidence | scopes>;
+    blame: Blame;
+    private origins: Origins;
+    private inputs: Inputs;
+    // The loans of the value that the current operation creates or stores: one for each loan position.
+    private moved: List<SupportId>;
+    // Where the current operation stores it. Empty if the result is a slot.
+    private targets: List<Reach>;
+    private refused: boolean;
+    // The edge on which slots end now, and one more than the number of the round in which each scope has ended.
+    private edge: Edge | null;
+    private left: Uint32Vector;
+    private round: uint32;
+    // One for each slot whose release uses loans.
+    private hooks: Uint32Vector;
+    private hooked: boolean;
+
+    constructor(body: Body, evidence: Evidence, scopes: Scopes) {
+        this.body = body;
+        this.evidence = evidence;
+        this.scopes = scopes;
+        this.ledger = new Ledger(body, evidence, scopes);
+        this.blame = new Blame();
+        this.origins = new Origins();
+        this.inputs = new Inputs();
+        this.moved = createList<SupportId>();
+        this.targets = createList<Reach>();
+        this.refused = false;
+        this.edge = null;
+        this.left = new Uint32Vector(0xffff_ffff);
+        this.round = 0;
+        this.hooks = new Uint32Vector(0xffff_ffff);
+        this.hooked = false;
+        for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) this.left.append(0);
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const cleaning = cleans(body.rows.slots.at(new Id<Slot>(position)), evidence);
+            this.hooks.append(cleaning ? 1 : 0);
+            if (cleaning) this.hooked = true;
+        }
+    }
+
+    private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
+        const work = this.ledger.work;
+        this.ledger.work = 0;
+        return work === 0 || reports.admitWork(chargeFlow, work, spanOf(this.ledger, operation));
+    }
+
+    private useAll(this: mut<Loans>, held: mut<Lending>, cells: IdList<Region>, operation: OperationId): void {
+        if (!this.blame.useAll(this.ledger, held, cells, operation)) this.refused = true;
+    }
+
+    take(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
+        const row = this.body.rows.operations.at(operation).operation;
+        this.ledger.begin(operation);
+        this.inputs.read(this.body.rows, row);
+        this.moved = createList<SupportId>();
+        this.targets = createList<Reach>();
+        this.refused = false;
+        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
+            const input = this.inputs.at(position);
+            if (!input.taken) continue;
+            const cells = this.ledger.storage.ofSlot(input.slot);
+            this.useAll(held, cells, operation);
+        }
+        if (is<Copy>(row)) this.read(held, row.place, false, operation);
+        else if (is<Test>(row)) this.test(held, row.place, operation);
+        else if (is<Move>(row)) this.read(held, row.place, true, operation);
+        else if (is<Borrow>(row)) this.lend(held, row, operation);
+        else if (is<Write>(row)) this.write(held, row, operation);
+        else if (is<Call>(row)) promised(this.ledger, held, row, this.moved);
+        else pooled(this.ledger, held, this.inputs, row, this.moved);
+        this.drain(held);
+        return this.charge(operation, reports);
+    }
+
+    // The loans of the slots that the operation takes over are somewhere else now.
+    private drain(this: mut<Loans>, held: mut<Lending>): void {
+        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
+            const input = this.inputs.at(position);
+            if (!input.taken) continue;
+            const cells = this.ledger.storage.ofSlot(input.slot);
+            this.clear(held, cells);
+        }
+    }
+
+    private clear(this: mut<Loans>, held: mut<Lending>, cells: IdList<Region>): void {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            this.ledger.store(held, cells.at(position), noSupport());
+        }
+    }
+
+    // Goes to a place, which uses the loans on the way.
+    private go(this: mut<Loans>, held: mut<Lending>, place: PlaceId, operation: OperationId): Reach | null {
+        const reach = this.ledger.reach(held, place);
+        if (reach === null) return null;
+        let used = new IdList<Region>();
+        for (let position: uint32 = 0; position < rowCount(reach.crossed); position += 1) {
+            const region = rowAt(reach.crossed, position).region;
+            used.append(this.ledger.storage.cell(region));
+        }
+        this.useAll(held, used, operation);
+        return move(reach);
+    }
+
+    // The value in the place is read or lent as a whole, so all its loans are used.
+    private examine(this: mut<Loans>, held: mut<Lending>, reach: Reach, operation: OperationId): void {
+        if (this.refused) return;
+        let found = new IdList<Region>();
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const region = rowAt(reach.ends, position).region;
+            loansIn(this.ledger, held, region, found);
+        }
+        this.useAll(held, found, operation);
+    }
+
+    private strike(this: mut<Loans>, held: mut<Lending>, reach: Reach, changes: boolean): void {
+        if (this.refused) return;
+        for (let position: uint32 = 0; position < rowCount(reach.crossed); position += 1) {
+            this.ledger.strike(held, rowAt(reach.crossed, position), changes, false);
+        }
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            this.ledger.strike(held, rowAt(reach.ends, position), changes, true);
+        }
+    }
+
+    // A test looks only at the arm.
+    private test(this: mut<Loans>, held: mut<Lending>, place: PlaceId, operation: OperationId): void {
+        const reach = this.go(held, place, operation);
+        if (reach !== null) this.strike(held, reach, false);
+    }
+
+    private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, moving: boolean, operation: OperationId): void {
+        const reach = this.go(held, place, operation);
+        if (reach === null) return;
+        this.examine(held, reach, operation);
+        this.strike(held, reach, moving);
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const region = rowAt(reach.ends, position).region;
+            const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
+            this.collect(held, cells);
+            if (moving) this.clear(held, cells);
+        }
+    }
+
+    private collect(this: mut<Loans>, held: Lending, cells: IdList<Region>): void {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const support = this.ledger.supportOf(held, cells.at(position));
+            join(this.ledger, this.moved, position, support);
+        }
+    }
+
+    private lend(this: mut<Loans>, held: mut<Lending>, row: Borrow, operation: OperationId): void {
+        const changes = row.access.mutable();
+        const reach = this.go(held, row.place, operation);
+        if (reach === null) return;
+        this.examine(held, reach, operation);
+        this.strike(held, reach, changes);
+        let support = noSupport();
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, changes, end.used));
+        }
+        join(this.ledger, this.moved, 0, support);
+    }
+
+    private write(this: mut<Loans>, held: mut<Lending>, row: Write, operation: OperationId): void {
+        const value = row.value;
+        if (is<Id<Slot>>(value)) {
+            const cells = this.ledger.storage.ofSlot(value);
+            this.collect(held, cells);
+        }
+        const reach = this.go(held, row.place, operation);
+        if (reach === null) return;
+        this.discard(held, reach, operation);
+        this.strike(held, reach, true);
+        if (is<Id<Slot>>(value) && !this.refused) this.admit(reach, value, operation);
+        appendRow(this.targets, move(reach));
+    }
+
+    // The old value ends. Its hook can use its loans.
+    private discard(this: mut<Loans>, held: mut<Lending>, reach: Reach, operation: OperationId): void {
+        if (!reach.content.owned()) return;
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const region = rowAt(reach.ends, position).region;
+            const cells = this.ledger.storage.cleaned(region, reach.type);
+            this.useAll(held, cells, operation);
+        }
+    }
+
+    // Checks what the new value depends on.
+    private admit(this: mut<Loans>, reach: Reach, value: SlotId, operation: OperationId): void {
+        const result = this.body.result;
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            const returned = result !== null && reach.direct() && this.ledger.rootOf(end.region).same(result);
+            if (result !== null && returned) this.origins.prepare(this.ledger, result);
+            const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
+            for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
+                const call = new Installation(rowAt(this.moved, next), returned, reach.direct());
+                const entry = this.origins.refused(this.ledger, call, end, cells.at(next));
+                if (entry === null) continue;
+                const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
+                const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
+                this.blame.journal.add(new Misuse(issueORIGIN02, site, related));
+                this.refused = true;
+                return;
+            }
+        }
+    }
+
+    give(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
+        if (this.refused) return true;
+        const result = resultOf(this.body.rows.operations.at(operation).operation);
+        if (rowCount(this.targets) !== 0) {
+            const reach = popRow(this.targets);
+            this.install(held, reach);
+        }
+        else if (result !== null) {
+            const region = this.ledger.storage.slot(result);
+            const cells = this.ledger.storage.ofSlot(result);
+            this.put(held, cells, new Reached(region, noMembers<Region>()), true);
+        }
+        return this.charge(operation, reports);
+    }
+
+    private install(this: mut<Loans>, held: mut<Lending>, reach: Reach): void {
+        const only = rowCount(reach.ends) === 1;
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
+            const exact = only && this.ledger.storage.exact(end.region);
+            this.put(held, cells, end, exact);
+        }
+    }
+
+    // Several positions can have the same cell. They follow each other.
+    private put(this: mut<Loans>, held: mut<Lending>, cells: IdList<Region>, at: Reached, exact: boolean): void {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const cell = cells.at(position);
+            const known = position < rowCount(this.moved) ? rowAt(this.moved, position) : noSupport();
+            const support = settled(this.ledger, known, at);
+            const again = position !== 0 && cells.at(position - 1).same(cell);
+            if (exact && !again) {
+                this.ledger.store(held, cell, support);
+                continue;
+            }
+            const before = this.ledger.supportOf(held, cell);
+            const both = this.ledger.supports.union(before, support);
+            this.ledger.store(held, cell, both);
+        }
+    }
+
+    // The caller owns the result.
+    private returns(slot: SlotId, edge: Edge): boolean {
+        const result = this.body.result;
+        if (result === null || !slot.same(result)) return false;
+        const operation = this.body.rows.operations.at(edge.operation).operation;
+        return is<Leave>(operation) && is<ReturnExit>(operation.exit);
+    }
+
+    // The slots end one after the other. The hook of an owner is the last use of its loans.
+    leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+        if (!this.hooked) return true;
+        const last = this.edge;
+        if (last === null || !last.same(edge) || this.left.at(scope.position) === this.round) {
+            this.edge = edge;
+            this.round += 1;
+            this.blame.endings.start();
+        }
+        this.left.replace(scope.position, this.round);
+        this.blame.endings.active = true;
+        const count = this.scopes.all(scope).count();
+        this.ledger.work += count;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const slot = new Id<Slot>(this.scopes.all(scope).at(position).position);
+            if (this.hooks.at(slot.position) !== 0 && !this.returns(slot, edge)) {
+                const region = this.ledger.storage.slot(slot);
+                const cells = this.ledger.storage.cleaned(region, this.body.rows.slots.at(slot).type);
+                this.blame.release(this.ledger, held, slot, cells, edge);
+            }
+            this.blame.endings.add(slot);
+        }
+        this.blame.endings.active = false;
+        return this.charge(edge.operation, reports);
+    }
+
+    // What is still lent from the scope is broken.
+    forget(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        this.ledger.begin(operation);
+        const count = this.scopes.all(scope).count();
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const slot = this.scopes.all(scope).at(position).position;
+            for (let next: uint32 = 0; next < this.ledger.storage.cellCount(slot); next += 1) {
+                const cell = this.ledger.storage.cellAt(slot, next);
+                held.set(cell, null);
+            }
+            this.ledger.work += 1 + this.ledger.storage.cellCount(slot);
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const slot = new Id<Slot>(this.scopes.all(scope).at(position).position);
+            const region = this.ledger.storage.slot(slot);
+            this.ledger.strike(held, new Reached(region, noMembers<Region>()), true, true);
+        }
+        return this.charge(operation, reports);
+    }
+
+    mark(): uint32 { return this.blame.journal.count(); }
+    rewind(this: mut<Loans>, mark: uint32): void { this.blame.rewind(mark); }
+
+    merge(this: mut<Loans>, key: Id<Region>, left: SupportId | null, right: SupportId | null): SupportId | null {
+        return this.ledger.joined(key, left, right);
+    }
+}

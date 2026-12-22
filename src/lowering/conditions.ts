@@ -4,6 +4,7 @@ import { Origin, roleCondition, roleResult } from "../core/origin.js";
 import type { Operand, Taken } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { ownedPassing, type PassingMode } from "../types/type-rows.js";
 import { truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { Choice, type ExpressionId, ShortCircuit, type TypedExpression } from "../typing/expressions.js";
@@ -21,27 +22,33 @@ export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, 
 export class Fork implements ImplicitlyCopyable {
     readonly test: Operand | null;
     readonly slot: SlotId | null;
+    readonly mode: PassingMode;
     readonly yes: ExpressionId | null;
     readonly no: ExpressionId | null;
 
-    constructor(test: Operand | null, slot: SlotId | null, yes: ExpressionId | null, no: ExpressionId | null) {
+    constructor(test: Operand | null, slot: SlotId | null, yes: ExpressionId | null, no: ExpressionId | null,
+        mode: PassingMode) {
+        this.mode = mode;
         this.test = test;
         this.slot = slot;
         this.yes = yes;
         this.no = no;
     }
 
-    static begin(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, value: Taken | null): Fork {
+    static begin(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, value: Taken | null,
+        mode: PassingMode | null): Fork {
         const source = row.meaning;
-        const result = resultOfExpression(frame, row.type);
+        const access = is<Choice>(source) && mode !== null ? mode : ownedPassing;
+        const scope = frame.scope();
+        const result = access.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, access, scope);
         if (is<Choice>(source)) {
             const test = predicate(frame, rows, source.test, value);
-            return new Fork(test, result, source.yes, source.no);
+            return new Fork(test, result, source.yes, source.no, access);
         }
         if (!is<ShortCircuit>(source)) throw new Error("Expected a conditional value");
         const test = predicate(frame, rows, source.left, value);
-        if (source.decisive) return new Fork(test, result, null, source.right);
-        return new Fork(test, result, source.right, null);
+        if (source.decisive) return new Fork(test, result, null, source.right, access);
+        return new Fork(test, result, source.right, null, access);
     }
 
     arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {

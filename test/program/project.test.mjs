@@ -93,3 +93,89 @@ test("two roots re-exporting a function keep their own names and share the body"
     assert.deepEqual(api.programModules(program).map(m => m.module), ["a.ts", "lib.ts", "z.ts"]);
     assert.deepEqual(api.programEntries(program), [{ root: 2, name: "second" }, { root: 0, name: "first" }]);
 });
+
+test("private classes and their hooks are checked but stay out of the public closure", () => {
+    const used = "class Used { n:int32; constructor(){this.n=1;} @drop close(this:mut<Used>):void{} }";
+    const unused = "class Unused { @drop close(this:mut<Unused>):void{} }";
+    const body = "export function run():int32 { const b=new Used(); return b.n; }";
+    const program = accepted(check({ "entry.ts": used + unused + body }));
+    assert.equal(api.instanceCount(program), 3);
+    assert.equal(api.classCount(program), 1);
+    assert.equal(api.cleanupCount(program), 1);
+    const bad = unused.replace("void{}", "void{this.missing=1;}");
+    const result = check({ "entry.ts": used + bad + body });
+    assert.deepEqual(result.diagnostics.map(d => d.code), ["FIELD04"]);
+});
+
+test("a field must be restored on normal and failure edges", () => {
+    const source = "class Box { a:int32; constructor(){this.a=1;} } function eat(n:owned<int32>):void{} " +
+        "export function run(n:int32):void { let b=new Box(); eat(move(b.a)); ";
+    const fixed = "if(n>0)b.a=1;else b.a=2;";
+    accepted(check({ "entry.ts": source + fixed + "}" }));
+    for (const [tail, site] of [["}", "}"], ["let k=2/n; " + fixed + "}", "2/n"]]) {
+        const text = source + tail;
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [["MOVE02", site]]);
+    }
+});
+
+test("finish and missing construction diagnostics use the closing brace", () => {
+    const cases = [
+        ["class C { n:int32; constructor(){} } export function run():void{}", "FIELD01"],
+        ["class C { @finish end(this:owned<C>):void{} } export function run():void{let c=new C();}", "FINISH02"],
+    ];
+    for (const [text, code] of cases) {
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, "}"]]);
+    }
+});
+
+test("a local or returned loan checks each conditional arm independently", () => {
+    for (const statement of ["return flag ? x : 2;", "let q:mut<int32> = flag ? x : 2; return x;"]) {
+        const text = "export function run(flag:boolean,x:mut<int32>):mut<int32>{" + statement + "}";
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [["LOAN01", "2"]]);
+    }
+    const changed = "function change(n:mut<int32>):void{} export function run(f:boolean,x:mut<int32>,y:mut<int32>):void{" +
+        "change(f?x:y);}";
+    assert.deepEqual(check({ "entry.ts": changed }).diagnostics.map(d => d.code), ["ACCESS01"]);
+});
+
+test("materializing a call result respects the loan and copy modes", () => {
+    const read = "function read(x:int32):borrow<int32>{return x;}";
+    const change = "function change(x:mut<int32>):mut<int32>{return x;}";
+    const run = body => check({ "entry.ts": read + change + "export function run(x:mut<int32>):int32{" + body + "}" });
+    accepted(run("return read(x);"));
+    accepted(run("return copy(change(x));"));
+    accepted(run("const k=change(x);return k;"));
+    assert.deepEqual(run("return change(x);").diagnostics.map(d => d.code), ["LOAN01"]);
+    assert.deepEqual(run("const k=change(x);k+=1;return k;").diagnostics.map(d => d.code), ["LOCAL02"]);
+    assert.deepEqual(run("let k=read(x);k+=1;return k;").diagnostics.map(d => d.code), ["ACCESS01"]);
+});
+
+test("a missing receiver and an uninitialized member have separate source locations", () => {
+    const box = body => "class Box { a:int32; constructor(){" + body + "} } ";
+    const rows = text => check({ "entry.ts": text }).diagnostics.map(d => [
+        d.code, text.slice(d.site.start, d.site.end), d.related.map(r => text.slice(r.start, r.end)),
+    ]);
+    const moved = box("this.a=1;") + "export function run():int32{let b=new Box();let k=move(b);return b.a;}";
+    assert.deepEqual(rows(moved), [["LOCAL01", "b", ["b"]]]);
+    const call = box("eat(this);this.a=1;") + "function eat(b:Box):void{} export function run():void{}";
+    assert.deepEqual(rows(call), [["FIELD03", "this", []]]);
+    const early = box("this.a=this.a;") + "export function run():void{}";
+    assert.deepEqual(rows(early), [["FIELD05", "a", ["a"]], ["FIELD01", "}", ["a"]]]);
+});
+
+test("finish obligations point to the entire local declaration or the producing expression", () => {
+    const prefix = "class Task { @finish close(this:owned<Task>):void{} } export function run():void{";
+    for (const [body, primary, related] of [
+        ["let t=new Task();", "}", "let t=new Task();"],
+        ["new Task();", "new Task()", "new Task()"],
+    ]) {
+        const text = prefix + body + "}";
+        const result = check({ "entry.ts": text });
+        const slice = site => text.slice(site.start, site.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, slice(d.site), d.related.map(slice)]),
+            [["FINISH02", primary, [related]]]);
+    }
+});

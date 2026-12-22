@@ -16,9 +16,10 @@ import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
 import { dutyNothing, dutyRelease, type Evidence } from "./evidence.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
-import { Departure, Drain, Fill, Replacement } from "./journal.js";
+import { Departure, Drain, Fill, Misuse, Replacement } from "./journal.js";
 import { noReleases } from "./lists.js";
 import { type Holdings, Records } from "./records.js";
 import { departing, replaced, replacedPart } from "./release.js";
@@ -69,9 +70,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return state.same(full()) || state.same(unfinished());
     }
 
-    private refuse(this: mut<Ownership>, code: DiagnosticCode, operation: OperationId, subject: SubjectId): void {
+    private refuse(this: mut<Ownership>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
         this.refused = true;
-        const site = this.records.span(operation);
         this.records.misuse(code, site, subject);
     }
 
@@ -104,7 +104,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private miss(this: mut<Ownership>, slot: SlotId, operation: OperationId): void {
         this.lacking = true;
         const subject = this.records.subjects.slot(slot);
-        if (this.body.rows.slots.at(slot).name !== null) this.refuse(issueLOCAL01, operation, subject);
+        if (this.body.rows.slots.at(slot).name !== null) {
+            const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
+            this.refuse(issueLOCAL01, site, subject);
+        }
     }
 
     // The slots that the operation takes over are empty afterwards.
@@ -147,13 +150,18 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!this.readable(held, root) || (stored && start.same(target.subject))) return target;
         const early = stateOf(this.records.subjects, held, start).same(unfinished());
         if (early && start.same(target.subject)) {
-            if (target.whole) this.refuse(issueFIELD03, operation, start);
+            if (!target.whole) return target;
+            this.refused = true;
+            const site = this.records.span(operation);
+            this.records.journal.add(new Misuse(issueFIELD03, site, null));
             return target;
         }
         const missing = this.missing(held, target.subject, stored);
         if (missing === null) return target;
         const direct = this.records.subjects.object(missing).same(start);
-        this.refuse(early && direct ? issueFIELD05 : issueMOVE02, operation, missing);
+        const origin = this.body.rows.operations.at(operation).origin;
+        const site = early && direct ? this.records.evidence.member(origin, 0) : this.records.evidence.span(origin);
+        this.refuse(early && direct ? issueFIELD05 : issueMOVE02, site, missing);
         return target;
     }
 
@@ -182,7 +190,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const missing = present(stateOf(this.records.subjects, held, target.subject))
             ? hole(this.records.subjects, held, target.subject) : null;
         if (missing !== null) {
-            this.refuse(issueMOVE02, operation, missing);
+            const site = this.records.span(operation);
+            this.refuse(issueMOVE02, site, missing);
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);

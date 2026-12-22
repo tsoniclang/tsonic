@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import type { Body } from "../core/body.js";
 import { Instance, ordinaryForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
@@ -12,17 +13,20 @@ import type { ModuleKey } from "../source/project.js";
 import { PassingMode } from "../types/type-rows.js";
 import type { ProgramRows } from "./program.js";
 
-function signature(headers: Headers, header: CallableHeader, rows: mut<ProgramRows>): CallSignature {
+// The body has the receiver before the written inputs and the constructed value in its result slot.
+function signature(headers: Headers, header: CallableHeader, body: Body, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
     const type = header.signature;
-    const count = types.parameterCount(type);
+    const count = body.inputs.count;
     let inputs = new IdList<Input>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const input = types.input(type, i);
-        inputs.append(rows.inputs.add(new Input(input.type, input.access)));
+        const input = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
+        inputs.append(rows.inputs.add(new Input(input.type, input.content)));
     }
-    const mode = new PassingMode(types.resultBinding(type).access);
-    return new CallSignature(rows.pool.run(inputs), types.resultType(type), mode, types.resultBindingId(type));
+    const slot = body.result;
+    const result = slot === null ? types.resultType(type) : body.rows.slots.at(slot).type;
+    const mode = slot === null ? new PassingMode(types.resultBinding(type).access) : body.rows.slots.at(slot).content;
+    return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
 }
 
 export function publish(bindings: Bindings, headers: Headers, id: DeclarationId, code: owned<Verified>,
@@ -34,6 +38,6 @@ export function publish(bindings: Bindings, headers: Headers, id: DeclarationId,
     const definition = new Definition(new Origin(site, roleWritten), module, name);
     const header = headers.at(id);
     if (!is<CallableHeader>(header)) throw new Error("Missing callable during publication");
-    const contract = signature(headers, header, rows);
+    const contract = signature(headers, header, code.body, rows);
     rows.instances.append(new Instance(definition, ordinaryForm, contract, move(code)));
 }

@@ -19,12 +19,19 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/records | What the rule and the releases of one body share | The walk |
 | verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
 | verify/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
-| verify/access (not written yet) | Which places an operation reads, changes, lends or takes | Conflicts |
-| verify/loans (not written yet) | What each loan depends on, and ACCESS03 and LOAN02 | What a signature promises |
-| verify/origins (not written yet) | What a result may depend on, and ORIGIN02 | Inference of origins in a signature |
+| verify/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
+| verify/supports | Cells, entries and supports, each stored once | What an operation does |
+| verify/access | The regions that a place reaches, and the loans that an access breaks | Findings |
+| verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
+| verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
+| verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
+| verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
+| verify/loans | The rule: what each operation does to the loans | The state of owners |
+| verify/replacement (not written yet) | Which functions replace the whole of an input: DROP03 and FINISH03 | Other uses of a receiver |
+| flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -53,15 +60,15 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 
 **Rules for places**
 
-- `Move` of a slot makes it `Empty`. A later read is LOCAL01 at the read, with the declaration of the slot.
+- `Move` of a slot makes it `Empty`. A later read is LOCAL01, with the declaration of the slot.
 - `Move` of a field makes a hole.
-- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
+- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01 at the root name of the place. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
 - A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
 - An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
 - An operation is **refused** if it misses an input or a part. Then each place that it would fill or empty gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, an owner is still lost at the end after a refused move, and a slot without a name is refused without another finding. A transfer with this rule stays monotone.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03. Lowering never joins a path on which the object is unfinished with one on which it is complete.
+**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object before `Complete` is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
 An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 
@@ -181,52 +188,104 @@ The changes belong to `Paths` in `flow`: `seed(changes, entry, rule)` and `chang
 
 ## 5. Loans
 
-A type has **loan positions**: the borrows in it, each with its path of fields, as `signatures/origin-paths` lists them for signatures. All elements of an array share a position. Verify gets the list from `Evidence`. A **loan** is a loan position of a slot, or of a place behind an input. Its fact is a row `Support { entries, broken }`.
+Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A body in which no slot can hold a loan skips the second walk. A body with findings of the first walk gets the second one as well, and both report.
 
-- `entries` are what the loan depends on. An entry has a place, the way it is used (read or changed), and the loans it was made through. For a borrow of `x.f` this is `x.f`. For a borrow through a loan `p`, each entry of `p` gives one entry, narrowed to the same part, with `p` added to the loans it was made through.
-- `broken` says that on some path a conflict happened. No operation is stored with it: a join would have to choose one, and no message needs it.
+### What is stored
 
-Two loans in one object are independent: after `const v = new V(x, y)` a write to `x` breaks only the loan in `v.a`, and `v.b` can still be used.
+A **region** is a place as a path from a root: `flow/regions` has a tree of them. A root is a slot. The steps are a field, an element with a known index, an element with an unknown index, and `target`, which is what a loan refers to if the caller has provided it. An `ArmStep` is no step: a union and its active arm are the same region. Two regions **overlap** if no step on the common part of their paths is proved different. Different fields and different known indices are.
 
-Each operation has a list of accesses: a place and one of `read`, `change`, `lend for reading`, `lend for change`, `take`. A `Move`, a release, a write over an owner and the end of a slot's scope take. An access through a loan is one access for each entry, together with the loans of this entry. It conflicts with another loan if
+A type has **loan positions**: the borrows in it, each with its path of fields, as `types/origin-projection` lists them. A function value and an interface value have one position, because they can hold loans. Everything below an array or a union shares one position. A **cell** is a region that holds a loan: a slot or a field with a loan as its content, or an array or a union that has loans inside. Cells are the keys of the walk.
 
-- the places overlap,
-- one of the two is more than reading, and
-- the other loan is not the one that is used and not among the loans of this entry.
+The fact of a cell is a `Support { entries, breaks }`.
 
-The last condition is checked for each entry by itself. If a view comes from `p` on one path and from `q` on another, its use through `p` can still break `q`. This also keeps the rule monotone.
+- An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`.
+- `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
-| The loan is in | On a conflict |
+Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts.
+
+A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
+
+**The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. That region then stands for everything below it, and a write to it never replaces a fact but adds to it. A place that the source writes field by field from a slot is not cut.
+
+### Accesses
+
+An operation reads or changes the place that it names. To **reach** a place is to follow its steps. At a `TargetStep` the walk continues at each entry of the cell. The result is a list of regions, each with the cells that were **used** on the way: these cells and the sets of their entries. Every cell on the way is accessed as well, in the same way as the place: `d.b = 5` through a loan in `d.b` is not possible while somebody reads `d`.
+
+An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
+
+- the regions overlap, and the access or `e` is more than reading; or
+- the access is to a region that contains a cell in the set of `e`, and the access or `e` is more than reading. So a loan that was made through a view ends if the view is moved, replaced or lent for change.
+
+| Operation | Access |
 | --- | --- |
-| a temporary that has not been taken | ACCESS03 at the access, with the place where the loan was made. The call that takes the temporary always uses it. |
-| a named slot | the loan is broken. The next use is LOAN02 at the use, with the declaration of the slot. Without a next use there is no finding. |
+| `Copy`, `Test`, an operand | reads |
+| `Borrow` | reads or changes, as the loan that it makes |
+| `Move`, `Write` | changes |
+| the end of the scope of a slot | changes the slot, without a use |
 
-So no analysis of later uses is necessary. A use of a loan is a read, a write or a borrow through it, a move or copy of a value that contains it, and a release whose cleanup can reach the borrow. A use of a value uses all its loan positions. Several uses give several findings, as in 0.2.0.
+A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
 
-**The places are finite.** A path in an entry ends where a class occurs in it for the second time. The entry then stands for everything below this point. Otherwise a loop that goes from a node to the next one would make a longer path in each round.
+### Uses
 
-**Overlap.** Two places overlap if one is a prefix of the other. Different fields of one object do not. Elements of a fixed array do not if both indices are constants and different; an index in a slot can be any element.
+A loan is used by an access through it, by a `Borrow` of its place, by a copy or move of a value that contains it, by an operation that takes over the slot, and by a release that runs a hook which can reach it (`LoanPosition.cleanup`). A use needs that
 
-**Writes.** A write to a loan field writes through the loan, as in 0.2.0: it does not change what the loan depends on. A write of a value that contains loans installs them. Two things are checked, each by itself:
+- the loan is not broken,
+- no loan through which it was made is broken, and
+- no loan inside the regions that it refers to is broken. A `mut<View>` is only usable as long as the view is.
 
-| | Rule | Finding |
+If this fails, one loan is the **cause**: the nearest one, from the used loan outwards and then inwards, with a break that does not come from a loan through which it was made itself.
+
+| The cause is in | Finding |
+| --- | --- |
+| a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. |
+| a temporary | ACCESS03 at each operation that broke it, with the operation that filled the used slot |
+
+A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
+
+    two(x, x)                    // ACCESS03: the second x breaks the first loan, and the call uses it
+    see(mk(x).v) + x             // allowed: nothing uses the temporary view after `x` is read
+    g(q.n, p.n)                  // q is mut<P> = p: LOAN02 at `q.n`, with the declaration of q
+
+**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. It comes once for each owner. This finds more than 0.2.0:
+
+    let g: H; let r = new R(1); g = new H(r);    // LOAN02: r ends first, and the hook of g reads it
+
+### Writes
+
+A write into a loan field that already has a loan goes through it, so it is no write to the cell. Only the first store in a constructor and the initialization of a name install a loan into a cell. A write of a value installs all loans of the value.
+
+First the place is accessed, which breaks the loans that depend on the old value. If the old value has a hook, its loans are used. Then each entry of the value is checked:
+
+| The written place is | An entry is allowed if | Otherwise |
 | --- | --- | --- |
-| The provider is replaced | The write takes the old value. Loans that depend on it are broken, whatever is stored. | LOAN02 at their next use |
-| A loan is installed | Each entry of the new value must live as long as the place that receives it, or be admitted there by the declared origin. | ORIGIN02 at the value, with the place where the loan was made |
+| the result, or a part of it | its region is inside one that the declared origins of this position name | ORIGIN02 |
+| behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
+| anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
 
-If the place is certainly one whole slot or field, the new entries replace the old ones and `broken` becomes false. If the write goes through a view that can stand for several places, or to an element, the new entries are added to each of them and `broken` stays. The second case gives more than the first, so a view with more entries never gives less.
+ORIGIN02 is at the operation that filled the value, with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
 
-    function put(e: mut<Editor>): void { let b = 2; e = new Editor(b); }    // ORIGIN02: b ends before e
+Then the cells of the place get the new facts. If the walk has reached exactly one region, without an unknown element, and nothing stands for more than it, the facts are replaced. Otherwise the entries are added. The used cells and those inside the place are removed from the sets of the new entries: the old value is gone.
 
-    let e = new Editor(a);
-    { let b = 2; e = new Editor(b); }    // allowed: e is a local, but b ends here and breaks the loan
-    e.value = 3;                         // LOAN02
+    function put(e: mut<Editor>): void { let b = 2; e = new Editor(b); }    // ORIGIN02
+    let e = new Editor(a); { let b = 2; e = new Editor(b); } e.value = 3;   // LOAN02 at the last statement
 
-**Calls.** The result of a call that is a loan or contains loans depends on the inputs that the signature names as origins, for each loan position: on the entries of those inputs. An input that is lent for change can get new loans during the call, but only from origins that its own declaration admits. `Effects` therefore also answers `signature(target)`. The body of the called function is never looked at.
+### Calls
 
-**Inputs.** What a caller provides is a place of its own: "behind input `i`, at position `k`". A local never overlaps with it.
+A call uses every slot that it takes over. `Evidence` gives the promises of the target: which loan position of the result depends on which input, either on the storage of the input or on a loan position of its type. Then
 
-**Results.** Before a `ReturnExit`, each entry of the result slot must be behind an input that the declared origin of this position names. Anything else is ORIGIN02 at the operation that wrote the result: a local, a temporary, an owned input, or an input that is not named.
+- for the storage of an input that is a loan, the result gets the entries of this loan,
+- for a position of an owned input, it gets the fact of this position,
+- for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
+
+Expand a closed type once with `expandOrigins`. A `LoanPosition` records access, whether cleanup can reach this loan, and the number of fields from the root. Keep field positions for verification and use declaration identities for matching an origin. A hook on a containing owner can use the loan. A hook on a sibling or beyond the borrowed field cannot. An array or union combines the hidden paths at that step.
+
+Project the signature's `ResultBinding` once per instance. Each `OriginPromise` names a result position, input, source position and access. A null result position means the result is itself a loan. A null source means the storage of the input. A carried source contributes its compatible positions according to the suffix selected by `inputDepth`, or all of them if no path was selected. The receiver is input zero for methods. Constructor promises use the field origins already recorded in the signature. Their first explicit parameter is input zero, since the object under construction is the result. Charge the work of expansion and matching at the declaration before verification.
+
+If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function can only put back what the caller had put there.
+
+### Replacing the receiver
+
+A hook or a finish method cannot replace its whole receiver, also not through a function that it calls. While a body is walked, the rule records each write of the whole region behind an input, and each call that takes over a loan of the whole region behind an input for change. `verify/replacement` solves this over all bodies after the last one: DROP03 or FINISH03 at the write or at the call.
 
 **Suspension** needs to know which places live across it. This is the first question about later uses, so `verify/backward` and `verify/liveness` come with part 9.
 
@@ -236,6 +295,7 @@ If the place is certainly one whole slot or field, the new entries replace the o
 - Random bodies against a second implementation that follows every path: it executes the body with all choices up to a bound, with real owners and real loans. Every owner is released exactly once on each path, in the order that the text of the language gives. A finding exists exactly if some path reads an empty place, leaves a hole or uses a broken loan.
 - The release order against the same reference with up to four fields and all orders of arrival, including the cycle of section 3 and a field that is written again.
 - Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, an object with a hole on one path only, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
+- Loans against a reference that keeps for each path which loan was made from which, in random bodies with views, reborrows, moves, replacements and loops. A loan is dead there as soon as an access that is not through it touches what it depends on.
 - A view that comes from two loans on two paths, a provider that is replaced while its view is used later, a loan installed through a view, and two loans in one object.
 - Two missing fields at one `Complete` give two findings, also after a loop.
 - Classes with one field in all of these: moved as a whole and by its field, on one path or on both, refilled, and written as a whole over a hole.
@@ -253,7 +313,9 @@ If the place is certainly one whole slot or field, the new entries replace the o
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
-| program/layouts (not written yet) | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
+| program/loans | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
+| program/promises | Signature origins projected to numbered input and result positions for each instance | Body analysis |
+| program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
 These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.
 

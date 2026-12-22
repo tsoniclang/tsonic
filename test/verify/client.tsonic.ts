@@ -4,7 +4,7 @@ import { IdList } from "../../src/base/id-list.js";
 import type { Block } from "../../src/core/block.js";
 import type { Body } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
-import { Begin, Complete } from "../../src/core/build.js";
+import { ArrayBuild, Begin, Complete } from "../../src/core/build.js";
 import { Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
@@ -14,7 +14,7 @@ import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleClosing, roleWritten } from "../../src/core/origin.js";
-import { FieldStep, type Operand, Place, type PlaceId, type Step, type Taken } from "../../src/core/place.js";
+import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { ByFlag, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import type { Run } from "../../src/core/run.js";
 import { type Slot, type SlotId, SlotName } from "../../src/core/slot.js";
@@ -27,7 +27,7 @@ import { budgetWork } from "../../src/diagnostics/dimensions.js";
 import { Location, type SourceIndex } from "../../src/diagnostics/location.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { domainInt32 } from "../../src/names/standard.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { SourceText } from "../../src/platform/text.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
@@ -37,9 +37,10 @@ import { Span } from "../../src/source/span.js";
 import type { Node } from "../../src/syntax/node.js";
 import { opAdd } from "../../src/syntax/operators.js";
 import { modeChecked, modeWrapping, NumericOperation } from "../../src/types/operators.js";
-import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
+import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
 import { type Effects, solve, Summaries } from "../../src/verify/effects.js";
-import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence } from "../../src/verify/evidence.js";
+import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence, LoanPosition,
+    OriginPromise } from "../../src/verify/evidence.js";
 import { scan } from "../../src/verify/scan.js";
 import { verify } from "../../src/verify/verify.js";
 
@@ -49,34 +50,104 @@ const closings: uint32 = 5000;
 const names: uint32 = 10000;
 const fields: uint32 = 15000;
 const yes: uint32 = 1;
+const own: uint32 = 9;
 
+class Member implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly content: PassingMode;
+
+    constructor(type: TypeId, content: PassingMode) {
+        this.type = type;
+        this.content = content;
+    }
+}
+
+// An array has one member, its elements.
 class Shape {
     readonly duty: Duty;
-    fields: IdList<TypeRow>;
+    readonly array: boolean;
+    fields: List<Member>;
 
-    constructor(duty: Duty) {
+    constructor(duty: Duty, array: boolean) {
         this.duty = duty;
-        this.fields = new IdList<TypeRow>();
+        this.array = array;
+        this.fields = createList<Member>();
     }
 }
 
 export class Types {
     shapes: List<Shape>;
+    // For each instance what its signature says. The rows of a body are those of instance `own`.
+    promises: List<List<OriginPromise>>;
 
-    constructor() { this.shapes = createList<Shape>(); }
+    constructor() {
+        this.shapes = createList<Shape>();
+        this.promises = createList<List<OriginPromise>>();
+    }
 }
 
 export function createTypes(): Types { return new Types(); }
 
-export function addType(types: mut<Types>, duty: string): void {
-    const known = duty === "nothing" ? dutyNothing : duty === "plain" ? dutyPlain : duty === "release" ? dutyRelease : dutyFinish;
-    appendRow(types.shapes, new Shape(known));
+function modeOf(content: string): PassingMode {
+    if (content === "read") return readPassing;
+    return content === "mut" ? mutablePassing : ownedPassing;
 }
 
-export function addField(types: mut<Types>, type: uint32): void {
+export function addPromise(types: mut<Types>, instance: uint32, result: uint32 | null, input: uint32, source: uint32 | null, access: string): void {
+    while (rowCount(types.promises) <= instance) appendRow(types.promises, createList<OriginPromise>());
+    let rows: mut<List<OriginPromise>> = editRow(types.promises, instance);
+    appendRow(rows, new OriginPromise(result, input, source, modeOf(access)));
+}
+
+export function addType(types: mut<Types>, duty: string, array: boolean): void {
+    const known = duty === "nothing" ? dutyNothing : duty === "plain" ? dutyPlain : duty === "release" ? dutyRelease : dutyFinish;
+    appendRow(types.shapes, new Shape(known, array));
+}
+
+export function addField(types: mut<Types>, type: uint32, content: string): void {
     const last = rowCount(types.shapes) - 1;
     let shape: mut<Shape> = editRow(types.shapes, last);
-    shape.fields.append(typeAt(type));
+    appendRow(shape.fields, new Member(typeAt(type), modeOf(content)));
+}
+
+// The loans of a type with the fields on the way. A path ends at an array.
+class Way {
+    readonly access: PassingMode;
+    readonly cleanup: boolean;
+    steps: IdList<Member>;
+
+    constructor(access: PassingMode, cleanup: boolean, steps: IdList<Member>) {
+        this.access = access;
+        this.cleanup = cleanup;
+        this.steps = new IdList<Member>();
+        for (let position: uint32 = 0; position < steps.count(); position += 1) this.steps.append(steps.at(position));
+    }
+}
+
+function ways(types: Types, type: TypeId, steps: mut<IdList<Member>>, cleanup: boolean, found: mut<List<Way>>): void {
+    const shape: borrow<Shape> = rowAt(types.shapes, type.position);
+    const hook = cleanup || shape.duty.same(dutyRelease);
+    for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
+        const member = rowAt(shape.fields, position);
+        if (shape.array) {
+            let inside = createList<Way>();
+            if (member.content.owned()) ways(types, member.type, steps, hook, inside);
+            const mode = member.content.owned() ? ownedPassing : member.content;
+            if (!member.content.owned() || rowCount(inside) !== 0) appendRow(found, new Way(mode, hook, steps));
+            return;
+        }
+        steps.append(new Id<Member>(position));
+        if (member.content.owned()) ways(types, member.type, steps, hook, found);
+        else appendRow(found, new Way(member.content, hook, steps));
+        steps.pop();
+    }
+}
+
+function waysOf(types: Types, type: TypeId): List<Way> {
+    let found = createList<Way>();
+    let steps = new IdList<Member>();
+    ways(types, type, steps, false, found);
+    return move(found);
 }
 
 function typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
@@ -103,14 +174,64 @@ class Answers implements Evidence, SourceIndex {
         return new Span(this.unit.key(), position, position);
     }
 
+    // The length says which one it was.
+    root(origin: Origin): Span { return this.wide(origin, 1); }
+    member(origin: Origin, depth: uint32): Span { return this.wide(origin, 2 + depth); }
+
+    declaration(name: Origin): Span { return this.wide(name, 3); }
+
+    private wide(origin: Origin, length: uint32): Span {
+        const start = this.span(origin).start();
+        return new Span(this.unit.key(), start, start + length);
+    }
+
     private shape(type: TypeId): borrow<Shape, this> { return rowAt(this.types.shapes, type.position); }
     terminal(): boolean { return this.ending; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
-    fieldCount(type: TypeId): uint32 { return this.shape(type).fields.count(); }
+
+    fieldCount(type: TypeId): uint32 {
+        const shape: borrow<Shape> = this.shape(type);
+        return shape.array ? 0 : rowCount(shape.fields);
+    }
+
+    loanCount(type: TypeId): uint32 {
+        const found = waysOf(this.types, type);
+        return rowCount(found);
+    }
+
+    loan(type: TypeId, position: uint32): LoanPosition {
+        const found = waysOf(this.types, type);
+        const way: borrow<Way> = rowAt(found, position);
+        return new LoanPosition(way.access, way.cleanup, way.steps.count());
+    }
+
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
+        const found = waysOf(this.types, type);
+        const way: borrow<Way> = rowAt(found, position);
+        return way.steps.at(depth).position;
+    }
+
+    private rows(instance: uint32): uint32 {
+        return instance < rowCount(this.types.promises) ? rowCount(rowAt(this.types.promises, instance)) : 0;
+    }
+
+    promiseCount(target: Target, callee: TypeId | null): uint32 {
+        return is<Id<InstanceKey>>(target) ? this.rows(target.position) : 0;
+    }
+
+    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise {
+        if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
+        return rowAt(rowAt(this.types.promises, target.position), position);
+    }
+
+    ownPromiseCount(): uint32 { return this.rows(own); }
+    ownPromise(position: uint32): OriginPromise { return rowAt(rowAt(this.types.promises, own), position); }
+    index(constant: ConstantId): uint32 { return constant.position; }
 
     field(type: TypeId, position: uint32): Field {
         const origin = at(fields + 20 * type.position + position);
-        return new Field(origin, "f", this.shape(type).fields.at(position), ownedPassing);
+        const member = rowAt(this.shape(type).fields, position);
+        return new Field(origin, "f", member.type, member.content);
     }
     truth(constant: ConstantId): boolean { return constant.position === yes; }
     location(span: Span): Location { return new Location(span, this.unit, new Position(1, 1)); }
@@ -151,24 +272,26 @@ export class Draft {
 
 export function createDraft(): Draft { return new Draft(); }
 
-export function input(draft: mut<Draft>, type: uint32): void {
+export function input(draft: mut<Draft>, type: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.input(typeAt(type), ownedPassing, name);
+    draft.builder.input(typeAt(type), modeOf(content), name);
 }
 
-export function result(draft: mut<Draft>, type: uint32): void { draft.result = draft.builder.result(typeAt(type), ownedPassing); }
+export function result(draft: mut<Draft>, type: uint32, content: string): void {
+    draft.result = draft.builder.result(typeAt(type), modeOf(content));
+}
 
-export function local(draft: mut<Draft>, type: uint32, scope: uint32): void {
+export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.local(typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope));
+    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope));
 }
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
     draft.builder.temporary(typeAt(type), new Id<ScopeMark>(scope));
 }
 
-export function loan(draft: mut<Draft>, type: uint32, scope: uint32): void {
-    draft.builder.loan(typeAt(type), readPassing, new Id<ScopeMark>(scope));
+export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
 }
 
 export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }
@@ -183,9 +306,23 @@ export function start(draft: mut<Draft>, slot: uint32): void {
 }
 
 export function step(draft: mut<Draft>, types: Types, position: uint32): void {
-    const type = rowAt(types.shapes, draft.type.position).fields.at(position);
+    const shape: borrow<Shape> = rowAt(types.shapes, draft.type.position);
+    const type = rowAt(shape.fields, position).type;
     draft.steps.append(draft.builder.rows.steps.add(new FieldStep(position, type)));
     draft.type = type;
+}
+
+// Constant `index` or the index in a slot.
+export function stepElement(draft: mut<Draft>, types: Types, index: uint32, known: boolean): void {
+    const shape: borrow<Shape> = rowAt(types.shapes, draft.type.position);
+    const type = rowAt(shape.fields, 0).type;
+    const at: SlotId | ConstantId = known ? new Id<Constant>(index) : slotAt(index);
+    draft.steps.append(draft.builder.rows.steps.add(new ElementStep(at, type)));
+    draft.type = type;
+}
+
+export function stepTarget(draft: mut<Draft>): void {
+    draft.steps.append(draft.builder.rows.steps.add(new TargetStep(draft.type)));
 }
 
 function current(draft: mut<Draft>): PlaceId {
@@ -204,9 +341,9 @@ export function take(draft: mut<Draft>, result: uint32): void {
     draft.add(new Move(slotAt(result), from));
 }
 
-export function lend(draft: mut<Draft>, result: uint32): void {
+export function lend(draft: mut<Draft>, result: uint32, content: string): void {
     const from = current(draft);
-    draft.add(new Borrow(slotAt(result), from, readPassing));
+    draft.add(new Borrow(slotAt(result), from, modeOf(content)));
 }
 
 export function write(draft: mut<Draft>, value: uint32): void {
@@ -236,6 +373,13 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
 export function pass(draft: mut<Draft>, slot: uint32): void {
     const row = draft.builder.rows.taken.add(slotAt(slot));
     draft.taken.append(row);
+}
+
+export function buildArray(draft: mut<Draft>, result: uint32): void {
+    const inputs = draft.builder.rows.pool.run(draft.taken);
+    draft.taken.clear();
+    const type = draft.builder.rows.slots.at(slotAt(result)).type;
+    draft.add(new ArrayBuild(slotAt(result), type, inputs));
 }
 
 function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {
@@ -349,6 +493,20 @@ export function foundAt(answer: Answer, position: uint32): uint32 {
     return rowAt(answer.findings.rows, position).primary.span.start();
 }
 
+export function foundLength(answer: Answer, position: uint32): uint32 {
+    if (answer.findings === null) throw new Error("No findings");
+    const span = rowAt(answer.findings.rows, position).primary.span;
+    return span.end() - span.start();
+}
+
+export function declaredLength(answer: Answer, position: uint32): uint32 {
+    if (answer.findings === null) throw new Error("No findings");
+    const related: borrow<List<Location>> = rowAt(answer.findings.rows, position).related;
+    if (rowCount(related) === 0) return 0;
+    const span = rowAt(related, 0).span;
+    return span.end() - span.start();
+}
+
 export function codeAt(answer: Answer, position: uint32): string {
     if (answer.findings === null) throw new Error("No findings");
     return diagnosticCode(rowAt(answer.findings.rows, position).detail).name;
@@ -356,7 +514,8 @@ export function codeAt(answer: Answer, position: uint32): string {
 
 export function declaredAt(answer: Answer, position: uint32): uint32 {
     if (answer.findings === null) throw new Error("No findings");
-    return rowAt(rowAt(answer.findings.rows, position).related, 0).span.start();
+    const related: borrow<List<Location>> = rowAt(answer.findings.rows, position).related;
+    return rowCount(related) === 0 ? 0xffff_ffff : rowAt(related, 0).span.start();
 }
 
 function facts(answer: Answer): borrow<Facts, answer> {

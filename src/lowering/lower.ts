@@ -3,16 +3,18 @@ import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import { Choose, Loop as Repeat, Scope } from "../core/control.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
+import type { Operand } from "../core/place.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
+import type { ExpressionId } from "../typing/expressions.js";
 import { Branch, Break, Continue, Declaration, Evaluation, Loop, Return, Sequence, type StatementId, Store,
     Update } from "../typing/statements.js";
 import { begin, complete } from "./construction.js";
 import { assign } from "./assignment.js";
 import { predicate } from "./conditions.js";
-import { expression, granted } from "./expressions.js";
+import { discard, expression, granted } from "./expressions.js";
 import { Frame, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
 import { install } from "./values.js";
@@ -24,10 +26,27 @@ function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
     }
 }
 
+// Only the truth value can outlive the owners created by the test.
+function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operand | null {
+    const scope = frame.scope();
+    const row = rows.expressions.at(id);
+    const origin = new Origin(row.node, roleCondition);
+    frame.beginExpression();
+    const value = expression(frame, rows, id);
+    if (frame.stopped()) return null;
+    let test: Operand | null = null;
+    if (value !== null && rows.known.test(rows.expressions, id) === null) {
+        const result = frame.builder.temporary(row.type, scope);
+        install(frame, origin, result, value);
+        test = frame.builder.place(result);
+    } else test = predicate(frame, rows, id, value);
+    frame.endExpression(origin);
+    return test;
+}
+
 function branch(frame: mut<Frame>, rows: TypedRows, action: Branch): void {
-    const value = expression(frame, rows, action.test);
+    const test = condition(frame, rows, action.test);
     if (frame.stopped()) return;
-    const test = predicate(frame, rows, action.test, value);
     frame.arm();
     statement(frame, rows, action.yes);
     if (frame.stopped()) return;
@@ -93,7 +112,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     } else if (is<Declaration | Store | Update>(action)) assign(frame, rows, row.node, action);
     else if (is<Evaluation>(action)) {
         frame.beginExpression();
-        expression(frame, rows, action.expression);
+        discard(frame, rows, action.expression);
         if (!frame.stopped()) frame.endExpression(new Origin(row.node, roleWritten));
     }
     else if (is<Return>(action)) returned(frame, rows, row.node, action);

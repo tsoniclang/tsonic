@@ -1,7 +1,9 @@
+import { Arena } from "../base/arena.js";
+import type { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { FieldStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
 import type { Slot, SlotId } from "../core/slot.js";
-import { is, type mut } from "../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { TypedRows } from "../typing/body.js";
 import { Building, Projection, type ExpressionId, Read } from "../typing/expressions.js";
 import { building } from "./construction.js";
@@ -30,24 +32,62 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     return frame.builder.rows.places.add(new Place(slot, path, row.type));
 }
 
-// Build the path backwards. Only the last loan cell itself can be an installation target.
-export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
-    if (!is<Projection>(rows.expressions.at(leaf).meaning)) return through(frame, root);
-    let path = new IdList<Step>();
+// Within one segment the syntax points towards the root. Emit the steps in the other direction.
+function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, leaf: ExpressionId, cell: boolean): void {
+    const first = path.count();
     let current = leaf;
     while (true) {
         const row = rows.expressions.at(current);
         const part = row.meaning;
         if (!is<Projection>(part)) break;
+        if (!frame.admit(row.node)) return;
         if ((!cell || !current.same(leaf)) && !part.rights.content.owned()) {
             path.append(frame.builder.rows.steps.add(new TargetStep(row.type)));
         }
         path.append(frame.builder.rows.steps.add(new FieldStep(part.position, row.type)));
         current = part.base;
     }
+    path.reverseFrom(first);
+}
+
+function start(frame: mut<Frame>, root: SlotId): IdList<Step> {
+    let path = new IdList<Step>();
     const slot: Slot = frame.builder.rows.slots.at(root);
     if (!slot.content.owned()) path.append(frame.builder.rows.steps.add(new TargetStep(slot.type)));
-    path.reverse();
+    return move(path);
+}
+
+export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
+    if (!is<Projection>(rows.expressions.at(leaf).meaning)) return through(frame, root);
+    let path = start(frame, root);
+    append(frame, rows, path, leaf, cell);
     const steps = frame.builder.rows.pool.run(path);
     return frame.builder.rows.places.add(new Place(root, steps, rows.expressions.at(leaf).type));
+}
+
+// A projection of a conditional applies to the selected arm. Both arms share the remaining steps.
+export class Segment implements ImplicitlyCopyable {
+    readonly leaf: ExpressionId;
+    readonly next: Id<Segment> | null;
+
+    constructor(leaf: ExpressionId, next: Id<Segment> | null) {
+        this.leaf = leaf;
+        this.next = next;
+    }
+
+    place(frame: mut<Frame>, rows: TypedRows, root: SlotId, segments: Arena<Segment>): PlaceId {
+        if (this.next === null) return projected(frame, rows, this.leaf, root, false);
+        let path = start(frame, root);
+        let leaf = this.leaf;
+        append(frame, rows, path, leaf, false);
+        let next: Id<Segment> | null = this.next;
+        while (next !== null && !frame.stopped()) {
+            const suffix: Segment = segments.at(next);
+            leaf = suffix.leaf;
+            append(frame, rows, path, leaf, false);
+            next = suffix.next;
+        }
+        const steps = frame.builder.rows.pool.run(path);
+        return frame.builder.rows.places.add(new Place(root, steps, rows.expressions.at(leaf).type));
+    }
 }

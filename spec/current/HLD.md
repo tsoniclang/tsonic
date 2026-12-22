@@ -226,6 +226,9 @@ Example of the intended style (lowering/coalesce.ts):
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
 - A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. `checkSource(null)` is still IN01, but a missing argument is an error of the caller. ([Interface](lld/11-interface.md))
 - An input row or a key that is an object of another kind (IN03 `row`) cannot be written, because the functions of the interface take texts.
+- At the normal end of a block, FIELD01 and FINISH02 point to the closing brace. A temporary that still needs finishing at the end of its expression points to the operation that filled it. For example, in `new Task();` the site is `new Task()`. A named local has its entire declaration as the related site.
+- A hole on a failure edge still gives MOVE02 if the body has another ownership finding. If several owners need finishing on the same edge, each gives FINISH02. [Ownership and exits](lld/03-ownership.md) defines the order.
+- Cleanup is a use of each loan its hook can reach. If `g` is declared before `r`, then `g = new H(r)` can leave the hook of `g` reading the released `r`. That use gives LOAN02. The previous compiler accepted it.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

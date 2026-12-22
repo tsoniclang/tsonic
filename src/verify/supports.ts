@@ -1,0 +1,115 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { IdSets, noMembers, type SetId } from "../base/id-sets.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { OperationRow } from "../core/operation.js";
+import type { Region, RegionId } from "../flow/regions.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+
+// One thing that a loan depends on. The loan was made through the loans in these cells.
+export class Entry implements ImplicitlyCopyable {
+    readonly region: RegionId;
+    readonly changes: boolean;
+    readonly through: SetId<Region>;
+
+    constructor(region: RegionId, changes: boolean, through: SetId<Region>) {
+        this.region = region;
+        this.changes = changes;
+        this.through = through;
+    }
+}
+
+// What is known about the loan in a cell. It cannot be used any more if an operation has broken it.
+export class Support implements ImplicitlyCopyable {
+    readonly entries: SetId<Entry>;
+    readonly breaks: SetId<OperationRow>;
+
+    constructor(entries: SetId<Entry>, breaks: SetId<OperationRow>) {
+        this.entries = entries;
+        this.breaks = breaks;
+    }
+
+    broken(): boolean { return !this.breaks.same(noMembers<OperationRow>()); }
+}
+
+export type SupportId = Id<Support>;
+
+// The cell holds no loan.
+export function noSupport(): SupportId { return new Id<Support>(0); }
+
+// Everything is stored once, so equal supports have the same id.
+export class Supports {
+    cells: IdSets<Region>;
+    entries: IdSets<Entry>;
+    operations: IdSets<OperationRow>;
+    private entryRows: Arena<Entry>;
+    private reading: PairIndex;
+    private changing: PairIndex;
+    private rows: Arena<Support>;
+    private known: PairIndex;
+
+    constructor() {
+        this.cells = new IdSets<Region>();
+        this.entries = new IdSets<Entry>();
+        this.operations = new IdSets<OperationRow>();
+        this.entryRows = new Arena<Entry>();
+        this.reading = new PairIndex();
+        this.changing = new PairIndex();
+        this.rows = new Arena<Support>();
+        this.known = new PairIndex();
+        this.known.insert(0, 0, 0);
+        this.rows.add(new Support(noMembers<Entry>(), noMembers<OperationRow>()));
+    }
+
+    at(id: SupportId): Support { return this.rows.at(id); }
+    entry(id: Id<Entry>): Entry { return this.entryRows.at(id); }
+
+    // The entry at this position of a support.
+    entryAt(id: SupportId, position: uint32): Entry {
+        const entries = this.at(id).entries;
+        return this.entry(this.entries.at(entries, position));
+    }
+
+    entryCount(id: SupportId): uint32 { return this.entries.count(this.at(id).entries); }
+
+    private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
+        const next = this.entryRows.count();
+        const known = row.changes ? this.changing.insert(row.region.position, row.through.position, next)
+            : this.reading.insert(row.region.position, row.through.position, next);
+        return known === null ? this.entryRows.add(row) : new Id<Entry>(known);
+    }
+
+    intern(this: mut<Supports>, row: Support): SupportId {
+        const next = this.rows.count();
+        const known = this.known.insert(row.entries.position, row.breaks.position, next);
+        return known === null ? this.rows.add(row) : new Id<Support>(known);
+    }
+
+    withEntry(this: mut<Supports>, id: SupportId, row: Entry): SupportId {
+        const before = this.at(id);
+        const entry = this.internEntry(row);
+        const entries = this.entries.add(before.entries, entry);
+        return this.intern(new Support(entries, before.breaks));
+    }
+
+    brokenBy(this: mut<Supports>, id: SupportId, operation: Id<OperationRow>): SupportId {
+        const before = this.at(id);
+        const breaks = this.operations.add(before.breaks, operation);
+        return this.intern(new Support(before.entries, breaks));
+    }
+
+    // The same loan as if nothing had broken it.
+    whole(this: mut<Supports>, id: SupportId): SupportId {
+        const entries = this.at(id).entries;
+        return this.intern(new Support(entries, noMembers<OperationRow>()));
+    }
+
+    union(this: mut<Supports>, left: SupportId, right: SupportId): SupportId {
+        if (left.same(right)) return left;
+        const first = this.at(left);
+        const second = this.at(right);
+        const entries = this.entries.union(first.entries, second.entries);
+        const breaks = this.operations.union(first.breaks, second.breaks);
+        return this.intern(new Support(entries, breaks));
+    }
+}

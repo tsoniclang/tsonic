@@ -46,6 +46,13 @@ export class Records {
         return name === null ? site : this.evidence.span(name.origin);
     }
 
+    // The same for an owner that nobody finished: the whole declaration and not only the name.
+    source(subject: SubjectId, site: Span): Span {
+        if (is<FieldSubject>(this.subjects.at(subject))) return this.declaration(subject, site);
+        const name = this.body.rows.slots.at(this.subjects.root(subject)).name;
+        return name === null ? site : this.evidence.declaration(name.origin);
+    }
+
     misuse(this: mut<Records>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
         const related = this.declaration(subject, site);
         this.journal.add(new Misuse(code, site, related));

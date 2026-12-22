@@ -7,8 +7,8 @@ export const types = [
 export function describe(client) {
     const result = client.createTypes();
     for (const { duty, fields } of types) {
-        client.addType(result, duty);
-        for (const field of fields) client.addField(result, field);
+        client.addType(result, duty, false);
+        for (const field of fields) client.addField(result, field, "owned");
     }
     return result;
 }
@@ -24,10 +24,10 @@ export function build(client, known, body) {
     if (!body.open && !returns && !results) body.operations = [...body.operations, { kind: "return" }];
     for (let i = 1; i < (body.scopes ?? 1); i += 1) client.scope(draft);
     for (let i = 0; i < (body.loops ?? 0); i += 1) client.loop(draft);
-    for (const { kind, type = 0, scope = 0 } of body.slots) {
-        if (kind === "input") client.input(draft, type);
-        else if (kind === "result") client.result(draft, type);
-        else client[kind](draft, type, scope);
+    for (const { kind, type = 0, scope = 0, content = kind === "loan" ? "read" : "owned" } of body.slots) {
+        if (kind === "input" || kind === "result") client[kind](draft, type, content);
+        else if (kind === "temporary") client.temporary(draft, type, scope);
+        else client[kind](draft, type, scope, content);
     }
     const block = operations => {
         operations.forEach(write);
@@ -35,15 +35,21 @@ export function build(client, known, body) {
         return client.block(draft);
     };
     const inputs = slots => { for (const slot of slots ?? []) client.pass(draft, slot); };
+    // A field is its number, what a loan refers to is `*`, `#1` is element 1 and `@1` the element at the index in slot 1.
+    const step = field => {
+        if (field === "*") client.stepTarget(draft);
+        else if (typeof field === "string") client.stepElement(draft, known, Number(field.slice(1)), field[0] === "#");
+        else client.step(draft, known, field);
+    };
     const place = value => {
         const [slot, ...fields] = list(value);
         client.start(draft, slot);
-        for (const field of fields) client.step(draft, known, field);
+        for (const field of fields) step(field);
     };
     const add = {
         copy: row => { place(row.from); client.copy(draft, row.to); },
         move: row => { place(row.from); client.take(draft, row.to); },
-        lend: row => { place(row.from); client.lend(draft, row.to); },
+        lend: row => { place(row.from); client.lend(draft, row.to, row.access ?? "read"); },
         write: row => { place(row.to); client.write(draft, row.value); },
         set: row => { place(row.to); client.setConstant(draft, 0); },
         begin: row => client.begin(draft, row.to),
@@ -51,6 +57,7 @@ export function build(client, known, body) {
         sum: row => client.sum(draft, row.to, row.left, row.right, row.checked ?? false),
         call: row => { inputs(row.inputs); client.callInstance(draft, row.to ?? null, row.instance); },
         value: row => { inputs(row.inputs); client.callValue(draft, row.to ?? null, row.callee); },
+        array: row => { inputs(row.inputs); client.buildArray(draft, row.to); },
         scope: row => client.inScope(draft, row.mark, block(row.body)),
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
         fixed: row => { const yes = block(row.yes), no = block(row.no); client.chooseConstant(draft, row.test ? 1 : 0, yes, no); },

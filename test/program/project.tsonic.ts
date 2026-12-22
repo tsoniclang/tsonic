@@ -16,3 +16,6 @@ export function returnPosition(program: Program): uint32 | null {
     if (!is<Leave>(operation) || !is<ReturnExit>(operation.exit)) return null;
     return program.site(last.origin).start;
 }
+
+export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
+export function cleanupCount(program: Program): uint32 { return program.rows.cleanups.count(); }

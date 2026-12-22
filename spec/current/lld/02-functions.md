@@ -88,6 +88,8 @@ For a parameter passed by read, a constant stands on its own. A named argument l
 
 `Known` stores proven values by expression or immutable local. Derive a value from closed inputs using the scalar rules in `types`. A fault yields no known result. Do not execute a user call to compute a fact. A proved test still evaluates the source expression exactly once, including any required reads and effects. The choice consumes a constant with the proved truth value, so the same paths contribute to fallthrough, verification and execution. A void return has no result slot.
 
+An `if` test ends its expression scope before either branch starts. Only the resulting Boolean is needed in the enclosing scope. A loop guard already has a scope ending on entry to the body or on departure. A standalone expression such as `stamp;` reads its place and leaves the owner intact.
+
 Lower a conditional value to a choice whose reachable arms each install the same result. Lower a short circuit to a choice with one constant arm. Lower a loop to an enclosing scope for the initializer and a loop with separate body and step. A false test leaves the loop before the written body. A continue enters the step, a break bypasses it. The step leads to the next test. Loop marks are lexical and local to the callable.
 
 `core/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
@@ -134,7 +136,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 **Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
 
 - A result is ready if everything the operation reads or takes is ready.
-- A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the origin of the operation, with the declaration of the slot as related position.
+- A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the root name of the place, with the declaration of the slot as related position.
 - A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
 - Where two paths meet, a slot is ready only if it is ready on both.
 

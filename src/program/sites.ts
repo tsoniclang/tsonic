@@ -1,7 +1,10 @@
 import type { Arena } from "../base/arena.js";
+import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
+import type { Target } from "../core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
+import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
@@ -9,10 +12,15 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
+import { Member } from "../syntax/expression.js";
+import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
+import { ungroup } from "../typing/calls.js";
 import type { TypeId } from "../types/type-rows.js";
-import { type Duty, dutyNothing, type Evidence } from "../verify/evidence.js";
+import type { Duty, Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
+import type { Demand } from "./demand.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -36,8 +44,14 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 export class BodyEvidence implements Evidence {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly constants: borrow<Arena<Constant>, constants>;
+    private readonly demand: borrow<Demand, demand>;
+    private readonly self: InstanceId;
+    private readonly finishing: boolean;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>) {
+    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, declaration: DeclarationId) {
+        this.demand = demand;
+        this.self = demand.instance(declaration);
+        this.finishing = demand.layouts.terminal(declaration);
         this.syntax = syntax;
         this.constants = constants;
     }
@@ -45,6 +59,36 @@ export class BodyEvidence implements Evidence {
     span(origin: Origin): Span {
         const span = this.syntax.span(origin.node);
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
+    }
+
+    private projection(origin: Origin, depth: uint32 | null): Span {
+        let node = origin.node;
+        const written = this.syntax.production(node);
+        if (is<Assignment>(written)) node = written.target.of(node);
+        let names = new IdList<Node>();
+        while (true) {
+            node = ungroup(this.syntax, node);
+            const part = this.syntax.production(node);
+            if (!is<Member>(part)) break;
+            if (depth !== null) names.append(part.name.of(node));
+            node = part.receiver.of(node);
+        }
+        if (depth === null) return node.same(origin.node) ? this.span(origin) : this.syntax.span(node);
+        if (depth >= names.count()) return this.span(origin);
+        return this.syntax.span(names.at(names.count() - 1 - depth));
+    }
+
+    root(origin: Origin): Span { return this.projection(origin, null); }
+    member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
+
+    declaration(name: Origin): Span {
+        // Local names are the first child in preorder. Parameter origins already cover the parameter.
+        if (name.node.position === 0) return this.span(name);
+        const previous = new Id<Node>(name.node.position - 1);
+        const data = this.syntax.production(previous);
+        if (is<Local>(data) && data.name.of(previous).same(name.node)) return this.syntax.span(previous);
+        if (is<Uninitialized>(data) && data.name.of(previous).same(name.node)) return this.syntax.span(previous);
+        return this.span(name);
     }
 
     truth(constant: ConstantId): boolean {
@@ -55,9 +99,37 @@ export class BodyEvidence implements Evidence {
         return value;
     }
 
-    // Only scalar values are lowered so far. They owe nothing and have no fields.
-    terminal(): boolean { return false; }
-    duty(type: TypeId): Duty { return dutyNothing; }
-    fieldCount(type: TypeId): uint32 { return 0; }
-    field(type: TypeId, position: uint32): Field { throw new Error("A scalar type has no fields"); }
+    index(constant: ConstantId): uint32 {
+        const row = this.constants.at(constant);
+        if (!is<ScalarConstant>(row)) throw new Error("Non-scalar index");
+        return row.value.bits.low;
+    }
+
+    loanCount(type: TypeId): uint32 { return this.demand.promises.loans.count(type); }
+
+    loan(type: TypeId, position: uint32): LoanPosition {
+        return this.demand.promises.loans.at(type).at(position);
+    }
+
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
+        return this.demand.promises.loans.at(type).field(position, depth);
+    }
+
+    promiseCount(target: Target, callee: TypeId | null): uint32 {
+        if (is<Id<InstanceKey>>(target)) return this.demand.promises.count(target);
+        throw new Error("Unresolved call in a direct body");
+    }
+
+    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise {
+        if (is<Id<InstanceKey>>(target)) return this.demand.promises.at(target, position);
+        throw new Error("Unresolved call in a direct body");
+    }
+
+    ownPromiseCount(): uint32 { return this.demand.promises.count(this.self); }
+    ownPromise(position: uint32): OriginPromise { return this.demand.promises.at(this.self, position); }
+
+    terminal(): boolean { return this.finishing; }
+    duty(type: TypeId): Duty { return this.demand.layouts.duty(type); }
+    fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(type); }
+    field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(type, position); }
 }
