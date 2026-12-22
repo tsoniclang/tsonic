@@ -1,0 +1,76 @@
+import type { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import type { BodyRows } from "../core/body.js";
+import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
+import { BuiltInTarget, Call } from "../core/call.js";
+import { Test } from "../core/compute.js";
+import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, TextConstant } from "../core/constant.js";
+import type { InstanceKey } from "../core/key.js";
+import type { Operation, OperationRow } from "../core/operation.js";
+import { type Place, type Step, stepType } from "../core/place.js";
+import type { Run } from "../core/run.js";
+import type { Slot } from "../core/slot.js";
+import type { Verified } from "../core/verified.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { TypeRow } from "../types/type-rows.js";
+
+// Only ids used by this body need translation, even in a mutually recursive group.
+export class References {
+    types: IdList<TypeRow>;
+    calls: IdList<InstanceKey>;
+
+    constructor() {
+        this.types = new IdList<TypeRow>();
+        this.calls = new IdList<InstanceKey>();
+    }
+
+    private operation(this: mut<References>, rows: BodyRows, op: Operation): void {
+        if (is<Call>(op)) {
+            const target = op.target;
+            if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+            else if (is<BuiltInTarget>(target)) this.types.append(target.type);
+        } else if (is<Test>(op)) {
+            for (let i: uint32 = 0; i < op.arms.count; i += 1) this.types.append(rows.pool.at(op.arms, i));
+        } else if (is<Begin>(op)) this.types.append(op.type);
+        else if (is<ArrayFill>(op)) this.types.append(op.type);
+        else if (is<ArrayBuild>(op)) this.types.append(op.type);
+        else if (is<Widen>(op)) {
+            this.types.append(op.from);
+            this.types.append(op.to);
+        }
+    }
+
+    collect(this: mut<References>, rows: BodyRows, constants: Arena<Constant>, run: Run<Constant>): void {
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) this.types.append(rows.slots.at(new Id<Slot>(i)).type);
+        for (let i: uint32 = 0; i < rows.steps.count(); i += 1) this.types.append(stepType(rows.steps.at(new Id<Step>(i))));
+        for (let i: uint32 = 0; i < rows.places.count(); i += 1) this.types.append(rows.places.at(new Id<Place>(i)).type);
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+            this.operation(rows, rows.operations.at(new Id<OperationRow>(i)).operation);
+        }
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            const row = constants.at(new Id<Constant>(run.first + i));
+            if (is<ScalarConstant>(row)) this.types.append(row.type);
+            else if (is<AbsentConstant>(row)) this.types.append(row.type);
+            else if (is<CallableConstant>(row)) {
+                this.types.append(row.type);
+                const target = row.target;
+                if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+            } else if (!is<TextConstant>(row)) throw new Error("Aggregate constant requires an evaluation result");
+        }
+    }
+}
+
+export class Template {
+    readonly code: Verified;
+    readonly constants: Run<Constant>;
+    readonly references: References;
+
+    constructor(code: owned<Verified>, constants: Arena<Constant>, run: Run<Constant>) {
+        let references = new References();
+        references.collect(code.body.rows, constants, run);
+        this.references = move(references);
+        this.code = move(code);
+        this.constants = run;
+    }
+}

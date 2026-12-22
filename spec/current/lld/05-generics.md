@@ -20,9 +20,10 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
-| instances/template (not written yet) | Verified source body, the meanings of its local target ids and the outstanding checks | Checking syntax |
-| instances/substitute (not written yet) | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
-| instances/normalize (not written yet) | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
+| instances/template | Verified body, its constant range and references to types and selected targets | Checking syntax |
+| instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
+| instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
+| instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
 | instances/checks (not written yet) | Discharge delayed length, index, numeric and construction checks | Running a verifier rule |
 | program/templates (not written yet) | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/deliveries (not written yet) | Concrete and interface pair, ordered witnesses and reachable implementations | Looking up a member by spelling |
