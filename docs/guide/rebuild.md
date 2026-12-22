@@ -122,8 +122,8 @@ node scripts/check-portable.mjs
 
 The standalone inventory contains 187 portable implementations and 15
 host declarations for 98 operations. The disk driver stays outside the
-project. The first and last calls checked 202 modules, 6,837 declarations and
-3,749 entries. The middle call changed one return expression in a private
+project. The first and last calls checked 202 modules, 6,843 declarations and
+3,750 entries. The middle call changed one return expression in a private
 copy of [`fits`](../../src/model/range.ts). The checker rejected the
 unsigned width where a boolean was required. The script verifies `BODY02`
 at the modified expression, that it is the only diagnostic and that the
@@ -165,9 +165,9 @@ to inspect one project directly.
 
 | Stage | Checked modules | Declarations | Entries | Emitted ESM modules |
 | --- | ---: | ---: | ---: | ---: |
-| Standalone source check | 202 | 6,837 | 3,749 | — |
-| Frontend with its public bridge | 204 | 6,888 | 3,810 | 183 |
-| Frontend and JS target | 236 | 7,377 | 4,065 | 211 |
+| Standalone source check | 202 | 6,843 | 3,750 | — |
+| Frontend with its public bridge | 204 | 6,894 | 3,811 | 183 |
+| Frontend and JS target | 236 | 7,383 | 4,066 | 211 |
 
 The linked compiler selects 102 provider bindings. Its 211 modules,
 manifest and 15 provider files make 227 files. All 227 matched from
@@ -176,9 +176,11 @@ manifest and 15 provider files make 227 files. All 227 matched from
 
 ### Why the distribution digests changed
 
-The 0.2.0 package was built by the historical compiler. It knows how
-to share immutable comparison arguments. Using it to rebuild the same
-sources makes this optimization visible in the first output.
+The table records the switch to the npm bootstrap, before the string
+escape and return checks. The historical compiler built the 0.2.0
+package. That package can share immutable comparison arguments, so
+rebuilding the same sources with it exposed the optimization in the
+first output.
 
 | Output | Changed modules | Shared constants | Argument sites | Distribution SHA-256 prefix, old → new |
 | --- | ---: | ---: | ---: | --- |

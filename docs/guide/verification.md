@@ -3,9 +3,11 @@
 [Compiler guide](../README.md) / [Rebuild commands](rebuild.md) / [Known limits](#known-limits)
 
 **22 December 2026.** The self-hosted compiler passed all 52 cases
-through G05. The 17 parts of G04 count as one case. The npm-based
-build passed 913 frontend checks and 116 JavaScript checks. The frontend
-suite includes download and local tarball refusals. At the earlier
+through G05. The 17 parts of G04 count as one case. The current
+source build passed 918 frontend checks and 117 JavaScript checks. These
+cover [unknown escapes](language.md#writing-backslashes), [split returns](language.md#returning-a-value-across-lines)
+and their exact diagnostic locations. The frontend suite also covers
+download and local tarball refusals. At the earlier
 cutover a consumer installed the packed host and repeated 751 checks.
 Both readers traversed the same graph in both orders.
 

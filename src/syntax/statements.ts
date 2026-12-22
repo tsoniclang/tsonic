@@ -4,7 +4,8 @@ import { type SyntaxForm, formArrow, formBlock, formBreak, formCatch, formCatchP
     formThrow, formTry, formUninitializedLet, formUsing, formWhile, formYield } from "./forms.js";
 import { type Production, tokenAssign,
     tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen, tokenSemicolon } from "../model/token.js";
-import type { Reports } from "../model/issues.js";
+import { issueSYN12 } from "../model/codes.js";
+import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -213,6 +214,10 @@ class Body {
             }
             if (!reports.admitNodes(chargeStatement, 1, site)) return false;
             if (returned && !scanner.scan(reports)) return false;
+            if (returned && scanner.lineBefore() && startsExpression(scanner) && !usingDeclaration(scanner)) {
+                reports.report(Finding.simple(issueSYN12, scanner.span()));
+                return false;
+            }
             expression = !returned || (!scanner.lineBefore() && !scanner.kind().same(tokenSemicolon)
                 && !scanner.kind().same(tokenRBrace) && !scanner.kind().same(tokenEnd));
             form = returned ? formReturn : resume.same(afterUpdate) ? formForUpdate : formExpressionStatement;

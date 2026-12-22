@@ -28,6 +28,8 @@ export function codeName(code: DiagnosticCode): SourceCode {
     if (code.rank === 7) return "SYN08";
     if (code.rank === 8) return "SYN09";
     if (code.rank === 9) return "SYN10";
+    if (code.rank === 124) return "SYN11";
+    if (code.rank === 125) return "SYN12";
     if (code.rank === 10) return "BIND01";
     if (code.rank === 11) return "BIND02";
     if (code.rank === 12) return "BIND03";

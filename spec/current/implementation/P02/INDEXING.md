@@ -13,7 +13,9 @@ a line break. Require one expression and a closing `]`. This is a postfix
 operation like a call or member access; consume it before pending unary,
 binary or conditional operations. A computed operator declaration remains
 an OperatorKey, never an Index. Do not admit a bare bracket expression.
-After a restricted line break at `return`, no operand has begun.
+In `return` followed by a line break and `items[i]`, report `SYN12` at
+`items` under the [return rule](../../LANGUAGE.md#return-boundaries).
+In `return items` followed by a line break and `[i]`, extend the operand.
 
 Use the pending expression stack and the [tree](TREE.md) admission rules.
 At the opening bracket enter one level and admit one node before scanning

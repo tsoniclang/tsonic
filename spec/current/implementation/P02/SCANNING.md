@@ -53,19 +53,20 @@ A malformed escape is SYN07, not a valid prefix plus a guessed delimiter.
 
 ## Strings and numbers
 
-Quoted literals have an exact range including quotes and a decoded scalar
-value. Decode ordinary and hex escapes, Unicode escapes and escaped line
-continuations without changing the next token's line-before bit. CRLF is
-one continuation. Reject octal, incomplete escapes and unpaired surrogates;
-two escaped code units that form a scalar are acceptable in a string.
-An actual CR/LF or EOF before the closing quote is SYN09. Keep a malformed
-string opaque to recovery; SYN10 describes invalid escape or scalar data.
-An absent quoted token means the closing quote was never reached.
-A closed token carries its decoded string or absence for a malformed
-escape. An empty string is a successful value. The scanner assigns SYN09
-or SYN10 from these two decisions. Allocate a text buffer only on the
-first escape. Keep the raw substring path for an unescaped token.
-Module specifiers use the same token decision, not a path-specific decoder.
+A quoted token includes its delimiters. Apply the [closed escape list](../../LANGUAGE.md#quoted-strings)
+to values and module specifiers alike. Decode scalar pairs and consume
+line continuations without affecting the next token's line-before bit.
+CRLF is one continuation. Slice unescaped text directly. Allocate the
+decode buffer only at the first escape.
+
+Keep the token opaque through recovery. An unescaped CR, LF or EOF before
+the closing quote takes precedence (`SYN09`). For a closed token, retain
+the first escape failure and consume through the closing quote. A malformed
+numeric or Unicode escape or invalid scalar gives `SYN10` over the token.
+An unknown escape gives `SYN11` over the half-open UTF-16 range from the
+backslash to the end of the following scalar. For example, `\🚀` spans
+three code units. The scanner's token range still covers both quotes.
+An empty decoded string is a successful value.
 
 Consume numeric separators only between two digits of the same component
 and radix. A prefix requires digits. A decimal point or exponent changes

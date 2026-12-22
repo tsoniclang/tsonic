@@ -23,12 +23,13 @@ function literal(text: string, kind: TokenKind) {
     return value;
 }
 
-function malformed(text: string, code: string) {
+function malformed(text: string, code: string, start = 0, end = text.length) {
     const { unit, scanner, reports, cursor } = scan(text);
     assert.equal(tokenName(scanner.kind()), "Error", text);
+    assert.deepEqual([scanner.start(), scanner.end()], [0, text.length], text);
     assert.equal(reports.errorCount(), 1);
     const issue = unitRejection(reports, unit, cursor).at(0);
-    assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, 0, text.length], text);
+    assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, start, end], text);
     const denied = scan(text, 0);
     assert.equal(denied.reports.stopped(), true);
     assert.equal(denied.reports.errorCount(), 0);
@@ -52,8 +53,10 @@ test("quoted text has scalar values, with original ranges including escapes", ()
     assert.equal(literal('""', "String"), "");
     assert.equal(literal("'a😃b'", "String"), "a😃b");
     assert.equal(literal("'\\x41\\u0042\\u{1f603}\\uD83D\\uDE03'", "String"), "AB😃😃");
-    assert.equal(literal('"\\n\\t\\v\\r\\b\\f\\0\\q\\\\"', "String"), "\n\t\v\r\b\f\0q\\");
-    assert.equal(literal("'ab\\\r\ncd\\\nef\\\u2028ghi'", "String"), "abcdefghi");
+    assert.equal(literal('"\\n\\t\\v\\r\\b\\f\\0\\\\"', "String"), "\n\t\v\r\b\f\0\\");
+    assert.equal(literal("'\\'\\\"\\\\q'", "String"), "'\"\\q");
+    assert.equal(literal('"\\uD83D\\uDE00"', "String"), "😀");
+    assert.equal(literal("'ab\\\r\ncd\\\nef\\\u2028g\\\rh\\\u2029i'", "String"), "abcdefghi");
     for (const invalid of ["'\\uD800'", "'\\uDC00'", "'\\uD800b\\uDC00'", "'\\u{}'", "'\\u{110000}'",
         "'\\xZ0'", "'\\1'", "'\\08'", "'\\u12'"]) malformed(invalid, "SYN10");
     for (const unterminated of ["'", "'open", '"tail\\']) malformed(unterminated, "SYN09");
@@ -62,6 +65,21 @@ test("quoted text has scalar values, with original ranges including escapes", ()
     assert.equal(scanner.scan(reports), true);
     assert.equal(scanner.lineBefore(), false);
     assert.equal(cursor.lineAt(12).ordinal(), 1);
+});
+
+test("an unknown escape marks only the first offending pair and consumes the entire token", () => {
+    const prefix = "'🚀\\n";
+    for (const escape of ["\\q", "\\z", "\\/", "\\é", "\\🚀"]) {
+        malformed(prefix + escape + "tail\\z'", "SYN11", prefix.length, prefix.length + escape.length);
+    }
+    malformed('"\\q', "SYN09");
+    malformed('"\\xG0\\q"', "SYN10");
+    const text = '"\\q\\"after" next';
+    const { scanner, reports } = scan(text);
+    assert.equal(scanner.scan(reports), true);
+    assert.equal(tokenName(scanner.kind()), "Word");
+    assert.equal(text.slice(scanner.start(), scanner.end()), "next");
+    assert.equal(reports.errorCount(), 1);
 });
 
 test("angles remain splittable, and unary signs are separate except in the exponent", () => {

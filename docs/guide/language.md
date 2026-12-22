@@ -62,6 +62,23 @@ At 255, `next` wraps to zero. `nextOrFail` requests an overflow fault. The liter
 
 `===` and `!==` compare compatible scalar values, identity or absence. Ordering requires matching numeric types. There is no truthiness conversion, loose equality, aggregate bit comparison or general unchecked cast. [Precise numeric rules](../../spec/current/VALUES.md)
 
+## Writing backslashes
+
+Use `"q"` for the letter and `"\\q"` for a backslash followed by the letter.
+In a source build, `"\q"` reports `SYN11` on the two characters you need
+to change. Write a path as `"./tick.js"`. A slash needs no escape.
+
+```ts
+export function heading(): string {
+    return "C:\\notes\\today.txt\n\uD83D\uDE00";
+}
+```
+
+The first line reads `C:\notes\today.txt`. The two Unicode escapes produce
+one 😀 on the next line. A backslash followed by a physical line break
+continues the source string without adding a newline.
+[All string escapes](../../spec/current/LANGUAGE.md#quoted-strings)
+
 ## Closed alternatives
 
 A union records the possible source types even when JavaScript uses the same carrier for two of them. Test the actual case with `is<T>`.
@@ -99,6 +116,45 @@ function sumTo(limit: uint32): uint32 {
 Each block has lexical scope. Use `let` for a writable binding and `const` for fixed access. A deferred local must be initialized on every path reaching a read. An arm that returns contributes no state to a later read. Compound assignment reads before it writes.
 
 Conditions require booleans. Short-circuit AND, OR, the conditional operator and coalescing evaluate only their selected operands. Both arms must still check. A loop joins the initial state with the paths that can return to its test. A classic `for` runs the step on `continue`. A `while` goes back to its test. A `break` leaves the innermost loop. A value-returning function must account for every normal path.
+
+### Returning a value across lines
+
+Start the value on the same line as `return`. An opening parenthesis is enough.
+
+```ts
+export function within(x: int32): boolean {
+    return (
+        x >= 0 &&
+        x < 10
+    )
+}
+```
+
+Moving `(` to the next line would leave a bare `return` and an unreachable
+expression. Source builds report `SYN12` at the opening parenthesis. A
+line break inside a comment counts too. A bare `return` before `}`, or
+on its own line before `if` or `const`, still works. Use `return;` to
+make a bare return explicit if the next statement begins with a name or
+another [expression starter](../../spec/current/LANGUAGE.md#return-boundaries).
+
+The two diagnostics `SYN11` and `SYN12` are newer than the published
+`@tsonic/javascript@0.2.0` compiler.
+
+### Try both rules
+
+Build the [sibling checkouts](../examples/README.md#3-emit-a-library).
+From the frontend checkout, compile the [two functions](../examples/syntax.ts)
+into a fresh directory and run the [Node caller](../examples/syntax.mjs).
+
+```sh
+node ../tsonic-javascript/dist/driver.js --out .temp/syntax \
+  --library docs/examples/syntax.ts --export heading --export within
+node docs/examples/syntax.mjs .temp/syntax
+```
+
+The caller prints the path and emoji on separate lines. It checks that
+`within(0)` and `within(9)` succeed and that `within(-1)` and `within(10)`
+fail.
 
 For exceptional control flow, scoped cleanup and suspension see [Resources](resources.md). The [syntax inventory](../../spec/current/LANGUAGE.md#syntax-boundary) defines the supported forms. It excludes arbitrary JavaScript objects, prototype mutation, `any`, class inheritance, optional/rest arguments and ambient external declarations.
 

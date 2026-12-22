@@ -35,6 +35,10 @@ the offending field category, not an arbitrary input position as identity.
 For repeated keys choose the first in canonical order. Invalid inputs have
 no syntax spans. Do not invent offset zero in a file that does not exist.
 
+For the later syntax codes see [name and literal scanning](../P02/SCANNING.md)
+for SYN07–SYN11 and [return boundaries](../P02/EXPRESSIONS.md#parsing)
+for SYN12. The table below lists the original P01 producers.
+
 | Source code | Owner | Required location and facts |
 | --- | --- | --- |
 | SYN01 | scan | Unterminated block comment: opening slash through EOF |

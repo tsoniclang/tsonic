@@ -6,11 +6,17 @@ boundary with the checked body for return expressions, not every statement.
 
 ## Parsing
 
-Reserve a Return node on the keyword. A line terminator before the next
-token (including within a comment) prevents an operand. A semicolon belongs
-to the statement; when implicit, the span ends at the last operand or at the
-keyword. Do not swallow the next statement. A block closes over all its
-statements. Its own node is still part of the declaration admission.
+Reserve a Return node on the keyword. Scan the next token and apply the
+[return boundary](../../LANGUAGE.md#return-boundaries) before reading an
+operand. When a line terminator intervenes, including inside a comment,
+use the expression-start predicate and exclude a contextual `using`
+declaration. Report `SYN12` on the complete starter token before binding,
+result checking or admission of an expression node. Otherwise leave the
+next statement intact. A semicolon belongs to the return. With an implicit
+terminator the span ends at the last operand or at the keyword.
+
+A block closes over all its statements. Its own node is still part of
+the declaration admission.
 
 Keep pending operators on an explicit stack. Each holds the start and
 first completion event of its operand. A left-associative incoming operator

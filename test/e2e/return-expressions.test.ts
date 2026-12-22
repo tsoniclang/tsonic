@@ -35,6 +35,38 @@ test("explicit bare return differs from falling through, even with no returned v
     }
 });
 
+test("a split return is rejected at the expression starter before binding or result checking", () => {
+    for (const [gap, expression, token] of [
+        ["\n", "true", "true"], ["\r", "false", "false"], ["\r\n", "value", "value"],
+        ["\u2028", "f()", "f"], ["\u2029", "x = 1", "x"], ["/*\n*/", "(value)", "("],
+        [" // reason\n  ", "using()", "using"], ["\n", "'word'", "'word'"], ["\n", "42", "42"],
+        ["\n", "1.25", "1.25"], ["\n", "null", "null"], ["\n", "this.x", "this"],
+        ["\n", "new Box()", "new"], ["\n", "await f()", "await"], ["\n", "!x", "!"],
+        ["\n", "~x", "~"], ["\n", "+1", "+"], ["\n", "-1", "-"],
+    ] as const) {
+        const prefix = "function bad():void {return" + gap;
+        const result = check(prefix + expression + ";}" + good);
+        assert.equal(result.kind(), Rejected, expression);
+        const issue = result.diagnostics().at(0);
+        assert.equal(issue.code(), "SYN12", expression);
+        assert.equal(issue.span().start(), prefix.length, expression);
+        assert.equal(issue.span().end(), prefix.length + token.length, expression);
+        assert.throws(() => result.program());
+    }
+    const split = "function bad():boolean {return\ntrue;}" + good;
+    assert.equal(check(split).diagnostics().at(0).code(), "SYN12");
+    const denied = check(split, new ProjectLimits(1, split.length, 100, 0, 100, 100, 100, evaluation));
+    assert.equal(denied.kind(), Limited);
+    assert.equal(denied.limit().site().operation(), "SYN12");
+});
+
+test("a return expression started on the same line can continue after a line break", () => {
+    for (const value of ["(\n  x + 1\n)", "x\n  + 1", "/* same line */ x"]) {
+        const result = check("function read(x:int32):int32 {return " + value + "\n}" + good);
+        assert.equal(result.kind(), Accepted, value);
+    }
+});
+
 test("precedence, left associativity, and short-circuit roles are available without source reparsing", () => {
     const text = "function decide(flag: boolean, text: string): boolean {" +
         "return !flag === false !== true || flag && (text === 'a\\u{1F640}');}" + good;
@@ -140,8 +172,6 @@ test("unreachable statements and unchosen operands are checked, not silently dro
         assert.equal(first.code(), code, sample);
         assert.equal(sample.slice(first.span().start(), first.span().end()), site, sample);
     }
-    const newline = check("function bad():boolean {return\ntrue;}" + good);
-    assert.equal(newline.kind(), Rejected);
     const multiple = check("function f():boolean {return missing || absent;}" + good).diagnostics();
     assert.equal(multiple.count(), 2);
     assert.equal(multiple.at(0).spelling(), "missing");
