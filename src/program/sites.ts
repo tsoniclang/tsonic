@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import { builtError, BuiltInTarget, type Target, ValueTarget } from "../core/call.js";
-import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
+import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import type { BodyId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import { type Origin, roleReceiver, roleTransfer } from "../core/origin.js";
@@ -13,6 +13,7 @@ import { Error, is, move, type borrow, type mut, type uint32 } from "../platform
 import { Locations, type Sites } from "../instances/checks.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { parameters } from "../names/inputs.js";
+import type { Bindings } from "../names/scopes.js";
 import { ClassHeader, type Headers } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
@@ -60,11 +61,11 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(index), this.syntax.span(base));
     }
 
-    array(origin: Origin): Locations {
+    array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
         if (!is<Construct>(data)) throw new Error("Expected an array construction");
-        return new Locations(this.syntax.span(node), this.syntax.span(data.target.of(node)));
+        return this.syntax.span(node);
     }
 }
 
@@ -145,16 +146,18 @@ export class BodyEvidence implements Evidence {
         return this.span(name);
     }
 
-    truth(constant: ConstantId): boolean {
+    truth(constant: ConstantId): boolean | null {
         const row = this.constants.at(constant);
+        if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");
         const value = row.value.booleanValue();
         if (value === null) throw new Error("Non-Boolean constant test");
         return value;
     }
 
-    index(constant: ConstantId): uint32 {
+    index(constant: ConstantId): uint32 | null {
         const row = this.constants.at(constant);
+        if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar index");
         return row.value.bits.low;
     }
@@ -181,7 +184,7 @@ export class BodyEvidence implements Evidence {
 
     // A function that is a value has no receiver.
     parameter(body: BodyId, position: uint32): Span {
-        const bindings = this.demand.bindings;
+        const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position)) : this.demand.arrows.node(body);
         const list = parameters(bindings.syntax(), node);
         if (list === null) throw new Error("Missing parameters of a function");

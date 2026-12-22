@@ -10,14 +10,14 @@ import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
     Store, Throw, Update } from "../typing/statements.js";
-import { Arrows, enclosed, Lowered } from "./closures.js";
+import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
 import { predicate } from "./conditions.js";
@@ -208,26 +208,30 @@ function gather(rows: TypedRows, found: mut<Arrows>): void {
     }
 }
 
+// The arrows inside a function, in the order of their nodes. `first` is the number of the first one.
+export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
+    let found = new Arrows(first);
+    gather(rows, found);
+    return move(found);
+}
+
 // The bodies of a group while they are lowered. The function comes first.
 class Group {
     private readonly first: uint32;
     readonly numbers: Numbers;
-    private arrows: Arrows;
     private bodies: List<Body | null>;
 
-    constructor(rows: TypedRows, first: uint32) {
-        let arrows = new Arrows();
-        gather(rows, arrows);
+    constructor(arrows: Arrows) {
         let numbers = new Numbers();
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
         for (let i: uint32 = 0; i < arrows.count(); i += 1) {
-            numbers.add(arrows.node(new Id<ClosureKey>(i)), first + i);
+            const closure = new Id<ClosureKey>(arrows.first + i);
+            numbers.add(arrows.node(closure), closure.position);
             appendRow<Body | null>(bodies, null);
         }
-        this.first = first;
+        this.first = arrows.first;
         this.numbers = move(numbers);
-        this.arrows = move(arrows);
         this.bodies = move(bodies);
     }
 
@@ -250,24 +254,21 @@ class Group {
         return true;
     }
 
-    finish(this: mut<Group>): Lowered {
+    finish(this: mut<Group>): List<Body> {
         let result = createList<Body>();
         for (let i: uint32 = 0; i < rowCount(this.bodies); i += 1) {
             const body = exchangeRow<Body | null>(this.bodies, i, null);
             if (body === null) throw new Error("Arrow without a body");
             appendRow(result, move(body));
         }
-        const spare = new Arrows();
-        const arrows = move(this.arrows);
-        this.arrows = move(spare);
-        return new Lowered(move(arrows), move(result));
+        return move(result);
     }
 }
 
-// The first closure of the function gets the number `first`.
-export function lower(body: TypedBody, first: uint32, targets: Targets, constants: mut<Arena<Constant>>,
-    reports: mut<Reports>): Lowered | null {
-    let group = new Group(body.rows, first);
+// The body of the function, then those of its arrows.
+export function lower(body: TypedBody, arrows: Arrows, targets: Targets, constants: mut<Arena<Constant>>,
+    reports: mut<Reports>): List<Body> | null {
+    let group = new Group(arrows);
     const outer = lowerBody(body, new Surroundings(group.numbers, createList<Enclosed>()), targets, constants, reports);
     if (outer === null || !group.inside(body.rows, targets, constants, reports)) return null;
     group.put(0, move(outer));

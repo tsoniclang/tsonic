@@ -29,7 +29,7 @@ export class Locations implements ImplicitlyCopyable {
 
 export interface Sites {
     index(origin: Origin): Locations;
-    array(origin: Origin): Locations;
+    array(origin: Origin): Span;
 }
 
 export class Dimensions {
@@ -69,8 +69,8 @@ export class Dimensions {
         const size = types.size(types.extent(map.type(op.type)));
         if (size === null) throw new Error("Open array length");
         if (size === op.elements.count) return true;
-        const sites = this.sites.array(origin);
-        reports.report(Finding.difference(issueCALL02, sites.primary, sites.related, size, op.elements.count));
+        const site = this.sites.array(origin);
+        reports.report(Finding.difference(issueCALL02, site, this.site, size, op.elements.count));
         return false;
     }
 }

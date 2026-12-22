@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { ClosureBuild } from "../core/build.js";
 import { type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
-import { InstanceKey, type BodyId } from "../core/key.js";
+import { type BodyId, type InstanceId, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -63,7 +63,8 @@ class Contents {
             }
         }
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
-            this.inside(ledger, held, rowAt(this.rows, position));
+            const region: RegionId = rowAt(this.rows, position);
+            this.inside(ledger, held, region);
         }
         ledger.work += rowCount(this.rows);
     }
@@ -81,7 +82,8 @@ function source(ledger: Ledger, region: RegionId): uint32 | null {
         if (row.refers()) targets += 1;
         at = row.parent;
     }
-    if (targets < (slot.content.owned() ? 1 : 2)) return null;
+    const least: uint32 = slot.content.owned() ? 1 : 2;
+    if (targets < least) return null;
     if (is<InputSlot>(role)) return role.position;
     return is<CaptureSlot>(role) ? captureNumber(role.position) : null;
 }
@@ -164,28 +166,27 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
     }
 }
 
-// A function as a value of a function type.
+// A declared function as a value of a function type.
 export class Conversion implements ImplicitlyCopyable {
-    readonly body: BodyId;
+    readonly target: InstanceId;
     readonly type: TypeId;
     readonly site: Span;
 
-    constructor(body: BodyId, type: TypeId, site: Span) {
-        this.body = body;
+    constructor(target: InstanceId, type: TypeId, site: Span) {
+        this.target = target;
         this.type = type;
         this.site = site;
     }
 }
 
 // A caller of the value cannot know that the function keeps something.
-export function convert(demands: mut<Demands>, evidence: Evidence, conversion: Conversion): void {
-    const type = conversion.type;
+export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId, type: TypeId, site: Span): void {
     for (let position: uint32 = 0; position < evidence.inputCount(type); position += 1) {
         const input = evidence.input(type, position);
         if (evidence.loanCount(input.type) === 0) continue;
         if (input.access.owned() && !covered(evidence, null, type, position, input.type)) continue;
-        const node = demands.node(ownerOf(conversion.body), position, partKept);
-        demands.refuse(node, new Misuse(issueORIGIN02, conversion.site, evidence.parameter(conversion.body, position)));
+        const node = demands.node(ownerOf(body), position, partKept);
+        demands.refuse(node, new Misuse(issueORIGIN02, site, evidence.parameter(body, position)));
     }
 }
 
@@ -200,5 +201,5 @@ export function enclosed(handover: mut<Handover>, ledger: mut<Ledger>, held: Len
     }
     if (!handover.first(operation)) return;
     const type = ledger.body.rows.slots.at(row.result).type;
-    convert(handover.demands, ledger.evidence, new Conversion(row.body, type, spanOf(ledger, operation)));
+    convert(handover.demands, ledger.evidence, row.body, type, spanOf(ledger, operation));
 }

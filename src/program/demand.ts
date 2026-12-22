@@ -38,6 +38,7 @@ export class Demand {
     private receivers: PairIndex;
     private methods: PairIndex;
     private keys: Keys;
+    private requests: Table<InstanceKey, Span>;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
     // The arrows of all bodies, and the declared functions that are used as values.
@@ -52,9 +53,10 @@ export class Demand {
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
         this.keys = new Keys();
+        this.requests = new Table<InstanceKey, Span>();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
-        this.arrows = new Arrows();
+        this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
     }
 
@@ -81,15 +83,28 @@ export class Demand {
         const owner = declaredOwner(this.bindings, headers, declaration);
         const key = new InstanceKey(declaration, owner, noArguments);
         // Private ordinary definitions are checked once regardless of reachability.
-        return this.published === null ? this.reserve(key, reports) : this.keys.intern(key);
+        const site = this.span(this.bindings.nameNode(declaration));
+        const charge = this.published === null;
+        return this.enter(key, site, charge, reports);
     }
 
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
+        const site = this.span(this.bindings.nameNode(key.declaration));
+        return this.enter(key, site, true, reports);
+    }
+
+    requested(position: uint32): Span { return this.requests.at(new Id<InstanceKey>(position)); }
+
+    request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
+        return this.enter(key, site, true, reports);
+    }
+
+    private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
         const previous = this.keys.lookup(key);
         if (previous !== null) return previous;
-        const site = this.span(this.bindings.declaration(key.declaration).name);
         // A private definition can still request an unbounded family of applications.
-        if (!this.symbolic && !reports.admitInstance(site)) return null;
+        if (charge && !this.symbolic && !reports.admitInstance(site)) return null;
+        this.requests.append(site);
         return this.keys.intern(key);
     }
 
@@ -129,13 +144,14 @@ export class Demand {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             this.layouts.include(headers, row.type);
             const meaning = row.meaning;
+            const site = this.span(row.node);
             if (is<FunctionReference>(meaning)) {
-                const target = this.reserve(selectedKey(meaning.target), reports);
+                const target = this.request(selectedKey(meaning.target), site, reports);
                 if (target === null) return false;
-                appendRow(this.conversions, new Conversion(target, row.type, this.span(row.node)));
+                appendRow(this.conversions, new Conversion(target, row.type, site));
             }
             if (!is<DirectCall>(meaning)) continue;
-            if (this.reserve(selectedKey(meaning.target), reports) === null) return false;
+            if (this.request(selectedKey(meaning.target), site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {

@@ -1,4 +1,3 @@
-import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
@@ -16,7 +15,6 @@ import type { Types } from "../types/formation.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
 import { place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
-import type { Template } from "./template.js";
 
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
@@ -53,7 +51,8 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
     if (is<Widen>(op)) return widen(map, op, rows);
-    if (is<ClosureBuild>(op) || is<InterfaceBuild>(op)) throw new Error("Missing closure or interface delivery");
+    if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
+    if (is<InterfaceBuild>(op)) throw new Error("Missing interface delivery");
     if (is<Choose>(op)) return new Choose(map.operand(op.test), op.yes, op.no);
     if (is<Leave>(op)) {
         const exit = op.exit;
@@ -65,15 +64,10 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
 }
 
 // Preserve every local id, including references from nested blocks. Verify will recompute exits and releases.
-export function substitute(types: Types, template: Template, map: Relocation, constants: Arena<Constant>,
-    output: mut<Arena<Constant>>): Body {
-    const body: borrow<Body> = template.code.body;
+export function substitute(types: Types, body: Body, map: Relocation): Body {
     const rows: borrow<BodyRows> = body.rows;
     let result = new BodyRows();
     result.pool = rows.pool.copy();
-    for (let i: uint32 = 0; i < template.constants.count; i += 1) {
-        output.add(map.value(types, constants.at(new Id<Constant>(template.constants.first + i))));
-    }
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
         result.slots.add(new Slot(slot.role, map.type(slot.type), slot.content, slot.name, slot.scope));

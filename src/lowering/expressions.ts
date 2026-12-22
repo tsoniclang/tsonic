@@ -67,7 +67,8 @@ class Expressions {
             return;
         }
         if (is<ArrowValue>(op)) {
-            this.put(deliver(frame, row.node, close(frame, rows, row, op), visit.mode));
+            const closure = close(frame, rows, row, op);
+            this.put(deliver(frame, row.node, closure, visit.mode));
             return;
         }
         if (is<FunctionReference>(op)) {

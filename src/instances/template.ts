@@ -12,8 +12,10 @@ import { type Place, type Step, stepType } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { TypeRow } from "../types/type-rows.js";
+import type { Conversion } from "../verify/retention.js";
 
 // Only ids used by this body need translation, even in a mutually recursive group.
 export class References {
@@ -41,13 +43,16 @@ export class References {
         }
     }
 
-    collect(this: mut<References>, rows: BodyRows, constants: Arena<Constant>, run: Run<Constant>): void {
+    collect(this: mut<References>, rows: BodyRows): void {
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) this.types.append(rows.slots.at(new Id<Slot>(i)).type);
         for (let i: uint32 = 0; i < rows.steps.count(); i += 1) this.types.append(stepType(rows.steps.at(new Id<Step>(i))));
         for (let i: uint32 = 0; i < rows.places.count(); i += 1) this.types.append(rows.places.at(new Id<Place>(i)).type);
         for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
             this.operation(rows, rows.operations.at(new Id<OperationRow>(i)).operation);
         }
+    }
+
+    named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const row = constants.at(new Id<Constant>(run.first + i));
             if (is<StaticConstant>(row)) {
@@ -64,16 +69,43 @@ export class References {
     }
 }
 
-export class Template {
-    readonly code: Verified;
+// The verified bodies of a function and of its arrows. Verification takes them from the end, so the last one comes first.
+export class GroupCode {
+    private codes: List<Verified>;
+
+    constructor(codes: owned<List<Verified>>) { this.codes = move(codes); }
+
+    count(): uint32 { return rowCount(this.codes); }
+    at(position: uint32): borrow<Verified, this> { return rowAt(this.codes, this.count() - 1 - position); }
+
+    // The function first, then each arrow.
+    take(this: mut<GroupCode>): Verified { return popRow(this.codes); }
+}
+
+// The closures and the constants of a group in the graph of the templates.
+export class Range implements ImplicitlyCopyable {
+    readonly closures: uint32;
     readonly constants: Run<Constant>;
+    readonly conversions: Run<Conversion>;
+
+    constructor(closures: uint32, constants: Run<Constant>, conversions: Run<Conversion>) {
+        this.closures = closures;
+        this.constants = constants;
+        this.conversions = conversions;
+    }
+}
+
+export class Template {
+    readonly code: GroupCode;
+    readonly range: Range;
     readonly references: References;
 
-    constructor(code: owned<Verified>, constants: Arena<Constant>, run: Run<Constant>) {
+    constructor(code: owned<GroupCode>, constants: Arena<Constant>, range: Range) {
         let references = new References();
-        references.collect(code.body.rows, constants, run);
+        for (let i: uint32 = 0; i < code.count(); i += 1) references.collect(code.at(i).body.rows);
+        references.named(constants, range.constants);
         this.references = move(references);
         this.code = move(code);
-        this.constants = run;
+        this.range = range;
     }
 }

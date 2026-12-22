@@ -67,7 +67,10 @@ export class Summaries {
     // In the order of the instances, then of the closures. Only a declared `never` says that a call does not complete.
     declare(this: mut<Summaries>, completes: boolean): void { this.effects.declare(completes); }
 
-    fail(this: mut<Summaries>, body: BodyId): void { this.effects.fail(this.effects.row(body)); }
+    fail(this: mut<Summaries>, body: BodyId): void {
+        const row = this.effects.row(body);
+        this.effects.fail(row);
+    }
 
     call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void {
         this.callers.append(this.effects.row(caller));

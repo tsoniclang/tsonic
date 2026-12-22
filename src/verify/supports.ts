@@ -105,7 +105,8 @@ export class Supports {
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const next = this.entryRows.count();
         const region = row.region.position;
-        const way = row.through.position * 2 + (row.cleans ? 1 : 0);
+        const flag: uint32 = row.cleans ? 1 : 0;
+        const way = row.through.position * 2 + flag;
         const known = row.pins ? this.pinning.insert(region, way, next)
             : row.changes ? this.changing.insert(region, way, next) : this.reading.insert(region, way, next);
         return known === null ? this.entryRows.add(row) : new Id<Entry>(known);

@@ -145,8 +145,9 @@ export class Forward<K, V> {
         const test = form.test;
         let first = form.yes;
         let other: Block | null = form.no;
-        if (is<Id<Constant>>(test)) {
-            if (!course.evidence.truth(test)) first = form.no;
+        const known = is<Id<Constant>>(test) ? course.evidence.truth(test) : null;
+        if (known !== null) {
+            if (!known) first = form.no;
             other = null;
         }
         appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), other, this.facts.mark()));

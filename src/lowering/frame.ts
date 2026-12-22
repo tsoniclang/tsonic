@@ -112,13 +112,13 @@ export class Frame {
     private locals: IdList<Slot>;
     private outer: uint32;
     private captures: PairIndex;
-    private readonly numbers: borrow<Numbers, numbers>;
+    private readonly around: borrow<Surroundings, around>;
     readonly result: SlotId | null;
     readonly output: BodyResult;
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
-        this.numbers = around.numbers;
+        this.around = around;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
         let builder = new Builder();
@@ -188,7 +188,7 @@ export class Frame {
         return slot === null ? null : new Id<Slot>(slot);
     }
 
-    closure(arrow: NodeId): ClosureId { return this.numbers.at(arrow); }
+    closure(arrow: NodeId): ClosureId { return this.around.numbers.at(arrow); }
 
     beginExpression(this: mut<Frame>): void {
         const scope = this.builder.scope();

@@ -1,13 +1,15 @@
+import type { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { spelling } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Parameter } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { TypedRows } from "./body.js";
-import { onlyReads, startReader } from "./callables.js";
+import { onlyReads } from "./callables.js";
 import type { Context } from "./context.js";
 import { Local, type LocalId, Outside } from "./locals.js";
 
@@ -33,14 +35,14 @@ function enclose(outer: TypedRows, rows: mut<TypedRows>, value: LocalValue | Par
     return id;
 }
 
-// `inner` is the context of the arrow, `outer` the rows around it.
-export function openArrow(context: Context, outer: TypedRows, inner: mut<Context>, node: NodeId, type: TypeId): TypedRows {
+// `context` and `outer` belong to the body around the arrow. `readers` gets the functions from outside that only read.
+export function openArrow(context: Context, outer: TypedRows, node: NodeId, type: TypeId, readers: mut<IdList<Local>>): TypedRows {
     let rows = new TypedRows();
     parameters(context, rows, node, type);
     const self = outer.locals.self();
     if (self !== null) enclose(outer, rows, null, self);
     let seen = new PairIndex();
-    const bindings = context.bindings;
+    const bindings: borrow<Bindings> = context.bindings;
     for (let position: uint32 = 0; position < bindings.captureCount(node); position += 1) {
         const use = bindings.capture(node, position);
         if (seen.insert(use.root.position, 0, 0) !== null) continue;
@@ -49,7 +51,7 @@ export function openArrow(context: Context, outer: TypedRows, inner: mut<Context
         const source = outer.locals.resolve(value);
         if (source !== null) {
             const id = enclose(outer, rows, value, source);
-            if (onlyReads(context, outer, source)) startReader(inner, rows, id);
+            if (onlyReads(context, outer, source)) readers.append(id);
         } else if (is<LocalValue>(value) && outer.locals.refused(value)) rows.locals.refuse(value.site);
     }
     return move(rows);

@@ -313,7 +313,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             const subject = this.records.subjects.slot(this.body.rows.pool.at(this.body.captures, position));
             const whole = stateOf(this.records.subjects, held, subject).same(full());
             if (whole && hole(this.records.subjects, held, subject) === null) continue;
-            this.records.misuse(issueARROW02, this.records.span(edge.operation), subject);
+            const site = this.records.span(edge.operation);
+            this.records.misuse(issueARROW02, site, subject);
         }
     }
 

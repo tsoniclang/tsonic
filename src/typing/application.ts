@@ -12,8 +12,22 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Pattern } from "./patterns.js";
-import { Explicit } from "./transfers.js";
+import { Explicit, type Grant } from "./transfers.js";
+import type { Destination } from "./findings.js";
 import { faulty } from "./operands.js";
+
+// An argument with what the parameter takes.
+class Given implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly grant: Grant;
+    readonly input: Destination;
+
+    constructor(value: ExpressionId, grant: Grant, input: Destination) {
+        this.value = value;
+        this.grant = grant;
+        this.input = input;
+    }
+}
 
 export class Apply implements ImplicitlyCopyable {
     readonly invocation: Invocation;
@@ -80,14 +94,16 @@ export class Apply implements ImplicitlyCopyable {
         const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
-            const id = this.argument(context, rows, target, given.pop(), i, reports);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i));
+            const id = this.argument(context, rows, next, i, reports);
             if (id === null) valid = false;
             else inputs.append(id);
             if (reports.stopped()) break;
         }
         if (!valid) return faulty(context, rows, node);
         const selected = rows.call(target.target, target.receiver, inputs);
-        return noteFunction(context, rows, rows.expression(node, target.result, selected));
+        const id = rows.expression(node, target.result, selected);
+        return noteFunction(context, rows, id);
     }
 
     // The callee was evaluated first. A call that changes a capture needs it exclusively.
@@ -100,7 +116,8 @@ export class Apply implements ImplicitlyCopyable {
         let valid = true;
         if (rows.changes(target.callee)) context.flow.exclusive(rows, target.callee, site, reports);
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
-            const id = this.argument(context, rows, target, given.pop(), i, reports);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i));
+            const id = this.argument(context, rows, next, i, reports);
             if (id === null) valid = false;
             else inputs.append(id);
             if (reports.stopped()) break;
@@ -108,19 +125,20 @@ export class Apply implements ImplicitlyCopyable {
         if (!valid) return faulty(context, rows, node);
         const result = context.headers.types().resultType(target.type);
         const call = rows.valueCall(target.callee, inputs);
-        return noteFunction(context, rows, rows.expression(node, result, call));
+        const id = rows.expression(node, result, call);
+        return noteFunction(context, rows, id);
     }
 
     // Null if the parameter does not take the argument.
-    private argument(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall | FunctionValue, given: ExpressionId,
+    private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given,
         position: uint32, reports: mut<Reports>): ExpressionId | null {
-        const grant = target.grant(context, position);
-        const id = grant.source(rows, given);
+        const grant = given.grant;
+        const id = grant.source(rows, given.value);
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);
         const valid = grant.accepts(context, rows, value, reports)
-            && target.input(context, position).fits(context, source, value.type, reports)
+            && given.input.fits(context, source, value.type, reports)
             && (grant.mode.mutable() || settled(context, rows, id, reports));
         const site = syntax.span(this.invocation.node);
         if (grant.mode.mutable()) context.flow.exclusive(rows, id, site, reports);

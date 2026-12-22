@@ -1,5 +1,4 @@
 import { IdList } from "../base/id-list.js";
-import type { Body } from "../core/body.js";
 import { Capture, ClosureBuild } from "../core/build.js";
 import type { ClosureId } from "../core/key.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -16,12 +15,14 @@ import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "./frame.js";
 import { named, projected, rootOf } from "./places.js";
 
-// The arrows of a group, by the number of the closure.
+// Arrows by the number of the closure. `first` is the number of the first one.
 export class Arrows {
+    readonly first: uint32;
     private nodes: IdList<Node>;
     private types: IdList<TypeRow>;
 
-    constructor() {
+    constructor(first: uint32) {
+        this.first = first;
         this.nodes = new IdList<Node>();
         this.types = new IdList<TypeRow>();
     }
@@ -50,19 +51,8 @@ export class Arrows {
         for (let i: uint32 = 0; i < other.nodes.count(); i += 1) this.add(other.nodes.at(i), other.types.at(i));
     }
 
-    node(closure: ClosureId): NodeId { return this.nodes.at(closure.position); }
-    type(closure: ClosureId): TypeId { return this.types.at(closure.position); }
-}
-
-// The body of a function, and those of all arrows inside in the order of their nodes.
-export class Lowered {
-    readonly arrows: Arrows;
-    bodies: List<Body>;
-
-    constructor(arrows: owned<Arrows>, bodies: owned<List<Body>>) {
-        this.arrows = move(arrows);
-        this.bodies = move(bodies);
-    }
+    node(closure: ClosureId): NodeId { return this.nodes.at(closure.position - this.first); }
+    type(closure: ClosureId): TypeId { return this.types.at(closure.position - this.first); }
 }
 
 function base(rows: TypedRows, id: ExpressionId): ExpressionId | null {

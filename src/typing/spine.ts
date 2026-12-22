@@ -166,7 +166,8 @@ class Spine {
         if (id !== null && is<FieldHeader>(context.headers.at(id))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
-            this.results.append(noteFunction(context, rows, refine(context, rows, place)));
+            const refined = refine(context, rows, place);
+            this.results.append(noteFunction(context, rows, refined));
             this.through(context, rows, new Through(task.invocation, task.callee), reports);
             return;
         }
@@ -204,7 +205,9 @@ class Spine {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
             else if (is<DeclaredCall | FunctionValue | NewError>(target)) {
-                const input = is<NewError>(target) ? target.input : target.input(context, remaining - 1);
+                const position = remaining - 1;
+                const input = is<NewError>(target) ? target.input
+                    : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked));
                 else this.push(new LiteralInput(node, input, literal));
@@ -247,7 +250,8 @@ class Spine {
             this.results.append(new ArrowSite(node, node, false).check(context, rows, request, reports));
         } else {
             const value = request.leaf(context, rows, reports);
-            this.results.append(noteFunction(context, rows, refine(context, rows, value)));
+            const refined = refine(context, rows, value);
+            this.results.append(noteFunction(context, rows, refined));
         }
     }
 
@@ -261,11 +265,15 @@ class Spine {
         const value = this.results.pop();
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.results.pop(), value, reports);
-            return element === null ? faulty(context, rows, task.node) : noteFunction(context, rows, refine(context, rows, element));
+            if (element === null) return faulty(context, rows, task.node);
+            const refined = refine(context, rows, element);
+            return noteFunction(context, rows, refined);
         }
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
-            return field === null ? faulty(context, rows, task.node) : noteFunction(context, rows, refine(context, rows, field));
+            if (field === null) return faulty(context, rows, task.node);
+            const refined = refine(context, rows, field);
+            return noteFunction(context, rows, refined);
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);
         if (is<Joined>(task)) {

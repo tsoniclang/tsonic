@@ -14,10 +14,12 @@ import { kindNominal, kindUnion } from "../types/domains.js";
 import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import { signature } from "./arrows.js";
+import { startReader } from "./callables.js";
 import { BodyResult, type TypedRows } from "./body.js";
-import { Context, Unit } from "./context.js";
+import { type Bodies, Context, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
 import { ArrowValue, CapturedPlace, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import type { Local } from "./locals.js";
 import { faulty, type Request } from "./operands.js";
 import { rights } from "./places.js";
 
@@ -64,21 +66,18 @@ function inside(regions: Regions, outer: RegionId, inner: RegionId): boolean {
 }
 
 class Uses {
-    private readonly rows: borrow<TypedRows, rows>;
     private bases: PairIndex;
     private taken: PairIndex;
     found: List<Use>;
 
-    constructor(rows: TypedRows) {
-        this.rows = rows;
+    constructor() {
         this.bases = new PairIndex();
         this.taken = new PairIndex();
         this.found = createList<Use>();
     }
 
     // The path ends before an index that is not known and before an arm of a union.
-    private use(this: mut<Uses>, id: ExpressionId): void {
-        const rows: borrow<TypedRows> = this.rows;
+    private use(this: mut<Uses>, rows: TypedRows, id: ExpressionId): void {
         let place = id;
         let current = id;
         let access = readPassing;
@@ -116,8 +115,7 @@ class Uses {
         }
     }
 
-    collect(this: mut<Uses>): void {
-        const rows: borrow<TypedRows> = this.rows;
+    collect(this: mut<Uses>, rows: TypedRows): void {
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const form = rows.expressions.at(rows.expressionAt(i)).meaning;
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
@@ -126,13 +124,13 @@ class Uses {
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
-            if (this.bases.lookup(i, 0) === null) this.use(rows.expressionAt(i));
+            if (this.bases.lookup(i, 0) === null) this.use(rows, rows.expressionAt(i));
         }
     }
 
     // No place in the result contains another one.
-    merged(site: NodeId, context: Context, reports: mut<Reports>): List<Use> {
-        const regions: borrow<Regions> = this.rows.places.regions;
+    merged(rows: TypedRows, site: NodeId, context: Context, reports: mut<Reports>): List<Use> {
+        const regions: borrow<Regions> = rows.places.regions;
         let result = createList<Use>();
         for (let i: uint32 = 0; i < rowCount(this.found); i += 1) {
             let use: Use = rowAt(this.found, i);
@@ -242,7 +240,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         reports: mut<Reports>): CapturedPlace | null {
         const syntax = context.bindings.syntax();
         const place = rebuilt(outer, inner, use.place);
-        const value = outer.expressions.at(place);
+        const value: TypedExpression = outer.expressions.at(place);
         const allowed = this.moving ? rights(context, outer, value).movable && !mustFinish(context, value.type) : !use.access.owned();
         if (!allowed) {
             const related = syntax.span(declaration(context, outer, place));
@@ -269,14 +267,16 @@ export class ArrowSite implements ImplicitlyCopyable {
         }
         const result = context.headers.types().resultType(type);
         const access = new PassingMode(context.headers.types().resultBinding(type).access);
-        const bodies = context.bodies;
+        let readers = new IdList<Local>();
+        let inputs = openArrow(context, rows, this.arrow, type, readers);
+        const bodies: borrow<Bodies> = context.bodies;
         let inner = new Context(context.bindings, context.headers, bodies, new Unit(context.declaration, this.arrow, result));
-        const inputs = openArrow(context, rows, inner, this.arrow, type);
+        for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
         const body = bodies.arrow(inner, move(inputs), new BodyResult(result, access, false), reports);
         if (body === null) return faulty(context, rows, this.node);
-        let uses = new Uses(body.rows);
-        uses.collect();
-        const places = uses.merged(this.arrow, context, reports);
+        let uses = new Uses();
+        uses.collect(body.rows);
+        const places = uses.merged(body.rows, this.arrow, context, reports);
         let captures = createList<CapturedPlace>();
         let changing = false;
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {

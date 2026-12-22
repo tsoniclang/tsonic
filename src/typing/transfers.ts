@@ -115,6 +115,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         }
         if (is<DirectCall | ValueCall>(form)) {
             const receiver = is<DirectCall>(form) ? form.target.header.receiver : null;
+            const first = is<DirectCall>(form) ? form.first : form.first;
             const binding = context.headers.types().resultBinding(calledSignature(rows, form));
             if (!binding.access.value()) {
                 if (!reports.admitWork(chargeAccess, binding.count(), site)) return false;
@@ -123,7 +124,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
                     if (origin.carried) continue;
                     const input = origin.parameter;
                     const slot: uint32 = input === null ? 0 : receiver === null ? input : input + 1;
-                    pending.append(rows.argument(form.first, slot));
+                    pending.append(rows.argument(first, slot));
                 }
                 continue;
             }

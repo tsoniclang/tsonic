@@ -185,7 +185,8 @@ class Checker {
     // The expression behind `=>` is the result. The return has the arrow as its place.
     expression(this: mut<Checker>, context: mut<Context>, arrow: NodeId, source: NodeId, reports: mut<Reports>): StatementId | null {
         const result = this.given(context, source, reports);
-        leave(context, routeReturn, context.bindings.syntax().span(arrow), reports);
+        const site = context.bindings.syntax().span(arrow);
+        leave(context, routeReturn, site, reports);
         if (result === null) return null;
         let children = new IdList<TypedStatement>();
         children.append(this.rows.statement(arrow, result));

@@ -69,10 +69,9 @@ export interface Evidence {
     method(origin: Origin): Span | null;
     // The whole declaration of the slot with this name.
     declaration(name: Origin): Span;
-    // The value of a constant that is a test.
-    truth(constant: ConstantId): boolean;
-    // The value of a constant that is an index.
-    index(constant: ConstantId): uint32;
+    // The value of a constant that is a test, or that is an index. Null if only an instance knows it.
+    truth(constant: ConstantId): boolean | null;
+    index(constant: ConstantId): uint32 | null;
     // Whether this is the body of a `@finish` method, or of a `@drop` method.
     terminal(): boolean;
     hook(): boolean;
