@@ -23,7 +23,7 @@ export function generate(seed) {
         const old = last(known, 6);
         if (old !== null) return old;
         const result = fresh();
-        const kind = depth === 0 ? below(3) : below(9);
+        const kind = depth === 0 ? below(3) : below(11);
         if (kind === 0) into.push({ kind: "copy", result, place: place() });
         else if (kind === 1) into.push({ kind: "call", result, inputs: [] });
         else if (kind === 2) into.push({ kind: "lend", result, place: place(), changes: chance(60) });
@@ -37,8 +37,21 @@ export function generate(seed) {
                 if (chance(10)) statement(arm, 0, known);
                 const computed = value(arm, depth - 1, known);
                 arm.push({ kind: "write", place: { root: result, steps: [] }, value: computed });
+                if (chance(20)) arm.push({ kind: "scope", body: arm.splice(below(arm.length + 1)) });
+                if (arm.at(-1).body?.length === 0) arm.pop();
             }
             into.push({ kind: "choose", test, yes, no, fills: result });
+        } else if (kind === 9) {
+            const body = [];
+            if (chance(20)) statement(body, 0, known);
+            const computed = value(body, depth - 1, [...known]);
+            body.push({ kind: "write", place: { root: result, steps: [] }, value: computed });
+            into.push(chance(80) ? { kind: "scope", body } : { kind: "choose", test: place(), yes: body, no: [] });
+        } else if (kind === 10) {
+            const held = fresh();
+            into.push({ kind: "pin", held, place: place() });
+            const computed = value(into, depth - 1, known);
+            into.push({ kind: "unpin", held }, { kind: "write", place: { root: result, steps: [] }, value: computed });
         } else if (kind === 6) into.push({ kind: "wait", result, task: value(into, depth - 1, known) });
         else {
             const inputs = Array.from({ length: below(4) }, () => value(into, depth - 1, known));

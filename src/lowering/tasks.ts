@@ -12,7 +12,7 @@ import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type
 import { Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath } from "./pins.js";
-import { named, Segment } from "./places.js";
+import { rootOf, Segment } from "./places.js";
 import { deliver, explicit, read } from "./transfers.js";
 import { Fork } from "./conditions.js";
 import type { Frame } from "./frame.js";
@@ -130,7 +130,7 @@ export class IndexInput implements ImplicitlyCopyable {
 }
 
 // A segment follows the selected branch of a choice. Schedule outer indices last.
-export function scheduleIndices(rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
+export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
     let leaves = new IdList<TypedExpression>();
     leaves.append(path.leaf);
     let next = path.next;
@@ -141,7 +141,8 @@ export function scheduleIndices(rows: TypedRows, segments: mut<Arena<Segment>>, 
     }
     while (leaves.count() !== 0) {
         let current = leaves.pop();
-        while (true) {
+        const root = rootOf(frame, rows, current);
+        while (!current.same(root)) {
             const row = rows.expressions.at(current);
             const op = row.meaning;
             if (is<Projection>(op)) current = op.base;

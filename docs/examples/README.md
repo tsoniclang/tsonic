@@ -6,26 +6,25 @@ This example checks a program of two files and prints what the frontend found ou
 | --- | --- |
 | [tick.ts](tick.ts) | A class and two functions |
 | [main.ts](main.ts) | A program that uses them |
-| [inspect.ts](inspect.ts) | A reader, written in Tsonic, that describes the checked program |
-| [inspect.mjs](inspect.mjs) | The program for Node that links the reader with the compiler and runs it |
+| [inspect.ts](inspect.ts) | A reader, written in Tsonic, that finds the loans for change in the checked program |
+| [inspect.mjs](inspect.mjs) | The program for Node that compiles the reader together with the frontend and runs it |
 | [call.mjs](call.mjs) | Calls the JavaScript made from `tick.ts` |
 | [syntax.ts](syntax.ts), [syntax.mjs](syntax.mjs) | String escapes and a return value on several lines |
 
 ## Read a checked program
 
 ```sh
-node scripts/build.mjs
+npm run build
 node docs/examples/inspect.mjs
 ```
 
-The first line of the result is `Entry main returns Void`. After it come the functions of the program, how each scope ends, and the arguments that a call can change:
-
 ```text
-main -> tick pixel MutArgument Whole
-tick -> advance pixel.red MutArgument Whole
+Functions: main, constructor, tick, advance
+main lends pixel to tick
+tick lends pixel.red to advance
 ```
 
-The second line says that `tick` lends the field `pixel.red` to `advance`, which can replace it. [Frontend API](../guide/frontend.md) lists everything that can be read.
+The last line says that `tick` lends the field `pixel.red` to `advance`, which can change it. [Frontend API](../guide/frontend.md) describes the functions used here.
 
 ## Call the output
 

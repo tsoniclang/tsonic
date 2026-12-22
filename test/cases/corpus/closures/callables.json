@@ -220,7 +220,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"move(j)","start":110,"end":117,"related":[{"at":"(): void => { n = 2; }","start":76,"end":98}]}
+            { "code": "ARROW02", "at": "move(j)", "start": 110, "end": 117, "related": [{ "at": "let j = (): void => { n = 2; };", "start": 68, "end": 99 }] }
           ]
         }
       ]

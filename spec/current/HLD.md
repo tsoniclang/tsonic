@@ -158,7 +158,7 @@ The low-level design of each part assigns the codes. Facts that need called func
 
 **Suspension.** For every `Suspend` the verified body states which places live across it and whether each is an owner.
 
-**Closures.** For every closure the verified body states, for each captured place, whether it is read, written or owned, and whether the environment can outlive the frame that made it.
+**Closures.** For every closure the verified body states, for each captured place, whether it is lent for reading, lent for change or owned.
 
 **Generics.** A template is verified once with symbolic types. `instances` substitutes types and selected targets in the verified core body and normalizes it, including unions whose arms become equal. Every closed instance runs all the verifier rules with its own storage, hooks, origins, effects and release duties. This keeps one verification path even when the arms stay distinct. A definition without binders is already closed and is verified once.
 
@@ -231,13 +231,22 @@ Example of the intended style (lowering/coalesce.ts):
 - An owner declared in the header of a `for` ends once, after the loop. A hole in it is reported there, and not also at a `break` before it.
 - If the value of an assignment moves the owner of its destination, as in `s.n = take(move(s))`, there is a MOVE02 at the destination in addition to the ACCESS03.
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
-- When a loan escapes through a store, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
+- When a loan escapes through a store or is kept by a call, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
 - Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))
 - An arithmetic operation, conversion or shift that cannot fail with what is known about its operands is no edge of failure, for example `n / 2`. The previous compiler took each one as an edge and could report FINISH02, FIELD01, DROP03 or BODY01 for it. ([Failure](lld/08-failure.md))
 - Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer.
-- `return` with its value on the next line (SYN11) and an unknown escape in a text (SYN12) are refused. That was decided after 0.2.0.
+- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. That was decided after 0.2.0.
+- A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
+- A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
+- A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
+- If an arrow has a finding, the name that it would have been stored in gives no LOCAL01.
+- Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
+- FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field. The previous compiler related the write, the method or the constructor.
+- DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
+- A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
+- An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

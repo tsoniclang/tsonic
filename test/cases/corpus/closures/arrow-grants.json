@@ -39,7 +39,7 @@
           "name": "read-exclusive-grants-on-arrow-2",
           "source": "function touch(value:mut<int32>):void{}export function main():void{const run:(value:int32)=>void=(value:int32):void=>{value=2;};}",
           "refused": [
-            { "code": "ACCESS01", "at": "value", "start": 118, "end": 123, "related": [{ "at": "value", "start": 98, "end": 103 }] }
+            { "code": "ACCESS01", "at": "value", "start": 118, "end": 123, "related": [{ "at": "value:int32", "start": 98, "end": 109 }] }
           ]
         },
         {

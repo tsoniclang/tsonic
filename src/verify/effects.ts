@@ -1,9 +1,9 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Table } from "../base/table.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { Id } from "../base/id.js";
+import { type BodyId, InstanceKey } from "../core/key.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 class Effect implements ImplicitlyCopyable {
     readonly fails: boolean;
@@ -15,31 +15,38 @@ class Effect implements ImplicitlyCopyable {
     }
 }
 
-// What a call of each instance can do.
+type EffectId = Id<Effect>;
+
+// What a call of each instance and of each closure can do.
 export class Effects {
-    private rows: Table<InstanceKey, Effect>;
+    private rows: Table<Effect, Effect>;
+    // The closures come after the instances.
+    private readonly instances: uint32;
     // Before they are solved, a call can always fail.
     private open: boolean;
 
-    constructor() {
-        this.rows = new Table<InstanceKey, Effect>();
+    constructor(instances: uint32) {
+        this.rows = new Table<Effect, Effect>();
+        this.instances = instances;
         this.open = true;
     }
 
     close(this: mut<Effects>): void { this.open = false; }
 
+    row(body: BodyId): EffectId { return new Id<Effect>(is<Id<InstanceKey>>(body) ? body.position : this.instances + body.position); }
+
     count(): uint32 { return this.rows.count(); }
     declare(this: mut<Effects>, completes: boolean): void { this.rows.append(new Effect(false, completes)); }
-    fails(instance: InstanceId): boolean { return this.open || this.known(instance); }
+    fails(body: BodyId): boolean { return this.open || this.known(this.row(body)); }
     // Whether it is known to fail.
-    known(instance: InstanceId): boolean { return this.rows.at(instance).fails; }
-    completes(instance: InstanceId): boolean { return this.rows.at(instance).completes; }
+    known(row: EffectId): boolean { return this.rows.at(row).fails; }
+    completes(body: BodyId): boolean { return this.rows.at(this.row(body)).completes; }
 
     // False if the failure was known.
-    fail(this: mut<Effects>, instance: InstanceId): boolean {
-        if (this.known(instance)) return false;
-        const completes = this.completes(instance);
-        this.rows.exchange(instance, new Effect(true, completes));
+    fail(this: mut<Effects>, row: EffectId): boolean {
+        if (this.known(row)) return false;
+        const completes = this.rows.at(row).completes;
+        this.rows.exchange(row, new Effect(true, completes));
         return true;
     }
 }
@@ -48,39 +55,44 @@ export class Effects {
 export class Summaries {
     effects: Effects;
     // One position in both for each call that is reached.
-    private callers: IdList<InstanceKey>;
-    private callees: IdList<InstanceKey>;
+    private callers: IdList<Effect>;
+    private callees: IdList<Effect>;
 
-    constructor() {
-        this.effects = new Effects();
-        this.callers = new IdList<InstanceKey>();
-        this.callees = new IdList<InstanceKey>();
+    constructor(instances: uint32) {
+        this.effects = new Effects(instances);
+        this.callers = new IdList<Effect>();
+        this.callees = new IdList<Effect>();
     }
 
-    // In the order of the instances. Only a declared `never` says that a call does not complete.
+    // In the order of the instances, then of the closures. Only a declared `never` says that a call does not complete.
     declare(this: mut<Summaries>, completes: boolean): void { this.effects.declare(completes); }
 
-    call(this: mut<Summaries>, caller: InstanceId, callee: InstanceId): void {
-        this.callers.append(caller);
-        this.callees.append(callee);
+    fail(this: mut<Summaries>, body: BodyId): void {
+        const row = this.effects.row(body);
+        this.effects.fail(row);
+    }
+
+    call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void {
+        this.callers.append(this.effects.row(caller));
+        this.callees.append(this.effects.row(callee));
     }
 
     calls(): uint32 { return this.callers.count(); }
-    caller(call: uint32): InstanceId { return this.callers.at(call); }
-    callee(call: uint32): InstanceId { return this.callees.at(call); }
+    caller(call: uint32): EffectId { return this.callers.at(call); }
+    callee(call: uint32): EffectId { return this.callees.at(call); }
 }
 
-// For each instance the calls of it, as a chain. Zero ends a chain, so a call is stored as its position plus one.
+// For each body the calls of it, as a chain. Zero ends a chain, so a call is stored as its position plus one.
 class Uses {
     private first: Uint32Vector;
     private next: Uint32Vector;
 
     constructor(summaries: Summaries) {
-        const instances = summaries.effects.count();
+        const bodies = summaries.effects.count();
         const calls = summaries.calls();
-        let first = new Uint32Vector(instances);
+        let first = new Uint32Vector(bodies);
         let next = new Uint32Vector(calls);
-        for (let position: uint32 = 0; position < instances; position += 1) first.append(0);
+        for (let position: uint32 = 0; position < bodies; position += 1) first.append(0);
         for (let call: uint32 = 0; call < calls; call += 1) {
             const callee = summaries.callee(call).position;
             next.append(first.at(callee));
@@ -90,17 +102,17 @@ class Uses {
         this.next = move(next);
     }
 
-    of(instance: InstanceId): uint32 { return this.first.at(instance.position); }
+    of(row: EffectId): uint32 { return this.first.at(row.position); }
     after(link: uint32): uint32 { return this.next.at(link - 1); }
 }
 
 // A caller fails if something that it calls does.
 export function solve(summaries: owned<Summaries>): Effects {
     const uses = new Uses(summaries);
-    let pending = new IdList<InstanceKey>();
+    let pending = new IdList<Effect>();
     for (let position: uint32 = 0; position < summaries.effects.count(); position += 1) {
-        const instance = new Id<InstanceKey>(position);
-        if (summaries.effects.known(instance)) pending.append(instance);
+        const row = new Id<Effect>(position);
+        if (summaries.effects.known(row)) pending.append(row);
     }
     while (pending.count() !== 0) {
         let link = uses.of(pending.pop());
@@ -110,7 +122,7 @@ export function solve(summaries: owned<Summaries>): Effects {
             link = uses.after(link);
         }
     }
-    const spent = new Effects();
+    const spent = new Effects(0);
     let effects = move(summaries.effects);
     effects.close();
     summaries.effects = move(spent);

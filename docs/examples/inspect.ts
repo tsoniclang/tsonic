@@ -1,70 +1,78 @@
-// Ordinary Tsonic consumer of the public checked graph.
-import type { CheckedProgram } from "@tsonic/host";
-import type { uint32 } from "tsonic/core";
+// Reads a checked program: which function lends which place to another one for change.
+import { Id } from "../../src/base/id.js";
+import type { BodyRows } from "../../src/core/body.js";
+import { Call } from "../../src/core/call.js";
+import type { InstanceKey } from "../../src/core/key.js";
+import type { OperationRow } from "../../src/core/operation.js";
+import type { Origin } from "../../src/core/origin.js";
+import type { Taken } from "../../src/core/place.js";
+import type { Slot, SlotId } from "../../src/core/slot.js";
+import { Borrow } from "../../src/core/transfer.js";
+import { is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { appendRow, createList, type List } from "../../src/platform/list.js";
+import type { Program } from "../../src/program/program.js";
+import { mutablePassing } from "../../src/types/type-rows.js";
 
-class Entry {
-    readonly name: string;
-    readonly result: string;
-    readonly exits: uint32;
-    readonly cleanups: uint32;
-    readonly nodes: uint32;
-
-    constructor(program: CheckedProgram, index: uint32) {
-        const fnRead = program.entry(program.entries().at(index));
-        const fn = fnRead.value();
-        const declarationRead = program.declaration(fn.declaration());
-        const declaration = declarationRead.value();
-        const sourceRead = program.source(declaration.module());
-        const source = sourceRead.value();
-        const exitsRead = program.exits(fn.scope(), fn.context());
-        const exits = exitsRead.value();
-        this.name = fn.name();
-        this.result = program.type(fn.resultType()).value().kind();
-        this.exits = exits.count();
-        this.cleanups = exits.cleanupCount();
-        this.nodes = source.nodes().count();
-    }
-}
-
-export function describeEntry(program: CheckedProgram, index: uint32): Entry {
-    return new Entry(program, index);
-}
-
-export function isMain(program: CheckedProgram, index: uint32): boolean {
-    return program.root().entry().same(program.entries().at(index));
-}
-
-class Argument {
-    readonly target: string;
-    readonly text: string;
+class Loan {
+    readonly from: string;
+    readonly to: string;
+    readonly module: uint32;
     readonly start: uint32;
     readonly end: uint32;
-    readonly access: string;
-    readonly place: string;
 
-    constructor(target: string, text: string, start: uint32, end: uint32, access: string, place: string) {
-        this.target = target;
-        this.text = text;
-        this.start = start;
-        this.end = end;
-        this.access = access;
-        this.place = place;
+    constructor(program: Program, from: string, to: string, origin: Origin) {
+        const site = program.site(origin);
+        this.from = from;
+        this.to = to;
+        this.module = site.module.position;
+        this.start = site.start;
+        this.end = site.end;
     }
 }
 
-export function callArgument(program: CheckedProgram, index: uint32, node: uint32, slot: uint32): Argument | null {
-    const fnRead = program.entry(program.entries().at(index));
-    const fn = fnRead.value();
-    const declarationRead = program.declaration(fn.declaration());
-    const declaration = declarationRead.value();
-    const sourceRead = program.source(declaration.module());
-    const source = sourceRead.value();
-    const selected = program.use(source.nodes().at(node), fn.context());
-    if (!selected.ok()) return null;
-    const use = selected.value();
-    if (use.kind() !== "SourceCall" || slot >= use.argumentCount()) return null;
-    const targetRead = program.entry(use.entry());
-    const target = targetRead.value();
-    const span = source.node(use.argumentAt(slot)).value().span();
-    return new Argument(target.name(), source.text(), span.start(), span.end(), use.argumentAccess(slot), use.argumentPlace(slot));
+export function functionNames(program: Program): List<string> {
+    let result = createList<string>();
+    for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
+        appendRow(result, program.rows.instances.at(new Id<InstanceKey>(position)).name);
+    }
+    return move(result);
+}
+
+// Where the loan for change in this slot was made, or null if the slot holds something else.
+function lent(rows: BodyRows, slot: SlotId): Origin | null {
+    for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const row = rows.operations.at(new Id<OperationRow>(position));
+        const operation = row.operation;
+        if (is<Borrow>(operation) && operation.result.same(slot)) {
+            return operation.access.same(mutablePassing) ? row.origin : null;
+        }
+    }
+    return null;
+}
+
+function called(result: mut<List<Loan>>, program: Program, caller: string, rows: BodyRows, call: Call): void {
+    const target = call.target;
+    if (!is<Id<InstanceKey>>(target)) return;
+    for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
+        const input: Taken = rows.taken.at(rows.pool.at(call.inputs, position));
+        if (!is<Id<Slot>>(input)) continue;
+        const origin = lent(rows, input);
+        if (origin !== null) appendRow(result, new Loan(program, caller, program.rows.instances.at(target).name, origin));
+    }
+}
+
+function bodyOf(result: mut<List<Loan>>, program: Program, caller: string, rows: BodyRows): void {
+    for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+        if (is<Call>(operation)) called(result, program, caller, rows, operation);
+    }
+}
+
+export function changedArguments(program: Program): List<Loan> {
+    let result = createList<Loan>();
+    for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
+        const caller = program.rows.instances.at(new Id<InstanceKey>(position));
+        bodyOf(result, program, caller.name, caller.code.body.rows);
+    }
+    return move(result);
 }

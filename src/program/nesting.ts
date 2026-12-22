@@ -4,11 +4,12 @@ import type { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
 import { Call } from "../core/call.js";
 import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
+import type { ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
 import { ByArm, type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
-import { Borrow, Write } from "../core/transfer.js";
+import { Borrow, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Facts, Verified } from "../core/verified.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
@@ -127,8 +128,34 @@ class Join implements ImplicitlyCopyable {
     }
 }
 
+class EndScope implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly scope: ScopeId;
+    // The scope is all that its block has.
+    readonly whole: boolean;
+
+    constructor(start: uint32, scope: ScopeId, whole: boolean) {
+        this.start = start;
+        this.scope = scope;
+        this.whole = whole;
+    }
+}
+
 class EndRegion implements ImplicitlyCopyable {}
-type Visit = Block | Cursor | Otherwise | Join | EndRegion;
+type Visit = Block | Cursor | Otherwise | Join | EndScope | EndRegion;
+
+// Whether nothing happens on the ways out of the scope.
+function quiet(facts: Facts, scope: ScopeId): boolean {
+    const exits = facts.scopes.at(scope);
+    for (let position: uint32 = 0; position < exits.count; position += 1) {
+        const releases = facts.exits.at(facts.pool.at(exits, position)).releases;
+        for (let row: uint32 = 0; row < releases.count; row += 1) {
+            const step = facts.releases.at(facts.pool.at(releases, row));
+            if (!is<Release>(step) || !step.plain) return false;
+        }
+    }
+    return true;
+}
 
 // Counts operations in execution order. An operation with blocks counts once before them and once after them.
 class NestingWalk {
@@ -141,6 +168,8 @@ class NestingWalk {
     // The expression that ends in a temporary: when its first operation starts, and when its last one is over.
     private starts: SlotNumbers;
     private ends: SlotNumbers;
+    // The temporary that was written last.
+    private last: SlotId | null;
     private nested: mut<SlotNumbers, output>;
 
     constructor(code: Verified, output: mut<SlotNumbers>) {
@@ -154,6 +183,7 @@ class NestingWalk {
         this.changed = new SlotNumbers(count);
         this.starts = new SlotNumbers(count);
         this.ends = new SlotNumbers(count);
+        this.last = null;
         this.nested = output;
     }
 
@@ -205,8 +235,27 @@ class NestingWalk {
         this.time += 1;
         const yes = visit.yes;
         if (yes === null || no === null || !yes.same(no) || this.access.writes.at(yes) !== 2) return;
-        this.starts.set(yes, visit.start);
-        this.ends.set(yes, this.time);
+        this.write(yes, visit.start);
+    }
+
+    // The expression that ends here gives the temporary its value.
+    private write(this: mut<NestingWalk>, slot: SlotId, start: uint32): void {
+        this.starts.set(slot, start);
+        this.ends.set(slot, this.time);
+        this.last = slot;
+    }
+
+    // The temporary that a branch ends with goes on, and so does the one of the last operation.
+    private close(this: mut<NestingWalk>, facts: Facts, visit: EndScope, value: SlotId | null): SlotId | null {
+        const slot = this.last;
+        const end = this.time;
+        this.time += 1;
+        if (!quiet(facts, visit.scope)) return null;
+        if (slot !== null && this.ends.at(slot) === end) {
+            const start = this.starts.at(slot);
+            this.write(slot, start === visit.start + 1 ? visit.start : start);
+        }
+        return visit.whole ? value : null;
     }
 
     // A branch is an expression only if all its operations feed its last write.
@@ -217,12 +266,12 @@ class NestingWalk {
         return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
     }
 
-    private schedule(stack: mut<List<Visit>>, operation: Operation, start: uint32): void {
+    private schedule(stack: mut<List<Visit>>, operation: Operation, start: uint32, whole: boolean): void {
         if (is<Choose>(operation)) {
             appendRow<Visit>(stack, new Otherwise(start, operation.no));
             appendRow<Visit>(stack, operation.yes);
         } else if (is<Scope>(operation)) {
-            appendRow<Visit>(stack, new EndRegion());
+            appendRow<Visit>(stack, new EndScope(start, operation.mark, whole));
             appendRow<Visit>(stack, operation.body);
         } else if (is<Loop>(operation)) {
             appendRow<Visit>(stack, new EndRegion());
@@ -242,19 +291,19 @@ class NestingWalk {
         const rows: borrow<BodyRows> = code.body.rows;
         const id = rows.operation(cursor.block, cursor.next);
         const operation = rows.operations.at(id).operation;
+        const next = cursor.next + 1;
+        if (next < cursor.block.count) appendRow<Visit>(stack, new Cursor(cursor.block, next, cursor.begin));
+        if (is<Pin>(operation) || is<Unpin>(operation)) return null;
         this.inputs.read(rows, operation);
         const start = this.nest(rows, cursor.begin);
         this.effect(code, id, operation);
         this.time += 1;
-        const next = cursor.next + 1;
-        if (next < cursor.block.count) appendRow<Visit>(stack, new Cursor(cursor.block, next, cursor.begin));
-        this.schedule(stack, operation, start);
-        const result = resultOf(operation);
-        if (result !== null && this.access.writes.at(result) === 1) {
-            this.starts.set(result, start);
-            this.ends.set(result, this.time);
-        }
-        return start === cursor.begin ? this.result(rows, operation) : null;
+        const whole = start === cursor.begin;
+        this.schedule(stack, operation, start, whole && next === cursor.block.count);
+        const filled = this.result(rows, operation);
+        const result = filled !== null && code.facts.operations.at(id).previous.count === 0 ? filled : resultOf(operation);
+        if (result !== null && this.access.writes.at(result) === 1) this.write(result, start);
+        return whole ? filled : null;
     }
 
     run(this: mut<NestingWalk>, code: Verified): void {
@@ -272,6 +321,9 @@ class NestingWalk {
             } else if (is<Otherwise>(visit)) {
                 appendRow<Visit>(stack, new Join(visit.start, value));
                 appendRow<Visit>(stack, visit.block);
+            } else if (is<EndScope>(visit)) {
+                value = this.close(code.facts, visit, value);
+                continue;
             } else if (is<Join>(visit)) this.join(visit, value);
             else this.time += 1;
             value = null;

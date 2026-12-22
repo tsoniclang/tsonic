@@ -23,6 +23,7 @@ The cases come from the tests of the frontend before the redesign. Those tests c
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
 | `test/cases/agreed.txt` | the names of all cases with which the current compiler agrees, one in each line, sorted | |
 | `test/cases/run.mjs` | the command | |
+| `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, both lists name existing cases, and every name in `agreed.txt` still agrees | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
@@ -172,3 +173,81 @@ Each program that an old test checked is a case, with the exceptions below. The 
 | `test/contracts/declarations`: 27 uses of the types of the old reader | The types are gone. The other 5 are in `test/public/declarations.test.mjs`. |
 | `test/project/node`: "reads files in supplied order …", "returns the first missing file as a read failure" | The compiler reads no files. The command does it, in `tsonic-javascript`. |
 | `test/reader`, `test/contracts/record-projects.mjs`, `test/fixtures/consumer.ts`, `files.ts` and `marked.ts` | Helpers of the removed tests. |
+
+## 6. Whole projects
+
+The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.
+
+### Files
+
+| File in `test/projects` | Owns | Excludes |
+| --- | --- | --- |
+| `run.mjs` | the command and its arguments | |
+| `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
+| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `tsumo.mjs`, `compilers.mjs` | the projects of one group | compiling |
+| `shapes.mjs` | programs that are written in any size | |
+| `providers.mjs` | contracts and providers in the form of a project | |
+| `command.mjs` | a project from the arguments and files of the command of a backend | |
+| `released.mjs`, `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
+| `worker.mjs` | one process that compiles projects and runs their output, one line of JSON for each | comparing |
+| `workers.mjs` | starting it, and going on after a project that ended the process | |
+| `output.mjs` | the folder of a project, and the runs in it | |
+| `profile.mjs` | time by stage from the samples of the profiler | |
+| `judge.mjs` | two results: agree, intended, differ, not written yet, not comparable | |
+| `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/intended.mjs` count as well. | |
+| `report.mjs` | tables | |
+| `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
+
+### A project
+
+A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `prelude`, `limits`), and:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | `group/name` |
+| `exports` | names of the first root that the output has to export, or `{ roots }`: every function that these roots export |
+| `worker` | whether the output is for a worker |
+| `providers` | rows `{ source, start, revision, specifier, symbol, locations, evidence }` |
+| `files` | texts and bytes for the folder where the output is run. The output is in `out`. In a text, `./out/@entry` is the module of the first export. |
+| `runs` | the arguments of Node for each run, one after the other |
+
+| Group | Projects |
+| --- | --- |
+| `cases` | every case of the corpus. Its calls are one run. |
+| `recorded` | the programs in `test/replay/corpus` of the backend, with their clients |
+| `handbook` | the samples of `docs/handbook` that compile or are refused, and the program of `docs/examples` |
+| `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
+| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The run checks a small program with the compiler that came out, and the backend translates it. |
+
+### The commands
+
+```sh
+node test/projects/run.mjs compare [--tsumo FOLDER] [--list] RELEASED CURRENT [NAME ...]
+node test/projects/run.mjs time [--tsumo FOLDER] CURRENT [NAME ...]
+node test/projects/run.mjs scale CURRENT [SHAPE ...]
+```
+
+`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build.
+
+**compare.** Both compilers run in their own process with the same limits. For each project these are compared, and the first difference counts:
+
+1. The kind of the outcome: accepted, refused, limited, invalid.
+2. The findings: code, module, start, end and related places, in their order. For a limit its dimension, for an invalid project its code and field.
+3. Whether the backend makes an output, and otherwise its code.
+4. Each run: status, output, and the line that names an error.
+
+| Result | Meaning |
+| --- | --- |
+| agree | no difference |
+| intended | a difference that is listed |
+| differ | any other difference, also if a compiler fails with an internal error |
+| not written yet | the frontend stopped with `Unimplemented`. This is no difference. |
+| not comparable | 0.2.0 failed, so there is nothing to compare with |
+
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+
+A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
+
+**time.** Compiles the ten largest accepted projects, or the named ones, and prints the time by stage. It uses the profiler of Node: a sample belongs to the first folder of a stage on its stack, seen from the running function. So the time that `base` or `types` needs for `verify` counts to `verify`. Garbage collection is a row of its own. An output module does not name its source. It belongs to the source file that declares all functions and classes in it; `profile.mjs` looks for it, and an ambiguous one goes to the file with the fewest other names. The result is a measurement, and nothing decides anything with it.
+
+**scale.** A shape is a function from a number to a program, for example `statements(n)`: one function with `n` statements. Each shape grows one dimension: modules, functions, statements, locals, branches, loops, nested calls, fields, classes, instances, interface claims, union arms, loans, owned locals, constants, array elements, text, findings. It is compiled with its own size and 2, 4 and 8 times of it. The table has the time for each size and the exponent of growth between the last two: 1 means that the time grows like the input. Above 1.3 the row is marked, and the stages with an exponent above 1.3 are named. Times below 20 ms are not judged.

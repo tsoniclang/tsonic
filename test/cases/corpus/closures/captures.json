@@ -234,7 +234,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"LOCAL01","at":"(): int32 => n","start":45,"end":59,"related":[{"at":"let n: int32;","start":21,"end":34}]}
+            { "code": "LOCAL01", "at": "(): int32 => n", "start": 45, "end": 59, "related": [{ "at": "n", "start": 25, "end": 26 }] }
           ]
         },
         {
@@ -244,7 +244,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"LOCAL01","at":"(): void => { n = 2; }","start":43,"end":65,"related":[{"at":"let n: int32;","start":21,"end":34}]}
+            { "code": "LOCAL01", "at": "(): void => { n = 2; }", "start": 43, "end": 65, "related": [{ "at": "n", "start": 25, "end": 26 }] }
           ]
         },
         {
@@ -254,7 +254,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"LOCAL01","at":"(): int32 => n","start":73,"end":87,"related":[{"at":"let n: int32;","start":31,"end":44}]}
+            { "code": "LOCAL01", "at": "(): int32 => n", "start": 73, "end": 87, "related": [{ "at": "n", "start": 35, "end": 36 }] }
           ]
         },
         {
@@ -351,8 +351,8 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"MOVE02","at":"p.n","start":220,"end":223,"related":[{"at":"p.n","start":210,"end":213}]},
-            {"code":"MOVE02","at":"}","start":226,"end":227,"related":[{"at":"p.n","start":210,"end":213}]}
+            { "code": "MOVE02", "at": "p.n", "start": 220, "end": 223, "related": [{ "at": "n", "start": 78, "end": 79 }] },
+            { "code": "MOVE02", "at": "}", "start": 226, "end": 227, "related": [{ "at": "n", "start": 78, "end": 79 }] }
           ]
         },
         {
@@ -365,7 +365,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"MOVE02","at":"}","start":226,"end":227,"related":[{"at":"p.n","start":210,"end":213}]}
+            { "code": "MOVE02", "at": "}", "start": 226, "end": 227, "related": [{ "at": "n", "start": 78, "end": 79 }] }
           ]
         },
         {
@@ -377,8 +377,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"{ const t = new T(1); const k = move(():…","start":153,"end":233,"related":[{"at":"const t = new T(1);","start":155,"end":174}]},
-            {"code":"ARROW02","at":"t","start":225,"end":226,"related":[{"at":"const t = new T(1);","start":155,"end":174}]}
+            { "code": "ARROW02", "at": "t", "start": 225, "end": 226, "related": [{ "at": "const t = new T(1);", "start": 155, "end": 174 }] }
           ]
         },
         {
@@ -444,7 +443,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"{ eat(move(r)); }","start":230,"end":247,"related":[{"at":"let r = new R(1);","start":187,"end":204}]}
+            { "code": "ARROW02", "at": "}", "start": 246, "end": 247, "related": [{ "at": "let r = new R(1);", "start": 187, "end": 204 }] }
           ]
         },
         {
@@ -469,7 +468,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"{ if (b) { eat(move(r)); } }","start":240,"end":268,"related":[{"at":"let r = new R(1);","start":197,"end":214}]}
+            { "code": "ARROW02", "at": "b", "start": 246, "end": 247, "related": [{ "at": "b: boolean", "start": 177, "end": 187 }] }
           ]
         },
         {
@@ -511,7 +510,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"MOVE02","at":"}","start":225,"end":226,"related":[{"at":"r.n","start":219,"end":222}]}
+            { "code": "ARROW02", "at": "r.n", "start": 219, "end": 222, "related": [{ "at": "let r = new R(1);", "start": 151, "end": 168 }] }
           ]
         }
       ]

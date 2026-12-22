@@ -3,10 +3,10 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut } from "../platform/core.js";
 import { kindUnion } from "../types/domains.js";
-import { ownedPassing, PassingMode } from "../types/type-rows.js";
+import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, Present, Projection, View, Rights, Read, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
 
 export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
     const type = context.flow.current(rows, id);
@@ -16,6 +16,10 @@ export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId)
     const payload = !context.headers.types().kind(type).same(kindUnion);
     const view = new View(id, payload, rights(context, rows, row));
     return rows.expression(row.node, type, view);
+}
+
+export function calledSignature(rows: TypedRows, call: DirectCall | ValueCall): TypeId {
+    return is<DirectCall>(call) ? call.target.header.signature : rows.expressions.at(call.callee).type;
 }
 
 // A computed result is writable only through a mutable result loan.
@@ -30,9 +34,8 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<View>(meaning)) return meaning.rights;
     if (is<Present>(meaning)) return meaning.access;
     if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
-    if (is<DirectCall>(meaning)) {
-        const header = meaning.target.header;
-        const mode = context.headers.types().resultBinding(header.signature).access;
+    if (is<DirectCall | ValueCall>(meaning)) {
+        const mode = context.headers.types().resultBinding(calledSignature(rows, meaning)).access;
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
     }
     return new Rights(value.node, ownedPassing, false, false);
@@ -48,7 +51,7 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
         const self = rows.locals.self();
         if (self === null || !self.same(place.local)) {
             if (access.writable) return true;
-            const parameter = place.local.position < rows.locals.parameterCount();
+            const parameter = rows.locals.isParameter(place.local);
             const code = parameter || access.content.read() ? issueACCESS01 : issueLOCAL02;
             reports.report(Finding.plain(code, site, syntax.span(access.site)));
             return false;

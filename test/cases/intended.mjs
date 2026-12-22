@@ -15,6 +15,16 @@ const destination = "0.2.0 does not report the access that conflicts with the he
 const exact = "0.2.0 takes each arithmetic operation as one that can fail (high-level design, section 11).";
 const kept = "0.2.0 forgets what a finalizer changed (high-level design, section 11).";
 const dead = "0.2.0 checks paths in code that no path reaches (high-level design, section 11).";
+const names = "0.2.0 relates the whole declaration or the use in the arrow. The related place is the name or the field that has no value (low-level design 06, section 10).";
+const overwritten = "0.2.0 relates the write itself. The related place is the declaration of the destination (high-level design, section 11).";
+const member = "0.2.0 relates the whole method or constructor. The related place is the field that has to be finished (high-level design, section 11).";
+const given = "0.2.0 names the receiver. The place is the value or the arrow that the method hands on (high-level design, section 11).";
+const grouped = "0.2.0 includes the parentheses around an operand (high-level design, section 11).";
+const retention = "closures/retention:";
+const captures = "closures/captures:";
+const choices = "ownership/owned-choices:";
+const arms = "0.2.0 loses the value of a releasable arm that is moved out of a union (high-level design, section 11).";
+const lent = "0.2.0 accepts a closure that is lent for change but has no output for it (JS_OPERATION).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -25,7 +35,7 @@ export const intended = new Map([
     ...numbered("functions/return-expressions:split-return-rejected-at-expression", 19, breaks),
     ...numbered("syntax/source-surfaces:unknown-escapes-have-exact-source", 3, escapes),
     ...[fields + "2", fields + "4", branches + "4", branches + "7", "functions/loops:zero-iterations-continue-step-constructor-10",
-        terminal + "mandatory-owner-cannot-be-abandoned", terminal + "terminal-receiver-must-discharge-nested-1"].map(name => [name, brace]),
+        terminal + "mandatory-owner-cannot-be-abandoned"].map(name => [name, brace]),
     ...[fields + "5", fields + "7", fields + "12", "generics/capabilities:opt-authorizes-real-value-copy-2",
         "generics/capabilities:opt-authorizes-real-value-copy-3"].map(name => [name, types]),
     ...["classes/fields:schema-recursion-distinct-from-deep-12", "functions/branches:deep-chain-selections-uses-source",
@@ -43,6 +53,8 @@ export const intended = new Map([
     ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
     ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
     ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(number => ["unions/moved-arms:moved-arm-keeps-its-value-" + number, arms]),
+    ["closures/captures:closure-sees-variable-not-copy-3", lent],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ...numbered("ownership/open-ownership:value-open-type-may-need", 3, brace),
     ["arrays/build:only-length-decided-at-specialization-7",
@@ -53,4 +65,35 @@ export const intended = new Map([
     ["ownership/scope-ends:either-arm-of-a-choice-escapes", backing],
     ...["two-owners-on-one-edge", "a-hole-and-an-owner-on-one-edge"].map(name => ["ownership/scope-ends:" + name, edges]),
     ["ownership/scope-ends:value-moves-the-owner-of-the-destination", destination],
+    ...["object-with-identity-keeps-depends-1", "object-with-identity-keeps-depends-2", "object-with-identity-keeps-depends-5",
+        "object-with-identity-keeps-depends-8", "function-hands-demand-callers-1", "function-hands-demand-callers-2",
+        "function-hands-demand-callers-3", "function-hands-demand-callers-4", "function-value-keeps-result-does-1"]
+        .map(name => [retention + name, backing]),
+    ...["closures/callback-retention:task-int8-callback-cannot-detach", "closures/callback-retention:sequence-int8-callback-cannot-detach",
+        "loans/location-contracts:shorter-lived-backing-cannot-replace", "loans/location-contracts:shorter-lived-backing-cannot-replace-more"]
+        .map(name => [name, backing]),
+    ["closures/callback-retention:covering-only-one-field-owned",
+        "0.2.0 reports one of two arguments that a call cannot keep, and relates the borrow (high-level design, section 11)."],
+    [retention + "function-can-keep-view-only-1", "0.2.0 does not see that a function keeps an input it gets by read (high-level design, section 11)."],
+    ...["captured-variable-has-value-when-1", "captured-variable-has-value-when-2", "captured-variable-has-value-when-3",
+        "move-takes-every-used-variable-6", "move-takes-every-used-variable-7"].map(name => [captures + name, names]),
+    [captures + "move-takes-every-used-variable-8", types],
+    ["ownership/terminal-ownership:mandatory-owner-cannot-be-captured", types],
+    ["ownership/owned-paths:preparing-same-owner-on-both", types],
+    [captures + "capture-whole-after-each-call-4", "0.2.0 names the whole body of the arrow. The place is the closing brace (high-level design, section 11)."],
+    [captures + "capture-whole-after-each-call-6", types],
+    [captures + "closure-without-move-cannot-take-2", "0.2.0 reports the hole at the end of the outer arrow. The place is the value that it cannot give (high-level design, section 11)."],
+    ["closures/callables:current-value-local-decides-8", "0.2.0 relates the arrow. The related place is the local that held it (low-level design 06, section 10)."],
+    ["closures/arrow-control:loop-rechecks-delayed-constant-demand-2", "0.2.0 also reports the name of an arrow that was refused (high-level design, section 11)."],
+    ["closures/arrow-grants:read-exclusive-grants-on-arrow-2", "0.2.0 relates the name of a parameter of an arrow and the whole parameter of a function. It is the whole parameter in both (low-level design 06, section 10)."],
+    ...["ownership/open-ownership:value-open-type-may-need-4", terminal + "mandatory-owner-cannot-be-overwritten",
+        "classes/hook-declarations:finish-method-cannot-replace-receiver-2", "classes/hook-declarations:finish-method-cannot-replace-receiver-3"]
+        .map(name => [name, overwritten]),
+    ...["terminal-receiver-must-discharge-nested-1", "terminal-receiver-must-discharge-nested-2",
+        "failed-construction-cannot-strand-installed"].map(name => [terminal + name, member]),
+    ...["active-drop-receiver-cannot-be-more-more", "active-drop-receiver-cannot-be-more-more-more"].map(name => [terminal + name, given]),
+    ...["prior-exclusive-grant-blocks-only-8", "prior-exclusive-grant-blocks-only-16", "inactive-call-still-checks-own-2",
+        "inactive-call-still-checks-own-3"].map(name => [choices + name, dead]),
+    ["ownership/nested-fields:nested-field-holes-reject-ancestor-3", "0.2.0 includes the name of the method. The place is the receiver with the hole (high-level design, section 11)."],
+    ...["lifetime-runs-through-all-arguments-4", "lifetime-runs-through-all-arguments-11"].map(name => ["loans/access:" + name, grouped]),
 ]);

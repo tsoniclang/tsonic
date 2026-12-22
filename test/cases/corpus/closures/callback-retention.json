@@ -492,7 +492,8 @@
             "        }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 509, "end": 542, "related": [{ "at": "x", "start": 527, "end": 528 }] }
+            { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 509, "end": 542, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] },
+            { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 544, "end": 577, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] }
           ]
         }
       ]
@@ -513,7 +514,7 @@
             "function use(f:(v:owned<View>)=>Task<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(x)", "start": 317, "end": 328, "related": [{ "at": "x", "start": 326, "end": 327 }] }
+            { "code": "ORIGIN02", "at": "new View(x)", "start": 317, "end": 328, "related": [{ "at": "x:int8", "start": 300, "end": 306 }] }
           ]
         }
       ]
@@ -534,7 +535,7 @@
             "function use(f:(v:owned<View>)=>Sequence<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(x)", "start": 321, "end": 332, "related": [{ "at": "x", "start": 330, "end": 331 }] }
+            { "code": "ORIGIN02", "at": "new View(x)", "start": 321, "end": 332, "related": [{ "at": "x:int8", "start": 304, "end": 310 }] }
           ]
         }
       ]

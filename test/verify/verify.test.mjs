@@ -14,7 +14,7 @@ before(async () => {
 
 // Instances are { fails, completes }. A body that throws makes one fail.
 function effectsOf(instances) {
-    const summaries = client.createSummaries();
+    const summaries = client.createSummaries(instances.length);
     for (const { completes } of instances) client.declare(summaries, completes);
     instances.forEach(({ fails }, instance) => {
         const operations = [{ kind: "set", to: 0 }];
@@ -40,7 +40,7 @@ function check(body, instances = [], work = most) {
         const code = client.codeAt(answer, i);
         assert.equal(client.foundLength(answer, i), { LOCAL01: 1, FIELD05: 2 }[code] ?? 0, code);
         const related = label(client.declaredAt(answer, i));
-        assert.equal(client.declaredLength(answer, i), code === "FINISH02" && related.startsWith("s") ? 3 : 0, code);
+        assert.equal(client.declaredLength(answer, i), ["FINISH02", "ARROW02"].includes(code) && related.startsWith("s") ? 3 : 0, code);
         finds.push([code, label(client.foundAt(answer, i)), related].join(" "));
     }
     const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
@@ -209,7 +209,7 @@ test("failure goes from callee to caller through recursion, and not from calls t
         [call(1)], [call(2)], [call(1), call(3)], [{ kind: "set", to: 0 }, { kind: "throw", error: 0 }],
         [call(4)], [{ kind: "fixed", test: false, yes: [call(3)], no: [] }], [{ kind: "return" }, call(3)], [call(8), call(3)], [],
     ];
-    const summaries = client.createSummaries();
+    const summaries = client.createSummaries(bodies.length);
     bodies.forEach((_, instance) => client.declare(summaries, instance !== 8));
     bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, { slots: [temporary], operations })));
     const effects = client.solveAll(summaries);
@@ -454,7 +454,7 @@ test("a handler that nothing reaches is not walked, and its error is there once"
 });
 
 test("an error that a handler catches does not leave the function", () => {
-    const summaries = client.createSummaries(), make = operations => {
+    const summaries = client.createSummaries(7), make = operations => {
         const it = guards(0, "input");
         return { slots: it.slots, scopes: 6, operations: operations(it) };
     };
@@ -551,4 +551,24 @@ test("accepted random bodies with protected regions release each owner once and 
     });
     console.log(JSON.stringify(seen));
     assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
+});
+
+test("a captured value is whole when the closure ends", () => {
+    // Type 4 owns two parts. The capture is slot 0.
+    const slots = [{ kind: "capture", type: 4 }, { kind: "temporary", type: 1 }, { kind: "temporary", type: 1 }, { kind: "temporary", type: 0 }];
+    const run = (operations, extra = {}) => check({ slots, operations, ...extra }, instances).finds;
+    const move = { kind: "move", to: 1, from: [0, 1] }, fill = { kind: "write", value: 2, to: [0, 1] };
+    const make = instance => ({ kind: "call", to: 2, instance, inputs: [] });
+    assert.deepEqual(run([move]), ["ARROW02 1 s0"]);
+    assert.deepEqual(run([move, make(0), fill]), []);
+    // The call can fail while the part is missing.
+    assert.deepEqual(run([move, make(1), fill]), ["ARROW02 1 s0"]);
+    assert.deepEqual(run([make(1), move, fill]), []);
+    assert.deepEqual(run([{ kind: "move", to: 1, from: [0] }].map(row => ({ ...row, to: 4 })), { slots: [...slots, { kind: "temporary", type: 4 }] }), ["ARROW02 1 s0"]);
+    // One arm leaves the hole.
+    const arm = body => [{ kind: "scope", mark: body.mark, body: body.rows }];
+    const choice = rows => [{ kind: "set", to: 3 }, move, { kind: "choose", test: 3, yes: arm({ mark: 1, rows: [make(0), fill] }), no: arm({ mark: 2, rows }) }];
+    assert.equal(run(choice([]), { scopes: 3 }).length, 1);
+    assert.deepEqual(run(choice([make(0), fill]), { scopes: 3 }), []);
+    assert.deepEqual(run([{ kind: "set", to: 3 }, move, { kind: "throw", error: 3 }]), ["ARROW02 2 s0"]);
 });

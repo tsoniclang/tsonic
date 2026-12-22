@@ -4,20 +4,23 @@ import { Id } from "../base/id.js";
 import { type InstanceId, InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
+import { Arrows } from "../lowering/closures.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { kindNominal } from "../types/domains.js";
+import { kindCallable, kindNominal } from "../types/domains.js";
 import { noArguments } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { Building, DirectCall, type TypedExpression } from "../typing/expressions.js";
+import { Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
+import { Conversion } from "../instances/template.js";
 import { signature } from "./applications.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
@@ -39,6 +42,9 @@ export class Demand {
     private requests: Table<InstanceKey, Span>;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
+    // The arrows of all bodies, and the declared functions that are used as values.
+    arrows: Arrows;
+    conversions: List<Conversion>;
 
     constructor(bindings: Bindings, symbolic: boolean) {
         this.symbolic = symbolic;
@@ -51,6 +57,8 @@ export class Demand {
         this.requests = new Table<InstanceKey, Span>();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
+        this.arrows = new Arrows(0);
+        this.conversions = createList<Conversion>();
     }
 
     count(): uint32 { return this.keys.count(); }
@@ -114,8 +122,20 @@ export class Demand {
         return true;
     }
 
-    calls(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, body: TypedBody, reports: mut<Reports>): boolean {
-        const start = this.layouts.count();
+    private receive(this: mut<Demand>, rows: TypedRows, row: TypedExpression, call: DirectCall): void {
+        const input = rows.expressions.at(rows.argument(call.first, 0));
+        if (!is<Building>(input.meaning)) return;
+        const receiver = input.node;
+        const written = this.bindings.syntax().production(row.node);
+        if (!is<Call>(written)) throw new Error("Missing receiver call");
+        const callee = written.callee.of(row.node);
+        const method = this.bindings.nameNode(call.target.declaration);
+        this.receivers.insert(receiver.position, 0, callee.position);
+        this.methods.insert(callee.position, 0, method.position);
+    }
+
+    // The types and the targets of one body and of the arrows inside.
+    private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
         for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
@@ -125,22 +145,25 @@ export class Demand {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             this.layouts.include(headers, row.type);
             const meaning = row.meaning;
-            if (!is<DirectCall>(meaning)) continue;
             const site = this.span(row.node);
-            if (this.request(selectedKey(meaning.target), site, reports) === null) return false;
-            if (meaning.target.header.receiver !== null) {
-                const input = rows.expressions.at(rows.argument(meaning.first, 0));
-                if (!is<Building>(input.meaning)) continue;
-                const receiver = input.node;
-                const call = this.bindings.syntax().production(row.node);
-                if (!is<Call>(call)) throw new Error("Missing receiver call");
-                const callee = call.callee.of(row.node);
-                const method = this.bindings.nameNode(meaning.target.declaration);
-                this.receivers.insert(receiver.position, 0, callee.position);
-                this.methods.insert(callee.position, 0, method.position);
+            if (is<FunctionReference>(meaning)) {
+                const target = this.request(selectedKey(meaning.target), site, reports);
+                if (target === null) return false;
+                appendRow(this.conversions, new Conversion(target, row.type, site));
             }
+            if (!is<DirectCall>(meaning)) continue;
+            if (this.request(selectedKey(meaning.target), site, reports) === null) return false;
+            if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
-        return this.expand(headers, declaration, start, reports);
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
+            if (!this.read(headers, rowAt(rows.arrows, i), reports)) return false;
+        }
+        return true;
+    }
+
+    calls(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, body: TypedBody, reports: mut<Reports>): boolean {
+        const start = this.layouts.count();
+        return this.read(headers, body, reports) && this.expand(headers, declaration, start, reports);
     }
 
     expand(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, start: uint32,
@@ -152,6 +175,8 @@ export class Demand {
             const site = this.span(this.bindings.nameNode(owner));
             if (!this.layouts.expand(headers, type, site, reports)) return false;
             if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
+            const callable = headers.types().kind(type).same(kindCallable);
+            if (callable && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
             const hook = this.layouts.hook(headers, type);
             if (hook !== null) {
                 if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);

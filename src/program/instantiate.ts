@@ -1,33 +1,50 @@
 import type { IdList } from "../base/id-list.js";
-import type { Arena } from "../base/arena.js";
-import type { Table } from "../base/table.js";
-import type { Body, BodyRows } from "../core/body.js";
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { Table } from "../base/table.js";
+import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import type { InstanceKey } from "../core/key.js";
+import { ClosureKey, type InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
 import { substitute } from "../instances/substitute.js";
-import type { References, Template } from "../instances/template.js";
-import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
+import { Arrows } from "../lowering/closures.js";
+import { Error, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
+import type { Types } from "../types/formation.js";
 import { bind, project } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { DimensionSites } from "./sites.js";
 
+// What the templates of one graph share. An application here can be open.
+export class Shared {
+    applications: Table<InstanceKey, InstanceKey>;
+    constants: Arena<Constant>;
+    arrows: Arrows;
+    conversions: List<Conversion>;
+
+    constructor() {
+        this.applications = new Table<InstanceKey, InstanceKey>();
+        this.constants = new Arena<Constant>();
+        this.arrows = new Arrows(0);
+        this.conversions = createList<Conversion>();
+    }
+}
+
 export class Expansion {
     private readonly template: borrow<Template, template>;
-    private readonly applications: borrow<Table<InstanceKey, InstanceKey>, applications>;
-    private readonly constants: borrow<Arena<Constant>, constants>;
+    private readonly shared: borrow<Shared, shared>;
     private readonly site: Span;
 
-    constructor(template: Template, applications: Table<InstanceKey, InstanceKey>, constants: Arena<Constant>, site: Span) {
+    constructor(template: Template, shared: Shared, site: Span) {
         this.template = template;
-        this.applications = applications;
-        this.constants = constants;
+        this.shared = shared;
         this.site = site;
     }
 
@@ -37,7 +54,7 @@ export class Expansion {
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const id = calls.at(i);
             if (map.targets.lookup(id.position, 0) !== null) continue;
-            const key = project(headers, context, this.applications.at(id), this.site, reports);
+            const key = project(headers, context, this.shared.applications.at(id), this.site, reports);
             if (key === null) return false;
             if (key.actuals.open || (key.owner !== null && headers.types().open(key.owner))) {
                 throw new Error("Open application in a closed body");
@@ -49,30 +66,63 @@ export class Expansion {
         return true;
     }
 
-    build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): Body | null {
-        const context = bind(headers, key, this.site, reports);
-        if (context === null) return null;
+    // False if the work is refused.
+    private types(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
+        reports: mut<Reports>): boolean {
         const references: borrow<References> = this.template.references;
-        const rows: borrow<BodyRows> = this.template.code.body.rows;
-        if (!reports.admitWork(chargeSpecialization, rows.operations.count(), this.site)) return null;
-        if (!reports.admitWork(chargeSpecialization, references.types.count(), this.site)) return null;
-        const start = demand.layouts.count();
-        let map = new Relocation(this.template.constants, output.count());
+        if (!reports.admitWork(chargeSpecialization, references.types.count(), this.site)) return false;
         for (let i: uint32 = 0; i < references.types.count(); i += 1) {
             const type = references.types.at(i);
             if (map.types.lookup(type.position, 0) !== null) continue;
             const result = context.project(headers, type, this.site, reports);
-            if (result === null) return null;
+            if (result === null) return false;
             if (headers.types().open(result)) throw new Error("Open type in a closed body");
             map.types.insert(type.position, 0, result.position);
             demand.layouts.include(headers, result);
         }
-        const sites = new DimensionSites(demand.bindings.syntax());
-        const dimensions = new Dimensions(this.constants, sites, this.site);
-        if (!checks(headers.editTypes(), rows, map, dimensions, reports)) return null;
+        return true;
+    }
+
+    // The rows that all bodies of the group share.
+    private share(types: Types, demand: mut<Demand>, map: Relocation, output: mut<Arena<Constant>>): void {
+        const range = this.template.range;
+        for (let i: uint32 = 0; i < range.constants.count; i += 1) {
+            output.add(map.value(types, this.shared.constants.at(new Id<Constant>(range.constants.first + i))));
+        }
+        for (let i: uint32 = 1; i < this.template.code.count(); i += 1) {
+            const arrow = new Id<ClosureKey>(range.closures + i - 1);
+            demand.arrows.add(this.shared.arrows.node(arrow), map.type(this.shared.arrows.type(arrow)));
+        }
+        for (let i: uint32 = 0; i < range.conversions.count; i += 1) {
+            const row = rowAt(this.shared.conversions, range.conversions.first + i);
+            appendRow(demand.conversions, new Conversion(map.instance(row.target), map.type(row.type), row.site));
+        }
+    }
+
+    // The function and its arrows.
+    build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
+        reports: mut<Reports>): List<Body> | null {
+        const context = bind(headers, key, this.site, reports);
+        if (context === null) return null;
+        const code: borrow<GroupCode> = this.template.code;
+        const start = demand.layouts.count();
+        let map = new Relocation(this.template.range, output.count(), demand.arrows.count());
+        if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
-        return substitute(headers.types(), this.template, map, this.constants, output);
+        const sites = new DimensionSites(demand.bindings.syntax());
+        const dimensions = new Dimensions(this.shared.constants, sites, this.site);
+        let bodies = createList<Body>();
+        let valid = true;
+        for (let i: uint32 = 0; i < code.count(); i += 1) {
+            const body: borrow<Body> = code.at(i).body;
+            if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
+            map.begin();
+            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) appendRow(bodies, substitute(headers.types(), body, map));
+            else valid = false;
+            if (reports.stopped()) return null;
+        }
+        this.share(headers.types(), demand, map, output);
+        return valid ? move(bodies) : null;
     }
 }

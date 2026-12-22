@@ -1,15 +1,17 @@
 import type { Arena } from "../base/arena.js";
+import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Facts } from "../flow/facts.js";
 import { NumericDomain } from "../names/standard.js";
 import type { NumericBits } from "../platform/bits.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { opGreater, opGreaterEqual, opLess, opLessEqual, type NumericOperator } from "../syntax/operators.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
     relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { type StaticRead, type Building, type Projection, type View, Tested, type DefaultObject, type Transfer, Calculation, Choice, Comparison,
+import { type StaticRead, type Building, type Projection, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, Element, FinFrom, Present, Read, ShortCircuit,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId } from "./locals.js";
@@ -52,17 +54,32 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | Building | Projection | View | DefaultObject | Transfer
+function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | DefaultObject | Transfer
     | ErrorValue | Faulty): null { return null; }
+
+// What is known about a `const` around an arrow.
+class KnownOutside implements ImplicitlyCopyable {
+    readonly value: Value;
+    readonly body: KnownBody | null;
+
+    constructor(value: Value, body: KnownBody | null) {
+        this.value = value;
+        this.body = body;
+    }
+}
 
 // Facts refer to the initializer in this same body, so a local and its initializer cannot disagree.
 export class Known {
     private values: Table<TypedExpression, Value>;
     private locals: Facts<Local, TypedExpression>;
+    private outsides: PairIndex;
+    private outside: List<KnownOutside>;
 
     constructor() {
         this.values = new Table<TypedExpression, Value>();
         this.locals = new Facts<Local, TypedExpression>();
+        this.outsides = new PairIndex();
+        this.outside = createList<KnownOutside>();
     }
 
     mark(): uint32 { return this.locals.mark(); }
@@ -74,6 +91,49 @@ export class Known {
 
     bind(this: mut<Known>, local: LocalId, value: ExpressionId): void {
         this.locals.set(local, value);
+    }
+
+    enclose(this: mut<Known>, local: LocalId, value: Value, body: KnownBody | null): void {
+        this.outsides.insert(local.position, 0, rowCount(this.outside));
+        appendRow(this.outside, new KnownOutside(value, body));
+    }
+
+    private around(local: LocalId): KnownOutside | null {
+        const position = this.outsides.lookup(local.position, 0);
+        return position === null ? null : rowAt(this.outside, position);
+    }
+
+    local(rows: Arena<TypedExpression>, local: LocalId): Value {
+        const initializer = this.locals.get(local);
+        if (initializer !== null) return this.value(rows, initializer);
+        const outer = this.around(local);
+        return outer === null ? null : outer.value;
+    }
+
+    localBody(rows: Arena<TypedExpression>, local: LocalId): KnownBody | null {
+        const initializer = this.locals.get(local);
+        if (initializer !== null) return this.body(rows, initializer);
+        const outer = this.around(local);
+        return outer === null ? null : outer.body;
+    }
+
+    // The body of a function value that was made from an arrow or a declared function.
+    body(rows: Arena<TypedExpression>, id: ExpressionId): KnownBody | null {
+        let current = id;
+        while (true) {
+            const meaning = rows.at(current).meaning;
+            if (is<ArrowValue>(meaning)) return meaning.arrow;
+            if (is<FunctionReference>(meaning)) return meaning.target;
+            if (is<Transfer>(meaning)) current = meaning.operand;
+            else if (is<Read>(meaning)) {
+                const initializer = this.locals.get(meaning.local);
+                if (initializer === null) {
+                    const outer = this.around(meaning.local);
+                    return outer === null ? null : outer.body;
+                }
+                current = initializer;
+            } else return null;
+        }
     }
 
     value(rows: Arena<TypedExpression>, id: ExpressionId): Value {
@@ -100,10 +160,7 @@ export class Known {
 
     private derive(rows: Arena<TypedExpression>, meaning: Meaning): Value {
         if (is<Scalar>(meaning) || is<string>(meaning)) return null;
-        if (is<Read>(meaning)) {
-            const initializer = this.locals.get(meaning.local);
-            return initializer === null ? null : this.value(rows, initializer);
-        }
+        if (is<Read>(meaning)) return this.local(rows, meaning.local);
         if (is<Present>(meaning)) return this.value(rows, meaning.source);
         if (is<Tested>(meaning)) return meaning.known === null ? null : truth(meaning.known);
         if (is<Negation>(meaning)) {

@@ -202,16 +202,6 @@ export class Storage {
         return this.all(region, slot.type, slot.content.owned());
     }
 
-    // The cells of the loans that the hook of a value can reach.
-    cleaned(this: mut<Storage>, region: RegionId, type: TypeId): IdList<Region> {
-        let result = new IdList<Region>();
-        const count = this.evidence.loanCount(type);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            if (this.evidence.loan(type, position).cleanup) result.append(this.position(region, type, position));
-        }
-        return move(result);
-    }
-
     // Whether the caller or the creator of the closure has provided the slot.
     given(root: uint32): boolean {
         const role = this.body.rows.slots.at(new Id<Slot>(root)).role;

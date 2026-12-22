@@ -1,12 +1,15 @@
 import { IdList } from "../base/id-list.js";
-import { Call } from "../core/call.js";
+import { Call, ValueTarget } from "../core/call.js";
 import { Origin, roleWritten } from "../core/origin.js";
+import type { BodyId } from "../core/key.js";
 import type { Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { SlotId } from "../core/slot.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import type { DirectCall, TypedExpression } from "../typing/expressions.js";
+import type { DirectCall, KnownBody, TypedExpression, ValueCall } from "../typing/expressions.js";
+import { Selected } from "../typing/targets.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Frame } from "./frame.js";
 import { resultOfExpression } from "./values.js";
 
@@ -32,6 +35,25 @@ export function invoke(frame: mut<Frame>, row: TypedExpression, call: DirectCall
     const scope = frame.scope();
     const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
     const target = frame.targets.instance(call.target);
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
+    return result;
+}
+
+function bodyOf(frame: Frame, known: KnownBody | null): BodyId | null {
+    if (known === null) return null;
+    return is<Selected>(known) ? frame.targets.instance(known) : frame.closure(known);
+}
+
+// The function lies below the arguments.
+export function invokeValue(frame: mut<Frame>, row: TypedExpression, type: TypeId, call: ValueCall,
+    values: mut<List<Taken | null>>): SlotId | null {
+    const run = argumentsOf(frame, call.count, values);
+    const callee = popRow(values);
+    if (run === null || callee === null) return null;
+    const mode = frame.targets.output(type);
+    const scope = frame.scope();
+    const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
+    const target = new ValueTarget(callee, bodyOf(frame, call.known));
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

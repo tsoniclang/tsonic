@@ -7,6 +7,7 @@ import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
 import { Family } from "../names/symbol.js";
 import { choose } from "./candidates.js";
+import { FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
 import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./calls.js";
@@ -15,8 +16,22 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Pattern } from "./patterns.js";
-import { Explicit } from "./transfers.js";
+import { Explicit, type Grant } from "./transfers.js";
+import type { Destination } from "./findings.js";
 import { faulty } from "./operands.js";
+
+// An argument with what the parameter takes.
+class Given implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly grant: Grant;
+    readonly input: Destination;
+
+    constructor(value: ExpressionId, grant: Grant, input: Destination) {
+        this.value = value;
+        this.grant = grant;
+        this.input = input;
+    }
+}
 
 export class Apply implements ImplicitlyCopyable {
     readonly invocation: Invocation;
@@ -75,6 +90,7 @@ export class Apply implements ImplicitlyCopyable {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
+        if (is<FunctionValue>(target)) return this.value(context, rows, target, given, reports);
         return this.direct(context, rows, target, given, reports);
     }
 
@@ -91,20 +107,54 @@ export class Apply implements ImplicitlyCopyable {
         const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
-            const grant = target.grant(context, i);
-            const id = grant.source(rows, given.pop());
-            inputs.append(id);
-            const argument = rows.expressions.at(id);
-            const source = invocation.argument(context.bindings.syntax(), i);
-            if (!grant.accepts(context, rows, argument, reports)
-                || !target.input(context, i).fits(context, source, argument.type, reports)) {
-                valid = false;
-            }
-            if (grant.mode.mutable()) context.flow.exclusive(rows, id, site, reports);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i));
+            const id = this.argument(context, rows, next, i, reports);
+            if (id === null) valid = false;
+            else inputs.append(id);
             if (reports.stopped()) break;
         }
         if (!valid) return faulty(context, rows, node);
         const selected = rows.call(target.target, target.receiver, inputs);
-        return rows.expression(node, target.result, selected);
+        const id = rows.expression(node, target.result, selected);
+        return noteFunction(context, rows, id);
+    }
+
+    // The callee was evaluated first. A call that changes a capture needs it exclusively.
+    private value(context: mut<Context>, rows: mut<TypedRows>, target: FunctionValue, given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>): ExpressionId {
+        const invocation = this.invocation;
+        const node = invocation.node;
+        const site = context.bindings.syntax().span(node);
+        let inputs = new IdList<TypedExpression>();
+        let valid = true;
+        if (rows.changes(target.callee)) context.flow.exclusive(rows, target.callee, site, reports);
+        for (let i: uint32 = 0; i < invocation.count(); i += 1) {
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i));
+            const id = this.argument(context, rows, next, i, reports);
+            if (id === null) valid = false;
+            else inputs.append(id);
+            if (reports.stopped()) break;
+        }
+        if (!valid) return faulty(context, rows, node);
+        const result = context.headers.types().resultType(target.type);
+        const call = rows.valueCall(target.callee, inputs);
+        const id = rows.expression(node, result, call);
+        return noteFunction(context, rows, id);
+    }
+
+    // Null if the parameter does not take the argument.
+    private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given,
+        position: uint32, reports: mut<Reports>): ExpressionId | null {
+        const grant = given.grant;
+        const id = grant.source(rows, given.value);
+        const value = rows.expressions.at(id);
+        const syntax = context.bindings.syntax();
+        const source = this.invocation.argument(syntax, position);
+        const valid = grant.accepts(context, rows, value, reports)
+            && given.input.fits(context, source, value.type, reports)
+            && (grant.mode.mutable() || settled(context, rows, id, reports));
+        const site = syntax.span(this.invocation.node);
+        if (grant.mode.mutable()) context.flow.exclusive(rows, id, site, reports);
+        return valid ? id : null;
     }
 }

@@ -330,7 +330,7 @@
             "        }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(local)", "start": 450, "end": 465, "related": [{ "at": "local", "start": 459, "end": 464 }] }
+            { "code": "ORIGIN02", "at": "new View(local)", "start": 450, "end": 465, "related": [{ "at": "let local: int32 = 41;", "start": 361, "end": 383 }] }
           ]
         }
       ]
@@ -360,7 +360,7 @@
             "        }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(local)", "start": 413, "end": 428, "related": [{ "at": "local", "start": 422, "end": 427 }] }
+            { "code": "ORIGIN02", "at": "new View(local)", "start": 413, "end": 428, "related": [{ "at": "let local: int32 = 41;", "start": 361, "end": 383 }] }
           ]
         }
       ]

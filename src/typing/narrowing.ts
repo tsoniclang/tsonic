@@ -14,7 +14,7 @@ import { partition } from "../types/patterns.js";
 import { kindNever } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { type ExpressionId, Negation, Tested, View } from "./expressions.js";
+import { type ExpressionId, Negation, Read, Tested, View } from "./expressions.js";
 
 type States = Facts<Region, TypeRow>;
 export type Exits = Paths<Region, TypeRow>;
@@ -113,20 +113,25 @@ export class Narrowing {
         return place === null ? null : this.facts.get(place);
     }
 
-    exclusive(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.
+    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
         const view = rows.expressions.at(id).meaning;
+        const fact = is<Read>(view) ? this.current(rows, id) : null;
+        if (fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type)) return;
         this.remove(rows, id, is<View>(view) && view.payload, site, reports);
     }
 
-    // A place that has just got a value has the arms of that value.
-    assign(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, type: TypeId, site: Span, reports: mut<Reports>): void {
+    // The place has just got a value. The fact is what this value says about it.
+    assign(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, fact: TypeId | null, site: Span, reports: mut<Reports>): void {
         this.invalidate(rows, id, site, reports);
         const place = rows.places.stable(id);
-        if (place !== null && !type.same(rows.expressions.at(id).type)) this.facts.set(place, type);
+        if (place !== null && fact !== null) this.facts.set(place, fact);
     }
 
     // A write to a field cannot change its containing union's active arm.
-    invalidate(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    invalidate(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
         this.remove(rows, id, false, site, reports);
     }
 

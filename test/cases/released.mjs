@@ -30,7 +30,7 @@ function contractOf(api, { instance, module, revision, text, operations }) {
 const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");
 
-function build(api, { modules, roots, library, maps, prelude, limits }) {
+export function build(api, { modules, roots, library, maps, prelude, limits }) {
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
     const inputs = modules.map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes,
@@ -64,7 +64,7 @@ function exportsOf(api, result, project) {
     return names;
 }
 
-function outcomeOf(api, result, project) {
+export function outcomeOf(api, result, project) {
     const paths = new Map(project.modules.map((row, i) => [marked(row.path, i), [row.instance, row.module]]));
     switch (api.outcomeKind(result)) {
         case "Accepted":

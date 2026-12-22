@@ -14,7 +14,7 @@ function addContract(api, project, { instance, module, revision, text, operation
     }
 }
 
-function build(api, { modules, roots, library, maps, prelude, limits }) {
+export function build(api, { modules, roots, library, maps, prelude, limits }) {
     const project = api.createProject(!library, prelude);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
@@ -31,7 +31,7 @@ function build(api, { modules, roots, library, maps, prelude, limits }) {
 
 const place = ({ instance, module, start, end }) => ({ module: [instance, module], start, end });
 
-function outcomeOf(api, { program, issue, diagnostics, limit }) {
+export function outcomeOf(api, { program, issue, diagnostics, limit }) {
     if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
     if (issue !== null) return { invalid: { ...issue } };
     if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };

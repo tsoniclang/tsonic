@@ -70,7 +70,7 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
     const instance = demand.reserveDefinition(headers, id, source.reports);
     if (instance === null || !demand.contracts(headers, source.reports)) throw new Error("Missing instance");
     const constants = new Arena<Constant>();
-    const evidence = new BodyEvidence(bindings.syntax(), constants, demand, headers, instance);
+    const evidence = new BodyEvidence(constants, demand, headers, instance);
     let type = headers.bodyResult(id);
     if (is<Constructor>(bindings.syntax().production(bindings.definition(id)))) {
         const parent = bindings.parent(id);

@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Capture, ClosureBuild } from "../core/build.js";
-import { BuiltInTarget, type Call } from "../core/call.js";
-import type { ExternalKey, InstanceKey } from "../core/key.js";
+import { BuiltInTarget, type Call, ValueTarget } from "../core/call.js";
+import type { BodyId, ExternalKey, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -13,9 +13,10 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending, Reach } from "./access.js";
+import { dutyFinish } from "./evidence.js";
+import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,
+    partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
-import { captureNumber, closureOwner, instanceOwner, type Owner, type Replacements, shareBehind, shareFirst,
-    type ShareId, shareLoan } from "./replacement.js";
 import type { SupportId } from "./supports.js";
 
 // A region that a function gets, and which part of its input that is.
@@ -56,14 +57,14 @@ class Exposure {
             // Loans of several types are behind it.
             if (!ledger.storage.regions.at(region).refers() || !ledger.storage.behind(region)) return;
             const target = ledger.storage.target(region);
-            if (first === null && !this.nested(ledger, region)) this.add(shareBehind, target);
+            if (first === null && !this.nested(ledger, region)) this.add(partBehind, target);
             return;
         }
         for (let position: uint32 = 0; position < ledger.evidence.loanCount(type); position += 1) {
             if (ledger.evidence.loan(type, position).access.read()) continue;
             const cell = ledger.storage.position(region, type, position);
             const support = ledger.supportOf(held, cell);
-            this.entries(ledger, support, first === null ? shareBehind : first + position);
+            this.entries(ledger, support, first === null ? partBehind : first + position);
         }
     }
 
@@ -76,11 +77,11 @@ class Exposure {
     read(this: mut<Exposure>, ledger: mut<Ledger>, held: Lending, slot: SlotId): void {
         const region = ledger.storage.slot(slot);
         const content = ledger.body.rows.slots.at(slot).content;
-        if (content.owned()) this.positions(ledger, held, region, shareFirst);
+        if (content.owned()) this.positions(ledger, held, region, partFirst);
         else if (content.mutable()) {
             const cell = ledger.storage.cell(region);
             const support = ledger.supportOf(held, cell);
-            this.entries(ledger, support, shareLoan);
+            this.entries(ledger, support, partLoan);
         }
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const next = rowAt(this.rows, position).region;
@@ -92,38 +93,51 @@ class Exposure {
 
 // What one body does to the whole of what it has got. A round of a loop only adds to it.
 export class Handover {
-    private readonly owner: Owner;
-    private replacements: mut<Replacements, replacements>;
+    readonly owner: Owner;
+    demands: mut<Demands, demands>;
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
+    private kept: PairIndex;
     // False in a walk that only gives facts.
     active: boolean;
 
-    constructor(owner: Owner, replacements: mut<Replacements>) {
+    constructor(owner: Owner, demands: mut<Demands>) {
         this.owner = owner;
-        this.replacements = replacements;
+        this.demands = demands;
         this.refused = new PairIndex();
+        this.kept = new PairIndex();
         this.active = true;
     }
 
+    // False if the operation was here in an earlier round.
+    first(this: mut<Handover>, operation: OperationId): boolean {
+        return this.kept.insert(0xffff_ffff, operation.position, 0) === null;
+    }
+
+    // Somebody keeps a loan that `by` has put into an input: this body, or `callee` if it does.
+    refuse(this: mut<Handover>, callee: DemandId | null, by: OperationId, finding: Misuse): void {
+        const key: uint32 = callee === null ? 0 : callee.position + 1;
+        if (this.kept.insert(key, by.position, 0) === null) this.demands.refuse(callee, finding);
+    }
+
     // The function does it by itself, or `callee` does it if it replaces its share.
-    private record(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId, callee: ShareId | null, by: OperationId): void {
+    private record(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId, callee: DemandId | null, by: OperationId): void {
         if (!this.active) return;
         const code = receiver(ledger, region);
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;
             if (this.refused.insert(key, by.position, 0) === null) {
-                this.replacements.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()));
+                this.demands.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()));
             }
         }
         const share = this.share(ledger, region);
         if (share === null) return;
-        if (callee === null) this.replacements.replace(share);
-        else this.replacements.pass(callee, share);
+        if (callee === null) this.demands.mark(share);
+        else this.demands.pass(callee, share);
     }
 
     // Null if the region is not the whole of something that the caller has lent.
-    private share(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId): ShareId | null {
+    private share(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId): DemandId | null {
         const row = ledger.storage.regions.at(region);
         const cell = row.parent;
         if (cell === null || !row.refers()) return null;
@@ -134,17 +148,19 @@ export class Handover {
         if (is<InputSlot>(role)) input = role.position;
         else if (is<CaptureSlot>(role)) input = captureNumber(role.position);
         else return null;
-        if (ledger.storage.behind(cell)) return this.replacements.share(this.owner, input, shareBehind);
-        if (!slot.content.owned()) return this.replacements.share(this.owner, input, shareLoan);
+        if (ledger.storage.behind(cell)) return this.demands.node(this.owner, input, partBehind);
+        if (!slot.content.owned()) return this.demands.node(this.owner, input, partLoan);
         const base = ledger.storage.slot(root);
         for (let position: uint32 = 0; position < ledger.evidence.loanCount(slot.type); position += 1) {
             if (!ledger.storage.position(base, slot.type, position).same(cell)) continue;
-            return this.replacements.share(this.owner, input, shareFirst + position);
+            return this.demands.node(this.owner, input, partFirst + position);
         }
         return null;
     }
 
+    // Nobody can replace a value that has to be finished. The write itself is refused.
     wrote(this: mut<Handover>, ledger: mut<Ledger>, reach: Reach, operation: OperationId): void {
+        if (ledger.evidence.duty(reach.type).same(dutyFinish)) return;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const region = rowAt(reach.ends, position).region;
             this.record(ledger, region, null, operation);
@@ -153,7 +169,10 @@ export class Handover {
 
     called(this: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
         const target = row.target;
-        const owner = is<Id<InstanceKey>>(target) ? instanceOwner(target) : null;
+        let body: BodyId | null = null;
+        if (is<Id<InstanceKey>>(target)) body = target;
+        else if (is<ValueTarget>(target)) body = target.known;
+        const owner = body === null ? null : ownerOf(body);
         const asked = is<Id<ExternalKey> | BuiltInTarget>(target);
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
             const value: Taken = ledger.body.rows.taken.at(ledger.body.rows.pool.at(row.inputs, position));
@@ -178,7 +197,7 @@ export class Handover {
         if (filler === null) return;
         for (let position: uint32 = 0; position < rowCount(exposure.rows); position += 1) {
             const row = rowAt(exposure.rows, position);
-            const callee = owner === null ? null : this.replacements.share(owner, input, row.part);
+            const callee = owner === null ? null : this.demands.node(owner, input, row.part);
             this.record(ledger, row.region, callee, filler);
         }
     }

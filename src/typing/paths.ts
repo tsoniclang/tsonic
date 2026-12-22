@@ -3,6 +3,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Region, type RegionId, Regions } from "../flow/regions.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { Building, Element, type ExpressionId, type Meaning, Projection, Read, View } from "./expressions.js";
+import type { LocalId } from "./locals.js";
 
 // Expression ids describe individual evaluations. A region can be shared by later evaluations.
 export class Places {
@@ -22,6 +23,9 @@ export class Places {
         const position = this.names.lookup(id.position, 0);
         return position === null ? null : new Id<Region>(position);
     }
+
+    // The place of a local, if somebody has used it.
+    local(id: LocalId): RegionId | null { return this.regions.rootAt(id.position + 1); }
 
     stable(id: ExpressionId): RegionId | null {
         const path = this.at(id);

@@ -243,8 +243,6 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
-| `capture(closure, position)` | what the body of the closure does with it: read or written. Whether the closure owns it is in the `Capture`. |
-| `escapes(closure)` | can the environment outlive the frame that made it |
 
 A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.
 
@@ -289,12 +287,12 @@ A closed instance appears once for each distinct declaration, owner type and arg
 | origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
 **Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/nesting` answers for each temporary whether that is correct:
-1. The temporary is written by one operation and taken or read once, in the same block.
-2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs.
+1. The temporary is written by one operation and taken or read once, in the same block. A `Write` of the whole temporary is such an operation.
+2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs. `Pin` and `Unpin` do not count, because they do nothing.
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
 4. The temporary occurs in no release that is not plain, and does not live across a suspension.
 
-A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`.
+A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
 

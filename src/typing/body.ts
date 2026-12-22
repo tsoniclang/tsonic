@@ -1,10 +1,12 @@
 import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
+import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, DirectCall, type ExpressionId, type Meaning, TypedExpression, View } from "./expressions.js";
+import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -19,8 +21,10 @@ export class Boundary implements ImplicitlyCopyable {
     readonly arguments: uint32;
     readonly actions: uint32;
     readonly known: uint32;
+    readonly arrows: uint32;
+    readonly captures: uint32;
 
-    constructor(rows: TypedRows, inputs: uint32, actions: uint32) {
+    constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
         this.declarations = rows.locals.mark();
         this.expressions = rows.expressions.count();
@@ -28,6 +32,17 @@ export class Boundary implements ImplicitlyCopyable {
         this.arguments = inputs;
         this.actions = actions;
         this.known = rows.known.mark();
+        this.arrows = rowCount(rows.arrows);
+        this.captures = captures;
+    }
+}
+
+// Rows of the expressions that a repeated round types again.
+function discard(table: mut<PairIndex>, expressions: uint32): void {
+    let kept = table.count();
+    while (kept !== 0 && table.leftAt(kept - 1) >= expressions) {
+        table.pop();
+        kept -= 1;
     }
 }
 
@@ -39,6 +54,12 @@ export class TypedRows {
     refused: PairIndex;
     // The roots of the expressions that are reached and can fail.
     private failing: PairIndex;
+    // The places that a write, a move or a loan for change names.
+    private written: PairIndex;
+    // The function expressions whose call changes something that the function captured.
+    private changing: PairIndex;
+    arrows: List<TypedBody>;
+    private captures: List<CapturedPlace>;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -51,20 +72,28 @@ export class TypedRows {
         this.installations = new PairIndex();
         this.refused = new PairIndex();
         this.failing = new PairIndex();
+        this.written = new PairIndex();
+        this.changing = new PairIndex();
+        this.arrows = createList<TypedBody>();
+        this.captures = createList<CapturedPlace>();
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
     }
 
-    boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count()); }
+    boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures)); }
 
     rewind(this: mut<TypedRows>, mark: Boundary): void {
         while (this.statements.count() > mark.statements) this.statements.pop();
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
         this.places.discardFrom(mark.expressions);
-        while (this.failing.count() !== 0 && this.failing.leftAt(this.failing.count() - 1) >= mark.expressions) this.failing.pop();
+        discard(this.failing, mark.expressions);
+        discard(this.written, mark.expressions);
+        discard(this.changing, mark.expressions);
+        while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
+        while (rowCount(this.captures) > mark.captures) popRow(this.captures);
         this.known.rewind(mark.expressions, mark.known);
         while (this.expressions.count() > mark.expressions) this.expressions.pop();
         this.locals.discardFrom(mark.locals, mark.declarations);
@@ -82,6 +111,32 @@ export class TypedRows {
         const meaning = this.expressions.at(id).meaning;
         if (is<View>(meaning)) this.failing.insert(meaning.base.position, 0, 0);
         this.failing.insert(id.position, 0, 0);
+    }
+
+    write(this: mut<TypedRows>, id: ExpressionId): void { this.written.insert(id.position, 0, 0); }
+    writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }
+    change(this: mut<TypedRows>, id: ExpressionId): void { this.changing.insert(id.position, 0, 0); }
+    changes(id: ExpressionId): boolean { return this.changing.lookup(id.position, 0) !== null; }
+
+    expressionAt(position: uint32): ExpressionId { return new Id<TypedExpression>(position); }
+
+    arrow(this: mut<TypedRows>, body: owned<TypedBody>, places: List<CapturedPlace>, node: NodeId, moving: boolean): ArrowValue {
+        const position = rowCount(this.arrows);
+        const first = rowCount(this.captures);
+        appendRow(this.arrows, move(body));
+        for (let i: uint32 = 0; i < rowCount(places); i += 1) {
+            const place = rowAt(places, i);
+            appendRow(this.captures, place);
+        }
+        return new ArrowValue(node, position, first, rowCount(places), moving);
+    }
+
+    captured(arrow: ArrowValue, position: uint32): CapturedPlace { return rowAt(this.captures, arrow.first + position); }
+
+    valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
+        const first = this.arguments.count();
+        this.append(inputs);
+        return new ValueCall(callee, first, inputs.count(), this.changes(callee), this.known.body(this.expressions, callee));
     }
 
     fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }

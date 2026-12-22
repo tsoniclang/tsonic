@@ -69,7 +69,8 @@ export function receiver(context: Context, rows: mut<TypedRows>, node: NodeId, r
         return rows.expression(node, type, new Read(local));
     }
     const syntax = context.bindings.syntax();
-    if (is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))) {
+    // An object under construction cannot be captured.
+    if (context.arrow === null && is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))) {
         return rows.expression(node, enclosingType(context), new Building());
     }
     reports.report(Finding.plain(issueFIELD03, syntax.span(node), null));

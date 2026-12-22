@@ -6,14 +6,16 @@ import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.
 import type { Span } from "../source/span.js";
 import type { ExternalSlot } from "../syntax/external-slot.js";
 import type { NodeId } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
-import { ClassType, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
+import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 
 import { CallableHeader, FieldHeader, type Header, type Declarations, type MemberEvidence } from "./publication.js";
 import type { SignatureFormation } from "./annotations.js";
+import { CallableOrigins, resultBinding } from "./origins.js";
 
 export class Headers {
     private table: mut<Types, types>;
@@ -71,6 +73,16 @@ export class Headers {
     at(id: DeclarationId): Header | null { return this.declarations.at(id); }
     typeAt(node: NodeId): TypeId | null { return this.formation.annotations.get(node); }
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
+    parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
+
+    // An arrow with a written result. Its body is checked after the headers, so its signature forms here.
+    arrow(this: mut<Headers>, bindings: Bindings, node: NodeId, parameters: ParameterList, result: TypeId,
+        reports: mut<Reports>): TypeId | null {
+        const origins = new CallableOrigins(node, null, null, parameters, result);
+        const binding = resultBinding(bindings, this.table, this.formation.annotations.loans, origins, reports);
+        return binding === null ? null : this.table.callable(parameters, result, binding);
+    }
+
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
 

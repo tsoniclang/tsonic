@@ -22,7 +22,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
-| instances/template | Verified body, its constant range and references to types and selected targets | Checking syntax |
+| instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |

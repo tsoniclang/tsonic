@@ -2,17 +2,18 @@ import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { lower } from "../lowering/lower.js";
+import { arrowsOf, lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { is, move, type mut, type owned } from "../platform/core.js";
+import type { List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypedBody } from "../typing/body.js";
-import { checkBody } from "../typing/check.js";
-import { Context, unwritten } from "../typing/context.js";
+import { ArrowBodies, checkBody } from "../typing/check.js";
+import { Context, Unit, unwritten } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
@@ -34,9 +35,12 @@ export class Source {
     }
 
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
-        reports: mut<Reports>): Body | null {
+        reports: mut<Reports>): List<Body> | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) return null;
-        return lower(this.body, new ResolvedTargets(headers, demand), constants, reports);
+        const arrows = arrowsOf(this.body.rows, demand.arrows.count());
+        const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
+        demand.arrows.append(arrows);
+        return move(lowered);
     }
 }
 
@@ -50,7 +54,8 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     } else if (!is<Constructor>(data)) return unwritten(node);
     const result = headers.bodyResult(id);
     if (result === null) return unwritten(node);
-    let context = new Context(bindings, headers, id, result);
+    const bodies = new ArrowBodies();
+    let context = new Context(bindings, headers, bodies, new Unit(id, null, result));
     const body = checkBody(context, reports);
     return body === null ? null : new Source(id, move(body));
 }
