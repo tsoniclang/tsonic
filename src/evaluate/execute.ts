@@ -1,5 +1,5 @@
 import { formBlock, formFor, formIf, formReturn, formThrow, formTry, formWhile } from "../syntax/forms.js";
-import { jumpExit } from "../check/control.js";
+import { type ExitReason, exitNormal, exitBreak, exitThrow, exitReturn, jumpExit } from "../check/control.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { CaptureId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -9,21 +9,21 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type LanguageError, type Location, type CallId, releaseStored, type RuntimeValue, type Stored,
-    storedLocation } from "../types/value.js";
-import { type Jump, jumpKind, type ReturnKind } from "../check/operations.js";
+    storedLocation, thrownError } from "../types/value.js";
+import { jumpKind } from "../check/operations.js";
 import type { Calls, CallStorage } from "./slots.js";
 
-type Exit = ReturnKind | LanguageError | Jump | null;
-
 class Resume {
-    readonly exit: Exit;
+    readonly exit: ExitReason;
     readonly result: Stored;
     readonly jump: NodeId | null;
+    readonly target: NodeId | null;
 
-    constructor(exit: owned<Exit>, result: owned<Stored>, jump: NodeId | null) {
+    constructor(exit: ExitReason, result: owned<Stored>, jump: NodeId | null, target: NodeId | null) {
         this.exit = exit;
         this.result = result;
         this.jump = jump;
+        this.target = target;
     }
 }
 
@@ -100,8 +100,9 @@ export class Activation {
     private awaiting: Awaiting;
     private taken: boolean;
     private started: boolean;
-    private exit: Exit;
+    private exit: ExitReason;
     private jump: NodeId | null;
+    private target: NodeId | null;
     private regions: uint32;
     private throwing: NodeId | null;
     private obligations: boolean;
@@ -118,8 +119,9 @@ export class Activation {
         this.awaiting = statementInput;
         this.taken = false;
         this.started = false;
-        this.exit = null;
+        this.exit = exitNormal;
         this.jump = null;
+        this.target = null;
         this.regions = 0;
         this.throwing = null;
         this.obligations = false;
@@ -141,30 +143,33 @@ export class Activation {
     }
 
     depth(): uint32 { return rowCount(this.control); }
-    output(calls: Calls, builder: BodyBuilder): RuntimeValue | null { return calls.read(builder.constants, this.result); }
+    output(calls: Calls, builder: BodyBuilder): RuntimeValue | null { return this.failed() ? null : calls.read(builder.constants, this.result); }
     outputLocation(): Location | null { return storedLocation(this.result); }
     returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }
     protected(): boolean { return this.regions !== 0 || this.obligations; }
 
-    failed(): boolean {
-        return this.exit !== "Return" && this.exit !== null && this.exit.kind === "Error";
+    failed(): boolean { return this.exit.same(exitThrow); }
+
+    private caught(this: mut<Activation>): LanguageError {
+        const error = thrownError(this.result);
+        this.exit = exitNormal;
+        this.result = null;
+        return error;
     }
 
     takeFailure(this: mut<Activation>): LanguageError | null {
-        if (this.exit === null || this.exit === "Return" || this.exit.kind !== "Error") return null;
+        if (!this.failed()) return null;
         if (this.regions !== 0 || this.release !== null) throw new Error("Unfinished error exit");
-        const error = this.exit;
-        this.exit = null;
         this.obligations = false;
-        return error;
+        return this.caught();
     }
 
     raise(this: mut<Activation>, error: owned<LanguageError>): void {
         this.awaiting = statementInput;
-        this.result = null;
+        this.result = error;
         this.throwing = null;
-        this.exit = error;
+        this.exit = exitThrow;
     }
 
     receive(this: mut<Activation>, value: owned<RuntimeValue | null>, source: owned<Location | null>): void {
@@ -173,7 +178,7 @@ export class Activation {
             this.taken = value;
         } else if (this.awaiting.returning()) {
             if (this.loan && source === null) throw new Error("Missing selected return location");
-            this.exit = "Return";
+            this.exit = exitReturn;
             this.result = this.loan ? source : value;
         }
         this.awaiting = statementInput;
@@ -195,14 +200,13 @@ export class Activation {
             return this.enter(syntax, syntax.tryBody(site), origin, depth, reports);
         }
         if (cursor.resume === null) {
-            if (cursor.protectedBody() && this.exit !== null && this.exit !== "Return" && this.exit.kind === "Error") {
+            if (cursor.protectedBody() && this.exit.same(exitThrow)) {
                 const handler = syntax.catchBody(site);
                 if (handler !== null) {
                     const parameter = syntax.catchParameter(site);
                     if (parameter !== null && !reports.admitEvaluationBytes(origin, 16)) return false;
-                    const error = this.exit;
-                    this.exit = null;
                     cursor.handle();
+                    const error = this.caught();
                     if (parameter !== null) storage.bind(parameter, error);
                     return this.enter(syntax, handler, origin, depth, reports);
                 }
@@ -210,10 +214,11 @@ export class Activation {
             const finalizer = syntax.finallyBody(site);
             if (finalizer !== null) {
                 if (!reports.admitEvaluationBytes(origin, 24)) return false;
-                cursor.resume = new Resume(this.exit, this.result, this.jump);
-                this.exit = null;
+                cursor.resume = new Resume(this.exit, this.result, this.jump, this.target);
+                this.exit = exitNormal;
                 this.result = null;
                 this.jump = null;
+                this.target = null;
                 return this.enter(syntax, finalizer, origin, depth, reports);
             }
         }
@@ -221,11 +226,12 @@ export class Activation {
         this.regions -= 1;
         const saved: borrow<Resume | null> = completed.resume;
         if (saved === null) return true;
-        if (this.exit === null) {
+        if (this.exit.same(exitNormal)) {
             this.exit = saved.exit;
             this.result = saved.result;
             this.jump = saved.jump;
-        } else {
+            this.target = saved.target;
+        } else if (saved.exit.same(exitReturn)) {
             this.release = releaseStored(saved.result);
             if (this.release !== null) this.source = site;
         }
@@ -287,18 +293,17 @@ export class Activation {
                 if (!this.region(storage, syntax, origin, depth, reports) || this.release !== null) return null;
                 continue;
             }
-            if (this.exit !== null) {
-                if (this.exit === "Return" || this.exit.kind === "Error") {
-                    if (!this.protected()) return null;
-                } else {
-                    if (site.index() === this.exit.target.index()) {
-                        if (this.exit.kind === "Break" && !this.leave(storage, syntax, builder, reports)) return null;
-                        this.exit = null;
+            if (!this.exit.same(exitNormal)) {
+                if (this.exit.jumps()) {
+                    if (this.jump === null || this.target === null) throw new Error("Missing checked jump");
+                    if (site.index() === this.target.index()) {
+                        if (this.exit.same(exitBreak) && !this.leave(storage, syntax, builder, reports)) return null;
+                        this.exit = exitNormal;
                         this.jump = null;
+                        this.target = null;
                         continue;
                     }
-                    if (this.jump === null) throw new Error("Missing checked jump");
-                }
+                } else if (!this.protected()) return null;
                 if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
                 if (!this.leave(storage, syntax, builder, reports)) return null;
                 continue;
@@ -347,7 +352,7 @@ export class Activation {
             }
             popRow(this.control);
             if (kind.same(formReturn)) {
-                if (syntax.childCount(site) === 0) this.exit = "Return";
+                if (syntax.childCount(site) === 0) this.exit = exitReturn;
                 else {
                     this.awaiting = returnInput;
                     return syntax.child(site, 0);
@@ -360,8 +365,9 @@ export class Activation {
                 if (edge === null) return site;
                 const jump = builder.action(site);
                 if (jump === null || jump.kind !== jumpKind(edge)) throw new Error("Missing checked loop edge");
-                this.exit = jump;
+                this.exit = edge;
                 this.jump = site;
+                this.target = jump.target;
             }
         }
         return null;

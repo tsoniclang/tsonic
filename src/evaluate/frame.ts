@@ -17,7 +17,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
-import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
+import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue, thrownError } from "../types/value.js";
 
 export class InputMode implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -195,10 +195,7 @@ export class Frame {
 
     pendingFailure(): LanguageError | null {
         if (this.continuation === null || !this.continuation.escaping()) return null;
-        const value = this.first;
-        if (value === null || value === true || value === false
-            || value === "Absence" || value.kind !== "Error") throw new Error("Missing pending failure");
-        return value;
+        return thrownError(this.first);
     }
 
     resume(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {

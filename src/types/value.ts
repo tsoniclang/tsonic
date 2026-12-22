@@ -397,6 +397,13 @@ export class InterfaceValue implements ImplicitlyCopyable {
 
 export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
 
+export function thrownError(value: Stored): LanguageError {
+    if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Error") {
+        throw new Error("Missing thrown value");
+    }
+    return value;
+}
+
 export function constantValue(value: Stored): ConstantValue | null {
     if (value === null || value === true || value === false || value === "Absence") return value;
     if (value.kind === "Location" || value.kind === "Callable" || value.kind === "Error" || value.kind === "Interface") return null;

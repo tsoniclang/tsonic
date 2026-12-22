@@ -16,7 +16,6 @@ import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy,
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
-export type ReturnKind = "Return";
 export type JumpKind = "Break" | "Continue";
 export function jumpKind(exit: ExitReason): JumpKind {
     if (exit.same(exitBreak)) return "Break";
@@ -25,7 +24,7 @@ export function jumpKind(exit: ExitReason): JumpKind {
 }
 
 type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
-    | "Equal" | "NotEqual" | ReturnKind | "Discard";
+    | "Equal" | "NotEqual" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "CatchParameter" | "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";

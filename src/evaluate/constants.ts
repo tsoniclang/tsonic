@@ -14,7 +14,7 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant, type RuntimeValue } from "../types/value.js";
+import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant, type RuntimeValue, thrownError } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
@@ -654,9 +654,9 @@ export class ScalarFacts {
         }
         const throwing = run.stack.throwSite();
         if (throwing !== null) {
-            if (request === null || value === null || value === true || value === false
-                || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
-            return propagate(syntax, headers.editTypes(), request, throwing, run.stack, run.calls, temporaryCount(run.temporaries), value, reports);
+            if (request === null) throw new Error("Missing checked throw request");
+            return propagate(syntax, headers.editTypes(), request, throwing, run.stack, run.calls,
+                temporaryCount(run.temporaries), thrownError(value), reports);
         }
         if (run.stack.releasing()) {
             let parent = run.stack.cleanup();
