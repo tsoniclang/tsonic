@@ -350,7 +350,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             const selected = rankCandidates(syntax, node, builder, headers, visit.candidates, visit.literals, cursor.preview, locals, reports);
             if (selected === null) return null;
             if (cursor.preview === null) throw new Error("Missing preview result");
-            cursor.preview.selected = selected;
+            cursor.preview.selected = move(selected);
             appendRow(cursor.pending, visit);
             return "Normal";
         }

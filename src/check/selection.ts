@@ -44,12 +44,6 @@ export class Alternatives {
         this.viable = null;
         this.selected = null;
     }
-
-    takeSelected(this: mut<Alternatives>): Candidate | null {
-        const selected = this.selected;
-        this.selected = null;
-        return selected;
-    }
 }
 
 export class Candidates {
@@ -252,28 +246,21 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     return true;
 }
 
-export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,
-    literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
-    let previewed = false;
-    let winner: Candidate | null;
-    if (alternatives !== null && alternatives.selected !== null) {
-        previewed = true;
-        winner = alternatives.takeSelected();
-    } else winner = rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
-    if (winner === null) return null;
+export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,
+    literals: PendingOperands | null, winner: Candidate, previewed: boolean, reports: mut<Reports>): boolean {
     const owner = family.at(builder.bindings, winner.position);
     if (previewed) {
         const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.index()), literals, reports,
             null);
-        if (reports.stopped() || builder.preparation.pending()) return null;
+        if (reports.stopped() || builder.preparation.pending()) return false;
         if (wrong !== null) {
             reports.report(wrong.finding(syntax));
-            return null;
+            return false;
         }
     }
     if (winner.threadUses !== null) {
         const count = rowCount(winner.threadUses);
-        if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
+        if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
         for (let index: uint32 = 0; index < count; index += 1) appendRow(headers.threadUses, rowAt(winner.threadUses, index));
     }
     if (winner.actuals !== null) {
@@ -284,7 +271,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             headers.forwardRequirement(owner, slot, actual, where);
         }
     }
-    return winner;
+    return commitArguments(syntax, call, builder, headers, winner.signature, literals, reports);
 }
 
 export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,

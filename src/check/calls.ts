@@ -13,7 +13,8 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, mismatch, select } from "./selection.js";
+import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
+import type { Candidate } from "./inference.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceBuild, ResourceCall, type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveClosure, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, ExternalCall, UnsafeAction, SourceCall, ValueCall } from "./operations.js";
@@ -268,11 +269,21 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
 function checkOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
     candidates: Candidates, acknowledgement: NodeId | null, literals: PendingOperands | null, alternatives: mut<Alternatives | null>,
     locals: mut<LocalFlow>, reports: mut<Reports>): ExternalCall | MethodCall | SourceCall | null {
-    const winner = select(syntax, call, builder, headers, candidates, literals, alternatives, locals, reports);
+    if (alternatives !== null && alternatives.selected !== null) {
+        return commitOverload(syntax, bindings, headers, builder, call, candidates, acknowledgement, literals,
+            alternatives.selected, true, reports);
+    }
+    const winner = rankCandidates(syntax, call, builder, headers, candidates, literals, alternatives, locals, reports);
     if (winner === null) return null;
+    return commitOverload(syntax, bindings, headers, builder, call, candidates, acknowledgement, literals, winner, false, reports);
+}
+
+function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
+    candidates: Candidates, acknowledgement: NodeId | null, literals: PendingOperands | null, winner: Candidate,
+    previewed: boolean, reports: mut<Reports>): ExternalCall | MethodCall | SourceCall | null {
+    if (!commitSelection(syntax, call, builder, headers, candidates, literals, winner, previewed, reports)) return null;
     const declaration = candidates.at(builder.bindings, winner.position);
     const signature = winner.signature;
-    if (!commitArguments(syntax, call, builder, headers, signature, literals, reports)) return null;
     const supplied = syntax.typeArguments(call);
     if (supplied !== null && winner.actuals !== null) {
         for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {

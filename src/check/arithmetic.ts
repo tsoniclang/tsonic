@@ -4,7 +4,7 @@ import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
-import { argumentsReady, Candidates, commitArguments, select } from "./selection.js";
+import { type Alternatives, argumentsReady, Candidates, commitSelection, rankCandidates } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -52,11 +52,12 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     candidates: Candidates, literals: PendingOperands | null, update: boolean,
     locals: mut<LocalFlow>, reports: mut<Reports>): SlotCall | null {
     if (!argumentsReady(syntax, node, builder, literals)) return null;
-    const winner = select(syntax, node, builder, headers, candidates, literals, null, locals, reports);
+    let alternatives: Alternatives | null = null;
+    const winner = rankCandidates(syntax, node, builder, headers, candidates, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const declaration = candidates.at(builder.bindings, winner.position);
     const signature = winner.signature;
-    if (!commitArguments(syntax, node, builder, headers, signature, literals, reports)) return null;
+    if (!commitSelection(syntax, node, builder, headers, candidates, literals, winner, false, reports)) return null;
     if (winner.actuals !== null) builder.demand(syntax, node);
     const result = headers.types().resultType(signature);
     if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
