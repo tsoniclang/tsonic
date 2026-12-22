@@ -50,7 +50,7 @@ export const modules = {
     "project/input-data.ts": "SourceProject",
     "project/input.ts": "admit",
     "source/catalog.ts": "AdmittedProject",
-    "signatures/headers.ts": "Headers resolveHeaders",
+    "signatures/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations.ts": "parseModule",
     "syntax/scan.ts": "Scanner",
     "syntax/file.ts": "ParsedFile SyntaxFile",

@@ -1,9 +1,9 @@
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
-import { definitionName, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { Error, type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { MemberEvidence } from "./publication.js";
+import { definitionName, type DeclarationId } from "../names/declaration.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
@@ -17,7 +17,6 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ValueRequirements } from "../types/requirements.js";
-import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
 import type { Types } from "../types/formation.js";
@@ -35,37 +34,26 @@ class MethodPair {
 }
 
 export class Conformance {
-    private implementations: PairIndex;
-    private requirements: PairIndex;
+    evidence: MemberEvidence;
     private pending: List<MethodPair>;
 
     constructor() {
-        this.implementations = new PairIndex();
-        this.requirements = new PairIndex();
+        this.evidence = new MemberEvidence();
         this.pending = createList<MethodPair>();
     }
 
     answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
-        return concrete ? this.implementations.lookup(head.position, required.position) !== null
-            : this.requirements.lookup(head.position, required.position) !== null;
+        return concrete ? this.evidence.implementation(head, required) !== null
+            : this.evidence.requirement(head, required) !== null;
     }
 
-    implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
-        const id = this.implementations.lookup(head.position, required.position);
-        return id === null ? null : new Id<Declaration>(id);
-    }
-
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        const id = this.requirements.lookup(head.position, required.position);
-        return id === null ? null : new Id<TypeRow>(id);
-    }
-
-    recordRequirement(this: mut<Conformance>, head: NodeId, required: DeclarationId, signature: TypeId): void {
-        this.requirements.insert(head.position, required.position, signature.position);
+    finished(): borrow<MemberEvidence> {
+        if (rowCount(this.pending) !== 0) throw new Error("Incomplete method conformance");
+        return this.evidence;
     }
 
     implement(this: mut<Conformance>, head: NodeId, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
-        this.implementations.insert(head.position, required.position, candidate.position);
+        this.evidence.implement(head, required, candidate);
         if (generic) appendRow(this.pending, new MethodPair(required, candidate));
     }
 
@@ -166,7 +154,7 @@ export class Witnesses {
         const signature = formation.editWork().substitutions.project(types, contract.environment, expected, reports, site);
         if (signature === null) return !reports.stopped();
         if (owner === null) {
-            this.results.recordRequirement(head, required, signature);
+            this.results.evidence.recordRequirement(head, required, signature);
             return true;
         }
         const candidate = bindings.instanceMember(owner, name);

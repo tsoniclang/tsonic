@@ -1,6 +1,8 @@
-import { definitionName, type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
-import { is, move, Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
+import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
+import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader, Headers,
+    InterfaceHeader, type Header } from "./publication.js";
+import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
 import { Contract as Aggregate, Constructor, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { checkOverloads } from "./overloads.js";
@@ -24,7 +26,6 @@ import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
@@ -54,7 +55,7 @@ export class HeaderMark implements ImplicitlyCopyable {
 
 export class HeaderTasks {
     private pendingStorage: Storage | null;
-    private components: PairIndex;
+    private rows: Declarations;
     private table: Types;
     private signatures: SignatureFormation;
     contracts: Contracts;
@@ -64,17 +65,13 @@ export class HeaderTasks {
     external: ExternalBindings;
     private claims: List<Claim> | null;
     private domains: Uint32Vector;
-    private hooks: PairIndex;
     private hasHooks: boolean;
 
     protectsReceivers(): boolean { return this.hasHooks; }
 
-    dropHook(classId: DeclarationId): DeclarationId | null {
-        const hook = this.hooks.lookup(classId.position, 0);
-        return hook === null ? null : new Id<Declaration>(hook);
-    }
-
-    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.position, 1) !== null; }
+    at(id: DeclarationId): Header | null { return this.rows.at(id); }
+    dropHook(id: DeclarationId): DeclarationId | null { return this.rows.dropHook(id); }
+    requiresFinish(id: DeclarationId): boolean { return this.rows.requiresFinish(id); }
 
     private hook(this: mut<HeaderTasks>, bindings: Bindings, method: DeclarationId, reports: mut<Reports>): boolean {
         const role = bindings.decorator(method);
@@ -89,8 +86,8 @@ export class HeaderTasks {
         if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
         const drop = role.isDropDecorator();
         const index = parent.position;
-        const existing = this.hooks.lookup(index, drop ? 1 : 0);
-        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.position);
+        const existing = this.rows.hooks.lookup(index, drop ? 1 : 0);
+        const duplicate = this.rows.hooks.insert(index, drop ? 0 : 1, method.position);
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
             || typeParameterCount(syntax, definition) !== 0 || routine.parameters.inputs.count !== 0
@@ -109,10 +106,9 @@ export class HeaderTasks {
         this.threadUses = createList<ThreadUse>();
         this.external = new ExternalBindings();
         this.claims = null;
-        this.hooks = new PairIndex();
         this.hasHooks = false;
         this.pendingStorage = new Storage();
-        this.components = new PairIndex();
+        this.rows = new Declarations(syntax.definitionCount());
         this.domains = new Uint32Vector(syntax.definitionCount());
         this.signatures = new SignatureFormation(syntax.count());
         this.table = new Types();
@@ -198,14 +194,41 @@ export class HeaderTasks {
 
     private form(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const kind = syntax.production(bindings.definition(id));
-        if (!is<Aggregate>(kind)) {
-            const signature = this.signatures.header(syntax, bindings, id, this.table, reports);
-            if (signature !== null && (is<Routine>(kind) && kind.modifiers.role.same(routineMethod)) && !this.hook(bindings, id, reports)) return false;
-            if (signature !== null && (is<Routine>(kind) && kind.modifiers.role.same(routineExternalFunction))) {
-                const definition = bindings.definition(id);
-                return this.external.check(syntax, definition, this.table, signature, reports);
+        const definition = bindings.definition(id);
+        const data = syntax.production(definition);
+        if (is<Aggregate>(data)) {
+            const type = this.signatures.annotations.get(definition);
+            if (type === null) throw new Error("Missing aggregate type");
+            if (data.role.same(contractInterface)) {
+                const value = this.signatures.annotations.interfaceType(id);
+                this.rows.publish(id, new InterfaceHeader(type, value));
+            } else {
+                const fields = bindings.fieldCount(id);
+                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id)));
             }
+            return true;
+        }
+        const before = reports.findingCount();
+        const type = this.signatures.header(syntax, bindings, id, this.table, reports);
+        if (type === null || reports.findingCount() !== before) return !reports.stopped();
+        if (is<Field>(data)) {
+            const access = this.loanAccess(bindings, data.annotation.of(definition));
+            this.rows.publish(id, new FieldHeader(type, access));
+        } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
+        else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
+        else {
+            let receiver: PassingMode | null = null;
+            if (is<Routine>(data)) {
+                const role = data.modifiers.role;
+                if (role.same(routineMethod) && !this.hook(bindings, id, reports)) return false;
+                if (role.same(routineMethod) || role.same(routineRequirement)) receiver = this.receiverAccess(syntax, id);
+                if (role.same(routineExternalFunction) && !this.external.check(syntax, definition, this.table, type, reports)) {
+                    return false;
+                }
+            }
+            if (reports.findingCount() !== before) return true;
+            const body = this.bodyResult(syntax, id, type);
+            this.rows.publish(id, new CallableHeader(type, receiver, body, this.external.lookup(definition)));
         }
         return !reports.stopped();
     }
@@ -318,15 +341,23 @@ export class HeaderTasks {
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.pendingStorage === null) throw new Error("Storage already closed");
         if (!reports.hasErrors() && !this.pendingStorage.components(bindings, this.table,
-            this.signatures.annotations, this.components, reports)) return false;
+            this.signatures.annotations, this.rows.components, reports)) return false;
         const valid = this.pendingStorage.close(bindings.syntax(), bindings, this.table, this.signatures.annotations, reports);
         this.pendingStorage = null;
         return valid;
     }
 
+    publish(reports: Reports): origins<Headers, this> {
+        this.inputs.assertComplete();
+        if (this.claims !== null || this.pendingStorage !== null || reports.hasErrors() || reports.stopped()) {
+            throw new Error("Cannot publish unfinished headers");
+        }
+        return new Headers(this.table, this.rows, this.signatures.finished(), this.conformance.finished());
+    }
+
     component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
         if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
-        const index = this.components.lookup(type.position, field.position);
+        const index = this.rows.components.lookup(type.position, field.position);
         return index === null ? null : new Id<TypeRow>(index);
     }
 
@@ -336,11 +367,11 @@ export class HeaderTasks {
     resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.position)) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
-        return this.conformance.implementation(head, requirement);
+        return this.conformance.evidence.implementation(head, requirement);
     }
 
     requirementType(head: NodeId, member: DeclarationId): TypeId | null {
-        return this.conformance.requirement(head, member);
+        return this.conformance.evidence.requirement(head, member);
     }
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {
@@ -360,6 +391,7 @@ export class HeaderTasks {
         let formation = this.editFormation();
         formation.annotations.assign(node, type);
         formation.annotations.assign(definitionName(syntax, node), type);
+        this.rows.publish(id, new ConstantHeader(type));
     }
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {

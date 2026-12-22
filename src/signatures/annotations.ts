@@ -1,3 +1,4 @@
+import { is, move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "./static.js";
@@ -13,7 +14,6 @@ import { Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, F
 import { bodyOf } from "../names/locals.js";
 import { typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
-import { is, move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { type ClassValue, type TypeBinder, typeSource, extentInput } from "../names/symbol.js";
 import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../types/domains.js";
 import { Id } from "../base/id.js";
@@ -68,6 +68,11 @@ export class SignatureFormation {
 
     requireOpen(): void {
         if (this.pending === null) throw new Error("Signature formation already closed");
+    }
+
+    finished(): borrow<Annotations> {
+        if (this.pending !== null) throw new Error("Unfinished declaration types");
+        return this.annotations;
     }
 
     close(this: mut<SignatureFormation>): void {
