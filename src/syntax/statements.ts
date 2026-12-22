@@ -11,7 +11,8 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import { createList, rowCount } from "../platform/list.js";
 import { assignment } from "./operator-forms.js";
 import { type Completions } from "./events.js";
-import { type Operator, readExpression, startsExpression } from "./expressions.js";
+import { type Pending, readExpression } from "./expressions.js";
+import { startsExpression } from "./operands.js";
 import { binding, failure, unsupported, keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
@@ -90,7 +91,7 @@ class Body {
     }
 
     private expression(this: mut<Body>, depth: uint32): boolean {
-        let pending = createList<Operator>();
+        let pending = createList<Pending>();
         while (readExpression(this.scanner, this.events, depth, pending, this.reports)) {
             const count = rowCount(pending);
             if (count === 0) return true;
