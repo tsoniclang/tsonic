@@ -39,6 +39,8 @@ See [everything Tsonic leaves out](restrictions.md).
 | `SYN11` | Unknown string escape. Use the character directly or double the backslash. |
 | `SYN12` | Start the return value on the same line as return, or write return; for a bare return. |
 
+Version 0.2.0 does not have `SYN11` and `SYN12` yet. It accepts an unknown escape such as `"\d"`, and reports a value below `return` as `BODY02`.
+
 ## Names and modules
 
 See [modules and programs](modules.md).
