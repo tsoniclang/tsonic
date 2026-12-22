@@ -1,7 +1,7 @@
 import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../platform/core.js";
+import { invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Bindings } from "./scopes.js";
@@ -29,9 +29,15 @@ export class Captures {
         this.rows = createList<List<CaptureUse>>();
     }
 
-    uses(arrow: owned<NodeId>): borrow<List<CaptureUse> | null> {
+    count(arrow: NodeId): uint32 {
         const index = this.slots.lookup(arrow.index(), 0);
-        return index === null ? null : rowAt(this.rows, index);
+        return index === null ? 0 : rowCount(rowAt(this.rows, index));
+    }
+
+    at(arrow: NodeId, position: uint32): CaptureUse {
+        const index = this.slots.lookup(arrow.index(), 0);
+        if (index === null) invalidRange("Missing capture");
+        return rowAt(rowAt(this.rows, index), position);
     }
 
     record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,

@@ -140,16 +140,9 @@ export class Bindings {
     syntax(): borrow<Syntax> { return this.tree; }
     core(): borrow<CoreCatalog> { return this.rows.heads.core; }
 
-    captureCount(arrow: NodeId): uint32 {
-        const uses = this.rows.captures.uses(arrow);
-        return uses === null ? 0 : rowCount(uses);
-    }
+    captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
 
-    capture(arrow: NodeId, index: uint32): CaptureUse {
-        const uses = this.rows.captures.uses(arrow);
-        if (uses === null) invalidRange("Missing capture");
-        return rowAt(uses, index);
-    }
+    capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 
     link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
     broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }

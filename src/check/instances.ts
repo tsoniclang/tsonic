@@ -136,10 +136,13 @@ export class Instance {
         appendRow(this.orders, move(closed));
     }
 
-    projectedOrder(block: owned<NodeId>): borrow<NodeList | null> {
-        if (this.orders === null) return null;
-        const row = this.images.lookup(block.index(), 3);
-        return row === null ? null : rowAt(this.orders, row);
+    orderIndex(block: NodeId): uint32 | null {
+        return this.orders === null ? null : this.images.lookup(block.index(), 3);
+    }
+
+    orderAt(row: owned<uint32>): borrow<NodeList> {
+        if (this.orders === null) invalidRange("Missing projected order");
+        return rowAt(this.orders, row);
     }
 
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
@@ -214,10 +217,6 @@ export class Instances {
     request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
 
     edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
-
-    projectedOrder(id: owned<InstanceId | null>, block: owned<NodeId>): borrow<NodeList | null> {
-        return id === null ? null : this.request(id).projectedOrder(block);
-    }
 
     release(id: InstanceId | null, slot: ReleaseSlot | null): ReleaseSlot | null {
         return id === null || slot === null ? slot : this.request(id).release(slot);

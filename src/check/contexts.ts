@@ -195,15 +195,25 @@ export class ScopeExits {
     cleanup(): borrow<NodeList | null> { return this.cleanups; }
 
     cleanupCount(instances: Instances, id: InstanceId | null): uint32 {
-        const projected = instances.projectedOrder(id, this.block);
-        if (projected !== null) return projected.count();
+        if (id !== null) {
+            const instance = instances.request(id);
+            const index = instance.orderIndex(this.block);
+            if (index !== null) return instance.orderAt(index).count();
+        }
         return this.cleanups === null ? 0 : this.cleanups.count();
     }
 
     cleanupSource(instances: Instances, id: InstanceId | null, position: uint32): NodeId | null {
-        const projected = instances.projectedOrder(id, this.block);
-        const order: borrow<NodeList | null> = projected === null ? this.cleanups : projected;
-        return order === null || position === order.count() ? null : order.at(position);
+        if (id !== null) {
+            const instance = instances.request(id);
+            const index = instance.orderIndex(this.block);
+            if (index !== null) {
+                const order = instance.orderAt(index);
+                return position === order.count() ? null : order.at(position);
+            }
+        }
+        if (this.cleanups === null || position === this.cleanups.count()) return null;
+        return this.cleanups.at(position);
     }
 
     exitCount(): uint32 {
