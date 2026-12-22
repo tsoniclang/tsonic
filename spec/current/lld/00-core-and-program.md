@@ -34,6 +34,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | program/function | `Instance`, `Closure`, `BodyForm` | templates |
 | program/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
 | program/boundary | `Delivery`, `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
+| program/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | program/nesting | which temporaries can be written at their use | |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which owns them | |
 
