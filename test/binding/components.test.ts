@@ -1,13 +1,11 @@
-import { Components } from "../owners/client.mjs";
+import { Components, ModuleKey } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ModuleKey, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
-import { generous } from "../fixtures/consumer.ts";
 import { discovered } from "../fixtures/declarations.ts";
+import { projectOf } from "../fixtures/project.ts";
 
 test("all three-unit dependency graphs group exactly the mutually reachable modules, prerequisites first", () => {
     const keys = ["a", "b", "c"].map(name => new ModuleKey("app", name));
-    const encoder = new TextEncoder();
     for (let mask = 0; mask < 512; mask += 1) {
         const edge = (from: number, to: number) => (mask & (1 << (from * 3 + to))) !== 0;
         const reaches = (from: number, to: number) =>
@@ -16,12 +14,11 @@ test("all three-unit dependency graphs group exactly the mutually reachable modu
             const lines = ["export type Flag = boolean;"];
             for (const [to, dependency] of keys.entries()) {
                 if (!edge(from, to)) continue;
-                lines.push('import type { Flag as Flag' + to + ' } from "./' + dependency.module() + '.js";');
+                lines.push('import type { Flag as Flag' + to + ' } from "./' + dependency.module + '.js";');
             }
-            const path = key.module() + ".ts";
-            return new SourceInput(key, path, path, encoder.encode(lines.join("\n")));
+            return { key, bytes: lines.join("\n"), logical: key.module + ".ts" };
         });
-        const project = new SourceProject(ProjectRoot.library(keys), rows.reverse(), [], generous);
+        const project = projectOf(keys, rows.reverse());
         const { closure, reports, syntax } = discovered(project);
         assert.equal(reports.hasErrors(), false);
         const groups = new Components(syntax, closure);

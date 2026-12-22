@@ -21,7 +21,7 @@ function packageExists(input: AdmittedProject, key: string): boolean {
     while (first < end) {
         const width = end - first;
         const middle = first + (width - width % 2) / 2;
-        const order = compareText(input.keyAt(middle).packageInstance(), key);
+        const order = compareText(input.keyAt(middle).instance, key);
         if (order === 0) return true;
         if (order < 0) first = middle + 1;
         else end = middle;
@@ -120,13 +120,13 @@ export class ModulePaths {
         for (let position: uint32 = 0; position < input.count(); position += 1) {
             const id = new Id<ModuleKey>(position);
             const unit = input.unit(id);
-            appendRow(modules, new Address(unit.key().packageInstance(), unit.logicalPath(), id));
+            appendRow(modules, new Address(unit.key().instance, unit.logicalPath(), id));
         }
         return new ModulePaths(move(packages), new Directory(move(modules)));
     }
 
     resolveSource(unit: UnitSource, text: string, site: Span, reports: mut<Reports>): ModuleId | null {
-        const owner = unit.key().packageInstance();
+        const owner = unit.key().instance;
         if (relative(text)) {
             const path = sourcePath(unit.logicalPath(), text);
             if (path !== null) return this.sources.find(owner, path, text, site, reports);

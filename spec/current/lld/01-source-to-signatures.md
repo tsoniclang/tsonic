@@ -64,14 +64,12 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/counter | Ceiling, consumed count and checked debit | deciding what to charge |
 | diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
 | diagnostics/refusal | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
-| diagnostics/site | Public projection of a charge and request position | extending a trail |
 | diagnostics/trail | Nested evaluation requests, marks and restoration | evaluation |
 | diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
 | diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
-| diagnostics/related | Ordered related locations | inferring origins |
 | diagnostics/diagnostics | Public collection of detail, primary location and related sites | mutable analysis state |
 
 Speculative angle parsing restores the scanner, event suffix, provisional findings and syntax node count together. Candidate trials retain their actual work charges. Replaying control flow drops provisional findings. A refusal survives every discard. A zero debit and an exact fit succeed.

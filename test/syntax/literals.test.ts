@@ -28,13 +28,13 @@ function malformed(text: string, code: string, start = 0, end = text.length) {
     assert.equal(tokenName(scanner.kind()), "Error", text);
     assert.deepEqual([scanner.start(), scanner.end()], [0, text.length], text);
     assert.equal(reports.errorCount(), 1);
-    const issue = unitRejection(reports, unit, cursor).at(0);
-    assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, start, end], text);
+    const issue = unitRejection(reports, unit, cursor).diagnostics[0];
+    assert.deepEqual([issue?.code, issue?.site.start, issue?.site.end], [code, start, end], text);
     const denied = scan(text, 0);
     assert.equal(denied.reports.stopped(), true);
     assert.equal(denied.reports.errorCount(), 0);
     assert.equal(denied.scanner.scan(denied.reports), false);
-    assert.equal(denied.reports.limit().site().operation(), code);
+    assert.equal(denied.reports.limit().charge.operation(), code);
     assert.equal(denied.scanner.position(), text.length);
 }
 

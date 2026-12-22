@@ -17,7 +17,7 @@ export const portable = [
     "diagnostics/admission.ts", "diagnostics/charge.ts", "diagnostics/codes.ts", "diagnostics/counter.ts",
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts",
     "diagnostics/finding.ts", "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/refusal.ts",
-    "diagnostics/related.ts", "diagnostics/reports.ts", "diagnostics/site.ts", "diagnostics/trail.ts",
+    "diagnostics/reports.ts", "diagnostics/trail.ts",
     "flow/facts.ts", "flow/paths.ts",
     "names/captures.ts", "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts",
     "names/heads.ts", "names/inputs.ts", "names/links.ts", "names/locals.ts", "names/members.ts",
@@ -26,6 +26,7 @@ export const portable = [
     "platform/bits.ts", "platform/text.ts",
     "program/boundary.ts", "program/inputs.ts", "program/nesting.ts", "program/program.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
+    "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",
     "signatures/contracts.ts", "signatures/external.ts", "signatures/headers.ts", "signatures/inputs.ts",
     "signatures/interfaces.ts", "signatures/kinds.ts", "signatures/named-types.ts",
@@ -67,7 +68,8 @@ const layers = new Map<string, string[]>([
     ["typing", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing"]],
     ["core", ["platform", "base", "source", "syntax", "names", "types", "core"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "core", "program"]],
-    ["index.ts", ["platform", "base", "source", "diagnostics", "project", "types"]],
+    ["public", ["platform", "base", "source", "diagnostics", "program", "public"]],
+    ["index.ts", ["platform", "source", "program", "project", "public"]],
 ]);
 
 function layer(path: string): string {

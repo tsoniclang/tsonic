@@ -31,11 +31,11 @@ export class Problems {
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work !== null) throw new Error("Inventory already admitted");
-        let modules = new Counter(budgetModules, limits.modules());
+        let modules = new Counter(budgetModules, limits.source.modules);
         this.failure = modules.admit(count, Charge.inventory());
         if (this.stopped()) return false;
-        this.work = new Counter(budgetWork, limits.work());
-        this.bytes = new Counter(budgetBytes, limits.bytes());
+        this.work = new Counter(budgetWork, limits.analysis.work);
+        this.bytes = new Counter(budgetBytes, limits.source.bytes);
         return true;
     }
 

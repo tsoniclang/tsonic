@@ -2,7 +2,7 @@ import { is, move, type borrow, type owned, type uint32 } from "../platform/core
 import { rowAt, type List } from "../platform/list.js";
 import type { Operation } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
-import { readSpan, type Span } from "../source/span.js";
+import type { Span } from "../source/span.js";
 import type { Activity } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 
@@ -39,7 +39,7 @@ class Evaluation {
 
     at(position: uint32): Span {
         if (position === this.depth) return this.span;
-        return readSpan(rowAt(this.requests, position));
+        return rowAt(this.requests, position);
     }
 }
 
@@ -93,7 +93,7 @@ export class Charge {
         const event: borrow<Event> = this.event;
         if (is<Inventory>(event)) return null;
         if (is<Decode>(event)) return null;
-        if (is<SourceEvent>(event)) return readSpan(event.span);
-        return readSpan(event.at(position));
+        if (is<SourceEvent>(event)) return event.span;
+        return event.at(position);
     }
 }

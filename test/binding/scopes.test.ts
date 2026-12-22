@@ -54,35 +54,35 @@ test("duplicate mains report BIND01 against the first declaration", () => {
     assert.equal(bindings.overload(mainNameFamily, 1).position, 1);
     assert.equal(bindings.overload(mainNameFamily, 2).position, 2);
     assert.equal(bindings.family(mainName)?.count(), 3);
-    const diagnostics = reports.rejection(syntax);
-    assert.equal(diagnostics.count(), 2);
-    const second = diagnostics.at(0);
-    const third = diagnostics.at(1);
-    assert.equal(second.code(), "BIND01");
-    assert.equal(third.code(), "BIND01");
-    assert.equal(second.span().start(), 41);
-    assert.equal(second.span().end(), 45);
-    assert.equal(third.span().start(), 66);
-    assert.equal(third.span().end(), 70);
-    assert.equal(second.related().count(), 1);
-    assert.equal(third.related().count(), 1);
-    assert.equal(second.related().at(0).span().start(), 16);
-    assert.equal(second.related().at(0).span().end(), 20);
-    assert.equal(third.related().at(0).span().start(), 16);
-    assert.equal(third.related().at(0).span().end(), 20);
+    const diagnostics = reports.rejection(syntax).diagnostics;
+    assert.equal(diagnostics.length, 2);
+    const second = diagnostics[0];
+    const third = diagnostics[1];
+    assert.equal(second?.code, "BIND01");
+    assert.equal(third?.code, "BIND01");
+    assert.equal(second?.site.start, 41);
+    assert.equal(second?.site.end, 45);
+    assert.equal(third?.site.start, 66);
+    assert.equal(third?.site.end, 70);
+    assert.equal(second?.related.length, 1);
+    assert.equal(third?.related.length, 1);
+    assert.equal(second?.related[0]?.start, 16);
+    assert.equal(second?.related[0]?.end, 20);
+    assert.equal(third?.related[0]?.start, 16);
+    assert.equal(third?.related[0]?.end, 20);
 });
 
 test("duplicate main reports BIND01 when exported follows private", () => {
     const { syntax, reports } = resolved("function main(): void {}\nexport function main(): void {}");
-    const diagnostics = reports.rejection(syntax);
-    assert.equal(diagnostics.count(), 1);
-    const diagnostic = diagnostics.at(0);
-    assert.equal(diagnostic.code(), "BIND01");
-    assert.equal(diagnostic.span().start(), 41);
-    assert.equal(diagnostic.span().end(), 45);
-    assert.equal(diagnostic.related().count(), 1);
-    assert.equal(diagnostic.related().at(0).span().start(), 9);
-    assert.equal(diagnostic.related().at(0).span().end(), 13);
+    const diagnostics = reports.rejection(syntax).diagnostics;
+    assert.equal(diagnostics.length, 1);
+    const diagnostic = diagnostics[0];
+    assert.equal(diagnostic?.code, "BIND01");
+    assert.equal(diagnostic?.site.start, 41);
+    assert.equal(diagnostic?.site.end, 45);
+    assert.equal(diagnostic?.related.length, 1);
+    assert.equal(diagnostic?.related[0]?.start, 9);
+    assert.equal(diagnostic?.related[0]?.end, 13);
 });
 
 test("zero diagnostic capacity stops with BIND01 and retains none", () => {
@@ -92,11 +92,11 @@ test("zero diagnostic capacity stops with BIND01 and retains none", () => {
     assert.equal(reports.errorCount(), 0);
     assert.throws(() => reports.rejection(syntax), /truncated rejection/);
     const issue = reports.limit();
-    assert.equal(issue.kind(), "budget");
-    assert.equal(issue.dimension(), "diagnostics");
-    assert.equal(issue.used(), 0);
-    assert.equal(issue.ceiling(), 0);
-    assert.equal(issue.site().operation(), "BIND01");
+    assert.equal(issue.reason, "budget");
+    assert.equal(issue.usage.dimension.name, "diagnostics");
+    assert.equal(issue.usage.used, 0);
+    assert.equal(issue.usage.ceiling, 0);
+    assert.equal(issue.charge.operation(), "BIND01");
 });
 
 test("parameter bindings shadow module names in one scope and keep the earliest duplicate", () => {
@@ -112,13 +112,13 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
     assert.equal(bindings.parameterPosition(first, name), 0);
     assert.equal(bindings.parameterPosition(second, name), 1);
     assert.equal(bindings.parameterPosition(bindings.moduleScope(bindings.declarationAt(0)), name), null);
-    const rows = reports.rejection(syntax);
-    assert.equal(rows.count(), 2);
+    const rows = reports.rejection(syntax).diagnostics;
+    assert.equal(rows.length, 2);
     for (const position of [0, 1]) {
-        const report = rows.at(position);
-        assert.equal(report.code(), "BIND01");
-        assert.equal(report.related().at(0).span().start(), 11);
-        assert.equal(report.span().start(), position === 0 ? text.indexOf("\\u0068") : text.indexOf("h: string)"));
+        const report = rows[position];
+        assert.equal(report?.code, "BIND01");
+        assert.equal(report?.related[0]?.start, 11);
+        assert.equal(report?.site.start, position === 0 ? text.indexOf("\\u0068") : text.indexOf("h: string)"));
     }
 });
 

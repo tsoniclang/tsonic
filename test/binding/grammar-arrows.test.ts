@@ -58,11 +58,11 @@ test("duplicate arrow bindings report the escaped site and original parameter ex
     for (const expression of ["(data, d\\u0061ta)=>data", "data=>{const d\\u0061ta=3;return data;}"]) {
         const text = "function run():void{use(" + expression + ");}";
         const { reports, syntax } = bound(text);
-        const findings = reports.rejection(syntax);
-        assert.equal(findings.count(), 1);
-        const issue = findings.at(0);
-        assert.equal(issue.code(), "BIND01");
-        assert.equal(issue.span().start(), text.indexOf("d\\u0061ta"));
-        assert.equal(issue.related().at(0).span().start(), text.indexOf("data"));
+        const findings = reports.rejection(syntax).diagnostics;
+        assert.equal(findings.length, 1);
+        const issue = findings[0];
+        assert.equal(issue?.code, "BIND01");
+        assert.equal(issue?.site.start, text.indexOf("d\\u0061ta"));
+        assert.equal(issue?.related[0]?.start, text.indexOf("data"));
     }
 });

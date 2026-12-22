@@ -120,15 +120,15 @@ export class Reports {
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
-        this.nodes = new Counter(budgetNodes, limits.nodes());
-        this.diagnostics = new Counter(budgetDiagnostics, limits.diagnostics());
+        this.nodes = new Counter(budgetNodes, limits.source.nodes);
+        this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
-        this.instances = new Counter(budgetInstances, limits.instances());
-        this.depth = limits.depth() < maximumNesting ? limits.depth() : maximumNesting;
-        const evaluation = limits.evaluation();
-        this.frames = evaluation.frames();
-        this.steps = new Counter(budgetEvaluationSteps, evaluation.steps());
-        this.allocated = new Counter(budgetEvaluationBytes, evaluation.bytes());
+        this.instances = new Counter(budgetInstances, limits.analysis.instances);
+        this.depth = limits.analysis.depth < maximumNesting ? limits.analysis.depth : maximumNesting;
+        const evaluation = limits.evaluation;
+        this.frames = evaluation.frames;
+        this.steps = new Counter(budgetEvaluationSteps, evaluation.steps);
+        this.allocated = new Counter(budgetEvaluationBytes, evaluation.bytes);
     }
 
     stopped(): boolean {
@@ -142,7 +142,7 @@ export class Reports {
     }
 
     refusedDimension(): Dimension | null {
-        return this.refusal === null ? null : this.refusal.dimension();
+        return this.refusal === null ? null : this.refusal.usage.dimension.name;
     }
 
     hasErrors(): boolean { return rowCount(this.findings) !== 0; }

@@ -63,9 +63,9 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
     assert.equal(headers.annotation(syntax, first).position, syntax.child(bindings.definition(first), 1).position);
     assert.equal(headers.annotation(syntax, second).position, syntax.child(bindings.definition(second), 1).position);
     assert.equal(reports.errorCount(), 1);
-    const after = reports.rejection(syntax);
-    assert.equal(after.count(), 1);
-    assert.equal(after.at(0).code(), "BIND01");
+    const after = reports.rejection(syntax).diagnostics;
+    assert.equal(after.length, 1);
+    assert.equal(after[0]?.code, "BIND01");
 });
 
 test("interface matching uses closed headers, never a callee body or a receiver-independent cache key", () => {
