@@ -4,6 +4,23 @@ Tsonic is a strict language with TypeScript syntax, fixed-width numbers and expl
 
 **[Compiler guide](docs/README.md)** · [First project](docs/examples/README.md) · [19 example projects](docs/guide/examples.md) · [Language specification](spec/current/README.md) · [Rebuild evidence](docs/guide/rebuild.md)
 
+## Compile your first library
+
+In an empty directory, install the prebuilt JavaScript compiler and try
+the mutable pixel example. Use Node 22.18, 24.24 or 26.13, or a later
+release of the same major version.
+
+```sh
+npm install --save-dev @tsonic/javascript@0.2.0
+cp node_modules/@tsonic/javascript/examples/tick.ts tick.ts
+npx tsonic-js --out out/pixel --library tick.ts --export tick
+```
+
+The [caller](https://github.com/tsoniclang/tsonic-javascript#call-your-first-library)
+reads `out/pixel/manifest.json` and prints `42 42`. The same package
+provides the checking and emission APIs. A normal install needs no
+source checkout or starting compiler.
+
 ## A write through a parameter
 
 ```ts
@@ -19,11 +36,11 @@ export function tick(pixel: mut<Pixel>): int32 {
 
 The caller owns the pixel. The helper changes its red field in place. Follow this example from the [complete source](docs/examples/tick.ts) through [frontend inspection](docs/examples/inspect.mjs) to the [generated JavaScript](docs/examples/README.md#3-emit-a-library) and [Node caller](docs/examples/call.mjs).
 
-## First checked program
+## Check a program from the frontend checkout
 
 Use Node 26.13.1 on Linux x64 for the compiler build. The build downloads
 and verifies the [starting compiler](docs/guide/rebuild.md#starting-compiler).
-For offline use, set `TSONIC_BOOTSTRAP` to the downloaded file.
+For offline use, set `TSONIC_BOOTSTRAP` to the downloaded npm tarball.
 The resulting package runs without the archive or any compiler dependencies.
 
 ```sh
