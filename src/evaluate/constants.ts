@@ -1,3 +1,4 @@
+import { formArrow } from "../syntax/forms.js";
 import { linkInterface } from "../check/specialize.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
@@ -374,7 +375,7 @@ export class ScalarFacts {
                     else if (passing === null && action.kind === "MethodCall" && !action.target.takesReceiver()
                         && (action.target.mutatesReceiver() || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
+                } else if (frame.callable !== null && syntax.kind(frame.callable.site).same(formArrow)) {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
                         run.calls.edit(frame.invocation.id).specialization = frame.callable.creator;

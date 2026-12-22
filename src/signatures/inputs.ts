@@ -1,3 +1,5 @@
+import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
+    formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -106,17 +108,17 @@ export class HeaderInputs {
         if (!reports.admitWork("dependency", end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
-        const body = kind === "ModuleConstant" ? syntax.constantValue(definition).index()
-            : kind === "Function" || kind === "Method" || kind === "StaticMethod" || kind === "Constructor"
+        const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).index()
+            : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
                 ? syntax.body(definition).index() : end;
         for (let position = first; position < end; position += 1) {
             const site = new NodeId(position);
             const form = syntax.kind(site);
-            if (!domain && form === "TypeParameter" && bindings.staticBound(site) !== null) {
+            if (!domain && form.same(formTypeParameter) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
-            if (form !== "TypeName" && form !== "TypeHead") continue;
+            if (!form.same(formTypeName) && !form.same(formTypeHead)) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (position < body && source !== null && source.constant !== null) this.add(id, domain, new Prerequisite(site, source.constant, null));
@@ -124,7 +126,7 @@ export class HeaderInputs {
             }
             const target = bindings.sourceType(site);
             if (target === null || target.position !== null) continue;
-            const dependency = syntax.kind(target.site) === "TypeAlias" ? this.lookup(target.owner, false)
+            const dependency = syntax.kind(target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
                 : this.lookup(target.owner, true);
             if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));
         }

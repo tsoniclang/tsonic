@@ -1,3 +1,4 @@
+import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
 import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -5,7 +6,7 @@ import type { Bodies, CheckedScopes, Completion, ScopeTableId } from "../check/c
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "../check/control.js";
 import type { ReleaseSlot } from "../check/release.js";
-import type { ExitKind } from "../check/operations.js";
+import { type ExitKind, jumpKind } from "../check/operations.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -129,7 +130,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         }
         if (point.same(openLoop)) {
             const node = control.statement();
-            if (syntax.kind(node) === "For") {
+            if (syntax.kind(node).same(formFor)) {
                 const scope = bindings.scopeOf(node);
                 if (bindings.blockNode(scope).index() !== node.index()
                     || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong loop binding");
@@ -165,7 +166,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 next += 1;
             }
             const terminals = next - range.first;
-            if (syntax.kind(node) === "For") {
+            if (syntax.kind(node).same(formFor)) {
                 const scope = ranges.exits(bindings.scopeOf(node));
                 if (scope.block.index() !== node.index() || scope.first !== 0
                     || scope.after !== terminals + range.breaks || scope.normal !== control.skips()) throw new Error("Crossed loop exits");
@@ -203,20 +204,21 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = control.statement();
         const kind = syntax.kind(statement);
-        if (kind === "Break" || kind === "Continue") {
+        const edge = jumpKind(kind);
+        if (edge !== null) {
             const action = bodies.actionAt(statement);
-            if (action === null || action.kind !== kind) throw new Error("Unbound jump");
+            if (action === null || action.kind !== edge) throw new Error("Unbound jump");
             const loop = control.loop();
             if (loop === null || action.target.index() !== loop.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
                 if (interceptsJump(protectedRanges, rowCount(loops))) {
                     const jump = ranges.exit(root, next);
-                    if (jump.source.index() !== statement.index() || jump.kind !== kind) throw new Error("Crossed protected jump");
+                    if (jump.source.index() !== statement.index() || jump.kind !== edge) throw new Error("Crossed protected jump");
                     next += 1;
                 } else {
-                    if (kind === "Break") editLast(loops).breaks += 1;
-                    control.jump(kind);
+                    if (edge === "Break") editLast(loops).breaks += 1;
+                    control.jump(edge);
                 }
             }
             control.advance(syntax, true, null, false);
@@ -225,15 +227,15 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const exit = next < root.exitCount() ? ranges.exit(root, next) : null;
         const terminal = exit !== null && exit.source.index() === statement.index();
         if (terminal) {
-            if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")
-                || (exit.kind === "Throw" && kind !== "Throw")) {
+            if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && !kind.same(formReturn))
+                || (exit.kind === "Throw" && !kind.same(formThrow))) {
                 throw new Error("Invalid terminal statement");
             }
             next += 1;
             stream += 1;
-        } else if (control.live() && (kind === "Return" || kind === "Throw")) throw new Error("Skipped transfer");
+        } else if (control.live() && (kind.same(formReturn) || kind.same(formThrow))) throw new Error("Skipped transfer");
         const action = bodies.actionAt(statement);
-        if (kind === "If" && (action === null || action.kind !== "Branch"
+        if (kind.same(formIf) && (action === null || action.kind !== "Branch"
             || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
         control.advance(syntax, terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
     }

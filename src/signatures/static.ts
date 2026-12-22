@@ -1,3 +1,4 @@
+import { formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/forms.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
@@ -10,12 +11,12 @@ import { ConstantNumber } from "../types/value.js";
 export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, domain: TypeId,
     reports: mut<Reports>): TypeId | null {
     const form = syntax.kind(node);
-    if (form === "TrueArgument" || form === "FalseArgument") {
-        return types.kind(domain) === "Boolean" ? types.constant(form === "TrueArgument") : null;
+    if (form.same(formTrueArgument) || form.same(formFalseArgument)) {
+        return types.kind(domain) === "Boolean" ? types.constant(form.same(formTrueArgument)) : null;
     }
     const kind = numeric(types.kind(domain));
     if (kind === null || kind === "Float32" || kind === "Float64") return null;
-    const negative = form === "NegativeArgument";
+    const negative = form.same(formNegativeArgument);
     const text = negative ? syntax.child(node, 0) : node;
     const span = syntax.span(text);
     if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;

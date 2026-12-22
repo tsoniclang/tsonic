@@ -1,8 +1,10 @@
+import { type SyntaxForm, formImport, formLink, formLinkName, formModulePath, formTypeExport, formTypeImport,
+    formTypeLink } from "./forms.js";
 import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "../model/token.js";
 import type { Span } from "../model/span.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { Completions, type ModuleForm } from "./events.js";
+import { Completions } from "./events.js";
 import { failure, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import type { SyntaxBuilder } from "./tree.js";
@@ -45,11 +47,11 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolea
             forbidden = invalid;
         }
     }
-    events.text("LinkName", name, text);
+    events.text(formLinkName, name, text);
     let end = name.end();
     if (earlierAlias !== null) {
         if (!reports.admitNodes("link", 1, earlierAlias)) return false;
-        events.text("LinkName", earlierAlias, null);
+        events.text(formLinkName, earlierAlias, null);
         end = earlierAlias.end();
     } else if (alias || keyword(scanner, "as")) {
         if (!alias && !scanner.scan(reports)) return false;
@@ -60,21 +62,21 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolea
             return false;
         }
         if (!reports.admitNodes("link", 1, scanner.span())) return false;
-        events.text("LinkName", scanner.span(), scanner.decodedName());
+        events.text(formLinkName, scanner.span(), scanner.decodedName());
         end = scanner.end();
         if (!scanner.scan(reports)) return false;
     } else if (importing && forbidden) {
         reports.report(Finding.reserved(name, text ?? scanner.raw(name)));
         return false;
     }
-    events.close(typeOnly ? "TypeLink" : "Link", scanner.range(start, end), first);
+    events.close(typeOnly ? formTypeLink : formLink, scanner.range(start, end), first);
     return true;
 }
 
 export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
-    form: ModuleForm, reports: mut<Reports>): boolean {
-    const importing = form === "Import" || form === "TypeImport";
-    const allTypes = form === "TypeImport" || form === "TypeExport";
+    form: SyntaxForm, reports: mut<Reports>): boolean {
+    const importing = form.same(formImport) || form.same(formTypeImport);
+    const allTypes = form.same(formTypeImport) || form.same(formTypeExport);
     if (!scanner.kind().same(tokenLBrace)) return failure(scanner, reports, "LBrace", "ModuleList", true);
     if (!reports.admitNodes("link", 1, scanner.range(start, scanner.end()))) return false;
     if (!scanner.scan(reports)) return false;
@@ -92,7 +94,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
         if (!scanner.scan(reports)) return false;
         if (!scanner.kind().same(tokenString)) return failure(scanner, reports, "String", "ModuleList", false);
         if (!reports.admitNodes("link", 1, scanner.span())) return false;
-        events.text("ModulePath", scanner.span(), scanner.stringValue());
+        events.text(formModulePath, scanner.span(), scanner.stringValue());
         end = scanner.end();
         if (!scanner.scan(reports)) return false;
     } else if (importing) return failure(scanner, reports, "From", "ModuleList", false);

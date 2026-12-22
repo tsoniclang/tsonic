@@ -1,3 +1,4 @@
+import { formConst, formConstructor, formField, formMethod } from "../syntax/forms.js";
 import type { Visit } from "./expressions.js";
 import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
@@ -19,12 +20,12 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     position: ExpressionPosition, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): EvaluationAction | null {
     const parent = bindings.parent(owner);
     const form = syntax.kind(bindings.definition(owner));
-    if (parent === null || (form !== "Method" && !(trial && form === "Constructor") && (writes.owner === null || !position.receiver()))) {
+    if (parent === null || (!form.same(formMethod) && !(trial && form.same(formConstructor)) && (writes.owner === null || !position.receiver()))) {
         reports.report(Finding.member("FIELD03", syntax.span(node), null));
         return null;
     }
     const type = headers.declaredType(syntax, parent);
-    if (!trial && form === "Method" && headers.receiverAccess(syntax, owner).owned()) {
+    if (!trial && form.same(formMethod) && headers.receiverAccess(syntax, owner).owned()) {
         const definition = bindings.definition(owner);
         if (!writes.readableLocal(definition, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
@@ -47,14 +48,15 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         const base = builder.action(node);
         if (base !== null && (base.kind === "PayloadRead" || base.kind === "PayloadPlace")) return base.guard !== null;
         if (base !== null && base.kind === "Receiver") {
-            return syntax.kind(bindings.definition(caller)) === "Constructor" || !headers.receiverAccess(syntax, caller).read();
+            return syntax.kind(bindings.definition(caller)).same(formConstructor) || !headers.receiverAccess(syntax, caller).read();
         }
         if (base !== null && (base.kind === "ParameterRead" || base.kind === "ParameterPlace")) {
             return !headers.types().parameterAccess(headers.callableType(syntax, caller), base.parameter).read();
         }
         if (base !== null && (base.kind === "LocalRead" || base.kind === "LocalPlace")) {
             const binding = builder.action(base.local);
-            return binding !== null && binding.kind === "ArrowParameter" ? !binding.access.read() : syntax.kind(base.local) !== "Const" && !base.access.read();
+            return binding !== null && binding.kind === "ArrowParameter" ? !binding.access.read()
+                : !syntax.kind(base.local).same(formConst) && !base.access.read();
         }
         const signature = base === null ? null : selectedSignature(base);
         if (signature !== null) return headers.types().resultBinding(signature).access.mutable();
@@ -154,7 +156,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const declared = headers.declaredType(syntax, member);
     const type = shared ? declared : builder.substitutions.member(headers.editTypes(), base.type, declared, reports, syntax.span(name));
     if (type === null) return null;
-    if (syntax.kind(declaration) !== "Field") {
+    if (!syntax.kind(declaration).same(formField)) {
         if (!position.callee()) {
             reports.report(Finding.unselected(syntax.span(name), related));
             return null;

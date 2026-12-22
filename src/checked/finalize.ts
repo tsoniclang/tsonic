@@ -1,3 +1,6 @@
+import { formClass, formConstructor, formExternalFunction, formField, formInterface, formLink, formMethod,
+    formModuleConstant, formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/forms.js";
+import { modifierUse } from "../check/operations.js";
 import { checkOperations } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
@@ -22,7 +25,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         for (let position = file.start; position < file.end(); position += 1) {
             const site = new NodeId(position);
             const kind = syntax.kind(site);
-            if ((kind === "Link" || kind === "TypeLink") && bindings.link(site) === null) {
+            if ((kind.same(formLink) || kind.same(formTypeLink)) && bindings.link(site) === null) {
                 throw new Error("Unresolved module binding");
             }
         }
@@ -143,11 +146,11 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             const resolved = bindings.coreValue(bindings.moduleValue(site));
             if (bodies.useAt(decorator, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
                 || role === null || resolved === null || !resolved.id.same(role.id)
-                || (role.isReferenceDecorator() ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
+                || (role.isReferenceDecorator() ? !syntax.kind(definition).same(formClass) : !syntax.kind(definition).same(formMethod))) {
                 throw new Error("Invalid declaration decorator");
             }
         }
-        if (syntax.kind(definition) === "Class") {
+        if (syntax.kind(definition).same(formClass)) {
             const template = headers.declaredType(syntax, declaration);
             const types = headers.types();
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "Class"
@@ -164,13 +167,13 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             if (claims !== null) checkClaims(syntax, bindings, headers, bodies, declaration, context, claims);
             continue;
         }
-        if (syntax.kind(definition) === "Interface") {
+        if (syntax.kind(definition).same(formInterface)) {
             const self = headers.typeAt(definition);
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "Interface"
                 || self === null || headers.types().selfOwner(self).index() !== position) throw new Error("Invalid interface");
             continue;
         }
-        if (syntax.kind(definition) === "ModuleConstant") {
+        if (syntax.kind(definition).same(formModuleConstant)) {
             const constant = bodies.actionAt(definition);
             const root = syntax.constantValue(definition);
             if (id !== null || body !== null || constant === null || constant.kind !== "ModuleConstant"
@@ -187,7 +190,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             scopes += nested;
             continue;
         }
-        if (syntax.kind(definition) === "TypeAlias") {
+        if (syntax.kind(definition).same(formTypeAlias)) {
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "TypeAlias") {
                 throw new Error("Invalid alias context");
             }
@@ -199,10 +202,10 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (parent !== null) {
             for (let slot: uint32 = 0; slot < syntax.namePosition(definition); slot += 1) {
                 const modifier = syntax.child(definition, slot);
-                if (bodies.useAt(modifier, context) !== syntax.kind(modifier)) throw new Error("Crossed member modifier");
+                if (bodies.useAt(modifier, context) !== modifierUse(syntax.kind(modifier))) throw new Error("Crossed member modifier");
             }
         }
-        if (syntax.kind(definition) === "Field") {
+        if (syntax.kind(definition).same(formField)) {
             if (parent === null || !sameDeclarationId(bindings.instanceMember(parent, name), declaration)
                 || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
                 || !sameTypeId(headers.typeAt(name), headers.declaredType(syntax, declaration))) throw new Error("Invalid field");
@@ -210,7 +213,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                 context, null, headers.declaredType(syntax, declaration));
             continue;
         }
-        const constructor = syntax.kind(definition) === "Constructor";
+        const constructor = syntax.kind(definition).same(formConstructor);
         if (constructor && (parent === null || !sameDeclarationId(bindings.initializer(parent), declaration)
             || headers.types().kind(headers.resultType(syntax, declaration)) !== "Void")) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
@@ -223,8 +226,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                 || table === null || !table.isOperatorTable() || table.id.position !== slot.tablePosition
                 || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
-        } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
-            || !sameDeclarationId(form === "StaticMethod" ? bindings.staticMember(parent, name)
+        } else if ((form.same(formRequirement) || form.same(formMethod) || form.same(formStaticMethod)) && (parent === null
+            || !sameDeclarationId(form.same(formStaticMethod) ? bindings.staticMember(parent, name)
                 : bindings.instanceMember(parent, name), declaration))) {
             throw new Error("Crossed method");
         }
@@ -238,17 +241,17 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             checkAnnotation(bindings, headers, bodies, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), context, null, type);
         }
         const annotation = constructor ? null : syntax.result(definition);
-        if (form === "ExternalFunction") {
+        if (form.same(formExternalFunction)) {
             const contract = syntax.external(headers.external.selected(syntax, declaration));
-            if (id !== null || body !== null || bodies.useAt(definition, context) !== form || parent !== null
+            if (id !== null || body !== null || bodies.useAt(definition, context) !== "ExternalFunction" || parent !== null
                 || contract.start() !== syntax.span(definition).start()
                 || contract.parameterCount() !== syntax.parameterCount(definition)) throw new Error("Invalid external binding");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;
         }
-        if (form === "Requirement") {
+        if (form.same(formRequirement)) {
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "Requirement" || parent === null
-                || syntax.kind(bindings.definition(parent)) !== "Interface") throw new Error("Invalid requirement");
+                || !syntax.kind(bindings.definition(parent)).same(formInterface)) throw new Error("Invalid requirement");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;
         }
@@ -260,8 +263,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         scopes += ranges.count();
         const template = syntax.isTemplate(position);
         const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
-            : form === "Method" ? template ? "MethodTemplate" : "Method"
-            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
+            : form.same(formMethod) ? template ? "MethodTemplate" : "Method"
+            : form.same(formStaticMethod) ? template ? "StaticMethodTemplate" : "StaticMethod"
             : template ? "FunctionTemplate" : "Function";
         if (!template) {
             if (id === null || id.index() !== entries || bodies.contextOf(id).index() !== context.index()) {

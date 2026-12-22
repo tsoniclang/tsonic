@@ -1,3 +1,5 @@
+import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
+    formUsing } from "../syntax/forms.js";
 import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -92,13 +94,13 @@ export class LexicalNames {
     enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
         bindings: Bindings, reports: mut<Reports>, scope: NodeId): boolean {
         const definition = bindings.definition(owner);
-        const outer = syntax.kind(definition) !== "ModuleConstant" && syntax.body(definition).index() === block.index();
+        const outer = !syntax.kind(definition).same(formModuleConstant) && syntax.body(definition).index() === block.index();
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
             const item = syntax.child(block, index);
             const form = syntax.kind(item);
-            if (form !== "Let" && form !== "Const" && form !== "UninitializedLet" && form !== "ArrowParameter"
-                && form !== "CatchParameter" && form !== "Using") continue;
+            if (!form.same(formLet) && !form.same(formConst) && !form.same(formUninitializedLet) && !form.same(formArrowParameter)
+                && !form.same(formCatchParameter) && !form.same(formUsing)) continue;
             const name = syntax.child(item, 0);
             const key = syntax.nameId(name).index();
             const previous = this.resolve(key);

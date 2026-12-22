@@ -1,3 +1,4 @@
+import { formArrow, formConst, formExternalFunction, formRequirement } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { NodeId } from "../model/ids.js";
@@ -78,7 +79,7 @@ export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: No
     }
     if (action.kind === "MethodCall") {
         const target = syntax.definition(action.target.declaration.index());
-        return syntax.kind(target) === "Requirement" ? opaqueTarget : new InvocationTarget(target);
+        return syntax.kind(target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
     }
     if (action.kind === "ExternalCall" || action.kind === "SourceCall") {
         return new InvocationTarget(syntax.definition(action.target.declaration.index()));
@@ -101,7 +102,8 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
-        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy")) || syntax.kind(action.local) !== "Const") return opaqueTarget;
+        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy"))
+            || !syntax.kind(action.local).same(formConst)) return opaqueTarget;
         const source = syntax.child(action.local, syntax.childCount(action.local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
@@ -231,11 +233,11 @@ class FailureGraph {
             const source = selected.definition;
             if (source === null) return directFailure;
             const kind = syntax.kind(source);
-            if (kind === "ExternalFunction") {
+            if (kind.same(formExternalFunction)) {
                 const position = headers.external.lookup(source);
                 return position !== null && syntax.external(position).failure() === "Never" ? null : directFailure;
             }
-            if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
+            if (kind.same(formArrow)) return this.summary(syntax.arrowBody(source));
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
         }
         const types = headers.types();

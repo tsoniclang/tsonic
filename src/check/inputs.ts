@@ -1,3 +1,4 @@
+import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -38,7 +39,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         for (let next = owner.index() + 1; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
             const member = syntax.definition(next);
-            if (syntax.kind(member) !== "Field") continue;
+            if (!syntax.kind(member).same(formField)) continue;
             const declared = headers.typeAt(member);
             if (declared === null) return false;
             const actual = builder.substitutions.member(headers.editTypes(), place.storage, declared, reports, site);

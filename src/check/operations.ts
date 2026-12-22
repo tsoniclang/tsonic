@@ -1,3 +1,4 @@
+import { type SyntaxForm, formBreak, formContinue, formDecorator, formPrivate, formPublic, formReadonly, formStatic } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
@@ -23,6 +24,21 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
 
 export type ReturnKind = "Return";
 export type JumpKind = "Break" | "Continue";
+export function jumpKind(form: SyntaxForm): JumpKind | null {
+    if (form.same(formBreak)) return "Break";
+    if (form.same(formContinue)) return "Continue";
+    return null;
+}
+
+export function modifierUse(form: SyntaxForm): HeaderUse {
+    if (form.same(formDecorator)) return "Decorator";
+    if (form.same(formPrivate)) return "Private";
+    if (form.same(formPublic)) return "Public";
+    if (form.same(formReadonly)) return "Readonly";
+    if (form.same(formStatic)) return "Static";
+    throw new Error("Unexpected modifier");
+}
+
 type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
     | "Equal" | "NotEqual" | ReturnKind | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";

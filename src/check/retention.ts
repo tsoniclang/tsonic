@@ -1,3 +1,5 @@
+import { formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod, formParameter,
+    formUninitializedLet } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -71,7 +73,7 @@ export class Retention {
             const edge = rowAt(pending, index);
             const source = edge.source;
             const kind = syntax.kind(source);
-            if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method") {
+            if (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod)) {
                 return reports.report(Finding.access("ORIGIN02", syntax.span(edge.argument), syntax.span(source)));
             }
             if (required.insert(source.index(), 0, 0) !== null) continue;
@@ -94,7 +96,7 @@ function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
 
 function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot: uint32): boolean {
     if (target === null) return true;
-    if (syntax.kind(target) === "ExternalFunction") {
+    if (syntax.kind(target).same(formExternalFunction)) {
         const position = headers.external.lookup(target);
         if (position === null) throw new Error("Missing external retention contract");
         return syntax.external(position).parameter(slot).retained();
@@ -129,7 +131,7 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(signature); slot += 1) {
         if (!headers.types().parameterAccess(signature, slot).owned()) continue;
         const escape = detached(syntax, headers, target, slot);
-        if (!escape && target !== null && syntax.kind(target) === "ExternalFunction") continue;
+        if (!escape && target !== null && syntax.kind(target).same(formExternalFunction)) continue;
         const formal = target === null || escape ? null : syntax.parameter(target, slot);
         const parameter = headers.types().parameterType(signature, slot);
         if (!store(syntax, bindings, headers, builder, owner, writes, syntax.argument(node, slot), formal, parameter, reports)) return false;
@@ -196,7 +198,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
             return current.access.mutable() ? invariantStorage : localStorage;
         } else if (current.kind === "Receiver") {
-            return syntax.kind(bindings.definition(owner)) === "Constructor" ? constructorStorage : invariantStorage;
+            return syntax.kind(bindings.definition(owner)).same(formConstructor) ? constructorStorage : invariantStorage;
         } else if (current.kind !== "IndexPlace" && current.kind !== "IndexRead") {
             return invariantStorage;
         }
@@ -265,7 +267,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (!Loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
         }
         const kind = syntax.kind(place.root);
-        const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")
+        const mutableCallback = place.depth === 0 && (kind.same(formLet) || kind.same(formUninitializedLet))
             && headers.types().kind(storage) === "Callable";
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
         return Loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)

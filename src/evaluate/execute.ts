@@ -1,3 +1,4 @@
+import { formBlock, formFor, formIf, formReturn, formThrow, formTry, formWhile } from "../syntax/forms.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { CaptureId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -8,7 +9,7 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type LanguageError, type Location, type CallId, releaseStored, type RuntimeValue, type Stored,
     storedLocation } from "../types/value.js";
-import type { Jump, ReturnKind } from "../check/operations.js";
+import { type Jump, jumpKind, type ReturnKind } from "../check/operations.js";
 import type { Calls, CallStorage } from "./slots.js";
 
 type Exit = ReturnKind | LanguageError | Jump | null;
@@ -238,7 +239,7 @@ export class Activation {
     private leave(this: mut<Activation>, storage: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, reports: mut<Reports>): boolean {
         const site = rowAt(this.control, rowCount(this.control) - 1).site;
         const kind = syntax.kind(site);
-        if (this.obligations && (kind === "Block" || kind === "For")) {
+        if (this.obligations && (kind.same(formBlock) || kind.same(formFor))) {
             while (true) {
                 let cursor = editLast(this.control);
                 const source = builder.cleanupSource(site, storage.specialization, cursor.released);
@@ -259,13 +260,13 @@ export class Activation {
         if (!this.started) {
             this.started = true;
             this.obligations = builder.hasReleases(body, storage.specialization);
-            if (syntax.kind(body) !== "Block") {
+            if (!syntax.kind(body).same(formBlock)) {
                 this.awaiting = returnInput;
                 return body;
             }
             if (!this.enter(syntax, body, origin, depth, reports)) return null;
         }
-        if (this.obligations && syntax.kind(body) !== "Block") {
+        if (this.obligations && !syntax.kind(body).same(formBlock)) {
             const arrow = this.arrow;
             if (arrow === null) throw new Error("Missing expression owner");
             while (this.releasedInput > 0) {
@@ -281,7 +282,7 @@ export class Activation {
         while (rowCount(this.control) !== 0) {
             const site = rowAt(this.control, rowCount(this.control) - 1).site;
             const kind = syntax.kind(site);
-            if (kind === "Try") {
+            if (kind.same(formTry)) {
                 if (!this.region(storage, syntax, origin, depth, reports) || this.release !== null) return null;
                 continue;
             }
@@ -302,14 +303,14 @@ export class Activation {
                 continue;
             }
             let cursor = editLast(this.control);
-            if (kind === "Block") {
+            if (kind.same(formBlock)) {
                 const child = cursor.child(syntax);
                 if (child === null) {
                     if (!this.leave(storage, syntax, builder, reports)) return null;
                 } else if (!this.enter(syntax, child, origin, depth, reports)) return null;
                 continue;
             }
-            if (kind === "If") {
+            if (kind.same(formIf)) {
                 if (cursor.start()) {
                     this.awaiting = testInput;
                     return syntax.child(site, 0);
@@ -319,7 +320,7 @@ export class Activation {
                 if (syntax.childCount(site) > branch && !this.enter(syntax, syntax.child(site, branch), origin, depth, reports)) return null;
                 continue;
             }
-            if (kind === "While" || kind === "For") {
+            if (kind.same(formWhile) || kind.same(formFor)) {
                 if (cursor.start()) {
                     const initializer = syntax.loopInitializer(site);
                     if (initializer !== null) return initializer;
@@ -344,21 +345,23 @@ export class Activation {
                 continue;
             }
             popRow(this.control);
-            if (kind === "Return") {
+            if (kind.same(formReturn)) {
                 if (syntax.childCount(site) === 0) this.exit = "Return";
                 else {
                     this.awaiting = returnInput;
                     return syntax.child(site, 0);
                 }
-            } else if (kind === "Throw") {
+            } else if (kind.same(formThrow)) {
                 this.throwing = site;
                 return syntax.child(site, 0);
-            } else if (kind === "Continue" || kind === "Break") {
+            } else {
+                const edge = jumpKind(kind);
+                if (edge === null) return site;
                 const jump = builder.action(site);
-                if (jump === null || jump.kind !== kind) throw new Error("Missing checked loop edge");
+                if (jump === null || jump.kind !== edge) throw new Error("Missing checked loop edge");
                 this.exit = jump;
                 this.jump = site;
-            } else return site;
+            }
         }
         return null;
     }

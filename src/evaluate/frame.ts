@@ -1,3 +1,4 @@
+import { formConst } from "../syntax/forms.js";
 import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
@@ -588,7 +589,7 @@ export class Frame {
 }
 
 export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
-    if (syntax.kind(action.local) !== "Const" || !action.access.value()) return false;
+    if (!syntax.kind(action.local).same(formConst) || !action.access.value()) return false;
     const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
     return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
 }

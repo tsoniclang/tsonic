@@ -1,3 +1,4 @@
+import { formField, formMethod } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -101,11 +102,11 @@ class Derivation {
                 && syntax.belongsTo(member, target.index()); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
-                if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
+                if (syntax.kind(field).same(formMethod) && (demand.capability === "Sendable"
                     || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
-                if (syntax.kind(field) !== "Field") continue;
+                if (!syntax.kind(field).same(formField)) continue;
                 const type = annotations.get(field);
                 if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
                 this.demand(next, type, demand.capability);

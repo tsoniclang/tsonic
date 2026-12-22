@@ -1,3 +1,4 @@
+import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
 import { type Bindings, StaticInput } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
@@ -15,7 +16,7 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
     if (binding === null) return 0;
     if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
-        if (syntax.kind(argument) === "IntegerArgument") {
+        if (syntax.kind(argument).same(formIntegerArgument)) {
             const span = syntax.span(argument);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return 0;
             let value = new Literal(false);
@@ -80,7 +81,7 @@ export class Kinds {
                     if (role === null) {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
-                        if (syntax.kind(source.site) === "Interface") this.constrained.insert(owner.index(), 0, 0);
+                        if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.index(), 0, 0);
                         else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
                         continue;
                     }
@@ -138,8 +139,8 @@ export class Kinds {
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
-            while (syntax.kind(site) === "GroupedType") site = syntax.child(site, 0);
-            if (syntax.kind(site) === "TypeName") this.requests.insert(site.index(), 0, binder.index());
+            while (syntax.kind(site).same(formGroupedType)) site = syntax.child(site, 0);
+            if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.index(), 0, binder.index());
             else if (!reports.report(Finding.kindArgument(syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;

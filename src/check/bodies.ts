@@ -1,3 +1,6 @@
+import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
+    formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias, formTypeArguments,
+    formTypeHead, formValueName } from "../syntax/forms.js";
 import { DeclarationList } from "../model/id-lists.js";
 import { closeFailures } from "./failures.js";
 import { checkAffinity } from "./transport.js";
@@ -33,24 +36,25 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.index());
         const kind = syntax.kind(definition);
-        if (kind === "ModuleConstant") {
+        if (kind.same(formModuleConstant)) {
             builder.constant(syntax, id, definition, bindings.extent(id));
             constants.append(id);
             continue;
         }
-        if (kind === "Class" && bindings.initializer(id) === null) {
+        if (kind.same(formClass) && bindings.initializer(id) === null) {
             new Initialization(id, syntax, null).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
         const scheduled = headers.resolved(syntax, id) || headers.inputs.pending(id);
-        if (kind === "Class" || kind === "Interface" || kind === "ExternalFunction" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
+        if (kind.same(formClass) || kind.same(formInterface) || kind.same(formExternalFunction)
+            || kind.same(formRequirement) || kind.same(formField) || kind.same(formTypeAlias)) {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
         }
         if (scheduled && !syntax.isTemplate(id.index()) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
             return null;
         }
-        const annotation = kind === "Constructor" ? null : headers.annotation(syntax, id);
+        const annotation = kind.same(formConstructor) ? null : headers.annotation(syntax, id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
@@ -109,7 +113,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (!values.prepare(syntax, bindings, headers, builder, frame, reports)) return null;
                     if (!builder.preparation.pending() && !prepareBody(syntax, bindings, headers, builder, id, values, frame, reports)) return null;
                 }
-            } else if (syntax.kind(bindings.definition(current.declaration)) === "ModuleConstant") {
+            } else if (syntax.kind(bindings.definition(current.declaration)).same(formModuleConstant)) {
                 if (!builder.preparation.typed(current.declaration)) builder.preparation.needType(syntax, current.declaration, current.source, reports,
                     null);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
@@ -142,7 +146,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
             declaration += 1;
-            if (!builder.preparation.settled(id) && builder.needsBody(id) && headers.resolved(syntax, id) && syntax.kind(bindings.definition(id)) !== "ModuleConstant") {
+            if (!builder.preparation.settled(id) && builder.needsBody(id) && headers.resolved(syntax, id)
+                && !syntax.kind(bindings.definition(id)).same(formModuleConstant)) {
                 builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
@@ -253,9 +258,9 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
     for (let index = site.index(); index < end; index += 1) {
         const node = new NodeId(index);
         const kind = syntax.kind(node);
-        if (kind === "This" || kind === "SelfType" || kind === "Member" || kind === "ConstructorName"
-            || kind === "TypeArguments" || kind === "TypeHead" || bindings.inputSource(node) !== null) return false;
-        if (kind !== "ValueName") continue;
+        if (kind.same(formThis) || kind.same(formSelfType) || kind.same(formMember) || kind.same(formConstructorName)
+            || kind.same(formTypeArguments) || kind.same(formTypeHead) || bindings.inputSource(node) !== null) return false;
+        if (!kind.same(formValueName)) continue;
         const binding = bindings.expressionValue(owner, node);
         if (binding === null) return false;
         if (binding.binder() !== null || binding.constant() !== null) return false;

@@ -91,21 +91,6 @@ export const tokenEnd = new Token(53);
 export const tokenError = new Token(54);
 export const tokenOther = new Token(55);
 
-export function assignment(token: Token): AssignmentToken | null {
-    if (token.same(tokenAssign)) return "Assign";
-    if (token.same(tokenPlusAssign)) return "PlusAssign";
-    if (token.same(tokenMinusAssign)) return "MinusAssign";
-    if (token.same(tokenStarAssign)) return "StarAssign";
-    if (token.same(tokenSlashAssign)) return "SlashAssign";
-    if (token.same(tokenPercentAssign)) return "PercentAssign";
-    if (token.same(tokenXorAssign)) return "XorAssign";
-    if (token.same(tokenAmpAssign)) return "AmpAssign";
-    if (token.same(tokenPipeAssign)) return "PipeAssign";
-    if (token.same(tokenShiftLeftAssign)) return "ShiftLeftAssign";
-    if (token.same(tokenShiftRightAssign)) return "ShiftRightAssign";
-    return null;
-}
-
 export function tokenName(token: Token): TokenKind {
     if (token.same(tokenInteger)) return "Integer";
     if (token.same(tokenFloat)) return "Float";
@@ -152,7 +137,16 @@ export function tokenName(token: Token): TokenKind {
     if (token.same(tokenEnd)) return "End";
     if (token.same(tokenError)) return "Error";
     if (token.same(tokenOther)) return "Other";
-    const update = assignment(token);
-    if (update !== null) return update;
+    if (token.same(tokenAssign)) return "Assign";
+    if (token.same(tokenPlusAssign)) return "PlusAssign";
+    if (token.same(tokenMinusAssign)) return "MinusAssign";
+    if (token.same(tokenStarAssign)) return "StarAssign";
+    if (token.same(tokenSlashAssign)) return "SlashAssign";
+    if (token.same(tokenPercentAssign)) return "PercentAssign";
+    if (token.same(tokenXorAssign)) return "XorAssign";
+    if (token.same(tokenAmpAssign)) return "AmpAssign";
+    if (token.same(tokenPipeAssign)) return "PipeAssign";
+    if (token.same(tokenShiftLeftAssign)) return "ShiftLeftAssign";
+    if (token.same(tokenShiftRightAssign)) return "ShiftRightAssign";
     throw new Error("Missing token name");
 }

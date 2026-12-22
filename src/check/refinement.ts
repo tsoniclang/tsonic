@@ -1,3 +1,4 @@
+import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -5,7 +6,7 @@ import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { NodeKind, Syntax } from "../syntax/tree.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
@@ -61,7 +62,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     composed: owned<Edges | null>, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
     let node = syntax.ungroup(test);
     let positive = true;
-    while (syntax.kind(node) === "LogicalNot") {
+    while (syntax.kind(node).same(formLogicalNot)) {
         positive = !positive;
         node = syntax.ungroup(syntax.child(node, 0));
     }
@@ -141,11 +142,11 @@ const coalescing = new ArmOrder(1);
 const conjunction = new ArmOrder(2);
 const disjunction = new ArmOrder(3);
 
-export function armOrder(kind: NodeKind): ArmOrder | null {
-    if (kind === "Conditional") return conditional;
-    if (kind === "Coalesce") return coalescing;
-    if (kind === "LogicalAnd") return conjunction;
-    if (kind === "LogicalOr") return disjunction;
+export function armOrder(kind: SyntaxForm): ArmOrder | null {
+    if (kind.same(formConditional)) return conditional;
+    if (kind.same(formCoalesce)) return coalescing;
+    if (kind.same(formLogicalAnd)) return conjunction;
+    if (kind.same(formLogicalOr)) return disjunction;
     return null;
 }
 

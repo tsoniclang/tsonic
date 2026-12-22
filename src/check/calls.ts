@@ -1,3 +1,4 @@
+import { formExternalFunction, formGroupedExpression } from "../syntax/forms.js";
 import { constructResource } from "./resources.js";
 import { extractable, ownedRoot } from "./fragments.js";
 import { arrayTarget, checkArray, checkFactory } from "./collections.js";
@@ -286,7 +287,7 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
             }
         }
     }
-    if (syntax.kind(bindings.definition(declaration)) === "ExternalFunction") {
+    if (syntax.kind(bindings.definition(declaration)).same(formExternalFunction)) {
         const definition = bindings.definition(declaration);
         const position = headers.external.lookup(definition);
         if (position === null) return null;
@@ -330,7 +331,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             return null;
         }
         const result = operation.type;
-        while (syntax.kind(input) === "GroupedExpression") {
+        while (syntax.kind(input).same(formGroupedExpression)) {
             builder.decide(input, new EvaluationAction("Group", result));
             input = syntax.child(input, 0);
         }

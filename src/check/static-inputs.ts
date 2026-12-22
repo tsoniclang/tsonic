@@ -1,3 +1,4 @@
+import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -99,7 +100,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const domain = headers.inputDomain(targetInput);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local) === "Const"
+        if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local).same(formConst)
             && !locals.writes.readableLocal(source.local, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.local, 0))));
             return false;
@@ -119,20 +120,20 @@ export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: mut<H
     node: NodeId, reports: mut<Reports>): boolean {
     if (!headers.formation().hasDeferred()) return true;
     const kind = syntax.kind(node);
-    if (kind === "Arrow") {
+    if (kind.same(formArrow)) {
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
             if (!formInput(syntax, bindings, headers, builder, locals, syntax.parameter(node, slot), reports)) return false;
         }
         const result = syntax.arrowResult(node);
         return result === null || formInput(syntax, bindings, headers, builder, locals, result, reports);
     }
-    if (kind === "Let" || kind === "Const" || kind === "UninitializedLet") {
+    if (kind.same(formLet) || kind.same(formConst) || kind.same(formUninitializedLet)) {
         const root = syntax.localType(node);
         return root === null || formInput(syntax, bindings, headers, builder, locals, root, reports);
     }
-    const list = kind === "Construct" ? syntax.child(node, 0) : kind === "Call" ? syntax.typeArguments(node) : null;
+    const list = kind.same(formConstruct) ? syntax.child(node, 0) : kind.same(formCall) ? syntax.typeArguments(node) : null;
     if (list === null) return true;
-    for (let index: uint32 = kind === "Construct" ? 1 : 0; index < syntax.childCount(list); index += 1) {
+    for (let index: uint32 = kind.same(formConstruct) ? 1 : 0; index < syntax.childCount(list); index += 1) {
         if (!formInput(syntax, bindings, headers, builder, locals, syntax.child(list, index), reports)) return false;
     }
     return true;

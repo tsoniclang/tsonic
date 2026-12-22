@@ -1,3 +1,4 @@
+import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import type { ResultMode } from "../types/origins.js";
@@ -185,7 +186,7 @@ export class CheckedDeclaration {
         const bindings: borrow<Bindings> = this.#data.bindings;
         const syntax = bindings.syntax();
         const field = bindings.definition(this.#id);
-        if (syntax.kind(field) !== "Field") throw new Error("Not a field declaration");
+        if (!syntax.kind(field).same(formField)) throw new Error("Not a field declaration");
         return resultAccess(this.#data.headers.loanAccess(bindings, syntax.fieldType(field)));
     }
     typeParameterCount(): uint32 {
@@ -445,7 +446,7 @@ export class CheckedEntry {
     containingType(): TypeRef | null {
         const declaration = this.#record.declaration();
         const parent = this.#data.bindings.parent(declaration);
-        if (parent === null || this.#data.bindings.syntax().kind(this.#record.functionNode()) === "StaticMethod") return null;
+        if (parent === null || this.#data.bindings.syntax().kind(this.#record.functionNode()).same(formStaticMethod)) return null;
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const key = context.specialization;
         const receiver = key === null ? this.#data.headers.declaredType(this.#data.bindings.syntax(), parent) : this.#data.bodies.instance(key).receiver;

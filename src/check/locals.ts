@@ -1,3 +1,4 @@
+import { formConst, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { type ResultMode, valueMode } from "../types/origins.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Resources } from "./release.js";
@@ -22,7 +23,7 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
     const annotation = syntax.localType(node);
     const declared = annotation === null ? null : headers.typeAt(annotation);
     if (annotation !== null && declared === null) return null;
-    const empty = syntax.kind(node) === "UninitializedLet";
+    const empty = syntax.kind(node).same(formUninitializedLet);
     const source = empty ? null : syntax.child(node, syntax.childCount(node) - 1);
     const value = source === null ? null : builder.actionType(source);
     if (source !== null && value === null) return null;
@@ -97,7 +98,7 @@ export class LocalFlow {
         const origin = syntax.child(local, 0);
         const trial = builder.preparation.trial();
         const captured = this.writes.captured(local);
-        if (!trial && syntax.kind(local) === "Using" && (captured || position.destination() || !position.receiver())) {
+        if (!trial && syntax.kind(local).same(formUsing) && (captured || position.destination() || !position.receiver())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -114,7 +115,7 @@ export class LocalFlow {
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!trial && position.destination() && syntax.kind(local) === "Const") {
+        if (!trial && position.destination() && syntax.kind(local).same(formConst)) {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }

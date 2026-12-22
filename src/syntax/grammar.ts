@@ -1,3 +1,4 @@
+import { formBindingName, formMemberName } from "./forms.js";
 import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
     tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -87,13 +88,13 @@ export function word(kind: Token): boolean {
 
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName", false);
-    events.text("BindingName", scanner.span(), scanner.decodedName());
+    events.text(formBindingName, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
 
 export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression", false);
-    events.text("MemberName", scanner.span(), scanner.decodedName());
+    events.text(formMemberName, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
 
@@ -116,6 +117,6 @@ export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports
         if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
         return false;
     }
-    events.text("BindingName", name, scanner.decodedName());
+    events.text(formBindingName, name, scanner.decodedName());
     return scanner.scan(reports);
 }

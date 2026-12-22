@@ -1,3 +1,4 @@
+import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CoreDeclaration } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -138,12 +139,12 @@ export class PendingArrow implements ImplicitlyCopyable {
 export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId): PendingArrow | null {
     let site = syntax.ungroup(node);
     let movement: CoreDeclaration | null = null;
-    if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
+    if (syntax.kind(site).same(formCall) && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
         const operation = bindings.coreValue(bindings.callTarget(owner, site));
         if (operation === null || !operation.isMoveOperation()) return null;
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }
-    return syntax.kind(site) === "Arrow" && needsContext(syntax, site)
+    return syntax.kind(site).same(formArrow) && needsContext(syntax, site)
         ? new PendingArrow(site, movement) : null;
 }

@@ -1,3 +1,7 @@
+import { formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formConstructor,
+    formFloatLiteral, formFor, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
+    formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
+    formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/forms.js";
 import { calleePosition, receiverPosition, updatePosition, valuePosition, writePosition } from "./position.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
@@ -145,14 +149,14 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
         const form = syntax.kind(root);
         const annotation = cursor.initializer ? syntax.localType(bindings.definition(owner))
-            : form === "Let" || form === "Const" ? syntax.localType(root) : null;
+            : form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
-        cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBindingId(
+        cursor.contract = !form.same(formReturn) && !expressionBody ? null : headers.types().resultBindingId(
             callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(syntax, owner));
-        const destination = form === "Throw" ? headers.editTypes().errorType()
-            : form === "Return" || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
-            : form === "Yield" && locals.arrow === null && syntax.isGenerator(bindings.definition(owner))
+        const destination = form.same(formThrow) ? headers.editTypes().errorType()
+            : form.same(formReturn) || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
+            : form.same(formYield) && locals.arrow === null && syntax.isGenerator(bindings.definition(owner))
                 ? headers.types().argument(headers.resultType(syntax, owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
         const value = cursor.initializer || (expressionBody && cursor.returnsValue(headers));
@@ -176,22 +180,22 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     }
     let parent = editLast(cursor.pending);
     const kind = syntax.kind(parent.node);
-    if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
+    if (kind.same(formGroupedExpression) || kind.same(formConditional) || kind.same(formCoalesce) || kind.same(formMember)
         || parent.intrinsic !== null && parent.intrinsic.isUnsafeOperation()) {
         parent.obligation = source;
         return true;
     }
-    if (kind === "Return" && returnsValue) {
+    if (kind.same(formReturn) && returnsValue) {
         cursor.returned = source;
         return true;
     }
-    if (kind === "Call" || kind === "Construct") {
+    if (kind.same(formCall) || kind.same(formConstruct)) {
         if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
         if (cursor.prepared === null) cursor.prepared = new PreparedInputs();
         cursor.prepared.acquire(source, parent.node, parent.slot(parent.next - 1));
         return true;
     }
-    if ((kind === "Let" || kind === "Const" || kind === "Assign") && parent.next === syntax.childCount(parent.node)) return true;
+    if ((kind.same(formLet) || kind.same(formConst) || kind.same(formAssign)) && parent.next === syntax.childCount(parent.node)) return true;
     reports.report(Finding.release("FINISH02", syntax.span(parent.node), syntax.span(source)));
     return false;
 }
@@ -204,7 +208,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
     const trial = builder.preparation.trial();
     const inspecting = cursor.preview !== null;
     const form = syntax.kind(root);
-    const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
+    const annotation = form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
     let composed: Edges | null = null;
     while (rowCount(cursor.pending) !== 0) {
@@ -213,7 +217,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         const node = current.node;
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
-        if (kind === "Call" && current.next === 1) {
+        if (kind.same(formCall) && current.next === 1) {
             if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() && inlineOperand(syntax, node) === null) {
                 reports.report(Finding.external("UNSAFE02", syntax.span(node), null));
                 return null;
@@ -226,14 +230,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
-                    if (source !== null && source.local !== null && syntax.kind(source.local) === "Const") {
+                    if (source !== null && source.local !== null && syntax.kind(source.local).same(formConst)) {
                         locals.writes.observeInput(term, source.local);
                     }
                 }
             }
         }
-        const end = kind === "For" ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
-            : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
+        const end = kind.same(formFor) ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
+            : kind.same(formMember) || kind.same(formIf) || kind.same(formWhile) ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
                 current.beforeArm(syntax, builder, definition, headers, locals, composed, reports);
@@ -242,29 +246,30 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             composed = null;
             const child = current.intrinsic !== null && current.intrinsic.isUnsafeOperation()
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
-            const position = kind === "Member" ? receiverPosition
-                : kind === "Assign" && current.next === 0 ? writePosition
+            const position = kind.same(formMember) ? receiverPosition
+                : kind.same(formAssign) && current.next === 0 ? writePosition
                 : current.update && current.next === 0 ? updatePosition
-                : kind === "GroupedExpression" ? current.position
-                : kind === "Call" && current.next === 0 ? calleePosition : valuePosition;
-            const left = kind === "Assign" && current.next === 1 && locals.writes.owner !== null
+                : kind.same(formGroupedExpression) ? current.position
+                : kind.same(formCall) && current.next === 0 ? calleePosition : valuePosition;
+            const left = kind.same(formAssign) && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
             const loanField = left !== null && left.kind === "FieldPlace" && !left.installation.value();
             const result = current.construction !== null && current.construction.kind === "FixedArrayElements"
-                || kind === "Await" || kind === "Yield"
-                || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
-                || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation).value()))
-                || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
-                && (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
+                || kind.same(formAwait) || kind.same(formYield)
+                || kind.same(formThrow) || (kind.same(formReturn) && cursor.returnsValue(headers))
+                || ((kind.same(formLet) || kind.same(formConst)) && (annotation === null || headers.loanAccess(bindings, annotation).value()))
+                || (kind.same(formAssign) && current.next === 1 && !loanField) || (current.resultPosition
+                && (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() || kind.same(formCoalesce)
+                    || kind.same(formGroupedExpression) || (kind.same(formConditional) && current.next !== 0)));
             let expected = current.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             current.next += 1;
-            let deferJoin = current.deferJoin && (kind === "GroupedExpression"
-                || ((kind === "Conditional" || kind === "Coalesce") && current.next > 1));
-            if (expected === null && kind === "Call" && current.candidates !== null) {
+            let deferJoin = current.deferJoin && (kind.same(formGroupedExpression)
+                || ((kind.same(formConditional) || kind.same(formCoalesce)) && current.next > 1));
+            if (expected === null && kind.same(formCall) && current.candidates !== null) {
                 const arrow = contextualArrow(syntax, bindings, owner, child);
                 const expression = syntax.kind(syntax.ungroup(child));
-                const choice = expression === "Conditional" || expression === "Coalesce";
+                const choice = expression.same(formConditional) || expression.same(formCoalesce);
                 if (arrow !== null || choice) {
                     if (current.alternatives !== null && current.alternatives.selected !== null) {
                         expected = headers.types().parameterType(current.alternatives.selected.signature,
@@ -285,9 +290,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             let operand = new Visit(syntax, bindings, owner, child, result, expected,
                 current.checked || current.intrinsic !== null && current.intrinsic.isOverflowScope(), position, headers, builder, reports);
             operand.deferJoin = deferJoin;
-            operand.moving = current.intrinsic !== null && current.intrinsic.isMoveOperation() || (kind === "GroupedExpression" && current.moving);
+            operand.moving = current.intrinsic !== null && current.intrinsic.isMoveOperation()
+                || (kind.same(formGroupedExpression) && current.moving);
             if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation()) operand.acknowledgement = node;
-            else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
+            else if (kind.same(formGroupedExpression)) operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
             operand.runtime = current.runtime && !current.blocked && (current.intrinsic === null || !current.intrinsic.isComptimeOperation());
             appendRow(cursor.pending, operand);
@@ -295,20 +301,20 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             continue;
         }
         let branch: Edges | null = null;
-        if (kind === "LogicalAnd" || kind === "LogicalOr") {
+        if (kind.same(formLogicalAnd) || kind.same(formLogicalOr)) {
             composed = current.compose(syntax, builder, definition, headers, locals, composed, reports);
             if (composed === null) return null;
-        } else if (kind !== "GroupedExpression" && kind !== "LogicalNot") {
-            if (kind === "If" || kind === "For" || kind === "While") branch = composed;
+        } else if (!kind.same(formGroupedExpression) && !kind.same(formLogicalNot)) {
+            if (kind.same(formIf) || kind.same(formFor) || kind.same(formWhile)) branch = composed;
             composed = null;
         }
         if (!current.finishArms(headers, locals, reports)) return null;
         let visit = popRow(cursor.pending);
         if (builder.preparation.pending()) return null;
-        if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
+        if (kind.same(formIntegerLiteral) || kind.same(formFloatLiteral)) {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
-            let literal = new PendingLiteral(kind === "FloatLiteral");
+            let literal = new PendingLiteral(kind.same(formFloatLiteral));
             if (!literal.read(syntax, node, reports)) {
                 if (reports.stopped() || rowCount(cursor.pending) === 0) return null;
                 continue;
@@ -318,10 +324,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             while (rowCount(cursor.pending) !== 0) {
                 const wrapper = rowAt(cursor.pending, rowCount(cursor.pending) - 1).node;
                 const operation = syntax.kind(wrapper);
-                if (operation !== "GroupedExpression") {
-                    if (signed || (operation !== "UnaryMinus" && operation !== "UnaryPlus")) break;
+                if (!operation.same(formGroupedExpression)) {
+                    if (signed || (!operation.same(formUnaryMinus) && !operation.same(formUnaryPlus))) break;
                     signed = true;
-                    literal.negative = operation === "UnaryMinus";
+                    literal.negative = operation.same(formUnaryMinus);
                 }
                 if (inspecting && !reports.admitWork("candidate", 1, syntax.span(wrapper))) return null;
                 outer = wrapper;
@@ -331,14 +337,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             editLast(cursor.pending).deferLiteral(literal);
             continue;
         }
-        if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
+        if (visit.literals !== null && !kind.same(formCall) && !kind.same(formConstruct)) {
             if (visit.operator === null) {
-                const expected = kind === "Assign" ? builder.actionType(syntax.child(node, 0)) : visit.expected ?? visit.present;
+                const expected = kind.same(formAssign) ? builder.actionType(syntax.child(node, 0)) : visit.expected ?? visit.present;
                 resolveOperands(syntax, builder, headers.editTypes(), node, visit.literals, expected, visit.operator, reports);
                 if (reports.stopped()) return null;
             }
         }
-        if (trial && kind === "Assign") {
+        if (trial && kind.same(formAssign)) {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (target !== null && target.kind !== "LocalPlace" && target.kind !== "ParameterPlace"
                 && target.kind !== "FieldPlace" && target.kind !== "IndexPlace") {
@@ -350,7 +356,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
         }
         if (cursor.preview !== null && rowCount(cursor.pending) === 0) {
-            if (kind !== "Call" || visit.candidates === null) {
+            if (!kind.same(formCall) || visit.candidates === null) {
                 throw new Error("Missing previewed call");
             }
             if (!argumentsReady(syntax, node, builder, visit.literals)) return null;
@@ -377,7 +383,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
         }
         if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation === "Lock"
-            && (form !== "Using" || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
+            && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
         }
@@ -396,7 +402,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if (fresh !== null) {
             let copy = false;
             if (!trial && (visit.resultPosition || fresh.kind === "OperatorUpdate")) {
-                const inferred = fresh.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
+                const inferred = fresh.kind !== "OperatorUpdate" && annotation === null && (form.same(formLet) || form.same(formConst))
                     && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
                 if (!inferred) {
                     const needed = resultNeedsCopy(syntax, headers, node, fresh, reports);
@@ -481,7 +487,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
             let effect = knownEffects;
             if (visit.alternatives !== null && visit.alternatives.viable !== null) {
-                if (kind !== "Call" || visit.candidates === null) {
+                if (!kind.same(formCall) || visit.candidates === null) {
                     throw new Error("Missing overload family");
                 }
                 const selected = applyAlternatives(syntax, builder, definition, locals.writes, node, action, visit.candidates,
@@ -504,14 +510,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (handler !== null && role !== "ExternalCall"
                 && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion("Throw", node, null),
                     reports, locals.exits, failure)) return null;
-            if (kind === "Assign" && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+            if (kind.same(formAssign) && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && !assignedCase(syntax, builder, definition, headers.types(), node, locals.writes, reports)) return null;
         }
-        const produces = !visit.position.write() && kind !== "UninitializedLet";
+        const produces = !visit.position.write() && !kind.same(formUninitializedLet);
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
-            if (obligation !== null && kind === "Member" && visit.candidates === null) {
+            if (obligation !== null && kind.same(formMember) && visit.candidates === null) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
@@ -523,7 +529,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (destination === null) throw new Error("Missing result destination");
                 const arrow = locals.arrow;
                 const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
-                    : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(syntax, owner);
+                    : syntax.kind(definition).same(formConstructor) ? bindings.nameNode(owner) : headers.annotation(syntax, owner);
                 const access = headers.types().binding(cursor.contract).access;
                 if (!checkResult(syntax, builder, headers, result, root, destination, reports, access)) return null;
             }
@@ -551,14 +557,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                     && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, cursor.contract, destination,
                         locals.arrow === null ? definition : locals.arrow.site, locals.handlers.count() !== 0, reports)) return null;
             }
-            if (!trial && form === "Using" && !blocked
+            if (!trial && form.same(formUsing) && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
-            if (kind === "Throw" && !visit.blocked) return "Throw";
+            if (kind.same(formThrow) && !visit.blocked) return "Throw";
             if (blocked) return "NoReturn";
-            return kind === "Return" ? "Return" : "Normal";
+            return kind.same(formReturn) ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if (kind === "Member" || kind === "GroupedExpression") {
+        if (kind.same(formMember) || kind.same(formGroupedExpression)) {
             const methods = move(visit.candidates);
             visit.candidates = null;
             if (methods !== null) parent.selectMethods(move(methods));
@@ -566,7 +572,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if ((visit.intrinsic === null || !visit.intrinsic.isOverflowScope()) && (visit.protectedOperation || checked)) {
             parent.protectedOperation = true;
         }
-        if (visit.conditionalExit && syntax.kind(parent.node) === "GroupedExpression") parent.conditionalExit = true;
+        if (visit.conditionalExit && syntax.kind(parent.node).same(formGroupedExpression)) parent.conditionalExit = true;
         parent.completeChild(blocked);
     }
     throw new Error("Missing statement");

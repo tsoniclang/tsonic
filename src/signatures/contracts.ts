@@ -1,3 +1,4 @@
+import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
 import type { TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
@@ -87,16 +88,16 @@ export class Contracts {
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
         const head = syntax.constraintHead(claim);
         const role = bindings.sourceType(head);
-        if (role === null || syntax.kind(role.site) !== "Interface") return true;
+        if (role === null || !syntax.kind(role.site).same(formInterface)) return true;
         const declared = syntax.span(bindings.nameNode(role.owner));
         const site = syntax.span(claim);
         const arity = syntax.typeParameterCount(role.site);
-        const count = syntax.kind(claim) === "TypeApplication" ? syntax.childCount(claim) - 1 : 0;
+        const count = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.notConstructor(syntax.span(head), declared));
         if (count !== arity) return reports.report(Finding.arity(site, declared, arity, count));
         const variable = types.kind(receiver) === "Variable" ? types.variable(receiver) : null;
         const parent = variable === null ? null : bindings.parent(variable.declaration);
-        const self = parent !== null && variable !== null && syntax.kind(bindings.definition(variable.declaration)) !== "StaticMethod"
+        const self = parent !== null && variable !== null && !syntax.kind(bindings.definition(variable.declaration)).same(formStaticMethod)
             ? formation.annotations.get(bindings.definition(parent)) : null;
         const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();

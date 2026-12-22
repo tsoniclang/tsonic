@@ -1,3 +1,4 @@
+import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -19,7 +20,7 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
     if (action.kind === "ParameterRead" && headers.types().parameterAccess(headers.callableType(syntax, owner), action.parameter).owned()) {
         return syntax.parameter(bindings.definition(owner), action.parameter);
     }
-    if (action.kind === "Receiver" && syntax.kind(bindings.definition(owner)) === "Method"
+    if (action.kind === "Receiver" && syntax.kind(bindings.definition(owner)).same(formMethod)
         && headers.receiverAccess(syntax, owner).owned()) return bindings.definition(owner);
     return null;
 }
@@ -35,7 +36,7 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         if (action === null) return false;
         if (action.kind !== "FieldRead") {
             const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
-            return root !== null && syntax.kind(root) !== "Const" && (action.kind === "Receiver"
+            return root !== null && !syntax.kind(root).same(formConst) && (action.kind === "Receiver"
                 || ((action.kind === "LocalRead" || action.kind === "ParameterRead") && action.type.index() === action.storage.index()));
         }
         if ((current.index() !== leaf.index() && action.type.index() !== action.storage.index())

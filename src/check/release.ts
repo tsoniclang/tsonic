@@ -1,3 +1,4 @@
+import { formArrow, formConstructor, formField, formMethod, formModuleConstant, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
 import { NodeList } from "../model/id-lists.js";
@@ -239,7 +240,7 @@ export class Releases {
                 for (let index = owner.index() + 1; index < end && syntax.belongsTo(index, owner.index()); index += 1) {
                     if (!reports.admitWork("storage", 1, site)) return null;
                     const field = syntax.definition(index);
-                    if (syntax.kind(field) !== "Field") continue;
+                    if (!syntax.kind(field).same(formField)) continue;
                     if (!headers.loanAccess(bindings, syntax.fieldType(field)).value()) {
                         if (!detached && !reference) {
                             if (contingent) possible = true;
@@ -330,7 +331,7 @@ export class Releases {
 }
 
 function unspent(syntax: Syntax, writes: Initialization, slot: ReleaseSlot): boolean {
-    return !writes.ownerState(slot.source, syntax.kind(slot.source) !== "UninitializedLet").empty();
+    return !writes.ownerState(slot.source, !syntax.kind(slot.source).same(formUninitializedLet)).empty();
 }
 
 function abandon(site: Span, source: Span, reports: mut<Reports>): boolean {
@@ -466,7 +467,7 @@ export class Resources {
 
     register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, role: ReleaseRole, region: NodeId, reports: mut<Reports>): boolean {
-        const guard = syntax.kind(source) === "Using";
+        const guard = syntax.kind(source).same(formUsing);
         const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
         if (!guard && profile === null) return false;
         const duty = profile === null ? guardRelease : profile.duty;
@@ -487,15 +488,15 @@ export class Resources {
         owner: DeclarationId, writes: mut<Initialization>, reports: mut<Reports>): boolean {
         const scope = this.root;
         const kind = syntax.kind(scope);
-        if (kind === "ModuleConstant") return true;
-        const arrow = kind === "Arrow" ? builder.action(scope) : null;
+        if (kind.same(formModuleConstant)) return true;
+        const arrow = kind.same(formArrow) ? builder.action(scope) : null;
         const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(syntax, owner);
-        if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(syntax, owner).owned())) {
+        if (kind.same(formConstructor) || (kind.same(formMethod) && headers.receiverAccess(syntax, owner).owned())) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
             const receiver = headers.declaredType(syntax, parent);
-            if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, scope, receiver, reports)) return false;
-            if (kind === "Constructor") {
+            if (kind.same(formMethod) && !bindInput(syntax, bindings, headers, builder, writes, scope, receiver, reports)) return false;
+            if (kind.same(formConstructor)) {
                 this.constructorOwner = headers.requiresFinish(parent);
             } else if (bindings.hasDecorator(owner, "FinishDecorator")) {
                 if (!reports.admitWork("flow", 1, syntax.span(scope))) return false;
@@ -507,7 +508,7 @@ export class Resources {
                 for (let index = parent.index() + 1; index < end && syntax.belongsTo(index, parent.index()); index += 1) {
                     if (!reports.admitWork("storage", 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
-                    if (syntax.kind(field) !== "Field" || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
+                    if (!syntax.kind(field).same(formField) || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
                     const storage = headers.typeAt(field);
                     if (storage === null) return false;
                     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, field, reports);
@@ -575,7 +576,7 @@ export class Resources {
             const type = left.type;
             const conditional = action.kind === "ConditionalFieldWrite";
             const installation = (action.kind === "InitializeField" || conditional)
-                && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
+                && syntax.kind(this.root).same(formConstructor) && left.kind === "FieldPlace"
                 && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1 ? left.place : null;
             if (installation === null && action.kind === "InitializeField") return true;
             const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
@@ -624,7 +625,7 @@ export class Resources {
         failures: mut<FailureChecks>, failing: boolean, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.index() === this.root.index();
-        if (leaving && syntax.kind(this.root) === "Arrow") {
+        if (leaving && syntax.kind(this.root).same(formArrow)) {
             const missing = writes.missingCapture(span, reports);
             if (reports.stopped()) return false;
             if (missing !== null) {

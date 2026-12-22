@@ -1,3 +1,7 @@
+import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, formConstructorName,
+    formDecoratorName, formField, formFor, formFunctionType, formGroupedType, formInterface, formMember, formMethod,
+    formModuleConstant, formOperatorBase, formOriginMap, formParameter, formStaticMethod, formThis, formTypeAlias,
+    formTypeApplication, formTypeArguments, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import { coreModule, unreachable, type CoreDeclaration, type CoreCatalog, type DecoratorKind, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
@@ -180,7 +184,7 @@ export class Bindings {
     }
 
     fieldCount(owner: DeclarationId): uint32 {
-        if (this.tree.kind(this.definition(owner)) !== "Class") throw new Error("Expected a class layout");
+        if (!this.tree.kind(this.definition(owner)).same(formClass)) throw new Error("Expected a class layout");
         return this.rows.fieldSlots.at(owner.index());
     }
 
@@ -192,7 +196,7 @@ export class Bindings {
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
-        if (this.tree.kind(this.definition(field)) !== "Field" || !this.tree.belongsTo(field.index(), owner.index())) {
+        if (!this.tree.kind(this.definition(field)).same(formField) || !this.tree.belongsTo(field.index(), owner.index())) {
             throw new Error("Field outside receiver class");
         }
         return this.rows.fieldSlots.at(field.index());
@@ -227,7 +231,7 @@ export class Bindings {
 
     scopeOf(block: NodeId): ScopeId {
         const kind = this.tree.kind(block);
-        if (kind !== "Block" && kind !== "For") throw new Error("Expected lexical scope");
+        if (!kind.same(formBlock) && !kind.same(formFor)) throw new Error("Expected lexical scope");
         return new ScopeId(this.rows.resolutions.at(block.index()));
     }
 
@@ -251,7 +255,7 @@ export class Bindings {
         const local = this.rows.variables.lookup(owner, name.index());
         if (local !== null) return local;
         const parent = syntax.containingDeclaration(owner);
-        if (parent === null || syntax.kind(syntax.definition(owner)) === "StaticMethod") return null;
+        if (parent === null || syntax.kind(syntax.definition(owner)).same(formStaticMethod)) return null;
         return this.rows.variables.lookup(parent, name.index());
     }
 
@@ -306,7 +310,7 @@ export class Bindings {
 
     private typeCode(site: NodeId): uint32 {
         const form = this.tree.kind(site);
-        if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
+        if (!form.same(formTypeHead) && !form.same(formTypeName)) throw new Error("Not a type occurrence");
         return this.rows.resolutions.at(site.index());
     }
 
@@ -368,15 +372,15 @@ export class Bindings {
     callTarget(owner: DeclarationId, call: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const name = syntax.ungroup(syntax.child(call, 0));
-        return syntax.kind(name) === "ValueName" ? this.expressionValue(owner, name) : null;
+        return syntax.kind(name).same(formValueName) ? this.expressionValue(owner, name) : null;
     }
 
     finFactory(owner: DeclarationId, call: NodeId): CoreDeclaration | null {
         const syntax = this.syntax();
         const member = syntax.ungroup(syntax.child(call, 0));
-        if (syntax.kind(member) !== "Member" || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
+        if (!syntax.kind(member).same(formMember) || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
         const base = syntax.ungroup(syntax.child(member, 0));
-        if (syntax.kind(base) !== "ValueName") return null;
+        if (!syntax.kind(base).same(formValueName)) return null;
         const value = this.coreValue(this.expressionValue(owner, base));
         return value !== null && value.isCollection() && value.name === "Fin" ? value : null;
     }
@@ -384,8 +388,8 @@ export class Bindings {
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const definition = this.definition(owner);
-        if (syntax.kind(definition) !== "ModuleConstant") return this.value(this.blockScope(owner), node);
-        if ((syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
+        if (!syntax.kind(definition).same(formModuleConstant)) return this.value(this.blockScope(owner), node);
+        if ((!syntax.kind(node).same(formValueName) && !syntax.kind(node).same(formConstructorName))
             || node.index() < syntax.constantValue(definition).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this initializer");
         }
@@ -396,7 +400,7 @@ export class Bindings {
     value(scope: ScopeId, node: NodeId): ValueBinding | null {
         const syntax = this.syntax();
         const owner = this.ownerOf(scope);
-        if (owner === null || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
+        if (owner === null || (!syntax.kind(node).same(formValueName) && !syntax.kind(node).same(formConstructorName))
             || node.index() <= this.blockNode(scope).index() || node.index() >= syntax.subtreeEnd(this.blockNode(scope))) {
             throw new Error("Expected value in this module");
         }
@@ -470,7 +474,7 @@ export class Bindings {
 
     private bindInput(this: mut<Bindings>, locals: LexicalNames,
         owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
-        if (this.tree.kind(site) !== "TypeName" || this.wildcardOwner(site) !== null) return;
+        if (!this.tree.kind(site).same(formTypeName) || this.wildcardOwner(site) !== null) return;
         if (binder !== null && this.tree.childCount(binder) !== 2) return;
         const name = this.tree.nameId(site);
         const local = locals.resolve(name.index());
@@ -540,16 +544,16 @@ export class Bindings {
                 arrows.append(arrow);
                 pendingArrow = null;
             }
-            if (kind === "Call" && this.tree.argumentCount(node) === 1 && this.tree.typeArguments(node) === null
-                && this.tree.kind(this.tree.ungroup(this.tree.child(node, 0))) === "ValueName"
-                && this.tree.kind(this.tree.ungroup(this.tree.argument(node, 0))) === "Arrow") inlineCall = node;
-            if (kind === "Arrow") {
+            if (kind.same(formCall) && this.tree.argumentCount(node) === 1 && this.tree.typeArguments(node) === null
+                && this.tree.kind(this.tree.ungroup(this.tree.child(node, 0))).same(formValueName)
+                && this.tree.kind(this.tree.ungroup(this.tree.argument(node, 0))).same(formArrow)) inlineCall = node;
+            if (kind.same(formArrow)) {
                 const target = inlineCall === null ? null : this.coreValue(this.callTarget(this.declarationAt(next - 1), inlineCall));
                 if (target === null || !target.isUnsafeOperation() || this.tree.parameterCount(node) !== 0) pendingArrow = node;
                 inlineCall = null;
             }
-            if (kind === "Catch") pendingCatch = node;
-            if (kind === "Block" || kind === "For") {
+            if (kind.same(formCatch)) pendingCatch = node;
+            if (kind.same(formBlock) || kind.same(formFor)) {
                 const owner = this.declarationAt(next - 1);
                 if (pendingCatch !== null && !locals.enter(this.tree, owner, pendingCatch, this, reports, pendingCatch)) return false;
                 if (!locals.enter(this.tree, owner, node, this, reports, arrow ?? pendingCatch ?? node)) return false;
@@ -559,7 +563,7 @@ export class Bindings {
                 this.rows.blocks.append(position);
                 continue;
             }
-            if (kind === "OriginMap" && !this.originTerm(node)) {
+            if (kind.same(formOriginMap) && !this.originTerm(node)) {
                 if (!reports.report(Finding.simple("SIG08", this.tree.span(node)))) return false;
                 const end = this.tree.subtreeEnd(node);
                 if (!reports.admitWork("binding", end - position, this.tree.span(node))) return false;
@@ -569,29 +573,29 @@ export class Bindings {
                 this.rows.resolutions.append(0);
                 continue;
             }
-            if (kind === "This" && arrows.count() !== 0) {
+            if (kind.same(formThis) && arrows.count() !== 0) {
                 const definition = this.tree.definition(next - 1);
-                if ((this.tree.kind(definition) === "Method" || this.tree.kind(definition) === "Constructor")
+                if ((this.tree.kind(definition).same(formMethod) || this.tree.kind(definition).same(formConstructor))
                     && !this.rows.captures.record(this.tree, arrows, node, definition, reports)) return false;
             }
-            if (kind === "Parameter") {
+            if (kind.same(formParameter)) {
                 const owner = this.declarationAt(next - 1);
                 const name = this.tree.child(node, 0);
                 const binder = this.staticParameter(owner, this.tree.nameId(name));
                 if (binder !== null && binder.owner.index() === owner.index()
                     && !reports.report(Finding.duplicate(this.tree.span(name), this.tree.span(this.tree.child(binder.site, 0))))) return false;
             }
-            if (kind === "OperatorBase") {
+            if (kind.same(formOperatorBase)) {
                 const method = this.declarationAt(next - 1);
                 if (!this.bindOperator(method, node, reports)) return false;
             }
-            if (kind === "DecoratorName") {
+            if (kind.same(formDecoratorName)) {
                 const binding = this.moduleValue(node);
                 const value = this.coreValue(binding);
                 const name = this.tree.nameId(node);
                 const target = this.tree.kind(this.tree.definition(next - 1));
-                if (value !== null && ((value.isReferenceDecorator() && target === "Class")
-                    || ((value.isDropDecorator() || value.isFinishDecorator()) && target === "Method"))) {
+                if (value !== null && ((value.isReferenceDecorator() && target.same(formClass))
+                    || ((value.isDropDecorator() || value.isFinishDecorator()) && target.same(formMethod)))) {
                     this.rows.decorators.insert(next - 1, 0, value.id.position);
                 } else if (!this.broken(name, false)) {
                     const first = binding === null ? null : binding.firstSource();
@@ -601,13 +605,13 @@ export class Bindings {
                         origin === null ? null : this.tree.span(origin)))) return false;
                 }
             }
-            if (kind === "Call" && this.tree.typeArguments(node) !== null) {
+            if (kind.same(formCall) && this.tree.typeArguments(node) !== null) {
                 const head = this.tree.ungroup(this.tree.child(node, 0));
-                if (this.tree.kind(head) === "ValueName" || (this.tree.kind(head) === "Member"
-                    && this.tree.kind(this.tree.ungroup(this.tree.child(head, 0))) === "ValueName")) pendingCall = node;
+                if (this.tree.kind(head).same(formValueName) || (this.tree.kind(head).same(formMember)
+                    && this.tree.kind(this.tree.ungroup(this.tree.child(head, 0))).same(formValueName))) pendingCall = node;
             }
             let factory = false;
-            if (kind === "TypeArguments" && pendingCall !== null) {
+            if (kind.same(formTypeArguments) && pendingCall !== null) {
                 const owner = this.declarationAt(next - 1);
                 const binding = this.callTarget(owner, pendingCall);
                 const value = this.coreValue(binding);
@@ -618,27 +622,27 @@ export class Bindings {
                 factory = binding === null && this.tree.childCount(node) === 1 && this.finFactory(owner, pendingCall) !== null;
                 pendingCall = null;
             }
-            if (kind === "TypeArguments" && position >= patternEnd) {
+            if (kind.same(formTypeArguments) && position >= patternEnd) {
                 const owner = this.declarationAt(next - 1);
                 if (factory) this.bindExtent(locals, owner, node);
                 else this.bindInputs(locals, owner, node, null);
             }
             if (position < patternEnd && patternCall !== null) {
-                if (kind === "TypeApplication") {
+                if (kind.same(formTypeApplication)) {
                     for (let slot: uint32 = 1; slot < this.tree.childCount(node); slot += 1) {
                         let argument = this.tree.child(node, slot);
-                        while (this.tree.kind(argument) === "GroupedType") argument = this.tree.child(argument, 0);
-                        if (this.tree.kind(argument) === "TypeName" && this.tree.spelling(argument) === "_") {
+                        while (this.tree.kind(argument).same(formGroupedType)) argument = this.tree.child(argument, 0);
+                        if (this.tree.kind(argument).same(formTypeName) && this.tree.spelling(argument) === "_") {
                             this.rows.wildcards.insert(argument.index(), 0, patternCall.index());
                         }
                     }
-                } else if ((kind === "TypeName" || kind === "TypeHead") && this.tree.spelling(node) === "_") {
+                } else if ((kind.same(formTypeName) || kind.same(formTypeHead)) && this.tree.spelling(node) === "_") {
                     if (this.wildcardOwner(node) === null && !reports.report(Finding.simple("SIG10", this.tree.span(node)))) return false;
                     this.rows.resolutions.append(0);
                     continue;
                 }
             }
-            if (kind === "TypeName" || kind === "TypeHead") {
+            if (kind.same(formTypeName) || kind.same(formTypeHead)) {
                 const name = this.tree.nameId(node);
                 const declaration = next - 1;
                 let target = this.variable(declaration, name) ?? this.symbols.type(this.rows.heads, name);
@@ -651,10 +655,10 @@ export class Bindings {
                     if (this.rows.inputBinders.lookup(position, 0) !== null) missing.append(node);
                     else if (this.inputSource(node) === null && !reports.report(Finding.missingType(this.tree.span(node), this.tree.spelling(node)))) return false;
                 }
-                if (kind === "TypeHead" && target !== 0 && position > 0) {
+                if (kind.same(formTypeHead) && target !== 0 && position > 0) {
                     const application = new NodeId(position - 1);
                     const role = this.rows.heads.coreType(target);
-                    if (this.tree.kind(application) !== "TypeApplication") continue;
+                    if (!this.tree.kind(application).same(formTypeApplication)) continue;
                     if (role !== null && (role.isBorrowAccess() || role.isMutableAccess()
                         || role.isOriginContract()) && this.tree.childCount(application) >= 3) {
                         const first = this.tree.child(application, 2).index();
@@ -675,9 +679,9 @@ export class Bindings {
                         this.bindExtent(locals, owner, application);
                     }
                 }
-            } else if (kind === "ValueName" || kind === "ConstructorName") {
+            } else if (kind.same(formValueName) || kind.same(formConstructorName)) {
                 this.rows.resolutions.append(locals.resolve(this.tree.nameId(node).index()));
-                if (kind === "ValueName" && arrows.count() !== 0) {
+                if (kind.same(formValueName) && arrows.count() !== 0) {
                     const owner = this.declarationAt(next - 1);
                     const value = this.expressionValue(owner, node);
                     if (value !== null) {
@@ -686,7 +690,7 @@ export class Bindings {
                         if (root !== null && !this.rows.captures.record(this.tree, arrows, node, root, reports)) return false;
                     }
                 }
-                if (kind === "ConstructorName") {
+                if (kind.same(formConstructorName)) {
                     const owner = this.declarationAt(next - 1);
                     const binding = this.expressionValue(owner, node);
                     const declared = binding === null ? null : binding.classOwner();
@@ -704,11 +708,11 @@ export class Bindings {
             } else {
                 this.rows.resolutions.append(0);
             }
-            if (kind !== "Arrow" && kind !== "Function" && kind !== "ExternalFunction" && kind !== "Constructor" && kind !== "FunctionType" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Requirement") continue;
+            if (!kind.same(formArrow) && !kind.callable() && !kind.same(formConstructor) && !kind.same(formFunctionType)) continue;
             for (let slot: uint32 = 0; slot < this.tree.parameterCount(node); slot += 1) {
                 const binding = this.tree.child(this.tree.parameter(node, slot), 0);
                 const previous = this.rows.parameters.insert(position, this.tree.nameId(binding).index(), slot);
-                if (previous !== null && kind !== "Arrow") {
+                if (previous !== null && !kind.same(formArrow)) {
                     const first = this.tree.child(this.tree.parameter(node, previous), 0);
                     if (!reports.report(Finding.duplicate(this.tree.span(binding), this.tree.span(first)))) return false;
                 }
@@ -731,7 +735,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         const kind = syntax.kind(definition);
         const id = new DeclarationId(position);
         const parent = syntax.containingDeclaration(position);
-        if (parent !== null && kind === "Field") {
+        if (parent !== null && kind.same(formField)) {
             const slot = rows.fieldSlots.at(parent);
             rows.fields.insert(parent, slot, position);
             rows.fieldSlots.append(slot);
@@ -739,23 +743,23 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         } else rows.fieldSlots.append(0);
         if (parent !== null) {
             if (syntax.operatorKey(definition) !== null) continue;
-            const slot = kind === "Constructor" ? 0 : syntax.nameId(name).index() + 1;
-            const previous = kind === "StaticMethod" ? rows.staticMembers.insert(parent, slot, position)
+            const slot = kind.same(formConstructor) ? 0 : syntax.nameId(name).index() + 1;
+            const previous = kind.same(formStaticMethod) ? rows.staticMembers.insert(parent, slot, position)
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {
                 const first = syntax.definitionName(syntax.definition(previous));
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             }
-            if (kind === "Field") continue;
+            if (kind.same(formField)) continue;
         }
-        if (kind === "TypeAlias" || kind === "Interface" || kind === "Class") {
+        if (kind.same(formTypeAlias) || kind.same(formInterface) || kind.same(formClass)) {
             const previous = rows.heads.declareNamedType(syntax.nameId(name), new TypeBinding(id, definition, null));
             if (previous !== null) {
                 const first = syntax.definitionName(previous.site);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
                 continue;
             }
-            if (kind !== "Class") continue;
+            if (!kind.same(formClass)) continue;
         }
         if (parent !== null) continue;
         const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);

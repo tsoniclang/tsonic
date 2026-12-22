@@ -1,3 +1,4 @@
+import { formInterface, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
@@ -93,7 +94,7 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     const role = bindings.coreType(head);
     if (role !== null && role.isCapability() && head.index() === claim.index()) return null;
     const binding = bindings.sourceType(head);
-    if (binding === null || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
+    if (binding === null || !syntax.kind(binding.site).same(formInterface)) throw new Error("Invalid constraint");
     if (claim.index() !== head.index()) {
         if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
@@ -121,7 +122,7 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
             const name = bindings.nameNode(requirement);
             const member = method === null ? null : bindings.instanceMember(declaration, name);
             if (method === null || !sameDeclarationId(member, method)
-                || syntax.kind(bindings.definition(method)) !== "Method" || syntax.restricted(bindings.definition(method))) {
+                || !syntax.kind(bindings.definition(method)).same(formMethod) || syntax.restricted(bindings.definition(method))) {
                 throw new Error("Crossed implementation");
             }
         }

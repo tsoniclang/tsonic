@@ -1,3 +1,8 @@
+import { formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional, formConst,
+    formConstructor, formConstructorTarget, formDecorator, formExternalFunction, formField, formFor,
+    formGroupedExpression, formInterface, formLet, formMagnitude, formMethod, formNegativeArgument, formRequirement,
+    formSignatureInput, formStaticMethod, formTypeAlias, formTypeArguments, formTypeHead, formTypeName,
+    formUninitializedLet } from "../syntax/forms.js";
 import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
 import { ownedPassing, readPassing, TypeList, type Types } from "../types/formation.js";
@@ -25,7 +30,7 @@ import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
-    ParameterAccess, type UseKind } from "./operations.js";
+    modifierUse, ParameterAccess, type UseKind } from "./operations.js";
 
 function copiedInput(read: Action): Action {
     if (read.kind === "ConstantRead") return new ConstantRead(read.type, read.declaration, read.definition, true);
@@ -331,7 +336,7 @@ export class CheckedScopes {
         for (let position = start.index(); position < end; position += 1) {
             const node = new NodeId(position);
             const kind = syntax.kind(node);
-            if (kind !== "Block" && kind !== "For") continue;
+            if (!kind.same(formBlock) && !kind.same(formFor)) continue;
             const slot = bindings.scopeOf(node).index() - this.first().index();
             if (slot < rowCount(this.ranges)) replaceRow<ScopeExits | null>(this.ranges, slot, null);
         }
@@ -663,9 +668,11 @@ export class BodyBuilder {
             const kind = syntax.kind(type);
             if (this.bindings.originTerm(type)) this.associate(type, "OriginTerm", declaration, slot);
             else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, "StaticArgument", declaration, slot);
-            else if (kind === "TypeName" || kind === "TypeHead" || kind === "Magnitude") this.associate(type, kind, declaration, slot);
-            else if (kind === "SignatureInput") this.associate(type, "SignatureInput", declaration, slot);
-            else if (kind === "BindingName") this.associate(type, "SignatureName", declaration, slot);
+            else if (kind.same(formTypeName)) this.associate(type, "TypeName", declaration, slot);
+            else if (kind.same(formTypeHead)) this.associate(type, "TypeHead", declaration, slot);
+            else if (kind.same(formMagnitude)) this.associate(type, "Magnitude", declaration, slot);
+            else if (kind.same(formSignatureInput)) this.associate(type, "SignatureInput", declaration, slot);
+            else if (kind.same(formBindingName)) this.associate(type, "SignatureName", declaration, slot);
             else this.associate(type, "Annotation", declaration, slot);
         }
     }
@@ -677,11 +684,8 @@ export class BodyBuilder {
         for (let index: uint32 = 0; index < count; index += 1) {
             const modifier = syntax.child(definition, index);
             const form = syntax.kind(modifier);
-            if (form !== "Decorator" && form !== "Private" && form !== "Public" && form !== "Readonly" && form !== "Static") {
-                throw new Error("Unexpected modifier");
-            }
-            this.associate(modifier, form, declaration, null);
-            if (form === "Decorator") this.associate(syntax.child(modifier, 0), "DecoratorName", declaration, null);
+            this.associate(modifier, modifierUse(form), declaration, null);
+            if (form.same(formDecorator)) this.associate(syntax.child(modifier, 0), "DecoratorName", declaration, null);
         }
         const key = syntax.operatorKey(definition);
         if (key !== null) {
@@ -698,7 +702,7 @@ export class BodyBuilder {
                 this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     const bound = syntax.child(binder, slot);
-                    if (syntax.kind(bound) === "TypeHead") {
+                    if (syntax.kind(bound).same(formTypeHead)) {
                         this.associate(bound, "TypeHead", declaration, null);
                         continue;
                     }
@@ -739,8 +743,15 @@ export class BodyBuilder {
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
         const kind = syntax.kind(definition);
-        if (kind !== "Interface" && kind !== "ExternalFunction" && kind !== "Requirement" && kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
-        this.head(syntax, declaration, definition, kind);
+        let role: DeclarationUse;
+        if (kind.same(formInterface)) role = "Interface";
+        else if (kind.same(formExternalFunction)) role = "ExternalFunction";
+        else if (kind.same(formRequirement)) role = "Requirement";
+        else if (kind.same(formField)) role = "Field";
+        else if (kind.same(formTypeAlias)) role = "TypeAlias";
+        else if (kind.same(formClass)) role = "Class";
+        else throw new Error("Expected type declaration");
+        this.head(syntax, declaration, definition, role);
         const implementations = syntax.implementations(definition);
         if (implementations !== null) {
             this.associate(implementations, "Implements", declaration, null);
@@ -751,9 +762,11 @@ export class BodyBuilder {
                 this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
-        if (kind === "Requirement" || kind === "ExternalFunction") this.signature(syntax, declaration, definition, syntax.result(definition), end);
-        if (kind === "Field") this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
-        if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
+        if (kind.same(formRequirement) || kind.same(formExternalFunction)) {
+            this.signature(syntax, declaration, definition, syntax.result(definition), end);
+        }
+        if (kind.same(formField)) this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
+        if (kind.same(formTypeAlias)) this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
@@ -774,9 +787,9 @@ export class BodyBuilder {
         const template = syntax.isTemplate(declaration.index());
         appendRow<Definition | null>(this.definitions, null);
         const form = syntax.kind(definition);
-        const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
-            : form === "Method" ? template ? "MethodTemplate" : "Method"
-            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
+        const kind = form.same(formConstructor) ? template ? "ConstructorTemplate" : "Constructor"
+            : form.same(formMethod) ? template ? "MethodTemplate" : "Method"
+            : form.same(formStaticMethod) ? template ? "StaticMethodTemplate" : "StaticMethod"
             : template ? "FunctionTemplate" : "Function";
         this.head(syntax, declaration, definition, kind);
         this.signature(syntax, declaration, definition, annotation, block.index());
@@ -789,9 +802,9 @@ export class BodyBuilder {
         while (position < extent) {
             const node = new NodeId(position);
             const form = syntax.kind(node);
-            this.associate(node, form === "Block" || form === "TypeArguments" ? form : null, declaration, null);
+            this.associate(node, form.same(formBlock) ? "Block" : form.same(formTypeArguments) ? "TypeArguments" : null, declaration, null);
             position += 1;
-            if (form === "Arrow") {
+            if (form.same(formArrow)) {
                 for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
                     const parameter = syntax.parameter(node, slot);
                     this.associate(parameter, null, declaration, null);
@@ -802,7 +815,7 @@ export class BodyBuilder {
                 const result = syntax.arrowResult(node);
                 position = syntax.arrowBody(node).index();
                 if (result !== null) this.annotation(syntax, result, position, declaration, null);
-            } else if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+            } else if (form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet)) {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
                 const annotation = syntax.localType(node);
@@ -810,18 +823,18 @@ export class BodyBuilder {
                     position = syntax.subtreeEnd(annotation);
                     this.annotation(syntax, annotation, position, declaration, null);
                 }
-            } else if (form === "TypeArguments") {
+            } else if (form.same(formTypeArguments)) {
                 position = syntax.subtreeEnd(node);
                 for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
                     const argument = syntax.child(node, index);
                     if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
                         this.associate(argument, null, declaration, null);
-                        if (syntax.kind(argument) === "NegativeArgument") {
+                        if (syntax.kind(argument).same(formNegativeArgument)) {
                             this.associate(syntax.child(argument, 0), "Magnitude", declaration, null);
                         }
                     } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
                 }
-            } else if (form === "ConstructorTarget") {
+            } else if (form.same(formConstructorTarget)) {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
                 if (syntax.childCount(node) > 1) {
@@ -865,7 +878,7 @@ export class BodyBuilder {
         if (kind !== "Interface" && kind !== "Union") return true;
         const root = this.delivered(syntax, node);
         const form = syntax.kind(root);
-        if (form !== "Conditional" && form !== "Coalesce") return true;
+        if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
         // Commit only after the enclosing use has selected its convention.
         let pending = new NodeList();
         pending.append(root);
@@ -884,7 +897,7 @@ export class BodyBuilder {
                 const actual = slot === start && present !== null ? present : value;
                 if (!this.fitSource(syntax, headers, operand, result, actual, access, reports)) return false;
                 const child = this.delivered(syntax, operand);
-                if (syntax.kind(child) === "Conditional" || syntax.kind(child) === "Coalesce") pending.append(child);
+                if (syntax.kind(child).same(formConditional) || syntax.kind(child).same(formCoalesce)) pending.append(child);
             }
         }
         return true;
@@ -941,7 +954,7 @@ export class BodyBuilder {
 
     groups(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, type: TypeId): NodeId {
         let current = node;
-        while (syntax.kind(current) === "GroupedExpression") {
+        while (syntax.kind(current).same(formGroupedExpression)) {
             this.decide(current, new EvaluationAction("Group", type));
             current = syntax.child(current, 0);
         }

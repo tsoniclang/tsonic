@@ -1,53 +1,66 @@
-import type { AssignmentToken, ContainerForm, ProtectedForm, StatementProduction } from "../model/token.js";
-import { type BinaryOperator, comparison, type NumericOperator } from "../model/operators.js";
+import { type SyntaxForm, formAdd, formAmpAssign, formAssign, formBitAnd, formBitOr, formBitXor, formBlock,
+    formBreak, formComplement, formContinue, formDivide, formFloatLiteral, formGreater, formGreaterEqual,
+    formGroupedExpression, formIntegerLiteral, formLess, formLessEqual, formMinusAssign, formMultiply,
+    formOriginMap, formPercentAssign, formPipeAssign, formPlusAssign, formRemainder, formReturn, formShiftLeft,
+    formShiftLeftAssign, formShiftRight, formShiftRightAssign, formSlashAssign, formStarAssign, formSubtract,
+    formUnaryMinus, formUnaryPlus, formXorAssign } from "./forms.js";
+import { type Token, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAssign, tokenSlashAssign,
+    tokenPercentAssign, tokenXorAssign, tokenAmpAssign, tokenPipeAssign, tokenShiftLeftAssign,
+    tokenShiftRightAssign } from "../model/token.js";
+import { comparison, type NumericOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 
-export type BuiltinForm = "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
-export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
-export type ExpressionForm = "Await" | "Arrow" | "Construct" | "Call" | "Index" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
-type LeafForm = "IntegerArgument" | "Magnitude" | "TrueArgument" | "FalseArgument" | "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
-export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-export type LocalForm = "Let" | "Const" | "UninitializedLet";
-export type StatementForm = StatementProduction | LocalForm | "ForUpdate" | "ModuleConstant";
-export type CallableForm = "Function" | "ExternalFunction" | "Method" | "StaticMethod" | "Requirement";
-type EnclosingForm = ProtectedForm | ContainerForm | StatementForm | AssignmentToken | CallableForm
-    | "CatchParameter" | "ArrowParameter" | "NegativeArgument" | "OperatorKey" | "Interface" | "Implements"
-    | "ReceiverParameter" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class"
-    | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Parameter" | "GroupedType" | "UnionType"
-    | "OriginMap" | "OriginField" | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication"
-    | "TypeArguments" | "TypeParameters" | "TypeParameter";
-type NameForm = "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
-export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
-
-export type NodeKind = "Module" | Form;
-
-export function numericOperator(kind: NodeKind): NumericOperator | null {
-    if (kind === "UnaryPlus") return "Positive";
-    if (kind === "UnaryMinus") return "Negate";
-    if (kind === "Complement" || kind === "Add" || kind === "Subtract" || kind === "Multiply" || kind === "Divide"
-        || kind === "Remainder" || kind === "BitOr" || kind === "BitXor" || kind === "BitAnd" || kind === "ShiftLeft"
-        || kind === "ShiftRight" || kind === "Less" || kind === "LessEqual" || kind === "Greater"
-        || kind === "GreaterEqual") {
-        return kind;
-    }
+export function assignment(token: Token): SyntaxForm | null {
+    if (token.same(tokenAssign)) return formAssign;
+    if (token.same(tokenPlusAssign)) return formPlusAssign;
+    if (token.same(tokenMinusAssign)) return formMinusAssign;
+    if (token.same(tokenStarAssign)) return formStarAssign;
+    if (token.same(tokenSlashAssign)) return formSlashAssign;
+    if (token.same(tokenPercentAssign)) return formPercentAssign;
+    if (token.same(tokenXorAssign)) return formXorAssign;
+    if (token.same(tokenAmpAssign)) return formAmpAssign;
+    if (token.same(tokenPipeAssign)) return formPipeAssign;
+    if (token.same(tokenShiftLeftAssign)) return formShiftLeftAssign;
+    if (token.same(tokenShiftRightAssign)) return formShiftRightAssign;
     return null;
 }
 
-export function numericSyntax(kind: NodeKind): boolean {
-    if (kind === "IntegerLiteral" || kind === "FloatLiteral" || kind === "GroupedExpression") return true;
+export function numericOperator(kind: SyntaxForm): NumericOperator | null {
+    if (kind.same(formUnaryPlus)) return "Positive";
+    if (kind.same(formUnaryMinus)) return "Negate";
+    if (kind.same(formComplement)) return "Complement";
+    if (kind.same(formAdd)) return "Add";
+    if (kind.same(formSubtract)) return "Subtract";
+    if (kind.same(formMultiply)) return "Multiply";
+    if (kind.same(formDivide)) return "Divide";
+    if (kind.same(formRemainder)) return "Remainder";
+    if (kind.same(formBitAnd)) return "BitAnd";
+    if (kind.same(formBitOr)) return "BitOr";
+    if (kind.same(formBitXor)) return "BitXor";
+    if (kind.same(formShiftLeft)) return "ShiftLeft";
+    if (kind.same(formShiftRight)) return "ShiftRight";
+    if (kind.same(formLess)) return "Less";
+    if (kind.same(formLessEqual)) return "LessEqual";
+    if (kind.same(formGreater)) return "Greater";
+    if (kind.same(formGreaterEqual)) return "GreaterEqual";
+    return null;
+}
+
+export function numericSyntax(kind: SyntaxForm): boolean {
+    if (kind.same(formIntegerLiteral) || kind.same(formFloatLiteral) || kind.same(formGroupedExpression)) return true;
     const operation = numericOperator(kind);
     return operation !== null && !comparison(operation);
 }
 
 export class Completion implements ImplicitlyCopyable {
-    readonly form: Form;
+    readonly form: SyntaxForm;
     readonly span: Span;
     readonly width: uint32;
     readonly literalOnly: boolean;
 
-    constructor(form: Form, span: Span, width: uint32, literalOnly: boolean) {
+    constructor(form: SyntaxForm, span: Span, width: uint32, literalOnly: boolean) {
         this.literalOnly = literalOnly;
         this.form = form;
         this.span = span;
@@ -68,7 +81,8 @@ export class Completions {
     at(position: uint32): Completion { return rowAt(this.events, position); }
     lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
 
-    text(this: mut<Completions>, form: NameForm | "StringLiteral" | "ModulePath", span: Span, decoded: string | null): void {
+    text(this: mut<Completions>, form: SyntaxForm, span: Span, decoded: string | null): void {
+        if (!form.text()) throw new Error("Expected a text event");
         appendRow(this.decoded, decoded);
         appendRow(this.events, new Completion(form, span, 1, false));
     }
@@ -82,14 +96,16 @@ export class Completions {
         while (rowCount(this.decoded) > text) popRow(this.decoded);
     }
 
-    leaf(this: mut<Completions>, form: BuiltinForm | LeafForm, span: Span): void {
+    leaf(this: mut<Completions>, form: SyntaxForm, span: Span): void {
+        if (!form.leaf()) throw new Error("Expected a leaf event");
         appendRow(this.events, new Completion(form, span, 1, numericSyntax(form)));
     }
 
-    close(this: mut<Completions>, form: EnclosingForm, span: Span, first: uint32): void {
+    close(this: mut<Completions>, form: SyntaxForm, span: Span, first: uint32): void {
+        if (!form.enclosing()) throw new Error("Expected an enclosing event");
         const end = this.count();
-        if (first > end || (first === end && form !== "Return" && form !== "Break" && form !== "Continue"
-            && form !== "Block" && form !== "OriginMap")) throw new Error("Missing child");
+        if (first > end || (first === end && !form.same(formReturn) && !form.same(formBreak) && !form.same(formContinue)
+            && !form.same(formBlock) && !form.same(formOriginMap))) throw new Error("Missing child");
         let literalOnly = numericSyntax(form);
         let cursor = end;
         while (literalOnly && cursor > first) {

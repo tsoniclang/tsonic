@@ -1,3 +1,4 @@
+import { formFor, formWhile } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
@@ -92,7 +93,7 @@ function elementOrdinal(bodies: Bodies, owner: CheckedContext, node: NodeId, act
 
 function requireLoop(syntax: Syntax, node: NodeId): void {
     const form = syntax.kind(node);
-    if (form !== "While" && form !== "For") throw new Error("Not a loop");
+    if (!form.same(formWhile) && !form.same(formFor)) throw new Error("Not a loop");
 }
 
 function protection(bodies: Bodies, node: owned<NodeId>): borrow<Protection> {
@@ -791,7 +792,7 @@ export class CheckedUse {
     }
 
     scope(): ScopeRef {
-        if ((this.#role !== "Block" && this.#data.bindings.syntax().kind(this.#node) !== "For") || this.#owner.inventory === null) {
+        if ((this.#role !== "Block" && !this.#data.bindings.syntax().kind(this.#node).same(formFor)) || this.#owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
         return issueCredential(this.#data.refs.scope, this.#data.bindings.scopeOf(this.#node).index());

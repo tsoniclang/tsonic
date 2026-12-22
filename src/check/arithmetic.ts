@@ -1,3 +1,5 @@
+import { type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign, formPlusAssign,
+    formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign, formXorAssign } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import type { Family } from "../binding/links.js";
 import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
@@ -11,23 +13,23 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator } from "../model/operators.js";
 import { Error, type mut } from "../platform/core.js";
-import type { NodeKind, Syntax } from "../syntax/tree.js";
+import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Arithmetic, SlotCall } from "./operations.js";
 
-export function updateOperator(kind: NodeKind): NumericOperator | null {
-    if (kind === "PlusAssign") return "Add";
-    if (kind === "MinusAssign") return "Subtract";
-    if (kind === "StarAssign") return "Multiply";
-    if (kind === "SlashAssign") return "Divide";
-    if (kind === "PercentAssign") return "Remainder";
-    if (kind === "AmpAssign") return "BitAnd";
-    if (kind === "PipeAssign") return "BitOr";
-    if (kind === "XorAssign") return "BitXor";
-    if (kind === "ShiftLeftAssign") return "ShiftLeft";
-    if (kind === "ShiftRightAssign") return "ShiftRight";
+export function updateOperator(kind: SyntaxForm): NumericOperator | null {
+    if (kind.same(formPlusAssign)) return "Add";
+    if (kind.same(formMinusAssign)) return "Subtract";
+    if (kind.same(formStarAssign)) return "Multiply";
+    if (kind.same(formSlashAssign)) return "Divide";
+    if (kind.same(formPercentAssign)) return "Remainder";
+    if (kind.same(formAmpAssign)) return "BitAnd";
+    if (kind.same(formPipeAssign)) return "BitOr";
+    if (kind.same(formXorAssign)) return "BitXor";
+    if (kind.same(formShiftLeftAssign)) return "ShiftLeft";
+    if (kind.same(formShiftRightAssign)) return "ShiftRight";
     return null;
 }
 

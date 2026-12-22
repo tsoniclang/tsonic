@@ -1,3 +1,4 @@
+import { formArrow, formCall } from "../syntax/forms.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -13,9 +14,9 @@ import type { NamedFunction } from "./operations.js";
 export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     if (syntax.argumentCount(call) !== 1 || syntax.typeArguments(call) !== null) return null;
     const arrow = syntax.ungroup(syntax.argument(call, 0));
-    if (syntax.kind(arrow) !== "Arrow" || syntax.parameterCount(arrow) !== 0 || syntax.arrowResult(arrow) !== null) return null;
+    if (!syntax.kind(arrow).same(formArrow) || syntax.parameterCount(arrow) !== 0 || syntax.arrowResult(arrow) !== null) return null;
     const body = syntax.arrowBody(arrow);
-    return syntax.kind(syntax.ungroup(body)) === "Call" ? body : null;
+    return syntax.kind(syntax.ungroup(body)).same(formCall) ? body : null;
 }
 
 export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>,

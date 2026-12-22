@@ -1,3 +1,4 @@
+import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import { NodeList } from "../model/id-lists.js";
 import { checkIndex } from "./indexing.js";
@@ -54,10 +55,10 @@ export class ModuleValues {
             if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
             frame.next += 1;
             const form = syntax.kind(site);
-            if (form !== "ValueName") {
-                if (form === "Block" && frame.firstBlock === null) frame.firstBlock = site;
-                if (form === "Arrow" && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
-                if (site.index() >= frame.arrowEnd && (form === "Index" || form === "ShiftLeft" || form === "ShiftRight")) {
+            if (!form.same(formValueName)) {
+                if (form.same(formBlock) && frame.firstBlock === null) frame.firstBlock = site;
+                if (form.same(formArrow) && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
+                if (site.index() >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
                     this.counts.append(site);
                 }
                 continue;

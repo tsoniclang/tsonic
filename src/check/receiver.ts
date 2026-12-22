@@ -1,3 +1,4 @@
+import { formArrowParameter, formExternalFunction } from "../syntax/forms.js";
 import { DeclarationList } from "../model/id-lists.js";
 import type { Span } from "../model/span.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -227,7 +228,7 @@ class ReplacementGraph {
             if (target !== null) this.connect(target, new Source(owner, action.target.base));
             else if (action.target.mutatesReceiver()) this.demand(owner, action.target.base, whole);
         }
-        const external = target !== null && syntax.kind(target) === "ExternalFunction";
+        const external = target !== null && syntax.kind(target).same(formExternalFunction);
         const binding = target !== null && external ? headers.external.lookup(target) : null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
@@ -315,7 +316,7 @@ class ReplacementGraph {
             }
             if (action.kind === "LocalPlace" || action.kind === "LocalRead") {
                 const local = action.local;
-                if (syntax.kind(local) === "ArrowParameter") {
+                if (syntax.kind(local).same(formArrowParameter)) {
                     if (!this.through(syntax, local, path, reports)) return false;
                     continue;
                 }

@@ -1,3 +1,5 @@
+import { formConst, formConstructor, formGroupedExpression, formIndex, formMember, formMethod, formParameter,
+    formUninitializedLet, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
@@ -146,10 +148,10 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
             }
             const parent = new NodeId(cursor.index() - 1);
             const kind = syntax.kind(parent);
-            if (kind !== "GroupedExpression" && kind !== "Member" && kind !== "Index") break;
+            if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
             if (syntax.child(parent, 0).index() !== cursor.index()) break;
             cursor = parent;
-            if (kind === "GroupedExpression") continue;
+            if (kind.same(formGroupedExpression)) continue;
             const projection = builder.action(parent);
             if (projection !== null && (projection.kind === "IndexRead" || projection.kind === "IndexPlace"
                     || projection.kind === "IndexCopy")) {
@@ -183,8 +185,8 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const item = demand(syntax, bindings, builder, arrow, slot, uses, places, closure.moving, reports);
         if (item === null) return false;
-        if (syntax.kind(item.place.root) === "Constructor") return invalid(syntax, item.site, bindings.nameNode(owner), reports);
-        if (syntax.kind(item.place.root) === "Using" && (item.place.depth === 0 || closure.moving)) {
+        if (syntax.kind(item.place.root).same(formConstructor)) return invalid(syntax, item.site, bindings.nameNode(owner), reports);
+        if (syntax.kind(item.place.root).same(formUsing) && (item.place.depth === 0 || closure.moving)) {
             return invalid(syntax, item.site, item.place.root, reports);
         }
         selected.insert(item.place.id.index(), 0, slot);
@@ -225,9 +227,9 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     owner: DeclarationId, capture: Capture, place: Place): boolean {
     const root = capture.root;
     const kind = syntax.kind(root);
-    if (kind === "Method") {
+    if (kind.same(formMethod)) {
         if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasDecorator(owner, "FinishDecorator")) return false;
-    } else if (kind === "Parameter") {
+    } else if (kind.same(formParameter)) {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
         if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;
     } else {
@@ -238,7 +240,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
                         && binding.kind !== "DeclareLocal")) || !binding.access.value()) return false;
     }
     if (place.depth === 0) return true;
-    if (kind === "Const" || place.indexed) return false;
+    if (kind.same(formConst) || place.indexed) return false;
     let site = capture.site;
     while (true) {
         const part = builder.action(site);
@@ -267,7 +269,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
         if (place === null) return false;
         const origin = syntax.span(capture.root);
         const inherited = locals.writes.captured(capture.root);
-        if (!locals.writes.readableLocal(capture.root, inherited || syntax.kind(capture.root) !== "UninitializedLet")) {
+        if (!locals.writes.readableLocal(capture.root, inherited || !syntax.kind(capture.root).same(formUninitializedLet))) {
             reports.report(Finding.local("LOCAL01", site, origin));
             return false;
         }

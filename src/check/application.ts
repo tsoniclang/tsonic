@@ -1,3 +1,4 @@
+import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -34,7 +35,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         reports.report(Finding.overloadedEntry(other, syntax.span(bindings.nameNode(id))));
         return null;
     }
-    if (id === null || exported === null || syntax.kind(bindings.definition(id)) === "ExternalFunction") {
+    if (id === null || exported === null || syntax.kind(bindings.definition(id)).same(formExternalFunction)) {
         if (file.parsed.complete()) {
             const end = file.parsed.unit().text().length;
             const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));

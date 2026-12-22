@@ -1,3 +1,4 @@
+import { formMethod, formParameter } from "../syntax/forms.js";
 import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
@@ -260,8 +261,8 @@ export class CallStorage {
     withdraw(this: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, source: NodeId): RuntimeValue | null {
         const kind = syntax.kind(source);
         let slot: uint32;
-        if (kind === "Method") slot = 0;
-        else if (kind === "Parameter") {
+        if (kind.same(formMethod)) slot = 0;
+        else if (kind.same(formParameter)) {
             const parameter = builder.formalSlot(source);
             if (parameter === null) throw new Error("Missing cleanup parameter");
             slot = this.firstParameter + parameter;

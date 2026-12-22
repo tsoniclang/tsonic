@@ -1,3 +1,5 @@
+import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
+    formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
 import type { Span } from "../model/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
@@ -149,12 +151,12 @@ export class Headers {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
-            if (syntax.kind(definition) === "ExternalFunction" && !this.external.bind(syntax, definition, reports)) return false;
-            if (syntax.kind(definition) === "Field") {
+            if (syntax.kind(definition).same(formExternalFunction) && !this.external.bind(syntax, definition, reports)) return false;
+            if (syntax.kind(definition).same(formField)) {
                 this.signatures.annotations.loans.authorize(syntax, bindings, syntax.fieldType(definition), true);
             }
             this.signatures.binders(syntax, definition, id, this.table);
-            if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
+            if (syntax.kind(definition).same(formClass) || syntax.kind(definition).same(formInterface)) {
                 if (!this.signatures.declareAggregate(syntax, bindings, definition, id, this.table, reports)) return false;
             }
         }
@@ -163,13 +165,13 @@ export class Headers {
             const id = bindings.declarationAt(order.at(position));
             if (!this.inputs.domains(syntax, bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(syntax, bindings, id, this.table, reports)) return false;
-            if (syntax.kind(bindings.definition(id)) !== "TypeAlias") continue;
+            if (!syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)) === "TypeAlias") continue;
+            if (syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
@@ -181,10 +183,10 @@ export class Headers {
     private form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const kind = syntax.kind(bindings.definition(id));
-        if (kind !== "Class" && kind !== "Interface") {
+        if (!kind.same(formClass) && !kind.same(formInterface)) {
             const signature = this.signatures.header(syntax, bindings, id, this.table, reports);
-            if (signature !== null && kind === "Method" && !this.hook(bindings, id, reports)) return false;
-            if (signature !== null && kind === "ExternalFunction") {
+            if (signature !== null && kind.same(formMethod) && !this.hook(bindings, id, reports)) return false;
+            if (signature !== null && kind.same(formExternalFunction)) {
                 const definition = bindings.definition(id);
                 const position = this.external.lookup(definition);
                 if (position !== null) {
@@ -213,7 +215,7 @@ export class Headers {
         if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)) === "Method" && bindings.decorator(id) !== null) this.hasHooks = true;
+            if (syntax.kind(bindings.definition(id)).same(formMethod) && bindings.decorator(id) !== null) this.hasHooks = true;
             if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
@@ -271,14 +273,15 @@ export class Headers {
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {
         const definition = syntax.definition(id.index());
-        const type = syntax.kind(definition) === "Interface" ? this.signatures.annotations.interfaceType(id) : this.signatures.annotations.get(definition);
+        const type = syntax.kind(definition).same(formInterface)
+            ? this.signatures.annotations.interfaceType(id) : this.signatures.annotations.get(definition);
         if (type === null) throw new Error("No declared value type");
         return type;
     }
 
     inferConstant(this: mut<Headers>, syntax: Syntax, id: DeclarationId, type: TypeId): void {
         const node = syntax.definition(id.index());
-        if (syntax.kind(node) !== "ModuleConstant" || syntax.localType(node) !== null
+        if (!syntax.kind(node).same(formModuleConstant) || syntax.localType(node) !== null
             || this.resolved(syntax, id)) throw new Error("Not an inferred constant header");
         let formation = this.editFormation();
         formation.annotations.assign(node, type);
@@ -287,7 +290,7 @@ export class Headers {
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {
         const kind = syntax.kind(syntax.definition(id.index()));
-        if (kind !== "Requirement" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "ExternalFunction" && kind !== "Constructor") throw new Error("Not a function");
+        if (!kind.callable() && !kind.same(formConstructor)) throw new Error("Not a function");
         return this.declaredType(syntax, id);
     }
 
@@ -386,8 +389,8 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
-        const operator = kind === "StaticMethod" ? bindings.operatorMethod(id) : null;
-        if (kind !== "Function" && kind !== "ExternalFunction" && operator === null) continue;
+        const operator = kind.same(formStaticMethod) ? bindings.operatorMethod(id) : null;
+        if (!kind.same(formFunction) && !kind.same(formExternalFunction) && operator === null) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);

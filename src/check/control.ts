@@ -1,3 +1,4 @@
+import { formBlock, formFor, formTry, formWhile } from "../syntax/forms.js";
 import { NodeId } from "../model/ids.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -143,9 +144,9 @@ export class Control {
         if (this.index > this.limit) throw new Error("Skipped control edge");
         if (this.index === this.limit) return this.edge;
         const kind = syntax.kind(this.statement());
-        if (kind === "Try") return startTry;
-        if (kind === "While" || kind === "For") return openLoop;
-        return kind === "Block" ? enterBlock : nextSource;
+        if (kind.same(formTry)) return startTry;
+        if (kind.same(formWhile) || kind.same(formFor)) return openLoop;
+        return kind.same(formBlock) ? enterBlock : nextSource;
     }
 
     protect(this: mut<Control>, syntax: Syntax): void {

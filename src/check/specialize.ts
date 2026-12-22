@@ -1,3 +1,4 @@
+import { formParameter } from "../syntax/forms.js";
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
@@ -239,7 +240,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
         if (instance !== null && !instance.prepare(headers.editTypes(), builder.substitutions, slot.storage, reports, site)) return false;
         const actual = instance === null ? slot.storage : instance.type(headers.types(), slot.storage);
         if (instance !== null && headers.types().open(slot.storage)) {
-            if (slot.role.binding() && syntax.kind(slot.source) === "Parameter"
+            if (slot.role.binding() && syntax.kind(slot.source).same(formParameter)
                 && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()

@@ -1,3 +1,8 @@
+import { formArrow, formAssign, formAwait, formBlock, formCall, formCatch, formCatchParameter, formCoalesce,
+    formConditional, formConst, formConstruct, formFinally, formFloatLiteral, formFor, formIf, formIndex,
+    formIntegerLiteral, formLet, formLogicalAnd, formLogicalOr, formMember, formMethod, formNegativeArgument,
+    formRequirement, formThis, formThrow, formTry, formTypeArguments, formUnaryMinus, formUnaryPlus,
+    formUninitializedLet, formUsing, formValueName, formWhile, formYield } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -191,7 +196,7 @@ function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Headers, b
             continue;
         }
         if (selection.kind === "Receiver") {
-            if (syntax.kind(bindings.definition(declaration)) !== "Method" || !headers.receiverAccess(syntax, declaration).owned()) {
+            if (!syntax.kind(bindings.definition(declaration)).same(formMethod) || !headers.receiverAccess(syntax, declaration).owned()) {
                 throw new Error("Borrowed receiver move");
             }
             return;
@@ -206,7 +211,7 @@ function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Headers, b
             if (binding !== null && binding.kind === "ArrowParameter" && !binding.access.owned()) throw new Error("Borrowed arrow input move");
         }
         if (projected && (selection.type.index() !== selection.storage.index()
-            || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
+            || (selection.kind === "LocalRead" && syntax.kind(selection.local).same(formConst)))) throw new Error("Invalid field owner");
         return;
     }
 }
@@ -226,17 +231,17 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         const site = new NodeId(index);
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
-        if (syntax.kind(site) === "Block" || syntax.kind(site) === "For") {
+        if (syntax.kind(site).same(formBlock) || syntax.kind(site).same(formFor)) {
             if (inventory === null || bindings.scopeOf(site).index() !== bodies.scopes(inventory).first().index() + ordinal) {
                 throw new Error("Wrong lexical scope");
             }
             ordinal += 1;
         }
-        if (syntax.kind(site) === "Block") {
+        if (syntax.kind(site).same(formBlock)) {
             if (bodies.useAt(site, context) !== "Block") throw new Error("Missing nested block");
             continue;
         }
-        if (syntax.kind(site) === "TypeArguments") {
+        if (syntax.kind(site).same(formTypeArguments)) {
             if (bodies.useAt(site, context) !== "TypeArguments") throw new Error("Missing call type arguments");
             const last = syntax.subtreeEnd(site);
             for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
@@ -245,7 +250,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const argument = bodies.actionAt(root);
                 if (source !== null && argument !== null && argument.kind === "StaticArgument") {
                     const origin = source.constant !== null ? bindings.definition(source.constant)
-                        : source.local !== null && syntax.kind(source.local) === "Const" ? source.local : null;
+                        : source.local !== null && syntax.kind(source.local).same(formConst) ? source.local : null;
                     const domain = headers.types().staticDomain(argument.type);
                     if (origin === null || domain === null || !sameTypeId(domain, bodies.actionTypeAt(origin))) {
                         throw new Error("Wrong static input");
@@ -254,7 +259,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
                 if (syntax.staticLiteral(root)) {
                     if (argument === null || argument.kind !== "StaticArgument" || headers.types().kind(argument.type) !== "StaticValue"
-                        || (syntax.kind(root) === "NegativeArgument" && bodies.useAt(syntax.child(root, 0), context) !== "Magnitude")) {
+                        || (syntax.kind(root).same(formNegativeArgument) && bodies.useAt(syntax.child(root, 0), context) !== "Magnitude")) {
                         throw new Error("Missing static argument");
                     }
                     continue;
@@ -300,7 +305,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         const form = syntax.kind(site);
         if (operation.kind === "Acknowledgement") {
-            if (form !== "Arrow" || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
+            if (!form.same(formArrow) || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
                 || !sameTypeId(bodies.actionTypeAt(syntax.arrowBody(site)), operation.type)) throw new Error("Invalid acknowledgement");
             continue;
         }
@@ -319,14 +324,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || selected === null || selected.kind !== "ExternalCall" || selected.type.index() !== operation.type.index()
                 || (selected.acknowledgement === null || selected.acknowledgement.index() !== site.index())) throw new Error("Invalid unsafe operation");
         }
-        if (form === "Arrow" || operation.kind === "Closure") {
-            if (form !== "Arrow" || operation.kind !== "Closure") throw new Error("Missing arrow action");
+        if (form.same(formArrow) || operation.kind === "Closure") {
+            if (!form.same(formArrow) || operation.kind !== "Closure") throw new Error("Missing arrow action");
             if (operation.moving !== (moving !== null && moving.index() === site.index())) throw new Error("Wrong arrow movement");
             moving = null;
             checkArrow(syntax, bindings, headers, bodies, context, site, operation.type);
             checkEnvironment(syntax, bindings, bodies, site);
             const root = syntax.arrowBody(site);
-            if (syntax.kind(root) === "Block") {
+            if (syntax.kind(root).same(formBlock)) {
                 if (inventory === null) throw new Error("Missing arrow scope");
                 const scopes = bodies.scopes(inventory);
                 const scope = bindings.scopeOf(root);
@@ -339,32 +344,33 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             index = root.index() - 1;
             continue;
         }
-        if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
+        if ((form.same(formIntegerLiteral) || form.same(formFloatLiteral)) !== (operation.kind === "Numeric")) {
             throw new Error("Numeric payload outside its source literal");
         }
-        if (form === "If" || form === "For" || form === "While") {
-            const condition = form === "If" ? syntax.child(site, 0) : syntax.loopTest(site);
+        if (form.same(formIf) || form.same(formFor) || form.same(formWhile)) {
+            const condition = form.same(formIf) ? syntax.child(site, 0) : syntax.loopTest(site);
             const test = condition === null ? null : bodies.actionAt(condition);
             const type = test === null ? null : headers.types().kind(test.type);
             if (operation.kind !== "Branch" || (condition === null ? operation.outcome !== "Then" : type !== "Boolean" && type !== "Never")
                 || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
         }
-        if ((form === "Conditional" && operation.kind !== "Conditional") || (form === "Coalesce" && operation.kind !== "Coalesce")
-            || (form === "LogicalAnd" && operation.kind !== "AndThen") || (form === "LogicalOr" && operation.kind !== "OrElse")) {
+        if ((form.same(formConditional) && operation.kind !== "Conditional") || (form.same(formCoalesce) && operation.kind !== "Coalesce")
+            || (form.same(formLogicalAnd) && operation.kind !== "AndThen") || (form.same(formLogicalOr) && operation.kind !== "OrElse")) {
             throw new Error("Crossed expression choice");
         }
-        if (form === "Try" || form === "Catch" || form === "Finally") {
-            if (operation.kind !== form || headers.types().kind(operation.type) !== "Void") throw new Error("Crossed exception region");
+        if (form.same(formTry) || form.same(formCatch) || form.same(formFinally)) {
+            const region = form.same(formTry) ? "Try" : form.same(formCatch) ? "Catch" : "Finally";
+            if (operation.kind !== region || headers.types().kind(operation.type) !== "Void") throw new Error("Crossed exception region");
             continue;
         }
-        if (form === "Throw") {
+        if (form.same(formThrow)) {
             const child = bodies.actionAt(syntax.child(site, 0));
             const kind = child === null ? null : headers.types().kind(child.type);
             if (operation.kind !== "Throw" || headers.types().kind(operation.type) !== "Never"
                 || (kind !== "Error" && kind !== "Never")) throw new Error("Invalid throw operand");
             continue;
         }
-        if (form === "CatchParameter") {
+        if (form.same(formCatchParameter)) {
             const name = bodies.actionAt(syntax.child(site, 0));
             if (operation.kind !== "CatchParameter" || name === null || name.kind !== "LocalName" || name.local.index() !== index
                 || name.type.index() !== operation.type.index() || operation.local.index() !== index
@@ -373,16 +379,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
             continue;
         }
-        if (form === "Let" || form === "Const" || form === "Using" || form === "UninitializedLet") {
+        if (form.same(formLet) || form.same(formConst) || form.same(formUsing) || form.same(formUninitializedLet)) {
             const name = syntax.child(site, 0);
             const binding = bodies.actionAt(name);
-            if (operation.kind !== (form === "UninitializedLet" ? "DeclareLocal" : "BindLocal")
+            if (operation.kind !== (form.same(formUninitializedLet) ? "DeclareLocal" : "BindLocal")
                 || operation.local.index() !== index || binding === null || binding.kind !== "LocalName" || binding.local.index() !== index
-                || !binding.access.same(operation.access) || (form === "UninitializedLet" && !operation.access.value())
+                || !binding.access.same(operation.access) || (form.same(formUninitializedLet) && !operation.access.value())
                 || binding.type.index() !== operation.type.index() || headers.types().kind(operation.type) === "Void") {
                 throw new Error("Missing local declaration");
             }
-            if (form === "Using") {
+            if (form.same(formUsing)) {
                 const lock = bodies.actionAt(syntax.ungroup(syntax.child(site, 1)));
                 if (lock === null || lock.kind !== "ResourceCall" || lock.target.operation !== "Lock"
                     || headers.types().kind(operation.type) !== "Guard") throw new Error("Invalid guard source");
@@ -406,7 +412,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind === "ConstantRead") {
             const binding = bindings.expressionValue(declaration, site);
             const constant = binding === null ? null : binding.constant();
-            if (form !== "ValueName" || constant === null || constant.index() !== operation.declaration.index()
+            if (!form.same(formValueName) || constant === null || constant.index() !== operation.declaration.index()
                 || bindings.definition(constant).index() !== operation.definition.index()
                 || headers.declaredType(syntax, constant).index() !== operation.type.index()) {
                 throw new Error("Crossed constant reference");
@@ -416,17 +422,17 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const binding = bindings.expressionValue(declaration, site);
             const local = bodies.actionAt(operation.local);
             const origin = binding === null ? null : binding.local();
-            if (form !== "ValueName" || origin === null
+            if (!form.same(formValueName) || origin === null
                 || origin.index() !== operation.local.index() || operation.local.index() >= index
                 || (local === null || local.type.index() !== operation.storage.index())
                 || (arrow !== null && operation.local.index() < arrow.index() && !captures(bodies, arrow, site, operation.local))
                 || (operation.kind === "LocalPlace" && operation.access.read())
                 || (operation.kind === "LocalPlace" && local.kind === "ArrowParameter" && local.access.read())
-                || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
+                || (operation.kind === "LocalPlace" && syntax.kind(operation.local).same(formConst))) {
                 throw new Error("Crossed local use");
             }
         }
-        if (form === "Member") {
+        if (form.same(formMember)) {
             const base = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
             const selector = syntax.child(site, 1);
             const member = bodies.actionAt(selector);
@@ -472,7 +478,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed field selection");
             }
         }
-        if (operation.kind === "MethodCall" && syntax.kind(bindings.definition(operation.target.declaration)) === "Requirement") {
+        if (operation.kind === "MethodCall" && syntax.kind(bindings.definition(operation.target.declaration)).same(formRequirement)) {
             const types = headers.types();
             const method = operation.target;
             const base = bodies.actionAt(method.base);
@@ -521,7 +527,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed operator selection");
             }
         }
-        if (form === "Index") {
+        if (form.same(formIndex)) {
             const base = bodies.actionAt(syntax.child(site, 0));
             const index = bodies.actionAt(syntax.child(site, 1));
             const types = headers.types();
@@ -541,7 +547,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || (operation.kind === "Compound" && headers.types().kind(place.type) !== operation.domain)
                 || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
         }
-        if (form === "Assign") {
+        if (form.same(formAssign)) {
             const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
             if (place !== null && place.kind === "ParameterPlace") {
                 if ((operation.kind !== "ReplaceParameter" && operation.kind !== "InitializeParameter" && operation.kind !== "ConditionalParameterWrite")
@@ -574,11 +580,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed class qualifier");
             }
         }
-        if (form === "This" && ((arrow !== null && !captures(bodies, arrow, site, bindings.definition(declaration)))
+        if (form.same(formThis) && ((arrow !== null && !captures(bodies, arrow, site, bindings.definition(declaration)))
             || (operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
             || (operation.kind === "ReceiverCopy" && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")
             || operation.type.index() !== headers.declaredType(syntax, parent).index())) throw new Error("Invalid receiver");
-        if (form === "Construct") {
+        if (form.same(formConstruct)) {
             const target = syntax.child(site, 0);
             const name = syntax.child(target, 0);
             const binding = bindings.expressionValue(declaration, name);
@@ -635,7 +641,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             continue;
         }
         if (operation.kind === "LiteralSign") {
-            if (form !== "UnaryPlus" && form !== "UnaryMinus") throw new Error("Missing source sign");
+            if (!form.same(formUnaryPlus) && !form.same(formUnaryMinus)) throw new Error("Missing source sign");
             const operand = syntax.ungroup(syntax.child(site, 0));
             const literal = bodies.actionAt(operand);
             if (literal === null || literal.kind !== "Numeric" || operation.type.index() !== literal.type.index()) {
@@ -646,7 +652,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const modifier = syntax.functionModifier(bindings.definition(declaration));
             const operand = bodies.actionAt(syntax.child(site, 0));
             const types = headers.types();
-            if (form !== operation.kind || arrow !== null || body === null || operand === null
+            if (!form.same(operation.kind === "Await" ? formAwait : formYield) || arrow !== null || body === null || operand === null
                 || modifier === null || !modifier.permits(form)) throw new Error("Crossed suspension");
             if (operation.reached() && types.kind(operand.type) === "Never") throw new Error("Unreachable suspension");
             for (let index: uint32 = 0; index < operation.count(); index += 1) {
@@ -677,7 +683,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall" || operation.kind === "ResourceCall" || operation.kind === "ValueCall"
             || operation.kind === "TypeTest" || operation.kind === "ExplicitCopy" || operation.kind === "Convert" || operation.kind === "FinFrom") {
-            if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
+            if (!syntax.kind(site).same(formCall)) throw new Error("Not a call site");
             const callee = syntax.child(site, 0);
             const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
             if (!sameTypeId(bodies.actionTypeAt(callee), signature)
@@ -735,7 +741,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             throw new Error("Crossed move intrinsic");
         }
         if (operation.kind === "ExplicitMove" || operation.kind === "MoveClosure") {
-            if (form !== "Call" || syntax.childCount(site) !== 2
+            if (!form.same(formCall) || syntax.childCount(site) !== 2
                 || !sameCallee(bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)) {
                 throw new Error("Wrong move target");
             }
@@ -743,7 +749,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.kind === "MoveClosure") {
                 const selection = bodies.actionAt(leaf);
                 if (selection === null || selection.type.index() !== operation.type.index()) throw new Error("Wrong move operand");
-                if (selection.kind !== "Closure" || !selection.moving || syntax.kind(leaf) !== "Arrow") {
+                if (selection.kind !== "Closure" || !selection.moving || !syntax.kind(leaf).same(formArrow)) {
                     throw new Error("Missing moving literal");
                 }
                 moving = leaf;
@@ -756,7 +762,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind === "Comptime") {
             const required: uint32 = template ? bodies.width(context) - 1 : 1;
-            if (form !== "Call" || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
+            if (!form.same(formCall) || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
                 || operation.resolvedCount() !== required
                 || !sameCallee(bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)
                 || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), operation.type)) {
@@ -821,7 +827,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         }
         if ((operation.kind === "ReplaceParameter" || operation.kind === "InitializeParameter" || operation.kind === "ConditionalParameterWrite")
-            && form !== "Assign") throw new Error("Crossed parameter replacement");
+            && !form.same(formAssign)) throw new Error("Crossed parameter replacement");
         if (operation.kind === "ParameterRead" || operation.kind === "ParameterCopy" || operation.kind === "ParameterPlace") {
             if (body === null || (arrow !== null && !captures(bodies, arrow, site, syntax.parameter(bindings.definition(declaration), operation.parameter)))) {
                 throw new Error("Unexpected declaration parameter");

@@ -1,3 +1,4 @@
+import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -22,7 +23,7 @@ class Expansion {
         this.id = id;
         this.definition = bindings.definition(id);
         this.parameters = syntax.typeParameters(this.definition);
-        this.alias = syntax.kind(this.definition) === "TypeAlias";
+        this.alias = syntax.kind(this.definition).same(formTypeAlias);
     }
 
     next(this: mut<Expansion>, syntax: Syntax, bindings: Bindings): NodeId | null {
@@ -30,7 +31,7 @@ class Expansion {
             while (this.position < this.end) {
                 const site = new NodeId(this.position);
                 this.position += 1;
-                if (syntax.kind(site) === "TypeName" || syntax.kind(site) === "TypeHead") return site;
+                if (syntax.kind(site).same(formTypeName) || syntax.kind(site).same(formTypeHead)) return site;
             }
             if (this.parameters !== null && this.parameter < syntax.childCount(this.parameters)) {
                 const bound = bindings.staticBound(syntax.child(this.parameters, this.parameter));
@@ -52,7 +53,7 @@ const active: uint32 = 1;
 const finished: uint32 = 2;
 
 function needed(syntax: Syntax, definition: NodeId): boolean {
-    return syntax.kind(definition) === "TypeAlias" || syntax.typeParameters(definition) !== null;
+    return syntax.kind(definition).same(formTypeAlias) || syntax.typeParameters(definition) !== null;
 }
 
 export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Uint32Vector | null {

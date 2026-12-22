@@ -1,3 +1,5 @@
+import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpression, formIndex, formLet,
+    formReturn, formStrictEqual, formStrictNotEqual, formUnaryMinus, formUnaryPlus } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { floating, type DefaultNumericKind, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -96,9 +98,9 @@ export class PendingLiteral {
         if (selected === null || reports.stopped()) return false;
         const type = types.primitive(selected.domain);
         let cursor = node;
-        while (syntax.kind(cursor) === "GroupedExpression" || syntax.kind(cursor) === "UnaryMinus"
-            || syntax.kind(cursor) === "UnaryPlus") {
-            const action = syntax.kind(cursor) === "GroupedExpression" ? "Group" : "LiteralSign";
+        while (syntax.kind(cursor).same(formGroupedExpression) || syntax.kind(cursor).same(formUnaryMinus)
+            || syntax.kind(cursor).same(formUnaryPlus)) {
+            const action = syntax.kind(cursor).same(formGroupedExpression) ? "Group" : "LiteralSign";
             builder.decide(cursor, new EvaluationAction(action, type));
             cursor = syntax.child(cursor, 0);
         }
@@ -315,12 +317,13 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
     const kind = syntax.kind(site);
     const count = syntax.childCount(site);
-    const equality = kind === "StrictEqual" || kind === "StrictNotEqual";
-    let context = kind === "Let" || kind === "Const" || kind === "Assign" || kind === "Return" || kind === "Conditional" || kind === "Coalesce" || operator !== null ? expected : null;
+    const equality = kind.same(formStrictEqual) || kind.same(formStrictNotEqual);
+    let context = kind.same(formLet) || kind.same(formConst) || kind.same(formAssign) || kind.same(formReturn)
+        || kind.same(formConditional) || kind.same(formCoalesce) || operator !== null ? expected : null;
     if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
     const shifted = operator !== null && shift(operator);
     if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
-    if (equality || (kind === "Coalesce" && context === null) || (operator !== null && !shifted && count === 2)) {
+    if (equality || (kind.same(formCoalesce) && context === null) || (operator !== null && !shifted && count === 2)) {
         const left = pending.hasLiteral(0);
         if (left && pending.hasLiteral(1)) {
             if (context === null) context = types.primitive(pending.literal(0).form() === "Float" || pending.literal(1).form() === "Float" ? "Float64" : "Int32");
@@ -332,8 +335,8 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (!pending.hasLiteral(slot)) continue;
         const value = pending.literal(slot);
-        const target = (shifted || kind === "Index") && slot === 1 ? types.primitive("UInt32")
-            : kind === "Conditional" && slot === 0 ? null : context;
+        const target = (shifted || kind.same(formIndex)) && slot === 1 ? types.primitive("UInt32")
+            : kind.same(formConditional) && slot === 0 ? null : context;
         value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);
         if (reports.stopped()) return;
     }

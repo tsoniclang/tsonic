@@ -15,14 +15,13 @@ export type { CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from ".
 export type { CheckedExit, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
-export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";
+export type { CheckedNode, ChildRange, NodeKind, NodeRange, SourceUnit } from "./checked/source.js";
 export type { BranchOutcome, ExitKind, ResourceOperation, UseKind } from "./check/operations.js";
 export type { InputCode, InputIssue } from "./model/admission.js";
 export type { Actual, Diagnostic, Diagnostics, Expected, Location, RelatedSites } from "./model/issues.js";
 export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";
 export type { Span } from "./model/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
-export type { NodeKind } from "./syntax/tree.js";
 export type { ArithmeticPolicy, NumericOperator } from "./model/operators.js";
 export type { ConversionRule, NumericKind, ThreadCapability, TransferCapability } from "./model/core.js";
 export type { TypeKind } from "./types/formation.js";

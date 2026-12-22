@@ -363,7 +363,7 @@ const frontendSources: readonly string[] = [
     "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/static.ts", "signatures/storage.ts",
     "signatures/threads.ts",
     "syntax/characters.ts", "syntax/declarations.ts", "syntax/escapes.ts", "syntax/events.ts",
-    "syntax/expressions.ts", "syntax/grammar.ts", "syntax/modules.ts", "syntax/numbers.ts",
+    "syntax/expressions.ts", "syntax/forms.ts", "syntax/grammar.ts", "syntax/modules.ts", "syntax/numbers.ts",
     "syntax/punctuation.ts", "syntax/scan.ts", "syntax/statements.ts", "syntax/tree.ts", "syntax/types.ts",
     "types/arithmetic.ts", "types/formation.ts", "types/literals.ts", "types/numbers.ts", "types/origins.ts",
     "types/patterns.ts", "types/relations.ts", "types/substitution.ts", "types/value.ts",

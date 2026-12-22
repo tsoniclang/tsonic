@@ -1,3 +1,4 @@
+import { formMethod } from "../syntax/forms.js";
 import { grantsTransfer } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
@@ -80,7 +81,7 @@ export class Conformance {
 function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>, required: DeclarationId,
     signature: TypeId, candidate: DeclarationId, claims: Contracts, parent: Contract, reports: mut<Reports>): boolean {
     const method = syntax.definition(candidate.index());
-    if (syntax.kind(method) !== "Method" || syntax.restricted(method)) return false;
+    if (!syntax.kind(method).same(formMethod) || syntax.restricted(method)) return false;
     const requirement = syntax.definition(required.index());
     const arity = syntax.typeParameterCount(requirement);
     if (formation.work().kinds.shape(required) !== formation.work().kinds.shape(candidate)) return false;
@@ -129,7 +130,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const candidate = bindings.instanceMember(owner, name);
     if (candidate === null) return reports.report(Finding.member("IMPL01", site, syntax.span(name)));
     const member = bindings.definition(candidate);
-    if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) return true;
+    if (syntax.kind(member).same(formMethod) && formation.annotations.get(member) === null) return true;
     if (bindings.hasDecorator(candidate, "DropDecorator")
         || !matches(syntax, types, formation, required, signature, candidate, contracts, contract, reports)) {
         return !reports.stopped() && reports.report(Finding.member("IMPL02",

@@ -1,3 +1,5 @@
+import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
+    formTypeName, formUnionType } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { loanPaths, type LoanPath } from "./origin-paths.js";
@@ -12,7 +14,7 @@ import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type 
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
-    while (syntax.kind(root) === "GroupedType") root = syntax.child(root, 0);
+    while (syntax.kind(root).same(formGroupedType)) root = syntax.child(root, 0);
     return root;
 }
 
@@ -25,7 +27,7 @@ export class LoanPositions {
 
     authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
         const application = conventionRoot(syntax, annotation);
-        if (syntax.kind(application) !== "TypeApplication") return;
+        if (!syntax.kind(application).same(formTypeApplication)) return;
         const role = bindings.coreType(syntax.child(application, 0));
         if (role !== null && role.isOriginContract()) {
             if (result) this.positions.insert(application.index(), 0, 2);
@@ -81,7 +83,7 @@ class OriginMaps {
                 const entry = syntax.child(term, slot);
                 const name = syntax.child(entry, 0);
                 const found = bindings.instanceMember(owner, name);
-                if (found === null || syntax.kind(bindings.definition(found)) !== "Field"
+                if (found === null || !syntax.kind(bindings.definition(found)).same(formField)
                     || this.terms.insert(term.index(), found.index(), entry.index()) !== null) return invalid(syntax, name, reports);
                 this.entries.append(entry);
             }
@@ -153,10 +155,10 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         for (let position = term.index(); position < end; position += 1) {
             const leaf = new NodeId(position);
             const kind = syntax.kind(leaf);
-            if (kind === "GroupedType" || kind === "UnionType") continue;
-            const parameter = kind === "TypeName" ? bindings.originParameter(signature, leaf) : null;
+            if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;
+            const parameter = kind.same(formTypeName) ? bindings.originParameter(signature, leaf) : null;
             const slot = parameter === null ? 0 : parameter + 1;
-            if ((kind !== "SelfType" && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
+            if ((!kind.same(formSelfType) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                 || chosen.insert(slot, 0, position) !== null) {
                 invalid(syntax, leaf, reports);
                 return false;
@@ -194,8 +196,8 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     signature: NodeId, receiver: PassingMode | null, parameters: ParameterList, result: TypeId,
     owner: DeclarationId | null, reports: mut<Reports>): ResultBindingId | null {
     const kind = syntax.kind(signature);
-    const constructing = kind === "Constructor";
-    const annotation = constructing ? signature : kind === "Arrow" ? syntax.arrowResult(signature) : syntax.result(signature);
+    const constructing = kind.same(formConstructor);
+    const annotation = constructing ? signature : kind.same(formArrow) ? syntax.arrowResult(signature) : syntax.result(signature);
     if (annotation === null) throw new Error("Missing declared result");
     const access = constructing ? valueMode : positions.access(syntax, bindings, annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
@@ -230,7 +232,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         let selected = constructing ? written(syntax, positions, source) : term;
         const start = constructing ? 1 : 0;
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
-            if (syntax.kind(selected) !== "OriginMap") break;
+            if (!syntax.kind(selected).same(formOriginMap)) break;
             selected = maps.select(syntax, bindings, selected, path.fields.at(step), reports);
             if (reports.stopped()) return null;
         }

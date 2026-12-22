@@ -1,3 +1,4 @@
+import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
@@ -17,7 +18,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 
 function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): InvocationTarget | null {
-    const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
+    const value = syntax.kind(source).same(formConst) ? syntax.child(source, syntax.childCount(source) - 1) : source;
     return callableSource(syntax, builder, value, reports);
 }
 
@@ -37,13 +38,13 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         const initializer = selected.definition;
         if (seen.insert(initializer.index(), 0, 0) !== null) continue;
         const kind = syntax.kind(initializer);
-        if (kind === "ExternalFunction") {
+        if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
             if (position === null || syntax.external(position).affinity() !== "Independent") return false;
             continue;
         }
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
-        if (kind !== "Arrow") continue;
+        if (!kind.same(formArrow)) continue;
         const action = builder.action(initializer);
         if (action === null || action.kind !== "Closure") throw new Error("Missing closure action");
         const captures: borrow<CapturePlan | null> = action.captures;
@@ -80,7 +81,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
             return false;
         }
     }
-    if (syntax.kind(source) === "Parameter" && syntax.isAsync(bindings.definition(owner))
+    if (syntax.kind(source).same(formParameter) && syntax.isAsync(bindings.definition(owner))
         && !headers.parameterAccess(syntax, source).owned()) {
         reports.report(Finding.suspension("SUSPEND03", at, origin));
         return false;
@@ -121,7 +122,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
         if (!reports.admitWork("flow", count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const exit = rowAt(current.transfers, index).exit;
-            if (exit.kind !== "Return" && (exit.kind !== "Throw" || syntax.kind(exit.source) !== "Throw")) continue;
+            if (exit.kind !== "Return" && (exit.kind !== "Throw" || !syntax.kind(exit.source).same(formThrow))) continue;
             if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
                 writes, cut, syntax.child(exit.source, 0), reports)) return false;
         }
@@ -256,7 +257,8 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.key(), 0) !== null) return true;
+            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instance === null
+                ? 0 : instance.key(), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = closure.captures;
@@ -269,7 +271,7 @@ class Affinity {
             return true;
         }
         let actual = storage;
-        if (syntax.kind(source) === "Const" && headers.types().kind(storage) === "Interface") {
+        if (syntax.kind(source).same(formConst) && headers.types().kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = builder.instances.interfaces.table(witness).source;
@@ -298,7 +300,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const invocation = popRow(graph.pending);
             const source = invocation.definition;
             const instance = invocation.specialization;
-            const body = syntax.kind(source) === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
+            const body = syntax.kind(source).same(formArrow) ? syntax.arrowBody(source) : syntax.body(source);
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {
                 const count = syntax.parameterCount(source);
@@ -332,8 +334,8 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 if (reports.stopped()) return false;
                 if (selected === null) continue;
                 const target = selected.definition;
-                if (target !== null && syntax.kind(target) !== "ExternalFunction") {
-                    graph.call(target, syntax.kind(target) === "Arrow" ? invocation.specialization : null);
+                if (target !== null && !syntax.kind(target).same(formExternalFunction)) {
+                    graph.call(target, syntax.kind(target).same(formArrow) ? invocation.specialization : null);
                     continue;
                 }
                 if (target !== null) {

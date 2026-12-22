@@ -1,3 +1,4 @@
+import { formFor } from "../syntax/forms.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
@@ -157,7 +158,7 @@ export class Repetition {
         this.round = null;
         const terminals = builder.activeScopes().terminalCount(this.exits);
         if (!reports.admitWork("flow", terminals, site)) return null;
-        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
+        const scope = syntax.kind(this.node).same(formFor) && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
         for (let index: uint32 = 0; index < terminals; index += 1) {
             const edge = builder.activeScopes().terminal(this.exits, index);
             if (edge.kind === "Continue") continue;

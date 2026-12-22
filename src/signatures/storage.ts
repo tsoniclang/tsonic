@@ -1,3 +1,4 @@
+import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -63,7 +64,7 @@ class Frame {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
-            if (syntax.kind(node) !== "Field") continue;
+            if (!syntax.kind(node).same(formField)) continue;
             const type = annotations.get(node);
             if (type === null) continue;
             const access = annotations.loans.access(syntax, bindings, syntax.fieldType(node));
@@ -119,7 +120,7 @@ export class Storage {
         reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
-            if (syntax.kind(definition) !== "Class") continue;
+            if (!syntax.kind(definition).same(formClass)) continue;
             const instance = annotations.get(definition);
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(syntax, bindings, types, annotations, instance, reports)) return false;

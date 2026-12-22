@@ -1,3 +1,5 @@
+import { formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
+    formTypeName, formUnionType } from "../syntax/forms.js";
 import { DeclarationList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
@@ -136,7 +138,7 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
         end -= 1;
         const field = bindings.declarationAt(end);
         const definition = bindings.definition(field);
-        if (syntax.kind(definition) !== "Field") continue;
+        if (!syntax.kind(definition).same(formField)) continue;
         walk.visit(syntax.fieldType(definition), field, actuals, opaque);
     }
     return true;
@@ -155,11 +157,11 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         const node = cursor.node;
         const kind = syntax.kind(node);
         const actuals = cursor.actuals;
-        if (kind === "GroupedType") {
+        if (kind.same(formGroupedType)) {
             walk.visit(syntax.child(node, 0), null, actuals, cursor.opaque);
             continue;
         }
-        if (kind === "UnionType") {
+        if (kind.same(formUnionType)) {
             const count = syntax.childCount(node);
             if (!reports.admitWork("headers", count, site)) return null;
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
@@ -167,8 +169,8 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         }
         let access: ResultMode = valueMode;
         let generic = false;
-        if (kind === "TypeName" || kind === "TypeApplication") {
-            const head = kind === "TypeName" ? node : syntax.child(node, 0);
+        if (kind.same(formTypeName) || kind.same(formTypeApplication)) {
+            const head = kind.same(formTypeName) ? node : syntax.child(node, 0);
             const target = bindings.sourceType(head);
             const role = bindings.coreType(head);
             if (target !== null) {
@@ -179,11 +181,11 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                         if (!reports.admitWork("headers", 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
-                    if (scope !== null && kind === "TypeName" && syntax.childCount(scope.application) > target.position + 1) {
+                    if (scope !== null && kind.same(formTypeName) && syntax.childCount(scope.application) > target.position + 1) {
                         walk.visit(syntax.child(scope.application, target.position + 1), null, scope.outer, cursor.opaque);
                         continue;
                     }
-                } else if (syntax.kind(target.site) !== "Interface") {
+                } else if (!syntax.kind(target.site).same(formInterface)) {
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
                         if (!reports.admitWork("headers", 1, site)) return null;
@@ -194,7 +196,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     }
                     if (recursive) continue;
                     const scope = walk.enter(target.owner, node, actuals);
-                    if (syntax.kind(target.site) === "TypeAlias") {
+                    if (syntax.kind(target.site).same(formTypeAlias)) {
                         walk.visit(syntax.aliasTarget(target.site), null, scope, cursor.opaque);
                     } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
@@ -208,7 +210,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                 }
                 continue;
             } else continue;
-        } else if (kind !== "FunctionType") continue;
+        } else if (!kind.same(formFunctionType)) continue;
         if (!reports.admitWork("headers", walk.depth(), site)) return null;
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(walk, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;

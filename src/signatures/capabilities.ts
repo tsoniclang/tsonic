@@ -1,3 +1,4 @@
+import { formField, formInterface } from "../syntax/forms.js";
 import { grantsTransfer, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
@@ -38,7 +39,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             const requirement = role !== null && role.isCapability() ? role.requirement() : null;
             if (role === null || requirement === null || requirement === "Sendable" || requirement === "Shareable") {
                 const source = bindings.sourceType(name);
-                if (role === null && (source === null || syntax.kind(source.site) === "Interface")) continue;
+                if (role === null && (source === null || syntax.kind(source.site).same(formInterface))) continue;
                 const origin = source === null ? null : syntax.span(source.site);
                 if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return null;
                 continue;
@@ -78,7 +79,7 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
         const claim = rowAt(claims, index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
-            if (syntax.kind(field) !== "Field") continue;
+            if (!syntax.kind(field).same(formField)) continue;
             const type = annotations.get(field);
             if (type === null) continue;
             const site = syntax.span(syntax.fieldType(field));

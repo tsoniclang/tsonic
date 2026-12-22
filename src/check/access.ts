@@ -1,3 +1,4 @@
+import { formArrow, formArrowParameter, formAssign, formIf, formIndex, formMethod, formParameter } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import type { Span } from "../model/span.js";
 import { editLast } from "../platform/stack.js";
@@ -323,13 +324,13 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 if (!reports.admitWork("access", rowCount(retained), site)) return false;
                 for (let position: uint32 = 0; position < rowCount(retained); position += 1) {
                     const support = rowAt(retained, position);
-                    if (syntax.kind(support.place.root) === "Arrow") continue;
+                    if (syntax.kind(support.place.root).same(formArrow)) continue;
                     appendRow(sources, new Support(support.place, support.site, support.carried, support.exclusive,
                         null, profile.usesLoans || support.cleanup));
                 }
             } else {
                 const kind = syntax.kind(place.root);
-                if (writes.captured(place.root) || kind === "Parameter" || kind === "ArrowParameter" || kind === "Method") {
+                if (writes.captured(place.root) || kind.same(formParameter) || kind.same(formArrowParameter) || kind.same(formMethod)) {
                     appendRow(sources, new Support(place, capture.site, true, capture.writes, null, profile.usesLoans));
                 }
             }
@@ -587,7 +588,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 && step.kind !== "IndexRead" && step.kind !== "IndexPlace" && step.kind !== "IndexCopy") break;
             if (!reports.admitWork("access", 1, site)) return false;
             let protect: Delivery | null = null;
-            if (syntax.kind(node) === "Index") {
+            if (syntax.kind(node).same(formIndex)) {
                 const fault = exits === null ? null : exits.take(node, false);
                 if (fault !== null) pending.exit(fault);
                 if (place === null && guards === null) {
@@ -606,7 +607,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (action === null) throw new Error("Missing projection base");
         if (guards !== null) pending.deliver(guards);
         if (action.kind === "Branch") {
-            const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
+            const test = syntax.kind(node).same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
             if (test !== null) {
                 if (!reports.admitWork("access", 1, site)) return false;
                 pending.operand(Operand.direct(test, evaluateAccess));
@@ -711,7 +712,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 : action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceLocal" || action.kind === "InitializeLocal"
                     || action.kind === "ReplaceParameter" || action.kind === "InitializeParameter" || action.kind === "ConditionalParameterWrite"
                     || action.kind === "CheckOverflow" ? 1 : 0;
-            if (writes.loans !== null && start === 1 && syntax.kind(node) === "Assign") {
+            if (writes.loans !== null && start === 1 && syntax.kind(node).same(formAssign)) {
                 pending.operand(Operand.direct(syntax.child(node, 0), storeAccess));
             }
             for (let index = count; index > start; index -= 1) {

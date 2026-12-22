@@ -1,3 +1,4 @@
+import { formArrow, formArrowParameter, formConstructor, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -152,7 +153,7 @@ export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers:
 }
 
 function writer(syntax: Syntax, source: Support): boolean {
-    return source.exclusive && syntax.kind(source.place.root) === "Arrow";
+    return source.exclusive && syntax.kind(source.place.root).same(formArrow);
 }
 
 export function readCallable(syntax: Syntax, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
@@ -397,7 +398,7 @@ export class Loans {
             if (!writes.granted(loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + source.place.depth, site)) return false;
             if (!writes.placeTable().overlaps(place, source.place)) continue;
-            if (loan.pending || syntax.kind(loan.local) === "Using" || syntax.kind(loan.local) === "Constructor") {
+            if (loan.pending || syntax.kind(loan.local).same(formUsing) || syntax.kind(loan.local).same(formConstructor)) {
                 reports.report(Finding.access("LOAN02", site, syntax.span(loan.local)));
                 return false;
             }
@@ -451,7 +452,7 @@ export class Loans {
                 const binding = graph.position(root);
                 const local = builder.action(root);
                 const alias = local !== null && local.kind === "BindLocal" && !local.access.value();
-                if (current.carried || binding === null || syntax.kind(root) === "Using"
+                if (current.carried || binding === null || syntax.kind(root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
@@ -785,8 +786,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     continue;
                 }
                 const kind = syntax.kind(place.root);
-                if (!writes.captured(place.root) && kind !== "Parameter" && kind !== "ArrowParameter"
-                    && kind !== "Method" && kind !== "Using") continue;
+                if (!writes.captured(place.root) && !kind.same(formParameter) && !kind.same(formArrowParameter)
+                    && !kind.same(formMethod) && !kind.same(formUsing)) continue;
             } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
                 || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
             if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
@@ -888,7 +889,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             sources, syntax.span(operand), reports, result)) return false;
         protection = move(result).takeProtection();
     }
-    const mutableCallback = local && syntax.kind(node) === "Let" && headers.types().kind(storage) === "Callable";
+    const mutableCallback = local && syntax.kind(node).same(formLet) && headers.types().kind(storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;

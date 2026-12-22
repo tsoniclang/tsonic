@@ -1,3 +1,4 @@
+import { formField } from "../syntax/forms.js";
 import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
 import { NodeList } from "../model/id-lists.js";
@@ -322,7 +323,7 @@ export class Initialization {
         if (owner === null) return;
         this.end = owner.index() + 1;
         while (this.end < syntax.definitionCount() && syntax.belongsTo(this.end, owner.index())) {
-            if (syntax.kind(syntax.definition(this.end)) === "Field") this.fields += 1;
+            if (syntax.kind(syntax.definition(this.end)).same(formField)) this.fields += 1;
             this.end += 1;
         }
     }
@@ -1151,7 +1152,7 @@ export class Initialization {
         if (!reports.admitWork("flow", this.end - start, syntax.span(exit))) return false;
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);
-            if (syntax.kind(bindings.definition(field)) !== "Field" || this.field(field).ready()) continue;
+            if (!syntax.kind(bindings.definition(field)).same(formField) || this.field(field).ready()) continue;
             if (!reports.report(Finding.member("FIELD01", syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
         }
         return false;

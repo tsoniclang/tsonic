@@ -1,3 +1,4 @@
+import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
 import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
@@ -16,7 +17,7 @@ import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
-import { Jump } from "./operations.js";
+import { Jump, jumpKind } from "./operations.js";
 import { applyEdge } from "./refinement.js";
 import { checkStatement, inspectArguments, Statement } from "./statements.js";
 
@@ -50,10 +51,10 @@ export class Invocation {
 
     constructor(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         owner: DeclarationId, root: NodeId, site: NodeId | null) {
-        this.cursor = new Statement(site === null && syntax.kind(bindings.definition(owner)) === "ModuleConstant");
+        this.cursor = new Statement(site === null && syntax.kind(bindings.definition(owner)).same(formModuleConstant));
         this.root = root;
-        this.scan = syntax.kind(root) === "Block" ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
-        const constructor = site === null && syntax.kind(bindings.definition(owner)) === "Constructor";
+        this.scan = syntax.kind(root).same(formBlock) ? new BlockScan(syntax, root, builder.editScopes().openStream()) : null;
+        const constructor = site === null && syntax.kind(bindings.definition(owner)).same(formConstructor);
         let arrow: ArrowBody | null = null;
         if (site !== null) {
             const closure = builder.action(site);
@@ -275,14 +276,15 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const statement = scan.control.statement();
         const form = syntax.kind(statement);
         const current = rowCount(scan.loops) === 0 ? null : rowAt(scan.loops, rowCount(scan.loops) - 1);
-        if (form === "Break" || form === "Continue") {
+        const edge = jumpKind(form);
+        if (edge !== null) {
             if (current === null) {
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
                 scan.reject();
             } else {
-                builder.decide(statement, new Jump(form, headers.editTypes().primitive("Void"), current.node));
+                builder.decide(statement, new Jump(edge, headers.editTypes().primitive("Void"), current.node));
                 if (scan.control.live()) {
-                    const jump = new Completion(form, statement, null);
+                    const jump = new Completion(edge, statement, null);
                     builder.editScopes().record(scan.exits, jump);
                     if (!dispatch(syntax, bindings, headers, builder, locals, scan, definition, jump, reports)) return false;
                 }
@@ -294,14 +296,14 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
         if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
-        const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
+        const terminator = completion ?? (form.same(formReturn) ? "Return" : "Normal");
         if (scan.control.live() && terminator !== "Normal") {
             const exit = new Completion(terminator, statement, cursor.returned);
             if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
             builder.editScopes().record(scan.exits, exit);
         }
         if (!accepted) scan.reject();
-        if (form === "If") {
+        if (form.same(formIf)) {
             const action = builder.action(statement);
             const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
             appendRow(scan.branches, locals.writes.split(statement));
@@ -316,7 +318,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     }
     if (scan.control.provesFallthrough() && resultKind !== "Void") {
         const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
-            : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(syntax, id);
+            : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
         if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), resultKind))) return false;

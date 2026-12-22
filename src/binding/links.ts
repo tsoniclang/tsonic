@@ -1,3 +1,5 @@
+import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
+    formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -154,14 +156,14 @@ export class Heads {
         const row = this.values.at(name.index());
         const head = syntax.kind(syntax.definition(id.index()));
         if (row === 0) {
-            appendRow(this.sourceValues, head === "Class" ? ValueBinding.classValue(id)
-                : head === "ModuleConstant" ? ValueBinding.moduleConstant(id) : ValueBinding.functions(Family.single(id)));
+            appendRow(this.sourceValues, head.same(formClass) ? ValueBinding.classValue(id)
+                : head.same(formModuleConstant) ? ValueBinding.moduleConstant(id) : ValueBinding.functions(Family.single(id)));
             this.values.replace(name.index(), rowCount(this.sourceValues));
         } else {
             const prior: ValueBinding = rowAt(this.sourceValues, row - 1);
             const family = prior.family;
             if (family === null) return prior.firstSource();
-            if (head !== "Function" && head !== "ExternalFunction") return family.first;
+            if (!head.same(formFunction) && !head.same(formExternalFunction)) return family.first;
             const extended = this.extend(family, id, syntax.definitionCount());
             replaceRow<ValueBinding>(this.sourceValues, row - 1, ValueBinding.functions(extended));
         }
@@ -365,17 +367,17 @@ export class Links {
         for (let index: uint32 = 0; index < syntax.childCount(root); index += 1) {
             const item = syntax.child(root, index);
             const kind = syntax.kind(item);
-            if (kind !== "Import" && kind !== "TypeImport" && kind !== "ExportList" && kind !== "TypeExport") continue;
-            const exporting = kind === "ExportList" || kind === "TypeExport";
-            const typed = kind === "TypeImport" || kind === "TypeExport";
+            if (!kind.same(formImport) && !kind.same(formTypeImport) && !kind.same(formExportList) && !kind.same(formTypeExport)) continue;
+            const exporting = kind.same(formExportList) || kind.same(formTypeExport);
+            const typed = kind.same(formTypeImport) || kind.same(formTypeExport);
             const count = syntax.childCount(item);
-            const remote = syntax.kind(syntax.child(item, count - 1)) === "ModulePath";
+            const remote = syntax.kind(syntax.child(item, count - 1)).same(formModulePath);
             const source = remote ? closure.target(position, path) : Destination.source(position);
             if (remote) path += 1;
             const end = remote ? count - 1 : count;
             for (let slot: uint32 = 0; slot < end; slot += 1) {
                 const node = syntax.child(item, slot);
-                const edge = new Edge(syntax, node, source, remote, typed || syntax.kind(node) === "TypeLink");
+                const edge = new Edge(syntax, node, source, remote, typed || syntax.kind(node).same(formTypeLink));
                 const name = syntax.nameId(edge.bound);
                 const next = rowCount(this.groups);
                 const previous = this.index.insert(name.index(), exporting ? 1 : 0, next);
