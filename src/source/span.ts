@@ -31,12 +31,6 @@ export class Span implements ImplicitlyCopyable {
     }
 }
 
-// A retained span stays private even on hosts where an ordinary private
-// field has no runtime access check.
-export function readSpan(span: Span): Span {
-    return new Span(span.key(), span.start(), span.end());
-}
-
 export function compareSpans(first: Span, second: Span): int32 {
     const order = first.key().compare(second.key());
     if (order !== 0) return order;

@@ -1,5 +1,4 @@
 import type { ImplicitlyCopyable } from "../platform/core.js";
-import type { ExternalCallback, ExternalWrite } from "../platform/vocabulary.js";
 
 // Replacing a location also invalidates facts about its contents.
 class Write implements ImplicitlyCopyable {
@@ -11,7 +10,7 @@ class Write implements ImplicitlyCopyable {
         this.replaces = replaces;
     }
 
-    name(): ExternalWrite { return this.replaces ? "Replace" : this.modifies ? "Contents" : "None"; }
+    name(): string { return this.replaces ? "Replace" : this.modifies ? "Contents" : "None"; }
     changes(): boolean { return this.modifies; }
     whole(): boolean { return this.replaces; }
 
@@ -25,6 +24,13 @@ export const payload = new Write(true, false);
 export const whole = new Write(true, true);
 export type { Write };
 
+// The value that a contract names, or null.
+export function writeNamed(name: string): Write | null {
+    if (name === read.name()) return read;
+    if (name === payload.name()) return payload;
+    return name === whole.name() ? whole : null;
+}
+
 class Callback implements ImplicitlyCopyable {
     private readonly calls: boolean;
     private readonly retained: boolean;
@@ -36,13 +42,19 @@ class Callback implements ImplicitlyCopyable {
 
     invokes(): boolean { return this.calls; }
     retains(): boolean { return this.retained; }
-    name(): ExternalCallback { return this.retained ? "Retained" : this.calls ? "DuringCall" : "Never"; }
+    name(): string { return this.retained ? "Retained" : this.calls ? "DuringCall" : "Never"; }
 }
 
 export const noCallback = new Callback(false, false);
 export const duringCall = new Callback(true, false);
 export const retainedCall = new Callback(true, true);
 export type { Callback };
+
+export function callbackNamed(name: string): Callback | null {
+    if (name === noCallback.name()) return noCallback;
+    if (name === duringCall.name()) return duringCall;
+    return name === retainedCall.name() ? retainedCall : null;
+}
 
 export class OperationEffects implements ImplicitlyCopyable {
     readonly mayFail: boolean;

@@ -1,62 +1,41 @@
-import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { move, type borrow, type owned, type uint32 } from "../platform/core.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
-import type { Span } from "../source/span.js";
+import { move, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { compareSpans, type Span } from "../source/span.js";
+import type { Detail } from "./detail.js";
 import type { Finding } from "./finding.js";
 import type { Location, SourceIndex } from "./location.js";
-import type { ModuleKey } from "../source/project.js";
-import type { Production, SourceCode } from "../platform/vocabulary.js";
-import { actualValue, diagnosticCode, expectedValue, productionName, writtenName,
-    type Actual, type Detail, type Expected } from "./detail.js";
-import { RelatedSites } from "./related.js";
 
-class DiagnosticFields {
+// The related span, then the trail, then the requests that led to this instance.
+function relatedLocations(finding: Finding, lines: SourceIndex, requests: List<Span> | null): List<Location> {
+    let result = createList<Location>();
+    const related = finding.related();
+    if (related !== null) appendRow(result, lines.location(related));
+    for (let position: uint32 = 0; position < finding.trailCount(); position += 1) {
+        appendRow(result, lines.location(finding.trailAt(position)));
+    }
+    if (requests === null) return move(result);
+    const first: uint32 = related !== null && compareSpans(related, rowAt(requests, 0)) === 0 ? 1 : 0;
+    for (let position: uint32 = first; position < rowCount(requests); position += 1) {
+        appendRow(result, lines.location(rowAt(requests, position)));
+    }
+    return move(result);
+}
+
+export class Diagnostic {
     readonly detail: Detail;
     readonly primary: Location;
-    readonly related: RelatedSites;
+    readonly related: List<Location>;
 
     constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
         this.detail = finding.detail;
         this.primary = lines.location(finding.span);
-        this.related = new RelatedSites(finding, lines, requests);
+        this.related = relatedLocations(finding, lines, requests);
     }
 }
 
-export class Diagnostic {
-    private readonly slot: PrivateRecord<DiagnosticFields>;
-
-    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
-        this.slot = storeRecord("Diagnostic", new DiagnosticFields(finding, lines, requests));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    code(): SourceCode { return diagnosticCode(readRecord(this, this.slot, "Diagnostic").detail).name; }
-    key(): ModuleKey { return readRecord(this, this.slot, "Diagnostic").primary.key(); }
-    diagnosticPath(): string { return readRecord(this, this.slot, "Diagnostic").primary.diagnosticPath(); }
-    span(): Span { return readRecord(this, this.slot, "Diagnostic").primary.span(); }
-    line(): uint32 { return readRecord(this, this.slot, "Diagnostic").primary.line(); }
-    column(): uint32 { return readRecord(this, this.slot, "Diagnostic").primary.column(); }
-    related(): borrow<RelatedSites> { return readRecord(this, this.slot, "Diagnostic").related; }
-    expected(): Expected | null { return expectedValue(readRecord(this, this.slot, "Diagnostic").detail); }
-    actual(): Actual | null { return actualValue(readRecord(this, this.slot, "Diagnostic").detail); }
-    production(): Production | null { return productionName(readRecord(this, this.slot, "Diagnostic").detail); }
-    spelling(): string | null { return writtenName(readRecord(this, this.slot, "Diagnostic").detail); }
-}
-
+// In the order in which they are shown. There is at least one.
 export class Diagnostics {
-    private readonly slot: PrivateRecord<List<Diagnostic>>;
+    readonly rows: List<Diagnostic>;
 
-    constructor(items: owned<List<Diagnostic>>) {
-        this.slot = storeRecord("Diagnostics", move(items));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    count(): uint32 { return rowCount(readRecord(this, this.slot, "Diagnostics")); }
-    at(position: owned<uint32>): borrow<Diagnostic> {
-        return rowAt(readRecord(this, this.slot, "Diagnostics"), position);
-    }
+    constructor(rows: owned<List<Diagnostic>>) { this.rows = move(rows); }
 }

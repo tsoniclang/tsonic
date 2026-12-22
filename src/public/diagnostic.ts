@@ -1,0 +1,65 @@
+import { type Actual, actualValue, diagnosticCode, type Expected, expectedValue, productionName,
+    writtenName } from "../diagnostics/detail.js";
+import type { Diagnostic, Diagnostics } from "../diagnostics/diagnostics.js";
+import type { Location } from "../diagnostics/location.js";
+import { move, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+
+// A place in a source text. Lines and columns begin with 0.
+export class SiteRow {
+    readonly instance: string;
+    readonly module: string;
+    readonly path: string;
+    readonly line: uint32;
+    readonly column: uint32;
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(location: Location) {
+        const key = location.span.key();
+        this.instance = key.instance;
+        this.module = key.module;
+        this.path = location.path;
+        this.line = location.line;
+        this.column = location.column;
+        this.start = location.span.start();
+        this.end = location.span.end();
+    }
+}
+
+function siteRows(locations: List<Location>): List<SiteRow> {
+    let result = createList<SiteRow>();
+    for (let position: uint32 = 0; position < rowCount(locations); position += 1) {
+        appendRow(result, new SiteRow(rowAt(locations, position)));
+    }
+    return move(result);
+}
+
+export class DiagnosticRow {
+    readonly code: string;
+    readonly site: SiteRow;
+    readonly spelling: string | null;
+    readonly production: string | null;
+    readonly expected: Expected | null;
+    readonly actual: Actual | null;
+    readonly related: List<SiteRow>;
+
+    constructor(diagnostic: Diagnostic) {
+        const detail = diagnostic.detail;
+        this.code = diagnosticCode(detail).name;
+        this.site = new SiteRow(diagnostic.primary);
+        this.spelling = writtenName(detail);
+        this.production = productionName(detail);
+        this.expected = expectedValue(detail);
+        this.actual = actualValue(detail);
+        this.related = siteRows(diagnostic.related);
+    }
+}
+
+export function diagnosticRows(diagnostics: Diagnostics): List<DiagnosticRow> {
+    let result = createList<DiagnosticRow>();
+    for (let position: uint32 = 0; position < rowCount(diagnostics.rows); position += 1) {
+        appendRow(result, new DiagnosticRow(rowAt(diagnostics.rows, position)));
+    }
+    return move(result);
+}

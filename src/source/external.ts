@@ -1,9 +1,7 @@
-import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import type { ExternalFailure, ExternalAffinity } from "../platform/vocabulary.js";
-import { move, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { move, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperationEffects } from "./provider-effects.js";
-import type { ExternalParameter, ParameterRule } from "./parameter.js";
+import type { ParameterRule } from "./parameter.js";
 
 export class ExternalRules {
     readonly revision: string;
@@ -20,42 +18,4 @@ export class ExternalRules {
 
     parameterCount(): uint32 { return rowCount(this.parameters); }
     parameter(slot: uint32): ParameterRule { return rowAt(this.parameters, slot); }
-}
-
-class ExternalContractFields {
-    readonly rules: borrow<ExternalRules>;
-
-    constructor(rules: ExternalRules) {
-        this.rules = rules;
-    }
-}
-
-export class ExternalContract {
-    private readonly slot: PrivateRecord<ExternalContractFields>;
-
-    constructor(rules: ExternalRules) {
-        this.slot = storeRecord("ExternalContract", new ExternalContractFields(rules));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    revision(): string { return readRecord(this, this.slot, "ExternalContract").rules.revision; }
-    start(): uint32 { return readRecord(this, this.slot, "ExternalContract").rules.start; }
-    parameterCount(): uint32 { return readRecord(this, this.slot, "ExternalContract").rules.parameterCount(); }
-    parameter(slot: uint32): ExternalParameter {
-        return readRecord(this, this.slot, "ExternalContract").rules.parameter(slot).parameter();
-    }
-
-    failure(): ExternalFailure {
-        return readRecord(this, this.slot, "ExternalContract").rules.effects.mayFail ? "MayFail" : "Never";
-    }
-
-    affinity(): ExternalAffinity {
-        return readRecord(this, this.slot, "ExternalContract").rules.effects.independent ? "Independent" : "CallingThread";
-    }
-
-    reentrant(): boolean { return readRecord(this, this.slot, "ExternalContract").rules.effects.reentrant; }
-    obligation(): string | null { return readRecord(this, this.slot, "ExternalContract").rules.effects.obligation; }
-    unsafe(): boolean { return readRecord(this, this.slot, "ExternalContract").rules.effects.unsafe; }
 }

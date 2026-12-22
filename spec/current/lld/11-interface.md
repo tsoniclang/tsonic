@@ -10,7 +10,7 @@ File names are relative to `src` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| public/check (not written yet) | `Check`, and the step from `Outcome` to it | running a stage |
+| public/check (not written yet) | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
 | public/issue (not written yet) | `IssueRow` | checking an input |
 | public/diagnostic (not written yet) | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
 | public/limit (not written yet) | `LimitRow`, `TrailRow` | charging |
@@ -49,11 +49,13 @@ Now an object is an ordinary class with readonly fields. A caller in JavaScript 
     export class SourceProject {
         readonly application: boolean;
         readonly prelude: boolean;
-        readonly limits: InputLimits;
-        readonly inputs: List<SourceInput>;
-        readonly roots: List<ModuleKey>;
-        readonly mappings: List<Route>;
+        limits: InputLimits;
+        inputs: List<SourceInput>;
+        roots: List<ModuleKey>;
+        mappings: List<Route>;
     }
+
+The lists grow while the caller describes the project. `checkSource` only reads them.
 
 | Class | Fields |
 | --- | --- |
@@ -65,7 +67,7 @@ Now an object is an ordinary class with readonly fields. A caller in JavaScript 
 
 `Route` is the class of the catalog. A null in `parameters` is a parameter whose description was not valid. Admission reports it as IN09 when it gets to this operation, so the order of errors does not depend on the caller.
 
-A parameter has levels with three values. `Write` and `Callback` in `source/provider-effects` know their names, and `writeNamed(name)` and `callbackNamed(name)` find the value for a name, or null. No other file compares these names. `conditionNamed(name, obligation)` in `source/parameter` does the same for the condition.
+A parameter has levels with three values. `Write` and `Callback` in `source/provider-effects` know their names, and `writeNamed(name)` and `callbackNamed(name)` find the value for a name, or null. No other file compares these names. `parameterNamed(normal, failure, retained, callback)` in `source/parameter` makes a rule of them. `conditioned(rule, name, obligation)` in `source/parameter` returns the rule with the condition of that name, or null.
 
 Keys of roots and mappings are texts, not positions, because a root that is missing (IN06) and a mapping to nothing (IN08) are errors that admission reports.
 

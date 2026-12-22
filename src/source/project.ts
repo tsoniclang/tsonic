@@ -1,4 +1,3 @@
-import { attach, attached, inspect, present, protect, type PrivateValue } from "../platform/private.js";
 import type { ExternalRules } from "./external.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { move, invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
@@ -12,40 +11,21 @@ export function validFlag(value: boolean): boolean {
     return value === true || value === false;
 }
 
-class ModuleKeyFields implements ImplicitlyCopyable {
+export class ModuleKey implements ImplicitlyCopyable {
+    // The package, or one of several copies of it.
     readonly instance: string;
     readonly module: string;
 
-    constructor(packageInstance: string, module: string) {
-        this.instance = packageInstance;
+    constructor(instance: string, module: string) {
+        this.instance = instance;
         this.module = module;
     }
-}
 
-export class ModuleKey implements ImplicitlyCopyable {
-    private readonly slot: PrivateValue<ModuleKeyFields>;
-
-    constructor(packageInstance: string, module: string) {
-        this.slot = protect("ModuleKey", new ModuleKeyFields(packageInstance, module));
-        this.attach();
-    }
-
-    private attach(): void { attach(this, this.slot); }
-
-    static valid(value: ModuleKey): boolean {
-        if (!present(value, "ModuleKey") || !attached(value, value.slot)) return false;
-        const key = inspect(value, value.slot, "ModuleKey");
-        return validLabel(key.instance) && validLabel(key.module);
-    }
-
-    packageInstance(): string { return inspect(this, this.slot, "ModuleKey").instance; }
-    module(): string { return inspect(this, this.slot, "ModuleKey").module; }
+    valid(): boolean { return validLabel(this.instance) && validLabel(this.module); }
 
     compare(other: ModuleKey): int32 {
-        const left = inspect(this, this.slot, "ModuleKey");
-        const right = inspect(other, other.slot, "ModuleKey");
-        const order = compareText(left.instance, right.instance);
-        return order === 0 ? compareText(left.module, right.module) : order;
+        const order = compareText(this.instance, other.instance);
+        return order === 0 ? compareText(this.module, other.module) : order;
     }
 }
 
