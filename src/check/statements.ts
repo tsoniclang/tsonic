@@ -13,7 +13,7 @@ import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { shift } from "../model/operators.js";
+import { shift, modeChecked } from "../model/operators.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";
@@ -503,7 +503,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
             producedType = action.kind === "OperatorUpdate" ? headers.types().resultType(action.signature) : action.type;
             discarded = role === "Discard";
-            checked = (action.kind === "Arithmetic" || action.kind === "Convert") && action.policy === "Checked";
+            checked = (action.kind === "Arithmetic" || action.kind === "Convert") && action.policy.same(modeChecked);
             if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, locals.writes,
                     definition, node, root, reports)) return null;

@@ -4,7 +4,7 @@ import { ScalarFacts } from "../evaluate/constants.js";
 import { NodeId } from "../model/ids.js";
 import type { Headers } from "../signatures/headers.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { shift } from "../model/operators.js";
+import { shift, opDivide, opRemainder, opShiftRight, modeChecked, modeIEEE } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -52,11 +52,11 @@ function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null
         return action.dynamic() ? directEffect : null;
     }
     if (action.kind === "ValueCall") return invocationEffect;
-    if (action.kind === "Convert") return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? scalarEffect : null;
+    if (action.kind === "Convert") return action.policy.same(modeChecked) || action.target.rule === "TruncateOrFault" ? scalarEffect : null;
     if (action.kind === "Arithmetic" || action.kind === "Compound") {
-        if (action.policy === "IEEE") return null;
-        return action.policy === "Checked" || shift(action.operator)
-            || action.operator === "Divide" || action.operator === "Remainder" ? scalarEffect : null;
+        if (action.policy.same(modeIEEE)) return null;
+        return action.policy.same(modeChecked) || shift(action.operator)
+            || action.operator.same(opDivide) || action.operator.same(opRemainder) ? scalarEffect : null;
     }
     return null;
 }
@@ -241,7 +241,7 @@ class FailureGraph {
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
         }
         const types = headers.types();
-        if (action.kind === "Convert" && action.policy === "Checked") {
+        if (action.kind === "Convert" && action.policy.same(modeChecked)) {
             const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
             const to = action.target.domain;
@@ -253,17 +253,17 @@ class FailureGraph {
             const domain = action.domain;
             const policy = action.policy;
             const compound = action.kind === "Compound";
-            if (shift(operator) || operator === "Divide" || operator === "Remainder") {
+            if (shift(operator) || operator.same(opDivide) || operator.same(opRemainder)) {
                 const fact = this.facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
                 if (fact === null) return null;
                 const operand = fact.number();
                 if (operand === null) return directFailure;
                 const zero = operand.bits.low === 0 && operand.bits.high === 0;
                 if (shift(operator)) {
-                    if (operator === "ShiftRight" || policy !== "Checked" || zero) return null;
+                    if (operator.same(opShiftRight) || !policy.same(modeChecked) || zero) return null;
                 } else {
                     if (zero) return directFailure;
-                    if (operator === "Remainder" || policy !== "Checked" || !signedInteger(domain)) return null;
+                    if (operator.same(opRemainder) || !policy.same(modeChecked) || !signedInteger(domain)) return null;
                     const divisor = signedWide(wideInteger(operand.bits), widthOf(domain));
                     if (compareWide(divisor, negateWide(wideWord(1))) !== 0) return null;
                 }

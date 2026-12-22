@@ -11,7 +11,9 @@ import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator } from "../model/operators.js";
+import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
+    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from
+    "../model/operators.js";
 import { Error, type mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
@@ -20,16 +22,16 @@ import type { BodyBuilder } from "./contexts.js";
 import { Arithmetic, SlotCall } from "./operations.js";
 
 export function updateOperator(kind: SyntaxForm): NumericOperator | null {
-    if (kind.same(formPlusAssign)) return "Add";
-    if (kind.same(formMinusAssign)) return "Subtract";
-    if (kind.same(formStarAssign)) return "Multiply";
-    if (kind.same(formSlashAssign)) return "Divide";
-    if (kind.same(formPercentAssign)) return "Remainder";
-    if (kind.same(formAmpAssign)) return "BitAnd";
-    if (kind.same(formPipeAssign)) return "BitOr";
-    if (kind.same(formXorAssign)) return "BitXor";
-    if (kind.same(formShiftLeftAssign)) return "ShiftLeft";
-    if (kind.same(formShiftRightAssign)) return "ShiftRight";
+    if (kind.same(formPlusAssign)) return opAdd;
+    if (kind.same(formMinusAssign)) return opSubtract;
+    if (kind.same(formStarAssign)) return opMultiply;
+    if (kind.same(formSlashAssign)) return opDivide;
+    if (kind.same(formPercentAssign)) return opRemainder;
+    if (kind.same(formAmpAssign)) return opBitAnd;
+    if (kind.same(formPipeAssign)) return opBitOr;
+    if (kind.same(formXorAssign)) return opBitXor;
+    if (kind.same(formShiftLeftAssign)) return opShiftLeft;
+    if (kind.same(formShiftRightAssign)) return opShiftRight;
     return null;
 }
 

@@ -11,12 +11,50 @@ import { type ReleaseKind, releaseName } from "./exits.js";
 import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
-import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
+import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
+    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
+    opGreater, opGreaterEqual, opPositive, opNegate, opComplement, modeExact, modeWrapping, modeChecked, modeIEEE }
+    from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type NumericOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder" | "BitAnd" | "BitOr" |
+    "BitXor" | "ShiftLeft" | "ShiftRight" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Positive" |
+    "Negate" | "Complement";
+
+function operatorName(key: NumericOperatorKey): NumericOperator {
+    if (key.same(opAdd)) return "Add";
+    if (key.same(opSubtract)) return "Subtract";
+    if (key.same(opMultiply)) return "Multiply";
+    if (key.same(opDivide)) return "Divide";
+    if (key.same(opRemainder)) return "Remainder";
+    if (key.same(opBitAnd)) return "BitAnd";
+    if (key.same(opBitOr)) return "BitOr";
+    if (key.same(opBitXor)) return "BitXor";
+    if (key.same(opShiftLeft)) return "ShiftLeft";
+    if (key.same(opShiftRight)) return "ShiftRight";
+    if (key.same(opLess)) return "Less";
+    if (key.same(opLessEqual)) return "LessEqual";
+    if (key.same(opGreater)) return "Greater";
+    if (key.same(opGreaterEqual)) return "GreaterEqual";
+    if (key.same(opPositive)) return "Positive";
+    if (key.same(opNegate)) return "Negate";
+    if (key.same(opComplement)) return "Complement";
+    throw new Error("Unexpected NumericOperator");
+}
+
+export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
+
+function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {
+    if (key.same(modeExact)) return "Exact";
+    if (key.same(modeWrapping)) return "Wrapping";
+    if (key.same(modeChecked)) return "Checked";
+    if (key.same(modeIEEE)) return "IEEE";
+    throw new Error("Unexpected ArithmeticPolicy");
+}
 
 type ReceiverAccess = "Read" | "Mut" | "Owned";
 
@@ -254,12 +292,12 @@ export class CheckedUse {
         if (this.#role === "OperatorKey") {
             const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
             if (group === null) throw new Error("Missing operator key");
-            return group.operator;
+            return operatorName(group.slot.operation);
         }
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action !== null && (action.kind === "OperatorCall" || action.kind === "OperatorUpdate")) return action.operator;
-        if (action === null || (action.kind !== "Arithmetic" && action.kind !== "Compound")) throw new Error("Not arithmetic");
-        return action.operator;
+        if (action === null || (action.kind !== "OperatorCall" && action.kind !== "OperatorUpdate"
+            && action.kind !== "Arithmetic" && action.kind !== "Compound")) throw new Error("Not arithmetic");
+        return operatorName(action.operator);
     }
 
     operandDomain(): NumericKind {
@@ -271,7 +309,7 @@ export class CheckedUse {
     arithmeticPolicy(): ArithmeticPolicy {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "Arithmetic" && action.kind !== "Compound" && action.kind !== "Convert")) throw new Error("Not a numeric operation");
-        return action.policy;
+        return modeName(action.policy);
     }
 
     staticParameter(): TypeRef {

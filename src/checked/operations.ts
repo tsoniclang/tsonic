@@ -511,18 +511,19 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 operation.initializer.signature, operation.type, null);
         }
         if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
-            const slot = bindings.operatorMethod(operation.declaration);
+            const group = bindings.operatorMethod(operation.declaration);
             const update = operation.kind === "OperatorUpdate";
             const types = headers.types();
             const left = bodies.actionAt(syntax.child(site, 0));
             const right = bodies.actionAt(syntax.child(site, 1));
-            if (slot === null || operation.operator !== slot.operator
-                || operation.operator !== (update ? updateOperator(form) : numericOperator(form))
+            const expected = update ? updateOperator(form) : numericOperator(form);
+            if (group === null || expected === null || !operation.operator.same(group.slot.operation)
+                || !operation.operator.same(expected)
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                 || (operation.actuals === null && headers.callableType(syntax, operation.declaration).index() !== operation.signature.index())
                 || types.parameterCount(operation.signature) !== 2 || left === null || right === null
-                || !((types.kind(left.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(left.type), slot))
-                    || (types.kind(right.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(right.type), slot)))
+                || !((types.kind(left.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(left.type), group))
+                    || (types.kind(right.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(right.type), group)))
                 || (!update && types.resultType(operation.signature).index() !== operation.type.index())) {
                 throw new Error("Crossed operator selection");
             }

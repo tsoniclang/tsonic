@@ -7,7 +7,9 @@ import { type SyntaxForm, formAdd, formAmpAssign, formAssign, formBitAnd, formBi
 import { type Token, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAssign, tokenSlashAssign,
     tokenPercentAssign, tokenXorAssign, tokenAmpAssign, tokenPipeAssign, tokenShiftLeftAssign,
     tokenShiftRightAssign } from "../model/token.js";
-import { comparison, type NumericOperator } from "../model/operators.js";
+import { comparison, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
+    opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
+    opComplement } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -28,23 +30,23 @@ export function assignment(token: Token): SyntaxForm | null {
 }
 
 export function numericOperator(kind: SyntaxForm): NumericOperator | null {
-    if (kind.same(formUnaryPlus)) return "Positive";
-    if (kind.same(formUnaryMinus)) return "Negate";
-    if (kind.same(formComplement)) return "Complement";
-    if (kind.same(formAdd)) return "Add";
-    if (kind.same(formSubtract)) return "Subtract";
-    if (kind.same(formMultiply)) return "Multiply";
-    if (kind.same(formDivide)) return "Divide";
-    if (kind.same(formRemainder)) return "Remainder";
-    if (kind.same(formBitAnd)) return "BitAnd";
-    if (kind.same(formBitOr)) return "BitOr";
-    if (kind.same(formBitXor)) return "BitXor";
-    if (kind.same(formShiftLeft)) return "ShiftLeft";
-    if (kind.same(formShiftRight)) return "ShiftRight";
-    if (kind.same(formLess)) return "Less";
-    if (kind.same(formLessEqual)) return "LessEqual";
-    if (kind.same(formGreater)) return "Greater";
-    if (kind.same(formGreaterEqual)) return "GreaterEqual";
+    if (kind.same(formUnaryPlus)) return opPositive;
+    if (kind.same(formUnaryMinus)) return opNegate;
+    if (kind.same(formComplement)) return opComplement;
+    if (kind.same(formAdd)) return opAdd;
+    if (kind.same(formSubtract)) return opSubtract;
+    if (kind.same(formMultiply)) return opMultiply;
+    if (kind.same(formDivide)) return opDivide;
+    if (kind.same(formRemainder)) return opRemainder;
+    if (kind.same(formBitAnd)) return opBitAnd;
+    if (kind.same(formBitOr)) return opBitOr;
+    if (kind.same(formBitXor)) return opBitXor;
+    if (kind.same(formShiftLeft)) return opShiftLeft;
+    if (kind.same(formShiftRight)) return opShiftRight;
+    if (kind.same(formLess)) return opLess;
+    if (kind.same(formLessEqual)) return opLessEqual;
+    if (kind.same(formGreater)) return opGreater;
+    if (kind.same(formGreaterEqual)) return opGreaterEqual;
     return null;
 }
 

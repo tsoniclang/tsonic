@@ -1,5 +1,7 @@
-import { unreachable, floating, type NumericKind } from "../model/core.js";
-import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/operators.js";
+import { floating, type NumericKind } from "../model/core.js";
+import { type ArithmeticPolicy, type NumericFault, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide,
+    opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater,
+    opGreaterEqual, opPositive, opNegate, opComplement, modeChecked } from "../model/operators.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, type float64, type mut } from "../platform/core.js";
 import { type FloatCodec, packFloat, unpackFloat } from "../platform/ieee.js";
@@ -33,7 +35,7 @@ export function convert(bits: NumericBits, source: NumericKind, destination: Num
         return store(truncated, destination, true) ?? "ConversionRange";
     }
     const value = integer(bits, source);
-    if (!floating(destination)) return store(value, destination, mode === "Checked") ?? "Overflow";
+    if (!floating(destination)) return store(value, destination, mode.same(modeChecked)) ?? "Overflow";
     const width = widthOf(destination);
     const result = compareWide(value, wideWord(0)) < 0 ? floatBits(negateWide(value), wideWord(1), false, true, width)
         : floatBits(value, wideWord(1), false, false, width);
@@ -48,45 +50,45 @@ export function equalNumbers(left: NumericBits, right: NumericBits, domain: Nume
 }
 
 function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 | boolean {
-    if (operator === "Positive") return left;
-    if (operator === "Negate") return -left;
-    if (operator === "Add") return left + right;
-    if (operator === "Subtract") return left - right;
-    if (operator === "Multiply") return left * right;
-    if (operator === "Divide") return left / right;
-    if (operator === "Remainder") return left % right;
-    if (operator === "Less") return left < right;
-    if (operator === "LessEqual") return left <= right;
-    if (operator === "Greater") return left > right;
-    if (operator === "GreaterEqual") return left >= right;
+    if (operator.same(opPositive)) return left;
+    if (operator.same(opNegate)) return -left;
+    if (operator.same(opAdd)) return left + right;
+    if (operator.same(opSubtract)) return left - right;
+    if (operator.same(opMultiply)) return left * right;
+    if (operator.same(opDivide)) return left / right;
+    if (operator.same(opRemainder)) return left % right;
+    if (operator.same(opLess)) return left < right;
+    if (operator.same(opLessEqual)) return left <= right;
+    if (operator.same(opGreater)) return left > right;
+    if (operator.same(opGreaterEqual)) return left >= right;
     throw new Error("Non-floating operation");
 }
 
 function integerOperation(operator: NumericOperator, domain: NumericKind, first: NumericBits, second: NumericBits | null):
     Wide | boolean | NumericFault {
-    if (operator === "Positive") return integer(first, domain);
+    if (operator.same(opPositive)) return integer(first, domain);
     const left = integer(first, domain);
-    if (operator === "Negate") return negateWide(left);
-    if (operator === "Complement") return invertWide(left);
+    if (operator.same(opNegate)) return negateWide(left);
+    if (operator.same(opComplement)) return invertWide(left);
     if (second === null) throw new Error("Missing binary operand");
-    if (operator === "ShiftLeft" || operator === "ShiftRight") {
+    if (operator.same(opShiftLeft) || operator.same(opShiftRight)) {
         if (second.low >= widthOf(domain)) return "ShiftRange";
-        return operator === "ShiftLeft" ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
+        return operator.same(opShiftLeft) ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
     }
     const right = integer(second, domain);
-    if (operator === "Add") return addWide(left, right);
-    if (operator === "Subtract") return subtractWide(left, right);
-    if (operator === "Multiply") return multiplyWide(left, right);
-    if (operator === "Divide") return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : quotientWide(left, right);
-    if (operator === "Remainder") return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : remainderWide(left, right);
-    if (operator === "BitAnd") return andWide(left, right);
-    if (operator === "BitOr") return orWide(left, right);
-    if (operator === "BitXor") return xorWide(left, right);
-    if (operator === "Less") return compareWide(left, right) < 0;
-    if (operator === "LessEqual") return compareWide(left, right) <= 0;
-    if (operator === "Greater") return compareWide(left, right) > 0;
-    if (operator === "GreaterEqual") return compareWide(left, right) >= 0;
-    return unreachable(operator);
+    if (operator.same(opAdd)) return addWide(left, right);
+    if (operator.same(opSubtract)) return subtractWide(left, right);
+    if (operator.same(opMultiply)) return multiplyWide(left, right);
+    if (operator.same(opDivide)) return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : quotientWide(left, right);
+    if (operator.same(opRemainder)) return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : remainderWide(left, right);
+    if (operator.same(opBitAnd)) return andWide(left, right);
+    if (operator.same(opBitOr)) return orWide(left, right);
+    if (operator.same(opBitXor)) return xorWide(left, right);
+    if (operator.same(opLess)) return compareWide(left, right) < 0;
+    if (operator.same(opLessEqual)) return compareWide(left, right) <= 0;
+    if (operator.same(opGreater)) return compareWide(left, right) > 0;
+    if (operator.same(opGreaterEqual)) return compareWide(left, right) >= 0;
+    throw new Error("Expected integer operation");
 }
 
 export function calculate(operator: NumericOperator, domain: NumericKind, mode: ArithmeticPolicy, first: NumericBits,
@@ -102,5 +104,5 @@ export function calculate(operator: NumericOperator, domain: NumericKind, mode: 
     const result = integerOperation(operator, domain, first, second);
     if (result === true || result === false || result === "Overflow" || result === "ZeroDivisor"
         || result === "ShiftRange" || result === "ConversionRange") return result;
-    return store(result, domain, mode === "Checked") ?? "Overflow";
+    return store(result, domain, mode.same(modeChecked)) ?? "Overflow";
 }

@@ -3,7 +3,7 @@ import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, 
     formModuleConstant, formOperatorBase, formOriginMap, formParameter, formStaticMethod, formThis, formTypeAlias,
     formTypeApplication, formTypeArguments, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
-import { coreModule, unreachable, type CoreDeclaration, type CoreCatalog, type DecoratorKind, typeRole, valueRole } from "../model/core.js";
+import { coreModule, type CoreDeclaration, type CoreCatalog, type DecoratorKind, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -47,23 +47,14 @@ export function sameOperatorFamily(left: Family, right: Family): boolean {
     return left.first.index() === right.first.index();
 }
 
-function operatorPosition(slot: SlotOperator): uint32 {
-    if (slot === "Add") return 0;
-    if (slot === "Subtract") return 1;
-    if (slot === "Multiply") return 2;
-    if (slot === "Divide") return 3;
-    if (slot === "Remainder") return 4;
-    return unreachable(slot);
-}
-
 class OperatorGroup implements ImplicitlyCopyable {
     readonly tablePosition: uint32;
-    readonly operator: SlotOperator;
+    readonly slot: SlotOperator;
     readonly family: Family;
 
-    constructor(tablePosition: uint32, operator: SlotOperator, family: Family) {
+    constructor(tablePosition: uint32, slot: SlotOperator, family: Family) {
         this.tablePosition = tablePosition;
-        this.operator = operator;
+        this.slot = slot;
         this.family = family;
     }
 }
@@ -338,13 +329,13 @@ export class Bindings {
     }
 
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
-        const group = this.rows.operators.lookup(owner.index(), operatorPosition(operator));
+        const group = this.rows.operators.lookup(owner.index(), operator.position());
         return group === null ? null : rowAt(this.rows.operatorGroups, group).family;
     }
 
-    hasOperator(owner: DeclarationId, slot: OperatorGroup): boolean {
-        const family = this.operatorFamily(owner, slot.operator);
-        return family !== null && sameOperatorFamily(family, slot.family);
+    hasOperator(owner: DeclarationId, group: OperatorGroup): boolean {
+        const family = this.operatorFamily(owner, group.slot);
+        return family !== null && sameOperatorFamily(family, group.family);
     }
 
     hasDecorator(id: DeclarationId, kind: DecoratorKind): boolean {
@@ -462,7 +453,7 @@ export class Bindings {
         const slot = operatorKey(this.tree.spelling(name));
         if (slot === null) return reports.report(Finding.operator("OP01", this.tree.span(name), this.tree.span(base)));
         const next = rowCount(this.rows.operatorGroups);
-        const known = this.rows.operators.insert(owner.index(), operatorPosition(slot), next);
+        const known = this.rows.operators.insert(owner.index(), slot.position(), next);
         if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
         else {
             const extended = this.rows.heads.extend(rowAt(this.rows.operatorGroups, known).family, method, this.tree.definitionCount());

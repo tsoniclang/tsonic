@@ -11,7 +11,8 @@ import type { Place } from "./places.js";
 import type { PassingMode, Partition, Environment } from "../types/formation.js";
 import type { CoreDeclaration, CoreId, ConversionRule, NumericKind, ResourceKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
+import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy, modeExact, modeWrapping,
+    modeChecked, modeIEEE } from "../model/operators.js";
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
@@ -558,18 +559,18 @@ export class SlotCall {
     resultCopy: boolean;
     readonly kind: "OperatorCall" | "OperatorUpdate";
     readonly type: TypeId;
-    readonly operator: SlotOperator;
+    readonly operator: NumericOperator;
     readonly declaration: DeclarationId;
     readonly signature: TypeId;
     readonly actuals: Environment | null;
 
-    constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, operator: SlotOperator,
+    constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, slot: SlotOperator,
         declaration: DeclarationId, signature: TypeId, actuals: Environment | null) {
         this.resultCopy = false;
         this.actuals = actuals;
         this.kind = kind;
         this.type = type;
-        this.operator = operator;
+        this.operator = slot.operation;
         this.declaration = declaration;
         this.signature = signature;
     }
@@ -787,8 +788,8 @@ export class Conversion {
         this.kind = "Convert";
         this.type = result;
         this.target = target;
-        this.policy = target.rule === "IntegerModulo" ? (checked ? "Checked" : "Wrapping")
-            : target.rule === "Preserve" ? "Exact" : "IEEE";
+        this.policy = target.rule === "IntegerModulo" ? (checked ? modeChecked : modeWrapping)
+            : target.rule === "Preserve" ? modeExact : modeIEEE;
     }
 }
 

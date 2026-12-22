@@ -11,7 +11,7 @@ export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
 export type { CheckedConstant } from "./checked/constant.js";
 export type { ArgumentAccess, CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, OriginShape } from "./checked/observations.js";
-export type { CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from "./checked/use.js";
+export type { ArithmeticPolicy, NumericOperator, CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from "./checked/use.js";
 export type { CheckedExit, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
@@ -22,6 +22,5 @@ export type { Actual, Diagnostic, Diagnostics, Expected, Location, RelatedSites 
 export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";
 export type { Span } from "./model/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
-export type { ArithmeticPolicy, NumericOperator } from "./model/operators.js";
 export type { ConversionRule, NumericKind, ThreadCapability, TransferCapability } from "./model/core.js";
 export type { TypeKind } from "./types/formation.js";
