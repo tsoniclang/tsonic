@@ -10,13 +10,13 @@ import type { Syntax } from "../syntax/tree.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
 import type { CoreCatalog, CoreDeclaration } from "./core.js";
-import { exported, nameId, type DeclarationId, type ScopeId, type Declaration, type Scope } from "./declaration.js";
+import { nameId, type DeclarationId, type ScopeId, type Declaration, type Scope } from "./declaration.js";
 import { Links } from "./links.js";
 import { bodyOf } from "./locals.js";
-import { Declarations, sameOperatorFamily, type OperatorGroup } from "./members.js";
-import { missingValue, Resolution, Resolver } from "./resolve-names.js";
-import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding,
-    type TypeTarget, type ValueBinding } from "./symbol.js";
+import { Declarations, type OperatorGroup } from "./members.js";
+import { Resolution, Resolver } from "./resolve-names.js";
+import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
+    type ValueBinding } from "./symbol.js";
 
 export class Bindings {
     private readonly tree: Syntax;
@@ -40,10 +40,6 @@ export class Bindings {
 
     link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
     broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
-    missingValue(node: NodeId, reports: mut<Reports>): null {
-        return missingValue(this.tree, this.symbols, node, reports);
-    }
-
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.declared.heads, name, false);
         return is<Family>(value) ? value : null;
@@ -134,23 +130,10 @@ export class Bindings {
         return is<CoreDeclaration>(target) ? target : null;
     }
 
-    linkSource(link: NamedLink): TypeBinding | null {
-        return is<CoreDeclaration>(link.type) ? null : link.type;
-    }
-
-    linkCore(link: NamedLink): CoreDeclaration | null {
-        return is<CoreDeclaration>(link.type) ? link.type : null;
-    }
-
     operatorMethod(id: DeclarationId): OperatorGroup | null { return this.rows.operators.method(id); }
 
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
         return this.rows.operators.family(owner, operator);
-    }
-
-    hasOperator(owner: DeclarationId, group: OperatorGroup): boolean {
-        const family = this.operatorFamily(owner, group.slot);
-        return family !== null && sameOperatorFamily(family, group.family);
     }
 
     hasReferenceDecorator(id: DeclarationId): boolean {
@@ -161,11 +144,6 @@ export class Bindings {
     hasDropDecorator(id: DeclarationId): boolean {
         const binding = this.decorator(id);
         return binding !== null && binding.isDropDecorator();
-    }
-
-    hasFinishDecorator(id: DeclarationId): boolean {
-        const binding = this.decorator(id);
-        return binding !== null && binding.isFinishDecorator();
     }
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
@@ -180,8 +158,6 @@ export class Bindings {
     }
 
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
-
-    finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
 
     value(node: NodeId): ValueBinding | null {
         const data = this.tree.production(node);
@@ -198,20 +174,6 @@ export class Bindings {
         return this.value(node);
     }
 
-    scopedValue(scope: ScopeId, node: NodeId): ValueBinding | null {
-        const owner = this.scopeOwner(scope);
-        const block = this.blockNode(scope);
-        if (owner === null || node.position <= block.position || node.position >= this.tree.subtreeEnd(block)) {
-            throw new Error("Value outside scope");
-        }
-        return this.expressionValue(owner, node);
-    }
-
-    coreValue(binding: ValueBinding | null): CoreDeclaration | null {
-        return is<CoreDeclaration>(binding) ? binding : null;
-    }
-
-    exported(id: DeclarationId): boolean { return exported(this.tree, this.definition(id)); }
 }
 
 export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null {

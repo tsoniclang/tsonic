@@ -36,15 +36,8 @@ class Origin {
 }
 `;
 
-function legacyMethod(method) {
-    if (method.owner !== "Syntax") return null;
-    const name = "legacy" + method.name[0].toUpperCase() + method.name.slice(1);
-    return modules["syntax/legacy.ts"].split(" ").includes(name) ? name : null;
-}
-
 function call(m) {
     switch (m.name) {
-        case "useKind": return "new KindNames().use(bodies, site, context)";
         case "newSpan": return "new Span(key, start, end)";
         case "unitRejection": return "reports.rejection(new Lines(move(unit), move(cursor)))";
         default: return m.name + "(" + m.args.map(p => p.type.startsWith("owned<") ? "move("+p.id+")" : p.id).join(", ") + ")";
@@ -60,7 +53,7 @@ function free(m) {
 export async function probes(map) {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
+    const values = new Set(["issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -90,10 +83,6 @@ export async function probes(map) {
             }
         }
     }
-    for (const method of methods) {
-        const name = legacyMethod(method);
-        if (name) values.add(name);
-    }
     values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@owners/" + path.slice(0,-3);
@@ -104,12 +93,7 @@ export async function probes(map) {
     lines.push(helpers);
     for (const m of methods) {
         if (!m.owner) lines.push(free(m));
-        else if (legacyMethod(m)) {
-            lines.push(body(m, new Set()).replace("view." + m.name + "(", legacyMethod(m) + "(view, "));
-        } else if (m.owner === "Bindings" && ["value", "ownerOf"].includes(m.name)) {
-            const method = m.name === "value" ? "scopedValue" : "scopeOwner";
-            lines.push(body(m, new Set()).replace("view." + m.name + "(", "view." + method + "("));
-        } else if (m.owner === "ValueBinding") {
+        else if (m.owner === "ValueBinding") {
             const query = {
                 absence: "is<Absence>(view)",
                 slot: "is<ParameterValue>(view) ? view.slot : null",
@@ -145,10 +129,9 @@ export async function probes(map) {
                 : m.owner === "TypeId" ? "Id<TypeRow>"
                 : m.owner === "DeclarationId" ? "Id<Declaration>"
                 : m.owner === "ScopeId" ? "Id<Scope>"
-                : m.owner === "ModuleId" ? "Id<ModuleKey>" : m.owner === "NodeId" ? "Id<Node>" : "Id<" + m.owner.slice(0, -2) + "Domain>";
+                : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
             lines.push(body(m, new Set()).replace("new " + m.owner + "(", "new " + type + "("));
-        } else lines.push(body(m,new Set())
-            .replace("view: Column,", "view: NumericColumn,"));
+        } else lines.push(body(m,new Set()));
     }
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

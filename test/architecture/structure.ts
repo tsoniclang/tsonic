@@ -4,14 +4,6 @@ import ts from "typescript";
 
 const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "core", "program", "project"];
 
-// Each domain leaves this list when its row type becomes the key. Empty by slice 10.
-const temporaryDomains = new Map<string, Set<string>>([
-    ["base/ids.ts", new Set([
-        "CaptureDomain", "WitnessDomain", "InstanceDomain",
-        "EntryDomain", "ContextDomain",
-    ])],
-]);
-
 // The external declarations are supplied by the reviewed bootstrap package.
 function stage(path: string): number {
     return stages.indexOf(path.slice(0, path.indexOf("/")));
@@ -83,6 +75,8 @@ const choices = new Map([
     ["ConversionRule", "types/domains.ts"],
     ["ArithmeticPolicy", "types/operators.ts"],
     ["Fault", "types/operators.ts"],
+    ["OriginExtent", "types/origins.ts"],
+    ["ResultMode", "types/origins.ts"],
     ["BuiltIn", "core/call.ts"],
     ["PlainSubject", "core/compute.ts"],
     ["Relation", "core/compute.ts"],
@@ -110,11 +104,10 @@ function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<st
 export function inspect(file: string, source: string): string[] {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
     const dependencies: string[] = [];
-    const domains = new Set(temporaryDomains.get(file));
     const labels = new Set<string>();
     function visit(node: ts.Node): void {
         if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
-            assert.ok(domains.delete(node.name.text), file + " needs an actual row type for " + node.name.text);
+            assert.fail(file + " needs an actual row type for " + node.name.text);
         }
         if (ts.isNewExpression(node)) checkChoice(tree, node, labels);
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -127,7 +120,6 @@ export function inspect(file: string, source: string): string[] {
         ts.forEachChild(node, visit);
     }
     visit(tree);
-    assert.equal(domains.size, 0, "Remove obsolete exceptions " + [...domains].join(", "));
     return dependencies;
 }
 

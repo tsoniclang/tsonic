@@ -9,7 +9,7 @@ import { move, Error, is, type borrow, type mut, type owned, type uint32 } from 
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { TypeBounds } from "./bounds.js";
-import { kindAbsence, kindBoolean, kindError, kindFin, kindFixedArray, kindInterface, kindNever, kindNominal,
+import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindInterface, kindNever, kindNominal,
     kindStaticValue, kindString, kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
@@ -18,21 +18,18 @@ import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Pr
     StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
     type PassingMode, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
 import { normalized } from "./unions.js";
-import { LiteralValues, Scalar, callable, constantAggregate, constantFin, constantScalar, constantValue,
-    thrownError, view, type ConstantValue, type RuntimeValue } from "./value.js";
+import { Scalar } from "./value.js";
 
 export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;
-    readonly literals: LiteralValues;
     private rows: Arena<TypeRow>;
     private sequences: Sequences;
-    private environments: Environments | null;
+    private environments: Environments;
     private bindings: ResultBindings;
     private primitives: TypeList;
     private families: List<Library>;
     private hole: TypeId | null;
-    private error: TypeId | null;
     private storageInstances: TypeList;
     private storageHead: uint32;
     private selves: PairIndex;
@@ -51,7 +48,6 @@ export class Types {
     constructor() {
         this.bounds = new TypeBounds();
         this.layouts = new OriginLayouts();
-        this.literals = new LiteralValues();
         this.rows = new Arena<TypeRow>();
         this.sequences = new Sequences();
         this.environments = new Environments();
@@ -59,7 +55,6 @@ export class Types {
         this.primitives = new IdList<TypeRow>();
         this.families = createList<Library>();
         this.hole = null;
-        this.error = null;
         this.storageInstances = new IdList<TypeRow>();
         this.storageHead = 0;
         this.selves = new PairIndex();
@@ -114,8 +109,6 @@ export class Types {
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
 
-    hasMutableInput(id: TypeId): boolean { return this.signature(id).passing.hasMutable; }
-
     hasNonReadInput(id: TypeId): boolean {
         const passing = this.signature(id).passing;
         return passing.hasMutable || passing.hasOwned;
@@ -142,27 +135,6 @@ export class Types {
         }
         appendRow(this.families, kind);
         return count;
-    }
-
-    valueType(value: RuntimeValue): TypeId {
-        const constant = constantValue(value);
-        if (constant !== null) return this.constantType(constant);
-        const fn = callable(value);
-        if (fn !== null) return fn.type;
-        const contract = view(value);
-        return contract === null ? thrownError(value).type : contract.type;
-    }
-
-    constantType(value: ConstantValue): TypeId {
-        const product = constantAggregate(value);
-        if (product !== null) return product.type;
-        const bounded = constantFin(value);
-        if (bounded !== null) return bounded.type;
-        const scalar = constantScalar(value);
-        const kind = scalar === null ? kindString : scalar.kind;
-        const id = this.knownPrimitive(kind);
-        if (id === null) throw new Error("Missing constant domain");
-        return id;
     }
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
@@ -256,18 +228,12 @@ export class Types {
 
     internSequence(this: mut<Types>, items: TypeList): uint32 { return this.sequences.intern(items); }
 
-    sequence(items: Environment | null, receiver: TypeId | null): uint32 | null {
-        const prefix: uint32 = items === null ? 0 : items.domain;
-        return receiver === null ? prefix : this.sequences.lookup(prefix, receiver);
-    }
-
     extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
         this.at(type);
         return this.sequences.extend(prefix, type);
     }
 
     receiverEnvironment(this: mut<Types>, receiver: TypeId): Environment {
-        if (this.environments === null) throw new Error("Closed substitutions");
         const owner = this.nominalOwner(receiver);
         const range = this.actuals(receiver);
         const prior = this.environments.lookup(owner, range.domain, null);
@@ -278,7 +244,6 @@ export class Types {
     environment(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList, self: TypeId | null): Environment {
         const domain = this.internSequence(argumentsList);
         const key = self === null ? domain : this.extendSequence(domain, self);
-        if (this.environments === null) throw new Error("Closed substitutions");
         const prior = this.environments.lookup(owner, key, self);
         if (prior !== null) return prior;
         const range = this.sequences.retain(this.rows, domain, argumentsList);
@@ -288,8 +253,6 @@ export class Types {
     substitutionArgument(environment: Environment, position: uint32): TypeId {
         return this.sequences.argument(environment.actuals, position);
     }
-
-    closeEnvironments(this: mut<Types>): void { this.environments = null; }
 
     callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
         const output = this.at(result);
@@ -304,13 +267,6 @@ export class Types {
         const range = this.sequences.retain(this.rows, domain, referents);
         const signature = new Signature(range, this.sequences.passing(parameters), result, binding);
         return this.rows.add(new TypeRow(signature, range.open || output.open, range.patterned || output.patterned));
-    }
-
-    errorType(this: mut<Types>): TypeId {
-        if (this.error !== null) return this.error;
-        const type = this.library(kindError, new IdList<TypeRow>());
-        this.error = type;
-        return type;
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
@@ -441,15 +397,6 @@ export class Types {
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
         const unique = normalized(this.rows, this.sequences, members, reports, span);
         return unique === null ? null : this.sortedUnion(unique);
-    }
-
-    joinCases(this: mut<Types>, storage: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
-        if (first.position === storage.position || second.position === storage.position) return storage;
-        if (first.position === second.position) return first;
-        let inputs = new IdList<TypeRow>();
-        inputs.append(first);
-        inputs.append(second);
-        return this.union(inputs, reports, site);
     }
 
     sortedUnion(this: mut<Types>, unique: TypeList): TypeId {

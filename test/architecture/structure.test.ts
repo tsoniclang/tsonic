@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { portable } from "./inventory.ts";
-import { checkLegacyImports } from "./legacy.ts";
 import { checkStructure, inspect } from "./structure.ts";
 
 test("front end layers own their data and depend only on earlier stages", () => {
     const files = new Map<string, string>();
     for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
     checkStructure(files);
-    checkLegacyImports(files);
 });
 
 test("the structure check includes type-only dependencies and re-exports", () => {
@@ -47,7 +45,7 @@ test("terminal labels are unique and belong to the terminal vocabulary", () => {
 
 test("a new identity needs the row it indexes", () => {
     assert.throws(() => inspect("names/symbol.ts", "class SymbolDomain {}"), /row type/);
-    assert.throws(() => inspect("base/ids.ts", ""), /obsolete/);
+    assert.throws(() => inspect("base/id.ts", "class TypeDomain {}"), /row type/);
 });
 
 test("each syntax choice has a unique reader label", () => {

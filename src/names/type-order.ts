@@ -5,7 +5,7 @@ import { issueBIND03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { TypeAlias } from "../syntax/declaration.js";
 import { typeHeadName, typeNameRole } from "../syntax/leaves.js";
@@ -16,10 +16,6 @@ import type { Declaration, DeclarationId, DeclarationList } from "./declaration.
 import { typeParameters } from "./inputs.js";
 import type { Bindings } from "./scopes.js";
 import type { DeclaredType } from "./symbol.js";
-
-class Active implements ImplicitlyCopyable {}
-class Finished implements ImplicitlyCopyable {}
-type Visit = Active | Finished;
 
 // Enumerate only the annotations needed to form this declaration. A reference
 // inside a body, including a recursive call, is never a dependency here.
@@ -77,20 +73,21 @@ function needed(syntax: Syntax, definition: NodeId): boolean {
 export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): DeclarationList | null {
     if (reports.stopped()) return null;
     let order = new IdList<Declaration>();
-    let state = new Table<Declaration, Visit | null>();
+    // A missing row has not been visited. False means it is on the current path.
+    let completed = new Table<Declaration, boolean | null>();
     let path = createList<Dependencies>();
-    for (let index: uint32 = 0; index < bindings.count(); index += 1) state.append(null);
+    for (let index: uint32 = 0; index < bindings.count(); index += 1) completed.append(null);
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         const id = bindings.declarationAt(index);
-        if (state.at(id) !== null || !needed(syntax, bindings.definition(id))) continue;
-        state.exchange(id, new Active());
+        if (completed.at(id) !== null || !needed(syntax, bindings.definition(id))) continue;
+        completed.exchange(id, false);
         appendRow(path, new Dependencies(id, syntax));
         while (rowCount(path) !== 0) {
             let frame = popRow(path);
             const site = frame.next(syntax, bindings);
             if (site === null) {
                 order.append(frame.id);
-                state.exchange(frame.id, new Finished());
+                completed.exchange(frame.id, true);
                 continue;
             }
             if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
@@ -99,12 +96,12 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             const binding = bindings.typeTarget(site);
             if (!is<DeclaredType>(binding) || !needed(syntax, binding.site)) continue;
             const target = binding.owner;
-            const status: Visit | null = state.at(target);
-            if (is<Active>(status)) {
+            const status: boolean | null = completed.at(target);
+            if (status !== null && !status) {
                 const first = syntax.span(bindings.nameNode(target));
                 if (!reports.report(Finding.plain(issueBIND03, syntax.span(site), first))) return null;
             } else if (status === null) {
-                state.exchange(target, new Active());
+                completed.exchange(target, false);
                 appendRow(path, new Dependencies(target, syntax));
             }
         }

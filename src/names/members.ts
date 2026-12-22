@@ -17,10 +17,6 @@ import { Declaration, type DeclarationId, definitionName, nameId, spelling } fro
 import { Heads } from "./heads.js";
 import { DeclaredType, Family } from "./symbol.js";
 
-export function sameOperatorFamily(left: Family, right: Family): boolean {
-    return left.first.same(right.first);
-}
-
 export class OperatorGroup implements ImplicitlyCopyable {
     readonly table: CoreId;
     readonly slot: SlotOperator;

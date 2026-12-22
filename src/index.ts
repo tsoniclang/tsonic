@@ -1,6 +1,4 @@
 export type { InputBytes, InputList } from "./platform/input.js";
-export { checkSource } from "./check/session.js";
-export { Accepted, Rejected, Invalid, Limited } from "./checked/outcome.js";
 export { ModuleKey } from "./source/project.js";
 export { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "./source/limits.js";
 export { ExternalBehavior, ExternalModule, ExternalOperation } from "./project/contracts.js";
@@ -10,18 +8,6 @@ export type { ExternalContract } from "./source/external.js";
 export { ModuleMapping, ProjectRoot } from "./project/input-data.js";
 export { SourceInput, SourceProject } from "./platform/defaults.js";
 
-export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
-export type { CheckedProgram } from "./checked/program.js";
-export type { CheckedConstant } from "./checked/constant.js";
-export type { ArgumentAccess, CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, OriginShape } from "./checked/observations.js";
-export type { CheckedType } from "./checked/type-observations.js";
-export type { ArithmeticPolicy, BranchOutcome, NumericOperator, UseKind, CheckedUse, InvocationEndpoint } from "./checked/use.js";
-export type { CheckedInterfaceDelivery } from "./checked/interface-delivery.js";
-export type { CheckedExit, ExitKind, ExitRange } from "./checked/exits.js";
-export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
-    NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
-export type { CheckedNode, ChildRange, NodeKind, NodeRange, SourceUnit } from "./checked/source.js";
-export type { ResourceOperation } from "./checked/use.js";
 export type { InputCode, InputIssue } from "./diagnostics/input.js";
 export type { Actual, Expected } from "./diagnostics/detail.js";
 export type { Diagnostic, Diagnostics } from "./diagnostics/diagnostics.js";
@@ -32,6 +18,4 @@ export type { Dimension, SourceCode } from "./platform/vocabulary.js";
 export type { LimitIssue } from "./diagnostics/refusal.js";
 export type { Span } from "./source/span.js";
 export type { Expectation, Production, TokenKind } from "./platform/vocabulary.js";
-export type { ConversionRule } from "./checked/use.js";
 export type { NumericKind, TypeKind } from "./types/type-names.js";
-export type { ThreadCapability, TransferCapability } from "./checked/observations.js";

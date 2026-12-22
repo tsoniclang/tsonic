@@ -1,9 +1,7 @@
-import { References, checkBodies, finish, issueCredential, validate } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { check, generous, good, root } from "../fixtures/consumer.ts";
-import { resolved } from "../fixtures/declarations.ts";
 
 test("finishing transfers ownership and prevents a second use of the builder", () => {
     const prefix = `class Builder {
@@ -33,28 +31,4 @@ test("published checked bodies survive changes to the original source buffer", (
     assert.ok(program.entry(entry).value().body().same(body));
     const other = check(good).program();
     assert.equal(other.entry(entry).issue().code(), "REF02");
-});
-
-test("only positions belonging to the actual syntax table are admitted", () => {
-    const { syntax } = resolved("export function main(): void {}");
-    const refs = new References();
-    const count = syntax.count();
-    assert.equal(count, 5);
-    assert.equal(validate(refs.node, issueCredential(refs.node, 4), count), 4);
-    const outside = validate(refs.node, issueCredential(refs.node, 5), count);
-    const crossed = validate(refs.node, issueCredential(new References().node, 5), count);
-    assert.ok(typeof outside !== "number" && typeof crossed !== "number");
-    assert.equal(outside.code(), "REF03");
-    assert.equal(crossed.code(), "REF02");
-});
-
-test("recovered headers and body errors cannot reach a completed checked program", () => {
-    for (const prefix of ["function broken(): void; ", "function broken(): boolean {} "]) {
-        const { positions, syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
-        const bodies = checkBodies(syntax, bindings, headers, reports);
-        if (bodies === null) assert.fail("Unexpected body limit");
-        assert.equal(reports.errorCount(), 1);
-        const main = bindings.declarationAt(bindings.count() - 1);
-        assert.throws(() => finish(positions, bindings, headers, bodies, main), /Unclosed module/);
-    }
 });

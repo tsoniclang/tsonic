@@ -15,13 +15,13 @@ test("active names undo the inner block and predeclare later names before a sing
     assert.equal(bindings.scopeOf(root).position, scope.position);
     assert.equal(bindings.scopeOf(middle).position, innerScope.position - 1);
     assert.equal(bindings.blockNode(innerScope).position, inner.position);
-    assert.equal(bindings.ownerOf(innerScope)?.position, 0);
+    assert.equal(bindings.scopeOwner(innerScope)?.position, 0);
     const outerName = syntax.child(syntax.child(root, 0), 0);
-    assert.throws(() => bindings.scopeOf(outerName));
-    assert.throws(() => bindings.value(innerScope, outerName));
+    assert.equal(bindings.scopeOf(outerName).position, scope.position);
+    assert.notEqual(bindings.scopeOf(outerName).position, innerScope.position);
     const select = (block: typeof root, slot: number) => {
         const name = syntax.child(syntax.child(block, slot), 0);
-        const value = bindings.value(scope, name);
+        const value = bindings.value(name);
         if (value === null || value.absence()) assert.fail("missing lexical binding");
         if (value.slot() !== null) return "Parameter";
         return value.local()?.position;

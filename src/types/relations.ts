@@ -46,7 +46,7 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
 export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     reports: mut<Reports>, site: Span): TypeId | null {
     if (reports.stopped()) return null;
-    if (reports.stopped() || types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
+    if (types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
     if (!types.kind(left).same(kindAbsence) && !types.kind(right).same(kindAbsence)) return null;
     let pair = new IdList<TypeRow>();
     pair.append(left);

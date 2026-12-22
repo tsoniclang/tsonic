@@ -15,11 +15,11 @@ test("binds declarations, scopes and export links in authored order", () => {
     assert.equal(syntax.fileOf(bindings.definition(main)).parsed.unit().id().position, 0);
     const moduleScope = bindings.moduleScope(main);
     assert.equal(moduleScope.position, 0);
-    assert.equal(bindings.ownerOf(moduleScope), null);
+    assert.equal(bindings.scopeOwner(moduleScope), null);
     const helperScope = bindings.blockScope(helper);
     const mainScope = bindings.blockScope(main);
-    const helperOwner = bindings.ownerOf(helperScope);
-    const mainOwner = bindings.ownerOf(mainScope);
+    const helperOwner = bindings.scopeOwner(helperScope);
+    const mainOwner = bindings.scopeOwner(mainScope);
     if (helperOwner === null) assert.fail("Missing helper owner");
     if (mainOwner === null) assert.fail("Missing main owner");
     assert.equal(helperOwner.position, helper.position);

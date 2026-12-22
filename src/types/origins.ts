@@ -1,45 +1,39 @@
+import type { OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
-import { is, move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 
-class Leaf implements ImplicitlyCopyable {}
-class Common implements ImplicitlyCopyable {}
-class Subtree implements ImplicitlyCopyable {}
-
 class OriginExtent implements ImplicitlyCopyable {
-    private readonly extent: Leaf | Common | Subtree;
+    readonly label: OriginShape;
 
-    constructor(extent: Leaf | Common | Subtree) { this.extent = extent; }
-    leaf(): boolean { return is<Leaf>(this.extent); }
-    common(): boolean { return is<Common>(this.extent); }
-    subtree(): boolean { return is<Subtree>(this.extent); }
+    constructor(label: OriginShape) { this.label = label; }
+    same(other: OriginExtent): boolean { return this.label === other.label; }
+    leaf(): boolean { return this.same(leafOrigin); }
+    common(): boolean { return this.same(commonOrigin); }
+    subtree(): boolean { return this.same(subtreeOrigin); }
 }
 
-export const leafOrigin = new OriginExtent(new Leaf());
-export const commonOrigin = new OriginExtent(new Common());
-export const subtreeOrigin = new OriginExtent(new Subtree());
-
-class Value implements ImplicitlyCopyable {}
-class Read implements ImplicitlyCopyable {}
-class Mutable implements ImplicitlyCopyable {}
+export const leafOrigin = new OriginExtent("Leaf");
+export const commonOrigin = new OriginExtent("Common");
+export const subtreeOrigin = new OriginExtent("Subtree");
 
 class ResultMode implements ImplicitlyCopyable {
-    private readonly mode: Value | Read | Mutable;
+    readonly label: ResultAccess;
 
-    constructor(mode: Value | Read | Mutable) { this.mode = mode; }
-    value(): boolean { return is<Value>(this.mode); }
-    read(): boolean { return is<Read>(this.mode); }
-    mutable(): boolean { return is<Mutable>(this.mode); }
-    same(other: ResultMode): boolean { return this.value() === other.value() && this.read() === other.read(); }
+    constructor(label: ResultAccess) { this.label = label; }
+    same(other: ResultMode): boolean { return this.label === other.label; }
+    value(): boolean { return this.same(valueMode); }
+    read(): boolean { return this.same(readMode); }
+    mutable(): boolean { return this.same(mutableMode); }
 }
 
-export const valueMode = new ResultMode(new Value());
-export const readMode = new ResultMode(new Read());
-export const mutableMode = new ResultMode(new Mutable());
+export const valueMode = new ResultMode("Value");
+export const readMode = new ResultMode("Read");
+export const mutableMode = new ResultMode("Mut");
 export type { OriginExtent, ResultMode };
 
 export class Provider implements ImplicitlyCopyable {

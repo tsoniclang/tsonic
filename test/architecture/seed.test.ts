@@ -74,11 +74,10 @@ test("the written files of each stage match the low-level design", () => {
             (row[3] ? planned : written).add(path);
         }
     }
-    // The platform contract and the old stages have their own inventories.
-    const remaining = new Set(["platform", "check", "checked", "evaluate"]);
+    // The external platform contract has its own inventory.
     const files: string[] = [];
     for (const entry of readdirSync("src", { withFileTypes: true })) {
-        if (!entry.isDirectory() || remaining.has(entry.name)) continue;
+        if (!entry.isDirectory() || entry.name === "platform") continue;
         assert.ok(owners.has(entry.name), "missing design for " + entry.name);
         for (const file of readdirSync(join("src", entry.name))) files.push(entry.name + "/" + file);
     }
@@ -112,10 +111,10 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [
-        ["base/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
-        ["base/ids.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
-        ["syntax/tree.ts", "../check/control.js"], ["check/places.ts", "../checked/finalize.js"],
-        ["evaluate/constants.ts", "../check/session.js"], ["evaluate/frame.ts", "../binding/modules.js"],
+        ["base/id.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
+        ["base/id.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
+        ["syntax/tree.ts", "../names/scopes.js"], ["names/scopes.ts", "../types/formation.js"],
+        ["types/formation.ts", "../program/program.js"], ["core/body.ts", "../project/input.js"],
     ] as const) {
         assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
@@ -146,7 +145,6 @@ test("only the checked source contract is exported", async () => {
 
 test("the grammar and operator labels match the reader vocabulary", () => {
     for (const [file, prefix, value, count] of [
-        ["legacy", "form", "SyntaxForm", 130],
         ["operators", "op", "NumericOperator", 17],
         ["terminals", "token", "Terminal", 56],
     ] as const) {
@@ -160,31 +158,5 @@ test("the grammar and operator labels match the reader vocabulary", () => {
             labels.add(label);
         }
         assert.equal(labels.size, count);
-    }
-});
-
-test("every checked action and header name occupies its declared slot", () => {
-    const tables = readFileSync("src/checked/use-kinds.ts", "utf8");
-    for (const [path, prefix, name, size] of [
-        ["check/action-kinds", "act", "actions", 115],
-        ["check/header-uses", "header", "headers", 45],
-    ] as const) {
-        const source = readFileSync("src/" + path + ".ts", "utf8");
-        const codes = new Map([...source.matchAll(/export const (code\w+): uint32 = (\d+);/g)]
-            .map(match => [match[1], match[2]]));
-        const marker = "this." + name + " = new FixedArray<string, " + size + ">(";
-        assert.ok(tables.includes(marker));
-        const contents = tables.slice(tables.indexOf(marker) + marker.length);
-        const labels = [...contents.slice(0, contents.indexOf(");")).matchAll(/"(\w+)"/g)].map(row => row[1]);
-        assert.equal(labels.length, size);
-        const seen = new Set<number>();
-        for (const [, tag, key] of source.matchAll(/export const (\w+) = new \w+\((\w+)\);/g)) {
-            assert.ok(tag && tag.startsWith(prefix));
-            const index = Number(codes.get(key) ?? key);
-            assert.equal(labels[index], tag.slice(prefix.length));
-            assert.equal(seen.has(index), false);
-            seen.add(index);
-        }
-        assert.equal(seen.size, size);
     }
 });
