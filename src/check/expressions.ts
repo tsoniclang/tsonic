@@ -12,7 +12,7 @@ import { formArrow, formAssign, formAwait, formCall, formCoalesce, formCondition
     formExpressionStatement, formExternalFunction, formFalseLiteral, formFor, formForUpdate, formGroupedExpression,
     formIf, formIndex, formLet, formLogicalAnd, formLogicalNot, formLogicalOr, formMember, formNullLiteral,
     formReturn, formStrictEqual, formStrictNotEqual, formStringLiteral, formThis, formThrow, formTrueLiteral,
-    formUninitializedLet, formUsing, formValueName, formWhile, formYield } from "../syntax/forms.js";
+    formUninitializedLet, formUsing, formValueName, formWhile, formYield, permitsSuspension } from "../syntax/forms.js";
 import type { ExpressionPosition } from "./position.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
@@ -496,7 +496,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formYield) || kind.same(formAwait)) {
         const definition = bindings.definition(owner);
         const modifier = syntax.functionModifier(definition);
-        if (locals.arrow !== null || modifier === null || !modifier.permits(kind)) {
+        if (locals.arrow !== null || modifier === null || !permitsSuspension(modifier, kind)) {
             reports.report(Finding.plain(issueSUSPEND02,
                 syntax.span(node), syntax.span(locals.arrow === null ? definition : locals.arrow.site)));
             return null;

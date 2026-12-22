@@ -1,4 +1,4 @@
-import { type SyntaxForm, formClass, formDecorator, formFalseArgument, formFloatLiteral,
+import { formOf, type SyntaxForm, formClass, formDecorator, formFalseArgument, formFloatLiteral,
     formGroupedExpression, formIntegerArgument, formIntegerLiteral, formInterface, formMethod,
     formNegativeArgument, formOperatorKey, formPrivate, formPublic, formReadonly, formStatic,
     formStaticMethod, formTrueArgument, formTypeApplication, formTypeHead } from "./forms.js";
@@ -67,7 +67,7 @@ export class Syntax implements SourceIndex {
             const items = file.rows.at(0).childCount;
             for (let index: uint32 = 0; index < items; index += 1) {
                 const local = file.rows.offsets.at(index);
-                const form = file.rows.form(local);
+                const form = formOf(file.rows.production(local));
                 if (!form.moduleDeclaration()) continue;
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
@@ -149,7 +149,7 @@ export class Syntax implements SourceIndex {
 
     kind(node: NodeId): SyntaxForm {
         const file = this.fileOf(node);
-        return file.parsed.rows.form(node.position - file.start);
+        return formOf(file.parsed.rows.production(node.position - file.start));
     }
 
     span(node: NodeId): Span { return this.row(node).span; }

@@ -1,19 +1,21 @@
+import { linkNameRole } from "./leaves.js";
+import { ModuleAction, moduleImport, moduleTypeImport, moduleTypeExport, ordinaryLink, typeOnlyLink } from "./declaration-roles.js";
+import { ModulePath } from "./production.js";
+import { moduleList, moduleLink } from "./declaration-data.js";
 import { issueSYN05 } from "../diagnostics/codes.js";
 import { chargeLink } from "../diagnostics/charges.js";
-import { type SyntaxForm, formImport, formLink, formLinkName, formModulePath, formTypeExport, formTypeImport,
-    formTypeLink } from "./forms.js";
 import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "./terminals.js";
 import type { Span } from "../source/span.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { Completions } from "./events.js";
+import { Children, Completions } from "./events.js";
 import { failure, unsupported, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import type { SyntaxBuilder } from "./builder.js";
 
-function imports(form: SyntaxForm): boolean {
-    return form.same(formImport) || form.same(formTypeImport);
+function imports(form: ModuleAction): boolean {
+    return form.same(moduleImport) || form.same(moduleTypeImport);
 }
 
 class LinkWord implements ImplicitlyCopyable {
@@ -28,7 +30,7 @@ class LinkWord implements ImplicitlyCopyable {
     }
 }
 
-function readAlias(scanner: mut<Scanner>, events: mut<Completions>, form: SyntaxForm, reports: mut<Reports>): uint32 | null {
+function readAlias(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleAction, reports: mut<Reports>): uint32 | null {
     if (!word(scanner.kind())) {
         failure(scanner, reports, "BindingName", "ModuleList");
         return null;
@@ -42,12 +44,12 @@ function readAlias(scanner: mut<Scanner>, events: mut<Completions>, form: Syntax
         return null;
     }
     if (!reports.admitNodes(chargeLink, 1, scanner.span())) return null;
-    events.text(formLinkName, scanner.span(), scanner.decodedName());
+    events.text(linkNameRole, scanner.span(), scanner.decodedName());
     const end = scanner.end();
     return scanner.scan(reports) ? end : null;
 }
 
-function item(scanner: mut<Scanner>, events: mut<Completions>, form: SyntaxForm, reports: mut<Reports>): boolean {
+function item(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleAction, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "ModuleList");
     const first = events.count();
     const start = scanner.start();
@@ -56,7 +58,7 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, form: SyntaxForm,
     let name = new LinkWord(scanner);
     const maybeType = keyword(scanner, "type");
     if (!scanner.scan(reports)) return false;
-    let link = formLink;
+    let link = ordinaryLink;
     let alias = false;
     let earlierAlias: Span | null = null;
     if (maybeType && word(scanner.kind())) {
@@ -70,20 +72,20 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, form: SyntaxForm,
             if (keyword(scanner, "as")) {
                 const third = scanner.span();
                 if (!scanner.scan(reports)) return false;
-                if (word(scanner.kind())) link = formTypeLink;
+                if (word(scanner.kind())) link = typeOnlyLink;
                 else earlierAlias = third;
             }
-        } else link = formTypeLink;
-        if (link.same(formTypeLink)) {
-            if (form.same(formTypeImport) || form.same(formTypeExport)) return failure(scanner, reports, "Comma", "ModuleList");
+        } else link = typeOnlyLink;
+        if (link.same(typeOnlyLink)) {
+            if (form.same(moduleTypeImport) || form.same(moduleTypeExport)) return failure(scanner, reports, "Comma", "ModuleList");
             name = second;
         }
     }
-    events.text(formLinkName, name.span, name.text);
+    events.text(linkNameRole, name.span, name.text);
     let end = name.span.end();
     if (earlierAlias !== null) {
         if (!reports.admitNodes(chargeLink, 1, earlierAlias)) return false;
-        events.text(formLinkName, earlierAlias, null);
+        events.text(linkNameRole, earlierAlias, null);
         end = earlierAlias.end();
     } else if (alias || keyword(scanner, "as")) {
         if (!alias && !scanner.scan(reports)) return false;
@@ -95,12 +97,13 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, form: SyntaxForm,
         reports.report(Finding.expectedName(issueSYN05, name.span, null, "BindingName", text));
         return false;
     }
-    events.close(link, scanner.range(start, end), first);
+    const data = moduleLink(new Children(events, first), link);
+    events.close(data, scanner.range(start, end), first);
     return true;
 }
 
 export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
-    form: SyntaxForm, reports: mut<Reports>): boolean {
+    form: ModuleAction, reports: mut<Reports>): boolean {
     if (!scanner.kind().same(tokenLBrace)) return unsupported(scanner, reports, "ModuleList");
     if (!reports.admitNodes(chargeLink, 1, scanner.range(start, scanner.end()))) return false;
     if (!scanner.scan(reports)) return false;
@@ -118,7 +121,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
         if (!scanner.scan(reports)) return false;
         if (!scanner.kind().same(tokenString)) return failure(scanner, reports, "String", "ModuleList");
         if (!reports.admitNodes(chargeLink, 1, scanner.span())) return false;
-        events.text(formModulePath, scanner.span(), scanner.stringValue());
+        events.leaf(new ModulePath(scanner.stringValue()), scanner.span());
         end = scanner.end();
         if (!scanner.scan(reports)) return false;
     } else if (imports(form)) return failure(scanner, reports, "From", "ModuleList");
@@ -126,7 +129,8 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     if (!semicolon && !scanner.kind().same(tokenEnd) && !scanner.lineBefore()) {
         return failure(scanner, reports, "Semicolon", "ModuleList");
     }
-    events.close(form, scanner.range(start, semicolon ? scanner.end() : end), 0);
-    if (!builder.appendItem(false, move(events), reports, null)) return false;
+    const data = moduleList(new Children(events, 0), form);
+    events.close(data, scanner.range(start, semicolon ? scanner.end() : end), 0);
+    if (!builder.appendItem(move(events), reports)) return false;
     return !semicolon || scanner.scan(reports);
 }

@@ -1,13 +1,13 @@
+import { UnaryOperator, BinaryOperator } from "./operation-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
-import type { SyntaxForm } from "./forms.js";
 
 export class Unary implements ImplicitlyCopyable {
-    readonly operator: SyntaxForm;
+    readonly operator: UnaryOperator;
     readonly operand: Child;
     readonly literalOnly: boolean;
 
-    constructor(operator: SyntaxForm, operand: Child, literalOnly: boolean) {
+    constructor(operator: UnaryOperator, operand: Child, literalOnly: boolean) {
         this.operator = operator;
         this.operand = operand;
         this.literalOnly = literalOnly;
@@ -15,12 +15,12 @@ export class Unary implements ImplicitlyCopyable {
 }
 
 export class Binary implements ImplicitlyCopyable {
-    readonly operator: SyntaxForm;
+    readonly operator: BinaryOperator;
     readonly left: Child;
     readonly right: Child;
     readonly literalOnly: boolean;
 
-    constructor(operator: SyntaxForm, left: Child, right: Child, literalOnly: boolean) {
+    constructor(operator: BinaryOperator, left: Child, right: Child, literalOnly: boolean) {
         this.operator = operator;
         this.left = left;
         this.right = right;

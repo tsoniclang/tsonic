@@ -1,7 +1,18 @@
+import { Primitive, StaticAtom, Modifier, Literal, LoopExit } from "./leaves.js";
+import type { FunctionModifier } from "./modifier.js";
+import { is } from "../platform/core.js";
+import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "./expression.js";
+import { Assignment, Block, Branch, Evaluation, Finalizer, ForLoop, Handler, Local, Protected, Return,
+    Uninitialized, WhileLoop } from "./statement.js";
+import { FunctionType, GroupedType, NegativeArgument, TypeApplication, TypeParameter, TypeSequence, UnionType } from "./type-syntax.js";
+import { Constructor, Contract, Decorator, Field, Link, ModuleConstant, ModuleList, OperatorKey, Parameter,
+    Routine, TypeAlias } from "./declaration.js";
+
+import { Module, Identifier, ModulePath, TextLiteral, type Production } from "./production.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 
-// Grammar labels are also published by the source reader.
+// Compatibility for the outgoing checker and reader only.
 class SyntaxForm implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
@@ -163,3 +174,59 @@ export const formTypeApplication = new SyntaxForm("TypeApplication");
 export const formTypeArguments = new SyntaxForm("TypeArguments");
 export const formTypeParameters = new SyntaxForm("TypeParameters");
 export const formTypeParameter = new SyntaxForm("TypeParameter");
+
+export function formOf(data: Production): SyntaxForm {
+    if (is<Module>(data)) return formModule;
+    if (is<Literal>(data)) return new SyntaxForm(data.label);
+    if (is<Modifier>(data)) return new SyntaxForm(data.label);
+    if (is<LoopExit>(data)) return new SyntaxForm(data.label);
+    if (is<Primitive>(data)) return new SyntaxForm(data.label);
+    if (is<StaticAtom>(data)) return new SyntaxForm(data.label);
+    if (is<ModulePath>(data)) return formModulePath;
+    if (is<TextLiteral>(data)) return formStringLiteral;
+    if (is<Identifier>(data)) return new SyntaxForm(data.role.label);
+    if (is<Binary>(data)) return new SyntaxForm(data.operator.label);
+    if (is<Unary>(data)) return new SyntaxForm(data.operator.label);
+    if (is<Call>(data)) return formCall;
+    if (is<Member>(data)) return formMember;
+    if (is<Index>(data)) return formIndex;
+    if (is<Arrow>(data)) return formArrow;
+    if (is<Conditional>(data)) return formConditional;
+    if (is<Construct>(data)) return formConstruct;
+    if (is<Parameter>(data)) return new SyntaxForm(data.role.label);
+    if (is<TypeApplication>(data)) return formTypeApplication;
+    if (is<TypeSequence>(data)) return new SyntaxForm(data.role.label);
+    if (is<FunctionType>(data)) return formFunctionType;
+    if (is<UnionType>(data)) return formUnionType;
+    if (is<TypeParameter>(data)) return formTypeParameter;
+    if (is<GroupedType>(data)) return formGroupedType;
+    if (is<NegativeArgument>(data)) return formNegativeArgument;
+    if (is<Block>(data)) return formBlock;
+    if (is<Branch>(data)) return formIf;
+    if (is<Return>(data)) return formReturn;
+    if (is<Evaluation>(data)) return new SyntaxForm(data.role.label);
+    if (is<Local>(data)) return new SyntaxForm(data.role.label);
+    if (is<Uninitialized>(data)) return formUninitializedLet;
+    if (is<Assignment>(data)) return new SyntaxForm(data.operator.label);
+    if (is<ForLoop>(data)) return formFor;
+    if (is<WhileLoop>(data)) return formWhile;
+    if (is<Protected>(data)) return formTry;
+    if (is<Handler>(data)) return formCatch;
+    if (is<Finalizer>(data)) return formFinally;
+    if (is<Routine>(data)) return new SyntaxForm(data.modifiers.role.label);
+    if (is<Contract>(data)) return new SyntaxForm(data.role.label);
+    if (is<ModuleConstant>(data)) return formModuleConstant;
+    if (is<TypeAlias>(data)) return formTypeAlias;
+    if (is<Field>(data)) return formField;
+    if (is<Constructor>(data)) return formConstructor;
+    if (is<OperatorKey>(data)) return formOperatorKey;
+    if (is<ModuleList>(data)) return new SyntaxForm(data.role.label);
+    if (is<Link>(data)) return new SyntaxForm(data.role.label);
+    return decoratorForm(data);
+}
+
+function decoratorForm(_decorator: Decorator): SyntaxForm { return formDecorator; }
+
+export function permitsSuspension(modifier: FunctionModifier, form: SyntaxForm): boolean {
+    return modifier.generator ? form.same(formYield) : form.same(formAwait);
+}

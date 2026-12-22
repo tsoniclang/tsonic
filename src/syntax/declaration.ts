@@ -1,6 +1,6 @@
+import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole } from "./declaration-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
-import type { SyntaxForm } from "./forms.js";
 import type { FunctionModifier } from "./modifier.js";
 
 export class Parameters implements ImplicitlyCopyable {
@@ -16,15 +16,15 @@ export class Parameters implements ImplicitlyCopyable {
 }
 
 export class RoutineModifiers implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: RoutineRole;
     readonly decorator: Child | null;
     readonly restricted: boolean;
     readonly suspension: FunctionModifier | null;
     readonly exported: boolean;
 
-    constructor(form: SyntaxForm, decorator: Child | null, restricted: boolean,
+    constructor(role: RoutineRole, decorator: Child | null, restricted: boolean,
         suspension: FunctionModifier | null, exported: boolean) {
-        this.form = form;
+        this.role = role;
         this.decorator = decorator;
         this.restricted = restricted;
         this.suspension = suspension;
@@ -61,13 +61,13 @@ export class ContractHeader implements ImplicitlyCopyable {
 }
 
 export class Contract implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: ContractRole;
     readonly header: ContractHeader;
     readonly members: Siblings;
     readonly exported: boolean;
 
-    constructor(form: SyntaxForm, header: ContractHeader, members: Siblings, exported: boolean) {
-        this.form = form;
+    constructor(role: ContractRole, header: ContractHeader, members: Siblings, exported: boolean) {
+        this.role = role;
         this.header = header;
         this.members = members;
         this.exported = exported;
@@ -129,36 +129,36 @@ export class Field implements ImplicitlyCopyable {
 }
 
 export class Parameter implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: ParameterRole;
     readonly name: Child;
     readonly annotation: Child | null;
 
-    constructor(form: SyntaxForm, name: Child, annotation: Child | null) {
-        this.form = form;
+    constructor(role: ParameterRole, name: Child, annotation: Child | null) {
+        this.role = role;
         this.name = name;
         this.annotation = annotation;
     }
 }
 
 export class ModuleList implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: ModuleAction;
     readonly links: Siblings;
     readonly path: Child | null;
 
-    constructor(form: SyntaxForm, links: Siblings, path: Child | null) {
-        this.form = form;
+    constructor(role: ModuleAction, links: Siblings, path: Child | null) {
+        this.role = role;
         this.links = links;
         this.path = path;
     }
 }
 
 export class Link implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: LinkRole;
     readonly name: Child;
     readonly alias: Child | null;
 
-    constructor(form: SyntaxForm, name: Child, alias: Child | null) {
-        this.form = form;
+    constructor(role: LinkRole, name: Child, alias: Child | null) {
+        this.role = role;
         this.name = name;
         this.alias = alias;
     }

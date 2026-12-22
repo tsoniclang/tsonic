@@ -1,6 +1,6 @@
+import { AssignmentOperator, LocalBinding, EvaluationRole } from "./operation-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
-import type { SyntaxForm } from "./forms.js";
 
 export class Block implements ImplicitlyCopyable {
     readonly statements: Siblings;
@@ -85,21 +85,21 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class Evaluation implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: EvaluationRole;
     readonly expression: Child;
 
-    constructor(form: SyntaxForm, expression: Child) {
-        this.form = form;
+    constructor(role: EvaluationRole, expression: Child) {
+        this.role = role;
         this.expression = expression;
     }
 }
 
 export class Assignment implements ImplicitlyCopyable {
-    readonly operator: SyntaxForm;
+    readonly operator: AssignmentOperator;
     readonly target: Child;
     readonly value: Child;
 
-    constructor(operator: SyntaxForm, target: Child, value: Child) {
+    constructor(operator: AssignmentOperator, target: Child, value: Child) {
         this.operator = operator;
         this.target = target;
         this.value = value;
@@ -107,13 +107,13 @@ export class Assignment implements ImplicitlyCopyable {
 }
 
 export class Local implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: LocalBinding;
     readonly name: Child;
     readonly annotation: Child | null;
     readonly value: Child;
 
-    constructor(form: SyntaxForm, name: Child, annotation: Child | null, value: Child) {
-        this.form = form;
+    constructor(role: LocalBinding, name: Child, annotation: Child | null, value: Child) {
+        this.role = role;
         this.name = name;
         this.annotation = annotation;
         this.value = value;

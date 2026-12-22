@@ -1,40 +1,45 @@
+import { NameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
+    primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
+    StaticAtom, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
+import { signatureParameter, sequenceTypeParameters, sequenceOriginMap, sequenceOriginField } from "./declaration-roles.js";
+import { parameter as signatureInput } from "./declaration-data.js";
+import { sequence, signature, groupedType, application, negativeArgument, unionType, typeParameter } from "./type-data.js";
+import { FunctionType } from "./type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../diagnostics/charges.js";
-import { type SyntaxForm, formBooleanType, formFalseArgument, formFunctionType, formGroupedType,
-    formIntegerArgument, formMagnitude, formNegativeArgument, formNeverType, formNullType, formOriginField,
-    formOriginMap, formSelfType, formSignatureInput, formStringType, formTrueArgument, formTypeApplication,
-    formTypeHead, formTypeName, formTypeParameter, formTypeParameters, formUndefinedType, formUnionType,
-    formVoidType } from "./forms.js";
 import { type Expectation, type TypeProduction } from "../platform/vocabulary.js";
 import { tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
     tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { type mut, type uint32 } from "../platform/core.js";
-import type { Completions } from "./events.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
-export function builtin(scanner: Scanner): SyntaxForm | null {
-    if (scanner.kind().same(tokenVoid)) return formVoidType;
-    if (scanner.kind().same(tokenBooleanType)) return formBooleanType;
+export function builtin(scanner: Scanner): Primitive | null {
+    if (scanner.kind().same(tokenVoid)) return primitiveVoidType;
+    if (scanner.kind().same(tokenBooleanType)) return primitiveBooleanType;
     if (!scanner.kind().same(tokenWord) || scanner.decodedName() !== null) return null;
-    if (scanner.wordIs("this")) return formSelfType;
-    if (scanner.wordIs("string")) return formStringType;
-    if (scanner.wordIs("never")) return formNeverType;
-    if (scanner.wordIs("null")) return formNullType;
-    if (scanner.wordIs("undefined")) return formUndefinedType;
+    if (scanner.wordIs("this")) return primitiveSelfType;
+    if (scanner.wordIs("string")) return primitiveStringType;
+    if (scanner.wordIs("never")) return primitiveNeverType;
+    if (scanner.wordIs("null")) return primitiveNullType;
+    if (scanner.wordIs("undefined")) return primitiveUndefinedType;
     return null;
 }
 
-type AtomReader = (scanner: Scanner) => SyntaxForm | null;
+class Negative implements ImplicitlyCopyable {}
+type Atom = Primitive | StaticAtom | Negative;
 
-function argumentForm(scanner: Scanner): SyntaxForm | null {
-    if (scanner.kind().same(tokenMinus)) return formNegativeArgument;
-    if (scanner.kind().same(tokenInteger)) return formIntegerArgument;
-    if (keyword(scanner, "true")) return formTrueArgument;
-    if (keyword(scanner, "false")) return formFalseArgument;
+type AtomReader = (scanner: Scanner) => Atom | null;
+
+function argumentForm(scanner: Scanner): Atom | null {
+    if (scanner.kind().same(tokenMinus)) return new Negative();
+    if (scanner.kind().same(tokenInteger)) return staticIntegerArgument;
+    if (keyword(scanner, "true")) return staticTrueArgument;
+    if (keyword(scanner, "false")) return staticFalseArgument;
     return builtin(scanner);
 }
 
@@ -72,14 +77,16 @@ class TypeParser {
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "BindingName");
             if (!this.next() || !this.read(depth + 1)) return false;
             const end = this.events.lastEnd();
-            this.events.close(formOriginField, this.scanner.range(name.start(), end), field);
+            const data = sequence(new Children(this.events, field), sequenceOriginField);
+            this.events.close(data, this.scanner.range(name.start(), end), field);
             if (this.scanner.kind().same(tokenComma) || this.scanner.kind().same(tokenSemicolon)) {
                 if (!this.next()) return false;
             } else if (!this.scanner.kind().same(tokenRBrace) && !this.scanner.lineBefore()) {
                 return this.missing("RBrace");
             }
         }
-        this.events.close(formOriginMap, this.scanner.range(start, this.scanner.end()), first);
+        const data = sequence(new Children(this.events, first), sequenceOriginMap);
+        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
@@ -92,7 +99,8 @@ class TypeParser {
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Parameters");
             if (!this.next() || !this.read(depth)) return false;
             const end = this.events.lastEnd();
-            this.events.close(formSignatureInput, this.scanner.range(name.start(), end), input);
+            const data = signatureInput(new Children(this.events, input), signatureParameter);
+            this.events.close(data, this.scanner.range(name.start(), end), input);
             if (!this.scanner.kind().same(tokenComma)) break;
             if (!this.next()) return false;
         }
@@ -101,7 +109,8 @@ class TypeParser {
         if (!this.scanner.kind().same(tokenArrow)) return failure(this.scanner, this.reports, "Arrow", "Result");
         if (!this.next() || !this.read(depth)) return false;
         const end = this.events.lastEnd();
-        this.events.close(formFunctionType, this.scanner.range(start, end), first);
+        const data = signature(new Children(this.events, first));
+        this.events.close(data, this.scanner.range(start, end), first);
         return true;
     }
 
@@ -116,11 +125,12 @@ class TypeParser {
         }
         if (!this.read(depth + 1)) return false;
         if (!this.scanner.kind().same(tokenRParen)) return this.missing("RParen");
-        const inside = this.events.at(first).form();
-        this.events.close(formGroupedType, this.scanner.range(start, this.scanner.end()), first);
+        const inside = this.events.at(first).data;
+        const data = groupedType(new Children(this.events, first));
+        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         if (!this.next()) return false;
         if (this.scanner.kind().same(tokenArrow) && this.events.count() - first === 2
-            && !inside.same(formVoidType) && !inside.same(formNullType)) {
+            && !(is<Primitive>(inside) && (inside.same(primitiveVoidType) || inside.same(primitiveNullType)))) {
             return failure(this.scanner, this.reports, "Colon", "Parameters");
         }
         return true;
@@ -135,17 +145,18 @@ class TypeParser {
             if (this.scanner.kind().same(tokenGreater)) break;
         }
         if (!this.scanner.kind().same(tokenGreater)) return this.missing("Greater");
-        this.events.close(formTypeApplication, this.scanner.range(start, this.scanner.end()), first);
+        const data = application(new Children(this.events, first));
+        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
-    private named(this: mut<TypeParser>, role: SyntaxForm, depth: uint32): boolean {
+    private named(this: mut<TypeParser>, role: NameRole, depth: uint32): boolean {
         const span = this.scanner.span();
         const first = this.events.count();
         const decoded = this.scanner.decodedName();
         if (!this.next()) return false;
         if (this.scanner.kind().same(tokenLess) && !this.scanner.lineBefore()) {
-            this.events.text(formTypeHead, span, decoded);
+            this.events.text(typeHeadName, span, decoded);
             return this.application(first, span.start(), depth);
         }
         this.events.text(role, span, decoded);
@@ -153,10 +164,10 @@ class TypeParser {
     }
 
     bound(this: mut<TypeParser>, depth: uint32): boolean {
-        return this.named(formTypeHead, depth);
+        return this.named(typeHeadName, depth);
     }
 
-    private atom(this: mut<TypeParser>, depth: uint32, primitive: SyntaxForm | null): boolean {
+    private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
         if (token.same(tokenLBrace)) return this.map(depth);
         if (token.same(tokenLParen)) return this.parentheses(depth);
@@ -165,9 +176,9 @@ class TypeParser {
                 if (word(token)) return unsupported(this.scanner, this.reports, this.production);
                 return failure(this.scanner, this.reports, this.expected, this.production);
             }
-            return this.named(formTypeName, depth);
+            return this.named(typeNameRole, depth);
         }
-        if (!primitive.same(formNegativeArgument)) {
+        if (!is<Negative>(primitive)) {
             this.events.leaf(primitive, this.scanner.span());
             return this.next();
         }
@@ -175,8 +186,9 @@ class TypeParser {
         const span = this.scanner.span();
         if (!this.reports.admitNodes(chargeType, 1, span) || !this.next()) return false;
         if (!this.scanner.kind().same(tokenInteger)) return this.missing("Type");
-        this.events.leaf(formMagnitude, this.scanner.span());
-        this.events.close(formNegativeArgument, this.scanner.range(span.start(), this.scanner.end()), first);
+        this.events.leaf(staticMagnitude, this.scanner.span());
+        const data = negativeArgument(new Children(this.events, first));
+        this.events.close(data, this.scanner.range(span.start(), this.scanner.end()), first);
         return this.next();
     }
 
@@ -197,7 +209,7 @@ class TypeParser {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
             if (!this.atom(depth, primitive)) return false;
-            if (union && this.events.at(this.events.count() - 1).form().same(formFunctionType)) {
+            if (union && is<FunctionType>(this.events.at(this.events.count() - 1).data)) {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;
             }
@@ -207,7 +219,8 @@ class TypeParser {
         }
         if (union) {
             const end = this.events.lastEnd();
-            this.events.close(formUnionType, this.scanner.range(start, end), first);
+            const data = unionType(new Children(this.events, first));
+            this.events.close(data, this.scanner.range(start, end), first);
         }
         return true;
     }
@@ -260,12 +273,14 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
             }
         }
         const end = events.lastEnd();
-        events.close(formTypeParameter, scanner.range(name.start(), end), parameter);
+        const data = typeParameter(new Children(events, parameter));
+        events.close(data, scanner.range(name.start(), end), parameter);
         if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return false;
         if (scanner.kind().same(tokenGreater)) break;
     }
     if (!scanner.kind().same(tokenGreater)) return failure(scanner, reports, "Greater", "Parameters");
-    events.close(formTypeParameters, scanner.range(start, scanner.end()), first);
+    const data = sequence(new Children(events, first), sequenceTypeParameters);
+    events.close(data, scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);
 }

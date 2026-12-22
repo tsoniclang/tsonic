@@ -1,8 +1,10 @@
+import { routineFunction, routineExternalFunction, contractClass, contractInterface, moduleImport,
+    moduleTypeImport, moduleExportList, moduleTypeExport, sequenceImplements } from "./declaration-roles.js";
+import { sequence } from "./type-data.js";
+import { alias, group } from "./declaration-data.js";
 import { Members, Opening } from "./members.js";
 import { issueBIND01, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../diagnostics/charges.js";
-import { formClass, formExportList, formExternalFunction, formFunction, formImplements, formImport,
-    formInterface, formTypeAlias, formTypeExport, formTypeImport } from "./forms.js";
 import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
     tokenOther, tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -12,7 +14,7 @@ import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { Completions } from "./events.js";
+import { Children, Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readBound, readType, typeParameters } from "./types.js";
@@ -67,8 +69,9 @@ class Parser {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias");
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
-        events.close(formTypeAlias, this.scanner.range(start, end), 0);
-        if (!builder.appendItem(exported, move(events), reports, null)) return false;
+        const data = alias(new Children(events, 0), exported);
+        events.close(data, this.scanner.range(start, end), 0);
+        if (!builder.appendItem(move(events), reports)) return false;
         return !terminated || this.scanner.scan(reports);
     }
 
@@ -86,7 +89,8 @@ class Parser {
             if (!this.scanner.kind().same(tokenComma)) break;
         }
         const end = events.lastEnd();
-        events.close(formImplements, this.scanner.range(start, end), first);
+        const data = sequence(new Children(events, first), sequenceImplements);
+        events.close(data, this.scanner.range(start, end), first);
         return true;
     }
 
@@ -129,8 +133,9 @@ class Parser {
                 return false;
             }
         }
-        events.close(contract ? formInterface : formClass, this.scanner.range(start, this.scanner.end()), 0);
-        return builder.appendItem(exported, move(events), reports, null) && this.scanner.scan(reports);
+        const data = group(contract ? contractInterface : contractClass, new Children(events, 0), exported);
+        events.close(data, this.scanner.range(start, this.scanner.end()), 0);
+        return builder.appendItem(move(events), reports) && this.scanner.scan(reports);
     }
 
     private declaration(this: mut<Parser>, builder: mut<SyntaxBuilder>, reports: mut<Reports>): boolean {
@@ -139,7 +144,7 @@ class Parser {
             if (!this.scanner.scan(reports)) return false;
             const types = keyword(this.scanner, "type");
             if (types && !this.scanner.scan(reports)) return false;
-            return readModuleList(this.scanner, builder, start, types ? formTypeImport : formImport, reports);
+            return readModuleList(this.scanner, builder, start, types ? moduleTypeImport : moduleImport, reports);
         }
         const exported = this.scanner.kind().same(tokenExport);
         if (exported && !this.scanner.scan(reports)) return false;
@@ -148,15 +153,15 @@ class Parser {
         }
         if (keyword(this.scanner, "const")) {
             let events = new Completions();
-            const unmatched = readConstant(this.scanner, events, start, reports);
-            if (unmatched === null) return builder.appendItem(exported, move(events), reports, null);
+            const unmatched = readConstant(this.scanner, events, start, exported, reports);
+            if (unmatched === null) return builder.appendItem(move(events), reports);
             this.depth = unmatched;
             return false;
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
         if (exported && this.scanner.kind().same(tokenLBrace)) {
-            return readModuleList(this.scanner, builder, start, types ? formTypeExport : formExportList, reports);
+            return readModuleList(this.scanner, builder, start, types ? moduleTypeExport : moduleExportList, reports);
         }
         if (types) {
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Declaration");
@@ -187,12 +192,12 @@ class Parser {
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
         let reader = new Members(this.scanner);
-        const form = external ? formExternalFunction : formFunction;
-        if (!reader.callable(form, new Opening(start, 0), name, events, reports)) {
+        const form = external ? routineExternalFunction : routineFunction;
+        if (!reader.callable(form, new Opening(start, 0, exported, modifier), name, events, reports)) {
             this.depth = reader.unclosed;
             return false;
         }
-        if (!builder.appendItem(exported, move(events), reports, modifier)) return false;
+        if (!builder.appendItem(move(events), reports)) return false;
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 

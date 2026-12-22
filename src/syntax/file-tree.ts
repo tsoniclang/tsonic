@@ -6,9 +6,9 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { formModule, formModulePath, type SyntaxForm } from "./forms.js";
+import { Siblings } from "./children.js";
 import { Node } from "./node.js";
-import { formOf, Quoted, type Production } from "./production.js";
+import { Module, ModulePath, TextLiteral, type Production } from "./production.js";
 
 // All positions here are local to this file. Only the project assigns global node ids.
 export class FileTree {
@@ -30,12 +30,12 @@ export class FileTree {
         this.paths = new Uint32Vector(width);
         this.words = new TextIndex(extent.end() + 1);
         this.nodes.add(new Node(extent, width, 0, items));
-        this.productions.append(formModule);
+        this.productions.append(new Module(new Siblings(0, items)));
     }
 
     append(this: mut<FileTree>, node: Node, production: Production): void {
         const id = this.nodes.add(node);
-        if (is<Quoted>(production) && production.role.same(formModulePath)) this.paths.append(id.position);
+        if (is<ModulePath>(production)) this.paths.append(id.position);
         this.productions.append(production);
     }
 
@@ -45,11 +45,10 @@ export class FileTree {
         return this.productions.at(new Id<Node>(index));
     }
 
-    form(index: uint32): SyntaxForm { return formOf(this.production(index)); }
-
     text(index: uint32): string {
         const data = this.production(index);
-        if (!is<Quoted>(data)) throw new Error("Expected a quoted literal or module path");
-        return data.text;
+        if (is<ModulePath>(data)) return data.text;
+        if (is<TextLiteral>(data)) return data.text;
+        throw new Error("Expected a quoted literal or module path");
     }
 }

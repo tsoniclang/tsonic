@@ -1,77 +1,108 @@
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { SyntaxForm } from "./forms.js";
-import { numericSyntax } from "./operator-forms.js";
+import { Child, Siblings } from "./children.js";
+import type { NameRole } from "./leaves.js";
+import type { Production } from "./production.js";
 
-class Decoded implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
-    readonly text: string;
+// Intern names only after speculative type arguments and recovered items are discarded.
+export class Spelling implements ImplicitlyCopyable {
+    readonly role: NameRole;
+    readonly decoded: string | null;
 
-    constructor(form: SyntaxForm, text: string) {
-        this.form = form;
-        this.text = text;
+    constructor(role: NameRole, decoded: string | null) {
+        this.role = role;
+        this.decoded = decoded;
     }
 }
 
-type Content = SyntaxForm | Decoded;
+type Content = Production | Spelling;
 
-// Postorder lets the parser abandon a speculative production by trimming one suffix.
 export class Completion implements ImplicitlyCopyable {
-    private readonly content: Content;
+    readonly data: Content;
     readonly span: Span;
     readonly width: uint32;
-    readonly literalOnly: boolean;
 
-    constructor(content: Content, span: Span, width: uint32, literalOnly: boolean) {
-        this.content = content;
+    constructor(data: Content, span: Span, width: uint32) {
+        this.data = data;
         this.span = span;
         this.width = width;
-        this.literalOnly = literalOnly;
-    }
-
-    form(): SyntaxForm {
-        const content = this.content;
-        return is<Decoded>(content) ? content.form : content;
-    }
-
-    decoded(): string | null {
-        const content = this.content;
-        return is<Decoded>(content) ? content.text : null;
     }
 }
 
+// The roots of the current forest are in source order. Closing a production
+// replaces the roots of its children with their parent, keeping the postorder.
 export class Completions {
     private events: List<Completion>;
+    private roots: List<uint32>;
 
-    constructor() { this.events = createList<Completion>(); }
+    constructor() {
+        this.events = createList<Completion>();
+        this.roots = createList<uint32>();
+    }
 
     count(): uint32 { return rowCount(this.events); }
     at(position: uint32): Completion { return rowAt(this.events, position); }
     lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
+    rootCount(): uint32 { return rowCount(this.roots); }
+    root(slot: uint32): uint32 { return rowAt(this.roots, slot); }
 
-    text(this: mut<Completions>, form: SyntaxForm, span: Span, decoded: string | null): void {
-        const content: Content = decoded === null ? form : new Decoded(form, decoded);
-        appendRow(this.events, new Completion(content, span, 1, false));
+    private forget(this: mut<Completions>, first: uint32): void {
+        while (rowCount(this.roots) > 0 && rowAt(this.roots, rowCount(this.roots) - 1) >= first) {
+            popRow(this.roots);
+        }
     }
 
     discard(this: mut<Completions>, first: uint32): void {
+        this.forget(first);
         while (rowCount(this.events) > first) popRow(this.events);
     }
 
-    leaf(this: mut<Completions>, form: SyntaxForm, span: Span): void {
-        appendRow(this.events, new Completion(form, span, 1, numericSyntax(form)));
+    text(this: mut<Completions>, role: NameRole, span: Span, decoded: string | null): void {
+        this.leaf(new Spelling(role, decoded), span);
     }
 
-    close(this: mut<Completions>, form: SyntaxForm, span: Span, first: uint32): void {
-        const end = this.count();
-        let literalOnly = numericSyntax(form);
-        let cursor = end;
-        while (literalOnly && cursor > first) {
-            const child = rowAt(this.events, cursor - 1);
-            literalOnly = child.literalOnly;
-            cursor -= child.width;
-        }
-        appendRow(this.events, new Completion(form, span, end - first + 1, literalOnly));
+    leaf(this: mut<Completions>, data: Content, span: Span): void {
+        const index = this.count();
+        appendRow(this.roots, index);
+        appendRow(this.events, new Completion(data, span, 1));
+    }
+
+    close(this: mut<Completions>, data: Production, span: Span, first: uint32): void {
+        this.forget(first);
+        const index = this.count();
+        appendRow(this.roots, index);
+        appendRow(this.events, new Completion(data, span, index - first + 1));
+    }
+}
+
+export class Children {
+    private readonly events: borrow<Completions>;
+    private readonly first: uint32;
+    private readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(events: Completions, first: uint32) {
+        let start = events.rootCount();
+        while (start > 0 && events.root(start - 1) >= first) start -= 1;
+        this.events = events;
+        this.first = first;
+        this.start = start;
+        this.count = events.rootCount() - start;
+    }
+
+    at(slot: uint32): Child {
+        const end = this.events.root(this.start + slot);
+        const start = end + 1 - this.events.at(end).width;
+        return new Child(start - this.first + 1);
+    }
+
+    last(): Child { return this.at(this.count - 1); }
+    optional(slot: uint32): Child | null { return slot < this.count ? this.at(slot) : null; }
+    from(first: uint32): Siblings { return new Siblings(first, this.count - first); }
+
+    data(slot: uint32): Content | null {
+        if (slot >= this.count) return null;
+        return this.events.at(this.events.root(this.start + slot)).data;
     }
 }

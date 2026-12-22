@@ -47,3 +47,15 @@ test("a new identity needs the row it indexes", () => {
     assert.throws(() => inspect("names/symbol.ts", "class SymbolDomain {}"), /row type/);
     assert.throws(() => inspect("base/ids.ts", ""), /obsolete/);
 });
+
+test("each syntax choice has a unique reader label", () => {
+    const labels = new Set<string>();
+    for (const name of ["leaves", "declaration-roles", "operation-roles", "precedence"]) {
+        const source = readFileSync("src/syntax/" + name + ".ts", "utf8");
+        for (const [, label] of source.matchAll(/export const \w+ = new \w+\("(\w+)"\);/g)) {
+            assert.ok(label && !labels.has(label), name + " repeats " + label);
+            labels.add(label);
+        }
+    }
+    assert.equal(labels.size, 105);
+});

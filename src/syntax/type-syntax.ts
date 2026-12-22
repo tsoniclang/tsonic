@@ -1,6 +1,6 @@
+import { SequenceRole } from "./declaration-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
-import type { SyntaxForm } from "./forms.js";
 
 export class TypeApplication implements ImplicitlyCopyable {
     readonly head: Child;
@@ -39,11 +39,11 @@ export class GroupedType implements ImplicitlyCopyable {
 }
 
 export class TypeSequence implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly role: SequenceRole;
     readonly elements: Siblings;
 
-    constructor(form: SyntaxForm, elements: Siblings) {
-        this.form = form;
+    constructor(role: SequenceRole, elements: Siblings) {
+        this.role = role;
         this.elements = elements;
     }
 }

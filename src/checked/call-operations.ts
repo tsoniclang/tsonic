@@ -5,7 +5,7 @@ import { actAwait, actBindLocal, actCatchParameter, actCheckOverflow, actComptim
     actExternalTarget, actExternalValue, actFinFactory, actFinFrom, actFunctionTarget, actFunctionValue,
     actMethodCall, actOverflowTarget, actPatternTarget, actResourceCall, actReturn, actSourceCall, actTypeTest,
     actValueCall, actYield } from "../check/action-kinds.js";
-import { formAwait, formCall, formYield } from "../syntax/forms.js";
+import { formAwait, formCall, formYield, permitsSuspension } from "../syntax/forms.js";
 import { headerParameter } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
@@ -26,7 +26,7 @@ export function checkSuspension(syntax: Syntax, bindings: Bindings, headers: Hea
         const operand = bodies.actionAt(syntax.child(site, 0));
         const types = headers.types();
         if (!form.same(operation.kind.same(actAwait) ? formAwait : formYield) || arrow !== null || body === null || operand === null
-            || modifier === null || !modifier.permits(form)) throw new Error("Crossed suspension");
+            || modifier === null || !permitsSuspension(modifier, form)) throw new Error("Crossed suspension");
         if (bodies.ops.suspension.get(operation).reached() && types.kind(operand.type).same(kindNever)) throw new Error("Unreachable suspension");
         for (let index: uint32 = 0; index < bodies.ops.suspension.get(operation).count(); index += 1) {
             const holding = bodies.ops.suspension.get(operation).at(index);

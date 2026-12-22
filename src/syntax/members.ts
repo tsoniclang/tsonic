@@ -1,15 +1,18 @@
+import { operatorBaseName, receiverNameRole, decoratorNameRole, modifierStatic, modifierPrivate,
+    modifierPublic, modifierReadonly } from "./leaves.js";
+import { RoutineRole, routineExternalFunction, routineMethod, routineStaticMethod, routineRequirement,
+    ordinaryParameter, receiverParameterRole } from "./declaration-roles.js";
+import { routine, parameter, operatorKey, field, constructorMember, decorator } from "./declaration-data.js";
+import { type FunctionModifier } from "./modifier.js";
 import { issueBIND01, issueSYN04 } from "../diagnostics/codes.js";
 import { chargeClass, chargeDecorator, chargeInterface, chargeParameter } from "../diagnostics/charges.js";
-import { type SyntaxForm, formConstructor, formDecorator, formDecoratorName, formExternalFunction, formField,
-    formMethod, formOperatorBase, formOperatorKey, formParameter, formPrivate, formPublic, formReadonly,
-    formReceiverName, formReceiverParameter, formRequirement, formStatic, formStaticMethod } from "./forms.js";
 import { tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { Completions } from "./events.js";
+import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readResult, readType, typeParameters } from "./types.js";
 import type { Scanner } from "./scan.js";
@@ -29,7 +32,12 @@ export class Opening implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly first: uint32;
 
-    constructor(start: uint32, first: uint32) {
+    readonly exported: boolean;
+    readonly suspension: FunctionModifier | null;
+
+    constructor(start: uint32, first: uint32, exported: boolean, suspension: FunctionModifier | null) {
+        this.exported = exported;
+        this.suspension = suspension;
         this.start = start;
         this.first = first;
     }
@@ -44,8 +52,8 @@ export class Members {
         this.unclosed = 0;
     }
 
-    private parameters(this: mut<Members>, events: mut<Completions>, form: SyntaxForm, reports: mut<Reports>): boolean {
-        const receiver = form.same(formMethod) || form.same(formRequirement);
+    private parameters(this: mut<Members>, events: mut<Completions>, form: RoutineRole | null, reports: mut<Reports>): boolean {
+        const receiver = form !== null && (form.same(routineMethod) || form.same(routineRequirement));
         let firstSlot = true;
         while (!this.scanner.kind().same(tokenRParen)) {
             if (!word(this.scanner.kind())) {
@@ -57,13 +65,14 @@ export class Members {
             if (!reports.admitNodes(chargeParameter, 3, name)) return false;
             const self = firstSlot && receiver && keyword(this.scanner, "this");
             if (self) {
-                events.text(formReceiverName, name, null);
+                events.text(receiverNameRole, name, null);
                 if (!this.scanner.scan(reports)) return false;
             } else if (!binding(this.scanner, events, reports)) return false;
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Parameters");
             if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters", 0)) return false;
             const end = events.lastEnd();
-            events.close(self ? formReceiverParameter : formParameter, this.scanner.range(name.start(), end), first);
+            const data = parameter(new Children(events, first), self ? receiverParameterRole : ordinaryParameter);
+            events.close(data, this.scanner.range(name.start(), end), first);
             firstSlot = false;
             if (!this.scanner.kind().same(tokenComma)) break;
             if (!this.scanner.scan(reports)) return false;
@@ -78,7 +87,7 @@ export class Members {
         return open === 0;
     }
 
-    callable(this: mut<Members>, form: SyntaxForm, mark: Opening, name: Span,
+    callable(this: mut<Members>, form: RoutineRole, mark: Opening, name: Span,
         events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.scanner.kind().same(tokenLess) && !typeParameters(this.scanner, events, reports)) return false;
         if (!this.scanner.kind().same(tokenLParen)) {
@@ -89,21 +98,23 @@ export class Members {
         if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Result");
         if (!this.scanner.scan(reports)) return false;
         if (!readResult(this.scanner, events, reports, 0)) return false;
-        if (form.same(formExternalFunction)) {
+        if (form.same(routineExternalFunction)) {
             if (!this.scanner.kind().same(tokenSemicolon) && !this.scanner.kind().same(tokenEnd) && !this.scanner.lineBefore()) {
                 return failure(this.scanner, reports, "Semicolon", "Declaration");
             }
             const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : events.lastEnd();
-            events.close(form, this.scanner.range(mark.start, end), mark.first);
+            const data = routine(form, new Children(events, mark.first), mark.exported, mark.suspension);
+            events.close(data, this.scanner.range(mark.start, end), mark.first);
             return true;
         }
-        if (form.same(formRequirement)) {
+        if (form.same(routineRequirement)) {
             const terminated = this.scanner.kind().same(tokenSemicolon);
             if (!terminated && !this.scanner.kind().same(tokenRBrace) && !this.scanner.lineBefore()) {
                 return failure(this.scanner, reports, "Semicolon", "Interface");
             }
             const end = terminated ? this.scanner.end() : events.lastEnd();
-            events.close(form, this.scanner.range(mark.start, end), mark.first);
+            const data = routine(form, new Children(events, mark.first), mark.exported, mark.suspension);
+            events.close(data, this.scanner.range(mark.start, end), mark.first);
             return !terminated || this.scanner.scan(reports);
         }
         if (this.scanner.kind().same(tokenSemicolon) || this.scanner.kind().same(tokenEnd)) {
@@ -112,7 +123,8 @@ export class Members {
         }
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", "Block");
         if (!this.body(events, reports)) return false;
-        events.close(form, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        const data = routine(form, new Children(events, mark.first), mark.exported, mark.suspension);
+        events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return true;
     }
 
@@ -126,8 +138,9 @@ export class Members {
         }
         const name = this.scanner.span();
         if (!reports.admitNodes(chargeDecorator, 2, name)) return null;
-        events.text(formDecoratorName, name, this.scanner.decodedName());
-        events.close(formDecorator, this.scanner.range(start, name.end()), first);
+        events.text(decoratorNameRole, name, this.scanner.decodedName());
+        const data = decorator(new Children(events, first));
+        events.close(data, this.scanner.range(start, name.end()), first);
         return this.scanner.scan(reports) ? name : null;
     }
 
@@ -138,15 +151,16 @@ export class Members {
         if (!word(this.scanner.kind()) || reserved(this.scanner)) {
             return failure(this.scanner, reports, "BindingName", "Class");
         }
-        events.text(formOperatorBase, this.scanner.span(), this.scanner.decodedName());
+        events.text(operatorBaseName, this.scanner.span(), this.scanner.decodedName());
         if (!this.scanner.scan(reports)) return false;
         if (!this.scanner.kind().same(tokenDot)) return failure(this.scanner, reports, "Dot", "Class");
         if (!this.scanner.scan(reports)) return false;
         const selector = this.scanner.span();
         if (!memberBinding(this.scanner, events, reports)) return false;
         if (!this.scanner.kind().same(tokenRBracket)) return failure(this.scanner, reports, "RBracket", "Class");
-        events.close(formOperatorKey, this.scanner.range(open, this.scanner.end()), key);
-        if (!this.scanner.scan(reports) || !this.callable(formStaticMethod, mark, selector, events, reports)) return false;
+        const data = operatorKey(new Children(events, key));
+        events.close(data, this.scanner.range(open, this.scanner.end()), key);
+        if (!this.scanner.scan(reports) || !this.callable(routineStaticMethod, mark, selector, events, reports)) return false;
         return this.scanner.scan(reports);
     }
 
@@ -158,12 +172,13 @@ export class Members {
             return failure(this.scanner, reports, "Semicolon", "Class");
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
-        events.close(formField, this.scanner.range(mark.start, end), mark.first);
+        const data = field(new Children(events, mark.first));
+        events.close(data, this.scanner.range(mark.start, end), mark.first);
         return !terminated || this.scanner.scan(reports);
     }
 
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
-        const mark = new Opening(this.scanner.start(), events.count());
+        const mark = new Opening(this.scanner.start(), events.count(), false, null);
         const decorated = this.scanner.kind().same(tokenAt);
         if (decorated) {
             const name = this.decorator(events, reports);
@@ -176,7 +191,7 @@ export class Members {
         const restricted = keyword(this.scanner, "private") && sameLineMember(this.scanner);
         if (restricted || (keyword(this.scanner, "public") && sameLineMember(this.scanner))) {
             if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
-            events.leaf(restricted ? formPrivate : formPublic, this.scanner.span());
+            events.leaf(restricted ? modifierPrivate : modifierPublic, this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
         const shared = keyword(this.scanner, "static") && staticMember(this.scanner);
@@ -186,7 +201,7 @@ export class Members {
         }
         if (frozen || shared) {
             if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
-            events.leaf(frozen ? formReadonly : formStatic, this.scanner.span());
+            events.leaf(frozen ? modifierReadonly : modifierStatic, this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
         if (shared && this.scanner.kind().same(tokenLBracket)) {
@@ -202,15 +217,16 @@ export class Members {
         }
         if (initializing) {
             if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
-            if (!this.scanner.scan(reports) || !this.parameters(events, formConstructor, reports)) return false;
+            if (!this.scanner.scan(reports) || !this.parameters(events, null, reports)) return false;
             if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", "Class");
             if (!this.body(events, reports)) return false;
-            events.close(formConstructor, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+            const data = constructorMember(new Children(events, mark.first));
+            events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
             return this.scanner.scan(reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
             if (!reports.admitNodes(chargeClass, 1, name)) return false;
-            if (!this.callable(shared ? formStaticMethod : formMethod, mark, name, events, reports)) return false;
+            if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) return false;
             return this.scanner.scan(reports);
         }
         return this.field(mark, events, reports);
@@ -220,6 +236,6 @@ export class Members {
         const first = events.count();
         const name = this.scanner.span();
         if (!reports.admitNodes(chargeInterface, 3, name) || !memberBinding(this.scanner, events, reports)) return false;
-        return this.callable(formRequirement, new Opening(name.start(), first), name, events, reports);
+        return this.callable(routineRequirement, new Opening(name.start(), first, false, null), name, events, reports);
     }
 }

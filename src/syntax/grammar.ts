@@ -1,12 +1,12 @@
+import { memberNameRole, bindingNameRole } from "./leaves.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
-import { formBindingName, formMemberName } from "./forms.js";
 import { type Expectation, type Production } from "../platform/vocabulary.js";
-import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther, tokenVoid,
-    tokenWord } from "./terminals.js";
+import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther,
+    tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { type mut } from "../platform/core.js";
-import type { Completions } from "./events.js";
+import { type Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
 export function keyword(scanner: Scanner, name: string): boolean {
@@ -61,13 +61,13 @@ export function word(kind: Terminal): boolean {
 
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName");
-    events.text(formBindingName, scanner.span(), scanner.decodedName());
+    events.text(bindingNameRole, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
 
 export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression");
-    events.text(formMemberName, scanner.span(), scanner.decodedName());
+    events.text(memberNameRole, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
 
@@ -94,6 +94,6 @@ export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports
         if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) scanner.scan(reports);
         return false;
     }
-    events.text(formBindingName, name, scanner.decodedName());
+    events.text(bindingNameRole, name, scanner.decodedName());
     return scanner.scan(reports);
 }
