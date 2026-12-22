@@ -36,7 +36,7 @@ export function build(options?: Inputs & {
     assemble?(directory:string): Promise<void>;
 }): Promise<void>;
 export function verify(roots:string[]): Promise<void>;
-export function compileClient(client:string, options?: { contracts?: Contract[] }): Promise<Record<string, (...args:never[]) => unknown>>;
+export function compileClient(client:string, options?: { contracts?: Contract[], roots?: string[] }): Promise<Record<string, (...args:never[]) => unknown>>;
 export function loadCompiler(directory:string): Promise<Record<string, (...args:never[]) => unknown>>;
 
 type Checker = typeof import("@tsonic/host");
