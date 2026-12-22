@@ -1,9 +1,9 @@
 import {
-    Closure, ModulePaths, Problems, ProjectLimits, ProjectRoot, Reports, SourceProject, Uint32Vector, admit,
+    Closure, ModulePaths, Problems, Reports, type SourceProject, Uint32Vector, admit,
     bindProject, parseModule, resolveHeaders, selectRoots,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
-import { evaluation, root, source } from "./consumer.ts";
+import { projectOf, root } from "./project.ts";
 import { reportsFor, syntaxFor, unitOf } from "./unit.ts";
 
 export function parsed(text: string, diagnostics = 0xffff_ffff, position = 0) {
@@ -13,6 +13,10 @@ export function parsed(text: string, diagnostics = 0xffff_ffff, position = 0) {
     if (parsedFile === null) assert.fail("Unexpected stop during parse");
     const syntax = syntaxFor(parsedFile);
     return { syntax, reports };
+}
+
+export function entry(text: string) {
+    return { key: root(), bytes: text, logical: "entry.ts", diagnostic: "src/entry.ts" };
 }
 
 export function discovered(project: SourceProject) {
@@ -33,9 +37,7 @@ export function discovered(project: SourceProject) {
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
-    const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
-    const project = new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits, true);
-    const discovery = discovered(project);
+    const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
     const bindings = bindProject(discovery.syntax, discovery.closure, discovery.prelude, discovery.reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
     return { ...discovery, syntax: bindings.syntax(), bindings };

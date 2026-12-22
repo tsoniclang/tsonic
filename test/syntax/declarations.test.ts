@@ -20,8 +20,8 @@ function refused(text: string, nodes: number, diagnostics = 0xffffffff) {
 }
 
 function only(reports: ReturnType<typeof reportsFor>, syntax: ReturnType<typeof syntaxFor>) {
-    const diagnostics = reports.rejection(syntax);
-    assert.equal(diagnostics.count(), 1);
+    const diagnostics = reports.rejection(syntax).diagnostics;
+    assert.equal(diagnostics.length, 1);
     return diagnostics.at(0);
 }
 
@@ -30,26 +30,30 @@ function sameSpan(span: { start(): number; end(): number }, start: number, end: 
     assert.equal(span.end(), end);
 }
 
+function sameSite(site: { readonly start: number; readonly end: number } | undefined, start: number, end: number) {
+    assert.deepEqual([site?.start, site?.end], [start, end]);
+}
+
 function single(text: string, code: string, start: number, end: number, nodes = 0xffffffff, diagnostics = 0xffffffff) {
     const { reports, syntax } = parsed(text, nodes, diagnostics);
     const diagnostic = only(reports, syntax);
-    assert.equal(diagnostic.code(), code);
-    sameSpan(diagnostic.span(), start, end);
+    assert.equal(diagnostic?.code, code);
+    sameSite(diagnostic.site, start, end);
     assert.equal(syntax.file(0).parsed.complete(), false);
     return { diagnostic, reports, syntax };
 }
 
 test("reports malformed signature delimiters", () => {
     const { diagnostic: colon } = single("//😃\r\n" + "export function main(: void {}", "SYN03", 27, 28);
-    assert.deepEqual([colon.expected(), colon.actual(), colon.line(), colon.column()], ["RParen", "Colon", 1, 21]);
+    assert.deepEqual([colon?.expected, colon?.actual, colon?.site.line, colon?.site.column], ["RParen", "Colon", 1, 21]);
     const { diagnostic: semicolon } = single("export function main(): void;", "SYN04", 28, 29);
-    assert.equal(semicolon.related().count(), 1);
-    sameSpan(semicolon.related().at(0).span(), 16, 20);
+    assert.equal(semicolon?.related.length, 1);
+    sameSite(semicolon?.related[0], 16, 20);
     const { diagnostic: atEnd } = single("export function main(): void", "SYN04", 28, 28);
-    assert.equal(atEnd.related().count(), 1);
-    sameSpan(atEnd.related().at(0).span(), 16, 20);
+    assert.equal(atEnd?.related.length, 1);
+    sameSite(atEnd?.related[0], 16, 20);
     const { diagnostic: brace, syntax: incomplete } = single("export function main(): void {", "SYN03", 30, 30);
-    assert.equal(brace.expected(), "RBrace");
+    assert.equal(brace?.expected, "RBrace");
     assert.equal(incomplete.childCount(incomplete.file(0).root()), 0);
     single("export function main(): void {} /*", "SYN01", 32, 34);
     single("export function main(): void {}\0", "SYN02", 31, 32);
@@ -57,23 +61,23 @@ test("reports malformed signature delimiters", () => {
 
 test("reports reserved names and statement bodies", () => {
     const { diagnostic: reserved } = single("export function var(): void {}", "SYN05", 16, 19);
-    assert.equal(reserved.spelling(), "var");
+    assert.equal(reserved?.spelling, "var");
     const { syntax: body } = single("export function main(): void { switch; }", "SYN06", 31, 37);
     assert.equal(body.childCount(body.file(0).root()), 0);
 });
 
 test("recovers missing bodies and keeps the last function", () => {
     const { reports, syntax } = parsed("function a(): void; function b(): void; export function main(): void {}");
-    const diagnostics = reports.rejection(syntax);
-    assert.equal(diagnostics.count(), 2);
-    assert.equal(diagnostics.at(0).code(), "SYN04");
-    sameSpan(diagnostics.at(0).span(), 18, 19);
-    assert.equal(diagnostics.at(0).related().count(), 1);
-    sameSpan(diagnostics.at(0).related().at(0).span(), 9, 10);
-    assert.equal(diagnostics.at(1).code(), "SYN04");
-    sameSpan(diagnostics.at(1).span(), 38, 39);
-    assert.equal(diagnostics.at(1).related().count(), 1);
-    sameSpan(diagnostics.at(1).related().at(0).span(), 29, 30);
+    const diagnostics = reports.rejection(syntax).diagnostics;
+    assert.equal(diagnostics.length, 2);
+    assert.equal(diagnostics[0]?.code, "SYN04");
+    sameSite(diagnostics[0]?.site, 18, 19);
+    assert.equal(diagnostics[0]?.related.length, 1);
+    sameSite(diagnostics[0]?.related[0], 9, 10);
+    assert.equal(diagnostics[1]?.code, "SYN04");
+    sameSite(diagnostics[1]?.site, 38, 39);
+    assert.equal(diagnostics[1]?.related.length, 1);
+    sameSite(diagnostics[1]?.related[0], 29, 30);
     assert.equal(syntax.file(0).parsed.complete(), false);
     assert.equal(syntax.childCount(syntax.file(0).root()), 1);
     sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 0)), 40, 71);
@@ -104,11 +108,11 @@ test("refuses nodes before scanning the trailing comment", () => {
     const blocked = refused(text, 4, 0);
     assert.deepEqual([blocked.nodeCount(), blocked.errorCount()], [1, 0]);
     const issue = blocked.limit();
-    assert.equal(issue.dimension(), "nodes");
-    assert.equal(issue.site().operation(), "function");
+    assert.equal(issue.usage.dimension.name, "nodes");
+    assert.equal(issue.charge.operation(), "function");
     const denied = refused(text, 5, 0);
     assert.deepEqual([denied.nodeCount(), denied.errorCount()], [5, 0]);
-    assert.equal(denied.limit().site().operation(), "SYN01");
+    assert.equal(denied.limit().charge.operation(), "SYN01");
     const { reports } = single(text, "SYN01", 32, 34, 5, 1);
     assert.equal(reports.nodeCount(), 5);
 });
@@ -143,7 +147,7 @@ test("a statement selection preserves the real condition, consequent extent and 
     assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).position);
     sameSpan(syntax.span(branch), text.indexOf("if ("), text.lastIndexOf(" return;"));
     sameSpan(syntax.span(alternative), text.lastIndexOf("if ("), text.lastIndexOf(" return;"));
-    assert.equal(refused(text, syntax.count() - 1).limit().dimension(), "nodes");
+    assert.equal(refused(text, syntax.count() - 1).limit().usage.dimension.name, "nodes");
     assert.equal(parsed(text, syntax.count()).syntax.count(), syntax.count());
 });
 
@@ -151,9 +155,9 @@ test("a missing conditional arm reports a missing statement and recovery reaches
     const prefix = "function f():void{if(true)return;else";
     const text = prefix + "} function next():void{}";
     const { syntax, diagnostic } = single(text, "SYN03", prefix.length, prefix.length + 1);
-    assert.equal(diagnostic.expected(), "Statement");
-    assert.equal(diagnostic.actual(), "RBrace");
-    assert.equal(diagnostic.production(), null);
+    assert.equal(diagnostic?.expected, "Statement");
+    assert.equal(diagnostic?.actual, "RBrace");
+    assert.equal(diagnostic?.production, null);
     assert.equal(syntax.definitionCount(), 1);
     assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(0))), "next");
 });

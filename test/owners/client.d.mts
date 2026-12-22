@@ -1,9 +1,7 @@
 // Owner-only assertions use the indicated grants when compiled into Tsonic.
 // JavaScript drives the calls through their emitted entry conventions.
-import type { Diagnostics, InputIssue, LimitIssue, ModuleKey, ProjectLimits, SourceProject, Span } from "../reader/client.mjs";
 import type { TokenKind, TypeKind } from "../reader/vocabulary.js";
 import type { Choice, List } from "./providers.mjs";
-export { Accepted, Diagnostics, EvaluationLimits, InputIssue, LimitIssue, Location, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject, Span } from "../reader/client.mjs";
 export type { TokenKind } from "../reader/vocabulary.js";
 export * from "./constants.mjs";
 export * from "./headers.mjs";
@@ -25,6 +23,103 @@ export type PassingMode = { readonly owner: "PassingMode" };
 export type ResultBindingId = { readonly owner: "ResultBindingId" };
 export type ValueRequirements = { readonly owner: "ValueRequirements" };
 
+export class SourceProject {
+    private constructor(); private readonly brand: void;
+}
+export class SourceLimits {
+    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32);
+    readonly modules: uint32;
+    readonly bytes: uint32;
+    readonly nodes: uint32;
+    readonly diagnostics: uint32;
+}
+export class AnalysisLimits {
+    constructor(depth: uint32, work: uint32, instances: uint32);
+    readonly depth: uint32;
+    readonly work: uint32;
+    readonly instances: uint32;
+}
+export class EvaluationLimits {
+    constructor(steps: uint32, frames: uint32, bytes: uint32);
+    readonly steps: uint32;
+    readonly frames: uint32;
+    readonly bytes: uint32;
+}
+export class ProjectLimits {
+    constructor(source: SourceLimits, analysis: AnalysisLimits, evaluation: EvaluationLimits);
+    readonly source: SourceLimits;
+    readonly analysis: AnalysisLimits;
+    readonly evaluation: EvaluationLimits;
+}
+export class ModuleKey {
+    constructor(instance: string, module: string);
+    readonly instance: string;
+    readonly module: string;
+    valid(): boolean;
+    compare(other: ModuleKey): int32;
+}
+export class Span {
+    private constructor(); private readonly brand: void;
+    key(): ModuleKey;
+    start(): uint32;
+    end(): uint32;
+    within(length: uint32): boolean;
+}
+export class InputIssue {
+    private constructor(); private readonly brand: void;
+    readonly code: string;
+    readonly field: string;
+    readonly key: ModuleKey | null;
+    readonly path: string | null;
+}
+export class Usage {
+    private constructor(); private readonly brand: void;
+    readonly dimension: { readonly name: string };
+    readonly used: uint32;
+    readonly ceiling: uint32;
+}
+export class LimitIssue {
+    private constructor(); private readonly brand: void;
+    readonly reason: string;
+    readonly usage: Usage;
+    readonly requested: ByteWidth;
+    readonly charge: Charge;
+}
+export interface SiteRow {
+    readonly instance: string;
+    readonly module: string;
+    readonly path: string;
+    readonly line: uint32;
+    readonly column: uint32;
+    readonly start: uint32;
+    readonly end: uint32;
+}
+export interface DiagnosticRow {
+    readonly code: string;
+    readonly site: SiteRow;
+    readonly spelling: string | null;
+    readonly production: string | null;
+    readonly expected: string | uint32 | null;
+    readonly actual: string | uint32 | null;
+    readonly related: readonly SiteRow[];
+}
+export interface TrailRow {
+    readonly instance: string | null;
+    readonly module: string | null;
+    readonly start: uint32 | null;
+    readonly end: uint32 | null;
+}
+export class Check {
+    private constructor(); private readonly brand: void;
+    readonly program: object | null;
+    readonly issue: { readonly code: string; readonly field: string; readonly instance: string | null; readonly module: string | null;
+        readonly path: string | null } | null;
+    readonly diagnostics: readonly DiagnosticRow[];
+    readonly limit: { readonly kind: string; readonly dimension: string; readonly used: uint32; readonly requested: ByteWidth;
+        readonly ceiling: uint32; readonly operation: string; readonly trail: readonly TrailRow[] } | null;
+    static invalid(issue: InputIssue): Check;
+    static limited(issue: LimitIssue): Check;
+}
 export class AdmittedProject {
     private constructor(); private readonly brand: void;
     limits(): ProjectLimits;
@@ -76,6 +171,10 @@ export class Charge {
     static decode(key: ModuleKey): Charge;
     static at(span: Span, operation: Activity): Charge;
     static diagnostic(code: DiagnosticCode, span: Span): Charge;
+    depth(): uint32;
+    operation(): string;
+    key(position: uint32): ModuleKey | null;
+    span(position: uint32): Span | null;
 }
 export class Closure {
     private readonly brand: void; constructor();
@@ -208,7 +307,7 @@ export class Reports {
     private readonly brand: void; constructor(limits: ProjectLimits, work: owned<Counter>);
     hasErrors(): boolean;
     errorCount(): uint32;
-    rejection(lines: Syntax): Diagnostics;
+    rejection(lines: Syntax): Check;
     stopped(): boolean;
     limit(this: owned<Reports>): LimitIssue;
     report(this: mut<Reports>, finding: owned<Finding>): boolean;
@@ -382,6 +481,19 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
+export function createProject(application: boolean, prelude: boolean): SourceProject;
+export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
+export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
+export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
+export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
+export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void;
+export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
+export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
+export function addContract(project: mut<SourceProject>, instance: string, module: string, revision: string, text: string): void;
+export function addOperation(project: mut<SourceProject>, start: uint32, mayFail: boolean, independent: boolean, reentrant: boolean): void;
+export function addParameter(project: mut<SourceProject>, normal: string, failure: string, retained: boolean, callback: string): void;
+export function requireCondition(project: mut<SourceProject>, condition: string, obligation: string | null): void;
+export function requireObligation(project: mut<SourceProject>, obligation: string): void;
 export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null;
 export function comparison(operator: NumericOperator): boolean;
@@ -389,7 +501,7 @@ export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<Sourc
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;
 export function exported(syntax: Syntax, node: NodeId): boolean;
 export function fits(start: uint32, width: uint32, length: uint32): boolean;
-export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Diagnostics;
+export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Check;
 export function newSpan(key: ModuleKey, start: uint32, end: uint32): Span;
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;

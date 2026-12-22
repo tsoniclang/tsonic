@@ -1,7 +1,9 @@
 import { owners } from "../reader/client.mjs";
-export { ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
 
 export const {
+    AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addContract, addModule, addOperation,
+    addParameter, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
+    requireObligation,
     PrerequisiteAnswer, numericTerm, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Literal, ModuleId,
     ModulePaths, NodeId, NumericBits, OrderedPositions, PairIndex, ParameterList, Problems, Reports, Scanner,
     SourceCursor, Substitutions, Syntax, TextIndex, TypeId, TypeList, Types, Uint32Vector, UnitSource, admit,

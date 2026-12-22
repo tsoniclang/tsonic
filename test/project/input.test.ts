@@ -1,123 +1,293 @@
 import {
-    ModuleId, ModuleKey, Problems, ProjectLimits, ProjectRoot, SourceInput, SourceProject, admit, isLeft,
-    leftValue, rightValue,
+    Check, ModuleId, ModuleKey, Problems, type SourceProject, addContract, addModule, addOperation, addParameter, addRoot, admit,
+    createProject, isLeft, leftValue, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
+    requireObligation, rightValue,
 } from "../owners/client.mjs";
+import { type Limits, type ModuleText, limit, projectOf, root } from "../fixtures/project.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluation } from "../fixtures/consumer.ts";
+
 const encoder = new TextEncoder();
-const moduleKey = (packageInstance: string, module: string): ModuleKey => new ModuleKey(packageInstance, module);
-const input = (key: ModuleKey, logicalPath: string, value: string | Uint8Array): SourceInput => new SourceInput(key, logicalPath, logicalPath, typeof value === "string" ? encoder.encode(value) : value, null);
-const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(ProjectRoot.application(root), inputs, [], new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff, 0xffff_ffff, evaluation), true);
+const main: ModuleText = { key: root(), bytes: "export function main(): void {}" };
+const wrongNumbers = [-1, 1.1, Infinity, NaN, 0x100000000];
 
-function reject(source: SourceProject, problems: Problems): void {
-    assert.equal(admit(source, problems) === null, true);
-    assert.equal(problems.stopped(), true);
-}
-
-function accept(source: SourceProject) {
-    const result = admit(source, new Problems());
+function accept(project: SourceProject) {
+    const result = admit(project, new Problems());
     if (result === null) throw new Error("admission failed");
     return result;
 }
 
-function inputIssue(problems: Problems) {
-    const choice = problems.issue();
+function refused(project: SourceProject, problems = new Problems()) {
+    assert.equal(admit(project, problems) === null, true);
+    assert.equal(problems.stopped(), true);
+    return problems;
+}
+
+function issueOf(project: SourceProject) {
+    const choice = refused(project).issue();
     assert.equal(isLeft(choice), true);
-    return leftValue(choice);
+    const check = Check.invalid(leftValue(choice));
+    assert.deepEqual([check.program, check.diagnostics.length, check.limit], [null, 0, null]);
+    if (check.issue === null) assert.fail("no issue");
+    return { ...check.issue };
 }
 
-function duplicateRejected(source: SourceProject, byteCap: number, key: ModuleKey): void {
-    const problems = new Problems();
-    reject(source, problems);
-    const issue = inputIssue(problems);
-    assert.equal(issue.code(), "IN04");
-    assert.equal(problems.remainingBytes(), byteCap);
-    assert.equal(issue.key()?.compare(key), 0);
+function invalid(project: SourceProject, code: string, field: string, key: ModuleKey | null = null, path: string | null = null): void {
+    assert.deepEqual(issueOf(project),
+        { code, field, instance: key?.instance ?? null, module: key?.module ?? null, path });
 }
 
-test("module cap rejects before reading rows", () => {
-    const root = moduleKey("app", "root");
-    class Unread extends Array<SourceInput> {
-        get 0(): SourceInput { throw new Error("row read before admission"); }
+function limitOf(problems: Problems) {
+    const choice = problems.issue();
+    assert.equal(isLeft(choice), false);
+    const check = Check.limited(rightValue(choice));
+    assert.deepEqual([check.program, check.diagnostics.length, check.issue], [null, 0, null]);
+    if (check.limit === null) assert.fail("no limit");
+    return { ...check.limit, trail: check.limit.trail.map(row => ({ ...row })) };
+}
+
+// A JavaScript caller can pass anything.
+function wrong<Value>(value: unknown): Value { return value as Value; }
+
+test("an application has one root, a library at least one, and both flags are truth values", () => {
+    invalid(createProject(true, true), "IN01", "root");
+    invalid(createProject(false, true), "IN01", "root");
+    const two = projectOf([root(), root()], [main]);
+    invalid(two, "IN01", "root");
+    const application = createProject(true, true);
+    for (const _ of [0, 1]) addRoot(application, "app", "entry");
+    invalid(application, "IN01", "root");
+    invalid(projectOf(new ModuleKey("", "entry"), [main]), "IN01", "root");
+    invalid(projectOf([root(), new ModuleKey("app", "\ud800")], [main, main]), "IN01", "root");
+    for (const flag of [0, 1, "", "false", null, {}]) {
+        const prelude = createProject(true, wrong(flag));
+        addRoot(prelude, "app", "entry");
+        invalid(prelude, "IN01", "prelude");
+        invalid(createProject(wrong(flag), true), "IN01", "root");
     }
-    const rows = new Unread(1);
-    const problems = new Problems();
-    reject(project(root, rows, 0, 10), problems);
-    assert.equal(isLeft(problems.issue()), false);
 });
 
-test("duplicate keys precede byte decoding in canonical order", () => {
-    const root = moduleKey("app", "root");
-    const duplicate = moduleKey("app", "entry");
-    duplicateRejected(project(root, [
-        new SourceInput(duplicate, "a.ts", "a.ts", Uint8Array.of(0xff), null),
-        input(duplicate, "b.ts", "ok")
-    ], 2, 5), 5, duplicate);
-    const mergeKey = moduleKey("app", "dup");
-    const rows = [
-        input(mergeKey, "first.ts", "x"), input(moduleKey("b", "one"), "b.ts", "x"),
-        input(moduleKey("b", "one"), "c.ts", "x"), input(mergeKey, "last.ts", "x")
-    ];
-    for (const order of [rows, [...rows].reverse()]) duplicateRejected(project(root, order, 4, 20), 20, mergeKey);
+test("a single root comes before the prelude and the limits, several roots after them and after the number of modules", () => {
+    const make = (keys: readonly ModuleKey[], prelude: unknown) => {
+        const project = createProject(false, wrong(prelude));
+        for (const key of keys) addRoot(project, key.instance, key.module);
+        addModule(project, "app", "entry", encoder.encode(""));
+        return project;
+    };
+    const bad = new ModuleKey("", "entry");
+    invalid(make([bad], 1), "IN01", "root");
+    invalid(make([bad], true), "IN01", "root");
+    invalid(make([root(), bad], 1), "IN01", "prelude");
+    const several = make([root(), bad], true);
+    invalid(several, "IN01", "limits");
+    limit(several, { modules: wrong<number>("1") });
+    invalid(several, "IN02", "modules");
+    limit(several, { modules: 0 });
+    assert.equal(limitOf(refused(several)).dimension, "modules");
+    limit(several);
+    invalid(several, "IN01", "root");
+    addModule(several, "app", "other", encoder.encode(""));
+    invalid(several, "IN01", "root");
+    mapModule(several, "", "", "", "");
+    invalid(several, "IN01", "root");
 });
 
-test("malformed key is reported before malformed paths", () => {
-    const root = moduleKey("app", "root");
-    const keyProblems = new Problems();
-    reject(project(root, [new SourceInput(new ModuleKey("", "entry"), "", "", encoder.encode("x"), null)], 1, 5), keyProblems);
-    const keyIssue = inputIssue(keyProblems);
-    assert.equal(keyIssue.code(), "IN03");
-    assert.equal(keyIssue.field(), "key");
-    const pathProblems = new Problems();
-    reject(project(root, [new SourceInput(moduleKey("app", "entry"), "", "entry.ts", encoder.encode("x"), null)], 1, 5), pathProblems);
-    assert.equal(inputIssue(pathProblems).field(), "logicalPath");
+test("each group of limits is required and each limit is an unsigned number of 32 bits", () => {
+    const make = () => { const project = createProject(true, true); addRoot(project, "app", "entry"); return project; };
+    const none = make();
+    invalid(none, "IN01", "limits");
+    limitSource(none, 1, 1, 1, 1);
+    invalid(none, "IN01", "limits");
+    limitAnalysis(none, 1, 1, 1);
+    invalid(none, "IN01", "evaluation");
+    limitEvaluation(none, 1, 1, 1);
+    assert.equal(accept(none).count(), 0);
+    const fields = { modules: "modules", bytes: "bytes", nodes: "nodes", diagnostics: "diagnostics", depth: "depth", work: "work",
+        instances: "instances", steps: "evaluationSteps", frames: "evaluationFrames", allocated: "evaluationBytes" };
+    for (const amount of [...wrongNumbers, "1", null, undefined]) {
+        for (const [name, field] of Object.entries(fields)) {
+            const project = make();
+            const limits: Limits = { [name]: wrong<number>(amount ?? {}) };
+            limit(project, limits);
+            invalid(project, "IN02", field);
+        }
+    }
 });
 
-test("invalid UTF8 after ample bytes and after a byte cut", () => {
-    const root = moduleKey("app", "b");
-    const rows = [input(moduleKey("app", "a"), "a.ts", "ok"),
-        new SourceInput(root, "b.ts", "b.ts", Uint8Array.of(0xff), null)];
-    const ample = new Problems();
-    reject(project(root, rows, 2, 10), ample);
-    assert.equal(inputIssue(ample).code(), "IN05");
+test("the number of modules is checked before the modules", () => {
+    const problems = refused(projectOf(root(), [{ key: new ModuleKey("", ""), bytes: "" }], { modules: 0, bytes: 10 }));
+    assert.deepEqual(limitOf(problems), {
+        kind: "budget", dimension: "modules", used: 0, requested: 1n, ceiling: 0, operation: "inventory",
+        trail: [{ instance: null, module: null, start: null, end: null }],
+    });
+});
+
+test("a wrong key of any module comes before a wrong path, and a path before the bytes", () => {
+    const noKey = { ...main, key: new ModuleKey("", "entry") };
+    const noPath = { ...main, logical: "" };
+    const noDisplay = { ...main, logical: "a.ts", diagnostic: wrong<string>(3) };
+    const noBytes = { ...main, bytes: wrong<string>([]) };
+    invalid(projectOf(root(), [noBytes, noDisplay, noPath, noKey]), "IN03", "key");
+    invalid(projectOf(root(), [noBytes, noDisplay, noPath]), "IN03", "logicalPath");
+    invalid(projectOf(root(), [noBytes, noDisplay]), "IN03", "diagnosticPath");
+    invalid(projectOf(root(), [noBytes]), "IN03", "utf8");
+});
+
+test("bytes are a view of memory that belongs to one thread and still exists", () => {
+    const detached = new Uint8Array(4);
+    structuredClone(detached, { transfer: [detached.buffer] });
+    for (const bytes of [detached, new Uint8Array(new SharedArrayBuffer(4)), new Int8Array(4), [], null]) {
+        const project = projectOf(root(), []);
+        addModule(project, "app", "entry", wrong(bytes));
+        invalid(project, "IN03", "utf8");
+    }
+});
+
+test("two modules with one key are refused before a text is decoded, whatever their order", () => {
+    const duplicate = new ModuleKey("app", "dup");
+    const row = (key: ModuleKey, bytes: string | Uint8Array): ModuleText => ({ key, bytes });
+    invalid(projectOf(root(), [row(duplicate, Uint8Array.of(0xff)), row(duplicate, "ok")]), "IN04", "key", duplicate);
+    const other = new ModuleKey("b", "one");
+    const rows = [row(duplicate, "x"), row(other, "x"), row(other, "x"), row(duplicate, "x")];
+    for (const order of [rows, [...rows].reverse()]) {
+        const problems = refused(projectOf(root(), order, { modules: 4, bytes: 20 }));
+        assert.equal(problems.remainingBytes(), 20);
+        invalid(projectOf(root(), order), "IN04", "key", duplicate);
+    }
+});
+
+test("a text that is not UTF-8 is refused after the modules before it were paid", () => {
+    const rows: ModuleText[] = [{ key: new ModuleKey("app", "a"), bytes: "ok" },
+        { key: root(), bytes: Uint8Array.of(0xff), logical: "b.ts", diagnostic: "src/b.ts" }];
+    const ample = refused(projectOf(root(), rows, { modules: 2, bytes: 10 }));
     assert.equal(ample.remainingBytes(), 7);
-    const cut = new Problems();
-    reject(project(root, rows, 2, 1), cut);
-    assert.equal(cut.stopped(), true);
+    invalid(projectOf(root(), rows), "IN05", "utf8", root(), "src/b.ts");
+    const cut = refused(projectOf(root(), rows, { modules: 2, bytes: 1 }));
     assert.equal(cut.remainingBytes(), 1);
-    reject(project(root, rows, 2, 10), cut);
-    const refusal = cut.issue();
-    assert.equal(isLeft(refusal), false);
-    const first = rightValue(refusal);
-    assert.equal(first.site().key()?.module(), "a");
-    assert.equal(first.used(), 0);
-    assert.equal(first.requested(), 2);
+    refused(projectOf(root(), rows, { modules: 2, bytes: 10 }), cut);
     assert.equal(cut.remainingBytes(), 1);
+    assert.deepEqual(limitOf(cut), {
+        kind: "budget", dimension: "bytes", used: 0, requested: 2n, ceiling: 1, operation: "decode",
+        trail: [{ instance: "app", module: "a", start: null, end: null }],
+    });
 });
 
-test("subview preserves exact text after buffer overwrite", () => {
-    const root = moduleKey("app", "entry");
-    const content = "α\r\n\0z";
+test("a mapping needs an owner, a specifier and a key, and all are counted before one is read", () => {
+    const make = (owner: string, specifier: string, instance: string, limits: Limits = {}) => {
+        const project = projectOf(root(), [main], limits);
+        mapModule(project, owner, specifier, instance, "entry");
+        return project;
+    };
+    invalid(make("", "name", "app"), "IN08", "mappings");
+    invalid(make("app", "", "app"), "IN08", "mappings");
+    invalid(make("app", "name", ""), "IN08", "mappings");
+    invalid(make("app", "name", wrong(null)), "IN08", "mappings");
+    assert.equal(accept(make("app", "name", "app")).count(), 1);
+    const refusal = limitOf(refused(make("", "", "", { work: 0 })));
+    assert.deepEqual([refusal.dimension, refusal.requested, refusal.operation], ["work", 1n, "inventory"]);
+});
+
+const declared = "export declare function use(value: string): void;\nexport declare function end(): void;\n";
+const second = declared.indexOf("export", 1);
+
+interface Written {
+    readonly key: ModuleKey;
+    readonly revision: string;
+    readonly text: string;
+    readonly operation: (project: SourceProject) => void;
+}
+
+function contracted(change: Partial<Written> = {}, limits: Limits = {}): SourceProject {
+    const project = projectOf(root(), [{ key: root(), bytes: declared }], limits);
+    const { key, revision, text, operation } = { key: root(), revision: "1", text: declared, operation: () => {}, ...change };
+    addContract(project, key.instance, key.module, revision, text);
+    addOperation(project, 0, true, true, false);
+    addParameter(project, "None", "Contents", true, "Retained");
+    operation(project);
+    return project;
+}
+
+test("a contract says for which module and text it was written", () => {
+    assert.equal(accept(contracted()).count(), 1);
+    for (const change of [{ key: new ModuleKey("app", "other") }, { key: new ModuleKey("", "entry") }, { revision: "" },
+        { text: declared + " " }]) invalid(contracted(change), "IN09", "external", root());
+});
+
+test("the operations of a contract have offsets in the text that rise, and flags that are truth values", () => {
+    assert.equal(accept(contracted({ operation: project => addOperation(project, second, false, false, true) })).count(), 1);
+    for (const start of [0, declared.length, ...wrongNumbers]) {
+        invalid(contracted({ operation: project => addOperation(project, start, false, false, false) }), "IN09", "external", root());
+    }
+    for (const position of [0, 1, 2]) {
+        const flags = [true, true, true];
+        flags[position] = wrong<boolean>(1);
+        const [first = true, middle = true, last = true] = flags;
+        invalid(contracted({ operation: project => addOperation(project, second, first, middle, last) }), "IN09", "external", root());
+    }
+    invalid(contracted({ operation: project => requireObligation(project, "") }), "IN09", "external", root());
+    assert.equal(accept(contracted({ operation: project => requireObligation(project, "the file is open") })).count(), 1);
+});
+
+test("a parameter uses the known names, and an obligation belongs to the condition that needs one", () => {
+    const parameters: [string, string, boolean, string][] = [["None", "None", false, "Never"], ["Contents", "Replace", true, "DuringCall"]];
+    for (const row of parameters) {
+        assert.equal(accept(contracted({ operation: project => addParameter(project, ...row) })).count(), 1);
+        for (const position of [0, 1, 2, 3]) {
+            const changed: [string, string, boolean, string] = [...row];
+            changed[position] = wrong<never>("other");
+            invalid(contracted({ operation: project => addParameter(project, ...changed) }), "IN09", "external", root());
+        }
+    }
+    const conditions: [string, string | null, boolean][] = [["None", null, true], ["None", "x", false], ["ExcludeSignedMinimum", null, true],
+        ["ExcludeSignedMinimum", "x", false], ["Residual", "x", true], ["Residual", "", false], ["Residual", null, false], ["other", null, false]];
+    for (const [name, obligation, valid] of conditions) {
+        const project = contracted({ operation: written => requireCondition(written, name, obligation) });
+        if (valid) assert.equal(accept(project).count(), 1);
+        else invalid(project, "IN09", "external", root());
+    }
+    invalid(contracted({ operation: project => {
+        addParameter(project, "other", "None", false, "Never");
+        requireCondition(project, "None", null);
+    } }), "IN09", "external", root());
+});
+
+test("the operations and the parameters are paid before they are read", () => {
+    const wrongRow = (project: SourceProject) => addParameter(project, "other", "None", false, "Never");
+    for (const work of [0, 1, 2]) {
+        assert.equal(limitOf(refused(contracted({ operation: wrongRow }, { work }))).dimension, "work");
+    }
+    invalid(contracted({ operation: wrongRow }, { work: 3 }), "IN09", "external", root());
+});
+
+test("what adds to the last row throws without one", () => {
+    const project = createProject(true, true);
+    assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
+    assert.throws(() => addContract(project, "app", "entry", "1", ""), /Nothing was added/);
+    addModule(project, "app", "entry", encoder.encode(""));
+    assert.throws(() => addOperation(project, 0, true, true, true), /no contract/);
+    addContract(project, "app", "entry", "1", "");
+    assert.throws(() => addParameter(project, "None", "None", false, "Never"), /Nothing was added/);
+    addOperation(project, 0, true, true, true);
+    assert.throws(() => requireCondition(project, "None", null));
+});
+
+test("a part of a buffer is decoded exactly and is not needed afterwards", () => {
+    const content = "\u03b1\r\n\0z";
     const encoded = encoder.encode(content);
-    const backing = new Uint8Array(encoded.length + 4);
-    backing.fill(0x7e);
+    const backing = new Uint8Array(encoded.length + 4).fill(0x7e);
     backing.set(encoded, 2);
-    const admitted = accept(project(root, [new SourceInput(root, "src/entry.ts", "entry.ts", backing.subarray(2, 2 + encoded.length), null)], 1, 100));
+    const bytes = backing.subarray(2, 2 + encoded.length);
+    const admitted = accept(projectOf(root(), [{ key: root(), bytes, logical: "src/entry.ts", diagnostic: "entry.ts" }]));
     backing.fill(0x20);
     const stored = admitted.unit(new ModuleId(0));
-    assert.equal(stored.key().compare(root), 0);
-    assert.equal(stored.logicalPath(), "src/entry.ts");
-    assert.equal(stored.text().content(), content);
+    assert.equal(stored.key().compare(root()), 0);
+    assert.deepEqual([stored.logicalPath(), stored.diagnosticPath(), stored.text().content()], ["src/entry.ts", "entry.ts", content]);
 });
 
-test("colliding concatenations retain canonical key order", () => {
-    const first = moduleKey("a", "bc");
-    const second = moduleKey("ab", "c");
-    const admitted = accept(project(first, [input(second, "second.ts", "x"), input(first, "first.ts", "x")], 2, 20));
+test("modules have the order of their keys, and both texts of a key count", () => {
+    const first = new ModuleKey("a", "bc"), last = new ModuleKey("ab", "c");
+    const admitted = accept(projectOf(first, [{ key: last, bytes: "x" }, { key: first, bytes: "x" }]));
     assert.equal(admitted.count(), 2);
-    assert.equal(admitted.rootAt(0).compare(first), 0);
-    const zero = admitted.keyAt(0), one = admitted.keyAt(1);
-    assert.equal(zero.compare(first), 0);
-    assert.equal(one.compare(second), 0);
+    assert.deepEqual([admitted.rootAt(0), admitted.keyAt(0), admitted.keyAt(1)].map(key => key.compare(first)), [0, 0, 1]);
+    assert.equal(admitted.keyAt(1).compare(last), 0);
 });

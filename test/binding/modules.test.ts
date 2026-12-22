@@ -1,14 +1,12 @@
 import {
-    ModuleKey, Problems, ProjectLimits, ProjectRoot, SourceInput, SourceProject, admit, isLeft, leftValue,
-    selectRoots,
+    ModuleKey, Problems, admit, isLeft, leftValue, selectRoots,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
-import { evaluation } from "../fixtures/consumer.ts";
+import { type ModuleText, projectOf } from "../fixtures/project.ts";
 import { test } from "node:test";
 
-const encoder = new TextEncoder();
-const validBytes = encoder.encode("export function main(): void {}");
-const invalidBytes = encoder.encode("export function main( {");
+const validText = "export function main(): void {}";
+const invalidText = "export function main( {";
 const keys = [
     new ModuleKey("a", "bc"),
     new ModuleKey("ab", "c"),
@@ -16,13 +14,14 @@ const keys = [
     new ModuleKey("b", "z"),
     new ModuleKey("c", "entry"),
 ];
-const emptyInputs: SourceInput[] = [];
-const inputs = keys.map((key, position) => new SourceInput(key, `module-${position}.ts`, "module.ts",
-    position === 2 ? invalidBytes : validBytes, null)).reverse();
-const limits = new ProjectLimits(5, 4096, 100, 16, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
+const emptyInputs: ModuleText[] = [];
+const inputs = keys.map((key, position) => ({
+    key, bytes: position === 2 ? invalidText : validText, logical: `module-${position}.ts`, diagnostic: "module.ts",
+})).reverse();
+const limits = { modules: 5, bytes: 4096, nodes: 100, diagnostics: 16 };
 
-function admitProject(root: ModuleKey, entries: SourceInput[], problems: Problems) {
-    const admitted = admit(new SourceProject(ProjectRoot.application(root), entries, [], limits, true), problems);
+function admitProject(root: ModuleKey, entries: readonly ModuleText[], problems: Problems) {
+    const admitted = admit(projectOf(root, entries, limits), problems);
     if (admitted === null) assert.fail("expected admitted project");
     return admitted;
 }
@@ -60,8 +59,8 @@ test("selectRoots reports missing roots as IN06", () => {
         const choice = problems.issue();
         assert.equal(isLeft(choice), true);
         const issue = leftValue(choice);
-        assert.equal(issue.code(), "IN06");
-        assert.equal(issue.key()?.compare(missing.request), 0);
+        assert.equal(issue?.code, "IN06");
+        assert.equal(issue.key?.compare(missing.request), 0);
     }
 });
 
@@ -75,6 +74,6 @@ test("selectRoots preserves stopped issue on reuse", () => {
     const failure = stoppedProblems.issue();
     assert.equal(isLeft(failure), true);
     const issue = leftValue(failure);
-    assert.equal(issue.code(), "IN06");
-    assert.equal(issue.key()?.compare(new ModuleKey("a", "z")), 0);
+    assert.equal(issue?.code, "IN06");
+    assert.equal(issue.key?.compare(new ModuleKey("a", "z")), 0);
 });

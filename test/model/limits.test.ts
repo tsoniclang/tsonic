@@ -1,10 +1,10 @@
 import {
-    Charge, Counter, ModuleKey, Problems, ProjectLimits, budgetBytes, budgetDiagnostics, budgetModules,
+    Charge, Counter, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
     budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan, rightValue,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluation } from "../fixtures/consumer.ts";
+import { limitsOf } from "../fixtures/project.ts";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
 const key = new ModuleKey("pkg", "mod");
@@ -18,8 +18,7 @@ const diagnostic = () => Charge.diagnostic(issueSYN03, declaration);
 
 function admission(bytes: number): Problems {
     const problems = new Problems();
-    const limits = new ProjectLimits(1, bytes, 0, 0, 1, 1, 0, evaluation);
-    assert.equal(problems.admitModules(limits, 1), true);
+    assert.equal(problems.admitModules(limitsOf({ modules: 1, bytes }), 1), true);
     return problems;
 }
 
@@ -40,14 +39,14 @@ test("all four dimensions reach their exact ceiling", () => {
         const issue = counter.admit(1, charge);
         assert.ok(issue);
         assert.equal(counter.used(), ceiling);
-        assert.equal(issue.kind(), "budget");
-        assert.equal(issue.dimension(), name);
-        assert.equal(issue.used(), ceiling);
-        assert.equal(issue.requested(), 1);
-        assert.equal(issue.ceiling(), ceiling);
-        assert.equal(issue.site().operation(), operation);
-        assert.deepEqual(issue.site().span(), span);
-        assert.equal(issue.site().key(), source);
+        assert.equal(issue.reason, "budget");
+        assert.equal(issue.usage.dimension.name, name);
+        assert.equal(issue.usage.used, ceiling);
+        assert.equal(issue.requested, 1n);
+        assert.equal(issue.usage.ceiling, ceiling);
+        assert.equal(issue.charge.operation(), operation);
+        assert.deepEqual(issue.charge.span(0), span);
+        assert.equal(issue.charge.key(0), source);
     }
 });
 
@@ -68,11 +67,11 @@ test("refusal at the remaining boundary is sticky for smaller retries", () => {
     assert.equal(reports.nodeCount(), 7);
     assert.equal(reports.stopped(), true);
     const issue = reports.limit();
-    assert.equal(issue.kind(), "budget");
-    assert.equal(issue.used(), 7);
-    assert.equal(issue.requested(), 4);
-    assert.equal(issue.ceiling(), 10);
-    assert.equal(issue.site().operation(), "function");
+    assert.equal(issue.reason, "budget");
+    assert.equal(issue.usage.used, 7);
+    assert.equal(issue.requested, 4n);
+    assert.equal(issue.usage.ceiling, 10);
+    assert.equal(issue.charge.operation(), "function");
 });
 
 test("uint32 maximum refuses overflow without wrapping", () => {
@@ -83,11 +82,11 @@ test("uint32 maximum refuses overflow without wrapping", () => {
     assert.ok(issue);
     assert.equal(counter.used(), 0xffff_fffe);
     assert.equal(counter.remaining(), 1);
-    assert.equal(issue.kind(), "budget");
-    assert.equal(issue.used(), 0xffff_fffe);
-    assert.equal(issue.requested(), 2);
-    assert.equal(issue.ceiling(), 0xffff_ffff);
-    assert.equal(issue.site().operation(), "decode");
+    assert.equal(issue.reason, "budget");
+    assert.equal(issue.usage.used, 0xffff_fffe);
+    assert.equal(issue.requested, 2n);
+    assert.equal(issue.usage.ceiling, 0xffff_ffff);
+    assert.equal(issue.charge.operation(), "decode");
 });
 
 test("zero cost fits at an exact ceiling", () => {
@@ -96,7 +95,7 @@ test("zero cost fits at an exact ceiling", () => {
     assert.equal(counter.admit(0, diagnostic()), null);
     assert.equal(counter.used(), 3);
     assert.equal(counter.remaining(), 0);
-    assert.equal(counter.admit(1, diagnostic())?.kind(), "budget");
+    assert.equal(counter.admit(1, diagnostic())?.reason, "budget");
 });
 
 test("physical capacity failure stops before budget is exhausted", () => {
@@ -105,14 +104,14 @@ test("physical capacity failure stops before budget is exhausted", () => {
     const issue = counter.capacity(25, functionSite());
     assert.equal(counter.used(), 10);
     assert.equal(counter.remaining(), 90);
-    assert.equal(issue.kind(), "capacity");
-    assert.equal(issue.dimension(), "nodes");
-    assert.equal(issue.used(), 10);
-    assert.equal(issue.requested(), 25);
-    assert.equal(issue.ceiling(), 100);
-    assert.equal(issue.site().key(), key);
-    assert.deepEqual(issue.site().span(), declaration);
-    assert.equal(issue.site().operation(), "function");
+    assert.equal(issue.reason, "capacity");
+    assert.equal(issue.usage.dimension.name, "nodes");
+    assert.equal(issue.usage.used, 10);
+    assert.equal(issue.requested, 25n);
+    assert.equal(issue.usage.ceiling, 100);
+    assert.equal(issue.charge.key(0), key);
+    assert.deepEqual(issue.charge.span(0), declaration);
+    assert.equal(issue.charge.operation(), "function");
 });
 
 test("capacity refusal remains sticky across later requests", () => {
@@ -124,9 +123,9 @@ test("capacity refusal remains sticky across later requests", () => {
     assert.equal(problems.capacity(key, 1), null);
     assert.equal(problems.remainingBytes(), 35);
     const issue = rightValue(problems.issue());
-    assert.equal(issue.kind(), "capacity");
-    assert.equal(issue.used(), 5);
-    assert.equal(issue.requested(), 20);
+    assert.equal(issue.reason, "capacity");
+    assert.equal(issue.usage.used, 5);
+    assert.equal(issue.requested, 20n);
 });
 
 test("invalid unsigned values are rejected before work", () => {
@@ -152,9 +151,9 @@ test("stopped admission ignores invalid unsigned retries", () => {
     assert.equal(problems.capacity(key, 0x1_0000_0000), null);
     assert.equal(problems.remainingBytes(), 0);
     const issue = rightValue(problems.issue());
-    assert.equal(issue.kind(), "budget");
-    assert.equal(issue.used(), 5);
-    assert.equal(issue.requested(), 1);
+    assert.equal(issue.reason, "budget");
+    assert.equal(issue.usage.used, 5);
+    assert.equal(issue.requested, 1n);
 });
 
 test("a whole function is admitted atomically before the next token", () => {
@@ -168,9 +167,9 @@ test("a whole function is admitted atomically before the next token", () => {
         if (ceiling === 5) continue;
         assert.equal(reports.admitNodes(chargeModule, 0, site), false);
         const first = reports.limit();
-        assert.deepEqual(first.site().span(), site);
-        assert.equal(first.site().operation(), "function");
-        assert.equal(first.used(), 1);
-        assert.equal(first.requested(), 4);
+        assert.deepEqual(first.charge.span(0), site);
+        assert.equal(first.charge.operation(), "function");
+        assert.equal(first.usage.used, 1);
+        assert.equal(first.requested, 4n);
     }
 });

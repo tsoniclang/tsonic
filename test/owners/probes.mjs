@@ -41,7 +41,7 @@ class Origin {
 function call(m) {
     switch (m.name) {
         case "newSpan": return "new Span(key, start, end)";
-        case "unitRejection": return "reports.rejection(new Lines(move(unit), move(cursor)))";
+        case "unitRejection": return "Check.rejected(reports.rejection(new Lines(move(unit), move(cursor))))";
         default: return m.name + "(" + m.args.map(p => p.type.startsWith("owned<") ? "move("+p.id+")" : p.id).join(", ") + ")";
     }
 }
@@ -73,6 +73,7 @@ export async function probes(map) {
                 for (const m of node.members) {
                     if (m.modifiers?.some(mod => mod.kind === ts.SyntaxKind.PrivateKeyword)) continue;
                     if (ts.isPropertyDeclaration(m)) {
+                        if (!/^\w+( \| null)?$/.test(m.type.getText(tree))) continue;
                         fields[owner][m.name.text] = m.type.getText(tree).replace(/ \| null$/, "");
                     } else {
                         const op = operation(owner,m,tree);
@@ -119,6 +120,8 @@ export async function probes(map) {
                 + " const failure = move(view).issue();"
                 + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"
                 + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
+        } else if (m.owner === "Reports" && m.name === "rejection") {
+            lines.push(body(m, new Set()).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
         } else if (m.owner === "Finding") {
             lines.push(body(m, new Set())
                 .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")

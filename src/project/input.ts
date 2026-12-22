@@ -128,20 +128,22 @@ function readCatalog(inputs: List<SourceInput>, problems: mut<Problems>): Catalo
     return move(catalog);
 }
 
+// The keys of several roots are read only after the number of modules was admitted, because it bounds them.
 export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
     if (problems.stopped()) return null;
     const size = rowCount(project.roots);
-    if (!validFlag(project.application) || size === 0 || (project.application && size !== 1)) {
+    if (!validFlag(project.application) || size === 0 || (project.application && size !== 1)
+        || (size === 1 && !rowAt(project.roots, 0).valid())) {
         return problems.invalid(InputIssue.envelope("root"));
     }
     if (!validFlag(project.prelude)) return problems.invalid(InputIssue.envelope("prelude"));
-    const roots = readRoots(project, problems);
-    if (roots === null) return null;
     const limits = checkedLimits(project.limits, problems);
     if (limits === null) return null;
     const count = rowCount(project.inputs);
     if (!problems.admitModules(limits, count)) return null;
     if (size > 1 && size > count) return problems.invalid(InputIssue.envelope("root"));
+    const roots = readRoots(project, problems);
+    if (roots === null) return null;
     const routes = readMappings(project.mappings, problems);
     if (routes === null) return null;
     const catalog = readCatalog(project.inputs, problems);

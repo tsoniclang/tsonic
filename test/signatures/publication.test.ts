@@ -72,9 +72,9 @@ test("a wrong scalar domain fails the exact use and its dependent without a seco
     const through = answer(outer, PrerequisiteAnswer.dependency(request(outer), inner));
     assert.equal(through.failure()?.position, extent.site().position);
     assert.equal(reports.errorCount(), 1);
-    const diagnostic = reports.rejection(syntax).at(0);
-    assert.equal(diagnostic.code(), "KIND03");
-    assert.equal(diagnostic.span().start(), chain.indexOf("size"));
+    const diagnostic = reports.rejection(syntax).diagnostics[0];
+    assert.equal(diagnostic?.code, "KIND03");
+    assert.equal(diagnostic?.site.start, chain.indexOf("size"));
     assert.throws(() => headers.publish(reports), /Incomplete/);
 });
 
@@ -152,7 +152,7 @@ test("failed admission while answering a request cannot produce an empty success
     const state = headers.complete(bindings, key, reply, reports);
     assert.equal(state.failure()?.position, pending.site().position);
     assert.throws(() => headers.publish(reports), /Incomplete/);
-    assert.equal(reports.limit().dimension(), "diagnostics");
+    assert.equal(reports.limit().usage.dimension.name, "diagnostics");
 });
 
 test("a published implementation and its required signature stay specific to the claiming class", () => {

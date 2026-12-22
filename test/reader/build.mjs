@@ -15,18 +15,13 @@ const options = linked ? linked.target : {};
 const fields = {};
 const contract = await operations();
 const stages = process.argv.includes("--stages");
-if (stages) {
-    const available = new Set([
-        "ChargeSite", "Diagnostic", "Diagnostics", "EvaluationLimits", "ExternalModule", "ExternalOperation",
-        "ExternalParameter", "InputIssue", "LimitIssue", "Location", "ModuleKey", "ModuleMapping", "ProjectLimits",
-        "ProjectRoot", "RelatedSites", "SourceInput", "SourceProject", "Span",
-    ]);
-    contract.classes = contract.classes.filter(name => available.has(name));
-    contract.methods = contract.methods.filter(method => available.has(method.owner));
+if (stages) contract.methods = [];
+const files = new Map();
+if (!stages) {
+    const text = source(contract);
+    await writeFile(join(root,path), text);
+    files.set(path, text);
 }
-const text = source(contract, stages ? "@index" : "@tsonic/host");
-await writeFile(join(root,path), text);
-const files = new Map([[path, text]]);
 const mappings = new Map();
 if (owners) {
     const { probes } = await import("../owners/probes.mjs");

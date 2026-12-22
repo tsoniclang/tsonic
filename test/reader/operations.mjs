@@ -57,9 +57,6 @@ export function body(method, vocabulary) {
     if (ctor && owner === "ExternalOperation") {
         actuals.splice(2, 4, "new ExternalBehavior(failure, affinity, reentrant, obligation)");
     }
-    if (ctor && owner === "ProjectLimits") {
-        actuals.splice(0, 7, "new SourceLimits(modules, bytes, nodes, diagnostics)", "new AnalysisLimits(depth, work, instances)");
-    }
     const output = type(result).replace(", this>", ", view>");
     const statement = output === "void" ? "" : "return ";
     return "export function " + symbol(method) + "(" + params.join(", ") + "): " + output

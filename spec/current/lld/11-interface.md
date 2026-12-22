@@ -10,11 +10,11 @@ File names are relative to `src` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| public/check (not written yet) | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
-| public/issue (not written yet) | `IssueRow` | checking an input |
-| public/diagnostic (not written yet) | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
-| public/limit (not written yet) | `LimitRow`, `TrailRow` | charging |
-| public/program (not written yet) | `ModuleRow`, `EntryRow` | anything else about a program |
+| public/check | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
+| public/issue | `IssueRow` | checking an input |
+| public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
+| public/limit | `LimitRow`, `TrailRow` | charging |
+| public/program | `ModuleRow`, `EntryRow` | anything else about a program |
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
 

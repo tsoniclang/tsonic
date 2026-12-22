@@ -1,9 +1,8 @@
 import { bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ProjectLimits, ProjectRoot, SourceProject } from "../reader/client.mjs";
-import { evaluation, root, source } from "../fixtures/consumer.ts";
-import { discovered, resolved } from "../fixtures/declarations.ts";
+import { discovered, entry, resolved } from "../fixtures/declarations.ts";
+import { projectOf, root } from "../fixtures/project.ts";
 
 test("layout uses only physically stored slots and reports the exact expanding edge before any body work", () => {
     const pair = "class Pair<A,B> {item:B;}";
@@ -11,11 +10,11 @@ test("layout uses only physically stored slots and reports the exact expanding e
     const bad = start + "class Bad<T> {item:Wrap<Bad<Pair<T,T>>>;}";
     const { reports, syntax } = resolved(bad);
     assert.equal(reports.errorCount(), 1);
-    const issue = reports.rejection(syntax).at(0);
-    assert.equal(issue.code(), "SIG06");
-    assert.equal(issue.span().start(), bad.indexOf("Wrap<Bad"));
-    assert.equal(issue.span().end(), bad.lastIndexOf(";"));
-    assert.equal(issue.related().at(0).span().start(), bad.indexOf("Bad<T>"));
+    const issue = reports.rejection(syntax).diagnostics[0];
+    assert.equal(issue?.code, "SIG06");
+    assert.equal(issue?.site.start, bad.indexOf("Wrap<Bad"));
+    assert.equal(issue?.site.end, bad.lastIndexOf(";"));
+    assert.equal(issue?.related[0]?.start, bad.indexOf("Bad<T>"));
     const valid = start + "class Valid<T> {item:Pair<Valid<T>,Wrap<Wrap<T>>>;}";
     assert.equal(resolved(valid).reports.errorCount(), 0);
     assert.equal(resolved(start + "@reference class Link<T> {item:Wrap<Link<T>>;}").reports.errorCount(), 0);
@@ -49,8 +48,8 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const text = "class Inner<T>{value:T;} class Outer {x:Inner<boolean | string>;}";
     const size = resolved(text).syntax.count();
     const run = (work: number) => {
-        const limits = new ProjectLimits(1, text.length, size, 0, 20, work, 0xffff_ffff, evaluation);
-        const { closure, syntax, reports } = discovered(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits, true));
+        const limits = { modules: 1, bytes: text.length, nodes: size, diagnostics: 0, depth: 20, work };
+        const { closure, syntax, reports } = discovered(projectOf(root(), [entry(text)], limits));
         const bindings = bindProject(syntax, closure, true, reports);
         assert.ok(bindings);
         const headers = resolveHeaders(bindings, reports);
@@ -68,9 +67,9 @@ test("every storage work cut is sticky and separate from alias or signature admi
         assert.equal(reports.stopped(), true);
         assert.equal(resolveHeaders(bindings, reports), null);
         const issue = reports.limit();
-        if (issue.site().operation() !== "storage") continue;
-        assert.equal(issue.dimension(), "work");
-        stops.push(issue.site().span()?.start() ?? -1);
+        if (issue.charge.operation() !== "storage") continue;
+        assert.equal(issue.usage.dimension.name, "work");
+        stops.push(issue.charge.span(0)?.start() ?? -1);
     }
     assert.equal(completed, true);
     assert.deepEqual(stops, [text.indexOf("T;"), ...Array.from({ length: 7 }, () => text.indexOf("Inner<boolean"))]);

@@ -1,0 +1,49 @@
+import type { uint32 } from "tsonic/core";
+import { move } from "tsonic/core";
+import { Charge } from "../../src/diagnostics/charge.js";
+import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Unsupported,
+    Wanted } from "../../src/diagnostics/detail.js";
+import { budgetEvaluationSteps } from "../../src/diagnostics/dimensions.js";
+import { LimitIssue, Usage } from "../../src/diagnostics/refusal.js";
+import { actualValue, expectedValue, productionName, writtenName } from "../../src/diagnostics/detail.js";
+import { requestWidth } from "../../src/platform/input.js";
+import { appendRow, createList } from "../../src/platform/list.js";
+import { Check } from "../../src/public/check.js";
+import { ModuleKey } from "../../src/source/project.js";
+import { Span } from "../../src/source/span.js";
+
+function span(module: string, start: uint32): Span { return new Span(new ModuleKey("app", module), start, start + 1); }
+
+// A constant of `inner` needs one of `middle`, and that is needed by one of `outer`.
+export function nested(): Check {
+    let requests = createList<Span>();
+    appendRow(requests, span("outer", 10));
+    appendRow(requests, span("middle", 20));
+    const charge = Charge.evaluation(span("inner", 30), move(requests), 2);
+    return Check.limited(LimitIssue.budget(new Usage(budgetEvaluationSteps, 7, 8), requestWidth(4), move(charge)));
+}
+
+export class Facts {
+    readonly spelling: string | null;
+    readonly production: string | null;
+    readonly expected: string | uint32 | null;
+    readonly actual: string | uint32 | null;
+
+    constructor(detail: Detail) {
+        this.spelling = writtenName(detail);
+        this.production = productionName(detail);
+        this.expected = expectedValue(detail);
+        this.actual = actualValue(detail);
+    }
+}
+
+const code = new DiagnosticCode("CODE", 1);
+
+export function plain(): Facts { return new Facts(code); }
+export function reference(): Facts { return new Facts(new Reference(code, "name")); }
+export function expectedName(): Facts { return new Facts(new ExpectedName(code, "wanted", "name")); }
+export function wanted(): Facts { return new Facts(new Wanted(code, 3)); }
+export function difference(): Facts { return new Facts(new Difference(code, 1, "found")); }
+export function fault(): Facts { return new Facts(new FaultReport(code, "Overflow")); }
+export function decorator(): Facts { return new Facts(new Decorator(code, "mark")); }
+export function unsupported(): Facts { return new Facts(new Unsupported(code, "Statement", "Word")); }

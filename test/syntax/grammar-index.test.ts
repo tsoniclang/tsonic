@@ -1,7 +1,7 @@
-import { Counter, ProjectLimits, Reports, budgetWork, parseModule } from "../owners/client.mjs";
+import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluation } from "../fixtures/consumer.ts";
+import { limitsOf } from "../fixtures/project.ts";
 import { parsed } from "../fixtures/declarations.ts";
 import { unitOf } from "../fixtures/unit.ts";
 
@@ -66,7 +66,7 @@ test("an absent operand cannot attach to a bare return or swallow a complete nex
 
 function parse(body: string, nodes: number, depth: number) {
     const unit = unitOf("function test():void{" + body + "}");
-    const reports = new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, 0, depth, 0xffff_ffff, 1, evaluation),
+    const reports = new Reports(limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes, diagnostics: 0, depth }),
         new Counter(budgetWork, 0xffff_ffff));
     const file = parseModule(unit, reports);
     assert.equal(file === null, reports.stopped());
@@ -82,18 +82,18 @@ test("each bracket admission precedes its operand; only nested brackets spend si
         const success = parse(text, nodes, levels);
         assert.equal(success.stopped(), false);
         assert.equal(success.nodeCount(), nodes);
-        assert.equal(parse(text, nodes - 1, levels).limit().dimension(), "nodes");
-        assert.equal(parse(text, nodes, levels - 1).limit().dimension(), "depth");
+        assert.equal(parse(text, nodes - 1, levels).limit().usage.dimension.name, "nodes");
+        assert.equal(parse(text, nodes, levels - 1).limit().usage.dimension.name, "depth");
     }
     const nodes = 7 + 2 * depth;
     const oversized = "base[".repeat(10_000) + "slot" + "]".repeat(10_000) + ";";
     const refusal = parse(oversized, 20_007, 10_000).limit();
-    assert.deepEqual([refusal.dimension(), refusal.used(), refusal.ceiling()], ["depth", depth, depth]);
+    assert.deepEqual([refusal.usage.dimension.name, refusal.usage.used, refusal.usage.ceiling], ["depth", depth, depth]);
     for (const dimension of ["depth", "nodes"]) {
         const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit();
-        assert.equal(cut.dimension(), dimension);
-        assert.equal(cut.site().operation(), "expression");
-        assert.equal(cut.site().span()?.start(), "function test():void{base".length);
+        assert.equal(cut.usage.dimension.name, dimension);
+        assert.equal(cut.charge.operation(), "expression");
+        assert.equal(cut.charge.span(0)?.start(), "function test():void{base".length);
     }
-    assert.equal(parse("base[/*", 4, 1).limit().site().operation(), "SYN01");
+    assert.equal(parse("base[/*", 4, 1).limit().charge.operation(), "SYN01");
 });

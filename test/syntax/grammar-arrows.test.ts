@@ -1,7 +1,9 @@
-import { Counter, ProjectLimits, Reports, budgetWork, parseModule } from "../owners/client.mjs";
+import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluation, good } from "../fixtures/consumer.ts";
+import { limitsOf } from "../fixtures/project.ts";
+
+const good = "export function main(): void {}";
 import { parsed } from "../fixtures/declarations.ts";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
@@ -187,7 +189,7 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const unit = unitOf(text);
     const limited = reportsFor(unit, syntax.count() - 1);
     assert.equal(parseModule(unit, limited) === null, true);
-    assert.equal(limited.limit().dimension(), "nodes");
+    assert.equal(limited.limit().usage.dimension.name, "nodes");
     const call = expression("read<| Box<| A | B> | undefined>(item)");
     const inputs = call.syntax.typeArguments(call.root);
     assert.ok(inputs);
@@ -214,7 +216,7 @@ test("expression and block arrows keep outer depth active to the last level", ()
         const depth = levels * (block ? 2 : 1);
         const nodes = 7 + levels * (block ? 5 : 3);
         const parse = (limit: number, size: number) => {
-            const reports = new Reports(new ProjectLimits(1, unit.text().byteLength, size, 0, limit, 0xffff_ffff, 1, evaluation),
+            const reports = new Reports(limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes: size, diagnostics: 0, depth: limit }),
                 new Counter(budgetWork, 0xffff_ffff));
             const file = parseModule(unit, reports);
             assert.equal(file === null, reports.stopped());
@@ -223,7 +225,7 @@ test("expression and block arrows keep outer depth active to the last level", ()
         const valid = parse(depth, nodes);
         assert.equal(valid.stopped(), false);
         assert.equal(valid.nodeCount(), nodes);
-        assert.equal(parse(depth - 1, nodes).limit().dimension(), "depth");
-        assert.equal(parse(depth, nodes - 1).limit().dimension(), "nodes");
+        assert.equal(parse(depth - 1, nodes).limit().usage.dimension.name, "depth");
+        assert.equal(parse(depth, nodes - 1).limit().usage.dimension.name, "nodes");
     }
 });
