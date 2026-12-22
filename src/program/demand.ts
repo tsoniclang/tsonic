@@ -26,14 +26,16 @@ function selectedKey(target: Selected): InstanceKey {
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
-    private readonly bindings: borrow<Bindings, bindings>;
+    readonly bindings: borrow<Bindings, bindings>;
     layouts: origins<Layouts, bindings>;
     promises: Promises;
+    private readonly symbolic: boolean;
     private keys: Keys;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
 
-    constructor(bindings: Bindings) {
+    constructor(bindings: Bindings, symbolic: boolean) {
+        this.symbolic = symbolic;
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
@@ -63,14 +65,17 @@ export class Demand {
     reserveDefinition(this: mut<Demand>, headers: Headers, declaration: DeclarationId,
         reports: mut<Reports>): InstanceId | null {
         const owner = declaredOwner(this.bindings, headers, declaration);
-        return this.reserve(new InstanceKey(declaration, owner, noArguments), reports);
+        const key = new InstanceKey(declaration, owner, noArguments);
+        // Private ordinary definitions are checked once regardless of reachability.
+        return this.published === null ? this.reserve(key, reports) : this.keys.intern(key);
     }
 
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
         const previous = this.keys.lookup(key);
         if (previous !== null) return previous;
         const site = this.span(this.bindings.declaration(key.declaration).name);
-        if (this.published === null && !reports.admitInstance(site)) return null;
+        // A private definition can still request an unbounded family of applications.
+        if (!this.symbolic && !reports.admitInstance(site)) return null;
         return this.keys.intern(key);
     }
 
