@@ -1,0 +1,32 @@
+# Low-level design
+
+The [high-level design](../HLD.md) says what the compiler consists of. These files say how each part is built. A file is written and agreed before the code of its part.
+
+| Part | Contents | File | State |
+| ---: | --- | --- | --- |
+| 1 | base, source, diagnostics, syntax, names, types, signatures | 01-source-to-signatures.md | being written |
+| 2 | functions, numbers, strings, locals, branches, loops | 02-functions.md | |
+| 3 | classes, moves, copies, borrows, origins, releases | 03-ownership.md | |
+| 4 | unions, narrowing, coalescing, fixed arrays | 04-unions.md | |
+| 5 | generics, interfaces, instances, overloads, operators | 05-generics.md | |
+| 6 | closures, retention | 06-closures.md | |
+| 7 | constants and compile-time evaluation | 07-evaluation.md | |
+| 8 | failure, protected regions, `using`, finish | 08-failure.md | |
+| 9 | tasks, sequences, locks, thread transfer, external modules | 09-concurrency.md | |
+| 10 | the compiler compiles itself | 10-self-build.md | |
+| | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-javascript | |
+
+## Contents of a file
+
+1. Files, with one line each: what the file owns and what it must not do.
+2. Data types with their fields.
+3. Main functions with inputs and outputs.
+4. The language rules that the part decides, with their codes.
+5. Tests.
+6. Open questions.
+
+A file does not repeat the high-level design. It stays short enough to be read before a review.
+
+## Changing the design
+
+Work that does not fit the design stops. The design is changed in a commit of its own that gives the reason, the change is agreed, and then the code is finished. In a review, code that differs from the design is a defect.

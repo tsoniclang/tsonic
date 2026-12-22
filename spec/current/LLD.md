@@ -1,5 +1,7 @@
 # Frontend implementation contract
 
+> This chapter describes the compiler before the redesign. The [high-level design](HLD.md) and the [low-level design](lld/README.md) apply to new code. Each section here is removed when the part that replaces it is complete.
+
 This is the low-level design. The names below define the responsibilities
 and required data, not a request to create empty files. [Checker](CHECKER.md)
 specifies the analysis algorithms. [Language](LANGUAGE.md) specifies meaning.

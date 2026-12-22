@@ -1,5 +1,7 @@
 # Checker ownership and module contracts
 
+> This chapter describes the compiler before the redesign. The [high-level design](HLD.md) and the [low-level design](lld/README.md) apply to new code. Each section here is removed when the part that replaces it is complete.
+
 Design from the decisions the compiler must make, not the files or receiver
 methods of another compiler. The implementation is new handwritten portable
 source. No imported checker, generated starting tree, Go package layout,

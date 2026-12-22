@@ -25,7 +25,8 @@ are not fallback behavior.
 
 **Compiler and delivery**
 - [High-level architecture](HLD.md)
-- [Low-level design and public contracts](LLD.md)
+- [Low-level design, by part](lld/README.md)
+- [Low-level design before the redesign](LLD.md)
 - [Checker decomposition and module contracts](MODULES.md)
 - [Portable compiler implementation and self-hosting](SELF-HOSTING.md)
 - [Checking, flow analysis and termination](CHECKER.md)
