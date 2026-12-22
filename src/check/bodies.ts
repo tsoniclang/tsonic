@@ -16,7 +16,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
@@ -328,11 +328,11 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (!builder.preparation.pending()) {
             builder.preparation.clearArrows();
             if (initializer !== null) {
-                if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, scopes, null);
+                if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, move(scopes), null);
                 else values.unavailable(root);
             } else if (complete) {
                 const signature = headers.callableType(syntax, id);
-                builder.complete(syntax, scopes, new CheckedBody(id, definition, root, signature, headers.bodyResult(syntax, id, signature)));
+                builder.complete(syntax, move(scopes), new CheckedBody(id, definition, root, signature, headers.bodyResult(syntax, id, signature)));
             }
             return !reports.stopped();
         }

@@ -81,12 +81,6 @@ export class LocalFlow {
         return this.exits.record(node, boundary, close);
     }
 
-    takeExits(this: mut<LocalFlow>): OperandExits | null {
-        const exits = this.exits;
-        this.exits = null;
-        return exits;
-    }
-
     forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
 
     beginTest(this: mut<LocalFlow>): void { if (this.facts !== null) this.facts.beginTest(); }

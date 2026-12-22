@@ -12,6 +12,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { OperandExits } from "./operand-exits.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -373,9 +374,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
         }
-        if (fresh !== null && fresh.kind === "Comptime" && cursor.checkPlaces
-            && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers, syntax.argument(node, 0), cursor.inactive, reports,
-                null)) fresh = null;
+        if (fresh !== null && fresh.kind === "Comptime" && cursor.checkPlaces) {
+            let exits: OperandExits | null = null;
+            if (!checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers,
+                syntax.argument(node, 0), cursor.inactive, reports, exits)) fresh = null;
+        }
         if (!trial && !initializer && fresh !== null && fresh.kind === "ExternalCall"
             && !checkConditions(syntax, builder, headers, locals.constants(), node, fresh.target, reports)) fresh = null;
         if (!initializer && (fresh !== null && (fresh.kind === "Arithmetic" || fresh.kind === "Compound")) && shift(fresh.operator)) {
@@ -522,9 +525,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 // visits. Start ordered access at the statement's entry.
                 const continues = locals.writes.live();
                 locals.writes.enter(visit.inactiveRoot === null);
-                const exits = locals.takeExits();
                 const valid = checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers, root, cursor.inactive,
-                    reports, exits);
+                    reports, locals.exits);
+                locals.exits = null;
                 locals.writes.enter(continues);
                 if (!valid) return null;
             }

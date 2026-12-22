@@ -10,7 +10,7 @@ import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -359,7 +359,7 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>, exits: owned<OperandExits | null>): boolean {
+    reports: mut<Reports>, exits: mut<OperandExits | null>): boolean {
     let held = new Grants(exits !== null && exits.suspends());
     const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, handlers, root, inactive, reports, held, exits);
     if (valid) held.complete();

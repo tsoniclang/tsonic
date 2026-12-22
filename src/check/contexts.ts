@@ -13,6 +13,7 @@ import type { Initialization } from "./initialization.js";
 import { Replacements } from "./receiver.js";
 import { AggregateTable, type ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
+import { editLast } from "../platform/stack.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
@@ -601,7 +602,7 @@ export class BodyBuilder {
     replacements: Replacements;
     continuations: Continuations;
     releases: Releases;
-    private checking: CheckedScopes | null;
+    private checking: boolean;
     private releaseRoots: DeclarationList | null;
     private payloads: NodeList;
     substitutions: Substitutions;
@@ -623,7 +624,7 @@ export class BodyBuilder {
         this.replacements = new Replacements();
         this.continuations = new Continuations();
         this.releases = new Releases();
-        this.checking = null;
+        this.checking = false;
         this.releaseRoots = null;
         this.substitutions = new Substitutions(null);
         this.instances = new Instances();
@@ -1043,25 +1044,25 @@ export class BodyBuilder {
     }
 
     openScopes(this: mut<BodyBuilder>, declaration: DeclarationId, first: ScopeId | null): void {
-        if (this.checking !== null) throw new Error("Unfinished scope inventory");
-        this.checking = new CheckedScopes(declaration, first);
+        if (this.checking) throw new Error("Unfinished scope inventory");
+        appendRow(this.inventories, new CheckedScopes(declaration, first));
+        this.checking = true;
     }
 
     activeScopes(): borrow<CheckedScopes> {
-        if (this.checking === null) throw new Error("Missing scope inventory");
-        return this.checking;
+        if (!this.checking) throw new Error("Missing scope inventory");
+        return rowAt(this.inventories, rowCount(this.inventories) - 1);
     }
 
     editScopes(this: mut<BodyBuilder>): mut<CheckedScopes> {
-        if (this.checking === null) throw new Error("Missing scope inventory");
-        return this.checking;
+        if (!this.checking) throw new Error("Missing scope inventory");
+        return editLast(this.inventories);
     }
 
     takeScopes(this: mut<BodyBuilder>): CheckedScopes {
-        if (this.checking === null) throw new Error("Missing scope inventory");
-        const scopes = this.checking;
-        this.checking = null;
-        return scopes;
+        if (!this.checking) throw new Error("Missing scope inventory");
+        this.checking = false;
+        return popRow(this.inventories);
     }
 
     checkedInventory(declaration: DeclarationId): ScopeTableId | null {
@@ -1081,8 +1082,8 @@ export class BodyBuilder {
     private inventoryAt(site: NodeId): ScopeTableId | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
-        if (this.checking !== null && !this.preparation.checkingArrow()
-            && this.checking.declaration.index() + 1 === owner) return currentInventory;
+        if (this.checking && !this.preparation.checkingArrow()
+            && this.activeScopes().declaration.index() + 1 === owner) return currentInventory;
         return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
     }
 
