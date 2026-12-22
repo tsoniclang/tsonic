@@ -68,7 +68,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
 | all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
 
-**Terminal methods.** The body of a `@finish` method has its receiver as an unfinished object with all fields `Full` from the start, and never completes it. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+**Terminal methods.** The body of a `@finish` method has its receiver as an unfinished object with all fields `Full` from the start, and never completes it. Its fields are released one by one and the hook never runs. A field that must itself be finished can be taken for good. An ordinary field left empty is a hole (MOVE02). Moving the receiver itself is FINISH03.
 
 **Where a finding is.**
 
@@ -282,7 +282,7 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
 - A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the whole destination for the duration of the value.
-- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
+- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
 - For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
 - A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.
 
@@ -302,4 +302,4 @@ Use the public project entry and real emitted modules for construction, reads an
 
 ## 10. Open questions
 
-The review covers the duration of the compound assignment loan and the split between construction and verification. Changes to the core shapes require agreement with both consumers.
+Changes to the core shapes require agreement with both consumers.
