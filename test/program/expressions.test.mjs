@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
-let check, routine;
+let check, routine, constructorBody;
 before(async () => {
     const client = await compileClient("test/program/expressions.tsonic.ts");
+    constructorBody = (field, body) => client.expression(Buffer.from(
+        "class Box { " + field + " constructor(i: mut<int32>, flag:boolean) { " + body + " } }"));
     routine = (body, result = "int32", parameters = "") => client.expression(Buffer.from(
         "export function run(" + parameters + "): " + result + " {" + body + "}"));
     check = (result, value, declarations = "") => client.expression(Buffer.from(
@@ -126,4 +128,15 @@ test("moving a whole const, a field, and a loan require different grants", () =>
     assert.equal(routine("return move(x);", "int32", "x:int32"), "MOVE01");
     assert.equal(routine("return copy(x);", "int32", "x:int32"), "Int32");
     assert.equal(routine("return move(x);", "int32", "x:owned<int32>"), "Int32");
+});
+
+test("a direct field installation follows only paths that reach the store", () => {
+    for (const [field, code] of [["readonly a:int32;", "FIELD06"], ["a:mut<int32>;", "LOAN01"]]) {
+        assert.equal(constructorBody(field, "if(flag) this.a=i; this.a=i;"), code);
+        assert.equal(constructorBody(field, "while(flag) { this.a=i; continue; } this.a=i;"), code);
+        assert.equal(constructorBody(field, "while(flag) { this.a=i; } this.a=i;"), code);
+        assert.equal(constructorBody(field, "if(flag) this.a=i; else this.a=i;"), "ok");
+        assert.equal(constructorBody(field, "if(flag) { this.a=i; return; } this.a=i;"), "ok");
+        assert.equal(constructorBody(field, "while(true) { this.a=i; break; }"), "ok");
+    }
 });

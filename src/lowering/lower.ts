@@ -66,6 +66,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
+    frame.beginExpression();
     if (action.value !== null) {
         const mode = frame.output.access;
         const value = granted(frame, rows, action.value, mode);
@@ -74,6 +75,7 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         install(frame, origin, result, value);
     }
     complete(frame, origin);
+    frame.endExpression(origin);
 }
 
 function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
@@ -89,7 +91,11 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         const block = frame.end();
         frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
     } else if (is<Declaration | Store | Update>(action)) assign(frame, rows, row.node, action);
-    else if (is<Evaluation>(action)) expression(frame, rows, action.expression);
+    else if (is<Evaluation>(action)) {
+        frame.beginExpression();
+        expression(frame, rows, action.expression);
+        if (!frame.stopped()) frame.endExpression(new Origin(row.node, roleWritten));
+    }
     else if (is<Return>(action)) returned(frame, rows, row.node, action);
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);

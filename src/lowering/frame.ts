@@ -4,12 +4,12 @@ import { IdList } from "../base/id-list.js";
 import type { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
+import { Scope } from "../core/control.js";
 import type { Constant } from "../core/constant.js";
 import type { InstanceId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import { Place, type PlaceId, TargetStep } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -94,13 +94,16 @@ export class Frame {
 
     slot(local: LocalId): SlotId { return this.locals.at(local.position); }
 
-    place(this: mut<Frame>, local: LocalId): PlaceId {
-        const slot = this.locals.at(local.position);
-        const row: Slot = this.builder.rows.slots.at(slot);
-        if (row.content.owned()) return this.builder.place(slot);
-        const step = this.builder.rows.steps.add(new TargetStep(row.type));
-        const path = this.builder.rows.pool.single(step);
-        return this.builder.rows.places.add(new Place(slot, path, row.type));
+    beginExpression(this: mut<Frame>): void {
+        const scope = this.builder.scope();
+        const loop = this.loop();
+        this.begin(scope, loop);
+    }
+
+    endExpression(this: mut<Frame>, origin: Origin): void {
+        const scope = this.scope();
+        const block = this.end();
+        this.emit(origin, new Scope(scope, block));
     }
 
     temporary(this: mut<Frame>, type: TypeId): SlotId {

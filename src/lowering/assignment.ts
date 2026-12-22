@@ -1,41 +1,74 @@
+import { Id } from "../base/id.js";
 import { Arithmetic } from "../core/compute.js";
 import { Origin, roleWritten } from "../core/origin.js";
+import type { PlaceId } from "../core/place.js";
+import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
-import { is, type mut } from "../platform/core.js";
+import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
+import { type ExpressionId, Projection } from "../typing/expressions.js";
 import { Declaration, Store, type Update } from "../typing/statements.js";
-import { expression } from "./expressions.js";
+import { expression, granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
-import { ownedPassing } from "../types/type-rows.js";
+import { named, projected, rootOf, through } from "./places.js";
 import { read } from "./transfers.js";
 import { operand } from "./values.js";
+
+function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
+    const root = rootOf(rows, id);
+    const local = named(frame, rows, root);
+    if (local !== null) return projected(frame, rows, id, local, cell);
+    const computed = granted(frame, rows, root, null);
+    if (computed === null) return null;
+    if (!is<Id<Slot>>(computed)) throw new Error("Constant assignment root");
+    return projected(frame, rows, id, computed, cell);
+}
+
+function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store): void {
+    const target = rows.expressions.at(action.target).meaning;
+    const cell = rows.installations.lookup(action.target.position, 0) !== null;
+    const place = destination(frame, rows, action.target, cell);
+    if (place === null) return;
+    const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
+    const value = granted(frame, rows, action.value, mode);
+    if (value !== null) frame.emit(origin, new Write(place, value));
+}
+
+function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Update): void {
+    const place = destination(frame, rows, action.target, false);
+    if (place === null) return;
+    const target = rows.expressions.at(action.target);
+    const loan = read(frame, target.node, place, mutablePassing);
+    const held = through(frame, loan);
+    const previous = read(frame, target.node, held, ownedPassing);
+    const value = expression(frame, rows, action.value);
+    if (value === null) return;
+    const left = operand(frame, previous);
+    const right = operand(frame, value);
+    const result = frame.temporary(target.type);
+    frame.emit(origin, new Arithmetic(result, action.operation, left, right));
+    frame.emit(origin, new Write(held, result));
+}
 
 export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update): void {
     const origin = new Origin(node, roleWritten);
     if (is<Declaration>(action)) {
         frame.declare(action.local, rows.locals.at(action.local));
+        if (action.initializer === null) return;
+    }
+    frame.beginExpression();
+    if (is<Declaration>(action)) {
         const initial = action.initializer;
-        if (initial === null) return;
-        const value = expression(frame, rows, initial);
-        if (value === null) return;
-        const place = frame.place(action.local);
-        frame.emit(origin, new Write(place, value));
-        return;
-    }
-    if (is<Store>(action)) {
-        const place = frame.place(action.local);
-        const value = expression(frame, rows, action.value);
-        if (value !== null) frame.emit(origin, new Write(place, value));
-        return;
-    }
-    const place = frame.place(action.local);
-    const previous = read(frame, action.target, place, ownedPassing);
-    const value = expression(frame, rows, action.value);
-    if (value === null) return;
-    const left = operand(frame, previous);
-    const right = operand(frame, value);
-    const result = frame.temporary(rows.locals.at(action.local).type);
-    frame.emit(origin, new Arithmetic(result, action.operation, left, right));
-    frame.emit(origin, new Write(place, result));
+        if (initial === null) throw new Error("Missing initializer");
+        const value = granted(frame, rows, initial, rows.locals.at(action.local).content);
+        if (value !== null) {
+            const slot = frame.slot(action.local);
+            const place = frame.builder.place(slot);
+            frame.emit(origin, new Write(place, value));
+        }
+    } else if (is<Store>(action)) store(frame, rows, origin, action);
+    else update(frame, rows, origin, action);
+    if (!frame.stopped()) frame.endExpression(origin);
 }
