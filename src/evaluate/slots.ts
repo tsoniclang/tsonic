@@ -8,12 +8,13 @@ import { type Action, type Actions } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, type AggregateId, AggregateTable, CallId, FailureId, type FailureOrigin, Location, readDirect, type RuntimeValue, type Stored,
-    storedLocation, takeStored } from "../types/value.js";
+import { AggregateTable, CallId, FailureId, Location, aggregate, direct, interfaceValue, isLocation, readDirect,
+    storedLocation, takeStored, type Aggregate, type AggregateId, type FailureOrigin, type RuntimeValue, type Slot,
+    type Stored } from "../types/value.js";
 
 export class Calls {
     private rows: List<CallStorage> | null;
@@ -33,7 +34,7 @@ export class Calls {
     retainFailure(this: mut<Calls>, origin: owned<FailureOrigin>): FailureId {
         if (this.failures === null) this.failures = createList<FailureOrigin | null>();
         const id = new FailureId(rowCount(this.failures));
-        appendRow<FailureOrigin | null>(this.failures, origin);
+        appendRow<FailureOrigin | null>(this.failures, move(origin));
         return id;
     }
 
@@ -41,7 +42,7 @@ export class Calls {
         if (this.failures === null) throw new Error("Missing failure storage");
         const origin = exchangeRow<FailureOrigin | null>(this.failures, id.index(), null);
         if (origin === null) throw new Error("Repeated failure publication");
-        return origin;
+        return move(origin);
     }
 
     enter(this: mut<Calls>): CallId {
@@ -77,7 +78,7 @@ export class Calls {
     readAt(constants: AggregateTable, address: Location): RuntimeValue | null {
         const position = address.position;
         if (address.call !== null) return readDirect(this.at(address.call).stored(position));
-        if (address.view !== null) return address.view;
+        if (address.view !== null) return interfaceValue(address.view);
         const owner = address.component;
         if (owner !== null) {
             const base: borrow<Aggregate> = owner.published ? constants.at(owner) : this.products.at(owner);
@@ -114,8 +115,8 @@ export class Calls {
 
     private update(this: mut<Calls>, id: CallId, slot: uint32, value: owned<RuntimeValue>): void {
         const target = storedLocation(this.at(id).stored(slot));
-        if (target === null) this.edit(id).write(slot, value, false);
-        else this.write(target, value, false);
+        if (target === null) this.edit(id).write(slot, direct(value), false);
+        else this.write(target, direct(value), false);
     }
 
     assign(this: mut<Calls>, id: CallId, node: NodeId, value: owned<RuntimeValue>): void {
@@ -173,7 +174,7 @@ export class CallStorage {
         this.locals = null;
     }
 
-    installReceiver(this: mut<CallStorage>, receiver: owned<AggregateId | Location>): void {
+    installReceiver(this: mut<CallStorage>, receiver: owned<Slot>): void {
         if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");
         appendRow<Stored>(this.slots, receiver);
         this.firstParameter = 1;
@@ -183,14 +184,12 @@ export class CallStorage {
 
     takeReceiver(this: mut<CallStorage>): AggregateId {
         if (this.firstParameter === 0) throw new Error("Missing instance receiver");
-        const value = this.take(0);
-        if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Nominal") {
-            throw new Error("Missing owned receiver");
-        }
+        const value = aggregate(this.take(0));
+        if (value === null || value.array) throw new Error("Missing owned receiver");
         return value;
     }
 
-    argument(this: mut<CallStorage>, value: owned<RuntimeValue | Location>): void {
+    argument(this: mut<CallStorage>, value: owned<Slot>): void {
         appendRow<Stored>(this.slots, value);
     }
 
@@ -238,8 +237,8 @@ export class CallStorage {
     stored(slot: owned<uint32>): borrow<Stored> { return rowAt(this.slots, slot); }
 
     write(this: mut<CallStorage>, slot: uint32, value: owned<Stored>, retain: boolean): void {
-        if (retain || storedLocation(value) !== null) throw new Error("Field initialization in activation");
-        if (storedLocation(this.stored(slot)) !== null) throw new Error("Indirect activation write");
+        if (retain || isLocation(value)) throw new Error("Field initialization in activation");
+        if (isLocation(this.stored(slot))) throw new Error("Indirect activation write");
         replaceRow(this.slots, slot, value);
     }
 

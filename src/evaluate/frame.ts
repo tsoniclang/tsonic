@@ -27,7 +27,9 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Calculation } from "../types/arithmetic.js";
 import { type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
-import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue, thrownError } from "../types/value.js";
+import { LanguageError, Location, absent, aggregate, callable, callableValue, composite, constantFin,
+    constantText, constantValue, direct, errorValue, indirect, logical, numericValue, runtime, scalar,
+    scalarConstant, textValue, thrownError, type Aggregate, type CallId, type Callable, type RuntimeValue, view } from "../types/value.js";
 
 export class InputMode implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -56,22 +58,32 @@ export const mutableInput = new InputMode(5);
 export const bindingInput = new InputMode(6);
 
 function number(value: RuntimeValue): NumericBits {
-    if (value === true || value === false || value === "Absence" || value.kind !== "Number") {
-        throw new Error("Expected numeric operand");
-    }
-    return value.bits;
+    const item = scalar(value);
+    if (item === null || !item.kind.numeric()) throw new Error("Expected numeric operand");
+    return item.bits;
 }
 
 function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, calculation: mut<Calculation>): boolean {
-    if (left === "Absence") return right === "Absence";
-    if (left === true) return right === true;
-    if (left === false) return right === false;
-    if (right === "Absence" || right === true || right === false) return false;
-    if (left.kind === "Text") return right.kind === "Text" && left.value === right.value;
-    if (left.kind === "Nominal" && right.kind === "Nominal") return calls.products.at(left).sameIdentity(calls.products.at(right));
+    if (absent(left)) return absent(right);
+    const test = logical(left);
+    if (test !== null) {
+        const other = logical(right);
+        return other !== null && test === other;
+    }
+    if (absent(right) || logical(right) !== null) return false;
+    const item = constantValue(left);
+    const text = item === null ? null : constantText(item);
+    if (text !== null) {
+        const peer = constantValue(right);
+        const other = peer === null ? null : constantText(peer);
+        return other !== null && text === other;
+    }
+    const a = aggregate(left);
+    const b = aggregate(right);
+    if (a !== null && !a.array && b !== null && !b.array) return calls.products.at(a).sameIdentity(calls.products.at(b));
     const domain = numeric(types.kind(first.type));
-    if (domain === null || left.kind !== "Number" || right.kind !== "Number") throw new Error("Wrong equality operands");
-    return calculation.equal(left.bits, right.bits, domain);
+    if (domain === null) throw new Error("Wrong equality operands");
+    return calculation.equal(number(left), number(right), domain);
 }
 
 function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
@@ -192,7 +204,7 @@ export class Frame {
 
     deferResult(this: mut<Frame>, value: owned<RuntimeValue | null>): void { this.wait(deliverResult, value); }
     deferWrite(this: mut<Frame>, value: owned<RuntimeValue>): void { this.wait(installValue, value); }
-    deferFailure(this: mut<Frame>, error: owned<LanguageError>): void { this.wait(escapeFailure, error); }
+    deferFailure(this: mut<Frame>, error: owned<LanguageError>): void { this.wait(escapeFailure, errorValue(error)); }
     waiting(): boolean { return this.continuation !== null; }
 
     pendingFailure(): LanguageError | null {
@@ -256,8 +268,7 @@ export class Frame {
     }
 
     needsRelease(builder: BodyBuilder, value: RuntimeValue): boolean {
-        if (this.forwarded !== null || value === true || value === false || value === "Absence"
-            || (value.kind !== "Callable" && value.kind !== "Interface" && aggregate(value) === null)) return false;
+        if (this.forwarded !== null || (callable(value) === null && view(value) === null && aggregate(value) === null)) return false;
         if (this.cleanupStart !== null && this.demand.owning()) return false;
         const release = builder.releaseAt(this.node, this.specialization);
         return release !== null && release.role.temporary();
@@ -322,33 +333,29 @@ export class Frame {
         else if (!this.running && mode.needsCell()
             && (!mode.argument() || (this.role.same(actOperatorUpdate) && this.next === 1))) this.cell = cell;
         if (this.role.same(actFixedArrayElements)) {
-            if (this.first === null || this.first === true || this.first === false || this.first === "Absence"
-                || this.first.kind !== "FixedArray" || value === null) {
-                throw new Error("Unresolved array element");
-            }
-            calls.products.edit(this.first).append(value);
+            const array = aggregate(this.first);
+            if (array === null || !array.array || value === null) throw new Error("Unresolved array element");
+            calls.products.edit(array).append(direct(value));
             return;
         }
         if (this.invocation !== null) {
             if (this.running) this.invocation.receive(value, cell);
             else if (this.role.same(actValueCall) && this.next === 1) {
-                if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Callable") {
-                    throw new Error("Missing callable value");
-                }
-                this.callable = value;
-            }
-            else if (this.role.same(actMethodCall) && this.next === 1) {
-                if (value !== null && value !== true && value !== false && value !== "Absence" && value.kind === "Interface") {
-                    this.witness = value.witness;
-                    calls.edit(this.invocation.id).installReceiver(value.payload);
+                const fn = callable(value);
+                if (fn === null) throw new Error("Missing callable value");
+                this.callable = fn;
+            } else if (this.role.same(actMethodCall) && this.next === 1) {
+                const contract = view(value);
+                if (contract !== null) {
+                    this.witness = contract.witness;
+                    calls.edit(this.invocation.id).installReceiver(direct(composite(contract.payload)));
                 } else {
-                    const receiver = aggregate(value);
-                    if (receiver === null) throw new Error("Missing instance receiver");
-                    calls.edit(this.invocation.id).installReceiver(mode.argument() && cell !== null ? cell : receiver);
+                    if (value === null || aggregate(value) === null) throw new Error("Missing instance receiver");
+                    calls.edit(this.invocation.id).installReceiver(mode.argument() && cell !== null ? indirect(cell) : direct(value));
                 }
             } else {
                 if (value === null || (mode.exclusive() && cell === null)) throw new Error("Missing selected argument");
-                calls.edit(this.invocation.id).argument(mode.argument() && cell !== null ? cell : value);
+                calls.edit(this.invocation.id).argument(mode.argument() && cell !== null ? indirect(cell) : direct(value));
             }
             return;
         }
@@ -380,10 +387,13 @@ export class Frame {
     executeNext(): boolean {
         if (!this.enabled || this.failedInput) return false;
         if (this.next === 0) return true;
-        if (this.role.same(actAndThen)) return this.first === true;
-        if (this.role.same(actOrElse)) return this.first === false;
-        if (this.role.same(actCoalesce)) return this.first === "Absence";
-        if (this.role.same(actConditional)) return this.first === (this.next === 1);
+        if (this.role.same(actCoalesce)) return absent(this.first);
+        if (this.role.same(actAndThen) || this.role.same(actOrElse) || this.role.same(actConditional)) {
+            const test = logical(this.first);
+            if (test === null) return false;
+            if (this.role.same(actConditional)) return test === (this.next === 1);
+            return this.role.same(actAndThen) ? test : !test;
+        }
         return true;
     }
 
@@ -394,7 +404,7 @@ export class Frame {
             const release = action.kind.same(actInitializeField) || action.kind.same(actConditionalFieldWrite)
                 ? builder.releaseAt(this.node, this.specialization) : null;
             const install = release !== null && release.role.installation();
-            calls.write(this.cell, this.referent ?? value, install);
+            calls.write(this.cell, this.referent === null ? direct(value) : indirect(this.referent), install);
             return null;
         }
         if (action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal) || action.kind.same(actConditionalLocalWrite)) {
@@ -461,19 +471,19 @@ export class Frame {
             if (!reports.admitEvaluationBytes(this.site, scalarBytes)) return null;
             this.cell = calls.at(this.environment).address(builder.ops, action);
         }
-        if (action.kind.same(actClosure) || action.kind.same(actFunctionValue)) return this.callable;
+        if (action.kind.same(actClosure) || action.kind.same(actFunctionValue)) return this.callable === null ? null : callableValue(this.callable);
         if (action.kind.same(actMoveClosure)) return right;
         if (action.kind.same(actResourceBuild)) {
-            if (right === null || right === true || right === false || right === "Absence" || right.kind !== "Text") {
-                throw new Error("Missing error text");
-            }
+            const constant = constantValue(right);
+            const message = constant === null ? null : constantText(constant);
+            if (message === null) throw new Error("Missing error text");
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
-            return new LanguageError(action.type, faultThrow, right.value, null);
+            return errorValue(new LanguageError(action.type, faultThrow, message, null));
         }
-        if (action.kind.same(actConstruct)) return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
+        if (action.kind.same(actConstruct)) return this.invocation === null ? left : composite(calls.edit(this.invocation.id).takeReceiver());
         if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) {
             if (this.environment === null) throw new Error("Missing receiver");
-            return calls.receiver(builder.constants, this.environment);
+            return composite(calls.receiver(builder.constants, this.environment));
         }
         if (action.kind.same(actFieldRead) || action.kind.same(actFieldPlace) || action.kind.same(actFieldCopy)
             || action.kind.same(actIndexRead) || action.kind.same(actIndexPlace) || action.kind.same(actIndexCopy)) {
@@ -485,8 +495,10 @@ export class Frame {
                 if (base.fields === null) throw new Error("Expected declared fields");
                 position = builder.bindings.fieldPosition(base.fields.declaration, builder.ops.field.get(action).field);
             } else {
-                if (right === null || right === true || right === false || right === "Absence") throw new Error("Missing index");
-                position = right.kind === "Fin" ? right.index : number(right).low;
+                if (right === null) throw new Error("Missing index");
+                const constant = constantValue(right);
+                const bounded = constant === null ? null : constantFin(constant);
+                position = bounded === null ? number(right).low : bounded.index;
                 if (position >= base.count) return calculation.bounds();
             }
             const binding = base.binding(position);
@@ -512,7 +524,8 @@ export class Frame {
         }
         if (action.kind.same(actTypeTest)) {
             if (right === null) throw new Error("Missing type test operand");
-            return matches(types, (this.specialization === null ? builder.ops.test.get(action).partition : builder.instances.request(this.specialization).partition(this.node)).matched, right, this.site, reports);
+            const match = matches(types, (this.specialization === null ? builder.ops.test.get(action).partition : builder.instances.request(this.specialization).partition(this.node)).matched, right, this.site, reports);
+            return match === null ? null : types.literals.logical(match);
         }
         if (action.kind.same(actOperatorCall) || action.kind.same(actValueCall) || action.kind.same(actMethodCall)
             || action.kind.same(actSourceCall)) {
@@ -531,33 +544,41 @@ export class Frame {
         }
         if (action.kind.same(actBindLocal) || action.kind.same(actDeclareLocal)) {
             if (this.environment === null) throw new Error("Missing binding activation");
-            if (!builder.ops.local.get(action).access.value() && this.cell === null) throw new Error("Missing local origin");
-            calls.edit(this.environment).bind(builder.ops.local.get(action).local, builder.ops.local.get(action).access.value() ? right : this.cell);
+            const binding = builder.ops.local.get(action);
+            if (binding.access.value()) {
+                calls.edit(this.environment).bind(binding.local, right === null ? null : direct(right));
+            } else {
+                if (this.cell === null) throw new Error("Missing local origin");
+                calls.edit(this.environment).bind(binding.local, indirect(this.cell));
+            }
             return null;
         }
         if (action.kind.same(actParameterPlace) || action.kind.same(actParameterCopy) || action.kind.same(actParameterRead)) {
             if (this.environment === null) throw new Error("Missing parameter activation");
             return calls.parameter(builder.constants, this.environment, builder.ops.parameter.get(action).parameter);
         }
-        if (action.kind.same(actComptime)) return builder.ops.comptime.get(action).ready(instanceKey(this.specialization)) ?? right;
+        if (action.kind.same(actComptime)) {
+            const value = builder.ops.comptime.get(action).ready(instanceKey(this.specialization));
+            return value === null ? right : runtime(value);
+        }
         if (action.kind.same(actNumeric)) {
             const domain = numeric(types.kind(action.type));
             if (domain === null) throw new Error("Missing numeric literal domain");
-            return new ConstantNumber(domain, builder.ops.number.get(action).bits);
+            return numericValue(domain, builder.ops.number.get(action).bits);
         }
         if (action.kind.same(actStaticRead)) {
             if (this.specialization === null) return null;
-            return types.staticValue(builder.instances.request(this.specialization).type(types, builder.ops.staticRead.get(action).variable));
+            const type = builder.instances.request(this.specialization).type(types, builder.ops.staticRead.get(action).variable);
+            return runtime(scalarConstant(types.staticValue(type)));
         }
         if (action.kind.same(actConstantRead)) {
             if (right !== null) return right;
             const constant = builder.action(builder.ops.constantRead.get(action).definition);
-            return constant !== null && constant.kind.same(actModuleConstant) ? builder.ops.constant.get(constant).value : null;
+            return constant !== null && constant.kind.same(actModuleConstant) ? runtime(builder.ops.constant.get(constant).value) : null;
         }
-        if (action.kind.same(actTrue)) return true;
-        if (action.kind.same(actFalse)) return false;
-        if (action.kind.same(actString)) return new ConstantText(syntax.stringValue(this.node));
-        if (action.kind.same(actAbsence)) return "Absence";
+        if (action.kind.same(actTrue) || action.kind.same(actFalse)) return types.literals.logical(action.kind.same(actTrue));
+        if (action.kind.same(actString)) return textValue(syntax.stringValue(this.node));
+        if (action.kind.same(actAbsence)) return types.literals.absence;
         if (action.kind.same(actLocalRead) || action.kind.same(actLocalPlace) || action.kind.same(actLocalCopy)) {
             return this.environment === null ? right : calls.local(builder.constants, this.environment, builder.ops.local.get(action).local);
         }
@@ -566,12 +587,16 @@ export class Frame {
             || action.kind.same(actAndThen) || action.kind.same(actOrElse)) {
             return right;
         }
-        if (action.kind.same(actNot)) return left === false;
+        if (action.kind.same(actNot)) {
+            const test = logical(left);
+            if (test === null) throw new Error("Missing boolean operand");
+            return types.literals.logical(!test);
+        }
         if (action.kind.same(actEqual) || action.kind.same(actNotEqual)) {
             if (left === null || right === null) throw new Error("Missing equality operand");
             const operand = builder.decision(syntax.child(this.node, 0));
             const same = equal(calls, types, operand, left, right, calculation);
-            return action.kind.same(actEqual) ? same : !same;
+            return types.literals.logical(action.kind.same(actEqual) ? same : !same);
         }
         if (action.kind.same(actConvert)) {
             const source = builder.decision(syntax.child(this.node, 1));
@@ -579,7 +604,7 @@ export class Frame {
             if (domain === null || right === null) throw new Error("Missing numeric source");
             const conversion = builder.ops.conversion.get(action);
             const bits = calculation.convert(number(right), domain, conversion.target.domain, conversion.policy);
-            return bits === null ? null : new ConstantNumber(conversion.target.domain, bits);
+            return bits === null ? null : numericValue(conversion.target.domain, bits);
         }
         if (action.kind.same(actCompound) || action.kind.same(actArithmetic)) {
             if (left === null || right === null) throw new Error("Missing arithmetic operand");
@@ -588,11 +613,11 @@ export class Frame {
             const second = this.next === 2 ? number(right) : null;
             if (comparison(arithmetic.operator)) {
                 if (second === null || action.kind.same(actCompound)) throw new Error("Invalid comparison operands");
-                return calculation.compare(arithmetic.operator, arithmetic.domain, first, second);
+                return types.literals.logical(calculation.compare(arithmetic.operator, arithmetic.domain, first, second));
             }
             const bits = calculation.calculate(arithmetic.operator, arithmetic.domain, arithmetic.policy, first, second);
             if (bits === null) return null;
-            const value = new ConstantNumber(arithmetic.domain, bits);
+            const value = numericValue(arithmetic.domain, bits);
             return action.kind.same(actCompound) ? this.update(calls, syntax, builder, value) : value;
         }
         throw new Error("Nonconstant operation");

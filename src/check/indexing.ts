@@ -1,10 +1,10 @@
-import { domainUInt32, kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
+import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { ConstantNumber } from "../types/value.js";
+import { type Scalar } from "../types/value.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -18,9 +18,9 @@ import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";
 import { type Action } from "./operations.js";
 
-function ordinal(fact: ConstantNumber | null): uint32 | null {
+function ordinal(fact: Scalar | null): uint32 | null {
     if (fact === null) return null;
-    if (!fact.domain.same(domainUInt32)) {
+    if (!fact.kind.same(kindUInt32)) {
         throw new Error("Expected a uint32 index");
     }
     return fact.bits.low;

@@ -1,3 +1,4 @@
+import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/frame.js";
@@ -29,8 +30,8 @@ function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBui
         return null;
     }
     if (!action.kind.same(actModuleConstant) || action.type.index() !== domain.index()) return invalidTerm;
-    const value = builder.ops.constant.get(action).value;
-    return value === true || value === false || (value !== "Absence" && value.kind === "Number")
+    const value = constantScalar(builder.ops.constant.get(action).value);
+    return value !== null && (value.kind.numeric() || value.booleanValue() !== null)
         ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
 }
 

@@ -1,3 +1,4 @@
+import { scalarConstant } from "../types/value.js";
 import { kindInterface } from "../model/type-kinds.js";
 import { numericName, type NumericKind } from "../model/type-names.js";
 import { actAbsence, actAcknowledgement, actAndThen, actArithmetic, actArrayName, actArrayTarget, actArrowParameter,
@@ -565,7 +566,9 @@ export class CheckedUse {
         const key = this.#owner.specialization;
         if (action !== null && action.kind.same(actStaticRead) && key !== null) {
             const types = this.#data.headers.types();
-            return new CheckedConstant(this.#data, types.staticValue(this.#data.bodies.instance(key).type(types, this.#data.bodies.ops.staticRead.get(action).variable)));
+            const instance = this.#data.bodies.instance(key);
+            const variable = this.#data.bodies.ops.staticRead.get(action).variable;
+            return new CheckedConstant(this.#data, scalarConstant(types.staticValue(instance.type(types, variable))));
         }
         if (action !== null && action.kind.same(actModuleConstant)) {
             return new CheckedConstant(this.#data, this.#data.bodies.ops.constant.get(action).value);

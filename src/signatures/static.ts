@@ -7,13 +7,13 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 import { Literal, readLiteral } from "../types/literals.js";
 import { encodeLiteral } from "../types/numbers.js";
-import { ConstantNumber } from "../types/value.js";
+import { Scalar, truth } from "../types/value.js";
 
 export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, domain: TypeId,
     reports: mut<Reports>): TypeId | null {
     const form = syntax.kind(node);
     if (form.same(formTrueArgument) || form.same(formFalseArgument)) {
-        return types.kind(domain).same(kindBoolean) ? types.constant(form.same(formTrueArgument)) : null;
+        return types.kind(domain).same(kindBoolean) ? types.constant(truth(form.same(formTrueArgument))) : null;
     }
     const kind = numeric(types.kind(domain));
     if (kind === null || kind.same(domainFloat32) || kind.same(domainFloat64)) return null;
@@ -24,5 +24,5 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
     let literal = new Literal(false);
     if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span)) return null;
     const bits = encodeLiteral(literal, negative, kind);
-    return bits === null ? null : types.constant(new ConstantNumber(kind, bits));
+    return bits === null ? null : types.constant(Scalar.number(kind, bits));
 }

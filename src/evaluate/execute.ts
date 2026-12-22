@@ -8,8 +8,8 @@ import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type LanguageError, type Location, type CallId, releaseStored, type RuntimeValue, type Stored,
-    storedLocation, thrownError } from "../types/value.js";
+import { direct, errorValue, indirect, logical, readDirect, releaseStored, storedLocation, thrownError, type CallId,
+    type LanguageError, type Location, type RuntimeValue, type Stored } from "../types/value.js";
 import { jumpKind } from "../check/operations.js";
 import type { Calls, CallStorage } from "./slots.js";
 
@@ -152,7 +152,7 @@ export class Activation {
     failed(): boolean { return this.exit.same(exitThrow); }
 
     private caught(this: mut<Activation>): LanguageError {
-        const error = thrownError(this.result);
+        const error = thrownError(readDirect(this.result));
         this.exit = exitNormal;
         this.result = null;
         return error;
@@ -167,19 +167,22 @@ export class Activation {
 
     raise(this: mut<Activation>, error: owned<LanguageError>): void {
         this.awaiting = statementInput;
-        this.result = error;
+        this.result = direct(errorValue(error));
         this.throwing = null;
         this.exit = exitThrow;
     }
 
     receive(this: mut<Activation>, value: owned<RuntimeValue | null>, source: owned<Location | null>): void {
         if (this.awaiting.test()) {
-            if (value !== true && value !== false) throw new Error("Expected checked test");
-            this.taken = value;
+            const test = logical(value);
+            if (test === null) throw new Error("Expected checked test");
+            this.taken = test;
         } else if (this.awaiting.returning()) {
-            if (this.loan && source === null) throw new Error("Missing selected return location");
+            if (this.loan) {
+                if (source === null) throw new Error("Missing selected return location");
+                this.result = indirect(source);
+            } else this.result = value === null ? null : direct(value);
             this.exit = exitReturn;
-            this.result = this.loan ? source : value;
         }
         this.awaiting = statementInput;
     }
@@ -207,7 +210,7 @@ export class Activation {
                     if (parameter !== null && !reports.admitEvaluationBytes(origin, 16)) return false;
                     cursor.handle();
                     const error = this.caught();
-                    if (parameter !== null) storage.bind(parameter, error);
+                    if (parameter !== null) storage.bind(parameter, direct(errorValue(error)));
                     return this.enter(syntax, handler, origin, depth, reports);
                 }
             }

@@ -1,9 +1,10 @@
-import { domainUInt32, kindAbsence, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
+import { kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindFloat32, kindFloat64, kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
 import { mutableMode, readMode, type ResultBinding, type ResultBindingId, ResultBindings, type ResultMode, valueMode } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
-import type { ConstantNumber, RuntimeValue } from "./value.js";
+import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
+    type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
 import { copyable, implicitlyCopyable, libraryArity, movable, sendable, shareable,
     type ThreadCapability, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
@@ -192,9 +193,9 @@ class Application {
 
 class StaticValue {
     readonly domain: TypeId;
-    readonly value: ConstantNumber | boolean;
+    readonly value: Scalar;
 
-    constructor(domain: TypeId, value: ConstantNumber | boolean) {
+    constructor(domain: TypeId, value: Scalar) {
         this.domain = domain;
         this.value = value;
     }
@@ -271,8 +272,10 @@ export class Types {
     private copyRights: PairIndex;
     private unions: PairIndex;
     private slots: TypeList;
+    readonly literals: LiteralValues;
 
     constructor() {
+        this.literals = new LiteralValues();
         this.environments = new Environments();
         this.rows = createList<TypeRow>();
         this.selfOwners = createList<DeclarationId>();
@@ -367,10 +370,21 @@ export class Types {
     }
 
     valueType(value: RuntimeValue): TypeId {
-        if (value !== true && value !== false && value !== "Absence"
-            && value.kind !== "Number" && value.kind !== "Text") return value.type;
-        const kind = value === true || value === false ? kindBoolean : value === "Absence" ? kindAbsence
-            : value.kind === "Text" ? kindString : value.domain.kind;
+        const constant = constantValue(value);
+        if (constant !== null) return this.constantType(constant);
+        const fn = callable(value);
+        if (fn !== null) return fn.type;
+        const contract = view(value);
+        return contract === null ? thrownError(value).type : contract.type;
+    }
+
+    constantType(value: ConstantValue): TypeId {
+        const product = constantAggregate(value);
+        if (product !== null) return product.type;
+        const bounded = constantFin(value);
+        if (bounded !== null) return bounded.type;
+        const scalar = constantScalar(value);
+        const kind = scalar === null ? kindString : scalar.kind;
         const id = this.knownPrimitive(kind.primitiveSlot());
         if (id === null) throw new Error("Missing constant domain");
         return id;
@@ -412,16 +426,17 @@ export class Types {
         return row.kind.same(kindStaticValue) ? rowAt(this.values, row.position).domain : null;
     }
 
-    staticValue(term: TypeId): ConstantNumber | boolean {
+    staticValue(term: TypeId): Scalar {
         const row = rowAt(this.rows, term.index());
         if (!row.kind.same(kindStaticValue)) throw new Error("Not a closed static argument");
         return rowAt(this.values, row.position).value;
     }
 
-    constant(this: mut<Types>, value: ConstantNumber | boolean): TypeId {
-        const domain = this.primitive(value === true || value === false ? kindBoolean : value.domain.kind);
+    constant(this: mut<Types>, value: Scalar): TypeId {
+        if (!value.kind.numeric() && !value.kind.same(kindBoolean)) throw new Error("Invalid static scalar");
+        const domain = this.primitive(value.kind);
         const next = this.bitPatterns.count();
-        const key = value === true || value === false ? value ? 1 : 0
+        const key = value.kind.same(kindBoolean) ? value.bits.low
             : this.bitPatterns.insert(value.bits.low, value.bits.high, next) ?? next;
         const index = this.count();
         const prior = this.constants.insert(domain.index(), key, index);
@@ -651,7 +666,7 @@ export class Types {
     size(term: TypeId): uint32 | null {
         if (!this.kind(term).same(kindStaticValue)) return null;
         const value = this.staticValue(term);
-        if (value === true || value === false || !value.domain.same(domainUInt32)) throw new Error("Not an extent");
+        if (!value.kind.same(kindUInt32)) throw new Error("Not an extent");
         return value.bits.low;
     }
 
@@ -660,7 +675,7 @@ export class Types {
         if (row.kind.same(kindTypeConstructor)) return true;
         if (!row.kind.same(kindStaticValue)) return false;
         const value = rowAt(this.values, row.position).value;
-        return value !== true && value !== false && value.domain.same(domainUInt32) && value.bits.low === 0;
+        return value.kind.same(kindUInt32) && value.bits.low === 0;
     }
 
     nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList, kind: Kind): TypeId {

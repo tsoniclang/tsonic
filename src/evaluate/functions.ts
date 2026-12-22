@@ -11,8 +11,8 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, type Aggregate, Callable, type CallId, Location, readDirect, type RuntimeValue, type Stored,
-    storedLocation, takeStored } from "../types/value.js";
+import { Callable, Location, aggregate, direct, indirect, isLocation, readDirect, storedLocation, takeStored,
+    type Aggregate, type CallId, type RuntimeValue, type Slot, type Stored } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import type { Frame } from "./frame.js";
 
@@ -57,7 +57,7 @@ export class CaptureStore {
 
     count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
 
-    acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, value: owned<Location | RuntimeValue>): void {
+    acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, value: owned<Slot>): void {
         const position = rowCount(this.cells);
         appendRow(this.cells, new Cell(moving, value));
         editRow(this.creations, id.index()).positions.append(position);
@@ -89,7 +89,7 @@ export class CaptureStore {
 
     write(this: mut<CaptureStore>, position: uint32, value: owned<Stored>, retain: boolean): void {
         let cell = editRow(this.cells, position);
-        if (!cell.moving || retain || storedLocation(value) !== null) throw new Error("Invalid capture write");
+        if (!cell.moving || retain || isLocation(value)) throw new Error("Invalid capture write");
         cell.value = value;
     }
 
@@ -171,8 +171,8 @@ function create(syntax: Syntax, builder: BodyBuilder, types: Types,
         if (builder.ops.closure.get(action).moving) {
             const moved = calls.take(place);
             if (moved === null || calls.captures === null) throw new Error("Missing moved capture");
-            calls.captures.acquire(key, true, moved);
-        } else calls.captures.acquire(key, false, place);
+            calls.captures.acquire(key, true, direct(moved));
+        } else calls.captures.acquire(key, false, indirect(place));
     }
     return new Callable(type, frame.node, creator, key);
 }
@@ -190,7 +190,7 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     const plan: borrow<CapturePlan> = builder.capturePlan(frame.node);
     if (frame.next !== 0) {
         if (builder.ops.closure.get(action).moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
-        calls.captures.acquire(key, false, frame.takeCapture());
+        calls.captures.acquire(key, false, direct(frame.takeCapture()));
     }
     if (frame.next === plan.count()) return true;
     if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;

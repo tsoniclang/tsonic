@@ -452,6 +452,16 @@ The seed stores the same sum using a private
 discriminated cell. Only the result owner interprets the arm as a
 specific kind of success or failure.
 
+The same binding supplies an immutable two-arm `Variant` when both payload
+types are implicitly copyable. Each constructor selects one arm. Keep
+one tag and only the active payload. The seed shares an immutable cell.
+The storage contract includes both nominal alternatives and their copy
+bounds. `onLeft` reads the arm, including when the payload is itself
+nullable. `projectLeft` and `projectRight` return a copy of the matching
+payload or null for the other arm. There is no consuming projection.
+Selection and projection never allocate. Verify repeated observations
+after copying, including zero, false and both arms with the same type.
+
 **First result consumer.** Prove a concrete closed result with one active
 payload. The caller must distinguish success containing ordinal zero from
 failure and read the matching typed payload through the real library

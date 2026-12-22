@@ -1,41 +1,41 @@
-import { type NumericDomain } from "../model/type-kinds.js";
+import { kindAbsence, kindBoolean, type Kind, type NumericDomain } from "../model/type-kinds.js";
+import { onLeft, projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
 import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { Fault } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";
 
-export class ConstantText implements ImplicitlyCopyable {
-    readonly kind: "Text";
-    readonly value: string;
-    constructor(value: string) {
-        this.kind = "Text";
-        this.value = value;
-    }
-}
-
-export class ConstantNumber implements ImplicitlyCopyable {
-    readonly kind: "Number";
-    readonly domain: NumericDomain;
+export class Scalar implements ImplicitlyCopyable {
+    readonly kind: Kind;
     readonly bits: NumericBits;
 
-    constructor(domain: NumericDomain, bits: NumericBits) {
-        this.kind = "Number";
-        this.domain = domain;
+    private constructor(kind: Kind, bits: NumericBits) {
+        this.kind = kind;
         this.bits = bits;
     }
+
+    static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(domain.kind, bits); }
+    static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 1) : zeroBits); }
+    static absent(): Scalar { return new Scalar(kindAbsence, zeroBits); }
+
+    booleanValue(): boolean | null { return this.kind.same(kindBoolean) ? this.bits.low === 1 : null; }
 }
 
+export const zeroBits = new NumericBits(0, 0);
+const trueScalar = Scalar.logical(true);
+const falseScalar = Scalar.logical(false);
+
+export function truth(value: boolean): Scalar { return value ? trueScalar : falseScalar; }
+
 export class ConstantFin implements ImplicitlyCopyable {
-    readonly kind: "Fin";
     readonly type: TypeId;
     readonly index: uint32;
 
     constructor(type: TypeId, index: uint32) {
-        this.kind = "Fin";
         this.type = type;
         this.index = index;
     }
@@ -55,25 +55,134 @@ export class Fields implements ImplicitlyCopyable {
     }
 }
 
-const zeroBits = new NumericBits(0, 0);
+type Literal = Variant<string, ConstantFin>;
+type OtherConstant = Variant<AggregateId, Literal>;
+export type ConstantValue = Variant<Scalar, OtherConstant>;
 
-export class DefaultValue implements ImplicitlyCopyable {
-    private readonly number: ConstantNumber | null;
-    private readonly logical: boolean;
+type ObjectValue = Variant<InterfaceValue, LanguageError>;
+type Live = Variant<Callable, ObjectValue>;
+export type RuntimeValue = Variant<ConstantValue, Live>;
+export type Slot = Variant<RuntimeValue, Location>;
+export type Stored = Slot | null;
 
-    constructor(domain: NumericDomain | null, logical: boolean) {
-        if (domain !== null && logical) throw new Error("Conflicting array defaults");
-        this.number = domain === null ? null : new ConstantNumber(domain, zeroBits);
-        this.logical = logical;
-    }
+export function scalarConstant(value: Scalar): ConstantValue { return variantLeft<Scalar, OtherConstant>(value); }
 
-    value(): ScalarConstant {
-        if (this.number !== null) return this.number;
-        return this.logical ? false : "Absence";
-    }
+export function constantScalar(value: ConstantValue): Scalar | null { return projectLeft(value); }
+
+function literal(value: Literal): ConstantValue {
+    return variantRight<Scalar, OtherConstant>(variantRight<AggregateId, Literal>(value));
 }
 
-export type Stored = RuntimeValue | Location | null;
+export function constantText(value: ConstantValue): string | null {
+    const other = projectRight(value);
+    if (other === null) return null;
+    const item = projectRight(other);
+    return item === null ? null : projectLeft(item);
+}
+
+export function constantFin(value: ConstantValue): ConstantFin | null {
+    const other = projectRight(value);
+    if (other === null) return null;
+    const item = projectRight(other);
+    return item === null ? null : projectRight(item);
+}
+
+export function constantAggregate(value: ConstantValue): AggregateId | null {
+    const other = projectRight(value);
+    return other === null ? null : projectLeft(other);
+}
+
+export function runtime(value: ConstantValue): RuntimeValue { return variantLeft<ConstantValue, Live>(value); }
+
+export function aggregateConstant(id: AggregateId): ConstantValue {
+    return variantRight<Scalar, OtherConstant>(variantLeft<AggregateId, Literal>(id));
+}
+
+export function composite(id: AggregateId): RuntimeValue { return runtime(aggregateConstant(id)); }
+
+export function textValue(text: string): RuntimeValue {
+    return runtime(literal(variantLeft<string, ConstantFin>(text)));
+}
+
+export function boundedValue(type: TypeId, index: uint32): RuntimeValue {
+    return runtime(literal(variantRight<string, ConstantFin>(new ConstantFin(type, index))));
+}
+
+export function numericValue(domain: NumericDomain, bits: NumericBits): RuntimeValue {
+    return runtime(scalarConstant(Scalar.number(domain, bits)));
+}
+
+export class LiteralValues {
+    private readonly positive: RuntimeValue;
+    private readonly negative: RuntimeValue;
+    readonly absence: RuntimeValue;
+
+    constructor() {
+        this.positive = runtime(scalarConstant(trueScalar));
+        this.negative = runtime(scalarConstant(falseScalar));
+        this.absence = runtime(scalarConstant(Scalar.absent()));
+    }
+
+    logical(value: boolean): RuntimeValue { return value ? this.positive : this.negative; }
+}
+
+export function scalar(value: RuntimeValue | null): Scalar | null {
+    const item = constantValue(value);
+    return item === null ? null : constantScalar(item);
+}
+
+export function logical(value: RuntimeValue | null): boolean | null {
+    const item = scalar(value);
+    return item === null ? null : item.booleanValue();
+}
+
+export function absent(value: RuntimeValue | null): boolean {
+    const item = scalar(value);
+    return item !== null && item.kind.same(kindAbsence);
+}
+
+export function callableValue(value: Callable): RuntimeValue {
+    return variantRight<ConstantValue, Live>(variantLeft<Callable, ObjectValue>(value));
+}
+
+export function callable(value: RuntimeValue | null): Callable | null {
+    if (value === null) return null;
+    const live = projectRight(value);
+    return live === null ? null : projectLeft(live);
+}
+
+function object(value: ObjectValue): RuntimeValue {
+    return variantRight<ConstantValue, Live>(variantRight<Callable, ObjectValue>(value));
+}
+
+export function interfaceValue(value: InterfaceValue): RuntimeValue {
+    return object(variantLeft<InterfaceValue, LanguageError>(value));
+}
+
+export function errorValue(error: LanguageError): RuntimeValue {
+    return object(variantRight<InterfaceValue, LanguageError>(error));
+}
+
+function objectValue(value: RuntimeValue | null): ObjectValue | null {
+    if (value === null) return null;
+    const live = projectRight(value);
+    return live === null ? null : projectRight(live);
+}
+
+export function view(value: RuntimeValue | null): InterfaceValue | null {
+    const item = objectValue(value);
+    return item === null ? null : projectLeft(item);
+}
+
+export function thrownError(value: RuntimeValue | null): LanguageError {
+    const item = objectValue(value);
+    const error = item === null ? null : projectRight(item);
+    if (error === null) throw new Error("Missing thrown value");
+    return error;
+}
+
+export function direct(value: RuntimeValue): Slot { return variantLeft<RuntimeValue, Location>(value); }
+export function indirect(location: Location): Slot { return variantRight<RuntimeValue, Location>(location); }
 
 export class CallId implements ImplicitlyCopyable {
     private readonly position: uint32;
@@ -92,14 +201,12 @@ export class CallId implements ImplicitlyCopyable {
 }
 
 export class Location implements ImplicitlyCopyable {
-    readonly kind: "Location";
     readonly position: uint32;
     readonly call: CallId | null;
     readonly component: AggregateId | null;
     readonly view: InterfaceValue | null;
 
     private constructor(position: uint32, call: CallId | null, component: AggregateId | null, view: InterfaceValue | null) {
-        this.kind = "Location";
         this.position = position;
         this.call = call;
         this.component = component;
@@ -124,50 +231,48 @@ export class Location implements ImplicitlyCopyable {
     }
 }
 
-export function storedLocation(slot: Stored): Location | null {
-    if (slot === null || slot === true || slot === false || slot === "Absence") return null;
-    return slot.kind === "Location" ? slot : null;
-}
+export function isLocation(slot: Stored): boolean { return slot !== null && !onLeft(slot); }
+
+export function storedLocation(slot: Stored): Location | null { return slot === null ? null : projectRight(slot); }
 
 export function readDirect(slot: Stored): RuntimeValue | null {
-    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
-    if (slot.kind === "Location") throw new Error("Indirect location");
-    return slot;
+    if (slot === null) return null;
+    const value = projectLeft(slot);
+    if (value === null) throw new Error("Indirect location");
+    return value;
 }
 
 export function releaseStored(slot: owned<Stored>): RuntimeValue | null {
-    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
-    return slot.kind === "Location" ? null : slot;
+    return slot === null ? null : projectLeft(slot);
 }
 
 export function takeStored(slot: owned<Stored>): RuntimeValue | null {
-    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
-    if (slot.kind === "Location") throw new Error("Cannot take a borrowed slot");
-    return slot;
+    if (slot === null) return null;
+    const value = projectLeft(slot);
+    if (value === null) throw new Error("Cannot take a borrowed slot");
+    return value;
 }
 
-type AggregateKind = "FixedArray" | "Nominal";
-
 export class Aggregate {
-    readonly kind: AggregateKind;
+    readonly array: boolean;
     readonly type: TypeId;
     readonly count: uint32;
     readonly fields: Fields | null;
-    readonly fill: DefaultValue | null;
+    readonly fill: ConstantValue | null;
     private readonly identity: uint32 | null;
     private values: List<Stored>;
     private changed: PairIndex | null;
     private outstanding: uint32;
     private installed: Uint32Vector | null;
 
-    constructor(type: TypeId, count: uint32, fill: DefaultValue | null, fields: Fields | null, identity: uint32 | null) {
+    constructor(type: TypeId, count: uint32, fill: ConstantValue | null, fields: Fields | null, identity: uint32 | null) {
         if ((fields !== null && fields.reference) !== (identity !== null)) throw new Error("Invalid aggregate identity");
         this.identity = identity;
         this.values = createList<Stored>();
         this.changed = null;
         this.outstanding = 0;
         this.installed = null;
-        this.kind = fields === null ? "FixedArray" : "Nominal";
+        this.array = fields === null;
         this.type = type;
         this.count = count;
         this.fill = fill;
@@ -203,31 +308,27 @@ export class Aggregate {
         return this.changed === null ? null : this.changed.lookup(position, 0);
     }
 
-    private defaultElement(): ScalarConstant {
+    private defaultElement(): ConstantValue {
         if (this.fill === null) throw new Error("Missing array default");
-        return this.fill.value();
+        return this.fill;
     }
 
     constantAt(position: uint32): ConstantValue {
         const slot = this.storedPosition(position);
         if (slot === null) return this.defaultElement();
-        const value = rowAt(this.values, slot);
+        const value = constantValue(readDirect(rowAt(this.values, slot)));
         if (value === null) throw new Error("Missing published constant slot");
-        if (value === true || value === false || value === "Absence") return value;
-        if (value.kind === "Location" || value.kind === "Error" || value.kind === "Callable" || value.kind === "Interface") {
-            throw new Error("Missing published constant slot");
-        }
         return value;
     }
 
     publishChild(this: mut<Aggregate>, slot: uint32, child: AggregateId): void {
         if (!child.published) throw new Error("Unpublished child");
-        replaceRow<Stored>(this.values, slot, child);
+        replaceRow<Stored>(this.values, slot, direct(composite(child)));
     }
 
     direct(position: uint32): RuntimeValue | null {
         const slot = this.storedPosition(position);
-        return slot === null ? this.defaultElement() : readDirect(rowAt(this.values, slot));
+        return slot === null ? runtime(this.defaultElement()) : readDirect(rowAt(this.values, slot));
     }
 
     binding(position: uint32): Location | null {
@@ -242,7 +343,7 @@ export class Aggregate {
 
     write(this: mut<Aggregate>, position: uint32, value: owned<Stored>, retain: boolean): void {
         if (position >= this.count) invalidRange("Invalid slot");
-        const binding = storedLocation(value) !== null;
+        const binding = isLocation(value);
         if (binding && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
             throw new Error("Loan outside field initialization");
         }
@@ -265,18 +366,14 @@ export class Aggregate {
     }
 }
 
-export type FinResult = ConstantFin | "Absence";
-type ScalarConstant = ConstantNumber | ConstantText | boolean | FinResult;
-export type ConstantValue = ScalarConstant | AggregateId;
-
 export class AggregateId implements ImplicitlyCopyable {
-    readonly kind: AggregateKind;
+    readonly array: boolean;
     readonly type: TypeId;
     readonly position: uint32;
     readonly published: boolean;
 
     constructor(value: Aggregate, position: uint32, published: boolean) {
-        this.kind = value.kind;
+        this.array = value.array;
         this.type = value.type;
         this.position = position;
         this.published = published;
@@ -300,29 +397,29 @@ export class AggregateTable {
     add(this: mut<AggregateTable>, value: owned<Aggregate>): AggregateId {
         if (this.rows === null) this.rows = createList<Aggregate | null>();
         const id = new AggregateId(value, rowCount(this.rows), this.published);
-        appendRow<Aggregate | null>(this.rows, value);
+        appendRow<Aggregate | null>(this.rows, move(value));
         return id;
     }
 
     at(id: owned<AggregateId>): borrow<Aggregate> {
         if (this.rows === null || id.published !== this.published) throw new Error("Wrong aggregate table");
         const row = rowAt(this.rows, id.position);
-        if (row === null || row.kind !== id.kind || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        if (row === null || row.array !== id.array || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
         return row;
     }
 
     edit(this: mut<AggregateTable>, id: owned<AggregateId>): mut<Aggregate> {
         if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
         let row = editRow(this.rows, id.position);
-        if (row === null || row.kind !== id.kind || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        if (row === null || row.array !== id.array || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
         return row;
     }
 
     take(this: mut<AggregateTable>, id: AggregateId): Aggregate {
         if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
         const value = exchangeRow<Aggregate | null>(this.rows, id.position, null);
-        if (value === null || value.kind !== id.kind || value.type.index() !== id.type.index()) throw new Error("Missing aggregate");
-        return value;
+        if (value === null || value.array !== id.array || value.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        return move(value);
     }
 
     rewind(this: mut<AggregateTable>, mark: uint32): void {
@@ -333,14 +430,12 @@ export class AggregateTable {
 }
 
 export class Callable implements ImplicitlyCopyable {
-    readonly kind: "Callable";
     readonly type: TypeId;
     readonly site: NodeId;
     readonly creator: InstanceId | null;
     readonly environment: CaptureId | null;
 
     constructor(type: TypeId, site: NodeId, creator: InstanceId | null, environment: CaptureId | null) {
-        this.kind = "Callable";
         this.type = type;
         this.site = site;
         this.creator = creator;
@@ -354,7 +449,7 @@ export class FailureOrigin {
 
     constructor(first: Span, trail: owned<List<Span>>) {
         this.first = first;
-        this.trail = trail;
+        this.trail = move(trail);
     }
 }
 
@@ -366,14 +461,12 @@ export class FailureId implements ImplicitlyCopyable {
 }
 
 export class LanguageError implements ImplicitlyCopyable {
-    readonly kind: "Error";
     readonly type: TypeId;
     readonly reason: Fault;
     readonly text: string | null;
     readonly origin: FailureId | null;
 
     constructor(type: TypeId, reason: Fault, text: string | null, origin: FailureId | null) {
-        this.kind = "Error";
         this.origin = origin;
         this.type = type;
         this.reason = reason;
@@ -382,41 +475,28 @@ export class LanguageError implements ImplicitlyCopyable {
 }
 
 export class InterfaceValue implements ImplicitlyCopyable {
-    readonly kind: "Interface";
     readonly type: TypeId;
     readonly payload: AggregateId;
     readonly witness: WitnessId;
 
     constructor(type: TypeId, payload: AggregateId, witness: WitnessId) {
-        this.kind = "Interface";
         this.type = type;
         this.payload = payload;
         this.witness = witness;
     }
 }
 
-export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
-
-export function thrownError(value: Stored): LanguageError {
-    if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Error") {
-        throw new Error("Missing thrown value");
-    }
-    return value;
-}
-
-export function constantValue(value: Stored): ConstantValue | null {
-    if (value === null || value === true || value === false || value === "Absence") return value;
-    if (value.kind === "Location" || value.kind === "Callable" || value.kind === "Error" || value.kind === "Interface") return null;
-    return value;
+export function constantValue(value: RuntimeValue | null): ConstantValue | null {
+    return value === null ? null : projectLeft(value);
 }
 
 export function publishedConstant(value: ConstantValue): ConstantValue {
-    const id = aggregate(value);
+    const id = constantAggregate(value);
     if (id !== null && !id.published) throw new Error("Unpublished aggregate");
     return value;
 }
 
 export function aggregate(value: RuntimeValue | null): AggregateId | null {
-    if (value === null || value === true || value === false || value === "Absence") return null;
-    return value.kind === "FixedArray" || value.kind === "Nominal" ? value : null;
+    const item = constantValue(value);
+    return item === null ? null : constantAggregate(item);
 }

@@ -230,7 +230,7 @@ export class CheckedDeclaration {
 
 function staticBits(types: Types, id: TypeId): NumericBits {
     const value = types.staticValue(id);
-    if (value === true || value === false) throw new Error("Not a static integer");
+    if (!value.kind.numeric()) throw new Error("Not a static integer");
     return value.bits;
 }
 
@@ -307,8 +307,8 @@ export class CheckedType {
     }
 
     staticBoolean(): boolean {
-        const value = this.#data.headers.types().staticValue(this.#id);
-        if (value !== true && value !== false) throw new Error("Not a static boolean");
+        const value = this.#data.headers.types().staticValue(this.#id).booleanValue();
+        if (value === null) throw new Error("Not a static boolean");
         return value;
     }
 

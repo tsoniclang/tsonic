@@ -1,4 +1,4 @@
-import { domainUInt32, kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
+import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
     actParameterPlace, actPayloadPlace } from "./action-kinds.js";
@@ -135,7 +135,7 @@ export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     if (fact === null) return false;
     const value = fact.number();
     if (value === null) return true;
-    if (!value.domain.same(domainUInt32)) throw new Error("Expected a uint32 count");
+    if (!value.kind.same(kindUInt32)) throw new Error("Expected a uint32 count");
     const width = widthOf(domain);
     if (value.bits.low < width) return true;
     reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));

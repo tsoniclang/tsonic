@@ -18,7 +18,9 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant, type RuntimeValue, thrownError } from "../types/value.js";
+import { InterfaceValue, Location, absent, aggregate, composite, constantScalar, constantValue, direct,
+    indirect, interfaceValue, publishedConstant, runtime, thrownError, truth,
+    type ConstantValue, type RuntimeValue, type Scalar } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
@@ -41,12 +43,9 @@ class Fact implements ImplicitlyCopyable {
     }
 
     static inconclusive(failed: boolean): Fact { return new Fact(null, failed); }
-    static truth(value: boolean): Fact { return new Fact(value, false); }
 
     static completed(value: RuntimeValue | null): Fact | null {
         if (value === null) return null;
-        if (value === true) return trueFact;
-        if (value === false) return falseFact;
         const constant = constantValue(value);
         if (constant === null) throw new Error("Live value in constant cache");
         return new Fact(publishedConstant(constant), false);
@@ -57,8 +56,6 @@ class Fact implements ImplicitlyCopyable {
 
 const dynamicFact = Fact.inconclusive(false);
 const failedFact = Fact.inconclusive(true);
-const trueFact = Fact.truth(true);
-const falseFact = Fact.truth(false);
 
 const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;
@@ -67,28 +64,29 @@ const attempted: uint32 = 3;
 const deferred: uint32 = 4;
 
 class Operand implements ImplicitlyCopyable {
-    readonly value: ConstantNumber | boolean | null;
+    readonly value: Scalar | null;
 
-    constructor(value: ConstantNumber | boolean | null) {
+    constructor(value: Scalar | null) {
         this.value = value;
     }
 
-    number(): ConstantNumber | null {
-        if (this.value === true || this.value === false) throw new Error("Expected numeric operand");
+    number(): Scalar | null {
+        if (this.value !== null && !this.value.kind.numeric()) throw new Error("Expected numeric operand");
         return this.value;
     }
 }
 
 const unknownOperand = new Operand(null);
-const trueOperand = new Operand(true);
-const falseOperand = new Operand(false);
+const trueOperand = new Operand(truth(true));
+const falseOperand = new Operand(truth(false));
 
 function operandOf(fact: Fact): Operand {
-    const value = fact.value;
-    if (value === true) return trueOperand;
-    if (value === false) return falseOperand;
-    if (value === null || value === "Absence" || value.kind !== "Number") return unknownOperand;
-    return new Operand(value);
+    if (fact.value === null) return unknownOperand;
+    const value = constantScalar(fact.value);
+    if (value === null) return unknownOperand;
+    if (value.kind.numeric()) return new Operand(value);
+    const test = value.booleanValue();
+    return test === null ? unknownOperand : test ? trueOperand : falseOperand;
 }
 
 class Evaluation {
@@ -288,7 +286,7 @@ export class ScalarFacts {
                     if (frame.pendingConstruction(run.calls)) {
                         if (frame.invocation === null) throw new Error("Missing construction storage");
                         const receiver = run.calls.edit(frame.invocation.id).takeReceiver();
-                        const child = release(syntax, run.calls, receiver, frame.node, frame.site, frame.active, reports);
+                        const child = release(syntax, run.calls, composite(receiver), frame.node, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
                             run.stack.schedule(child);
@@ -324,7 +322,7 @@ export class ScalarFacts {
                     const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(headers.types(), action.type);
                     const array = createArray(headers.types(), type, action.kind.same(actFixedArrayZero), frame.site, reports);
                     if (array === null) return null;
-                    frame.first = run.calls.products.add(array);
+                    frame.first = composite(run.calls.products.add(array));
                 }
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
@@ -348,8 +346,8 @@ export class ScalarFacts {
                 const receiver = this.layouts.create(builder.bindings, headers, type, frame.site, reports);
                 if (receiver === null) return null;
                 const id = run.calls.products.add(receiver);
-                if (frame.invocation === null) frame.first = id;
-                else run.calls.edit(frame.invocation.id).installReceiver(id);
+                if (frame.invocation === null) frame.first = composite(id);
+                else run.calls.edit(frame.invocation.id).installReceiver(direct(composite(id)));
             }
             if (frame.invocation !== null) {
                 const signature = selectedSignature(builder.ops, action);
@@ -371,7 +369,7 @@ export class ScalarFacts {
                             const input = reports.induced(syntax.span(child), frame.site);
                             if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
                             const address = run.calls.at(frame.environment).address(builder.ops, place);
-                            run.calls.edit(frame.invocation.id).argument(address);
+                            run.calls.edit(frame.invocation.id).argument(indirect(address));
                             frame.next += 1;
                             continue;
                         }
@@ -474,7 +472,7 @@ export class ScalarFacts {
                         return this.dynamic(run.stack, run.calls, builder.preparation.trial(), delayed);
                     }
                     if (enabled && fact.failed) frame.failInput();
-                    else frame.take(run.calls, enabled ? fact.value : null, null, mode);
+                    else frame.take(run.calls, enabled && fact.value !== null ? runtime(fact.value) : null, null, mode);
                     continue;
                 }
                 if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
@@ -532,7 +530,7 @@ export class ScalarFacts {
                     const slot = this.index.lookup(initializer.index(), answer);
                     if (slot !== null) {
                         const fact = rowAt(this.values, slot);
-                        value = fact.value;
+                        value = fact.value === null ? null : runtime(fact.value);
                         failed = fact.failed;
                     }
                 }
@@ -578,25 +576,27 @@ export class ScalarFacts {
                 return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
             if (materialize && value !== null) {
-                value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
-                if (value === null) {
+                const published = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
+                if (published === null) {
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                builder.resolveComptime(frame.node, frame.specialization, value);
+                builder.resolveComptime(frame.node, frame.specialization, published);
+                value = runtime(published);
             }
             if (copies && value !== null) {
                 value = duplicateValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
             const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
-            if (id !== null && value !== null && value !== "Absence") {
+            if (id !== null && value !== null && !absent(value)) {
                 const witness = builder.instances.interfaces.table(id);
                 const payload = aggregate(value);
                 if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
                 if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
-                value = new InterfaceValue(witness.destination, payload, id);
-                if (frame.cell !== null) frame.cell = Location.interfaceView(value);
+                const delivery = new InterfaceValue(witness.destination, payload, id);
+                value = interfaceValue(delivery);
+                if (frame.cell !== null) frame.cell = Location.interfaceView(delivery);
             }
             if (frame.role.same(actFixedArrayElements) && !frame.commit(run.temporaries, reports)) return null;
             if (frame.replacement()) {
@@ -645,11 +645,12 @@ export class ScalarFacts {
             return true;
         }
         if (request !== null && value !== null && (depth === 1 || readsConstant)) {
-            value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
-            if (value === null) {
+            const published = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
+            if (published === null) {
                 failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 return false;
             }
+            value = runtime(published);
         }
         const finished = run.stack.pop(run.calls);
         if (depth === 1) {
@@ -721,7 +722,9 @@ export class ScalarFacts {
         reports: mut<Reports>): BranchOutcome | null {
         const answer = this.query(syntax, builder, headers, node, reports, true);
         if (answer === null) return null;
-        return answer.value === true ? thenOnly : answer.value === false ? elseOnly : eitherArm;
+        if (answer.value === null) return eitherArm;
+        const test = answer.value.booleanValue();
+        return test === null ? eitherArm : test ? thenOnly : elseOnly;
     }
 
     operand(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,

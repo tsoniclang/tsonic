@@ -2,12 +2,13 @@ import type { Bindings } from "../binding/scopes.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
-import { Aggregate, type AggregateId, type AggregateTable, type ConstantValue, constantValue, Fields, type Location, type RuntimeValue } from "../types/value.js";
+import { Aggregate, Fields, aggregateConstant, composite, constantAggregate, constantValue, direct, isLocation,
+    readDirect, type AggregateId, type AggregateTable, type ConstantValue, type RuntimeValue, type Slot } from "../types/value.js";
 
 export class Layouts {
     private owners: PairIndex;
@@ -67,7 +68,7 @@ class Traversal {
             || (source.fill === null && source.stored() !== source.count)) return null;
         if (!duplicate) return new Traversal(id, null);
         const copy = new Aggregate(source.type, source.count, source.fill, source.fields, null);
-        return new Traversal(id, working.add(copy));
+        return new Traversal(id, working.add(move(copy)));
     }
 
     finish(working: mut<AggregateTable>, constants: mut<AggregateTable>): AggregateId {
@@ -75,15 +76,14 @@ class Traversal {
         return constants.add(working.take(this.source));
     }
 
-    install(working: mut<AggregateTable>, constants: AggregateTable, value: ConstantValue | Location): void {
+    finishChild(working: mut<AggregateTable>, constants: AggregateTable, id: AggregateId): void {
+        if (this.target === null) working.edit(this.source).publishChild(this.next - 1, id);
+        else this.install(working, constants, direct(composite(id)));
+    }
+
+    install(working: mut<AggregateTable>, constants: AggregateTable, value: Slot): void {
+        if (this.target === null) throw new Error("Missing duplication target");
         const index = this.next - 1;
-        if (this.target === null) {
-            if (value === true || value === false || value === "Absence" || (value.kind !== "FixedArray" && value.kind !== "Nominal")) {
-                throw new Error("Expected completed aggregate child");
-            }
-            working.edit(this.source).publishChild(index, value);
-            return;
-        }
         const source: borrow<Aggregate> = this.source.published ? constants.at(this.source) : working.at(this.source);
         const position = source.fill === null ? null : source.key(index);
         let target = working.edit(this.target);
@@ -105,7 +105,7 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
         if (current.next === source.stored()) {
             const finished = popRow(stack).finish(working, constants);
             if (rowCount(stack) === 0) return finished;
-            editLast(stack).install(working, constants, finished);
+            editLast(stack).finishChild(working, constants, finished);
             continue;
         }
         if (!reports.admitOperation(site)) return null;
@@ -114,19 +114,20 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
         current.next += 1;
         const slot = source.storedAt(index);
         if (slot === null) return null;
-        if (slot === true || slot === false || slot === "Absence"
-            || slot.kind === "Number" || slot.kind === "Fin" || slot.kind === "Text") {
-            if (duplicate) current.install(working, constants, slot);
-            continue;
-        }
-        if (slot.kind === "Location") {
+        if (isLocation(slot)) {
             if (!duplicate) return null;
             current.install(working, constants, slot);
             continue;
         }
-        if (slot.kind !== "FixedArray" && slot.kind !== "Nominal") return null;
-        if (!duplicate && slot.published) continue;
-        const next = Traversal.open(working, constants, slot, duplicate, site, active + rowCount(stack), reports);
+        const value = constantValue(readDirect(slot));
+        if (value === null) return null;
+        const child = constantAggregate(value);
+        if (child === null) {
+            if (duplicate) current.install(working, constants, slot);
+            continue;
+        }
+        if (!duplicate && child.published) continue;
+        const next = Traversal.open(working, constants, child, duplicate, site, active + rowCount(stack), reports);
         if (next === null) return null;
         appendRow(stack, next);
     }
@@ -136,18 +137,24 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
 export function publishValue(working: mut<AggregateTable>, constants: mut<AggregateTable>, value: RuntimeValue,
     site: EvaluationSite, active: uint32, reports: mut<Reports>): ConstantValue | null {
     const input = constantValue(value);
-    if (input === null || input === true || input === false || input === "Absence"
-        || input.kind === "Number" || input.kind === "Fin" || input.kind === "Text" || input.published) return input;
+    if (input === null) return null;
+    const owner = constantAggregate(input);
+    if (owner === null || owner.published) return input;
     const mark = constants.count();
-    const result = traverse(working, constants, input, false, site, active, reports);
-    if (result === null) constants.rewind(mark);
-    return result;
+    const result = traverse(working, constants, owner, false, site, active, reports);
+    if (result === null) {
+        constants.rewind(mark);
+        return null;
+    }
+    return aggregateConstant(result);
 }
 
 export function duplicateValue(working: mut<AggregateTable>, constants: mut<AggregateTable>, value: RuntimeValue,
-    site: EvaluationSite, active: uint32, reports: mut<Reports>): ConstantValue | null {
+    site: EvaluationSite, active: uint32, reports: mut<Reports>): RuntimeValue | null {
     const input = constantValue(value);
-    if (input === null || input === true || input === false || input === "Absence"
-        || input.kind === "Number" || input.kind === "Fin" || input.kind === "Text") return input;
-    return traverse(working, constants, input, true, site, active, reports);
+    if (input === null) return null;
+    const owner = constantAggregate(input);
+    if (owner === null) return value;
+    const result = traverse(working, constants, owner, true, site, active, reports);
+    return result === null ? null : composite(result);
 }

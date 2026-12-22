@@ -94,7 +94,7 @@ export function identityBinding(packageInstance: string): SourceInput {
 }
 
 export function choiceBinding(packageInstance: string): SourceInput {
-    const library = new Library('import type { borrow, owned } from "tsonic/core";\n'
+    const library = new Library('import type { borrow, owned, ImplicitlyCopyable } from "tsonic/core";\n'
         + 'import { move } from "tsonic/core";\n'
         + 'class LeftCell<Value> { readonly value: Value;\n'
         + '    private constructor(value: owned<Value>) { this.value = move(value); } }\n'
@@ -103,6 +103,14 @@ export function choiceBinding(packageInstance: string): SourceInput {
         + 'export class Choice<Left, Right> {\n'
         + '    private readonly cell: LeftCell<Left> | RightCell<Right>;\n'
         + '    private constructor(cell: owned<LeftCell<Left> | RightCell<Right>>) { this.cell = move(cell); }\n'
+        + '}\n'
+        + 'class First<Value extends ImplicitlyCopyable> implements ImplicitlyCopyable { readonly value: Value;\n'
+        + '    private constructor(value: Value) { this.value = value; } }\n'
+        + 'class Second<Value extends ImplicitlyCopyable> implements ImplicitlyCopyable { readonly value: Value;\n'
+        + '    private constructor(value: Value) { this.value = value; } }\n'
+        + 'export class Variant<Left extends ImplicitlyCopyable, Right extends ImplicitlyCopyable> implements ImplicitlyCopyable {\n'
+        + '    private readonly cell: First<Left> | Second<Right>;\n'
+        + '    private constructor(cell: First<Left> | Second<Right>) { this.cell = cell; }\n'
         + '}\n');
     library.operation("export declare function chooseLeft<Left, Right>(value: owned<Left>): Choice<Left, Right>;",
         [read], "Never");
@@ -118,7 +126,13 @@ export function choiceBinding(packageInstance: string): SourceInput {
         [read], "MayFail");
     library.operation("export declare function takeRight<Left, Right>(choice: owned<Choice<Left, Right>>): Right;",
         [read], "MayFail");
-    return library.input(packageInstance, "platform/choice.ts", "platform-choice-2");
+    const bounds = "<Left extends ImplicitlyCopyable, Right extends ImplicitlyCopyable>";
+    library.operation("export declare function variantLeft" + bounds + "(value: Left): Variant<Left, Right>;", [read], "Never");
+    library.operation("export declare function variantRight" + bounds + "(value: Right): Variant<Left, Right>;", [read], "Never");
+    library.operation("export declare function onLeft" + bounds + "(variant: Variant<Left, Right>): boolean;", [read], "Never");
+    library.operation("export declare function projectLeft" + bounds + "(variant: Variant<Left, Right>): Left | null;", [read], "Never");
+    library.operation("export declare function projectRight" + bounds + "(variant: Variant<Left, Right>): Right | null;", [read], "Never");
+    return library.input(packageInstance, "platform/choice.ts", "platform-choice-3");
 }
 
 export function listBinding(packageInstance: string): SourceInput {
