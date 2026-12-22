@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../../dist/platform/choice.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
@@ -20,7 +21,7 @@ test("file and memory clients see the same byte subview, coordinates and encodin
             writeFileSync(path, bytes);
             const input = new SourceInput(root, "source", "display", bytes);
             const memory = new SourceProject(ProjectRoot.application(root), [input], [], limits);
-            const disk = readProject(ProjectRoot.application(root), [file], [], limits).left();
+            const disk = leftValue(readProject(ProjectRoot.application(root), [file], [], limits));
             for (const project of [memory, disk]) {
                 const outcome = checkSource(project);
                 if (bytes.length === 1) {
@@ -64,8 +65,8 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
         ];
 
         const outcome = readProject(ProjectRoot.application(root), files, [], limits);
-        assert.equal(outcome.isLeft(), true);
-        const project = outcome.left();
+        assert.equal(isLeft(outcome), true);
+        const project = leftValue(outcome);
         assert.equal(project.root().isApplication(), true);
         assert.equal(project.root().keys()[0], root);
         assert.equal(project.limits(), limits);
@@ -108,8 +109,8 @@ test("returns the first missing file as a read failure", () => {
         ];
 
         const outcome = readProject(ProjectRoot.application(root), files, [], limits);
-        assert.equal(outcome.isLeft(), false);
-        const failure = outcome.right();
+        assert.equal(isLeft(outcome), false);
+        const failure = rightValue(outcome);
         assert.ok(failure instanceof FileFailure);
         assert.equal(failure.index(), 1);
         assert.equal(failure.path(), missingPath);
@@ -148,7 +149,7 @@ test("file locations cannot supply, prefer or override a logical dependency", ()
         }
         for (const count of [1, 3, 4]) {
             const routes = count === 1 ? [] : mappings;
-            const disk = readProject(root, files.slice(0, count), routes, caps).left();
+            const disk = leftValue(readProject(root, files.slice(0, count), routes, caps));
             const memory = new SourceProject(root, entries.slice(0, count), routes, caps);
             for (const project of [disk, memory]) {
                 const result = checkSource(project);
@@ -181,7 +182,7 @@ test("the file adapter preserves explicit prelude choice and uses the same compi
     const text = "function id(x:int32):int32 {return x;} export function main():void {}";
     try {
         writeFileSync(path, text);
-        const stored = (enabled: boolean) => readProject(ProjectRoot.application(root), [file], [], limits, enabled).left();
+        const stored = (enabled: boolean) => leftValue(readProject(ProjectRoot.application(root), [file], [], limits, enabled));
         assert.equal(checkSource(stored(true)).kind(), Accepted);
         assert.equal(checkSource(stored(false)).diagnostics().at(0).code(), "BIND02");
         writeFileSync(path, 'import { int32 } from "tsonic/core";' + text);

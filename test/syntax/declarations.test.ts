@@ -1,3 +1,4 @@
+import { formBlock, formIf, formInterface, formRequirement, formTrueLiteral, formVoidType } from "../../dist/syntax/forms.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseModule } from "../../dist/syntax/declarations.js";
@@ -103,8 +104,9 @@ test("refuses nodes before scanning the trailing comment", () => {
     const text = "export function main(): void {} /*";
     const blocked = refused(text, 4, 0);
     assert.deepEqual([blocked.nodeCount(), blocked.errorCount()], [1, 0]);
-    assert.equal(blocked.limit().dimension(), "nodes");
-    assert.equal(blocked.limit().site().operation(), "function");
+    const issue = blocked.limit();
+    assert.equal(issue.dimension(), "nodes");
+    assert.equal(issue.site().operation(), "function");
     const denied = refused(text, 5, 0);
     assert.deepEqual([denied.nodeCount(), denied.errorCount()], [5, 0]);
     assert.equal(denied.limit().site().operation(), "SYN01");
@@ -133,10 +135,10 @@ test("a statement selection preserves the real condition, consequent extent and 
     const branch = syntax.child(body, 0);
     const then = syntax.child(branch, 1);
     const alternative = syntax.child(branch, 2);
-    assert.equal(syntax.kind(branch), "If");
-    assert.equal(syntax.kind(syntax.child(branch, 0)), "TrueLiteral");
-    assert.equal(syntax.kind(then), "Block");
-    assert.equal(syntax.kind(alternative), "If");
+    assert.equal(syntax.kind(branch), formIf);
+    assert.equal(syntax.kind(syntax.child(branch, 0)), formTrueLiteral);
+    assert.equal(syntax.kind(then), formBlock);
+    assert.equal(syntax.kind(alternative), formIf);
     assert.equal(syntax.childCount(alternative), 2);
     assert.equal(syntax.subtreeEnd(then), alternative.index());
     assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).index());
@@ -165,9 +167,9 @@ test("interface requirements stop at the result, not a fabricated method body", 
     const contract = syntax.definition(0);
     const step = syntax.definition(1);
     const reset = syntax.definition(2);
-    assert.equal(syntax.kind(contract), "Interface");
+    assert.equal(syntax.kind(contract), formInterface);
     assert.equal(syntax.isExported(contract), true);
-    assert.equal(syntax.kind(step), "Requirement");
+    assert.equal(syntax.kind(step), formRequirement);
     assert.equal(syntax.definitionEnd(0), step.index());
     assert.equal(syntax.containingDeclaration(2), 0);
     assert.equal(syntax.definitionEnd(1), reset.index());
@@ -175,7 +177,7 @@ test("interface requirements stop at the result, not a fabricated method body", 
     assert.equal(syntax.parameterCount(step), 1);
     assert.equal(syntax.receiver(reset), null);
     assert.equal(syntax.parameterCount(reset), 0);
-    assert.equal(syntax.kind(syntax.result(reset)), "VoidType");
+    assert.equal(syntax.kind(syntax.result(reset)), formVoidType);
     assert.throws(() => syntax.body(step));
     sameSpan(syntax.span(step), text.indexOf("step"), text.indexOf(";") + 1);
     sameSpan(syntax.span(reset), text.indexOf("reset"), text.lastIndexOf("}"));

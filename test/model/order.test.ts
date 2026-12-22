@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ModuleKey } from "../../dist/model/project.js";
-import { orderedPositions } from "../../dist/model/order.js";
+import { OrderedPositions } from "../../dist/model/order.js";
 import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 
 test("empty ordering never compares", () => {
     let comparisons = 0;
-    const result = orderedPositions(0, (first, second) => {
+    const result = new OrderedPositions(0, (first, second) => {
         comparisons += 1;
         return first - second;
     });
@@ -16,7 +16,7 @@ test("empty ordering never compares", () => {
 
 test("singleton ordering never compares", () => {
     let comparisons = 0;
-    const result = orderedPositions(1, (first, second) => {
+    const result = new OrderedPositions(1, (first, second) => {
         comparisons += 1;
         return first - second;
     });
@@ -32,7 +32,7 @@ test("seven keys combine package and module with stable equal keys", () => {
         new ModuleKey("a", "zero"),
     ];
     const snapshot = keys.slice();
-    const result = orderedPositions(keys.length, (first, second) => {
+    const result = new OrderedPositions(keys.length, (first, second) => {
         const left = keys[first];
         const right = keys[second];
         if (left === undefined || right === undefined) throw new RangeError("Out of range key");
@@ -50,7 +50,7 @@ test("reverse ordering around powers of two uses independent descending order", 
     const widths = [3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 4095, 4096, 4097];
     for (const width of widths) {
         let comparisons = 0;
-        const result = orderedPositions(width, (first, second) => {
+        const result = new OrderedPositions(width, (first, second) => {
             if (first >= width || second >= width) throw new RangeError("Out of range comparison");
             comparisons += 1;
             return second - first;

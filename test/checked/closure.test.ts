@@ -1,27 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkBodies } from "../../dist/check/bodies.js";
-import { BodyBuilder } from "../../dist/check/contexts.js";
+import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
 import { finish } from "../../dist/checked/finalize.js";
-import { References } from "../../dist/checked/references.js";
-import { Choice } from "../../dist/platform/choice.js";
+import { References, validate } from "../../dist/checked/references.js";
+import { issueCredential } from "../../dist/platform/identity.js";
+import { check, generous, good, root } from "../fixtures/consumer.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
-test("a body builder transfers its stores only once and cannot append after closure", () => {
-    const { syntax, bindings, headers, reports } = resolved("export function main(): void {}");
-    const builder = new BodyBuilder(syntax.count(), bindings);
-    const closed = builder.finish(reports);
-    assert.throws(() => builder.finish(reports), /Closed bodies/);
-    const bodies = checkBodies(syntax, bindings, headers, reports);
-    if (bodies === null) assert.fail("Unexpected body limit");
-    const main = bindings.declarationAt(0);
-    const selected = bodies.entryFor(main);
-    if (selected === null) assert.fail("Expected entry");
-    const body = bodies.entry(selected);
-    assert.throws(() => builder.begin(syntax, main, body.functionNode(),
-        headers.annotation(main), body.body(), syntax.count()), /Closed bodies/);
-    assert.ok(closed);
-    assert.equal(closed.count(), 0);
+test("finishing transfers ownership and prevents a second use of the builder", () => {
+    const prefix = `class Builder {
+        finish(this: owned<Builder>): void {}
+        append(): void {}
+    }
+    export function main(): void {
+        const builder = new Builder();
+        move(builder).finish();`;
+    assert.equal(check(prefix + "}").kind(), Accepted);
+    for (const retry of ["move(builder).finish();", "builder.append();"]) {
+        const result = check(prefix + retry + "}");
+        assert.equal(result.kind(), Rejected);
+        assert.equal(result.diagnostics().at(0).code(), "LOCAL01");
+        assert.throws(() => result.program());
+    }
+});
+
+test("published checked bodies survive changes to the original source buffer", () => {
+    const bytes = new TextEncoder().encode(good);
+    const input = new SourceInput(root(), "entry.ts", "src/entry.ts", bytes);
+    const project = new SourceProject(ProjectRoot.application(root()), [input], [], generous);
+    const program = checkSource(project).program();
+    const entry = program.root().entry();
+    const body = program.entry(entry).value().body();
+    bytes.fill(0);
+    assert.ok(program.entry(entry).value().body().same(body));
+    const other = check(good).program();
+    assert.equal(other.entry(entry).issue().code(), "REF02");
 });
 
 test("only positions belonging to the actual syntax table are admitted", () => {
@@ -29,18 +43,18 @@ test("only positions belonging to the actual syntax table are admitted", () => {
     const refs = new References();
     const count = syntax.count();
     assert.equal(count, 5);
-    assert.equal(refs.validate("node", refs.issue("node", 4), count).value(), 4);
-    assert.equal(refs.validate("node", refs.issue("node", 5), count).issue().code(), "REF03");
-    assert.equal(refs.validate("node", new References().issue("node", 5), count).issue().code(), "REF02");
+    assert.equal(validate(refs.node, issueCredential(refs.node, 4), count).value(), 4);
+    assert.equal(validate(refs.node, issueCredential(refs.node, 5), count).issue().code(), "REF03");
+    assert.equal(validate(refs.node, issueCredential(new References().node, 5), count).issue().code(), "REF02");
 });
 
 test("recovered headers and body errors cannot reach a completed checked program", () => {
     for (const prefix of ["function broken(): void; ", "function broken(): boolean {} "]) {
-        const { closure, syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
+        const { positions, syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
         const bodies = checkBodies(syntax, bindings, headers, reports);
         if (bodies === null) assert.fail("Unexpected body limit");
         assert.equal(reports.errorCount(), 1);
         const main = bindings.declarationAt(bindings.count() - 1);
-        assert.throws(() => finish(closure, bindings, headers, bodies, Choice.left(main)), /Unclosed module/);
+        assert.throws(() => finish(positions, bindings, headers, bodies, main), /Unclosed module/);
     }
 });

@@ -1,11 +1,12 @@
+import { decodeSource } from "../../dist/platform/utf8.js";
+import { leftValue } from "../../dist/platform/choice.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceText, compareText, validLabel } from "../../dist/platform/text.js";
+import { type SourceText, compareText, validLabel } from "../../dist/platform/text.js";
 
 function sourceOf(text: string): SourceText {
     const bytes = new TextEncoder().encode(text);
-    const decoded = SourceText.decode(bytes, bytes.byteLength);
-    if (typeof decoded === "string") assert.fail(decoded);
+    const decoded = leftValue(decodeSource(bytes, bytes.byteLength));
     return decoded;
 }
 

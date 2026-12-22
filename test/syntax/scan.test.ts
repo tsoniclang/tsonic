@@ -1,3 +1,7 @@
+import { SourceCursor } from "../../dist/model/source.js";
+import { budgetWork } from "../../dist/model/charges.js";
+import { decodeSource } from "../../dist/platform/utf8.js";
+import { leftValue } from "../../dist/platform/choice.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
@@ -5,8 +9,7 @@ import { ModuleId } from "../../dist/model/ids.js";
 import { Counter } from "../../dist/model/limits.js";
 import { Reports } from "../../dist/model/issues.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
-import type { TokenKind } from "../../dist/model/token.js";
-import { SourceText } from "../../dist/platform/text.js";
+import { tokenName, type TokenKind } from "../../dist/model/token.js";
 import { Scanner } from "../../dist/syntax/scan.js";
 
 interface ExpectedToken {
@@ -17,23 +20,24 @@ interface ExpectedToken {
 }
 
 function makeUnit(text: string): UnitSource {
-    const source = SourceText.decode(new TextEncoder().encode(text), 0xffff_ffff);
-    if (typeof source === "string") throw new Error("Invalid test fixture");
-    return new UnitSource(new ModuleId(0), new ModuleKey("app", "entry"), "entry.ts", "entry.ts", source);
+    const source = leftValue(decodeSource(new TextEncoder().encode(text), 0xffff_ffff));
+    return new UnitSource(new ModuleId(0), new ModuleKey("app", "entry"), "entry.ts", "entry.ts", source, null);
 }
 
-function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner: Scanner; reports: Reports } {
+function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner: Scanner; cursor: SourceCursor; reports: Reports } {
     const unit = makeUnit(text);
+    const cursor = new SourceCursor(unit.text());
     return {
-        scanner: new Scanner(unit),
+        cursor,
+        scanner: new Scanner(unit.key(), unit.text(), cursor),
         reports: new Reports(new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation),
-            new Counter("work", 0xffff_ffff)),
+            new Counter(budgetWork, 0xffff_ffff)),
     };
 }
 
 function expectToken(scanner: Scanner, reports: Reports, expected: ExpectedToken): void {
     assert.equal(scanner.scan(reports), true);
-    assert.equal(scanner.kind(), expected.kind);
+    assert.equal(tokenName(scanner.kind()), expected.kind);
     assert.equal(scanner.start(), expected.start);
     assert.equal(scanner.end(), expected.end);
     assert.equal(scanner.lineBefore(), expected.lineBefore);
@@ -42,7 +46,7 @@ function expectToken(scanner: Scanner, reports: Reports, expected: ExpectedToken
 function advanceToEnd(scanner: Scanner, reports: Reports): void {
     for (let step = 0; step < 10; step++) {
         assert.equal(scanner.scan(reports), true);
-        if (scanner.kind() === "End") return;
+        if (tokenName(scanner.kind()) === "End") return;
     }
     assert.fail("Expected EOF after the nine-token declaration");
 }
@@ -67,11 +71,13 @@ test("scanner reports exact tokens for a complete declaration", () => {
 });
 
 test("scanner skips line comments and preserves source coordinates", () => {
-    const { scanner, reports } = makeScanner("//😃\r\n" + "export function main(): void {}");
+    const { scanner, reports, cursor } = makeScanner("//😃\r\n" + "export function main(): void {}");
     expectToken(scanner, reports, { kind: "Export", start: 6, end: 12, lineBefore: true });
     expectToken(scanner, reports, { kind: "Function", start: 13, end: 21, lineBefore: false });
     expectToken(scanner, reports, { kind: "Word", start: 22, end: 26, lineBefore: false });
-    const cursor = scanner.finish();
+    assert.equal(cursor.position(), 26);
+    assert.equal(cursor.bytePosition(), 28);
+    advanceToEnd(scanner, reports);
     assert.equal(cursor.position(), 37);
     assert.equal(cursor.bytePosition(), 39);
     assert.equal(cursor.lineAt(22).ordinal(), 1);
@@ -165,10 +171,9 @@ test("scanner refuses the first diagnostic when the diagnostic cap is zero", () 
     assert.equal(nul.scanner.scan(nul.reports), false);
     assert.equal(nul.reports.stopped(), true);
     assert.equal(nul.scanner.position(), 1);
-    const nulOperation = nul.reports.limit().site().operation();
-    assert.equal(nulOperation, "SYN02");
+    assert.equal(nul.reports.errorCount(), 0);
     assert.equal(nul.scanner.scan(nul.reports), false);
-    assert.equal(nul.reports.limit().site().operation(), nulOperation);
+    assert.equal(nul.reports.limit().site().operation(), "SYN02");
     assert.equal(nul.scanner.position(), 1);
     const comment = makeScanner("/*", 0);
     assert.equal(comment.scanner.scan(comment.reports), false);

@@ -1,3 +1,4 @@
+import { typeName } from "../../dist/model/type-names.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bindProject } from "../../dist/binding/scopes.js";
@@ -35,14 +36,14 @@ test("class member and parameter namespaces are bound before any declaration req
         assert.equal(initializer.index(), position + 2);
         assert.equal(bindings.parent(initializer)?.index(), owner.index());
         assert.equal(bindings.parent(field)?.index(), owner.index());
-        assert.equal(bindings.member(owner, bindings.nameNode(field), "Instance")?.index(), field.index());
+        assert.equal(bindings.instanceMember(owner, bindings.nameNode(field))?.index(), field.index());
         assert.equal(bindings.family(syntax.nameId(bindings.nameNode(initializer))), null);
-        const input = headers.types().parameterType(headers.callableType(initializer), 0);
-        assert.equal(input.index(), headers.declaredType(field).index());
+        const input = headers.types().parameterType(headers.callableType(syntax, initializer), 0);
+        assert.equal(input.index(), headers.declaredType(syntax, field).index());
         assert.equal(syntax.readonlyField(bindings.definition(field)), position === 0);
-        assert.equal(headers.types().kind(input), position === 0 ? "Variable" : "String");
-        assert.throws(() => headers.callableType(field));
-        assert.throws(() => headers.annotation(initializer));
+        assert.equal(typeName(headers.types().kind(input)), position === 0 ? "Variable" : "String");
+        assert.throws(() => headers.callableType(syntax, field));
+        assert.throws(() => headers.annotation(syntax, initializer));
     }
 });
 
@@ -51,26 +52,26 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const size = resolved(text).syntax.count();
     const run = (work: number) => {
         const limits = new ProjectLimits(1, text.length, size, 0, 20, work, 0xffff_ffff, evaluation);
-        const { closure, syntax, reports } = discovered(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits));
-        const bindings = bindProject(closure, reports);
+        const { closure, syntax, reports } = discovered(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits, true));
+        const bindings = bindProject(syntax, closure, true, reports);
         assert.ok(bindings);
-        const headers = resolveHeaders(syntax, bindings, reports);
+        const headers = resolveHeaders(bindings, reports);
         return { headers, reports, syntax, bindings };
     };
     const stops: number[] = [];
     let completed = false;
     for (let work = size * 2; work < size * 2 + 64; work += 1) {
-        const { headers, reports, syntax, bindings } = run(work);
+        const { headers, reports, bindings } = run(work);
         if (headers !== null) {
             assert.equal(reports.errorCount(), 0);
             completed = true;
             break;
         }
+        assert.equal(reports.stopped(), true);
+        assert.equal(resolveHeaders(bindings, reports), null);
         const issue = reports.limit();
         if (issue.site().operation() !== "storage") continue;
         assert.equal(issue.dimension(), "work");
-        assert.equal(resolveHeaders(syntax, bindings, reports), null);
-        assert.equal(reports.limit() === issue, true);
         stops.push(issue.site().span()?.start() ?? -1);
     }
     assert.equal(completed, true);

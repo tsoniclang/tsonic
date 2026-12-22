@@ -1,6 +1,9 @@
+import { exitNormal } from "../../dist/check/control.js";
+import { useKind } from "../../dist/checked/use-kinds.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkBodies } from "../../dist/check/bodies.js";
+import { scopeExits } from "../fixtures/exits.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
 test("void functions expose distinct checked entries and uses", () => {
@@ -26,22 +29,22 @@ test("void functions expose distinct checked entries and uses", () => {
     ];
     for (const current of checked) {
         const definition = bindings.definition(current.declaration);
-        assert.equal(bodies.useAt(definition, current.context), "Function");
+        assert.equal(useKind(bodies, definition, current.context), "Function");
         assert.equal(syntax.childCount(definition), 3);
         const name = syntax.child(definition, 0);
         const annotation = syntax.child(definition, 1);
         const block = syntax.child(definition, 2);
-        assert.equal(bodies.useAt(name, current.context), "DefiningName");
-        assert.equal(bodies.useAt(annotation, current.context), "Annotation");
-        assert.equal(bodies.useAt(block, current.context), "Block");
-        assert.equal(current.body.callableType().index(), headers.callableType(current.declaration).index());
-        assert.equal(current.body.resultType().index(), headers.resultType(current.declaration).index());
+        assert.equal(useKind(bodies, name, current.context), "DefiningName");
+        assert.equal(useKind(bodies, annotation, current.context), "Annotation");
+        assert.equal(useKind(bodies, block, current.context), "Block");
+        assert.equal(current.body.callableType().index(), headers.callableType(syntax, current.declaration).index());
+        assert.equal(current.body.resultType().index(), headers.resultType(syntax, current.declaration).index());
         const scope = bindings.blockScope(current.declaration);
-        assert.equal(bodies.exitOf(scope, current.context)?.exit(0).kind, "Normal");
+        assert.equal(scopeExits(bodies, current.context, scope)?.[0]?.kind, exitNormal);
     }
-    assert.equal(bodies.useAt(bindings.definition(helper), mainContext), null);
-    assert.equal(bodies.useAt(bindings.definition(main), helperContext), null);
-    assert.equal(bodies.exitOf(bindings.blockScope(helper), mainContext), null);
+    assert.equal(useKind(bodies, bindings.definition(helper), mainContext), null);
+    assert.equal(useKind(bodies, bindings.definition(main), helperContext), null);
+    assert.equal(scopeExits(bodies, mainContext, bindings.blockScope(helper)), null);
 });
 
 test("boolean body reports fallthrough and keeps main", () => {
@@ -77,8 +80,8 @@ test("zero diagnostic cap stops at BODY01", () => {
     assert.equal(bodies === null, true);
     assert.equal(reports.stopped(), true);
     assert.equal(reports.errorCount(), 0);
+    assert.equal(checkBodies(syntax, bindings, headers, reports) === null, true);
+    assert.equal(reports.stopped(), true);
     const limit = reports.limit();
     assert.equal(limit.site().operation(), "BODY01");
-    assert.equal(checkBodies(syntax, bindings, headers, reports) === null, true);
-    assert.equal(reports.limit(), limit);
 });

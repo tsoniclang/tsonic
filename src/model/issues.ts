@@ -422,15 +422,18 @@ export class Reports {
         return this.refusal === null;
     }
 
-    enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
+    checkDepth(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         if (active >= this.depth) {
             const site = Charge.at(span.key(), span, operation.syntax, null, 0);
             this.refusal = new LimitIssue(false, budgetDepth, active, 1, this.depth, move(site));
             return false;
         }
-        this.refusal = this.nodes.admitAt(1, operation.syntax, span);
-        return this.refusal === null;
+        return true;
+    }
+
+    enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
+        return this.checkDepth(operation, active, span) && this.admitNodes(operation, 1, span);
     }
 
     admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {

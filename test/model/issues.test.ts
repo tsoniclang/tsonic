@@ -1,3 +1,6 @@
+import { kindBoolean } from "../../dist/model/type-kinds.js";
+import { chargeModule } from "../../dist/model/charges.js";
+import { Location } from "../../dist/model/diagnostics.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Finding, type SourceIndex } from "../../dist/model/issues.js";
@@ -10,11 +13,7 @@ function linesFor(unit: UnitSource): SourceIndex {
     const cursor = new SourceCursor(unit.text());
     while (cursor.read() !== null) {}
     return {
-        fileFor: () => ({
-            unit: () => unit,
-            lineAt: offset => cursor.lineAt(offset).ordinal(),
-            columnAt: offset => cursor.columnAt(offset),
-        }),
+        location: span => new Location(span, unit, cursor.lineAt(span.start())),
     };
 }
 
@@ -31,13 +30,16 @@ const bodySpan = new Span(sourceKey, 33, 34);
 test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 0);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
-    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, kindBoolean);
+    const entryFinding = Finding.entryResult(resultSpan, kindBoolean);
 
     assert.equal(reports.report(bodyFinding), false);
     assert.equal(reports.stopped(), true);
     assert.equal(reports.hasErrors(), false);
     assert.equal(reports.errorCount(), 0);
+    assert.equal(reports.report(entryFinding), false);
+    assert.equal(reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0)), false);
+    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
     const firstStop = reports.limit();
     assert.equal(firstStop.kind(), "budget");
     assert.equal(firstStop.dimension(), "diagnostics");
@@ -47,19 +49,15 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     assert.equal(firstStop.site().operation(), "BODY01");
     assert.equal(spanStart(firstStop.site().span()), 33);
 
-    assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes("module", 1, new Span(unit.key(), 0, 0)), false);
-    assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 0);
     assert.equal(reports.nodeCount(), 0);
-    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
 });
 
 test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 1);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
-    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, kindBoolean);
+    const entryFinding = Finding.entryResult(resultSpan, kindBoolean);
 
     assert.equal(reports.report(bodyFinding), true);
     assert.equal(reports.stopped(), false);
@@ -67,6 +65,9 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(reports.errorCount(), 1);
     assert.equal(reports.report(entryFinding), false);
     assert.equal(reports.stopped(), true);
+    assert.equal(reports.report(entryFinding), false);
+    assert.equal(reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0)), false);
+    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
     const firstStop = reports.limit();
     assert.equal(firstStop.kind(), "budget");
     assert.equal(firstStop.dimension(), "diagnostics");
@@ -76,19 +77,15 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(firstStop.site().operation(), "ENTRY02");
     assert.equal(spanStart(firstStop.site().span()), 24);
 
-    assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes("module", 1, new Span(unit.key(), 0, 0)), false);
-    assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 1);
     assert.equal(reports.nodeCount(), 0);
-    assert.throws(() => reports.rejection(linesFor(unit)), /truncated rejection/);
 });
 
 test("two diagnostic capacity publishes sorted ENTRY02 and BODY01", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 2);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
-    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, kindBoolean);
+    const entryFinding = Finding.entryResult(resultSpan, kindBoolean);
 
     assert.equal(reports.report(bodyFinding), true);
     assert.equal(reports.report(entryFinding), true);

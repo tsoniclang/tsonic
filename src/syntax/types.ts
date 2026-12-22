@@ -143,7 +143,8 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 frame.union = true;
             }
             if (scanner.kind().same(tokenLBrace)) {
-                if (!reports.enter(chargeType, depth + level, scanner.span())) return false;
+                // The containing argument or field already paid for the map itself.
+                if (!reports.checkDepth(chargeType, depth + level, scanner.span())) return false;
                 const start = scanner.start();
                 const first = events.count();
                 if (!scanner.scan(reports)) return false;

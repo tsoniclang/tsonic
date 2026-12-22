@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveHeaders } from "../../dist/signatures/headers.js";
-import { bound, parsed, resolved } from "../fixtures/declarations.ts";
+import { bound, resolved } from "../fixtures/declarations.ts";
 
 const duplicateText = "export function main(): void {}\nfunction main(): void {}\nfunction main(): boolean {}";
 
@@ -27,14 +27,18 @@ test("binds declarations, scopes and export links in authored order", () => {
     assert.equal(bindings.blockNode(helperScope).index(), syntax.child(bindings.definition(helper), 2).index());
     assert.equal(bindings.blockNode(mainScope).index(), syntax.child(bindings.definition(main), 2).index());
     const helperName = syntax.nameId(bindings.nameNode(helper));
+    const helperNameFamily = bindings.family(helperName);
+    assert.ok(helperNameFamily);
     const mainName = syntax.nameId(bindings.nameNode(main));
+    const mainNameFamily = bindings.family(mainName);
+    assert.ok(mainNameFamily);
     assert.equal(helperName.index(), 0);
-    assert.equal(bindings.family(helperName)?.at(0).index(), helper.index());
-    assert.equal(bindings.family(mainName)?.at(0).index(), main.index());
+    assert.equal(bindings.overload(helperNameFamily, 0).index(), helper.index());
+    assert.equal(bindings.overload(mainNameFamily, 0).index(), main.index());
     assert.equal(bindings.family(helperName)?.count(), 1);
     assert.equal(bindings.family(mainName)?.count(), 1);
-    assert.equal(bindings.exported(syntax, helper), false);
-    assert.equal(bindings.exported(syntax, main), true);
+    assert.equal(bindings.exported(helper), false);
+    assert.equal(bindings.exported(main), true);
 });
 
 test("duplicate mains report BIND01 against the first declaration", () => {
@@ -44,9 +48,11 @@ test("duplicate mains report BIND01 against the first declaration", () => {
     assert.equal(bindings.declarationAt(1).index(), 1);
     assert.equal(bindings.declarationAt(2).index(), 2);
     const mainName = syntax.nameId(bindings.nameNode(bindings.declarationAt(0)));
-    assert.equal(bindings.family(mainName)?.at(0).index(), 0);
-    assert.equal(bindings.family(mainName)?.at(1).index(), 1);
-    assert.equal(bindings.family(mainName)?.at(2).index(), 2);
+    const mainNameFamily = bindings.family(mainName);
+    assert.ok(mainNameFamily);
+    assert.equal(bindings.overload(mainNameFamily, 0).index(), 0);
+    assert.equal(bindings.overload(mainNameFamily, 1).index(), 1);
+    assert.equal(bindings.overload(mainNameFamily, 2).index(), 2);
     assert.equal(bindings.family(mainName)?.count(), 3);
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 2);
@@ -81,7 +87,7 @@ test("duplicate main reports BIND01 when exported follows private", () => {
 
 test("zero diagnostic capacity stops with BIND01 and retains none", () => {
     const { syntax, bindings, reports } = bound(duplicateText, 0);
-    assert.equal(resolveHeaders(syntax, bindings, reports) === null, true);
+    assert.equal(resolveHeaders(bindings, reports) === null, true);
     assert.equal(reports.stopped(), true);
     assert.equal(reports.errorCount(), 0);
     assert.throws(() => reports.rejection(syntax), /truncated rejection/);
@@ -98,9 +104,11 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
         "function h(x: string, h: boolean): void {}";
     const { bindings, syntax, reports } = bound(text);
     const name = syntax.nameId(bindings.nameNode(bindings.declarationAt(1)));
+    const nameFamily = bindings.family(name);
+    assert.ok(nameFamily);
     const first = bindings.blockScope(bindings.declarationAt(0));
     const second = bindings.blockScope(bindings.declarationAt(1));
-    assert.equal(bindings.family(name)?.at(0).index(), 1);
+    assert.equal(bindings.overload(nameFamily, 0).index(), 1);
     assert.equal(bindings.parameterPosition(first, name), 0);
     assert.equal(bindings.parameterPosition(second, name), 1);
     assert.equal(bindings.parameterPosition(bindings.moduleScope(bindings.declarationAt(0)), name), null);
@@ -114,12 +122,14 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
     }
 });
 
-test("exported lookup rejects syntax from another module", () => {
-    const text = "function helper(): void {}";
-    const { bindings } = bound(text);
-    const otherSyntax = parsed(text, 100, 7).syntax;
-    const declaration = bindings.declarationAt(0);
-    assert.throws(() => {
-        bindings.exported(otherSyntax, declaration);
-    });
+test("exported lookup stays with its original syntax when another module has matching ordinals", () => {
+    const first = bound("function helper(): void {}");
+    const other = bound("export function helper(): void {}");
+    const local = first.bindings.declarationAt(0);
+    const published = other.bindings.declarationAt(0);
+    assert.equal(local.index(), published.index());
+    assert.notEqual(first.bindings.syntax(), other.bindings.syntax());
+    assert.equal(first.bindings.exported(local), false);
+    assert.equal(other.bindings.exported(published), true);
+    assert.equal(first.bindings.exported(local), false);
 });
