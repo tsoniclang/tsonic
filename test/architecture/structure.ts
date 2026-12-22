@@ -102,6 +102,7 @@ const choices = new Map([
     ["OriginRole", "core/origin.ts"],
     ["SlotUse", "core/slot.ts"],
     ["BodyForm", "core/function.ts"],
+    ["StepForm", "flow/regions.ts"],
 ]);
 
 function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {

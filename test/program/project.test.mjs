@@ -179,3 +179,31 @@ test("finish obligations point to the entire local declaration or the producing 
             [["FINISH02", primary, [related]]]);
     }
 });
+
+test("loans distinguish simultaneous arguments, a broken local, and an escaped origin", () => {
+    const distinct = "function plus(a:mut<int32>,b:mut<int32>):void{a+=b;}" +
+        "export function run():void{let x=1;let y=2;plus(x,y);}";
+    const borrow = "export function run():int32{let x=1;let p:mut<int32> = x;x=2;return p;}";
+    const escape = "export function run(x:int32):borrow<int32,x>{let b=1;return b;}";
+    for (const [bad, good, code, use, origin] of [
+        [distinct.replace("x,y", "x,x"), distinct, "ACCESS03", "x);", "x,x"],
+        [borrow, borrow.replace("return p", "return x"), "LOAN02", "p;", "let p"],
+        [escape, escape.replace("return b", "return x"), "ORIGIN02", "b;", "let b"],
+    ]) {
+        accepted(check({ "entry.ts": good }));
+        const result = check({ "entry.ts": bad });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(s => s.start)]),
+            [[code, bad.indexOf(use), [bad.indexOf(origin)]]]);
+    }
+});
+
+test("a hook can only read a loan while its backing is alive", () => {
+    const prefix = "class H{n:borrow<int32>;constructor(n:int32){this.n=n;}" +
+        "@drop close(this:mut<H>):void{this.n;}} export function run():void{";
+    accepted(check({ "entry.ts": prefix + "let x=1;let h:H;h=new H(x);}" }));
+    const text = prefix + "let h:H;let x=1;h=new H(x);}";
+    const result = check({ "entry.ts": text });
+    assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(s => s.start)]),
+        [["LOAN02", text.lastIndexOf("}"), [text.indexOf("let h")]]]);
+});
