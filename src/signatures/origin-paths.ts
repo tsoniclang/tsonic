@@ -7,11 +7,11 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { OriginLayouts } from "../types/origin-projection.js";
+import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
+import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type ResultMode } from "../types/origins.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -120,34 +120,6 @@ class Traversal {
     }
 }
 
-export class LoanPath {
-    readonly fields: DeclarationList;
-    access: ResultMode;
-    shape: OriginExtent;
-    readonly slot: uint32 | null;
-
-    constructor(walk: Traversal, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
-        this.slot = slot;
-        this.shape = shape;
-        this.access = access;
-        let path = new DeclarationList();
-        for (let i: uint32 = 0; i < walk.depth(); i += 1) path.append(walk.field(i));
-        this.fields = move(path);
-    }
-
-    merge(this: mut<LoanPath>, walk: Traversal, access: ResultMode): boolean {
-        if (this.fields.count() !== walk.depth()) return false;
-        for (let i: uint32 = 0; i < walk.depth(); i += 1) {
-            if (this.fields.at(i).index() !== walk.field(i).index()) return false;
-        }
-        if (access.mutable() || (access.read() && this.access.value())) {
-            this.access = access;
-            this.shape = commonOrigin;
-        }
-        return true;
-    }
-}
-
 function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actuals: uint32 | null,
     opaque: boolean, walk: mut<Traversal>, reports: mut<Reports>): boolean {
     if (bindings.hasReferenceDecorator(owner)) return true;
@@ -247,9 +219,11 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         } else if (!kind.same(formFunctionType)) continue;
         if (!reports.admitWork(chargeHeaders.work, walk.depth(), site)) return null;
         walk.leaves += 1;
-        if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(walk, access)) continue;
+        let fields = new DeclarationList();
+        for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));
+        if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;
-        appendRow(result, new LoanPath(walk, access, shape, shape.subtree() ? slot : null));
+        appendRow(result, new LoanPath(move(fields), access, shape, shape.subtree() ? slot : null));
     }
     walk.close(0, syntax, bindings, empty);
     return move(result);
@@ -263,6 +237,10 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
     for (let end = bindings.count(); end > 0; end -= 1) {
         const owner = bindings.declarationAt(end - 1);
         const definition = bindings.definition(owner);
+        if (syntax.kind(definition).same(formField)) {
+            const parent = bindings.parent(owner);
+            if (parent !== null) layouts.field(owner, parent);
+        }
         if (!syntax.kind(definition).same(formClass)) continue;
         if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || empty.lookup(owner.index(), 0) !== null) {
             layouts.markEmpty(owner);
@@ -271,10 +249,7 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
         const paths = loanPaths(syntax, bindings, definition, owner, layouts, empty, reports);
         if (paths === null) return false;
         if (rowCount(paths) === 0) layouts.markEmpty(owner);
-        for (let index: uint32 = 0; index < rowCount(paths); index += 1) {
-            const path = rowAt(paths, index);
-            layouts.record(owner, path.fields, path.slot);
-        }
+        else layouts.record(owner, move(paths));
     }
     return true;
 }

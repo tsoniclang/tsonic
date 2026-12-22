@@ -229,7 +229,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
             parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
         }
         const result = mapped(cache, scope, types.resultType(type));
-        const binding = projectedBinding(types, type, result, reports, site);
+        const binding = projectedBinding(types, type, parameters, result, reports, site);
         return binding === null ? null : types.callable(parameters, result, binding);
     }
     for (let index: uint32 = 0; index < width; index += 1) {

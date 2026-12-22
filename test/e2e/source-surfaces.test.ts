@@ -87,3 +87,38 @@ test("explicit evaluation and immutable chains establish the same forbidden inde
         }
     }
 });
+
+for (const [label, source, expected] of [
+    ["side-effect import", 'import "./other.js";', "SYN06"],
+    ["top-level execution", "main();", "SYN06"],
+    ["mutable module cell", "let global = 1;", "SYN06"],
+    ["runtime initialization", "function spin(): int32 { return 1 / 0; } const global = spin();", "CONST04"],
+    ["ambient access", "function read(): void { console.log(1); }", "BIND04"],
+    ["decorator builder", "@reference() class A {}", "SYN06"],
+    ["marker", "@Reference class A {}", "BIND05"],
+    ["unchecked member", "class A {} function f(x: A): int32 { return x.value; }", "FIELD04"],
+] as const) {
+    test("the source boundary rejects " + label, () => {
+        const result = check(source + good);
+        assert.equal(result.kind(), Rejected, source);
+        const first = result.diagnostics().at(0);
+        assert.equal(first.code(), expected, source.slice(first.span().start(), first.span().end()));
+        assert.ok(first.span().start() < source.length);
+        assert.throws(() => result.program());
+    });
+}
+
+test("ordinary uppercase and lowercase names retain separate type and value identities", () => {
+    const source = `
+        class Camera {}
+        class camera {}
+        function Name(x: Camera): int32 { return 1; }
+        function name(x: camera): int32 { return 2; }
+        function run(): int32 { return Name(new Camera()) + name(new camera()); }
+    `;
+    const result = check(source + good);
+    assert.equal(result.kind(), Accepted);
+    const { use, item } = observe(result.program());
+    assert.equal(use(item(0)).declaration().same(use(item(1)).declaration()), false);
+    assert.equal(use(item(2)).declaration().same(use(item(3)).declaration()), false);
+});

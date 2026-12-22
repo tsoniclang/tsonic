@@ -1,13 +1,14 @@
 import { chargeAccess } from "../model/charges.js";
 import { issueORIGIN02 } from "../model/codes.js";
-import { kindCallable, kindMutex, kindShared } from "../model/type-kinds.js";
-import { actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
+import { kindCallable, kindMutex, kindSequence, kindShared, kindTask, kindVariable } from "../model/type-kinds.js";
+import { actClosure, actExternalValue, actFunctionValue, actValueCall, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
     actLocalPlace, actLocalRead, actMethodCall, actOperatorUpdate, actParameterPlace, actParameterRead,
     actPayloadPlace, actPayloadRead, actReceiver, actReplaceField, actReplaceIndex, actReplaceLocal,
     actReplaceParameter, actReplacePayload, actResourceBuild, type ActionKind } from "./action-kinds.js";
 import { formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod, formParameter,
     formUninitializedLet } from "../syntax/forms.js";
+import type { Types } from "../types/formation.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -31,7 +32,10 @@ class Edge implements ImplicitlyCopyable {
     readonly source: NodeId;
     readonly argument: NodeId;
 
-    constructor(formal: NodeId | null, source: NodeId, argument: NodeId) {
+    readonly conversion: boolean;
+
+    constructor(formal: NodeId | null, source: NodeId, argument: NodeId, conversion: boolean) {
+        this.conversion = conversion;
         this.formal = formal;
         this.source = source;
         this.argument = argument;
@@ -57,9 +61,13 @@ export class Retention {
         if (count === 0) return true;
         if (!reports.admitWork(chargeAccess, count, syntax.span(argument))) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
-            appendRow(this.edges, new Edge(formal, sources.at(index), argument));
+            appendRow(this.edges, new Edge(formal, sources.at(index), argument, false));
         }
         return true;
+    }
+
+    conversion(this: mut<Retention>, parameter: NodeId, site: NodeId, retained: boolean): void {
+        appendRow(this.edges, new Edge(retained ? null : parameter, parameter, site, true));
     }
 
     close(this: mut<Retention>, syntax: Syntax, required: mut<PairIndex>, reports: mut<Reports>): boolean {
@@ -82,7 +90,7 @@ export class Retention {
             const edge = rowAt(pending, index);
             const source = edge.source;
             const kind = syntax.kind(source);
-            if (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod)) {
+            if (edge.conversion || (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod))) {
                 return reports.report(Finding.access(issueORIGIN02, syntax.span(edge.argument), syntax.span(source)));
             }
             if (required.insert(source.index(), 0, 0) !== null) continue;
@@ -113,6 +121,72 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot:
     return syntax.isGenerator(target);
 }
 
+// A function value may forward a dependency only when every input path is
+// represented in the result. An open identity is checked again at closure.
+function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Syntax, site: NodeId,
+    reports: mut<Reports>): boolean {
+    const result = types.resultType(signature);
+    const kind = types.kind(result);
+    if (kind.same(kindTask) || kind.same(kindSequence)) return false;
+    const contract = types.resultBinding(signature);
+    if (!contract.access.value() || contract.count() === 0) return false;
+    const input = types.parameterType(signature, slot);
+    if (types.open(input)) {
+        if (!types.kind(input).same(kindVariable) || result.index() !== input.index() || contract.count() !== 1) return false;
+        const origin = contract.at(0);
+        return origin.parameter === slot && origin.carried && origin.shape.subtree() && origin.inputDepth === 0;
+    }
+    const paths = types.layouts.expand(types, input, reports, syntax.span(site));
+    if (paths === null || rowCount(paths) === 0) return false;
+    for (let i: uint32 = 0; i < rowCount(paths); i += 1) {
+        const path = rowAt(paths, i);
+        const width = path.fields.count();
+        let found = false;
+        for (let j: uint32 = 0; j < contract.count(); j += 1) {
+            if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return false;
+            const origin = contract.at(j);
+            if (origin.parameter !== slot || !origin.carried || (origin.access.mutable() && !path.access.mutable())
+                || origin.inputDepth !== (width === 0 ? null : width) || origin.fieldCount() < width) continue;
+            if (!reports.admitWork(chargeAccess, width, syntax.span(site))) return false;
+            const start = origin.fieldCount() - width;
+            found = true;
+            for (let k: uint32 = 0; k < width; k += 1) {
+                if (contract.field(j, start + k).index() !== path.fields.at(k).index()) {
+                    found = false;
+                    break;
+                }
+            }
+            if (found) break;
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+// Converting a definition to a value promises the same scope to unknown
+// callers. Resolve that promise with the other retention edges in close().
+export function recordConversion(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, site: NodeId,
+    action: Action, signature: TypeId, reports: mut<Reports>): boolean {
+    const arrow = action.kind.same(actClosure);
+    if (!arrow && !action.kind.same(actFunctionValue) && !action.kind.same(actExternalValue)) return true;
+    const types = headers.types();
+    if (types.open(signature) || !types.hasNonReadInput(signature)) return true;
+    const target = arrow ? site : syntax.definition(builder.output.ops.named.get(action).declaration.index());
+    const count = types.parameterCount(signature);
+    if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return false;
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        if (!types.parameterAccess(signature, slot).owned()) continue;
+        if (!scopedInput(types, signature, slot, syntax, site, reports)) {
+            if (reports.stopped()) return false;
+            continue;
+        }
+        const retained = detached(syntax, headers, target, slot) || syntax.isAsync(target);
+        if (!retained && syntax.kind(target).same(formExternalFunction)) continue;
+        builder.retention.conversion(syntax.parameter(target, slot), site, retained);
+    }
+    return true;
+}
+
 function store(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, argument: NodeId, formal: NodeId | null,
     type: TypeId, reports: mut<Reports>): boolean {
@@ -139,6 +213,10 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     }
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(signature); slot += 1) {
         if (!headers.types().parameterAccess(signature, slot).owned()) continue;
+        if (target === null && action.kind.same(actValueCall)) {
+            if (scopedInput(headers.types(), signature, slot, syntax, node, reports)) continue;
+            if (reports.stopped()) return false;
+        }
         const escape = detached(syntax, headers, target, slot);
         if (!escape && target !== null && syntax.kind(target).same(formExternalFunction)) continue;
         const formal = target === null || escape ? null : syntax.parameter(target, slot);
@@ -305,6 +383,10 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     id: InstanceId, node: NodeId, signature: TypeId | null, reports: mut<Reports>): boolean {
     const action = builder.action(node);
     if (action === null) throw new Error("Missing specialized operation");
+    if (headers.types().open(action.type)) {
+        const installed = builder.output.instances.request(id).type(headers.types(), action.type);
+        if (!recordConversion(syntax, headers, builder, node, action, installed, reports)) return false;
+    }
     if (signature === null || action.kind.same(actOperatorUpdate)) {
         const site = writeSite(syntax, node, action.kind);
         if (site === null) return !reports.stopped();
@@ -326,6 +408,10 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(closed); slot += 1) {
         if (!headers.types().parameterAccess(closed, slot).owned()
             || !headers.types().open(headers.types().parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
+        if (target === null && action.kind.same(actValueCall)) {
+            if (scopedInput(headers.types(), closed, slot, syntax, node, reports)) continue;
+            if (reports.stopped()) return false;
+        }
         const parameter = headers.types().parameterType(closed, slot);
         if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, id, reports)) return false;
     }

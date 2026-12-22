@@ -10,7 +10,7 @@ import { formAssign, formAwait, formCall, formCoalesce, formConditional, formCon
     formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/forms.js";
 import { type ExitReason, exitThrow, exitClose, exitNormal, exitReturn, exitNoReturn } from "./control.js";
 import { calleePosition, receiverPosition, updatePosition, valuePosition, writePosition } from "./position.js";
-import { recordWrite } from "./retention.js";
+import { recordConversion, recordWrite } from "./retention.js";
 import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
 import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
@@ -473,6 +473,8 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 effect = selected;
             }
             if (effect.conditionalExit()) visit.conditionalExit = true;
+            // A function may become a value in a statement with no place accesses.
+            if (!trial && !recordConversion(syntax, headers, builder, node, action, action.type, reports)) return null;
             if (needsAccessCheck(builder.output.ops, headers, action)) {
                 cursor.checkPlaces = !trial;
                 if (!effect.deferred() && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports,

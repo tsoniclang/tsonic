@@ -123,3 +123,53 @@ test("interface admission needs an explicit matching claim and exact mutable sto
         assert.throws(() => result.program());
     }
 });
+
+const boundary = `
+interface Value { read(): int32; }
+interface Other { read(): int32; }
+class Both implements Value, Other { read(): int32 { return 1; } }
+`;
+test("an exact implementation outranks both claims and two equal interface destinations tie", () => {
+    const family = boundary + `
+        function pick(n: Value): int32 { return 2; }
+        function pick(n: Other): int32 { return 3; }
+    `;
+    const call = "const result = pick(new Both());";
+    const ambiguous = check(family + call + good);
+    assert.equal(ambiguous.kind(), Rejected);
+    assert.equal(ambiguous.diagnostics().at(0).code(), "CALL04");
+    const exact = check(family + "function pick(n: Both): int32 { return 1; }" + call + good);
+    assert.equal(exact.kind(), Accepted);
+    const { item, use } = observe(exact.program());
+    assert.equal(use(item(6)).constant().low(), 1);
+});
+
+for (const [label, definitions, expected] of [
+    ["concrete self", "interface Bound { same(other: this): boolean; } function f(x: Bound): void {}", "CAP01"],
+    ["generic method", "interface Bound { read<T>(n: T): void; } function f(x: Bound): void {}", "CAP01"],
+    ["mandatory cleanup", `
+        class Ticket implements Value {
+            read(): int32 { return 1; }
+            @finish done(this: owned<Ticket>): void {}
+        }
+        function hide(): Value { return new Ticket(); }
+    `, "FINISH02"],
+    ["borrowed temporary", `
+        class View implements Value {
+            n: borrow<int32, input>;
+            constructor(input: int32) { this.n = input; }
+            read(): int32 { return this.n; }
+        }
+        function hide(input: int32): Value { let local = 2; return new View(local); }
+    `, "ORIGIN02"],
+] as const) {
+    test("an interface value cannot hide " + label, () => {
+        const source = boundary + definitions + good;
+        const result = check(source);
+        assert.equal(result.kind(), Rejected, definitions);
+        const issue = result.diagnostics().at(0);
+        assert.equal(issue.code(), expected, source.slice(issue.span().start(), issue.span().end()));
+        assert.ok(issue.span().start() >= boundary.length);
+        assert.throws(() => result.program());
+    });
+}

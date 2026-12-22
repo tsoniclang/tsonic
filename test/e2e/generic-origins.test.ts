@@ -66,3 +66,92 @@ test("a generic forwarder cannot return a view or a closure backed by a local", 
         assert.equal(result.diagnostics().at(0).code(), "ORIGIN02", text);
     }
 });
+
+const view = `
+class View {
+    value: borrow<int8, x>;
+    constructor(x: int8) { this.value = x; }
+}
+function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {
+    return f(move(x));
+}`;
+
+for (const callback of ["pass", "(v) => move(v)"]) {
+    test("a live view passes through " + callback + " and a local view still cannot escape", () => {
+        const head = view + "function pass(v: owned<View>): View { return move(v); }";
+        const valid = head + `function ok(y: int8): View { return app(${callback}, new View(y)); }`;
+        const result = check(valid + good);
+        assert.equal(result.kind(), Accepted, valid);
+        const program = result.program();
+        const { use, child, item } = observe(program);
+        const body = program.entry(use(item(3)).entry()).value().body();
+        const call = use(child(child(body, 0), 0));
+        const applied = program.type(program.entry(call.entry()).value().callableType()).value();
+        const actual = applied.parameterType(0);
+        assert.ok(actual.same(use(item(2)).callableType()));
+        const signature = program.type(actual).value();
+        assert.equal(signature.originCount(), 1);
+        assert.equal(signature.originAccess(0), "Read");
+        assert.equal(signature.originShape(0), "Leaf");
+        assert.equal(signature.originInputDepth(0), 1);
+        assert.equal(signature.originFieldCount(0), 1);
+        assert.equal(program.declaration(signature.originField(0, 0)).value().name(), "value");
+        const bad = valid.replace("return app", "let z: int8 = 2; return app").replace("new View(y)", "new View(z)");
+        const issue = check(bad + good);
+        assert.equal(issue.kind(), Rejected, bad);
+        assert.equal(issue.diagnostics().at(0).code(), "ORIGIN02");
+        assert.throws(() => issue.program());
+    });
+}
+
+test("owned nested views keep every input path in field order after substitution", () => {
+    const text = view + `
+        class Pair {
+            left: origins<View, a>; right: origins<View, b>;
+            constructor(a: owned<View>, b: owned<View>) { this.left = move(a); this.right = move(b); }
+        }
+        class Box<T> {
+            item: T;
+            constructor(item: owned<T>) { this.item = move(item); }
+        }
+        function pass(v: owned<Box<Pair>>): Box<Pair> { return move(v); }
+        function call(v: owned<Box<Pair>>): Box<Pair> { return app(pass, move(v)); }
+    `;
+    const result = check(text + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { child, item, use } = observe(program);
+    const body = program.entry(use(item(5)).entry()).value().body();
+    const call = use(child(child(body, 0), 0));
+    const actual = program.type(program.entry(call.entry()).value().callableType()).value().parameterType(0);
+    assert.ok(actual.same(use(item(4)).callableType()));
+    const signature = program.type(actual).value();
+    assert.equal(signature.originCount(), 2);
+    for (const [i, side] of ["left", "right"].entries()) {
+        assert.equal(signature.originInputDepth(i), 3);
+        const names = Array.from({ length: signature.originFieldCount(i) }, (_, j) =>
+            program.declaration(signature.originField(i, j)).value().name());
+        assert.deepEqual(names, ["item", side, "value"]);
+    }
+});
+
+test("a substituted callable environment is the written common origin, without a field projection", () => {
+    const text = view + `
+        type Reader = () => int8;
+        function pass(v: owned<Reader>): Reader { return move(v); }
+        function call(y: int8): Reader { return app(pass, (): int8 => y); }
+    `;
+    const result = check(text + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { child, item, use } = observe(program);
+    const body = program.entry(use(item(4)).entry()).value().body();
+    const call = use(child(child(body, 0), 0));
+    const actual = program.type(program.entry(call.entry()).value().callableType()).value().parameterType(0);
+    assert.ok(actual.same(use(item(3)).callableType()));
+    const signature = program.type(actual).value();
+    assert.equal(signature.originCount(), 1);
+    assert.equal(signature.originShape(0), "Common");
+    assert.equal(signature.originInputDepth(0), null);
+    assert.equal(signature.originFieldCount(0), 0);
+});

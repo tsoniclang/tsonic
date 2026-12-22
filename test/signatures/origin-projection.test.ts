@@ -42,11 +42,21 @@ test("closed empty result subtrees have exactly the explicitly written callable 
 
 test("stored grants and closure environments retain the input that supplies them", () => {
     for (const value of ["View", "()=>int8"]) {
-        const { types, image } = project("T", value);
+        const { types, image, closed } = project("T", value);
         const binding = types.resultBinding(image);
         assert.equal(binding.count(), 1);
         assert.equal(binding.at(0).parameter, 0);
-        assert.ok(binding.at(0).shape.subtree());
+        assert.equal(image.index(), closed.index());
+        const path = binding.at(0);
+        if (value === "View") {
+            assert.ok(path.shape.leaf());
+            assert.ok(path.access.read());
+            assert.equal(path.fieldCount(), 1);
+        } else {
+            assert.ok(path.shape.common());
+            assert.ok(path.access.value());
+            assert.equal(path.fieldCount(), 0);
+        }
     }
 });
 

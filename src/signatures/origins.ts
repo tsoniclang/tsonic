@@ -5,8 +5,9 @@ import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, 
     formTypeName, formUnionType } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import { loanPaths, type LoanPath } from "./origin-paths.js";
-import { type DeclarationId, NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
+import { inputDepth, type LoanPath } from "../types/origin-projection.js";
+import { loanPaths } from "./origin-paths.js";
+import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
@@ -129,23 +130,6 @@ function eligible(receiver: PassingMode | null, parameters: ParameterList, slot:
     return mode !== null && (mode.mutable() || (mode.read() && !access.mutable()));
 }
 
-function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
-    let owner = receiver;
-    if (input !== null) {
-        const kind = types.kind(input);
-        if (!kind.same(kindNominal)) {
-            return path.shape.subtree() && (kind.same(kindVariable) || kind.same(kindApplication)) ? 0 : null;
-        }
-        owner = types.nominalOwner(input);
-    }
-    if (owner === null) return null;
-    const length = path.fields.count();
-    for (let index: uint32 = 0; index < length; index += 1) {
-        if (sameDeclarationId(bindings.parent(path.fields.at(index)), owner)) return length - index;
-    }
-    return null;
-}
-
 function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: DeclarationId | null,
     signature: NodeId, annotation: NodeId, path: LoanPath,
     term: NodeId | null, receiver: PassingMode | null, parameters: ParameterList, transferable: PairIndex,
@@ -174,7 +158,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
             const carried = transferable.lookup(slot, 0) !== null;
             if (carried && !reports.admitWork(chargeHeaders.work, path.fields.count(), syntax.span(annotation))) return false;
-            const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types().at(slot - 1)) : null;
+            const depth = carried ? inputDepth(types, owner, path.fields, path.shape, slot === 0 ? null : parameters.types().at(slot - 1)) : null;
             const width = path.fields.count();
             if (width !== 0) {
                 if (first === origins.count() && !reports.admitWork(chargeHeaders.work, width, syntax.span(annotation))) return false;
