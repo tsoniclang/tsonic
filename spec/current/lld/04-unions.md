@@ -18,6 +18,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
 | lowering/unions | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
+| lowering/pins (not written yet) | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
 | lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
 | program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
@@ -63,6 +64,14 @@ Recognize the resolved collection declaration. A closed `FixedArray<T, N>` has a
 A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. A `Fin<N>` proves the bound for its extent. `Fin.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
 Prepare the receiver and index once, in order. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+
+### Keeping a destination valid
+
+Hold a place while evaluating an expression that might invalidate it. A literal, a name and field reads from a name need no hold. A `Pin` has a read slot and no runtime action. It keeps the place and its enclosing storage valid while allowing writes strictly inside the place. The origin is the entire destination or subscript.
+
+- In `a[g(a)]`, pin the actual array before evaluating the index. End the pin with `Unpin` before checking the bound. For nested elements use the already evaluated indices and the chosen branch of the receiver.
+- For `s.p.n = f(s.p.m)`, prepare the destination, pin `s.p`, evaluate the right side and end the pin immediately before installation. A write to `s.p.m` is allowed. Replacing `s.p` or `s` is a conflict. A simple local assignment has no enclosing place.
+- A compound assignment already holds its exclusive loan through the write. An index on the way to that loan still needs its own pin.
 
 ## 7. Checks
 

@@ -9,7 +9,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | agreed |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | agreed |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) | agreed |
-| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | in review |
+| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | identity and specialization agreed, selection and delivery in review |
 | 6 | closures, retention | 06-closures.md | |
 | 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | interpreter agreed, driver not written yet |
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | in review |

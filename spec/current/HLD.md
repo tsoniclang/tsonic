@@ -160,11 +160,9 @@ The low-level design of each part assigns the codes. Facts that need called func
 
 **Closures.** For every closure the verified body states, for each captured place, whether it is read, written or owned, and whether the environment can outlive the frame that made it.
 
-**Generics.** A template is verified once with symbolic types. `instances` substitutes types and targets in the verified core body. What happens next depends on the unions in the body:
-- If the arms of every union stay distinct, the checks that depend on closed types run on the instance: storage and layout, completion and release, copy and transfer, escape and origin projection, delivery, bounds, evaluation requests, and effects whose targets became concrete.
-- If arms become equal, the body is normalized again and every rule runs on the instance. There is no list of affected rules.
+**Generics.** A template is verified once with symbolic types. `instances` substitutes types and selected targets in the verified core body and normalizes it, including unions whose arms become equal. Every closed instance runs all the verifier rules with its own storage, hooks, origins, effects and release duties. This keeps one verification path even when the arms stay distinct. A definition without binders is already closed and is verified once.
 
-In both cases calls are not selected again, and an instance never excuses an error of the template.
+Calls are never selected again. An instance cannot excuse an error of its template.
 
 ## 7. Evaluation
 
