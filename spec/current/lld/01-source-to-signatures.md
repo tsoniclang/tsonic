@@ -267,7 +267,7 @@ complete(tasks: mut<HeaderTasks>, id: HeaderId, answer: PrerequisiteAnswer,
 
 Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. Completed records are published once. `Headers` is the immutable completed set. The driver owns the remaining tasks and publishes an extended set after new results, without changing a previously published record. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
 
-The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. Component lookup checks that the field belongs to the receiver before reading a type. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
+The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
 
 First form the headers and their origin layouts. Check applications and inline storage under substitution. Check the public requirement against the complete candidate set. Reject duplicate domains after binder renaming, invalid operator ownership and incompatible hooks. Validate `Task` and `Sequence` returns and the input ownership required by a generator. Resolve each external against the exact admitted operation.
 
@@ -318,7 +318,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `dropHook(declaration), requiresFinish(declaration)` | Hook declaration? or obligation |
 | | `external(declaration)` | External slot? |
 | | `domain(declaration)` | Input domain of a callable, if applicable |
-| | `component(type, field)` | Field type under this receiver, if present |
+| | `component(type, field)` | Declared field type or its closed projection, if available |
 
 ## 9. Rule references and acceptance
 
