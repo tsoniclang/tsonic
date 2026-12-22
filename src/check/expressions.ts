@@ -103,12 +103,6 @@ export class Visit {
         this.candidates = move(methods);
     }
 
-    forwardMethods(this: mut<Visit>, parent: mut<Visit>): void {
-        if (this.candidates === null) throw new Error("Missing method group");
-        parent.selectMethods(this.candidates);
-        this.candidates = null;
-    }
-
     operandRegion(child: NodeId): NodeId | null {
         return this.blocked || this.choice !== null && !this.choice.enabled() ? child : this.inactiveRoot;
     }

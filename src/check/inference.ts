@@ -68,11 +68,11 @@ class Match {
         this.proposal = proposing ? new Arm() : null;
     }
 
-    takeProposal(this: mut<Match>): Arm {
-        const arm = this.proposal;
-        if (arm === null) throw new Error("Missing callable proposal");
+    takeProposal(this: owned<Match>): Arm {
+        const arm = move(this.proposal);
         this.proposal = null;
-        return arm;
+        if (arm === null) throw new Error("Missing callable proposal");
+        return move(arm);
     }
 }
 
@@ -345,15 +345,15 @@ class CallableEquation {
                 if (reports.stopped()) return null;
                 continue;
             }
-            const proposal = scan.takeProposal();
+            const proposal = move(scan).takeProposal();
             if (!proposal.compatible(headers, builder, solution, reports, this.site)) {
                 if (reports.stopped()) return null;
                 continue;
             }
             if (found !== null) return null;
-            found = proposal;
+            found = move(proposal);
         }
-        return found;
+        return move(found);
     }
 
     settle(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>, reports: mut<Reports>): boolean {

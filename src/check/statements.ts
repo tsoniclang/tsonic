@@ -10,7 +10,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -548,7 +548,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return kind === "Return" ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if ((kind === "Member" || kind === "GroupedExpression") && visit.candidates !== null) visit.forwardMethods(parent);
+        if (kind === "Member" || kind === "GroupedExpression") {
+            const methods = move(visit.candidates);
+            visit.candidates = null;
+            if (methods !== null) parent.selectMethods(move(methods));
+        }
         if ((visit.intrinsic === null || visit.intrinsic.kind !== "OverflowScope") && (visit.protectedOperation || checked)) {
             parent.protectedOperation = true;
         }

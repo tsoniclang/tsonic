@@ -204,10 +204,10 @@ export class ResultDestination {
         if (this.protectedSources !== null && !support.carried) appendRow(this.protectedSources, support);
     }
 
-    takeProtection(this: mut<ResultDestination>): List<Support> | null {
-        const sources = this.protectedSources;
+    takeProtection(this: owned<ResultDestination>): List<Support> | null {
+        const sources = move(this.protectedSources);
         this.protectedSources = null;
-        return sources;
+        return move(sources);
     }
 }
 
@@ -886,7 +886,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         let result = ResultDestination.returning(intercepted && returning);
         if (!Loans.within(syntax, builder, headers, writes, scope, headers.types().binding(contract),
             sources, syntax.span(operand), reports, result)) return false;
-        protection = result.takeProtection();
+        protection = move(result).takeProtection();
     }
     const mutableCallback = local && syntax.kind(node) === "Let" && headers.types().kind(storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
