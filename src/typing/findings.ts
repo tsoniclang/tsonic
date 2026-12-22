@@ -1,0 +1,53 @@
+import { issueBODY02, issueBODY03, issueCALL03 } from "../diagnostics/codes.js";
+import type { Code, Difference, Expected } from "../diagnostics/detail.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { ImplicitlyCopyable, mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import { accepts } from "../types/relations.js";
+import { typeName } from "../types/type-names.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Context } from "./context.js";
+import type { TypedExpression } from "./expressions.js";
+
+export function invalidOperand(context: Context, operand: TypedExpression, expected: Expected, related: NodeId | null,
+    reports: mut<Reports>): null {
+    const syntax = context.bindings.syntax();
+    const actual = typeName(context.headers.types().kind(operand.type));
+    const origin = related === null ? null : syntax.span(related);
+    reports.report(Finding.difference(issueBODY03, syntax.span(operand.node), origin, expected, actual));
+    return null;
+}
+
+export class Destination implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    private readonly related: NodeId | null;
+    private readonly code: Code<Difference>;
+
+    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>) {
+        this.type = type;
+        this.related = related;
+        this.code = code;
+    }
+
+    static value(type: TypeId, related: NodeId | null): Destination {
+        return new Destination(type, related, issueBODY02);
+    }
+
+    static parameter(type: TypeId, site: NodeId): Destination {
+        return new Destination(type, site, issueCALL03);
+    }
+
+    fits(context: Context, value: TypedExpression, reports: mut<Reports>): boolean {
+        const syntax = context.bindings.syntax();
+        const site = syntax.span(value.node);
+        const types = context.headers.types();
+        if (accepts(types, this.type, value.type, reports, site)) return true;
+        if (reports.stopped()) return false;
+        const related = this.related;
+        const origin = related === null ? null : syntax.span(related);
+        reports.report(Finding.difference(this.code, site, origin, typeName(types.kind(this.type)),
+            typeName(types.kind(value.type))));
+        return false;
+    }
+}

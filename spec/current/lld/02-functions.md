@@ -16,16 +16,16 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |
 | typing/observations (not written yet) | Source facts retained for tooling | Emission |
-| typing/context (not written yet) | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
+| typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
 | typing/locals | Binding identity, declared type and mutability | Definite installation |
-| typing/literals (not written yet) | Signed literals, peer and destination evidence | Bit encoding |
-| typing/operators (not written yet) | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
+| typing/literals | Signed literals, peer and destination evidence | Bit encoding |
+| typing/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions (not written yet) | Scalar constructor and explicit conversion rules | Implicit widening |
 | typing/calls (not written yet) | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions (not written yet) | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment (not written yet) | Destination, compound operation and result check | Write order |
 | typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
-| typing/findings (not written yet) | Body diagnostic details and related sites | Sorting |
+| typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/spine (not written yet) | Iterative descent and return along expression chains | A second type decision |
 | typing/check (not written yet) | Traversal of a single callable in context | Lowering |
 | lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
@@ -71,7 +71,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 1. Find the application entry or each library export through the resolved bindings. Establish stable positions for roots, then enqueue direct callees at first demand. One position per closed declaration in this part, reserved before its body is translated. This also handles mutual recursion.
 2. `checkBody(context, declaration, reports): TypedBody | null` checks each selected definition once. Check both arms even after a constant condition. Dead paths cannot contribute flow facts. Use the shared literal reader, numeric domains and policy tables. Resolve an explicit conversion by the selected builtin declaration. Defer a literal when its peer supplies the missing evidence. Charge work for nodes, choices and fact updates even if their results are discarded.
 3. `lower(body, targets, constants, reports): Body | null` consumes the selected meanings. Record each call demand and the source of every generated operation. Traverse long chains iteratively. Drop the typed tree after lowering. After exhausting the root queue, check the remaining definitions with the same stages. Their private work cannot extend the published prefix. Charge instance limits on real demands only.
-4. Solve effects over the collected bodies, including recursive calls, and verify each body as section 5 says. A faulty callee prevents publication. Only an accepted definition can enter an instance. Discard unreachable instances and their private constants. Backends follow the published roots and their dependencies only. The type table may contain additional interned rows from private work. No edge in the published rows exposes a type specific to an unreachable body, and walking the whole type table would violate the contract. The rows of modules, entries, arguments and sites have stable source identities independent of hash order.
+4. Solve effects over the collected bodies, including recursive calls, and verify each body as section 5 says. A faulty callee prevents publication. Only an accepted definition can enter an instance. Discard unreachable instances and their private constants. Backends follow the published roots and their dependencies only. The type table may contain additional interned rows from private work. A backend may index the whole type table. It must tolerate unused rows, including open types and classes without a layout. They contribute no code, runtime files or exports. The rows of modules, entries, arguments and sites have stable source identities independent of hash order.
 5. Finish program rows, transfer the type table from the consumed header owner, and construct `Program` exactly once. Every definition and every operation origin resolves through `site`. No syntax or header reader passes to the emitter.
 
 ## 4. Order and flow

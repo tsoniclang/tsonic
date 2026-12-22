@@ -143,6 +143,12 @@ export class Types {
         return null;
     }
 
+    existingPrimitive(kind: Kind): TypeId {
+        const id = this.knownPrimitive(kind);
+        if (id === null) throw new Error("Primitive not prepared before publication");
+        return id;
+    }
+
     private family(this: mut<Types>, kind: Library): uint32 {
         const count = rowCount(this.families);
         for (let position: uint32 = 0; position < count; position += 1) {
