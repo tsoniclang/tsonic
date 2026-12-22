@@ -668,7 +668,7 @@ export class Initialization {
             let cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = Fact.refined(this.vacant, null, null);
-            appendRow(this.cells, cell);
+            appendRow(this.cells, move(cell));
             this.places().track(place);
         }
         this.installCases(place, actual);

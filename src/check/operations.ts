@@ -124,13 +124,13 @@ export class Refinements {
     private additional: List<Refinement> | null;
 
     constructor(first: owned<Refinement>) {
-        this.first = first;
+        this.first = move(first);
         this.additional = null;
     }
 
     prepend(this: mut<Refinements>, fact: owned<Refinement>): void {
         if (this.additional === null) this.additional = createList<Refinement>();
-        appendRow(this.additional, fact);
+        appendRow(this.additional, move(fact));
     }
 
     count(): uint32 { return this.additional === null ? 1 : rowCount(this.additional) + 1; }
@@ -162,7 +162,7 @@ export class Branch {
     readonly refinement: Refinements | null;
 
     constructor(outcome: BranchOutcome, refinement: owned<Refinements | null>) {
-        this.refinement = refinement;
+        this.refinement = move(refinement);
         this.outcome = outcome;
     }
 }

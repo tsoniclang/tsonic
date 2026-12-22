@@ -9,7 +9,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -47,7 +47,7 @@ export class Edges {
 
     constructor(outcome: BranchOutcome, refinement: owned<Refinements | null>) {
         this.outcome = outcome;
-        this.refinement = refinement;
+        this.refinement = move(refinement);
     }
 }
 
