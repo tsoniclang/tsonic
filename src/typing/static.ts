@@ -35,7 +35,10 @@ export function remember(context: mut<Context>, rows: mut<TypedRows>, local: Loc
 function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
     const source = context.bindings.inputSource(site);
-    if (is<ConstantValue>(source)) return unwritten(site);
+    if (is<ConstantValue>(source)) {
+        const answer = context.headers.term(source.owner);
+        return answer === null ? unwritten(site) : answer;
+    }
     if (is<LocalValue>(source)) {
         const position = context.flow.inputs.lookup(source.site.position, 0);
         if (position !== null) {

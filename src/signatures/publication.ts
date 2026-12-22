@@ -6,7 +6,7 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import type { ExternalSlot } from "../syntax/external-slot.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
-import { type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
@@ -72,11 +72,13 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
+    private terms: PairIndex;
     hooks: PairIndex;
     components: PairIndex;
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
+        this.terms = new PairIndex();
         this.hooks = new PairIndex();
         this.components = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
@@ -88,6 +90,15 @@ export class Declarations {
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
         if (this.at(id) !== null) throw new Error("Header already published");
         this.headers.exchange(id, header);
+    }
+
+    term(id: DeclarationId): TypeId | null {
+        const position = this.terms.lookup(id.position, 0);
+        return position === null ? null : new Id<TypeRow>(position);
+    }
+
+    answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
+        if (this.terms.insert(id.position, 0, term.position) !== null) throw new Error("Repeated initializer");
     }
 
     dropHook(id: DeclarationId): DeclarationId | null {

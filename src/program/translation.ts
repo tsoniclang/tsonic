@@ -1,3 +1,4 @@
+import type { TypeId } from "../types/type-rows.js";
 import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
@@ -33,6 +34,8 @@ export class Source {
         this.declaration = declaration;
         this.body = move(body);
     }
+
+    result(): TypeId { return this.body.result.type; }
 
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {

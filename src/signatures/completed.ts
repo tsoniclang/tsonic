@@ -35,6 +35,8 @@ export class Headers {
         this.formation.substitutions.rewind(mark);
     }
 
+    term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
+
     annotationMark(): uint32 { return this.formation.mark(); }
     rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark); }
     inputs(root: NodeId): uint32 { return this.formation.inputs(root); }

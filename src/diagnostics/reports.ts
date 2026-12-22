@@ -5,7 +5,7 @@ import type { Dimension } from "../platform/vocabulary.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { ProjectLimits } from "../source/limits.js";
+import { EvaluationLimits, type ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
 import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
@@ -129,6 +129,14 @@ export class Reports {
         this.frames = evaluation.frames;
         this.steps = new Counter(budgetEvaluationSteps, evaluation.steps);
         this.allocated = new Counter(budgetEvaluationBytes, evaluation.bytes);
+    }
+
+    evaluation(): EvaluationLimits {
+        return new EvaluationLimits(this.steps.remaining(), this.frames, this.allocated.remaining());
+    }
+
+    exhausted(this: mut<Reports>, issue: owned<LimitIssue>): void {
+        if (!this.stopped()) this.refusal = move(issue);
     }
 
     stopped(): boolean {

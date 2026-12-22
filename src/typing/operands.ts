@@ -2,7 +2,7 @@ import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
+import { Absence, BinderValue, ConstantValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
@@ -80,6 +80,13 @@ export class Request implements ImplicitlyCopyable {
         }
         if (is<Family>(value)) return this.function(context, rows, value, reports);
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
+        if (is<ConstantValue>(value)) {
+            const term = context.headers.term(value.owner);
+            if (term === null) return unwritten(this.node);
+            const domain = types.staticDomain(term);
+            if (domain === null) throw new Error("Expected the domain of a module constant");
+            return rows.expression(this.node, domain, types.staticValue(term));
+        }
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);
             if (term === null) throw new Error("Missing static binder");

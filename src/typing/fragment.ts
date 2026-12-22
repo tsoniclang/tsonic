@@ -1,0 +1,60 @@
+import { IdList } from "../base/id-list.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { is, move, type mut } from "../platform/core.js";
+import type { ModuleConstant } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { ownedPassing } from "../types/type-rows.js";
+import { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { settled } from "./callables.js";
+import type { Context } from "./context.js";
+import { type ExpressionId, Faulty } from "./expressions.js";
+import { Destination } from "./findings.js";
+import { Request } from "./operands.js";
+import { checkExpression } from "./spine.js";
+import { Return, type TypedStatement, type StatementId } from "./statements.js";
+import { Grant } from "./transfers.js";
+
+// Returning from a declaration, an arrow or a constant initializer requires the same transfer.
+export class Result {
+    readonly output: BodyResult;
+    readonly annotation: NodeId;
+
+    constructor(output: BodyResult, annotation: NodeId) {
+        this.output = output;
+        this.annotation = annotation;
+    }
+
+    take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
+        const grant = Grant.binding(this.output.access, this.output.type);
+        const input = grant.source(rows, id);
+        const value = rows.expressions.at(input);
+        if (grant.accepts(context, rows, value, reports)) {
+            const fits = Destination.value(this.output.type, this.annotation).fits(context, source, value.type, reports);
+            if (fits) settled(context, rows, input, reports);
+        }
+        return new Return(input);
+    }
+}
+
+export function expressionBody(rows: mut<TypedRows>, site: NodeId, source: NodeId, result: Return): StatementId {
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(site, result));
+    const group = rows.sequence(children);
+    return rows.statement(source, group);
+}
+
+export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
+    const before = reports.findingCount();
+    const source = data.value.of(node);
+    const annotation = data.annotation === null ? null : data.annotation.of(node);
+    const expected = annotation === null ? null : context.headers.typeAt(annotation);
+    let rows = new TypedRows();
+    const id = checkExpression(context, rows, new Request(source, expected, false), reports);
+    if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
+    const type = expected ?? rows.expressions.at(id).type;
+    const output = new BodyResult(type, ownedPassing, false);
+    const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
+    if (reports.stopped() || reports.findingCount() !== before) return null;
+    const root = expressionBody(rows, source, source, result);
+    return new TypedBody(move(rows), root, output, false);
+}
