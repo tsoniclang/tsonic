@@ -1,15 +1,16 @@
-import { legacyFieldType, legacyKind, formField, formMethod } from "../syntax/legacy.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { routineMethod } from "../syntax/declaration-roles.js";
+import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
-    kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
-    kindWeak, kindWildcard } from "../types/domains.js";
+import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
+    kindSelf, kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion,
+    kindVariable, kindVoid, kindWeak, kindWildcard } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -108,13 +109,14 @@ class Derivation {
                 && syntax.belongsTo(member, target.position); member += 1) {
                 if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
-                if (legacyKind(syntax, field).same(formMethod) && (demand.capability.send
+                const data = syntax.production(field);
+                if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
-                if (!legacyKind(syntax, field).same(formField)) continue;
+                if (!is<Field>(data)) continue;
                 const type = annotations.get(field);
-                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, legacyFieldType(syntax, field)))) return false;
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, data.annotation.of(field)))) return false;
                 this.demand(next, type, demand.capability);
             }
         }

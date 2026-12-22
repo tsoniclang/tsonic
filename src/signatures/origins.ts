@@ -1,9 +1,14 @@
+import { is, type owned, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { type Primitive, typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
+import { Identifier } from "../syntax/production.js";
+import { Arrow } from "../syntax/expression.js";
+import { sequenceOriginMap } from "../syntax/declaration-roles.js";
+import { Constructor, Routine, Field } from "../syntax/declaration.js";
+import { parameters as inputRange } from "../names/inputs.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../types/type-rows.js";
 import { Provider, type LoanPath, mutableMode, readMode, valueMode, type ResultMode, ResultBinding,
     type ResultBindingId } from "../types/origins.js";
-import { legacyArrowResult, legacyFieldType, legacyKind, legacyParameter, legacyResult, formArrow,
-    formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
-    formTypeName, formUnionType } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
@@ -17,7 +22,6 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -25,7 +29,7 @@ import type { Types } from "../types/formation.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
-    while (legacyKind(syntax, root).same(formGroupedType)) root = syntax.child(root, 0);
+    while (is<GroupedType>(syntax.production(root))) root = syntax.child(root, 0);
     return root;
 }
 
@@ -38,7 +42,7 @@ export class LoanPositions {
 
     authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
         const application = conventionRoot(syntax, annotation);
-        if (!legacyKind(syntax, application).same(formTypeApplication)) return;
+        if (!is<TypeApplication>(syntax.production(application))) return;
         const role = bindings.coreType(syntax.child(application, 0));
         if (role !== null && role.isOriginContract()) {
             if (result) this.positions.insert(application.position, 0, 2);
@@ -94,7 +98,7 @@ class OriginMaps {
                 const entry = syntax.child(term, slot);
                 const name = syntax.child(entry, 0);
                 const found = bindings.instanceMember(owner, name);
-                if (found === null || !legacyKind(syntax, bindings.definition(found)).same(formField)
+                if (found === null || !is<Field>(syntax.production(bindings.definition(found)))
                     || this.terms.insert(term.position, found.position, entry.position) !== null) return invalid(syntax, name, reports);
                 this.entries.append(entry);
             }
@@ -148,11 +152,11 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         if (!reports.admitWork(chargeHeaders, end - term.position, syntax.span(term))) return false;
         for (let position = term.position; position < end; position += 1) {
             const leaf = new Id<Node>(position);
-            const kind = legacyKind(syntax, leaf);
-            if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;
-            const parameter = kind.same(formTypeName) ? bindings.originParameter(signature, leaf) : null;
+            const kind = syntax.production(leaf);
+            if (is<GroupedType>(kind) || is<UnionType>(kind)) continue;
+            const parameter = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.originParameter(signature, leaf) : null;
             const slot: uint32 = parameter === null ? 0 : parameter + 1;
-            if ((!kind.same(formSelfType) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
+            if ((!(is<Primitive>(kind) && kind.same(primitiveSelfType)) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                 || chosen.insert(slot, 0, position) !== null) {
                 invalid(syntax, leaf, reports);
                 return false;
@@ -190,9 +194,15 @@ function written(syntax: Syntax, positions: LoanPositions, annotation: NodeId): 
 export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Types>, positions: LoanPositions,
     signature: NodeId, receiver: PassingMode | null, parameters: ParameterList, result: TypeId,
     owner: DeclarationId | null, reports: mut<Reports>): ResultBindingId | null {
-    const kind = legacyKind(syntax, signature);
-    const constructing = kind.same(formConstructor);
-    const annotation = constructing ? signature : kind.same(formArrow) ? legacyArrowResult(syntax, signature) : legacyResult(syntax, signature);
+    const kind = syntax.production(signature);
+    const constructing = is<Constructor>(kind);
+    const inputs = inputRange(syntax, signature);
+    if (inputs === null) throw new Error("Expected callable");
+    let annotation: NodeId | null = null;
+    if (is<Constructor>(kind)) annotation = signature;
+    if (is<Arrow>(kind) && kind.annotation !== null) annotation = kind.annotation.of(signature);
+    if (is<Routine>(kind)) annotation = kind.result.of(signature);
+    if (is<FunctionType>(kind)) annotation = kind.result.of(signature);
     if (annotation === null) throw new Error("Missing declared result");
     const access = constructing ? valueMode : positions.access(syntax, bindings, annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
@@ -214,7 +224,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (parameters.access(slot).owned()
-            && possible(syntax, bindings, types, parameters.types().at(slot), legacyParameter(syntax, signature, slot), reports)) {
+            && possible(syntax, bindings, types, parameters.types().at(slot), syntax.child(signature, inputs.first + slot), reports)) {
             transferable.insert(slot + 1, 0, 0);
         }
         if (reports.stopped()) return null;
@@ -223,11 +233,18 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     let origins = new ResultBinding(access);
     for (let index: uint32 = 0; index < rowCount(paths); index += 1) {
         const path = rowAt(paths, index);
-        const source = constructing ? legacyFieldType(syntax, bindings.definition(path.fields.at(0))) : annotation;
+        let source = annotation;
+        if (constructing) {
+            const field = bindings.definition(path.fields.at(0));
+            const data = syntax.production(field);
+            if (!is<Field>(data)) throw new Error("Missing stored origin");
+            source = data.annotation.of(field);
+        }
         let selected = constructing ? written(syntax, positions, source) : term;
         const start: uint32 = constructing ? 1 : 0;
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
-            if (!legacyKind(syntax, selected).same(formOriginMap)) break;
+            const item = syntax.production(selected);
+            if (!is<TypeSequence>(item) || !item.role.same(sequenceOriginMap)) break;
             selected = maps.select(syntax, bindings, selected, path.fields.at(step), reports);
             if (reports.stopped()) return null;
         }

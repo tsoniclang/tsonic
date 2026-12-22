@@ -1,9 +1,12 @@
+import { is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
+import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
+    primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
+import { routineMethod, routineRequirement } from "../syntax/declaration-roles.js";
+import { Parameter, Routine } from "../syntax/declaration.js";
+import { parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../types/type-rows.js";
-import { legacyFunctionModifier, legacyKind, legacyParameter, legacyParameterCount, legacyReceiver,
-    legacyResult, formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType,
-    formMethod, formNeverType, formNullType, formParameter, formReceiverParameter, formRequirement,
-    formSignatureInput, formStringType, formTypeApplication, formUndefinedType, formUnionType, formVoidType } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
@@ -14,7 +17,6 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -69,7 +71,7 @@ export class Annotations {
 
     authorize(this: mut<Annotations>, syntax: Syntax, bindings: Bindings, parameter: NodeId): void {
         const application = inputRoot(syntax, parameter);
-        if (!legacyKind(syntax, application).same(formTypeApplication)) return;
+        if (!is<TypeApplication>(syntax.production(application))) return;
         const head = syntax.child(application, 0);
         const binding = bindings.coreType(head);
         if (binding === null) return;
@@ -92,11 +94,12 @@ export class Annotations {
     }
 
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
-        if (!legacyKind(syntax, definition).same(formMethod) && !legacyKind(syntax, definition).same(formRequirement)) {
+        const data = syntax.production(definition);
+        if (!is<Routine>(data) || (!data.modifiers.role.same(routineMethod) && !data.modifiers.role.same(routineRequirement))) {
             throw new Error("Not an instance method");
         }
-        const receiver = legacyReceiver(syntax, definition);
-        return receiver === null ? readPassing : this.access(syntax, receiver);
+        const receiver = data.parameters.receiver;
+        return receiver === null ? readPassing : this.access(syntax, receiver.of(definition));
     }
 
     get(node: NodeId): TypeId | null {
@@ -111,29 +114,33 @@ function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
 
 export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: Annotations,
     reports: mut<Reports>, owner: DeclarationId | null): TypeId | null {
-    const result = legacyKind(syntax, node).same(formConstructor) ? types.primitive(kindVoid) : annotations.get(legacyResult(syntax, node));
+    const data = syntax.production(node);
+    const inputs = inputRange(syntax, node);
+    if (inputs === null) throw new Error("Expected callable");
+    const output = is<Routine>(data) ? data.result.of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
+    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
     if (result === null) return null;
     let items = new ParameterList();
-    for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
-        const parameter = legacyParameter(syntax, node, slot);
+    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+        const parameter = syntax.child(node, inputs.first + slot);
         const type = annotations.get(parameter);
         if (type === null) return null;
         items.append(type, annotations.access(syntax, parameter));
     }
-    const receiver = legacyKind(syntax, node).same(formMethod) || legacyKind(syntax, node).same(formRequirement)
+    const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
     const binding = resultBinding(syntax, bindings, types, annotations.loans, node, receiver, items, result, owner, reports);
     if (binding === null) return null;
-    const modifier = legacyFunctionModifier(syntax, node);
-    if (modifier !== null) {
+    const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
+    if (modifier !== null && output !== null) {
         const expected = !modifier.generator ? kindTask : kindSequence;
         if (!types.kind(result).same(expected) || !binding.same(types.ownedBinding())) {
-            reports.report(Finding.plain(issueSUSPEND01, syntax.span(legacyResult(syntax, node)), modifier.span));
+            reports.report(Finding.plain(issueSUSPEND01, syntax.span(output), modifier.span));
             return null;
         }
         if (modifier.generator) {
-            for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
-                const input = legacyParameter(syntax, node, slot);
+            for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+                const input = syntax.child(node, inputs.first + slot);
                 if (!annotations.access(syntax, input).owned()) {
                     reports.report(Finding.plain(issueSUSPEND01, syntax.span(input), modifier.span));
                     return null;
@@ -160,22 +167,22 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 
 export function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
-    const kind = legacyKind(syntax, node);
-    if (kind.same(formVoidType)) return types.primitive(kindVoid);
-    if (kind.same(formBooleanType)) return types.primitive(kindBoolean);
-    if (kind.same(formStringType)) return types.primitive(kindString);
-    if (kind.same(formNeverType)) return types.primitive(kindNever);
-    if (kind.same(formNullType) || kind.same(formUndefinedType)) return types.primitive(kindAbsence);
-    if (kind.same(formGroupedType)) return annotations.get(syntax.child(node, 0));
-    if (kind.same(formReceiverParameter) || kind.same(formArrowParameter) || kind.same(formParameter) || kind.same(formSignatureInput)) {
-        const annotation = syntax.child(node, 1);
+    const kind = syntax.production(node);
+    if ((is<Primitive>(kind) && kind.same(primitiveVoidType))) return types.primitive(kindVoid);
+    if ((is<Primitive>(kind) && kind.same(primitiveBooleanType))) return types.primitive(kindBoolean);
+    if ((is<Primitive>(kind) && kind.same(primitiveStringType))) return types.primitive(kindString);
+    if ((is<Primitive>(kind) && kind.same(primitiveNeverType))) return types.primitive(kindNever);
+    if ((is<Primitive>(kind) && kind.same(primitiveNullType)) || (is<Primitive>(kind) && kind.same(primitiveUndefinedType))) return types.primitive(kindAbsence);
+    if (is<GroupedType>(kind)) return annotations.get(syntax.child(node, 0));
+    if (is<Parameter>(kind) && kind.annotation !== null) {
+        const annotation = kind.annotation.of(node);
         const type = annotations.get(annotation);
         if (type === null) return null;
         if (!requirements.value(types, type, inputPosition, reports, syntax.span(annotation))) return null;
-        annotations.assign(syntax.child(node, 0), type);
+        annotations.assign(kind.name.of(node), type);
         return type;
     }
-    if (kind.same(formFunctionType)) return callable(syntax, bindings, node, types, annotations, reports, null);
-    if (kind.same(formUnionType)) return union(syntax, node, types, annotations, items, requirements, reports);
+    if (is<FunctionType>(kind)) return callable(syntax, bindings, node, types, annotations, reports, null);
+    if (is<UnionType>(kind)) return union(syntax, node, types, annotations, items, requirements, reports);
     throw new Error("Unexpected type syntax");
 }

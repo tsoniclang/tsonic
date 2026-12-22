@@ -1,13 +1,14 @@
+import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { contractInterface } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, Routine, Field } from "../syntax/declaration.js";
+import { headOf } from "../names/inputs.js";
 import { typeSource } from "../names/symbol.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../types/relations.js";
-import { legacyConstraintHead, legacyDecorator, legacyFieldType, legacyImplementations, legacyKind,
-    formField, formInterface } from "../syntax/legacy.js";
 import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -32,17 +33,19 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         const owner = bindings.declarationAt(index);
         const definition = bindings.definition(owner);
-        const list = legacyImplementations(syntax, definition);
-        if (list === null) continue;
+        const declaration = syntax.production(definition);
+        if (!is<Aggregate>(declaration) || declaration.header.implementations === null) continue;
+        const list = declaration.header.implementations.of(definition);
         let claim: Claim | null = null;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
-            const name = legacyConstraintHead(syntax, claimSite);
+            const name = headOf(syntax, claimSite);
             const role = bindings.coreType(name);
             const requirement = role === null ? null : role.transferRequirement();
             if (role === null || requirement === null) {
                 const source = bindings.sourceType(name);
-                if (role === null && (source === null || legacyKind(syntax, typeSource(source).site).same(formInterface))) continue;
+                const target = source === null ? null : syntax.production(typeSource(source).site);
+                if (role === null && (target === null || (is<Aggregate>(target) && target.role.same(contractInterface)))) continue;
                 const origin = source === null ? null : syntax.span(typeSource(source).site);
                 if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
@@ -57,10 +60,12 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 continue;
             }
             if (requirement.moveOnly()) continue;
-            let decorator = legacyDecorator(syntax, definition);
+            let decorator = declaration.header.decorator === null ? null : declaration.header.decorator.of(definition);
             for (let member = index + 1; decorator === null && member < bindings.count()
                 && syntax.belongsTo(member, index); member += 1) {
-                decorator = legacyDecorator(syntax, syntax.definition(member));
+                const site = syntax.definition(member);
+                const method = syntax.production(site);
+                if (is<Routine>(method) && method.modifiers.decorator !== null) decorator = method.modifiers.decorator.of(site);
             }
             if (decorator !== null) {
                 if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
@@ -84,11 +89,12 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
         const claim = rowAt(claims, index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
-            if (!legacyKind(syntax, field).same(formField)) continue;
+            const data = syntax.production(field);
+            if (!is<Field>(data)) continue;
             const type = annotations.get(field);
             if (type === null) continue;
-            const site = syntax.span(legacyFieldType(syntax, field));
-            const mode = annotations.loans.access(syntax, bindings, legacyFieldType(syntax, field));
+            const site = syntax.span(data.annotation.of(field));
+            const mode = annotations.loans.access(syntax, bindings, data.annotation.of(field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
                 if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
