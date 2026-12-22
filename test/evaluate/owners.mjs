@@ -1,4 +1,4 @@
-import { types } from "../verify/bodies.mjs";
+import { failure, types } from "../verify/bodies.mjs";
 import { element, field, Program, target } from "./build.mjs";
 
 // The bodies of test/verify/bodies.mjs as programs that run. Type 0 is an int32. Each object of another type has its number, and
@@ -23,6 +23,7 @@ export class Model {
 
     make(type) {
         if (type === 0) return this.draw();
+        if (type === failure) return { type };
         const value = { type, number: this.made.length + 1, fields: [] };
         this.made.push(value);
         this.events.push(slope + value.number);
@@ -83,7 +84,7 @@ export class Model {
     // Temporaries from the last one that was filled, then the names from the last one.
     enter(mark, run) {
         const { slots } = this.body, mine = slot => (slots[slot].scope ?? 0) === mark;
-        slots.forEach(({ kind }, slot) => { if (mine(slot) && kind !== "input") this.put([slot], null); });
+        slots.forEach(({ kind }, slot) => { if (mine(slot) && kind !== "input") this.put([slot], kind === "error" ? this.make(failure) : null); });
         const end = returning => {
             const names = slots.map((_, slot) => slot).filter(slot => slots[slot].kind !== "temporary").reverse();
             for (const slot of [...[...this.order].reverse(), ...names]) {
@@ -158,6 +159,22 @@ export class Model {
             this.run(row.step);
         }
     }
+    // The result of a return stays in its slot while the finalizer runs.
+    protect(row) {
+        let waiting = null;
+        const attempt = block => {
+            try { this.run(block); } catch (signal) {
+                if (signal instanceof TooLong) throw signal;
+                return signal;
+            }
+            return null;
+        };
+        waiting = attempt(row.body);
+        if (waiting instanceof Failure && row.handler) waiting = attempt(row.handler);
+        const taken = row.finalizer ? attempt(row.finalizer) : null, result = this.body.slots.findIndex(({ kind }) => kind === "result");
+        if (taken !== null && taken.kind !== "return" && waiting?.kind === "return" && result >= 0 && !this.body.building) this.release(this.take(result));
+        if (taken ?? waiting) throw taken ?? waiting;
+    }
     break(row) { throw new Left("break", row.mark); }
     continue(row) { throw new Left("continue", row.mark); }
     return() { throw new Left("return"); }
@@ -178,10 +195,10 @@ export class Tape {
         this.failure = program.failure();
         this.functions = new Map();
         this.types = [int32];
-        types.forEach((_, type) => { if (type !== 0) this.declare(type); });
+        types.forEach((_, type) => { if (type === failure) this.types.push(this.failure); else if (type !== 0) this.declare(type); });
         this.drawing = this.draw();
         this.makers = [this.drawing];
-        types.forEach((_, type) => { if (type !== 0) this.makers.push(this.maker(type)); });
+        types.forEach((_, type) => { if (type !== 0) this.makers.push(type === failure ? this.failing() : this.maker(type)); });
     }
     part(place, at) { return [...place, field(at, [this.program.uint32, this.items, this.program.int32, this.program.uint32][at])]; }
     lend(code, place) { return code.lend(code.temporary(this.type, "change"), place); }
@@ -225,6 +242,12 @@ export class Tape {
         this.add(code, this.part(place, 3), "uint32");
         code.leave(out, code.copy(code.temporary(program.int32), code.constantPlace(this.draws, this.numbers, element(at, program.int32))));
         return code.done("draw", out);
+    }
+    failing() {
+        const { program } = this, code = program.code(), out = code.output(this.failure);
+        code.input(this.type, "change");
+        code.leave(out, code.builtIn("error", this.failure, [{ constant: program.textValue("x") }], code.temporary(this.failure)));
+        return code.done("make" + failure, out);
     }
     maker(type) {
         const { program } = this, code = program.code(), place = [code.input(this.type, "change"), target(this.type)], out = code.output(this.types[type]);
@@ -306,7 +329,8 @@ class Writer {
     open(mark) {
         this.body.slots.forEach(({ kind, type = 0, scope = 0 }, slot) => {
             if (scope !== mark) return;
-            const made = { input: "input", result: "output", local: "local", temporary: "temporary", loan: "temporary" }[kind];
+            const made = { input: "input", result: "output", local: "local", temporary: "temporary", loan: "temporary", error: "error", pending: "error" }[kind];
+            if (made === "error") { this.slots[slot] = this.code.error(this.tape.types[type]); return; }
             this.slots[slot] = this.code[made](this.tape.types[type], kind === "loan" ? "read" : "value");
         });
     }
@@ -337,8 +361,12 @@ class Writer {
     }
     fixed(row) { this.code.choose({ constant: this.program.truthValue(row.test) }, () => this.block(row.yes), () => this.block(row.no)); }
     loop(row) { this.code.loop(mark => { this.loops.set(row.mark, mark); this.block(row.body); }, () => this.block(row.step)); }
+    protect(row) {
+        this.code.guard({ body: () => this.block(row.body), handler: row.handler && (() => { this.block(row.handler); return this.slots[row.error]; }),
+            finalizer: row.finalizer && (() => this.block(row.finalizer)), pending: this.slots[row.pending] });
+    }
     return() { this.code.end(); }
     break(row) { this.code.break(this.loops.get(row.mark)); }
     continue(row) { this.code.continue(this.loops.get(row.mark)); }
-    throw() { this.tape.fail(this.code); }
+    throw(row) { if (this.body.slots[row.error].type === failure) this.code.raise(this.slots[row.error]); else this.tape.fail(this.code); }
 }

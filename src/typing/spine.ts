@@ -279,7 +279,7 @@ class Spine {
                 const meaning = rows.expressions.at(result).meaning;
                 if (result.position >= before && is<Calculation>(meaning) && meaning.operation.policy.same(modeChecked)) this.checks += 1;
                 if (result.position >= before && is<UnaryCalculation>(meaning) && meaning.operation.policy.same(modeChecked)) this.checks += 1;
-                if (result.position >= before && is<Conversion>(meaning) && meaning.policy.same(modeChecked)) this.checks += 1;
+                if (result.position >= before && is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked)) this.checks += 1;
                 this.results.append(result);
             }
             if (reports.stopped()) return null;

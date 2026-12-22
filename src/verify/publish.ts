@@ -4,7 +4,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { Leave } from "../core/control.js";
 import { Edge, wayCompleted, wayFailed } from "../core/edge.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
-import { always, ByFlag, type Continuation, Either, Flag, FlagChange, type FlagId, type LivePlace, Release, type ReleaseStep,
+import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, type LivePlace, Release, type ReleaseStep,
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
@@ -13,7 +13,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
 import { dutyPlain } from "./evidence.js";
-import { Departure, Drain, Fill, Replacement } from "./journal.js";
+import { Departure, Drain, Fill, Pause, Replacement } from "./journal.js";
 import { type ForkStep, type ListId, type ListStep, OwnerStep, PartStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
 import type { Records } from "./records.js";
@@ -63,9 +63,10 @@ class Publisher {
     private readonly outcomes: borrow<List<Outcome>, outcomes>;
     private facts: mut<Facts, facts>;
     places: List<NewPlace>;
-    // Fills and drains by subject, exits by scope.
+    // Fills and drains by subject, exits by scope, waiting edges by protected region.
     private holders: Chains;
     private exits: Chains;
+    private pauses: Chains;
     // One more than the id for each subject, step and list that has been asked for.
     private placed: Uint32Vector;
     private flagged: Uint32Vector;
@@ -80,6 +81,7 @@ class Publisher {
         this.places = createList<NewPlace>();
         this.holders = new Chains(records.subjects.count(), entries);
         this.exits = new Chains(records.body.rows.scopes.count(), entries);
+        this.pauses = new Chains(records.body.rows.operations.count(), entries);
         this.placed = zeros(records.subjects.count());
         this.flagged = zeros(records.subjects.count());
         this.stepped = zeros(records.lists.steps());
@@ -88,6 +90,7 @@ class Publisher {
         for (let entry = entries; entry > 0; entry -= 1) {
             const row = records.journal.at(entry - 1);
             if (is<Departure>(row)) this.exits.put(row.scope.position, entry - 1);
+            else if (is<Pause>(row)) this.pauses.put(row.protect.position, entry - 1);
             else if (is<Fill>(row)) this.holders.put(row.subject.position, entry - 1);
             else if (is<Drain>(row)) this.holders.put(row.subject.position, entry - 1);
         }
@@ -208,6 +211,15 @@ class Publisher {
         return run;
     }
 
+    private continuations(this: mut<Publisher>, protect: uint32): Run<Continuation> {
+        let rows = new IdList<Continuation>();
+        for (let entry = this.pauses.first.at(protect); entry !== 0; entry = this.pauses.next.at(entry - 1)) {
+            const row = this.records.journal.at(entry - 1);
+            if (is<Pause>(row)) rows.append(this.facts.continuations.add(new Continuation(row.edge, row.slot)));
+        }
+        return this.facts.pool.run(rows);
+    }
+
     operations(this: mut<Publisher>): void {
         const count = this.records.body.rows.operations.count();
         let previous = createList<Run<ReleaseStep>>();
@@ -218,8 +230,9 @@ class Publisher {
         }
         for (let row: uint32 = 0; row < count; row += 1) {
             const outcome: Outcome = rowAt(this.outcomes, row);
+            const waiting = this.continuations(row);
             this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes, rowAt(previous, row),
-                new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+                new Run<LivePlace>(0, 0), waiting));
         }
     }
 

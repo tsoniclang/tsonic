@@ -223,7 +223,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 
 | Operation | Access |
 | --- | --- |
-| `Copy`, `Test`, an operand | reads |
+| `Copy`, `Test`, an operand | reads. A `Test` uses all loans of the value, like a copy. |
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
 | the end of the scope of a slot | changes the slot, without a use |

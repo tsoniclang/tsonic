@@ -6,18 +6,18 @@ import type { Body } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Complete } from "../../src/core/build.js";
 import { Call, type Target, ValueTarget } from "../../src/core/call.js";
-import { Arithmetic } from "../../src/core/compute.js";
+import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, returnExit, Scope, ThrowExit } from "../../src/core/control.js";
+import { BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, ThrowExit } from "../../src/core/control.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleClosing, roleWritten } from "../../src/core/origin.js";
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
-import { ByFlag, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
-import type { Run } from "../../src/core/run.js";
-import { type Slot, type SlotId, SlotName } from "../../src/core/slot.js";
+import { ByFlag, type Continuation, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
+import { Run } from "../../src/core/run.js";
+import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -303,6 +303,13 @@ export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: st
     draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
 }
 
+// The slot of a handler has a name, and the one of a finalizer has none.
+export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
+    let name: SlotName | null = null;
+    if (named) name = draft.name();
+    draft.builder.rows.slots.add(new Slot(errorSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
+}
+
 export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }
 export function loop(draft: mut<Draft>): uint32 { return draft.builder.loop().position; }
 
@@ -376,7 +383,12 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
     const first = place(draft, left);
     const second = place(draft, right);
     const operation = new NumericOperation(opAdd, domainInt32, checked ? modeChecked : modeWrapping);
-    draft.add(new Arithmetic(slotAt(result), operation, first, second));
+    draft.add(new Arithmetic(slotAt(result), operation, first, second, checked));
+}
+
+export function tests(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0)));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {
@@ -438,6 +450,16 @@ export function repeat(draft: mut<Draft>, mark: uint32, body: uint32, step: uint
     const first = blockAt(draft, body);
     const second = blockAt(draft, step);
     draft.add(new Loop(new Id<LoopMark>(mark), first, second));
+}
+
+// Blocks and slots are one more than their number, or zero.
+export function protect(draft: mut<Draft>, body: uint32, error: uint32, handler: uint32, pending: uint32, finalizer: uint32): void {
+    let first: Handler | null = null;
+    if (handler !== 0) first = new Handler(slotAt(error - 1), blockAt(draft, handler - 1));
+    let second: Finalizer | null = null;
+    if (finalizer !== 0) second = new Finalizer(slotAt(pending - 1), blockAt(draft, finalizer - 1));
+    const inside = blockAt(draft, body);
+    draft.add(new Protect(inside, first, second));
 }
 
 export function leaveReturn(draft: mut<Draft>): void { draft.add(new Leave(returnExit)); }
@@ -592,6 +614,17 @@ export class Steps {
 
 export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps { return new Steps(exitAt(answer, scope, position).releases); }
 export function previousSteps(answer: Answer, operation: uint32): Steps { return new Steps(factsAt(answer, operation).previous); }
+// What waits for the finalizer of a protected region. The slot is one more than its number, or zero.
+export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
+function waitAt(answer: Answer, protect: uint32, position: uint32): Continuation {
+    return facts(answer).continuations.at(facts(answer).pool.at(factsAt(answer, protect).continuations, position));
+}
+export function waitOperation(answer: Answer, protect: uint32, position: uint32): uint32 { return waitAt(answer, protect, position).edge.operation.position; }
+export function waitWay(answer: Answer, protect: uint32, position: uint32): string { return waitAt(answer, protect, position).edge.way.label; }
+export function waitSlot(answer: Answer, protect: uint32, position: uint32): uint32 {
+    const slot = waitAt(answer, protect, position).value;
+    return slot === null ? 0 : slot.position + 1;
+}
 export function stepCount(steps: Steps): uint32 { return steps.run.count; }
 export function stepRun(steps: Steps): uint32 { return steps.run.first; }
 

@@ -9,6 +9,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
+import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
@@ -33,6 +34,7 @@ export function declared(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
 export class Blame {
     journal: Journal;
     endings: Endings;
+    recording: Recording;
     private search: Search;
     // The owners whose release already has a finding, and the length of the journal before it.
     private owners: IdList<Slot>;
@@ -41,10 +43,13 @@ export class Blame {
     constructor() {
         this.journal = new Journal();
         this.endings = new Endings();
+        this.recording = everything;
         this.search = new Search();
         this.owners = new IdList<Slot>();
         this.marks = new Uint32Vector(0xffff_ffff);
     }
+
+    add(this: mut<Blame>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
 
     rewind(this: mut<Blame>, mark: uint32): void {
         this.journal.rewind(mark);
@@ -63,7 +68,7 @@ export class Blame {
         const root = ledger.rootOf(cause);
         const site = since === null ? spanOf(ledger, operation) : filledAt(ledger, slot, spanOf(ledger, operation));
         if (named(ledger, root)) {
-            this.journal.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            this.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
             return false;
         }
         const related = filledAt(ledger, slot, site);
@@ -80,7 +85,7 @@ export class Blame {
         const breaks = ledger.supports.at(support).breaks;
         for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
             const site = spanOf(ledger, ledger.supports.operations.at(breaks, position));
-            this.journal.add(new Misuse(issueACCESS03, site, related));
+            this.add(new Misuse(issueACCESS03, site, related));
         }
     }
 
@@ -95,6 +100,22 @@ export class Blame {
         return true;
     }
 
+    // The result has waited for a finalizer. What has broken one of its loans is a finding by itself.
+    waited(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, result: SlotId, returned: OperationId): void {
+        const cells = ledger.storage.ofSlot(result);
+        const related = spanOf(ledger, returned);
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const cause = this.search.cause(ledger, held, this.endings, cells.at(position), new Window(null, returned));
+            if (cause === null) continue;
+            const support = ledger.supportOf(held, cause);
+            const breaks = ledger.supports.at(support).breaks;
+            for (let next: uint32 = 0; next < ledger.supports.operations.count(breaks); next += 1) {
+                const site = spanOf(ledger, ledger.supports.operations.at(breaks, next));
+                this.add(new Misuse(issueLOAN02, site, related));
+            }
+        }
+    }
+
     private known(slot: SlotId): boolean {
         for (let position: uint32 = 0; position < this.owners.count(); position += 1) {
             if (this.owners.at(position).same(slot)) return true;
@@ -106,14 +127,14 @@ export class Blame {
     release(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: IdList<Region>, edge: Edge): void {
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             const cause = this.search.cause(ledger, held, this.endings, cells.at(position), new Window(null, edge.operation));
-            if (cause === null || this.known(slot)) continue;
+            if (cause === null || !this.recording.findings || this.known(slot)) continue;
             this.owners.append(slot);
             this.marks.append(this.journal.count());
             const site = leaving(ledger, slot, edge);
             const root = ledger.rootOf(cause);
             const support = ledger.supportOf(held, cause);
             const lost = this.endings.needed(ledger, support);
-            if (named(ledger, root) || lost) this.journal.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            if (named(ledger, root) || lost) this.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
             else {
                 const related = filledAt(ledger, slot, site);
                 this.overlapping(ledger, held, cause, related);

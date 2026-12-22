@@ -1,6 +1,7 @@
 import type { ScopeId } from "../core/marks.js";
 import type { Edge } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
+import type { SlotId } from "../core/slot.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -69,7 +70,20 @@ export class Drain implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain;
+// The edge waits for the finalizer of the protected region, with its value in this slot.
+export class Pause implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly edge: Edge;
+    readonly slot: SlotId | null;
+
+    constructor(protect: OperationId, edge: Edge, slot: SlotId | null) {
+        this.protect = protect;
+        this.edge = edge;
+        this.slot = slot;
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
 
 // What the walk finds out. A round of a loop cuts it back to its start, so each entry comes from the last round.
 export class Journal {

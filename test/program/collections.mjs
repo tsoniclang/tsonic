@@ -84,6 +84,15 @@ export function checkCollections(check, accepted) {
         ok(prefix + "take((x??y).a,y.b);}");
     });
 
+    test("a read loan of the original union can come from either arm", () => {
+        const prefix = "function use(a:int32|null,b:mut<int32|null>):void{}" +
+            "export function f():void{let x:int32|null=1;let y:int32|null=2;let z:int32|null=3;";
+        for (const place of ["x", "y"]) {
+            assert.deepEqual(codes(prefix + "use(x??y," + place + ");}"), ["ACCESS03"]);
+        }
+        ok(prefix + "use(x??y,z);}");
+    });
+
     test("a member needs one possible receiver and a test refines only stable storage", () => {
         const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
             "export function f(x:A|B|null):int32{";
@@ -97,6 +106,7 @@ export function checkCollections(check, accepted) {
 
     test("coalescing a long chain is iterative and void cannot be tested for absence", () => {
         ok(maybe + "return " + "x??".repeat(1200) + "0;}");
+        ok("function use(i:int32):void{}" + maybe + "use(" + "x??".repeat(1200) + "0);return 1;}");
         for (const source of ["g()??1", "null??g()", "g()===null"]) {
             assert.deepEqual(codes("function g():void{}export function f():void{" + source + ";}"), ["BODY03"]);
         }

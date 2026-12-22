@@ -44,6 +44,6 @@ export function canDivideBy(divisor: uint32): boolean {
     const left = number(rows, 12);
     const right = number(rows, divisor);
     const division = new NumericOperation(opDivide, domainInt32, modeWrapping);
-    const result = rows.expression(new Id<Node>(1), new Id<TypeRow>(0), new Calculation(division, left, right));
+    const result = rows.expression(new Id<Node>(1), new Id<TypeRow>(0), new Calculation(division, left, right, divisor === 0));
     return rows.known.value(rows.expressions, result) !== null;
 }

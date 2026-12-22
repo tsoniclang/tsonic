@@ -13,8 +13,8 @@ export function unary(frame: mut<Frame>, row: TypedExpression, value: Taken | nu
     const input = operand(frame, value);
     const result = frame.temporary(row.type);
     const op = row.meaning;
-    if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input));
-    else if (is<Conversion>(op)) frame.emit(origin, new Convert(result, op.from, op.to, op.policy, input));
+    if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input, op.fails));
+    else if (is<Conversion>(op)) frame.emit(origin, new Convert(result, op.operation, input, op.fails));
     else if (is<Negation>(op)) frame.emit(origin, new Not(result, input));
     else throw new Error("Expected unary operation");
     return result;
@@ -27,7 +27,7 @@ export function binary(frame: mut<Frame>, row: TypedExpression, left: Taken | nu
     const second = operand(frame, right);
     const result = frame.temporary(row.type);
     const op = row.meaning;
-    if (is<Calculation>(op)) frame.emit(origin, new Arithmetic(result, op.operation, first, second));
+    if (is<Calculation>(op)) frame.emit(origin, new Arithmetic(result, op.operation, first, second, op.fails));
     else if (is<Comparison>(op)) frame.emit(origin, new Compare(result, op.relation, op.subject, first, second));
     else throw new Error("Expected binary operation");
     return result;

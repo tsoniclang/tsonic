@@ -1,8 +1,10 @@
-// The types of all test bodies. A type is what its owner has to do, and the types of its fields.
+// The types of all test bodies. A type is what its owner has to do, and the types of its fields. The last one is that of errors.
 export const types = [
     ["nothing"], ["release"], ["plain", 0], ["release", 1, 0], ["release", 1, 1, 1], ["release", 1], ["release", 5, 1],
-    ["finish"], ["finish", 7, 1], ["plain", 2, 2], ["release", 1, 1, 1, 1],
+    ["finish"], ["finish", 7, 1], ["plain", 2, 2], ["release", 1, 1, 1, 1], ["nothing"],
 ].map(([duty, ...fields]) => ({ duty, fields }));
+
+export const failure = types.length - 1;
 
 export function describe(client) {
     const result = client.createTypes();
@@ -13,7 +15,7 @@ export function describe(client) {
     return result;
 }
 
-const parts = ["body", "step", "yes", "no"];
+const parts = ["body", "handler", "finalizer", "step", "yes", "no"];
 const list = place => typeof place === "number" ? [place] : place;
 
 // Bodies as plain objects. A slot is { kind, type, scope }, a place is a slot or [slot, ...fields], and a block is a list of
@@ -27,6 +29,7 @@ export function build(client, known, body) {
     for (const { kind, type = 0, scope = 0, content = kind === "loan" ? "read" : "owned" } of body.slots) {
         if (kind === "input" || kind === "result") client[kind](draft, type, content);
         else if (kind === "temporary") client.temporary(draft, type, scope);
+        else if (kind === "error" || kind === "pending") client.error(draft, type, scope, kind === "error");
         else client[kind](draft, type, scope, content);
     }
     const block = operations => {
@@ -52,6 +55,7 @@ export function build(client, known, body) {
         lend: row => { place(row.from); client.lend(draft, row.to, row.access ?? "read"); },
         write: row => { place(row.to); client.write(draft, row.value); },
         set: row => { place(row.to); client.setConstant(draft, 0); },
+        test: row => { place(row.from); client.tests(draft, row.to); },
         begin: row => client.begin(draft, row.to),
         complete: row => client.complete(draft, row.to),
         sum: row => client.sum(draft, row.to, row.left, row.right, row.checked ?? false),
@@ -62,6 +66,10 @@ export function build(client, known, body) {
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
         fixed: row => { const yes = block(row.yes), no = block(row.no); client.chooseConstant(draft, row.test ? 1 : 0, yes, no); },
         loop: row => { const first = block(row.body), step = block(row.step); client.repeat(draft, row.mark, first, step); },
+        protect: row => {
+            const first = block(row.body), handler = row.handler ? block(row.handler) + 1 : 0, last = row.finalizer ? block(row.finalizer) + 1 : 0;
+            client.protect(draft, first, (row.error ?? -1) + 1, handler, (row.pending ?? -1) + 1, last);
+        },
         return: () => client.leaveReturn(draft),
         break: row => client.leaveBreak(draft, row.mark),
         continue: row => client.leaveContinue(draft, row.mark),
@@ -93,13 +101,13 @@ export function random(seed) {
 
 // A seed always gives the same body. Slots are used inside their scope only. Instance 0 always ends normally, instance 1 can
 // also fail, and instance 2 fails always. If the body builds an object, slot 0 is that object. A `simple` body has no value that
-// must be finished.
-export function generate(seed, simple = false) {
+// must be finished. A `guarded` body has protected regions, and slot 0 can be a result that each return stores.
+export function generate(seed, simple = false, guarded = false) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
-    const building = chance(45), terminal = !simple && !building && chance(15), most = simple ? 7 : types.length;
+    const building = chance(45), returns = guarded && !building && chance(60), terminal = !simple && !building && !returns && chance(15), most = simple ? 7 : failure;
     const first = building ? pick(simple ? [3, 4, 4, 5, 6, 10, 10] : [2, 3, 4, 5, 6, 8, 10]) : terminal ? 8 : below(most);
-    const slots = [{ kind: building ? "result" : "input", type: first }, { kind: "input", type: below(most) }, { kind: "input", type: 0 }];
+    const slots = [{ kind: building || returns ? "result" : "input", type: first }, { kind: "input", type: below(most) }, { kind: "input", type: 0 }];
     const body = { slots, scopes: 1, loops: 0, operations: [], building, terminal };
     const add = (kind, type, scope) => slots.push({ kind, type, scope }) - 1;
     const typeOf = ([slot, ...fields]) => fields.reduce((type, field) => types[type].fields[field], slots[slot].type);
@@ -145,13 +153,15 @@ export function generate(seed, simple = false) {
         into.push({ kind: "write", value: value(into, view, typeOf(to)), to });
     }
     function statement(into, view) {
-        const kind = view.depth === 0 ? below(9) : below(15);
-        if (kind === 0) view.names.push(add("local", below(most), view.scope));
+        const kind = view.depth === 0 ? below(guarded ? 11 : 9) : below(guarded ? 21 : 15);
+        if (kind > (view.depth === 0 ? 8 : 17)) leave(into, view);
+        else if (kind > 14) region(into, view);
+        else if (kind === 0) view.names.push(add("local", below(most), view.scope));
         else if (kind < 5) store(into, view);
         else if (kind === 5) value(into, view, below(most));
         else if (kind === 6) into.push({ kind: "call", instance: chance(60) ? 1 : 0, inputs: [value(into, view, below(most))] });
         else if (kind === 7) {
-            const from = building && !simple && chance(10) ? [0] : pick(places(view));
+            const from = view.errors.length !== 0 && chance(30) ? [pick(view.errors)] : building && !simple && chance(10) ? [0] : pick(places(view));
             into.push({ kind: "lend", to: add("loan", typeOf(from), view.scope), from });
         } else if (kind === 8) leave(into, view);
         else if (kind < 11) {
@@ -169,23 +179,41 @@ export function generate(seed, simple = false) {
             into.push({ kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step });
         }
     }
-    function leave(into, view) {
-        if (view.loops.length !== 0 && chance(70)) into.push({ kind: chance(50) ? "break" : "continue", mark: pick(view.loops) });
-        else if (chance(40)) into.push({ kind: "throw", error: value(into, view, 0) });
-        else if (chance(40)) end(into);
+    // The error of a handler belongs to its scope. A scope that contains only the region owns the error that waits.
+    function region(into, view) {
+        const form = below(3), row = { kind: "protect", body: arm(view) };
+        if (form !== 1) {
+            const mark = body.scopes++;
+            row.error = add("error", failure, mark);
+            row.handler = [{ kind: "scope", mark, body: block({ ...view, depth: view.depth - 1, scope: mark, errors: [...view.errors, row.error] }) }];
+        }
+        if (form === 0) { into.push(row); return; }
+        const mark = body.scopes++;
+        row.pending = add("pending", failure, mark);
+        row.finalizer = arm(view);
+        into.push({ kind: "scope", mark, body: [row] });
     }
-    function end(into) {
+    function leave(into, view) {
+        if (view.errors.length !== 0 && chance(30)) {
+            const error = add("temporary", failure, view.scope);
+            into.push({ kind: "move", to: error, from: [pick(view.errors)] }, { kind: "throw", error });
+        } else if (view.loops.length !== 0 && chance(70)) into.push({ kind: chance(50) ? "break" : "continue", mark: pick(view.loops) });
+        else if (chance(40)) into.push({ kind: "throw", error: value(into, view, 0) });
+        else if (chance(40)) end(into, view);
+    }
+    function end(into, view) {
         if (building) into.push({ kind: "complete", to: 0 });
+        if (returns) into.push({ kind: "write", value: value(into, view, first), to: 0 });
         into.push({ kind: "return" });
     }
     const arm = view => {
         const mark = body.scopes++;
         return [{ kind: "scope", mark, body: block({ ...view, depth: view.depth - 1, scope: mark }) }];
     };
-    const names = [0, 1, 2], root = { scope: 0, names, loops: [], depth: 3 };
+    const names = returns ? [1, 2] : [0, 1, 2], root = { scope: 0, names, loops: [], errors: [], depth: 3 };
     if (building) body.operations.push({ kind: "begin", to: 0 });
     body.operations.push(...block(root), ...block(root));
-    end(body.operations);
+    end(body.operations, root);
     return body;
 }
 

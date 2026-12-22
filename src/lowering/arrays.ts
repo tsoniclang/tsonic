@@ -9,7 +9,7 @@ import { NumericBits } from "../platform/bits.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
-import { modeExact, relationLess } from "../types/operators.js";
+import { relationLess } from "../types/operators.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
@@ -76,7 +76,7 @@ export function finite(frame: mut<Frame>, row: TypedExpression, from: FinFrom, v
     const site = new Origin(row.node, roleResult);
     frame.arm();
     const converted = frame.temporary(from.finite);
-    frame.emit(site, new Convert(converted, domainUInt32, domainUInt32, modeExact, index));
+    frame.emit(site, new Convert(converted, from.conversion.operation, index, from.conversion.fails));
     const present = widen(frame, row, from.finite, row.type, converted);
     install(frame, site, result, present);
     const yes = frame.end();

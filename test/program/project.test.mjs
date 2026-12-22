@@ -181,6 +181,19 @@ test("finish obligations point to the entire local declaration or the producing 
     }
 });
 
+test("a numeric operation needs an error path past an unfinished owner only if it can fail", () => {
+    const run = statement => check({ "entry.ts": "class Tx{@finish commit(this:owned<Tx>):void{}}" +
+        "export function f(n:int32,m:int32):void{const two=2;let b=n;const tx=new Tx();" +
+        statement + ";move(tx).commit();}" });
+    for (const statement of [
+        "b=n/2", "b=n%2", "b=n/two", "b=n/(two-1)", "b=n<<3", "b=checked(n/2)", "b=int32(1.5)",
+        "b/=2", "b%=two", "b=checked(-two)", "b=checked(two+two)",
+    ]) accepted(run(statement));
+    for (const statement of ["b=n/m", "b=n%0", "b/=m", "b=n/b", "b=checked(-n)", "b=checked(n+two)"]) {
+        assert.deepEqual(run(statement).diagnostics.map(d => d.code), ["FINISH02"], statement);
+    }
+});
+
 test("loans distinguish simultaneous arguments, a broken local, and an escaped origin", () => {
     const distinct = "function plus(a:mut<int32>,b:mut<int32>):void{a+=b;}" +
         "export function run():void{let x=1;let y=2;plus(x,y);}";

@@ -155,6 +155,8 @@ export class Flags {
 
     isSet(frame: Frame, flag: FlagId): boolean { return this.states.at(frame.flags + flag.position) !== 0; }
 
+    clear(this: mut<Flags>, frame: Frame, flag: FlagId): void { this.states.replace(frame.flags + flag.position, 0); }
+
     private table(frame: Frame): Id<Changes> {
         const table = this.known.lookup(family(frame.code), position(frame.code));
         if (table === null) throw new Error("Flags without a table");

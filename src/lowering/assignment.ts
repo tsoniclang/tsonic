@@ -49,7 +49,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     const left = operand(frame, previous);
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
-    frame.emit(origin, new Arithmetic(result, action.operation, left, right));
+    frame.emit(origin, new Arithmetic(result, action.operation, left, right, action.fails));
     frame.emit(origin, new Write(held, result));
 }
 
