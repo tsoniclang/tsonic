@@ -1,3 +1,4 @@
+import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kinds.js";
 import { formInterface, formMethod } from "../syntax/forms.js";
 import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
     headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,
@@ -22,8 +23,8 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
         if (role === null) {
             const action = bodies.actionIn(site, context);
             if (action === null) throw new Error("Missing annotation");
-            if (action.kind === "TypeName") role = headerTypeName;
-            else if (action.kind === "StaticArgument") role = headerStaticArgument;
+            if (action.kind.same(actTypeName)) role = headerTypeName;
+            else if (action.kind.same(actStaticArgument)) role = headerStaticArgument;
             else throw new Error("Invalid annotation action");
         }
         if (role.same(headerOriginTerm)) {
@@ -60,7 +61,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 const term = headers.typeAt(site);
                 if (!role.same(headerTypeName) || slot !== null || bodies.parameterAt(site) !== null
                     || term === null || headers.types().kind(term) !== "Wildcard"
-                    || test === null || test.kind !== "TypeTest" || bindings.hasType(site)) {
+                    || test === null || !test.kind.same(actTypeTest) || bindings.hasType(site)) {
                     throw new Error("Crossed wildcard");
                 }
                 continue;

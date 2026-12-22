@@ -1,3 +1,4 @@
+import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import type { CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -10,7 +11,7 @@ import { readPassing, numeric, ParameterList, TypeList, type Types } from "../ty
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import { ArrayBuild, CollectionHead, EvaluationAction, FinFrom } from "./operations.js";
+import { type Action, CollectionHead, evaluation, FinFrom } from "./operations.js";
 
 export function checkArrayShape(types: Types, extent: TypeId, required: uint32 | null, site: Span,
     origin: Span, reports: mut<Reports>): boolean {
@@ -22,7 +23,7 @@ export function checkArrayShape(types: Types, extent: TypeId, required: uint32 |
 }
 
 export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-    collection: CoreDeclaration, reports: mut<Reports>): ArrayBuild | null {
+    collection: CoreDeclaration, reports: mut<Reports>): Action | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
@@ -51,9 +52,9 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     inputs.append(element);
     inputs.append(extent);
     const type = headers.editTypes().library("FixedArray", inputs);
-    builder.decide(name, new CollectionHead("ArrayName", type, collection));
-    builder.decide(target, new CollectionHead("ArrayTarget", type, collection));
-    return new ArrayBuild(type, collection, required);
+    builder.decide(name, builder.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection)));
+    builder.decide(target, builder.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection)));
+    return builder.ops.addArrayBuild(type, collection, required);
 }
 
 function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
@@ -79,7 +80,7 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
 }
 
 export function checkArray(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-    target: ArrayBuild, literals: PendingOperands | null, reports: mut<Reports>): ArrayBuild | null {
+    target: Action, literals: PendingOperands | null, reports: mut<Reports>): Action | null {
     const element = headers.types().argument(target.type, 0);
     return checkOperands(syntax, headers, builder, node, element, literals, reports) ? target : null;
 }
@@ -113,7 +114,7 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     parameters.append(input, readPassing);
     const binding = headers.types().ownedBinding();
     const signature = headers.editTypes().callable(parameters, result, binding);
-    const target = new CollectionHead("FinFactory", signature, collection);
-    if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, new EvaluationAction("StaticArgument", extent));
+    const target = new CollectionHead(actFinFactory, signature, collection);
+    if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) builder.decide(term, evaluation(actStaticArgument, extent));
     return new FinFrom(result, target);
 }

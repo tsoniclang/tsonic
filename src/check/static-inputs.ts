@@ -1,3 +1,4 @@
+import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -27,8 +28,8 @@ function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBui
         builder.preparation.need(syntax, owner, site, reports, null);
         return null;
     }
-    if (action.kind !== "ModuleConstant" || action.type.index() !== domain.index()) return invalidTerm;
-    const value = action.value;
+    if (!action.kind.same(actModuleConstant) || action.type.index() !== domain.index()) return invalidTerm;
+    const value = builder.ops.constant.get(action).value;
     return value === true || value === false || (value !== "Absence" && value.kind === "Number")
         ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
 }
@@ -72,13 +73,13 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     while (true) {
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
         const binding = builder.action(local);
-        if (binding === null || binding.kind !== "BindLocal" || binding.type.index() !== domain.index()
-            || !scalarOwner(syntax, headers.types(), binding, builder.instances, null)) return invalidTerm;
+        if (binding === null || !binding.kind.same(actBindLocal) || binding.type.index() !== domain.index()
+            || !scalarOwner(syntax, headers.types(), builder.ops.local.get(binding), builder.instances, null)) return invalidTerm;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
-        if (action !== null && action.kind === "StaticRead") return new InputTerm(action.variable);
-        if (action !== null && (action.kind === "LocalRead" || action.kind === "LocalCopy")) {
-            local = action.local;
+        if (action !== null && action.kind.same(actStaticRead)) return new InputTerm(builder.ops.staticRead.get(action).variable);
+        if (action !== null && (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy))) {
+            local = builder.ops.local.get(action).local;
             continue;
         }
         const fact = locals.constants().operand(syntax, builder, headers, root, reports);

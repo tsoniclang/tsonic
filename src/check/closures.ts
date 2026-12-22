@@ -1,3 +1,4 @@
+import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CoreDeclaration } from "../model/core.js";
@@ -8,10 +9,10 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ParameterList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import { ArrowInput, Closure, MoveClosure, MoveTarget } from "./operations.js";
+import { type Action, MoveTarget } from "./operations.js";
 
 export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Closure | null {
+    site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Action | null {
     const union = expected !== null && headers.types().kind(expected) === "Union" && needsContext(syntax, site);
     const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
@@ -88,16 +89,16 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     return contract === null ? null : headers.editTypes().callable(inputs, result, contract);
 }
 
-export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Closure {
+export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, site: NodeId, type: TypeId, moving: boolean): Action {
     const count = syntax.parameterCount(site);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = syntax.parameter(site, slot);
         const input = types.parameterType(type, slot);
         const access = types.parameterAccess(type, slot);
-        builder.decide(parameter, new ArrowInput("ArrowParameter", input, parameter, slot, access));
-        builder.decide(syntax.child(parameter, 0), new ArrowInput("ArrowParameterName", input, parameter, slot, access));
+        builder.decide(parameter, builder.ops.addArrowInput(actArrowParameter, input, parameter, slot, access));
+        builder.decide(syntax.child(parameter, 0), builder.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access));
     }
-    return new Closure(type, moving);
+    return builder.ops.addClosure(type, moving);
 }
 
 export class PendingArrow implements ImplicitlyCopyable {
@@ -126,8 +127,8 @@ export class PendingArrow implements ImplicitlyCopyable {
         if (this.movement !== null) {
             const target = new MoveTarget(type, this.movement);
             const site = builder.groups(syntax, syntax.child(leaf, 0), type);
-            builder.decide(site, target);
-            builder.decide(leaf, new MoveClosure(target));
+            builder.decide(site, builder.ops.addMoveTarget(target));
+            builder.decide(leaf, builder.ops.addMoveClosure(target));
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }
         if (leaf.index() !== this.site.index()) throw new Error("Crossed arrow literal");

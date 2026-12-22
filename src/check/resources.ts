@@ -1,3 +1,4 @@
+import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import type { CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -9,11 +10,10 @@ import { ownedPassing, readPassing, atomicDomain, ParameterList, TypeList, type 
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation,
-    resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, ResourceTarget } from "./operations.js";
+import { type Action, evaluation, type ResourceOperation, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, ResourceTarget } from "./operations.js";
 
 export function constructResource(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-    resource: CoreDeclaration, reports: mut<Reports>): ResourceBuild | null {
+    resource: CoreDeclaration, reports: mut<Reports>): Action | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
@@ -41,18 +41,18 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
         parameters.append(payload, ownedPassing);
     }
     const type = headers.editTypes().library(resource.library(), inputs);
-    builder.decide(name, new EvaluationAction("ResourceName", type));
-    builder.decide(target, new EvaluationAction("ResourceConstructor", type));
+    builder.decide(name, evaluation(actResourceName, type));
+    builder.decide(target, evaluation(actResourceConstructor, type));
     const binding = headers.types().ownedBinding();
-    return new ResourceBuild(type, resource, headers.editTypes().callable(parameters, type, binding));
+    return builder.ops.addResourceBuild(type, resource, headers.editTypes().callable(parameters, type, binding));
 }
 
-function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, subject: NodeId, trial: boolean,
-    writes: mut<Initialization>, position: ExpressionPosition, owned: boolean, reports: mut<Reports>): PayloadSelection | null {
+function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, subject: NodeId, trial: boolean,
+    writes: mut<Initialization>, position: ExpressionPosition, owned: boolean, reports: mut<Reports>): Action | null {
     const guarded = types.kind(base.type) === "Guard";
     const name = syntax.child(node, 1);
-    const guard = guarded && base.kind === "LocalRead" ? base.local : null;
-    const root = writes.projectionBase(syntax, owner, types, subject, base);
+    const guard = guarded && base.kind.same(actLocalRead) ? builder.ops.local.get(base).local : null;
+    const root = writes.projectionBase(builder.ops, syntax, owner, types, subject, base);
     if (guarded && (root === null || guard === null)) {
         reports.report(Finding.resource("LOCK01", syntax.span(node), null));
         return null;
@@ -69,17 +69,17 @@ function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId,
             "ImplicitlyCopyable", types.kind(type)));
         return null;
     }
-    return new PayloadSelection(position.destination() ? "PayloadPlace" : owned ? "PayloadCopy" : "PayloadRead", type, storage, place, guard);
+    return builder.ops.addPayloadSelection(position.destination() ? actPayloadPlace : owned ? actPayloadCopy : actPayloadRead, type, storage, place, guard);
 }
 
-export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId, node: NodeId, base: Action,
+export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types: mut<Types>, owner: NodeId, node: NodeId, base: Action,
     subject: NodeId, trial: boolean, writes: mut<Initialization>, position: ExpressionPosition,
-    owned: boolean, reports: mut<Reports>): ResourceTarget | PayloadSelection | null {
+    owned: boolean, reports: mut<Reports>): Action | null {
     const name = syntax.child(node, 1);
     const key = syntax.spelling(name);
     const family = types.kind(base.type);
     if (key === "value" && (family === "Guard" || family === "Shared")) {
-        return payloadValue(syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);
+        return payloadValue(builder, syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);
     }
     const receiver = syntax.child(node, 0);
     const operation: ResourceOperation | null = family === "Shared" && key === "weak" ? resourceWeaken
@@ -113,5 +113,5 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
     }
     const binding = types.ownedBinding();
     const signature = types.callable(parameters, result, binding);
-    return new ResourceTarget(signature, receiver, operation);
+    return builder.ops.addResourceTarget(new ResourceTarget(signature, receiver, operation));
 }

@@ -1,3 +1,4 @@
+import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
 import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import { NodeList } from "../model/id-lists.js";
@@ -13,7 +14,6 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkCount } from "./arithmetic.js";
 import type { BodyBuilder } from "./contexts.js";
-import { ModuleConstant } from "./operations.js";
 
 export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, reports: mut<Reports>): boolean {
@@ -81,7 +81,7 @@ export class ModuleValues {
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
-        if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(syntax, owner), value));
+        if (value !== null) builder.decide(definition, builder.ops.addModuleConstant(headers.declaredType(syntax, owner), value));
     }
 
     request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, site: NodeId,
@@ -94,12 +94,12 @@ export class ModuleValues {
             const site = this.counts.at(position);
             const action = builder.action(site);
             if (action === null) continue;
-            if ((action.kind === "IndexRead" || action.kind === "IndexCopy") && action.dynamic()) {
+            if ((action.kind.same(actIndexRead) || action.kind.same(actIndexCopy)) && builder.ops.index.get(action).dynamic()) {
                 if (!checkIndex(syntax, builder, headers, this.facts, site, null, reports) && reports.stopped()) return false;
                 continue;
             }
-            if (action.kind === "Arithmetic" && shift(action.operator)) {
-                const domain = action.domain;
+            if (action.kind.same(actArithmetic) && shift(builder.ops.arithmetic.get(action).operator)) {
+                const domain = builder.ops.arithmetic.get(action).domain;
                 if (!checkCount(syntax, builder, headers, this.facts, site, domain, reports) && reports.stopped()) return false;
             }
         }

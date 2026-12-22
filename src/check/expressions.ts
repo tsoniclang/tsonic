@@ -1,3 +1,7 @@
+import { actAbsence, actAndThen, actAwait, actConditional, actConditionalParameterWrite, actConstruct, actDiscard,
+    actEqual, actExternalValue, actFalse, actFunctionValue, actGroup, actInitializeParameter, actLocalPlace, actNot,
+    actNotEqual, actOrElse, actParameterCopy, actParameterPlace, actParameterRead, actReplaceParameter,
+    actResourceBuild, actReturn, actString, actThrow, actTrue, actYield } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, eitherArm, neitherArm } from "./control.js";
 import { formArrow, formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct,
     formExpressionStatement, formExternalFunction, formFalseLiteral, formFor, formForUpdate, formGroupedExpression,
@@ -27,7 +31,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, Suspension, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
+import { type Action, evaluation, NamedFunction } from "./operations.js";
 
 export class Visit {
     acknowledgement: NodeId | null;
@@ -39,7 +43,7 @@ export class Visit {
     deferJoin: boolean;
     deferred: ChoiceArm | null;
     readonly node: NodeId;
-    readonly construction: Construction | ArrayBuild | ResourceBuild | null;
+    readonly construction: Action | null;
     readonly position: ExpressionPosition;
     readonly update: boolean;
     readonly resultPosition: boolean;
@@ -149,9 +153,9 @@ export class Visit {
             return builder.actionType(syntax.child(this.node, 0));
         }
         if (this.construction !== null) {
-            if (this.construction.kind === "ResourceBuild") return headers.types().parameterType(this.construction.signature, 0);
-            if (this.construction.kind !== "Construct") return headers.types().argument(this.construction.type, 0);
-            const initializer = this.construction.initializer;
+            if (this.construction.kind.same(actResourceBuild)) return headers.types().parameterType(builder.ops.resource.get(this.construction).signature, 0);
+            if (!this.construction.kind.same(actConstruct)) return headers.types().argument(this.construction.type, 0);
+            const initializer = builder.ops.construction.get(this.construction).initializer;
             if (initializer !== null) return headers.types().parameterType(initializer.signature, this.next - 1);
         }
         if (kind.same(formCall)) return fixedInput(syntax, headers, builder, this.node, this.intrinsic, this.candidates, this.next, reports);
@@ -251,7 +255,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const node = visit.node;
     const target = bindings.expressionValue(owner, node);
     if (target === null) return bindings.missingValue(node, reports);
-    if (target.absence()) return new EvaluationAction("Absence", headers.editTypes().primitive("Absence"));
+    if (target.absence()) return evaluation(actAbsence, headers.editTypes().primitive("Absence"));
     const local = target.local();
     if (local !== null) {
         return locals.access(syntax, headers.types(), builder, node, local,
@@ -267,7 +271,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(syntax.child(binder, 0))));
             return null;
         }
-        return new StaticRead(domain, variable);
+        return builder.ops.addStaticRead(domain, variable);
     }
     const constant = target.constant();
     if (constant !== null) {
@@ -292,7 +296,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 syntax.span(origin), "ImplicitlyCopyable", headers.types().kind(type)));
             return null;
         }
-        return new ConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
+        return builder.ops.addConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
     }
     const family = target.family;
     if (family !== null) {
@@ -312,15 +316,15 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 reports.report(Finding.external("UNSAFE01", syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;
             }
-            return new NamedFunction("ExternalValue", headers.callableType(syntax, first), first, 0, null);
+            return builder.ops.addNamedFunction(new NamedFunction(actExternalValue, headers.callableType(syntax, first), first, 0, null));
         }
-        return new NamedFunction("FunctionValue", headers.callableType(syntax, first), first, 0, null);
+        return builder.ops.addNamedFunction(new NamedFunction(actFunctionValue, headers.callableType(syntax, first), first, 0, null));
     }
     const position = target.slot();
     if (position === null) {
         const classOwner = target.classOwner();
         if (classOwner !== null && visit.position.receiver()) {
-            return new ClassQualifier(headers.editTypes().primitive("Void"), classOwner);
+            return builder.ops.addClassQualifier(headers.editTypes().primitive("Void"), classOwner);
         }
         reports.report(Finding.unselected(syntax.span(node), classOwner === null ? null : syntax.span(bindings.nameNode(classOwner))));
         return null;
@@ -343,9 +347,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(binding)));
             return null;
         }
-        return new ParameterAccess("ParameterPlace", type, position, storage);
+        return builder.ops.addParameterAccess(actParameterPlace, type, position, storage);
     }
-    if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position, storage);
+    if (!visit.resultPosition) return builder.ops.addParameterAccess(actParameterRead, type, position, storage);
     if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
@@ -354,7 +358,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return null;
     }
-    return new ParameterAccess("ParameterCopy", type, position, storage);
+    return builder.ops.addParameterAccess(actParameterCopy, type, position, storage);
 }
 
 function condition(syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId, reports: mut<Reports>): boolean {
@@ -366,15 +370,15 @@ function condition(syntax: Syntax, builder: BodyBuilder, types: Types, node: Nod
     return false;
 }
 
-function logical(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit, reports: mut<Reports>): Action | null {
+function logical(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit, reports: mut<Reports>): Action | null {
     const node = visit.node;
     const kind = syntax.kind(node);
     const left = condition(syntax, builder, types, syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
-    if (kind.same(formLogicalNot)) return left ? new EvaluationAction("Not", types.primitive("Boolean")) : null;
+    if (kind.same(formLogicalNot)) return left ? evaluation(actNot, types.primitive("Boolean")) : null;
     const right = condition(syntax, builder, types, syntax.child(node, 1), reports);
     if (!left || !right) return null;
-    return new Conditional(kind.same(formLogicalAnd) ? "AndThen" : "OrElse", types.primitive("Boolean"), visit.delivery());
+    return builder.ops.addConditional(kind.same(formLogicalAnd) ? actAndThen : actOrElse, types.primitive("Boolean"), visit.delivery());
 }
 
 function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
@@ -400,8 +404,8 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
             return null;
         }
     }
-    const operation = syntax.kind(node).same(formStrictEqual) ? "Equal" : "NotEqual";
-    return new EvaluationAction(operation, types.primitive("Boolean"));
+    const operation = syntax.kind(node).same(formStrictEqual) ? actEqual : actNotEqual;
+    return evaluation(operation, types.primitive("Boolean"));
 }
 
 function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
@@ -419,7 +423,7 @@ function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Head
 }
 
 function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: mut<Visit>,
-    reports: mut<Reports>): Coalesce | null {
+    reports: mut<Reports>): Action | null {
     const node = visit.node;
     const first = syntax.child(node, 0);
     const second = syntax.child(node, 1);
@@ -440,11 +444,11 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Header
             headers.types().kind(present), other));
         return null;
     }
-    return new Coalesce(result, present, visit.delivery());
+    return builder.ops.addCoalesce(result, present, visit.delivery());
 }
 
 function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: mut<Visit>,
-    reports: mut<Reports>): Conditional | null {
+    reports: mut<Reports>): Action | null {
     const node = visit.node;
     const expected = visit.expected;
     const valid = condition(syntax, builder, headers.types(), syntax.child(node, 0), reports);
@@ -463,7 +467,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Hea
         }
         return null;
     }
-    return valid ? new Conditional("Conditional", type, visit.delivery()) : null;
+    return valid ? builder.ops.addConditional(actConditional, type, visit.delivery()) : null;
 }
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, annotation: NodeId, node: NodeId,
@@ -496,17 +500,17 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formWhile) || kind.same(formFor) || kind.same(formIf)) {
         const test = kind.same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
         const result = headers.editTypes().primitive("Void");
-        if (test === null) return new Branch(result, thenOnly, null);
+        if (test === null) return builder.ops.addBranch(result, thenOnly, null);
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
-        if (visit.blocked) return new Branch(result, neitherArm, null);
+        if (visit.blocked) return builder.ops.addBranch(result, neitherArm, null);
         const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, composed, locals, reports);
         if (reports.stopped()) return null;
-        return new Branch(result, edges === null ? eitherArm : edges.outcome, edges === null ? null : edges.refinement);
+        return builder.ops.addBranch(result, edges === null ? eitherArm : edges.outcome, edges === null ? null : edges.refinement);
     }
-    if (kind.same(formTrueLiteral)) return new EvaluationAction("True", headers.editTypes().primitive("Boolean"));
-    if (kind.same(formFalseLiteral)) return new EvaluationAction("False", headers.editTypes().primitive("Boolean"));
-    if (kind.same(formStringLiteral)) return new EvaluationAction("String", headers.editTypes().primitive("String"));
-    if (kind.same(formNullLiteral)) return new EvaluationAction("Absence", headers.editTypes().primitive("Absence"));
+    if (kind.same(formTrueLiteral)) return evaluation(actTrue, headers.editTypes().primitive("Boolean"));
+    if (kind.same(formFalseLiteral)) return evaluation(actFalse, headers.editTypes().primitive("Boolean"));
+    if (kind.same(formStringLiteral)) return evaluation(actString, headers.editTypes().primitive("String"));
+    if (kind.same(formNullLiteral)) return evaluation(actAbsence, headers.editTypes().primitive("Absence"));
     if (kind.same(formConstruct)) return checkConstruction(syntax, bindings, headers, node, builder, visit.construction, visit.literals, reports);
     if (kind.same(formArrow)) return formClosure(syntax, bindings, headers, builder, node, visit.expected, visit.moving, reports);
     if (kind.same(formThis)) {
@@ -526,13 +530,13 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formAssign)) {
         const site = syntax.ungroup(syntax.child(node, 0));
         const place = builder.action(site);
-        if (place !== null && place.kind === "ParameterPlace") {
+        if (place !== null && place.kind.same(actParameterPlace)) {
             const right = syntax.child(node, 1);
             const source = builder.actionType(right);
             if (source === null) return null;
             const destination = place.type;
-            const parameter = place.parameter;
-            const storage = place.storage;
+            const parameter = builder.ops.parameter.get(place).parameter;
+            const storage = builder.ops.parameter.get(place).storage;
             const binding = syntax.parameter(bindings.definition(owner), parameter);
             if (!builder.fit(syntax, headers, right, destination, source, valueMode, reports)) {
                 if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
@@ -542,11 +546,11 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             if (headers.types().parameterAccess(headers.callableType(syntax, owner), parameter).owned()
                 && !locals.writes.availableRoot(binding, storage, syntax.span(node), reports)) return null;
             const state = locals.writes.installLocal(binding, true);
-            const action = state.empty() ? "InitializeParameter" : state.partial() ? "ConditionalParameterWrite" : "ReplaceParameter";
+            const action = state.empty() ? actInitializeParameter : state.partial() ? actConditionalParameterWrite : actReplaceParameter;
             if (!locals.writes.invalidateBinding(binding, storage, syntax.span(node), reports)) return null;
-            return new ParameterAccess(action, headers.editTypes().primitive("Void"), parameter, storage);
+            return builder.ops.addParameterAccess(action, headers.editTypes().primitive("Void"), parameter, storage);
         }
-        return place !== null && place.kind === "LocalPlace" ? locals.assign(syntax, headers, builder, node, site, reports)
+        return place !== null && place.kind.same(actLocalPlace) ? locals.assign(syntax, headers, builder, node, site, reports)
             : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
     }
     if (kind.same(formValueName)) return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
@@ -558,7 +562,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             return null;
         }
         const child = builder.action(syntax.child(node, 0));
-        return child === null ? null : new EvaluationAction("Group", child.type);
+        return child === null ? null : evaluation(actGroup, child.type);
     }
     if (kind.same(formLogicalNot) || kind.same(formLogicalAnd) || kind.same(formLogicalOr)) {
         return logical(syntax, builder, headers.editTypes(), visit, reports);
@@ -577,13 +581,13 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
     }
     if (kind.same(formForUpdate) || kind.same(formExpressionStatement)) {
-        return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", headers.editTypes().primitive("Void"));
+        return builder.action(syntax.child(node, 0)) === null ? null : evaluation(actDiscard, headers.editTypes().primitive("Void"));
     }
     if (kind.same(formThrow)) {
         const operand = syntax.child(node, 0);
         const error = headers.editTypes().errorType();
         return checkResult(syntax, builder, headers, node, operand, error, reports, valueMode)
-            ? new EvaluationAction("Throw", headers.editTypes().primitive("Never")) : null;
+            ? evaluation(actThrow, headers.editTypes().primitive("Never")) : null;
     }
     if (kind.same(formYield) || kind.same(formAwait)) {
         const definition = bindings.definition(owner);
@@ -596,20 +600,20 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const element = headers.types().argument(headers.resultType(syntax, owner), 0);
             const annotation = headers.annotation(syntax, owner);
             return checkResult(syntax, builder, headers, annotation, node, element, reports, valueMode)
-                ? new Suspension("Yield", headers.editTypes().primitive("Void")) : null;
+                ? builder.ops.addSuspension(actYield, headers.editTypes().primitive("Void")) : null;
         }
         const child = syntax.child(node, 0);
         const task = builder.action(child);
         if (task === null) return null;
-        if (headers.types().kind(task.type) === "Never") return new Suspension("Await", task.type);
+        if (headers.types().kind(task.type) === "Never") return builder.ops.addSuspension(actAwait, task.type);
         if (headers.types().kind(task.type) !== "Task") {
             reports.report(Finding.suspension("SUSPEND02", syntax.span(child), modifier.span));
             return null;
         }
-        return new Suspension("Await", headers.types().argument(task.type, 0));
+        return builder.ops.addSuspension(actAwait, headers.types().argument(task.type, 0));
     }
     if (kind.same(formReturn)) {
-        return new EvaluationAction("Return", locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result);
+        return evaluation(actReturn, locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result);
     }
     throw new Error("Unexpected body operation");
 }

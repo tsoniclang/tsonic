@@ -1,3 +1,4 @@
+import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
 import type { ExternalWrite } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -76,24 +77,24 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>,
     failure: boolean): boolean {
     const types = headers.types();
-    const signature = selectedSignature(action);
-    if (action.kind === "OperatorUpdate") {
+    const signature = selectedSignature(builder.ops, action);
+    if (action.kind.same(actOperatorUpdate)) {
         const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        const place = writes.locate(syntax, owner, left);
+        const place = writes.locate(builder.ops, syntax, owner, left);
         return writes.invalidate(place, false, syntax.span(node), reports, null);
     }
-    if (action.kind === "MethodCall" && action.target.mutatesReceiver()) {
-        const base = builder.action(syntax.ungroup(action.target.base));
-        const receiver = writes.locate(syntax, owner, base);
+    if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.mutatesReceiver()) {
+        const base = builder.action(syntax.ungroup(builder.ops.methodCall.get(action).target.base));
+        const receiver = writes.locate(builder.ops, syntax, owner, base);
         if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
     if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
-    const external = action.kind === "ExternalCall" ? headers.external.selected(syntax, action.target.declaration) : null;
+    const external = action.kind.same(actExternalCall) ? headers.external.selected(syntax, builder.ops.externalCall.get(action).target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (!types.parameterAccess(signature, slot).mutable()) continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
-        const place = writes.locate(syntax, owner, argument);
+        const place = writes.locate(builder.ops, syntax, owner, argument);
         if (place === null) continue;
         let rule: ExternalWrite | null = null;
         if (external !== null) {
@@ -123,8 +124,8 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     }
     if (!continues) return knownEffects;
     let varies = false;
-    if (family.hasMethods() && action.kind === "MethodCall") {
-        const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
+    if (family.hasMethods() && action.kind.same(actMethodCall)) {
+        const receiver = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(builder.ops.methodCall.get(action).target.base)));
         if (receiver !== null) {
             let effect = new Effects(receiver.id);
             if (!reports.admitWork("flow", candidates.count(), site)) return null;
@@ -140,7 +141,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
         if (!reports.admitWork("flow", candidates.count(), site)) return null;
         const argument = syntax.ungroup(syntax.argument(node, slot));
-        const place = writes.locate(syntax, owner, builder.action(argument));
+        const place = writes.locate(builder.ops, syntax, owner, builder.action(argument));
         if (place === null) continue;
         let effect = new Effects(place.id);
         const domain = types.parameterType(candidates.signature(0), slot);

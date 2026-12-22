@@ -1,3 +1,4 @@
+import { actBranch, actClosure } from "./action-kinds.js";
 import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
 import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -17,7 +18,6 @@ import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
-import { Jump } from "./operations.js";
 import { applyEdge } from "./refinement.js";
 import { checkStatement, inspectArguments, Statement } from "./statements.js";
 
@@ -58,7 +58,7 @@ export class Invocation {
         let arrow: ArrowBody | null = null;
         if (site !== null) {
             const closure = builder.action(site);
-            if (closure === null || closure.kind !== "Closure") throw new Error("Missing closure");
+            if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing closure");
             arrow = new ArrowBody(site, headers.types().resultType(closure.type));
         }
         this.locals = new LocalFlow(syntax, constructor ? bindings.parent(owner) : null, arrow);
@@ -261,7 +261,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             let split = editLast(scan.branches);
             if (!locals.writes.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
             const action = builder.action(scan.control.selection());
-            if (action !== null && action.kind === "Branch" && !applyEdge(locals.writes, headers.types(), action.refinement, false,
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, false,
                 syntax.span(scan.control.selection()), reports)) return false;
             scan.control.alternate(syntax);
             continue;
@@ -282,7 +282,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
                 scan.reject();
             } else {
-                builder.decide(statement, new Jump(edge, headers.editTypes().primitive("Void"), current.node));
+                builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive("Void"), current.node));
                 if (scan.control.live()) {
                     const jump = new Completion(edge, statement, null);
                     builder.editScopes().record(scan.exits, jump);
@@ -306,9 +306,9 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!accepted) scan.reject();
         if (form.same(formIf)) {
             const action = builder.action(statement);
-            const outcome = action !== null && action.kind === "Branch" ? action.outcome : eitherArm;
+            const outcome = action !== null && action.kind.same(actBranch) ? builder.ops.branch.get(action).outcome : eitherArm;
             appendRow(scan.branches, locals.writes.split(statement));
-            if (action !== null && action.kind === "Branch" && !applyEdge(locals.writes, headers.types(), action.refinement, true,
+            if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, true,
                 syntax.span(statement), reports)) return false;
             scan.control.advance(syntax, terminal, outcome, locals.pendingTruth());
         } else scan.control.advance(syntax, terminal, null, false);

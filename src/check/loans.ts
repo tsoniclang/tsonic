@@ -1,3 +1,8 @@
+import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
+    actExplicitMove, actExternalValue, actFieldCopy, actFieldRead, actFixedArrayElements, actFixedArrayZero,
+    actFunctionValue, actIndexCopy, actIndexRead, actLocalCopy, actLocalRead, actMethodCall, actMoveClosure,
+    actOperatorUpdate, actParameterCopy, actParameterRead, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
+import type { CapturePlan } from "./environment.js";
 import { formArrow, formArrowParameter, formConstructor, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -15,7 +20,7 @@ import { readMode, valueMode, type ResultMode, type ResultBinding, type ResultBi
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { selectedSignature, type Action, type Actions } from "./operations.js";
 import { type Access, mutAccess, readAccess, storeAccess } from "./operands.js";
 import type { Place, Places, SupportPath } from "./places.js";
 
@@ -142,13 +147,16 @@ class Child implements ImplicitlyCopyable {
     }
 }
 
-export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers: Headers, writes: Initialization, owner: NodeId,
+export function exclusiveInvocation(ops: Actions, syntax: Syntax, bindings: Bindings, headers: Headers, writes: Initialization, owner: NodeId,
     action: Action, site: Span, reports: mut<Reports>): boolean {
-    if (action.kind === "Closure") return action.captures !== null && action.captures.writes;
-    if (action.kind === "ParameterRead") return headers.parameterAccess(syntax, syntax.parameter(owner, action.parameter)).mutable();
-    if (action.kind === "LocalRead") return action.access.mutable() || writes.writingCallback(syntax, action.local, site, reports);
-    if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))).mutable();
-    const signature = selectedSignature(action);
+    if (action.kind.same(actClosure)) {
+        const captures: borrow<CapturePlan | null> = ops.closure.get(action).captures;
+        return captures !== null && captures.writes;
+    }
+    if (action.kind.same(actParameterRead)) return headers.parameterAccess(syntax, syntax.parameter(owner, ops.parameter.get(action).parameter)).mutable();
+    if (action.kind.same(actLocalRead)) return ops.local.get(action).access.mutable() || writes.writingCallback(syntax, ops.local.get(action).local, site, reports);
+    if (action.kind.same(actFieldRead)) return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(ops.field.get(action).field))).mutable();
+    const signature = selectedSignature(ops, action);
     return signature !== null && headers.types().resultBinding(signature).access.mutable();
 }
 
@@ -451,7 +459,7 @@ export class Loans {
                 const graph = writes.loanTable();
                 const binding = graph.position(root);
                 const local = builder.action(root);
-                const alias = local !== null && local.kind === "BindLocal" && !local.access.value();
+                const alias = local !== null && local.kind.same(actBindLocal) && !builder.ops.local.get(local).access.value();
                 if (current.carried || binding === null || syntax.kind(root).same(formUsing)
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
@@ -575,7 +583,7 @@ export class Requirements {
         return demand;
     }
 
-    derive(this: mut<Requirements>, syntax: Syntax, types: Types, action: Action, node: NodeId, signature: TypeId, outer: TransferId | null,
+    derive(this: mut<Requirements>, ops: Actions, syntax: Syntax, types: Types, action: Action, node: NodeId, signature: TypeId, outer: TransferId | null,
         reports: mut<Reports>): boolean {
         const binding = types.resultBindingId(signature);
         const contract = types.binding(binding);
@@ -595,8 +603,8 @@ export class Requirements {
             if (parameter !== null) {
                 const carrier = origin.carried ? types.parameterType(signature, parameter) : null;
                 appendRow(this.pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
-            } else if (action.kind === "MethodCall") {
-                appendRow(this.pending, new Requirement(action.target.base, exclusive, origin.carried ? action.type : null, transfer));
+            } else if (action.kind.same(actMethodCall)) {
+                appendRow(this.pending, new Requirement(ops.methodCall.get(action).target.base, exclusive, origin.carried ? action.type : null, transfer));
             } else throw new Error("Missing origin receiver");
         }
         return true;
@@ -664,11 +672,11 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     let suffix: List<Place> | null = null;
     while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
-        if (binding === null || binding.kind !== "BindLocal" || binding.access.value()) break;
+        if (binding === null || !binding.kind.same(actBindLocal) || builder.ops.local.get(binding).access.value()) break;
         if (!reports.admitWork("access", 1 + place.depth, site)) return null;
         const value = syntax.child(place.root, syntax.childCount(place.root) - 1);
         const initial = builder.action(builder.delivered(syntax, value));
-        const direct = writes.locate(syntax, owner, initial);
+        const direct = writes.locate(builder.ops, syntax, owner, initial);
         if (direct === null || direct.grant !== null) break;
         while (place.parent !== null) {
             if (suffix === null) suffix = createList<Place>();
@@ -702,14 +710,14 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (!reports.admitWork("access", 1, site)) return null;
         const action = builder.action(node);
         if (action === null) return null;
-        const delivered = action.kind === "OperatorUpdate" ? headers.types().resultType(action.signature) : action.type;
+        const delivered = action.kind.same(actOperatorUpdate) ? headers.types().resultType(builder.ops.slot.get(action).signature) : action.type;
         if (headers.types().kind(delivered) === "Never") continue;
-        if (action.kind === "Conditional" || action.kind === "Coalesce") {
+        if (action.kind.same(actConditional) || action.kind.same(actCoalesce)) {
             const count = syntax.childCount(node);
-            if (action.outcome.second) {
+            if (builder.ops.outcomeOf(action).second) {
                 pending.add(new Requirement(syntax.child(node, count - 1), demand.exclusive, demand.required, demand.transfer));
             }
-            if (action.outcome.first) {
+            if (builder.ops.outcomeOf(action).first) {
                 pending.add(new Requirement(syntax.child(node, count - 2), demand.exclusive, demand.required, demand.transfer));
             }
             continue;
@@ -719,26 +727,27 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, delivered, node, reports);
             if (profile === null || reports.stopped()) return null;
             if (!profile.canCarry()) continue;
-            if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
+            if (action.kind.same(actMoveClosure) || action.kind.same(actExplicitMove) || action.kind.same(actExplicitCopy)) {
                 pending.add(new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
                 continue;
             }
-            if (action.kind === "Closure") {
+            if (action.kind.same(actClosure)) {
                 const binding = writes.loans === null ? null : writes.loans.position(node);
                 if (binding !== null && !pending.forwardBinding(headers.types(), writes, sources, binding, null,
                     demand.transfer, site, reports)) return null;
                 // A writer needs exclusive invocation even when it owns
                 // every capture and therefore borrows no storage.
-                if (action.captures !== null && action.captures.writes) {
+                const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+                if (captures !== null && captures.writes) {
                     const root = writes.places().root(node, action.type);
                     const writer = new Support(root, node, true, true, null, false);
                     if (!pending.forward(headers.types(), writes.places(), sources, writer, demand.transfer, site, reports)) return null;
                 }
                 continue;
             }
-            if (action.kind === "FunctionValue" || action.kind === "ExternalValue" || action.kind === "ConstantRead"
-                || action.kind === "FixedArrayZero" || (action.kind === "Construct" && action.initializer === null)) continue;
-            if (action.kind === "FixedArrayElements") {
+            if (action.kind.same(actFunctionValue) || action.kind.same(actExternalValue) || action.kind.same(actConstantRead)
+                || action.kind.same(actFixedArrayZero) || (action.kind.same(actConstruct) && builder.ops.construction.get(action).initializer === null)) continue;
+            if (action.kind.same(actFixedArrayElements)) {
                 const count = syntax.argumentCount(node);
                 if (!reports.admitWork("access", count, site)) return null;
                 const elements = pending.group(demand.transfer);
@@ -748,9 +757,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
         }
-        let place = writes.locate(syntax, definition, action);
+        let place = writes.locate(builder.ops, syntax, definition, action);
         if (!carrying && !demand.exclusive && headers.types().kind(action.type) === "Callable") {
-            const exclusiveCall = exclusiveInvocation(syntax, bindings, headers, writes, definition, action, site, reports);
+            const exclusiveCall = exclusiveInvocation(builder.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
                 reports.report(Finding.access("ARROW02", site, syntax.span(place === null ? node : place.root)));
@@ -788,16 +797,16 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 const kind = syntax.kind(place.root);
                 if (!writes.captured(place.root) && !kind.same(formParameter) && !kind.same(formArrowParameter)
                     && !kind.same(formMethod) && !kind.same(formUsing)) continue;
-            } else if (action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "FieldCopy"
-                || action.kind === "IndexCopy" || action.kind === "PayloadCopy" || action.kind === "ReceiverCopy") return refuse(syntax, node, reports);
+            } else if (action.kind.same(actLocalCopy) || action.kind.same(actParameterCopy) || action.kind.same(actFieldCopy)
+                || action.kind.same(actIndexCopy) || action.kind.same(actPayloadCopy) || action.kind.same(actReceiverCopy)) return refuse(syntax, node, reports);
             if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, carrying, demand.exclusive, null, false), demand.transfer, site, reports)) return null;
             continue;
         }
-        if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
+        if (action.kind.same(actFieldRead) || action.kind.same(actIndexRead) || action.kind.same(actPayloadRead)) {
             pending.add(new Requirement(syntax.child(node, 0), demand.exclusive, null, demand.transfer));
             continue;
         }
-        const signature = selectedSignature(action);
+        const signature = selectedSignature(builder.ops, action);
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
         if (pending.immediate && !carrying && !demand.exclusive && (signature === null || headers.types().resultBinding(signature).access.value())) {
@@ -807,12 +816,12 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             pending.add(new Requirement(node, false, delivered, transfer));
             continue;
         }
-        if (pending.guard && !demand.exclusive && (action.kind === "ExplicitMove"
+        if (pending.guard && !demand.exclusive && (action.kind.same(actExplicitMove)
             || (signature !== null && headers.types().resultBinding(signature).access.value()))) continue;
         if (signature === null) return refuse(syntax, node, reports);
         const contract = headers.types().resultBinding(signature);
         if ((contract.access.value() && !carrying) || (demand.exclusive && !contract.access.mutable())) return refuse(syntax, node, reports);
-        if (!pending.derive(syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
+        if (!pending.derive(builder.ops, syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
     }
     return sources;
 }
@@ -838,9 +847,9 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     return roots;
 }
 
-export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, action: Action,
+export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, node: NodeId, action: Action,
     reports: mut<Reports>): boolean | null {
-    const signature = selectedSignature(action);
+    const signature = selectedSignature(ops, action);
     if (signature === null) return false;
     const types = headers.types();
     const access = types.resultBinding(signature).access;
@@ -854,14 +863,14 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     writes: mut<Initialization>, node: NodeId, contract: ResultBindingId | null,
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
     const action = builder.decision(node);
-    const returning = action.kind === "Return";
+    const returning = action.kind.same(actReturn);
     if (returning && syntax.childCount(node) === 0) return true;
-    const local = action.kind === "BindLocal";
+    const local = action.kind.same(actBindLocal);
     let access: ResultMode;
     let storage: TypeId | null;
-    if (action.kind === "BindLocal") {
-        access = action.access;
-        storage = action.storage;
+    if (action.kind.same(actBindLocal)) {
+        access = builder.ops.local.get(action).access;
+        storage = builder.ops.local.get(action).storage;
     } else {
         if (contract === null) throw new Error("Missing result contract");
         access = headers.types().binding(contract).access;

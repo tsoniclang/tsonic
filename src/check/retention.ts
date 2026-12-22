@@ -1,3 +1,8 @@
+import { actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
+    actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
+    actLocalPlace, actLocalRead, actMethodCall, actOperatorUpdate, actParameterPlace, actParameterRead,
+    actPayloadPlace, actPayloadRead, actReceiver, actReplaceField, actReplaceIndex, actReplaceLocal,
+    actReplaceParameter, actReplacePayload, actResourceBuild, type ActionKind } from "./action-kinds.js";
 import { formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod, formParameter,
     formUninitializedLet } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
@@ -5,7 +10,7 @@ import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -15,7 +20,7 @@ import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failur
 import type { Initialization } from "./initialization.js";
 import type { Place } from "./places.js";
 import { Loans, carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
-import type { Action, ActionKind, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
+import type { Action } from "./operations.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly formal: NodeId | null;
@@ -90,7 +95,7 @@ export class Retention {
 
 function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
-    if (action.kind === "ResourceBuild") return action.resourceKind === "Shared" || action.resourceKind === "Mutex" ? opaqueTarget : null;
+    if (action.kind.same(actResourceBuild)) return builder.ops.resource.get(action).resourceKind === "Shared" || builder.ops.resource.get(action).resourceKind === "Mutex" ? opaqueTarget : null;
     return invokedDefinition(syntax, builder, node, action, reports);
 }
 
@@ -121,8 +126,8 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    if (action.kind === "MethodCall" && action.target.takesReceiver()) {
-        const base = action.target.base;
+    if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.takesReceiver()) {
+        const base = builder.ops.methodCall.get(action).target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
         if (receiver === null) return false;
         const storage = receiver.type;
@@ -139,21 +144,19 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     return true;
 }
 
-type WriteTarget = FieldSelection | IndexSelection | LocalAction | ParameterAccess | PayloadSelection;
-
 function writeSite(syntax: Syntax, node: NodeId, kind: ActionKind): NodeId | null {
-    if (kind !== "ReplaceParameter" && kind !== "ConditionalParameterWrite"
-        && kind !== "InitializeParameter" && kind !== "ReplaceLocal"
-        && kind !== "ConditionalLocalWrite" && kind !== "InitializeLocal"
-        && kind !== "InitializeField" && kind !== "ConditionalFieldWrite" && kind !== "ReplaceField"
-        && kind !== "ReplaceIndex" && kind !== "ReplacePayload" && kind !== "OperatorUpdate") return null;
+    if (!kind.same(actReplaceParameter) && !kind.same(actConditionalParameterWrite)
+        && !kind.same(actInitializeParameter) && !kind.same(actReplaceLocal)
+        && !kind.same(actConditionalLocalWrite) && !kind.same(actInitializeLocal)
+        && !kind.same(actInitializeField) && !kind.same(actConditionalFieldWrite) && !kind.same(actReplaceField)
+        && !kind.same(actReplaceIndex) && !kind.same(actReplacePayload) && !kind.same(actOperatorUpdate)) return null;
     return syntax.ungroup(syntax.child(node, 0));
 }
 
-function writeTarget(builder: BodyBuilder, site: owned<NodeId>): borrow<WriteTarget> {
+function writeTarget(builder: BodyBuilder, site: owned<NodeId>): Action {
     const target = builder.action(site);
-    if (target !== null && (target.kind === "ParameterPlace" || target.kind === "LocalPlace" || target.kind === "FieldPlace"
-            || target.kind === "IndexPlace" || target.kind === "PayloadPlace")) return target;
+    if (target !== null && (target.kind.same(actParameterPlace) || target.kind.same(actLocalPlace) || target.kind.same(actFieldPlace)
+            || target.kind.same(actIndexPlace) || target.kind.same(actPayloadPlace))) return target;
     throw new Error("Missing write location");
 }
 
@@ -185,21 +188,21 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (!reports.admitWork("access", 1, syntax.span(site))) return null;
         const current = builder.action(site);
         if (current === null) throw new Error("Missing storage owner");
-        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return persistentStorage;
-        if (current.kind === "FieldPlace" || current.kind === "FieldRead") {
-            const parent = bindings.parent(current.field);
+        if (current.kind.same(actPayloadPlace) || current.kind.same(actPayloadRead)) return persistentStorage;
+        if (current.kind.same(actFieldPlace) || current.kind.same(actFieldRead)) {
+            const parent = bindings.parent(builder.ops.field.get(current).field);
             if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return persistentStorage;
-            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))).mutable()) {
-                return current.kind === "FieldPlace" && current.installation.mutable() ? constructorStorage : invariantStorage;
+            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(current).field))).mutable()) {
+                return current.kind.same(actFieldPlace) && builder.ops.field.get(current).installation.mutable() ? constructorStorage : invariantStorage;
             }
-        } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
-            return headers.types().parameterAccess(headers.callableType(syntax, owner), current.parameter).mutable()
+        } else if (current.kind.same(actParameterPlace) || current.kind.same(actParameterRead)) {
+            return headers.types().parameterAccess(headers.callableType(syntax, owner), builder.ops.parameter.get(current).parameter).mutable()
                 ? invariantStorage : localStorage;
-        } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
-            return current.access.mutable() ? invariantStorage : localStorage;
-        } else if (current.kind === "Receiver") {
+        } else if (current.kind.same(actLocalPlace) || current.kind.same(actLocalRead)) {
+            return builder.ops.local.get(current).access.mutable() ? invariantStorage : localStorage;
+        } else if (current.kind.same(actReceiver)) {
             return syntax.kind(bindings.definition(owner)).same(formConstructor) ? constructorStorage : invariantStorage;
-        } else if (current.kind !== "IndexPlace" && current.kind !== "IndexRead") {
+        } else if (!current.kind.same(actIndexPlace) && !current.kind.same(actIndexRead)) {
             return invariantStorage;
         }
         site = builder.delivered(syntax, syntax.child(site, 0));
@@ -230,23 +233,23 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     const site = writeSite(syntax, node, operation);
     if (site === null) return true;
     const target = writeTarget(builder, site);
-    const storage = target.storage;
-    const value = operation === "OperatorUpdate" ? node : syntax.child(node, 1);
-    const access = target.kind === "FieldPlace" ? target.installation : valueMode;
+    const storage = builder.ops.storageOf(target);
+    const value = operation.same(actOperatorUpdate) ? node : syntax.child(node, 1);
+    const access = target.kind.same(actFieldPlace) ? builder.ops.field.get(target).installation : valueMode;
     const stored = access.value()
         ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, value, reports) : null;
     if (reports.stopped() || (access.value() && stored === null)) return false;
     const carries = stored === null || stored.canCarry();
     if (!carries && writes.loans === null) return true;
-    const place = writes.locate(syntax, bindings.definition(owner), target);
+    const place = writes.locate(builder.ops, syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
     const tracked = writes.loans !== null && writes.loans.carries(place.root);
     if (!carries && !tracked) return true;
     const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, reports);
     if (lifetime === null) return false;
     const owned = lifetime.canInstall(writes, place.root);
-    if (tracked && writes.loans !== null && operation !== "OperatorUpdate") {
-        const initializing = operation === "InitializeLocal" || operation === "InitializeParameter" || operation === "InitializeField";
+    if (tracked && writes.loans !== null && !operation.same(actOperatorUpdate)) {
+        const initializing = operation.same(actInitializeLocal) || operation.same(actInitializeParameter) || operation.same(actInitializeField);
         if (!initializing) {
             const profile = stored ?? builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, node, reports);
             if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
@@ -298,10 +301,10 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
     id: InstanceId, node: NodeId, signature: TypeId | null, reports: mut<Reports>): boolean {
     const action = builder.action(node);
     if (action === null) throw new Error("Missing specialized operation");
-    if (signature === null || action.kind === "OperatorUpdate") {
+    if (signature === null || action.kind.same(actOperatorUpdate)) {
         const site = writeSite(syntax, node, action.kind);
         if (site === null) return !reports.stopped();
-        const storage = writeTarget(builder, site).storage;
+        const storage = builder.ops.storageOf(writeTarget(builder, site));
         if (!headers.types().open(storage)) return !reports.stopped();
         const declaration = builder.instances.request(id).declaration;
         const lifetime = writeLifetime(syntax, bindings, headers, builder, declaration, node, reports);

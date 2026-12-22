@@ -1,7 +1,10 @@
+import { actConditionalLocalWrite, actConditionalParameterWrite, actLocalCopy, actLocalPlace, actLocalRead,
+    actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReceiverCopy, actReplaceLocal,
+    actReplaceParameter } from "../check/action-kinds.js";
 import { formMethod, formParameter } from "../syntax/forms.js";
 import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Action } from "../check/operations.js";
+import { type Action, type Actions } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
@@ -125,9 +128,9 @@ export class Calls {
         this.update(id, slot, value);
     }
 
-    prior(constants: AggregateTable, id: CallId, action: Action): RuntimeValue | null {
+    prior(ops: Actions, constants: AggregateTable, id: CallId, action: Action): RuntimeValue | null {
         const storage = this.at(id);
-        const position = storage.priorSlot(action);
+        const position = storage.priorSlot(ops, action);
         return position === null ? null : this.read(constants, storage.stored(position));
     }
 
@@ -209,15 +212,15 @@ export class CallStorage {
         return slot;
     }
 
-    private direct(action: Action): uint32 {
-        if ((action.kind === "Receiver" || action.kind === "ReceiverCopy") && this.firstParameter !== 0) return 0;
-        if (action.kind === "LocalRead" || action.kind === "LocalPlace" || action.kind === "LocalCopy") return this.localSlot(action.local);
-        if (action.kind === "ParameterRead" || action.kind === "ParameterPlace" || action.kind === "ParameterCopy") return this.firstParameter + action.parameter;
+    private direct(ops: Actions, action: Action): uint32 {
+        if ((action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) && this.firstParameter !== 0) return 0;
+        if (action.kind.same(actLocalRead) || action.kind.same(actLocalPlace) || action.kind.same(actLocalCopy)) return this.localSlot(ops.local.get(action).local);
+        if (action.kind.same(actParameterRead) || action.kind.same(actParameterPlace) || action.kind.same(actParameterCopy)) return this.firstParameter + ops.parameter.get(action).parameter;
         throw new Error("Expected direct place");
     }
 
-    consume(this: mut<CallStorage>, action: Action): RuntimeValue | null {
-        const slot = this.direct(action);
+    consume(this: mut<CallStorage>, ops: Actions, action: Action): RuntimeValue | null {
+        const slot = this.direct(ops, action);
         return this.take(slot);
     }
 
@@ -225,8 +228,8 @@ export class CallStorage {
         return takeStored(exchangeRow<Stored>(this.slots, slot, null));
     }
 
-    address(action: Action): Location {
-        const slot = this.direct(action);
+    address(ops: Actions, action: Action): Location {
+        const slot = this.direct(ops, action);
         const value = rowAt(this.slots, slot);
         if (value === null) throw new Error("Borrow of uninitialized place");
         return storedLocation(value) ?? Location.activation(this.id, slot);
@@ -249,12 +252,12 @@ export class CallStorage {
         else replaceRow(this.slots, previous, value);
     }
 
-    priorSlot(action: Action): uint32 | null {
-        if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite") {
-            return this.locals === null ? null : this.locals.lookup(action.local.index(), 0);
+    priorSlot(ops: Actions, action: Action): uint32 | null {
+        if (action.kind.same(actReplaceLocal) || action.kind.same(actConditionalLocalWrite)) {
+            return this.locals === null ? null : this.locals.lookup(ops.local.get(action).local.index(), 0);
         }
-        if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.direct(action);
-        if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") return this.parameterSlot(action.parameter);
+        if (action.kind.same(actParameterPlace) || action.kind.same(actLocalPlace)) return this.direct(ops, action);
+        if (action.kind.same(actReplaceParameter) || action.kind.same(actConditionalParameterWrite)) return this.parameterSlot(ops.parameter.get(action).parameter);
         throw new Error("Missing replaced owner");
     }
 

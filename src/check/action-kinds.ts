@@ -1,0 +1,132 @@
+import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+
+export class ActionKind implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 114) throw new Error("Unknown operation kind");
+        this.code = code;
+    }
+
+    same(other: ActionKind): boolean { return this.code === other.code; }
+    between(first: ActionKind, last: ActionKind): boolean {
+        return this.code >= first.code && this.code <= last.code;
+    }
+}
+
+// Keep each payload family contiguous.
+export const actStaticRead = new ActionKind(0);
+export const actComptimeTarget = new ActionKind(1);
+export const actComptime = new ActionKind(2);
+export const actModuleConstant = new ActionKind(3);
+export const actConstantRead = new ActionKind(4);
+export const actBreak = new ActionKind(5);
+export const actContinue = new ActionKind(6);
+export const actClassQualifier = new ActionKind(7);
+export const actOperatorCall = new ActionKind(8);
+export const actOperatorUpdate = new ActionKind(9);
+export const actCoalesce = new ActionKind(10);
+export const actConditional = new ActionKind(11);
+export const actAndThen = new ActionKind(12);
+export const actOrElse = new ActionKind(13);
+export const actTypeTest = new ActionKind(14);
+export const actPatternTarget = new ActionKind(15);
+export const actAwait = new ActionKind(16);
+export const actYield = new ActionKind(17);
+export const actResourceBuild = new ActionKind(18);
+export const actResourceTarget = new ActionKind(19);
+export const actResourceCall = new ActionKind(20);
+export const actPayloadRead = new ActionKind(21);
+export const actPayloadPlace = new ActionKind(22);
+export const actPayloadCopy = new ActionKind(23);
+export const actFixedArrayZero = new ActionKind(24);
+export const actFixedArrayElements = new ActionKind(25);
+export const actArrayName = new ActionKind(26);
+export const actArrayTarget = new ActionKind(27);
+export const actFinQualifier = new ActionKind(28);
+export const actFinFactoryName = new ActionKind(29);
+export const actFinFactory = new ActionKind(30);
+export const actFinFrom = new ActionKind(31);
+export const actBranch = new ActionKind(32);
+export const actTry = new ActionKind(33);
+export const actCopyTarget = new ActionKind(34);
+export const actExplicitCopy = new ActionKind(35);
+export const actMoveTarget = new ActionKind(36);
+export const actExplicitMove = new ActionKind(37);
+export const actCatchParameter = new ActionKind(38);
+export const actConditionalLocalWrite = new ActionKind(39);
+export const actLocalName = new ActionKind(40);
+export const actDeclareLocal = new ActionKind(41);
+export const actBindLocal = new ActionKind(42);
+export const actLocalRead = new ActionKind(43);
+export const actLocalCopy = new ActionKind(44);
+export const actLocalPlace = new ActionKind(45);
+export const actInitializeLocal = new ActionKind(46);
+export const actReplaceLocal = new ActionKind(47);
+export const actMethodCall = new ActionKind(48);
+export const actMethodTarget = new ActionKind(49);
+export const actMethodName = new ActionKind(50);
+export const actConstruct = new ActionKind(51);
+export const actConditionalFieldWrite = new ActionKind(52);
+export const actFieldName = new ActionKind(53);
+export const actInitializeField = new ActionKind(54);
+export const actReplaceField = new ActionKind(55);
+export const actIndexRead = new ActionKind(56);
+export const actIndexCopy = new ActionKind(57);
+export const actIndexPlace = new ActionKind(58);
+export const actFieldRead = new ActionKind(59);
+export const actFieldCopy = new ActionKind(60);
+export const actFieldPlace = new ActionKind(61);
+export const actArithmetic = new ActionKind(62);
+export const actCompound = new ActionKind(63);
+export const actOverflowTarget = new ActionKind(64);
+export const actCheckOverflow = new ActionKind(65);
+export const actNumeric = new ActionKind(66);
+export const actThrow = new ActionKind(67);
+export const actCatch = new ActionKind(68);
+export const actFinally = new ActionKind(69);
+export const actResourceName = new ActionKind(70);
+export const actResourceConstructor = new ActionKind(71);
+export const actOperationName = new ActionKind(72);
+export const actPayloadName = new ActionKind(73);
+export const actReplacePayload = new ActionKind(74);
+export const actAcknowledgement = new ActionKind(75);
+export const actReplaceIndex = new ActionKind(76);
+export const actTypeName = new ActionKind(77);
+export const actStaticArgument = new ActionKind(78);
+export const actReceiverCopy = new ActionKind(79);
+export const actReceiver = new ActionKind(80);
+export const actConstructorTarget = new ActionKind(81);
+export const actConstructorName = new ActionKind(82);
+export const actLiteralSign = new ActionKind(83);
+export const actTrue = new ActionKind(84);
+export const actFalse = new ActionKind(85);
+export const actString = new ActionKind(86);
+export const actAbsence = new ActionKind(87);
+export const actGroup = new ActionKind(88);
+export const actNot = new ActionKind(89);
+export const actEqual = new ActionKind(90);
+export const actNotEqual = new ActionKind(91);
+export const actReturn = new ActionKind(92);
+export const actDiscard = new ActionKind(93);
+export const actParameterRead = new ActionKind(94);
+export const actParameterCopy = new ActionKind(95);
+export const actParameterPlace = new ActionKind(96);
+export const actInitializeParameter = new ActionKind(97);
+export const actConditionalParameterWrite = new ActionKind(98);
+export const actReplaceParameter = new ActionKind(99);
+export const actExternalValue = new ActionKind(100);
+export const actExternalTarget = new ActionKind(101);
+export const actFunctionValue = new ActionKind(102);
+export const actFunctionTarget = new ActionKind(103);
+export const actSourceCall = new ActionKind(104);
+export const actExternalCall = new ActionKind(105);
+export const actUnsafe = new ActionKind(106);
+export const actUnsafeTarget = new ActionKind(107);
+export const actValueCall = new ActionKind(108);
+export const actConversionTarget = new ActionKind(109);
+export const actConvert = new ActionKind(110);
+export const actArrowParameter = new ActionKind(111);
+export const actArrowParameterName = new ActionKind(112);
+export const actClosure = new ActionKind(113);
+export const actMoveClosure = new ActionKind(114);

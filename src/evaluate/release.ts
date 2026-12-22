@@ -1,3 +1,4 @@
+import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -57,7 +58,7 @@ export class Steps {
 
     readsConstant(): boolean {
         const count = rowCount(this.expressions);
-        return count >= 2 && !this.cleanupAt(count - 1) && this.parent().role === "ConstantRead";
+        return count >= 2 && !this.cleanupAt(count - 1) && this.parent().role.same(actConstantRead);
     }
 
     edit(this: mut<Steps>): mut<Frame> {
@@ -109,7 +110,7 @@ export class Steps {
         const count = rowCount(this.expressions);
         for (let index: uint32 = 0; index < count; index += 1) {
             const frame = rowAt(this.expressions, index);
-            if (frame.node.index() !== site.index() && (frame.role === "ConstantRead" || frame.invocation !== null)) {
+            if (frame.node.index() !== site.index() && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
                 if (splitFirst && first === null) first = syntax.span(frame.node);
                 else appendRow(trail, syntax.span(frame.node));
             }

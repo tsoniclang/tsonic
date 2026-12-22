@@ -1,3 +1,4 @@
+import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -9,7 +10,7 @@ import type { BodyBuilder, Completion, ExitStreamId } from "./contexts.js";
 import { type Control, exitThrow, exitClose, exitReturn } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
 import type { OperandExits } from "./operand-exits.js";
-import { EvaluationAction, LocalAction, Protection } from "./operations.js";
+import { evaluation } from "./operations.js";
 
 class Transfer {
     readonly exit: Completion;
@@ -134,12 +135,12 @@ class Handler {
             this.rewind(kept);
             this.catches = failures.paths !== 0;
             if (!writes.resume(failures, headers.editTypes(), span, reports)) return null;
-            builder.decide(clause, new EvaluationAction("Catch", headers.editTypes().primitive("Void")));
+            builder.decide(clause, evaluation(actCatch, headers.editTypes().primitive("Void")));
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
-                builder.decide(parameter, new LocalAction("CatchParameter", error, parameter, error, valueMode));
-                builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, valueMode));
+                builder.decide(parameter, builder.ops.addLocalAction(actCatchParameter, error, parameter, error, valueMode));
+                builder.decide(syntax.child(parameter, 0), builder.ops.addLocalAction(actLocalName, error, parameter, error, valueMode));
             }
             control.section(syntax, body, this.catches);
             return true;
@@ -158,7 +159,7 @@ class Handler {
         this.finalizes = this.combined.paths !== 0;
         if (!writes.resume(this.combined, headers.editTypes(), span, reports)) return null;
         this.finalMark = writes.mark();
-        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), new EvaluationAction("Finally", headers.editTypes().primitive("Void")));
+        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), evaluation(actFinally, headers.editTypes().primitive("Void")));
         control.section(syntax, finalizer, this.finalizes);
         return true;
     }
@@ -177,7 +178,7 @@ class Handler {
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
-        builder.decide(this.site, new Protection(headers.editTypes().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
+        builder.decide(this.site, builder.ops.addProtection(headers.editTypes().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
         control.section(syntax, null, live);
         return true;
     }

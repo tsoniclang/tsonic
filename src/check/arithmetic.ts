@@ -1,3 +1,5 @@
+import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
+    actParameterPlace, actPayloadPlace } from "./action-kinds.js";
 import { type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign, formPlusAssign,
     formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign, formXorAssign } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
@@ -19,7 +21,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import { Arithmetic, SlotCall } from "./operations.js";
+import { type Action } from "./operations.js";
 
 export function updateOperator(kind: SyntaxForm): NumericOperator | null {
     if (kind.same(formPlusAssign)) return opAdd;
@@ -54,7 +56,7 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
 
 function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
     candidates: Candidates, literals: PendingOperands | null, update: boolean,
-    locals: mut<LocalFlow>, reports: mut<Reports>): SlotCall | null {
+    locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     let alternatives: Alternatives | null = null;
     const winner = rankCandidates(syntax, node, builder, headers, candidates, literals, alternatives, locals, reports);
@@ -64,7 +66,7 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     if (!commitSelection(syntax, node, builder, headers, candidates, literals, winner, false, reports)) return null;
     if (winner.actuals !== null) builder.demand(syntax, node);
     const result = headers.types().resultType(signature);
-    if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
+    if (!update) return builder.ops.addSlotCall(actOperatorCall, result, operator, declaration, signature, winner.actuals);
     const first = syntax.child(node, 0);
     const destination = builder.actionType(first);
     if (destination === null) throw new Error("Missing update destination");
@@ -73,19 +75,19 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
             headers.types().kind(destination), headers.types().kind(result)));
         return null;
     }
-    return new SlotCall("OperatorUpdate", headers.editTypes().primitive("Void"), operator, declaration, signature, winner.actuals);
+    return builder.ops.addSlotCall(actOperatorUpdate, headers.editTypes().primitive("Void"), operator, declaration, signature, winner.actuals);
 }
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>,
     node: NodeId, operator: NumericOperator, literals: PendingOperands | null, expected: TypeId | null,
     checked: boolean, update: boolean, family: Candidates | null,
-    locals: mut<LocalFlow>, reports: mut<Reports>): Arithmetic | SlotCall | null {
+    locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
     const first = syntax.child(node, 0);
     if (update) {
         const place = builder.action(syntax.ungroup(first));
         if (place === null && (literals === null || !literals.hasLiteral(0))) return null;
-        if (!builder.preparation.trial() && (place === null || (place.kind !== "PayloadPlace" && place.kind !== "IndexPlace"
-            && place.kind !== "LocalPlace" && place.kind !== "FieldPlace" && place.kind !== "ParameterPlace"))) {
+        if (!builder.preparation.trial() && (place === null || (!place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace)
+            && !place.kind.same(actLocalPlace) && !place.kind.same(actFieldPlace) && !place.kind.same(actParameterPlace)))) {
             reports.report(Finding.member("FIELD06", syntax.span(first), null));
             return null;
         }
@@ -121,7 +123,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
         return null;
     }
     const result = update ? "Void" : comparison(operator) ? "Boolean" : domain;
-    return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, headers.editTypes().primitive(result), checked);
+    return builder.ops.addArithmetic(update ? actCompound : actArithmetic, operator, domain, headers.editTypes().primitive(result), checked);
 }
 
 export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>, site: NodeId,

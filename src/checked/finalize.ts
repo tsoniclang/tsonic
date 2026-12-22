@@ -1,3 +1,4 @@
+import { actModuleConstant } from "../check/action-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formInterface, formLink, formMethod,
     formModuleConstant, formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/forms.js";
 import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass, headerConstructorBound,
@@ -180,7 +181,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (syntax.kind(definition).same(formModuleConstant)) {
             const constant = bodies.actionIn(definition, context);
             const root = syntax.constantValue(definition);
-            if (id !== null || body !== null || constant === null || constant.kind !== "ModuleConstant"
+            if (id !== null || body !== null || constant === null || !constant.kind.same(actModuleConstant)
                 || headers.declaredType(syntax, declaration).index() !== constant.type.index()
                 || !sameTypeId(headers.typeAt(name), constant.type)) throw new Error("Invalid constant declaration");
             const annotation = syntax.localType(definition);

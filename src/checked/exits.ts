@@ -1,3 +1,4 @@
+import { actBranch, actTry } from "../check/action-kinds.js";
 import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
 import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
@@ -86,7 +87,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const action = bodies.actionAt(frame.node);
             if (rowCount(protectedRanges) === 0) throw new Error("Missing protected range");
             let region = editLast(protectedRanges);
-            if (action === null || action.kind !== "Try" || frame.body.index() !== root.block.index()
+            if (action === null || !action.kind.same(actTry) || frame.body.index() !== root.block.index()
                 || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
             const caught = syntax.catchBody(frame.node);
             const finalizer = syntax.finallyBody(frame.node);
@@ -101,12 +102,12 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const following = first && caught !== null ? caught : last ? null : finalizer;
             if (following !== null) {
                 active = bindings.scopeOf(following);
-                control.section(syntax, following, first && caught !== null ? action.catches : action.finalizes);
+                control.section(syntax, following, first && caught !== null ? bodies.ops.protection.get(action).catches : bodies.ops.protection.get(action).finalizes);
                 next = 0;
                 continue;
             }
             const resumes = !last || control.live();
-            if (action.resumes !== resumes || action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
+            if (bodies.ops.protection.get(action).resumes !== resumes || bodies.ops.protection.get(action).continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
             const completed = popRow(protectedRanges);
             const protectedJump = interceptsJump(protectedRanges, rowCount(loops));
             next = completed.next;
@@ -126,7 +127,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 if (exit.source.index() !== observed.source.index() || !exit.kind.same(observed.kind)) throw new Error("Crossed handler exit");
                 next += 1;
             }
-            control.section(syntax, null, action.continues);
+            control.section(syntax, null, bodies.ops.protection.get(action).continues);
             continue;
         }
         if (point.same(openLoop)) {
@@ -147,14 +148,14 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 next += 1;
             }
             const action = bodies.actionAt(node);
-            if (action === null || action.kind !== "Branch") throw new Error("Unclosed loop");
-            if (!stop && control.live() && action.outcome.neither()) {
+            if (action === null || !action.kind.same(actBranch)) throw new Error("Unclosed loop");
+            if (!stop && control.live() && bodies.ops.branch.get(action).outcome.neither()) {
                 const exit = ranges.exit(root, next);
                 if (!exit.kind.same(exitNoReturn) || exit.source.index() !== node.index()) throw new Error("Invalid test exit");
                 stream += 1;
                 next += 1;
             }
-            control.open(syntax, stop, action.outcome, false);
+            control.open(syntax, stop, bodies.ops.branch.get(action).outcome, false);
             continue;
         }
         if (point.same(backEdge)) {
@@ -208,9 +209,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const edge = jumpExit(kind);
         if (edge !== null) {
             const action = bodies.actionAt(statement);
-            if (action === null || action.kind !== jumpKind(edge)) throw new Error("Unbound jump");
+            if (action === null || !action.kind.same(jumpKind(edge))) throw new Error("Unbound jump");
             const loop = control.loop();
-            if (loop === null || action.target.index() !== loop.index()) throw new Error("Unbound jump");
+            if (loop === null || bodies.ops.jump.get(action).target.index() !== loop.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
                 if (interceptsJump(protectedRanges, rowCount(loops))) {
@@ -237,9 +238,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             stream += 1;
         } else if (control.live() && (kind.same(formReturn) || kind.same(formThrow))) throw new Error("Skipped transfer");
         const action = bodies.actionAt(statement);
-        if (kind.same(formIf) && (action === null || action.kind !== "Branch"
-            || (control.live() && action.outcome.neither() !== terminal))) throw new Error("Unclosed branch");
-        control.advance(syntax, terminal, action !== null && action.kind === "Branch" ? action.outcome : null, false);
+        if (kind.same(formIf) && (action === null || !action.kind.same(actBranch)
+            || (control.live() && bodies.ops.branch.get(action).outcome.neither() !== terminal))) throw new Error("Unclosed branch");
+        control.advance(syntax, terminal, action !== null && action.kind.same(actBranch) ? bodies.ops.branch.get(action).outcome : null, false);
     }
     if (active.index() !== initial.index() || rowCount(protectedRanges) !== 0) throw new Error("Unclosed protected range");
     if (control.live()) {

@@ -1,3 +1,4 @@
+import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
@@ -59,12 +60,12 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
-    if (action === null || action.kind !== "ResourceCall" || !action.target.operation.same(resourceLock)) {
+    if (action === null || !action.kind.same(actResourceCall) || !builder.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
         if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;
-    const receiver = syntax.ungroup(action.target.base);
+    const receiver = syntax.ungroup(builder.ops.resourceCall.get(action).target.base);
     const type = builder.actionType(receiver);
     if (type === null) throw new Error("Missing lock receiver");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, type, reports, Requirements.lock());
@@ -75,7 +76,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     const base = builder.action(receiver);
     if (base === null) throw new Error("Missing lock receiver");
-    const place = writes.locate(syntax, bindings.definition(owner), base);
+    const place = writes.locate(builder.ops, syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
     Loans.bind(writes, node, false, sources, node);
     return true;

@@ -1,3 +1,6 @@
+import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
+    actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
+    actParameterPlace, actResourceCall, actThrow, actYield } from "./action-kinds.js";
 import { formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formConstructor,
     formFloatLiteral, formFor, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
     formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
@@ -154,7 +157,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = !form.same(formReturn) && !expressionBody ? null : headers.types().resultBindingId(
-            callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(syntax, owner));
+            callable !== null && callable.kind.same(actClosure) ? callable.type : headers.callableType(syntax, owner));
         const destination = form.same(formThrow) ? headers.editTypes().errorType()
             : form.same(formReturn) || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
             : form.same(formYield) && locals.arrow === null && syntax.isGenerator(bindings.definition(owner))
@@ -254,8 +257,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 : kind.same(formCall) && current.next === 0 ? calleePosition : valuePosition;
             const left = kind.same(formAssign) && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
-            const loanField = left !== null && left.kind === "FieldPlace" && !left.installation.value();
-            const result = current.construction !== null && current.construction.kind === "FixedArrayElements"
+            const loanField = left !== null && left.kind.same(actFieldPlace) && !builder.ops.field.get(left).installation.value();
+            const result = current.construction !== null && current.construction.kind.same(actFixedArrayElements)
                 || kind.same(formAwait) || kind.same(formYield)
                 || kind.same(formThrow) || (kind.same(formReturn) && cursor.returnsValue(headers))
                 || ((kind.same(formLet) || kind.same(formConst)) && (annotation === null || headers.loanAccess(bindings, annotation).value()))
@@ -347,8 +350,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         }
         if (trial && kind.same(formAssign)) {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
-            if (target !== null && target.kind !== "LocalPlace" && target.kind !== "ParameterPlace"
-                && target.kind !== "FieldPlace" && target.kind !== "IndexPlace") {
+            if (target !== null && !target.kind.same(actLocalPlace) && !target.kind.same(actParameterPlace)
+                && !target.kind.same(actFieldPlace) && !target.kind.same(actIndexPlace)) {
                 const right = syntax.child(node, 1);
                 const expected = target.type;
                 const value = builder.actionType(right);
@@ -383,30 +386,30 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 continue;
             }
         }
-        if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation.same(resourceLock)
+        if (!trial && fresh !== null && fresh.kind.same(actResourceCall) && builder.ops.resourceCall.get(fresh).target.operation.same(resourceLock)
             && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
         }
-        if (fresh !== null && fresh.kind === "Comptime" && cursor.checkPlaces) {
+        if (fresh !== null && fresh.kind.same(actComptime) && cursor.checkPlaces) {
             let exits: OperandExits | null = null;
             if (!checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers,
                 syntax.argument(node, 0), cursor.inactive, reports, exits)) fresh = null;
         }
-        if (!trial && !initializer && fresh !== null && fresh.kind === "ExternalCall"
-            && !checkConditions(syntax, builder, headers, locals.constants(), node, fresh.target, reports)) fresh = null;
-        if (!initializer && (fresh !== null && (fresh.kind === "Arithmetic" || fresh.kind === "Compound")) && shift(fresh.operator)) {
-            if (!checkCount(syntax, builder, headers, locals.constants(), node, fresh.domain, reports)) fresh = null;
+        if (!trial && !initializer && fresh !== null && fresh.kind.same(actExternalCall)
+            && !checkConditions(syntax, builder, headers, locals.constants(), node, builder.ops.externalCall.get(fresh).target, reports)) fresh = null;
+        if (!initializer && (fresh !== null && (fresh.kind.same(actArithmetic) || fresh.kind.same(actCompound))) && shift(builder.ops.arithmetic.get(fresh).operator)) {
+            if (!checkCount(syntax, builder, headers, locals.constants(), node, builder.ops.arithmetic.get(fresh).domain, reports)) fresh = null;
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
         const installed = resumed || fresh !== null;
         if (fresh !== null) {
             let copy = false;
-            if (!trial && (visit.resultPosition || fresh.kind === "OperatorUpdate")) {
-                const inferred = fresh.kind !== "OperatorUpdate" && annotation === null && (form.same(formLet) || form.same(formConst))
+            if (!trial && (visit.resultPosition || fresh.kind.same(actOperatorUpdate))) {
+                const inferred = !fresh.kind.same(actOperatorUpdate) && annotation === null && (form.same(formLet) || form.same(formConst))
                     && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
                 if (!inferred) {
-                    const needed = resultNeedsCopy(syntax, headers, node, fresh, reports);
+                    const needed = resultNeedsCopy(builder.ops, syntax, headers, node, fresh, reports);
                     if (needed === null) return null;
                     copy = needed;
                 }
@@ -420,18 +423,18 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if (installed) {
             const entry = builder.decision(node);
             const role = entry.kind;
-            if (resumed && role !== "Closure") throw new Error("Expected installed closure");
-            if (!inspecting && !resumed && role === "Closure") {
+            if (resumed && !role.same(actClosure)) throw new Error("Expected installed closure");
+            if (!inspecting && !resumed && role.same(actClosure)) {
                 cursor.suspended = node;
                 appendRow(cursor.pending, visit);
                 return null;
             }
             if (cursor.prepared !== null && !visit.blocked
-                && !cursor.prepared.handoff(syntax, headers, node, entry, reports)) return null;
+                && !cursor.prepared.handoff(builder.ops, syntax, headers, node, entry, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
                 && !continuation(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
             if (suspending && visit.runtime && visit.inactiveRoot === null && !visit.blocked && locals.writes.live()
-                && (role === "Yield" || role === "Await") && locals.resources !== null) {
+                && (role.same(actYield) || role.same(actAwait)) && locals.resources !== null) {
                 const held = cursor.prepared === null ? null : cursor.prepared.first();
                 if (held !== null) {
                     reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(held)));
@@ -452,14 +455,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
             if (!trial && visit.inactiveRoot !== null) {
                 const inactive = builder.decision(node);
-                if (role === "Closure" || role === "Await" || role === "Yield" || selectedSignature(inactive) !== null
-                    || locals.writes.locate(syntax, definition, inactive) !== null) {
+                if (role.same(actClosure) || role.same(actAwait) || role.same(actYield) || selectedSignature(builder.ops, inactive) !== null
+                    || locals.writes.locate(builder.ops, syntax, definition, inactive) !== null) {
                     if (cursor.inactive === null) cursor.inactive = new PairIndex();
                     cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
                 }
             }
             const active = visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live();
-            const failing = !trial && active && role !== "Throw" && failureEdge(syntax, headers, builder.decision(node));
+            const failing = !trial && active && !role.same(actThrow) && failureEdge(builder.ops, syntax, headers, builder.decision(node));
             const handler = failing ? locals.handlers.intercept(null) : null;
             let failure: uint32 | null = null;
             if (failing) {
@@ -472,14 +475,14 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (!releaseFailure(syntax, headers.types(), builder, locals, node, boundary, reports, failure)) return null;
             }
             if (!trial && !builder.recordExecution(syntax, headers, owner, locals.writes, node, active, reports)) return null;
-            if (!trial && role === "Comptime") {
+            if (!trial && role.same(actComptime)) {
                 if (initializer) builder.moduleRequests.append(node);
                 else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
             }
             const action = builder.decision(node);
-            locals.writes.observe(syntax, definition, node, action, reports);
+            locals.writes.observe(builder.ops, syntax, definition, node, action, reports);
             if (reports.stopped()) return null;
-            if (handler !== null && action.kind === "ExternalCall") {
+            if (handler !== null && action.kind.same(actExternalCall)) {
                 const mark = locals.writes.mark();
                 if (!forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports, true)
                     || !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion(exitThrow, node, null),
@@ -497,18 +500,18 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 effect = selected;
             }
             if (effect.conditionalExit()) visit.conditionalExit = true;
-            if (needsAccessCheck(headers, action)) {
+            if (needsAccessCheck(builder.ops, headers, action)) {
                 cursor.checkPlaces = !trial;
                 if (!effect.deferred() && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports,
                     false)) return null;
             }
-            producedType = action.kind === "OperatorUpdate" ? headers.types().resultType(action.signature) : action.type;
-            discarded = role === "Discard";
-            checked = (action.kind === "Arithmetic" || action.kind === "Convert") && action.policy.same(modeChecked);
+            producedType = action.kind.same(actOperatorUpdate) ? headers.types().resultType(builder.ops.slot.get(action).signature) : action.type;
+            discarded = role.same(actDiscard);
+            checked = (action.kind.same(actArithmetic) || action.kind.same(actConvert)) && builder.ops.policyOf(action).same(modeChecked);
             if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, locals.writes,
                     definition, node, root, reports)) return null;
-            if (handler !== null && role !== "ExternalCall"
+            if (handler !== null && !role.same(actExternalCall)
                 && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion(exitThrow, node, null),
                     reports, locals.exits, failure)) return null;
             if (kind.same(formAssign) && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
@@ -554,7 +557,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 const effectKind = operation.kind;
                 if (!blocked && locals.writes.live()
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, effectKind, reports)) return null;
-                if ((effectKind === "BindLocal" || cursor.contract !== null)
+                if ((effectKind.same(actBindLocal) || cursor.contract !== null)
                     && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, cursor.contract, destination,
                         locals.arrow === null ? definition : locals.arrow.site, locals.handlers.count() !== 0, reports)) return null;
             }

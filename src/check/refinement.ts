@@ -1,3 +1,4 @@
+import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
 import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
@@ -27,10 +28,10 @@ export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId
     writes: mut<Initialization>, reports: mut<Reports>): boolean {
     const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
     if (types.kind(target.type) !== "Union") return true;
-    if (target.kind === "PayloadPlace" || (target.kind === "FieldPlace" && !target.installation.value())) return true;
+    if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.ops.field.get(target).installation.value())) return true;
     const actual = installedType(syntax, builder, assignment);
     if (actual.index() === target.type.index() || types.kind(actual) === "Never") return true;
-    const place = writes.locate(syntax, owner, target);
+    const place = writes.locate(builder.ops, syntax, owner, target);
     if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
     const site = syntax.span(assignment);
     if (!reports.admitWork("flow", 1, site)) return false;
@@ -53,7 +54,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue) === "Never" ? elseOnly : types.kind(whenFalse) === "Never" ? thenOnly : eitherArm;
-    const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
+    const place = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
     if (place === null || place.uncertain !== null) return new Edges(outcome, null);
     const proof = syntax.span(subject);
     return new Edges(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
@@ -82,24 +83,24 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         const truth = composed.outcome;
         return new Edges(branchOutcome(truth.second, truth.first), reversed);
     }
-    if (action !== null && (action.kind === "True" || action.kind === "False")) {
-        return new Edges((action.kind === "True") === positive ? thenOnly : elseOnly, null);
+    if (action !== null && (action.kind.same(actTrue) || action.kind.same(actFalse))) {
+        return new Edges((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
     }
-    if (action !== null && action.kind === "TypeTest") {
-        return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive, writes);
+    if (action !== null && action.kind.same(actTypeTest)) {
+        return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.ops.test.get(action).partition, positive, writes);
     }
-    if (action === null || (action.kind !== "Equal" && action.kind !== "NotEqual")) return null;
+    if (action === null || (!action.kind.same(actEqual) && !action.kind.same(actNotEqual))) return null;
     const first = syntax.ungroup(syntax.child(node, 0));
     const second = syntax.ungroup(syntax.child(node, 1));
     const left = builder.action(first);
     const right = builder.action(second);
-    const testLeft = left !== null && left.kind === "Absence";
-    if (!testLeft && (right === null || right.kind !== "Absence")) return null;
+    const testLeft = left !== null && left.kind.same(actAbsence);
+    if (!testLeft && (right === null || !right.kind.same(actAbsence))) return null;
     if (left === null || right === null) throw new Error("Missing tested operand");
     const subject = testLeft ? second : first;
     const cases = partitionAbsence(types, testLeft ? right.type : left.type, reports, syntax.span(node));
     if (cases === null) return null;
-    return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
+    return edges(syntax, builder, owner, types, subject, cases, (action.kind.same(actEqual)) === positive, writes);
 }
 
 export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,

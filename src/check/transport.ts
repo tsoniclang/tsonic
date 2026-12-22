@@ -1,3 +1,7 @@
+import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
+    actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
+    actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead,
+    actReplaceLocal, actReplaceParameter, actSourceCall, actYield } from "./action-kinds.js";
 import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
 import { exitThrow, exitReturn } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
@@ -47,15 +51,15 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
         if (!kind.same(formArrow)) continue;
         const action = builder.action(initializer);
-        if (action === null || action.kind !== "Closure") throw new Error("Missing closure action");
-        const captures: borrow<CapturePlan | null> = action.captures;
+        if (action === null || !action.kind.same(actClosure)) throw new Error("Missing closure action");
+        const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
         if (captures === null) continue;
         if (!reports.admitWork("access", captures.count(), site)) return false;
         for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
             const entry = captures.at(slot);
             const projected = builder.action(entry.site);
-            if (!action.moving || projected === null) return false;
-            const storage = captureStorage(projected);
+            if (!builder.ops.closure.get(action).moving || projected === null) return false;
+            const storage = captureStorage(builder.ops, projected);
             if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
             else if (!headers.permitsThread(syntax, storage, "Sendable", reports, site)) return false;
         }
@@ -149,7 +153,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const action = builder.action(node);
     if (action === null) throw new Error("Missing continuation operation");
-    if (action.kind === "Await" || action.kind === "Yield") {
+    if (action.kind.same(actAwait) || action.kind.same(actYield)) {
         const guard = writes.lastGuard();
         if (guard !== null) {
             reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(guard)));
@@ -157,39 +161,40 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
         }
         return writes.suspend(node, syntax.span(node), reports);
     }
-    if (action.kind === "BindLocal" || action.kind === "ReplaceLocal" || action.kind === "InitializeLocal"
-        || action.kind === "ConditionalLocalWrite") {
-        if (action.access.value() || action.kind === "BindLocal") writes.establish(action.local);
+    if (action.kind.same(actBindLocal) || action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal)
+        || action.kind.same(actConditionalLocalWrite)) {
+        if (builder.ops.local.get(action).access.value() || action.kind.same(actBindLocal)) writes.establish(builder.ops.local.get(action).local);
         return true;
     }
-    if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter"
-        || action.kind === "ConditionalParameterWrite") {
-        const source = syntax.parameter(bindings.definition(owner), action.parameter);
+    if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter)
+        || action.kind.same(actConditionalParameterWrite)) {
+        const source = syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter);
         if (headers.parameterAccess(syntax, source).owned()) writes.establish(source);
         return true;
     }
-    if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-        const source = syntax.parameter(bindings.definition(owner), action.parameter);
-        if (action.kind === "ParameterPlace" && headers.parameterAccess(syntax, source).owned()) return true;
-        const storage = action.storage;
+    if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
+        const source = syntax.parameter(bindings.definition(owner), builder.ops.parameter.get(action).parameter);
+        if (action.kind.same(actParameterPlace) && headers.parameterAccess(syntax, source).owned()) return true;
+        const storage = builder.ops.parameter.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
-    if (action.kind === "LocalPlace" || action.kind === "LocalRead" || action.kind === "LocalCopy") {
-        if (action.kind === "LocalPlace" && action.access.value()) return true;
-        const source = action.local;
-        const storage = action.storage;
+    if (action.kind.same(actLocalPlace) || action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) {
+        if (action.kind.same(actLocalPlace) && builder.ops.local.get(action).access.value()) return true;
+        const source = builder.ops.local.get(action).local;
+        const storage = builder.ops.local.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
     }
-    if (action.kind === "Closure") {
-        if (action.captures === null) return true;
-        const count = action.captures.count();
+    if (action.kind.same(actClosure)) {
+        const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+        if (captures === null) return true;
+        const count = captures.count();
         if (!reports.admitWork("access", count, syntax.span(node))) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const root = builder.captureAt(node, slot).root;
             if (writes.crossings(root) === null) continue;
             const binding = builder.action(root);
-            const storage = binding !== null && (binding.kind === "BindLocal" || binding.kind === "DeclareLocal")
-                ? binding.storage : headers.typeAt(root);
+            const storage = binding !== null && (binding.kind.same(actBindLocal) || binding.kind.same(actDeclareLocal))
+                ? builder.ops.local.get(binding).storage : headers.typeAt(root);
             if (storage === null) throw new Error("Missing captured root type");
             if (!carried(syntax, bindings, headers, builder, owner, writes, node, root, storage, reports)) return false;
         }
@@ -240,7 +245,7 @@ class Affinity {
             const capture = popRow(this.owned);
             const selected = builder.action(capture.site);
             if (selected === null) throw new Error("Missing captured place");
-            const storage = captureStorage(selected);
+            const storage = captureStorage(builder.ops, selected);
             const actual = instance === null ? storage : builder.instances.request(instance).type(headers.types(), storage);
             const origin = captureSource(capture);
             if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
@@ -261,11 +266,11 @@ class Affinity {
             if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instance === null
                 ? 0 : instance.key(), 0) !== null) return true;
             const closure = builder.action(target);
-            if (closure === null || closure.kind !== "Closure") throw new Error("Missing callable environment");
-            const captures: borrow<CapturePlan | null> = closure.captures;
+            if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
+            const captures: borrow<CapturePlan | null> = builder.ops.closure.get(closure).captures;
             if (captures === null) return true;
             if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
-            if (!closure.moving) return true;
+            if (!builder.ops.closure.get(closure).moving) return true;
             for (let index: uint32 = 0; index < captures.count(); index += 1) {
                 appendRow(this.owned, captures.at(index));
             }
@@ -317,14 +322,14 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 const node = new NodeId(position);
                 const action = builder.action(node);
                 if (action === null) continue;
-                if (action.kind === "Closure") {
+                if (action.kind.same(actClosure)) {
                     position = syntax.subtreeEnd(node) - 1;
                     continue;
                 }
                 if (skipped.lookup(position, 0) !== null) continue;
                 if (cleanup && !graph.cleanup(syntax, bindings, headers, builder, node, instance, reports)) return false;
-                if (action.kind === "SourceCall" || action.kind === "Construct" || action.kind === "MethodCall"
-                    || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
+                if (action.kind.same(actSourceCall) || action.kind.same(actConstruct) || action.kind.same(actMethodCall)
+                    || action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
                     const linked = builder.instances.target(invocation.specialization, node);
                     if (linked !== null) {
                         graph.call(bindings.definition(linked.declaration), linked.specialization);

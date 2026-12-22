@@ -1,5 +1,7 @@
 import type { BodyBuilder } from "../check/contexts.js";
-import type { ActionKind } from "../check/operations.js";
+import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
+    actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
+    actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
 import type { NodeId } from "../model/ids.js";
 import type { EvaluationFailureCode, EvaluationSite } from "../model/limits.js";
 import type { Span } from "../model/span.js";
@@ -63,7 +65,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
             originSite = task.site;
         } else {
             const frame = stack.current();
-            if (frame.role === "Comptime" || frame.role === "ConstantRead") break;
+            if (frame.role.same(actComptime) || frame.role.same(actConstantRead)) break;
             handle = frame.running && frame.invocation !== null && !frame.invocation.failed() && frame.invocation.protected();
             if (!handle && !frame.hasTemporaries(temporaries) && !frame.pendingConstruction(calls)) {
                 stack.pop(calls);
@@ -95,8 +97,8 @@ function escaped(primary: Span, trace: owned<FailureOrigin>, reason: EvaluationF
 }
 
 function replacement(role: ActionKind): boolean {
-    return role === "ReplaceLocal" || role === "ConditionalLocalWrite" || role === "InitializeLocal"
-        || role === "ReplaceParameter" || role === "ConditionalParameterWrite" || role === "InitializeParameter";
+    return role.same(actReplaceLocal) || role.same(actConditionalLocalWrite) || role.same(actInitializeLocal)
+        || role.same(actReplaceParameter) || role.same(actConditionalParameterWrite) || role.same(actInitializeParameter);
 }
 
 export function captured(syntax: Syntax, builder: BodyBuilder, stack: mut<Steps>,
@@ -115,9 +117,9 @@ export function captured(syntax: Syntax, builder: BodyBuilder, stack: mut<Steps>
     while (depth !== 0) {
         const parent = stack.parent();
         if (!reports.admitOperation(parent.site)) return false;
-        if (parent.role !== "Group") {
-            if (parent.role !== "IndexRead" && parent.role !== "IndexCopy" && parent.role !== "IndexPlace"
-                && parent.role !== "FieldRead" && parent.role !== "FieldCopy" && parent.role !== "FieldPlace") {
+        if (!parent.role.same(actGroup)) {
+            if (!parent.role.same(actIndexRead) && !parent.role.same(actIndexCopy) && !parent.role.same(actIndexPlace)
+                && !parent.role.same(actFieldRead) && !parent.role.same(actFieldCopy) && !parent.role.same(actFieldPlace)) {
                 throw new Error("Crossed capture prefix");
             }
             depth -= 1;

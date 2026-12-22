@@ -1,3 +1,4 @@
+import { actBranch } from "./action-kinds.js";
 import { formFor } from "../syntax/forms.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -90,17 +91,17 @@ export class Repetition {
             builder.editScopes().record(this.exits, new Completion(exitNoReturn, node, null));
         }
         const action = builder.action(node);
-        const outcome = action !== null && action.kind === "Branch" ? action.outcome : eitherArm;
+        const outcome = action !== null && action.kind.same(actBranch) ? builder.ops.branch.get(action).outcome : eitherArm;
         control.open(syntax, this.initialStop !== null, outcome, locals.pendingTruth());
         if (control.skips()) {
             const mark = locals.writes.mark();
-            if (action !== null && action.kind === "Branch"
-                && !applyEdge(locals.writes, headers.types(), action.refinement, false, site, reports)) return false;
+            if (action !== null && action.kind.same(actBranch)
+                && !applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, false, site, reports)) return false;
             if (!locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
                 || !locals.writes.rewind(mark, site, reports)) return false;
         }
-        return action === null || action.kind !== "Branch"
-            || applyEdge(locals.writes, headers.types(), action.refinement, true, site, reports);
+        return action === null || !action.kind.same(actBranch)
+            || applyEdge(locals.writes, headers.types(), builder.ops.branch.get(action).refinement, true, site, reports);
     }
 
     transfer(this: mut<Repetition>, syntax: Syntax, headers: mut<Headers>, locals: mut<LocalFlow>, jump: Completion,

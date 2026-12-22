@@ -1,3 +1,7 @@
+import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
+    actExternalCall, actExternalValue, actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy,
+    actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
+    actThrow, actTry, actValueCall } from "./action-kinds.js";
 import { formArrow, formConst, formExternalFunction, formRequirement } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
 import { ScalarFacts } from "../evaluate/constants.js";
@@ -15,7 +19,7 @@ import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../p
 import { numeric } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, resourceLock } from "./operations.js";
+import { resourceLock, type Action, type Actions } from "./operations.js";
 
 class Effect implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -33,30 +37,30 @@ const directEffect = new Effect(0);
 const invocationEffect = new Effect(1);
 const scalarEffect = new Effect(2);
 
-function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null {
-    if (action.kind === "Throw") return directEffect;
-    if (action.kind === "Construct") return action.initializer === null ? null : invocationEffect;
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return invocationEffect;
-    if (action.kind === "ResourceCall") return action.target.operation.same(resourceLock) ? directEffect : null;
-    if (action.kind === "ExternalCall") {
-        const external = headers.external.selected(syntax, action.target.declaration);
+function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action): Effect | null {
+    if (action.kind.same(actThrow)) return directEffect;
+    if (action.kind.same(actConstruct)) return ops.construction.get(action).initializer === null ? null : invocationEffect;
+    if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) return invocationEffect;
+    if (action.kind.same(actResourceCall)) return ops.resourceCall.get(action).target.operation.same(resourceLock) ? directEffect : null;
+    if (action.kind.same(actExternalCall)) {
+        const external = headers.external.selected(syntax, ops.externalCall.get(action).target.declaration);
         return syntax.external(external).failure() === "Never" ? null : directEffect;
     }
-    if (action.kind === "Await") return directEffect;
-    if (action.kind === "SourceCall") {
-        return syntax.functionModifier(syntax.definition(action.target.declaration.index())) === null
+    if (action.kind.same(actAwait)) return directEffect;
+    if (action.kind.same(actSourceCall)) {
+        return syntax.functionModifier(syntax.definition(ops.sourceCall.get(action).target.declaration.index())) === null
             ? invocationEffect : null;
     }
-    if (action.kind === "MethodCall") return invocationEffect;
-    if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
-        return action.dynamic() ? directEffect : null;
+    if (action.kind.same(actMethodCall)) return invocationEffect;
+    if (action.kind.same(actIndexRead) || action.kind.same(actIndexCopy) || action.kind.same(actIndexPlace)) {
+        return ops.index.get(action).dynamic() ? directEffect : null;
     }
-    if (action.kind === "ValueCall") return invocationEffect;
-    if (action.kind === "Convert") return action.policy.same(modeChecked) || action.target.rule === "TruncateOrFault" ? scalarEffect : null;
-    if (action.kind === "Arithmetic" || action.kind === "Compound") {
-        if (action.policy.same(modeIEEE)) return null;
-        return action.policy.same(modeChecked) || shift(action.operator)
-            || action.operator.same(opDivide) || action.operator.same(opRemainder) ? scalarEffect : null;
+    if (action.kind.same(actValueCall)) return invocationEffect;
+    if (action.kind.same(actConvert)) return ops.conversion.get(action).policy.same(modeChecked) || ops.conversion.get(action).target.rule === "TruncateOrFault" ? scalarEffect : null;
+    if (action.kind.same(actArithmetic) || action.kind.same(actCompound)) {
+        if (ops.arithmetic.get(action).policy.same(modeIEEE)) return null;
+        return ops.arithmetic.get(action).policy.same(modeChecked) || shift(ops.arithmetic.get(action).operator)
+            || ops.arithmetic.get(action).operator.same(opDivide) || ops.arithmetic.get(action).operator.same(opRemainder) ? scalarEffect : null;
     }
     return null;
 }
@@ -71,20 +75,21 @@ export const opaqueTarget = new InvocationTarget(null);
 
 export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
-    if (action.kind === "Construct") {
-        return action.initializer === null ? null : new InvocationTarget(syntax.definition(action.initializer.declaration.index()));
+    if (action.kind.same(actConstruct)) {
+        const initializer = builder.ops.construction.get(action).initializer;
+        return initializer === null ? null : new InvocationTarget(syntax.definition(initializer.declaration.index()));
     }
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
-        return new InvocationTarget(syntax.definition(action.declaration.index()));
+    if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
+        return new InvocationTarget(syntax.definition(builder.ops.slot.get(action).declaration.index()));
     }
-    if (action.kind === "MethodCall") {
-        const target = syntax.definition(action.target.declaration.index());
+    if (action.kind.same(actMethodCall)) {
+        const target = syntax.definition(builder.ops.methodCall.get(action).target.declaration.index());
         return syntax.kind(target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
     }
-    if (action.kind === "ExternalCall" || action.kind === "SourceCall") {
-        return new InvocationTarget(syntax.definition(action.target.declaration.index()));
+    if (action.kind.same(actExternalCall) || action.kind.same(actSourceCall)) {
+        return new InvocationTarget(syntax.definition(builder.ops.functionTarget(action).declaration.index()));
     }
-    if (action.kind === "ValueCall") return callableSource(syntax, builder, syntax.child(call, 0), reports);
+    if (action.kind.same(actValueCall)) return callableSource(syntax, builder, syntax.child(call, 0), reports);
     return null;
 }
 
@@ -94,17 +99,17 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action !== null && (action.kind === "ExternalValue" || action.kind === "FunctionValue")) {
-            return new InvocationTarget(syntax.definition(action.declaration.index()));
+        if (action !== null && (action.kind.same(actExternalValue) || action.kind.same(actFunctionValue))) {
+            return new InvocationTarget(syntax.definition(builder.ops.named.get(action).declaration.index()));
         }
-        if (action !== null && action.kind === "Closure") return new InvocationTarget(node);
-        if (action !== null && (action.kind === "ExplicitMove" || action.kind === "MoveClosure" || action.kind === "ExplicitCopy")) {
+        if (action !== null && action.kind.same(actClosure)) return new InvocationTarget(node);
+        if (action !== null && (action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure) || action.kind.same(actExplicitCopy))) {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
-        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy"))
-            || !syntax.kind(action.local).same(formConst)) return opaqueTarget;
-        const source = syntax.child(action.local, syntax.childCount(action.local) - 1);
+        if ((action === null || (!action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)))
+            || !syntax.kind(builder.ops.local.get(action).local).same(formConst)) return opaqueTarget;
+        const source = syntax.child(builder.ops.local.get(action).local, syntax.childCount(builder.ops.local.get(action).local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
     }
@@ -224,7 +229,7 @@ class FailureGraph {
         reports: mut<Reports>): FailureTarget | null {
         const action = builder.action(node);
         if (action === null) throw new Error("Missing selected boundary");
-        const target = effect(syntax, headers, action);
+        const target = effect(builder.ops, syntax, headers, action);
         if (target === null) return null;
         if (target.direct()) return directFailure;
         if (target.invokes()) {
@@ -241,18 +246,18 @@ class FailureGraph {
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
         }
         const types = headers.types();
-        if (action.kind === "Convert" && action.policy.same(modeChecked)) {
-            const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
+        if (action.kind.same(actConvert) && builder.ops.conversion.get(action).policy.same(modeChecked)) {
+            const from = numeric(types.kind(types.parameterType(builder.ops.conversion.get(action).target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
-            const to = action.target.domain;
+            const to = builder.ops.conversion.get(action).target.domain;
             if (signedInteger(from) === signedInteger(to) ? widthOf(from) <= widthOf(to)
                 : signedInteger(to) && widthOf(from) < widthOf(to)) return null;
         }
-        if (action.kind === "Arithmetic" || action.kind === "Compound") {
-            const operator = action.operator;
-            const domain = action.domain;
-            const policy = action.policy;
-            const compound = action.kind === "Compound";
+        if (action.kind.same(actArithmetic) || action.kind.same(actCompound)) {
+            const operator = builder.ops.arithmetic.get(action).operator;
+            const domain = builder.ops.arithmetic.get(action).domain;
+            const policy = builder.ops.arithmetic.get(action).policy;
+            const compound = action.kind.same(actCompound);
             if (shift(operator) || operator.same(opDivide) || operator.same(opRemainder)) {
                 const fact = this.facts.operand(syntax, builder, headers, syntax.child(node, 1), reports);
                 if (fact === null) return null;
@@ -294,14 +299,14 @@ class FailureGraph {
             for (let position = block.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);
-                if (action !== null && action.kind === "Try") {
+                if (action !== null && action.kind.same(actTry)) {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
                     const finalizer = syntax.finallyBody(node);
-                    if (finalizer !== null && !action.resumes) position = action.finalizes
+                    if (finalizer !== null && !builder.ops.protection.get(action).resumes) position = builder.ops.protection.get(action).finalizes
                         ? finalizer.index() - 1 : syntax.subtreeEnd(node) - 1;
                     continue;
                 }
-                if (action !== null && action.kind === "Closure") {
+                if (action !== null && action.kind.same(actClosure)) {
                     position = syntax.subtreeEnd(node) - 1;
                     continue;
                 }
@@ -338,7 +343,7 @@ class FailureGraph {
     }
 }
 
-export function failureEdge(syntax: Syntax, headers: Headers, action: Action): boolean { return effect(syntax, headers, action) !== null; }
+export function failureEdge(ops: Actions, syntax: Syntax, headers: Headers, action: Action): boolean { return effect(ops, syntax, headers, action) !== null; }
 
 export class FailureChecks {
     private excluded: NodeList;
@@ -375,8 +380,8 @@ export class FailureChecks {
         return true;
     }
 
-    exclude(this: mut<FailureChecks>, syntax: Syntax, headers: Headers, node: NodeId, action: Action): void {
-        if (action.kind === "SourceCall" || action.kind === "ExternalCall" || effect(syntax, headers, action) !== null) this.excluded.append(node);
+    exclude(this: mut<FailureChecks>, ops: Actions, syntax: Syntax, headers: Headers, node: NodeId, action: Action): void {
+        if (action.kind.same(actSourceCall) || action.kind.same(actExternalCall) || effect(ops, syntax, headers, action) !== null) this.excluded.append(node);
     }
 
     at(index: uint32): Boundary { return rowAt(this.obligations, index); }

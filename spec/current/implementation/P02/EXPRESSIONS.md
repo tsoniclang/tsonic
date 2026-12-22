@@ -42,6 +42,22 @@ read an empty operator stack means completion. A nonempty one suspends
 only at the opening brace of an arrow body, with the arrow itself still
 on top. A failed read never requests a block.
 
+## Body decisions
+
+Store a checked action as its closed role, result type and position in the
+role's payload column. Roles without additional data need no payload row.
+A column admits only its own roles. Access its row through the owning body
+tables and limit the borrow to the read or update. Keep call selection,
+refinements, capture plans and suspension data in their typed rows.
+
+Preparation and installation have different orders. A constructor can
+reserve its payload before checking arguments and install its action after
+them. Mark both the prepared payloads and the installed sites before a
+trial. Rewind each in reverse order, including payloads prepared for a
+decision that failed before installation. Promoting a read to a copy
+retains its position. Publication transfers the selected tables and exposes
+the existing operation names through the checked reader.
+
 ## Literal selection
 
 IntegerLiteral and FloatLiteral retain only their exact source range in

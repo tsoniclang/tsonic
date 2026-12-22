@@ -1,3 +1,4 @@
+import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
 import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpression, formIndex, formLet,
     formReturn, formStrictEqual, formStrictNotEqual, formUnaryMinus, formUnaryPlus } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
@@ -16,7 +17,7 @@ import type { NumericBits } from "../platform/bits.js";
 import { encodeLiteral } from "../types/numbers.js";
 import type { PendingArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
-import { EvaluationAction, NumericAction } from "./operations.js";
+import { evaluation } from "./operations.js";
 
 class Fit implements ImplicitlyCopyable {
     readonly domain: NumericKind;
@@ -100,11 +101,11 @@ export class PendingLiteral {
         let cursor = node;
         while (syntax.kind(cursor).same(formGroupedExpression) || syntax.kind(cursor).same(formUnaryMinus)
             || syntax.kind(cursor).same(formUnaryPlus)) {
-            const action = syntax.kind(cursor).same(formGroupedExpression) ? "Group" : "LiteralSign";
-            builder.decide(cursor, new EvaluationAction(action, type));
+            const action = syntax.kind(cursor).same(formGroupedExpression) ? actGroup : actLiteralSign;
+            builder.decide(cursor, evaluation(action, type));
             cursor = syntax.child(cursor, 0);
         }
-        builder.decide(cursor, new NumericAction(type, selected.bits));
+        builder.decide(cursor, builder.ops.addNumericAction(type, selected.bits));
         return true;
     }
 }
@@ -169,8 +170,8 @@ export class ChoiceArms implements ImplicitlyCopyable {
         if (!builder.preparation.inspectingArguments() || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
         const node = syntax.ungroup(site);
         const action = builder.action(node);
-        if ((action === null || (action.kind !== "Conditional" && action.kind !== "Coalesce")) || action.type.index() !== actual.index()) return null;
-        return ChoiceArms.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
+        if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.index() !== actual.index()) return null;
+        return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.ops.coalesce.get(action).present : null, null);
     }
 
     private queue(pending: mut<List<ChoiceArm>>): void {

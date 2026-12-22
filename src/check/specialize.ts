@@ -1,3 +1,8 @@
+import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
+    actFieldPlace, actFieldRead, actFixedArrayElements, actFixedArrayZero, actIndexCopy, actIndexPlace, actIndexRead,
+    actLocalCopy, actLocalPlace, actLocalRead, actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy,
+    actParameterPlace, actParameterRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceBuild,
+    actSourceCall, actStaticRead, actTypeTest } from "./action-kinds.js";
 import { formParameter } from "../syntax/forms.js";
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
@@ -61,20 +66,20 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     reports: mut<Reports>): boolean {
     const action = builder.action(node);
     if (action === null) throw new Error("Missing invocation");
-    const selected = sourceDeclaration(action);
+    const selected = sourceDeclaration(builder.ops, action);
     if (selected === null) return true;
-    const bound = action.kind === "MethodCall" ? action.target.bound : null;
+    const bound = action.kind.same(actMethodCall) ? builder.ops.methodCall.get(action).target.bound : null;
     if (bound === null && !syntax.isTemplate(selected.index())) return true;
     const site = syntax.span(node);
     if (!reports.admitWork("specialization", 1, site)) return false;
-    const signature = selectedSignature(action);
+    const signature = selectedSignature(builder.ops, action);
     if (signature === null) throw new Error("No instance signature");
-    const method = action.kind === "MethodCall";
-    const sourceCall = action.kind === "SourceCall";
-    const provided = action.kind === "Construct" ? null : selectedTypeArguments(action);
-    let template: TypeId | null = action.kind === "Construct" ? action.type : null;
-    if (action.kind === "MethodCall" && action.target.access !== null) {
-        const base = builder.action(action.target.base);
+    const method = action.kind.same(actMethodCall);
+    const sourceCall = action.kind.same(actSourceCall);
+    const provided = action.kind.same(actConstruct) ? null : selectedTypeArguments(builder.ops, action);
+    let template: TypeId | null = action.kind.same(actConstruct) ? action.type : null;
+    if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.access !== null) {
+        const base = builder.action(builder.ops.methodCall.get(action).target.base);
         if (base === null) throw new Error("No instance receiver");
         template = base.type;
     }
@@ -285,47 +290,47 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
             if (builder.preparation.pending()) expansion.cursor = node.index();
             return false;
         }
-        if ((action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "FixedArrayZero"
-            || action.kind === "FixedArrayElements") && headers.types().open(action.type)) {
+        if ((action.kind.same(actConstruct) || action.kind.same(actResourceBuild) || action.kind.same(actFixedArrayZero)
+            || action.kind.same(actFixedArrayElements)) && headers.types().open(action.type)) {
             const storage = builder.instances.request(id).type(headers.types(), action.type);
             if (!checkConstruction(syntax, bindings, headers, builder, storage, node, reports)) return false;
         }
-        const signature = selectedSignature(action);
+        const signature = selectedSignature(builder.ops, action);
         if (signature !== null && !builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, id, node, signature, reports)) return false;
-        if (action.kind === "ExternalCall") {
-            if (syntax.external(headers.external.selected(syntax, action.target.declaration)).unsafe()) expansion.counts.append(node);
-        } else if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
+        if (action.kind.same(actExternalCall)) {
+            if (syntax.external(headers.external.selected(syntax, builder.ops.externalCall.get(action).target.declaration)).unsafe()) expansion.counts.append(node);
+        } else if (action.kind.same(actFixedArrayZero) || action.kind.same(actFixedArrayElements)) {
             const types = headers.types();
             if (types.open(types.extent(action.type))) {
                 const extent = types.extent(builder.instances.request(id).type(types, action.type));
-                if (!checkArrayShape(types, extent, action.requiredExtent, syntax.span(node), builder.instances.request(id).site, reports)) return false;
+                if (!checkArrayShape(types, extent, builder.ops.array.get(action).requiredExtent, syntax.span(node), builder.instances.request(id).site, reports)) return false;
             }
-        } else if (action.kind === "StaticRead") {
-            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.variable, reports, site)) return false;
-        } else if (action.kind === "Comptime") {
+        } else if (action.kind.same(actStaticRead)) {
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, builder.ops.staticRead.get(action).variable, reports, site)) return false;
+        } else if (action.kind.same(actComptime)) {
             expansion.requests.append(node);
-        } else if (action.kind === "Arithmetic" || action.kind === "Compound") {
-            if (shift(action.operator)) expansion.counts.append(node);
-        } else if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
-            if (!action.bounded) expansion.counts.append(node);
-            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
-        } else if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
-            || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
-            || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace"
-            || action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
-        } else if (action.kind === "Coalesce") {
-            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.present, reports, site)) return false;
-        } else if (action.kind === "TypeTest") {
-            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.target.pattern, reports, site)) return false;
-            const subject = headers.types().parameterType(builder.instances.request(id).type(headers.types(), action.target.type), 0);
-            const pattern = builder.instances.request(id).type(headers.types(), action.target.pattern);
+        } else if (action.kind.same(actArithmetic) || action.kind.same(actCompound)) {
+            if (shift(builder.ops.arithmetic.get(action).operator)) expansion.counts.append(node);
+        } else if (action.kind.same(actIndexRead) || action.kind.same(actIndexCopy) || action.kind.same(actIndexPlace)) {
+            if (!builder.ops.index.get(action).bounded) expansion.counts.append(node);
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, builder.ops.index.get(action).storage, reports, site)) return false;
+        } else if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy) || action.kind.same(actLocalPlace)
+            || action.kind.same(actPayloadRead) || action.kind.same(actPayloadCopy) || action.kind.same(actPayloadPlace)
+            || action.kind.same(actFieldRead) || action.kind.same(actFieldCopy) || action.kind.same(actFieldPlace)
+            || action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, builder.ops.storageOf(action), reports, site)) return false;
+        } else if (action.kind.same(actCoalesce)) {
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, builder.ops.coalesce.get(action).present, reports, site)) return false;
+        } else if (action.kind.same(actTypeTest)) {
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, builder.ops.test.get(action).target.pattern, reports, site)) return false;
+            const subject = headers.types().parameterType(builder.instances.request(id).type(headers.types(), builder.ops.test.get(action).target.type), 0);
+            const pattern = builder.instances.request(id).type(headers.types(), builder.ops.test.get(action).target.pattern);
             const result = partition(headers.editTypes(), subject, pattern, reports, site);
             if (result === null) return false;
             builder.instances.edit(id).recordTest(node, result);
-        } else if (action.kind === "Construct" || action.kind === "MethodCall" || action.kind === "SourceCall"
-            || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
+        } else if (action.kind.same(actConstruct) || action.kind.same(actMethodCall) || action.kind.same(actSourceCall)
+            || action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
             if (!link(syntax, headers, builder, id, node, reports)) {
                 if (builder.preparation.pending()) expansion.cursor = node.index();
                 return false;

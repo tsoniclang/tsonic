@@ -1,3 +1,6 @@
+import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
+    actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
+    actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy } from "./action-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
@@ -7,7 +10,7 @@ import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { type FragmentId, Holes } from "./fragments.js";
 import { Dependencies, type Feedback, type InputId, repeatRound, stableRound, View } from "./dependencies.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { selectedSignature, type Action, type Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -534,26 +537,26 @@ export class Initialization {
         return this.paths;
     }
 
-    locate(this: mut<Initialization>, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
+    locate(this: mut<Initialization>, ops: Actions, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
         if (action === null) return null;
-        if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace") {
-            return this.places().root(action.local, action.storage);
+        if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy) || action.kind.same(actLocalPlace)) {
+            return this.places().root(ops.local.get(action).local, ops.local.get(action).storage);
         }
-        if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-            return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
+        if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
+            return this.places().root(syntax.parameter(owner, ops.parameter.get(action).parameter), ops.parameter.get(action).storage);
         }
-        if (action.kind === "Receiver" || action.kind === "ReceiverCopy") return this.places().root(owner, action.type);
-        if (action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
-            || action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace"
-            || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace") {
-            return action.place;
+        if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) return this.places().root(owner, action.type);
+        if (action.kind.same(actPayloadRead) || action.kind.same(actPayloadCopy) || action.kind.same(actPayloadPlace)
+            || action.kind.same(actIndexRead) || action.kind.same(actIndexCopy) || action.kind.same(actIndexPlace)
+            || action.kind.same(actFieldRead) || action.kind.same(actFieldCopy) || action.kind.same(actFieldPlace)) {
+            return ops.placeOf(action);
         }
         return null;
     }
 
-    projectionBase(this: mut<Initialization>, syntax: Syntax, owner: NodeId, types: Types, node: NodeId, action: Action): Place | null {
-        const signature = selectedSignature(action);
-        if (signature === null) return this.locate(syntax, owner, action);
+    projectionBase(this: mut<Initialization>, ops: Actions, syntax: Syntax, owner: NodeId, types: Types, node: NodeId, action: Action): Place | null {
+        const signature = selectedSignature(ops, action);
+        if (signature === null) return this.locate(ops, syntax, owner, action);
         const access = types.resultBinding(signature).access;
         return access.value() ? null : this.places().returned(node, types, signature);
     }
@@ -620,31 +623,31 @@ export class Initialization {
         return this.iteration().read(node);
     }
 
-    observe(this: mut<Initialization>, syntax: Syntax, owner: NodeId, node: NodeId, action: Action, reports: mut<Reports>): void {
+    observe(this: mut<Initialization>, ops: Actions, syntax: Syntax, owner: NodeId, node: NodeId, action: Action, reports: mut<Reports>): void {
         const count = rowCount(this.iterations);
         if (count === 0 || !this.reachable) return;
         const top = count - 1;
-        if (action.kind === "BindLocal" && syntax.localType(node) === null) {
+        if (action.kind.same(actBindLocal) && syntax.localType(node) === null) {
             const value = this.iterationRead(syntax.ungroup(syntax.child(node, 1)));
             if (value !== null) editRow(this.iterations, top).observe(node, value);
             return;
         }
-        if ((action.kind === "LocalRead" || action.kind === "LocalCopy") && action.type.index() === action.storage.index()) {
+        if ((action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) && action.type.index() === ops.local.get(action).storage.index()) {
             for (let depth = count; depth > 0; depth -= 1) {
                 if (!reports.admitWork("flow", 1, syntax.span(node))) return;
                 const enclosing = rowAt(this.iterations, depth - 1);
-                if (enclosing.boundary > action.local.index()) continue;
-                const value = enclosing.read(action.local);
+                if (enclosing.boundary > ops.local.get(action).local.index()) continue;
+                const value = enclosing.read(ops.local.get(action).local);
                 if (value !== null) editRow(this.iterations, top).observe(node, value);
                 break;
             }
             return;
         }
-        if (action.kind !== "IndexRead" && action.kind !== "IndexCopy"
-            && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "ParameterRead"
-            && action.kind !== "ParameterCopy" && action.kind !== "LocalRead" && action.kind !== "LocalCopy") return;
-        if (action.type.index() === action.storage.index()) return;
-        const place = this.locate(syntax, owner, action);
+        if (!action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy)
+            && !action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy) && !action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy) && !action.kind.same(actParameterRead)
+            && !action.kind.same(actParameterCopy) && !action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)) return;
+        if (action.type.index() === ops.storageOf(action).index()) return;
+        const place = this.locate(ops, syntax, owner, action);
         if (place === null) return;
         const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return;

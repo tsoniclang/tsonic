@@ -1,3 +1,9 @@
+import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
+    actConditionalParameterWrite, actConstruct, actDeclareLocal, actExplicitCopy, actExplicitMove, actExternalCall,
+    actFieldPlace, actFixedArrayElements, actFixedArrayZero, actInitializeField, actInitializeLocal,
+    actInitializeParameter, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actReplaceField,
+    actReplaceIndex, actReplaceLocal, actReplaceParameter, actReplacePayload, actResourceBuild, actResourceCall,
+    actSourceCall, actValueCall } from "./action-kinds.js";
 import { formArrow, formConstructor, formField, formMethod, formModuleConstant, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -15,7 +21,7 @@ import type { Substitutions } from "../types/substitution.js";
 import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { selectedSignature, type Action, type Actions } from "./operations.js";
 import { captureRisk, disposalRisk, type FailureChecks, holeRisk } from "./failures.js";
 import { cleanupConflict, type OperandExits } from "./operand-exits.js";
 import type { Place } from "./places.js";
@@ -366,15 +372,15 @@ export class PreparedInputs {
         return rowCount(this.held) === 0 ? null : rowAt(this.held, 0).source;
     }
 
-    handoff(this: mut<PreparedInputs>, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
+    handoff(this: mut<PreparedInputs>, ops: Actions, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
         while (rowCount(this.held) !== 0) {
             if (rowAt(this.held, rowCount(this.held) - 1).call.index() !== site.index()) break;
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
             const input = popRow(this.held);
             const first = syntax.firstArgument(site);
-            const signature = selectedSignature(action);
+            const signature = selectedSignature(ops, action);
             if (input.slot < first) {
-                if (action.kind === "MethodCall" && action.target.takesReceiver()) continue;
+                if (action.kind.same(actMethodCall) && ops.methodCall.get(action).target.takesReceiver()) continue;
             } else if (signature !== null && headers.types().parameterAccess(signature, input.slot - first).owned()) continue;
             return abandon(syntax.span(site), syntax.span(input.source), reports);
         }
@@ -490,7 +496,7 @@ export class Resources {
         const kind = syntax.kind(scope);
         if (kind.same(formModuleConstant)) return true;
         const arrow = kind.same(formArrow) ? builder.action(scope) : null;
-        const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(syntax, owner);
+        const signature = arrow !== null && arrow.kind.same(actClosure) ? arrow.type : headers.callableType(syntax, owner);
         if (kind.same(formConstructor) || (kind.same(formMethod) && headers.receiverAccess(syntax, owner).owned())) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
@@ -544,43 +550,44 @@ export class Resources {
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         writes: mut<Initialization>, definition: NodeId, node: NodeId, region: NodeId, reports: mut<Reports>): boolean {
         const action = builder.decision(node);
-        if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
-            if (!action.access.value()) return true;
-            const storage = action.storage;
-            const uninitialized = action.kind === "DeclareLocal";
+        if (action.kind.same(actBindLocal) || action.kind.same(actDeclareLocal)) {
+            if (!builder.ops.local.get(action).access.value()) return true;
+            const storage = builder.ops.local.get(action).storage;
+            const uninitialized = action.kind.same(actDeclareLocal);
             if (!this.register(syntax, bindings, headers, builder, node, storage, bindingRelease, region, reports)) return false;
             if (headers.types().kind(storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
             const actual = uninitialized ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
             const place = writes.places().root(node, storage);
             return this.track(syntax, headers, builder, writes, place, actual, reports);
         }
-        if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"
-            || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite"
-            || action.kind === "InitializeParameter") {
+        if (action.kind.same(actReplaceLocal) || action.kind.same(actConditionalLocalWrite) || action.kind.same(actInitializeLocal)
+            || action.kind.same(actReplaceParameter) || action.kind.same(actConditionalParameterWrite)
+            || action.kind.same(actInitializeParameter)) {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (target === null) return false;
             const place = this.cases === null || headers.types().kind(target.type) !== "Union"
-                ? null : writes.locate(syntax, definition, target);
+                ? null : writes.locate(builder.ops, syntax, definition, target);
             const previous = place === null ? target.type : writes.installedCases(place);
-            if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
+            if (!action.kind.same(actInitializeLocal) && !action.kind.same(actInitializeParameter)
                 && !this.register(syntax, bindings, headers, builder, node, previous, overwriteRelease, region, reports)) return false;
             if (place !== null) writes.installCases(place, installedType(syntax, builder, node));
             return true;
         }
-        if (action.kind === "ReplacePayload" || action.kind === "ReplaceIndex" || action.kind === "ReplaceField"
-            || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
-            || action.kind === "OperatorUpdate") {
+        if (action.kind.same(actReplacePayload) || action.kind.same(actReplaceIndex) || action.kind.same(actReplaceField)
+            || action.kind.same(actInitializeField) || action.kind.same(actConditionalFieldWrite)
+            || action.kind.same(actOperatorUpdate)) {
             const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (left === null) return false;
-            if (left.kind === "FieldPlace" && !left.installation.value()) return true;
+            if (left.kind.same(actFieldPlace) && !builder.ops.field.get(left).installation.value()) return true;
             const type = left.type;
-            const conditional = action.kind === "ConditionalFieldWrite";
-            const installation = (action.kind === "InitializeField" || conditional)
-                && syntax.kind(this.root).same(formConstructor) && left.kind === "FieldPlace"
-                && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1 ? left.place : null;
-            if (installation === null && action.kind === "InitializeField") return true;
-            const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
-                && this.cases !== null && headers.types().kind(type) === "Union" ? left.place : null;
+            const conditional = action.kind.same(actConditionalFieldWrite);
+            const location = left.kind.same(actFieldPlace) ? builder.ops.field.get(left).place : null;
+            const installation = (action.kind.same(actInitializeField) || conditional)
+                && syntax.kind(this.root).same(formConstructor) && left.kind.same(actFieldPlace)
+                && location !== null && location.root.index() === this.root.index() && location.depth === 1 ? location : null;
+            if (installation === null && action.kind.same(actInitializeField)) return true;
+            const field = left.kind.same(actFieldPlace) && !action.kind.same(actOperatorUpdate)
+                && this.cases !== null && headers.types().kind(type) === "Union" ? location : null;
             const previous = field === null ? type : writes.installedCases(field);
             if (!this.register(syntax, bindings, headers, builder, node, installation === null ? previous : type,
                 installation === null ? overwriteRelease : installationRelease, region, reports)) return false;
@@ -598,17 +605,17 @@ export class Resources {
             return true;
         }
         const result = action.type;
-        if (action.kind === "ResourceBuild" || action.kind === "Construct" || action.kind === "FixedArrayElements"
-            || action.kind === "FixedArrayZero") {
+        if (action.kind.same(actResourceBuild) || action.kind.same(actConstruct) || action.kind.same(actFixedArrayElements)
+            || action.kind.same(actFixedArrayZero)) {
             if (!checkConstruction(syntax, bindings, headers, builder, result, node, reports)) return false;
-        } else if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "ExternalCall"
-            || action.kind === "ValueCall" || action.kind === "OperatorCall") {
-            const signature = selectedSignature(action);
+        } else if (action.kind.same(actMethodCall) || action.kind.same(actSourceCall) || action.kind.same(actExternalCall)
+            || action.kind.same(actValueCall) || action.kind.same(actOperatorCall)) {
+            const signature = selectedSignature(builder.ops, action);
             if (signature === null || !headers.types().resultBinding(signature).access.value()) return true;
-        } else if (action.kind === "Closure") {
-            if (action.moving || action.captures === null) return true;
-        } else if (action.kind !== "ExplicitMove" && action.kind !== "MoveClosure" && action.kind !== "ExplicitCopy"
-            && action.kind !== "ResourceCall" && action.kind !== "Await") return true;
+        } else if (action.kind.same(actClosure)) {
+            if (builder.ops.closure.get(action).moving || builder.ops.closure.get(action).captures === null) return true;
+        } else if (!action.kind.same(actExplicitMove) && !action.kind.same(actMoveClosure) && !action.kind.same(actExplicitCopy)
+            && !action.kind.same(actResourceCall) && !action.kind.same(actAwait)) return true;
         return this.register(syntax, bindings, headers, builder, node, result, temporaryRelease, region, reports);
     }
 

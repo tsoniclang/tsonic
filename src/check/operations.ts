@@ -1,9 +1,20 @@
+import { actArithmetic, actArrayName, actArrayTarget, actArrowParameter, actArrowParameterName, actAwait, actBranch,
+    actBreak, actCatchParameter, actCheckOverflow, actClassQualifier, actClosure, actCoalesce, actCompound,
+    actComptime, actComptimeTarget, actConditional, actConditionalFieldWrite, actConstantRead, actConstruct,
+    actContinue, actConversionTarget, actConvert, actCopyTarget, actDiscard, actExplicitCopy, actExplicitMove,
+    actExternalCall, actExternalTarget, actExternalValue, actFieldPlace, actFieldRead, actFinFactory, actFinFrom,
+    actFixedArrayElements, actFixedArrayZero, actFunctionTarget, actIndexPlace, actIndexRead, actMethodCall,
+    actMethodName, actMethodTarget, actModuleConstant, actMoveClosure, actMoveTarget, actNumeric, actOperatorCall,
+    actOperatorUpdate, actOrElse, actOverflowTarget, actParameterRead, actPatternTarget, actPayloadCopy,
+    actPayloadRead, actReplaceField, actReplaceLocal, actReplaceParameter, actResourceBuild, actResourceCall,
+    actResourceTarget, actSourceCall, actStaticRead, actThrow, actTry, actTypeTest, actUnsafe, actUnsafeTarget,
+    actValueCall, actYield, type ActionKind } from "./action-kinds.js";
 import { type BranchOutcome, type ExitReason, exitBreak, exitContinue } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
@@ -13,45 +24,34 @@ import type { CoreDeclaration, CoreId, ConversionRule, NumericKind, ResourceKind
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy, modeExact, modeWrapping,
     modeChecked, modeIEEE } from "../model/operators.js";
-import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, invalidRange, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
-export type JumpKind = "Break" | "Continue";
-export function jumpKind(exit: ExitReason): JumpKind {
-    if (exit.same(exitBreak)) return "Break";
-    if (exit.same(exitContinue)) return "Continue";
+export function jumpKind(exit: ExitReason): ActionKind {
+    if (exit.same(exitBreak)) return actBreak;
+    if (exit.same(exitContinue)) return actContinue;
     throw new Error("Expected loop transfer");
 }
 
-type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
-    | "Equal" | "NotEqual" | "Return" | "Discard";
-type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
-type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
-type LocalUse = "CatchParameter" | "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
-type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
-    | "InitializeParameter" | "ConditionalParameterWrite" | "ReplaceParameter";
-type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
-export type ActionKind = Action["kind"];
-export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
-    | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection
-    | ArrayBuild | CollectionHead | FinFrom
-    | Branch | Protection | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
-    | IndexSelection | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
-    | SourceCall | ExternalCall | UnsafeAction | ValueCall | ConversionTarget | Conversion | ArrowInput | Closure | MoveClosure;
+export class Action implements ImplicitlyCopyable {
+    readonly kind: ActionKind;
+    readonly type: TypeId;
+    readonly position: uint32;
 
-type SuspensionKind = "Await" | "Yield";
+    constructor(kind: ActionKind, type: TypeId, position: uint32) {
+        this.kind = kind;
+        this.type = type;
+        this.position = position;
+    }
+}
 
 export class Suspension {
-    readonly kind: SuspensionKind;
-    readonly type: TypeId;
     private active: boolean;
     private live: List<Holding> | null;
 
-    constructor(kind: SuspensionKind, type: TypeId) {
+    constructor() {
         this.active = false;
         this.live = null;
-        this.kind = kind;
-        this.type = type;
     }
 
     reach(this: mut<Suspension>): void {
@@ -75,40 +75,28 @@ export class Suspension {
 }
 
 export class Jump implements ImplicitlyCopyable {
-    readonly kind: JumpKind;
-    readonly type: TypeId;
     readonly target: NodeId;
 
-    constructor(reason: ExitReason, type: TypeId, target: NodeId) {
-        this.kind = jumpKind(reason);
-        this.type = type;
+    constructor(target: NodeId) {
         this.target = target;
     }
 }
 
 export class Conditional {
-    readonly kind: "Conditional" | "AndThen" | "OrElse";
-    readonly type: TypeId;
     readonly outcome: BranchOutcome;
 
-    constructor(kind: "Conditional" | "AndThen" | "OrElse", type: TypeId, outcome: BranchOutcome) {
-        this.kind = kind;
-        this.type = type;
+    constructor(outcome: BranchOutcome) {
         this.outcome = outcome;
     }
 }
 
 export class Coalesce {
-    readonly kind: "Coalesce";
-    readonly type: TypeId;
     readonly present: TypeId;
 
     readonly outcome: BranchOutcome;
 
-    constructor(result: TypeId, present: TypeId, outcome: BranchOutcome) {
-        this.kind = "Coalesce";
+    constructor(present: TypeId, outcome: BranchOutcome) {
         this.outcome = outcome;
-        this.type = result;
         this.present = present;
     }
 }
@@ -155,17 +143,13 @@ export class Refinements {
 }
 
 export class Protection {
-    readonly kind: "Try";
-    readonly type: TypeId;
     readonly catches: boolean;
     readonly finalizes: boolean;
     readonly resumes: boolean;
     readonly continues: boolean;
 
-    constructor(type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean) {
-        this.kind = "Try";
+    constructor(catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean) {
         this.resumes = resumes;
-        this.type = type;
         this.catches = catches;
         this.finalizes = finalizes;
         this.continues = continues;
@@ -173,38 +157,28 @@ export class Protection {
 }
 
 export class Branch {
-    readonly kind: "Branch";
-    readonly type: TypeId;
     readonly outcome: BranchOutcome;
     readonly refinement: Refinements | null;
 
-    constructor(type: TypeId, outcome: BranchOutcome, refinement: owned<Refinements | null>) {
-        this.kind = "Branch";
+    constructor(outcome: BranchOutcome, refinement: owned<Refinements | null>) {
         this.refinement = refinement;
-        this.type = type;
         this.outcome = outcome;
     }
 }
 
 export class StaticRead {
-    readonly kind: "StaticRead";
-    readonly type: TypeId;
     readonly variable: TypeId;
 
-    constructor(type: TypeId, variable: TypeId) {
-        this.kind = "StaticRead";
-        this.type = type;
+    constructor(variable: TypeId) {
         this.variable = variable;
     }
 }
 
 export class ComptimeTarget implements ImplicitlyCopyable {
-    readonly kind: "ComptimeTarget";
     readonly operation: CoreId;
     readonly type: TypeId;
 
     constructor(operation: CoreDeclaration, type: TypeId) {
-        this.kind = "ComptimeTarget";
         if (!operation.isComptimeOperation()) throw new Error("Invalid ComptimeOperation identity");
         this.operation = operation.id;
         this.type = type;
@@ -212,18 +186,14 @@ export class ComptimeTarget implements ImplicitlyCopyable {
 }
 
 export class Comptime {
-    readonly kind: "Comptime";
     readonly target: ComptimeTarget;
-    readonly type: TypeId;
     private contexts: PairIndex;
     private values: List<ConstantValue>;
 
     constructor(target: ComptimeTarget) {
-        this.kind = "Comptime";
         this.contexts = new PairIndex();
         this.values = createList<ConstantValue>();
         this.target = target;
-        this.type = target.type;
     }
 
     resolvedCount(): uint32 { return rowCount(this.values); }
@@ -240,27 +210,19 @@ export class Comptime {
 }
 
 export class ModuleConstant {
-    readonly kind: "ModuleConstant";
-    readonly type: TypeId;
     readonly value: ConstantValue;
 
-    constructor(type: TypeId, value: ConstantValue) {
-        this.kind = "ModuleConstant";
-        this.type = type;
+    constructor(value: ConstantValue) {
         this.value = publishedConstant(value);
     }
 }
 
 export class ConstantRead {
-    readonly kind: "ConstantRead";
-    readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly definition: NodeId;
-    readonly owned: boolean;
+    owned: boolean;
 
-    constructor(type: TypeId, declaration: DeclarationId, definition: NodeId, owned: boolean) {
-        this.kind = "ConstantRead";
-        this.type = type;
+    constructor(declaration: DeclarationId, definition: NodeId, owned: boolean) {
         this.declaration = declaration;
         this.definition = definition;
         this.owned = owned;
@@ -269,29 +231,20 @@ export class ConstantRead {
 
 export class Closure {
     captures: CapturePlan | null;
-    readonly kind: "Closure";
-    readonly type: TypeId;
     readonly moving: boolean;
 
-    constructor(type: TypeId, moving: boolean) {
+    constructor(moving: boolean) {
         this.captures = null;
-        this.kind = "Closure";
-        this.type = type;
         this.moving = moving;
     }
 }
 
 export class ArrowInput {
-    readonly kind: "ArrowParameter" | "ArrowParameterName";
-    readonly type: TypeId;
     readonly local: NodeId;
     readonly parameter: uint32;
     readonly access: PassingMode;
 
-    constructor(kind: "ArrowParameter" | "ArrowParameterName", type: TypeId, local: NodeId,
-        parameter: uint32, access: PassingMode) {
-        this.kind = kind;
-        this.type = type;
+    constructor(local: NodeId, parameter: uint32, access: PassingMode) {
         this.local = local;
         this.parameter = parameter;
         this.access = access;
@@ -299,24 +252,20 @@ export class ArrowInput {
 }
 
 export class LocalAction {
-    readonly kind: LocalUse;
-    readonly type: TypeId;
     readonly local: NodeId;
     readonly storage: TypeId;
 
     readonly access: ResultMode;
 
-    constructor(kind: LocalUse, type: TypeId, local: NodeId, storage: TypeId, access: ResultMode) {
+    constructor(local: NodeId, storage: TypeId, access: ResultMode) {
         this.access = access;
         this.storage = storage;
-        this.kind = kind;
-        this.type = type;
         this.local = local;
     }
 }
 
 export class MethodSelection implements ImplicitlyCopyable {
-    readonly kind: "MethodTarget" | "MethodName";
+    readonly kind: ActionKind;
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly base: NodeId;
@@ -324,7 +273,7 @@ export class MethodSelection implements ImplicitlyCopyable {
     readonly bound: NodeId | null;
     readonly actuals: Environment | null;
 
-    constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
+    constructor(kind: ActionKind, type: TypeId, declaration: DeclarationId,
         base: NodeId, access: PassingMode | null, bound: NodeId | null, actuals: Environment | null) {
         this.actuals = actuals;
         this.bound = bound;
@@ -341,33 +290,24 @@ export class MethodSelection implements ImplicitlyCopyable {
 
 export class MethodCall {
     resultCopy: boolean;
-    readonly kind: "MethodCall";
-    readonly type: TypeId;
     readonly target: MethodSelection;
 
-    constructor(type: TypeId, target: MethodSelection) {
+    constructor(target: MethodSelection) {
         this.resultCopy = false;
-        this.kind = "MethodCall";
-        if (target.kind !== "MethodTarget") throw new Error("Missing method target");
-        this.type = type;
+        if (!target.kind.same(actMethodTarget)) throw new Error("Missing method target");
         this.target = target;
     }
 }
 
 export class IndexSelection {
-    readonly kind: "IndexRead" | "IndexCopy" | "IndexPlace";
-    readonly type: TypeId;
     readonly storage: TypeId;
     readonly place: Place | null;
     readonly bounded: boolean;
     index: uint32 | null;
 
-    constructor(kind: "IndexRead" | "IndexCopy" | "IndexPlace", type: TypeId, storage: TypeId, place: Place | null,
-        index: uint32 | null, bounded: boolean) {
+    constructor(storage: TypeId, place: Place | null, index: uint32 | null, bounded: boolean) {
         if (bounded && index !== null) throw new Error("Fin cannot supply an exact ordinal");
         this.bounded = bounded;
-        this.kind = kind;
-        this.type = type;
         this.storage = storage;
         this.place = place;
         this.index = index;
@@ -377,19 +317,14 @@ export class IndexSelection {
 }
 
 export class FieldSelection {
-    readonly kind: Projection;
-    readonly type: TypeId;
     readonly field: DeclarationId;
     readonly storage: TypeId;
     readonly place: Place | null;
 
     readonly installation: ResultMode;
 
-    constructor(kind: Projection, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null,
-        installation: ResultMode) {
+    constructor(field: DeclarationId, storage: TypeId, place: Place | null, installation: ResultMode) {
         this.installation = installation;
-        this.kind = kind;
-        this.type = type;
         this.field = field;
         this.storage = storage;
         this.place = place;
@@ -397,13 +332,9 @@ export class FieldSelection {
 }
 
 export class FieldAction {
-    readonly kind: FieldUse;
-    readonly type: TypeId;
     readonly field: DeclarationId;
 
-    constructor(kind: FieldUse, type: TypeId, field: DeclarationId) {
-        this.kind = kind;
-        this.type = type;
+    constructor(field: DeclarationId) {
         this.field = field;
     }
 }
@@ -419,15 +350,11 @@ export class Initializer implements ImplicitlyCopyable {
 }
 
 export class ResourceBuild implements ImplicitlyCopyable {
-    readonly kind: "ResourceBuild";
-    readonly type: TypeId;
     readonly resource: CoreId;
     readonly resourceKind: ResourceKind;
     readonly signature: TypeId;
 
-    constructor(type: TypeId, resource: CoreDeclaration, signature: TypeId) {
-        this.kind = "ResourceBuild";
-        this.type = type;
+    constructor(resource: CoreDeclaration, signature: TypeId) {
         this.resource = resource.id;
         this.resourceKind = resource.resourceKind();
         this.signature = signature;
@@ -452,13 +379,11 @@ export const resourceLoad = new ResourceOperation(3);
 export const resourceStore = new ResourceOperation(4);
 
 export class ResourceTarget implements ImplicitlyCopyable {
-    readonly kind: "ResourceTarget";
     readonly type: TypeId;
     readonly base: NodeId;
     readonly operation: ResourceOperation;
 
     constructor(type: TypeId, base: NodeId, operation: ResourceOperation) {
-        this.kind = "ResourceTarget";
         this.type = type;
         this.base = base;
         this.operation = operation;
@@ -466,28 +391,19 @@ export class ResourceTarget implements ImplicitlyCopyable {
 }
 
 export class ResourceCall {
-    readonly kind: "ResourceCall";
-    readonly type: TypeId;
     readonly target: ResourceTarget;
 
-    constructor(type: TypeId, target: ResourceTarget) {
-        this.kind = "ResourceCall";
-        this.type = type;
+    constructor(target: ResourceTarget) {
         this.target = target;
     }
 }
 
 export class PayloadSelection implements ImplicitlyCopyable {
-    readonly kind: "PayloadRead" | "PayloadPlace" | "PayloadCopy";
-    readonly type: TypeId;
     readonly storage: TypeId;
     readonly place: Place | null;
     readonly guard: NodeId | null;
 
-    constructor(kind: "PayloadRead" | "PayloadPlace" | "PayloadCopy", type: TypeId, storage: TypeId,
-        place: Place | null, guard: NodeId | null) {
-        this.kind = kind;
-        this.type = type;
+    constructor(storage: TypeId, place: Place | null, guard: NodeId | null) {
         this.storage = storage;
         this.place = place;
         this.guard = guard;
@@ -495,75 +411,58 @@ export class PayloadSelection implements ImplicitlyCopyable {
 }
 
 export class ArrayBuild implements ImplicitlyCopyable {
-    readonly kind: "FixedArrayZero" | "FixedArrayElements";
-    readonly type: TypeId;
     readonly collection: CoreId;
     readonly requiredExtent: uint32 | null;
 
-    constructor(type: TypeId, collection: CoreDeclaration, requiredExtent: uint32 | null) {
-        this.type = type;
+    constructor(collection: CoreDeclaration, requiredExtent: uint32 | null) {
         if (!collection.isCollection() || collection.name !== "FixedArray") throw new Error("Expected fixed array");
         this.collection = collection.id;
         this.requiredExtent = requiredExtent;
-        this.kind = requiredExtent === null || requiredExtent === 0 ? "FixedArrayZero" : "FixedArrayElements";
     }
 }
 
-type CollectionRole = "ArrayName" | "ArrayTarget" | "FinQualifier" | "FinFactoryName" | "FinFactory";
-
 export class CollectionHead implements ImplicitlyCopyable {
-    readonly kind: CollectionRole;
+    readonly kind: ActionKind;
     readonly type: TypeId;
     readonly collection: CoreId;
 
-    constructor(kind: CollectionRole, type: TypeId, collection: CoreDeclaration) {
+    constructor(kind: ActionKind, type: TypeId, collection: CoreDeclaration) {
         this.kind = kind;
         this.type = type;
-        const array = kind === "ArrayName" || kind === "ArrayTarget";
+        const array = kind.same(actArrayName) || kind.same(actArrayTarget);
         if (!collection.isCollection() || collection.name !== (array ? "FixedArray" : "Fin")) throw new Error("Wrong collection");
         this.collection = collection.id;
     }
 }
 
 export class FinFrom {
-    readonly kind: "FinFrom";
     readonly type: TypeId;
     readonly target: CollectionHead;
 
     constructor(type: TypeId, target: CollectionHead) {
-        this.kind = "FinFrom";
         this.type = type;
         this.target = target;
     }
 }
 
 export class Construction implements ImplicitlyCopyable {
-    readonly kind: "Construct";
-    readonly type: TypeId;
     readonly initializer: Initializer | null;
 
-    constructor(type: TypeId, initializer: Initializer | null) {
-        this.kind = "Construct";
-        this.type = type;
+    constructor(initializer: Initializer | null) {
         this.initializer = initializer;
     }
 }
 
 export class SlotCall {
     resultCopy: boolean;
-    readonly kind: "OperatorCall" | "OperatorUpdate";
-    readonly type: TypeId;
     readonly operator: NumericOperator;
     readonly declaration: DeclarationId;
     readonly signature: TypeId;
     readonly actuals: Environment | null;
 
-    constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, slot: SlotOperator,
-        declaration: DeclarationId, signature: TypeId, actuals: Environment | null) {
+    constructor(slot: SlotOperator, declaration: DeclarationId, signature: TypeId, actuals: Environment | null) {
         this.resultCopy = false;
         this.actuals = actuals;
-        this.kind = kind;
-        this.type = type;
         this.operator = slot.operation;
         this.declaration = declaration;
         this.signature = signature;
@@ -571,90 +470,65 @@ export class SlotCall {
 }
 
 export class Arithmetic {
-    readonly kind: "Arithmetic" | "Compound";
     readonly operator: NumericOperator;
     readonly domain: NumericKind;
     readonly policy: ArithmeticPolicy;
-    readonly type: TypeId;
 
-    constructor(kind: "Arithmetic" | "Compound", operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean) {
-        this.kind = kind;
+    constructor(operator: NumericOperator, domain: NumericKind, checked: boolean) {
         this.operator = operator;
         this.domain = domain;
         this.policy = policy(operator, domain, checked);
-        this.type = type;
     }
 }
 
 export class OverflowAction implements ImplicitlyCopyable {
-    readonly kind: "OverflowTarget" | "CheckOverflow";
     readonly scope: CoreId;
-    readonly type: TypeId;
 
-    constructor(kind: "OverflowTarget" | "CheckOverflow", scope: CoreDeclaration, type: TypeId) {
-        this.kind = kind;
+    constructor(scope: CoreDeclaration) {
         if (!scope.isOverflowScope()) throw new Error("Expected overflow scope");
         this.scope = scope.id;
-        this.type = type;
     }
 }
 
 export class NumericAction {
-    readonly kind: "Numeric";
-    readonly type: TypeId;
     readonly bits: NumericBits;
 
-    constructor(type: TypeId, bits: NumericBits) {
-        this.kind = "Numeric";
-        this.type = type;
+    constructor(bits: NumericBits) {
         this.bits = bits;
     }
 }
 
 export class ClassQualifier {
-    readonly kind: "ClassQualifier";
-    readonly type: TypeId;
     readonly declaration: DeclarationId;
 
-    constructor(type: TypeId, declaration: DeclarationId) {
-        this.kind = "ClassQualifier";
-        this.type = type;
+    constructor(declaration: DeclarationId) {
         this.declaration = declaration;
     }
 }
 
-export class EvaluationAction {
-    readonly kind: Evaluation;
-    readonly type: TypeId;
-
-    constructor(kind: Evaluation, type: TypeId) {
-        this.kind = kind;
-        this.type = type;
-    }
+export function evaluation(kind: ActionKind, type: TypeId): Action {
+    if (!kind.between(actThrow, actDiscard)) throw new Error("Invalid evaluation");
+    return new Action(kind, type, 0);
 }
 
 export class ParameterAccess {
-    readonly kind: Access;
-    readonly type: TypeId;
     readonly parameter: uint32;
     readonly storage: TypeId;
 
-    constructor(kind: Access, type: TypeId, parameter: uint32, storage: TypeId) {
+    constructor(parameter: uint32, storage: TypeId) {
         this.storage = storage;
-        this.kind = kind;
-        this.type = type;
         this.parameter = parameter;
     }
 }
 
 export class NamedFunction implements ImplicitlyCopyable {
-    readonly kind: NamedUse;
+    readonly kind: ActionKind;
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly slot: uint32;
     readonly actuals: Environment | null;
 
-    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32, actuals: Environment | null) {
+    constructor(kind: ActionKind, type: TypeId, declaration: DeclarationId, slot: uint32, actuals: Environment | null) {
         this.actuals = actuals;
         this.kind = kind;
         this.type = type;
@@ -664,13 +538,11 @@ export class NamedFunction implements ImplicitlyCopyable {
 }
 
 export class PatternTarget implements ImplicitlyCopyable {
-    readonly kind: "PatternTarget";
     readonly type: TypeId;
     readonly operation: CoreId;
     readonly pattern: TypeId;
 
     constructor(signature: TypeId, operation: CoreDeclaration, pattern: TypeId) {
-        this.kind = "PatternTarget";
         this.type = signature;
         if (!operation.isPatternOperation()) throw new Error("Invalid PatternOperation identity");
         this.operation = operation.id;
@@ -679,26 +551,20 @@ export class PatternTarget implements ImplicitlyCopyable {
 }
 
 export class TypeTest {
-    readonly kind: "TypeTest";
-    readonly type: TypeId;
     readonly target: PatternTarget;
     readonly partition: Partition;
 
-    constructor(type: TypeId, target: PatternTarget, partition: Partition) {
-        this.kind = "TypeTest";
+    constructor(target: PatternTarget, partition: Partition) {
         this.partition = partition;
-        this.type = type;
         this.target = target;
     }
 }
 
 export class MoveTarget implements ImplicitlyCopyable {
-    readonly kind: "MoveTarget";
     readonly type: TypeId;
     readonly operation: CoreId;
 
     constructor(type: TypeId, operation: CoreDeclaration) {
-        this.kind = "MoveTarget";
         this.type = type;
         if (!operation.isMoveOperation()) throw new Error("Invalid MoveOperation identity");
         this.operation = operation.id;
@@ -706,38 +572,28 @@ export class MoveTarget implements ImplicitlyCopyable {
 }
 
 export class ExplicitMove {
-    readonly kind: "ExplicitMove";
-    readonly type: TypeId;
     readonly target: MoveTarget;
     readonly live: boolean;
 
     constructor(target: MoveTarget, live: boolean) {
-        this.kind = "ExplicitMove";
         this.live = live;
-        this.type = target.type;
         this.target = target;
     }
 }
 
 export class MoveClosure {
-    readonly kind: "MoveClosure";
-    readonly type: TypeId;
     readonly target: MoveTarget;
 
     constructor(target: MoveTarget) {
-        this.kind = "MoveClosure";
         this.target = target;
-        this.type = target.type;
     }
 }
 
 export class CopyTarget implements ImplicitlyCopyable {
-    readonly kind: "CopyTarget";
     readonly type: TypeId;
     readonly operation: CoreId;
 
     constructor(signature: TypeId, operation: CoreDeclaration) {
-        this.kind = "CopyTarget";
         this.type = signature;
         if (!operation.isCopyOperation()) throw new Error("Invalid CopyOperation identity");
         this.operation = operation.id;
@@ -745,26 +601,20 @@ export class CopyTarget implements ImplicitlyCopyable {
 }
 
 export class ExplicitCopy {
-    readonly kind: "ExplicitCopy";
-    readonly type: TypeId;
     readonly target: CopyTarget;
 
-    constructor(type: TypeId, target: CopyTarget) {
-        this.kind = "ExplicitCopy";
-        this.type = type;
+    constructor(target: CopyTarget) {
         this.target = target;
     }
 }
 
 export class ConversionTarget implements ImplicitlyCopyable {
-    readonly kind: "ConversionTarget";
     readonly type: TypeId;
     readonly scalar: CoreId;
     readonly domain: NumericKind;
     readonly rule: ConversionRule;
 
     constructor(signature: TypeId, scalar: CoreDeclaration, rule: ConversionRule) {
-        this.kind = "ConversionTarget";
         this.rule = rule;
         this.type = signature;
         this.scalar = scalar.id;
@@ -773,14 +623,10 @@ export class ConversionTarget implements ImplicitlyCopyable {
 }
 
 export class Conversion {
-    readonly kind: "Convert";
-    readonly type: TypeId;
     readonly target: ConversionTarget;
     readonly policy: ArithmeticPolicy;
 
-    constructor(result: TypeId, target: ConversionTarget, checked: boolean) {
-        this.kind = "Convert";
-        this.type = result;
+    constructor(target: ConversionTarget, checked: boolean) {
         this.target = target;
         this.policy = target.rule === "IntegerModulo" ? (checked ? modeChecked : modeWrapping)
             : target.rule === "Preserve" ? modeExact : modeIEEE;
@@ -788,13 +634,9 @@ export class Conversion {
 }
 
 export class UnsafeAction implements ImplicitlyCopyable {
-    readonly kind: "Unsafe" | "UnsafeTarget";
-    readonly type: TypeId;
     readonly operation: CoreId;
 
-    constructor(kind: "Unsafe" | "UnsafeTarget", type: TypeId, operation: CoreDeclaration) {
-        this.kind = kind;
-        this.type = type;
+    constructor(operation: CoreDeclaration) {
         if (!operation.isUnsafeOperation()) throw new Error("Invalid UnsafeOperation identity");
         this.operation = operation.id;
     }
@@ -802,32 +644,24 @@ export class UnsafeAction implements ImplicitlyCopyable {
 
 export class ExternalCall {
     resultCopy: boolean;
-    readonly kind: "ExternalCall";
-    readonly type: TypeId;
     readonly target: NamedFunction;
     readonly acknowledgement: NodeId | null;
 
-    constructor(type: TypeId, target: NamedFunction, acknowledgement: NodeId | null) {
+    constructor(target: NamedFunction, acknowledgement: NodeId | null) {
         this.resultCopy = false;
-        this.kind = "ExternalCall";
-        this.type = type;
         this.target = target;
-        if (target.kind !== "ExternalTarget") throw new Error("Missing external target");
+        if (!target.kind.same(actExternalTarget)) throw new Error("Missing external target");
         this.acknowledgement = acknowledgement;
     }
 }
 
 export class SourceCall {
     resultCopy: boolean;
-    readonly kind: "SourceCall";
-    readonly type: TypeId;
     readonly target: NamedFunction;
 
-    constructor(result: TypeId, target: NamedFunction) {
+    constructor(target: NamedFunction) {
         this.resultCopy = false;
-        this.kind = "SourceCall";
-        if (target.kind !== "FunctionTarget") throw new Error("Missing source target");
-        this.type = result;
+        if (!target.kind.same(actFunctionTarget)) throw new Error("Missing source target");
         this.target = target;
     }
 }
@@ -835,14 +669,12 @@ export class SourceCall {
 export class ValueCall {
     private exclusive: NodeList | null;
     resultCopy: boolean;
-    readonly kind: "ValueCall";
     readonly type: TypeId;
     readonly signature: TypeId;
 
     constructor(result: TypeId, signature: TypeId) {
         this.exclusive = null;
         this.resultCopy = false;
-        this.kind = "ValueCall";
         this.type = result;
         this.signature = signature;
     }
@@ -860,31 +692,580 @@ export class ValueCall {
     }
 }
 
-export function sourceDeclaration(action: Action): DeclarationId | null {
-    if (action.kind === "SourceCall" || action.kind === "MethodCall") return action.target.declaration;
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return action.declaration;
-    if (action.kind === "Construct" && action.initializer !== null) return action.initializer.declaration;
+// The common header stays small. Only operations with a payload reserve a
+// row in one of these typed columns. A projection borrows the stored row.
+class Column<Value> {
+    private readonly first: ActionKind;
+    private readonly last: ActionKind;
+    private rows: List<Value> | null;
+
+    constructor(first: ActionKind, last: ActionKind) {
+        this.first = first;
+        this.last = last;
+        this.rows = null;
+    }
+
+    accepts(kind: ActionKind): boolean { return kind.between(this.first, this.last); }
+
+    add(this: mut<Column<Value>>, history: mut<List<ActionKind>>, kind: ActionKind, type: TypeId, value: owned<Value>): Action {
+        if (!this.accepts(kind)) throw new Error("Wrong operation family");
+        if (this.rows === null) this.rows = createList<Value>();
+        const position = rowCount(this.rows);
+        appendRow(history, kind);
+        appendRow(this.rows, move(value));
+        return new Action(kind, type, position);
+    }
+
+    get(action: owned<Action>): borrow<Value> {
+        if (this.rows === null || !this.accepts(action.kind)) throw new Error("Wrong operation projection");
+        return rowAt(this.rows, action.position);
+    }
+
+    edit(this: mut<Column<Value>>, action: owned<Action>): mut<Value> {
+        if (this.rows === null || !this.accepts(action.kind)) throw new Error("Wrong operation edit");
+        return editRow(this.rows, action.position);
+    }
+
+    takeLast(this: mut<Column<Value>>): Value {
+        if (this.rows === null) throw new Error("Missing operation column");
+        return popRow(this.rows);
+    }
+}
+
+export class Actions {
+    private history: List<ActionKind>;
+    staticRead: Column<StaticRead>;
+    comptimeTarget: Column<ComptimeTarget>;
+    comptime: Column<Comptime>;
+    constant: Column<ModuleConstant>;
+    constantRead: Column<ConstantRead>;
+    jump: Column<Jump>;
+    qualifier: Column<ClassQualifier>;
+    slot: Column<SlotCall>;
+    coalesce: Column<Coalesce>;
+    conditional: Column<Conditional>;
+    test: Column<TypeTest>;
+    patternTarget: Column<PatternTarget>;
+    suspension: Column<Suspension>;
+    resource: Column<ResourceBuild>;
+    resourceTarget: Column<ResourceTarget>;
+    resourceCall: Column<ResourceCall>;
+    payload: Column<PayloadSelection>;
+    array: Column<ArrayBuild>;
+    collection: Column<CollectionHead>;
+    finFrom: Column<FinFrom>;
+    branch: Column<Branch>;
+    protection: Column<Protection>;
+    copyTarget: Column<CopyTarget>;
+    explicitCopy: Column<ExplicitCopy>;
+    moveTarget: Column<MoveTarget>;
+    explicitMove: Column<ExplicitMove>;
+    local: Column<LocalAction>;
+    methodCall: Column<MethodCall>;
+    method: Column<MethodSelection>;
+    construction: Column<Construction>;
+    fieldWrite: Column<FieldAction>;
+    index: Column<IndexSelection>;
+    field: Column<FieldSelection>;
+    arithmetic: Column<Arithmetic>;
+    overflow: Column<OverflowAction>;
+    number: Column<NumericAction>;
+    parameter: Column<ParameterAccess>;
+    named: Column<NamedFunction>;
+    sourceCall: Column<SourceCall>;
+    externalCall: Column<ExternalCall>;
+    unsafe: Column<UnsafeAction>;
+    valueCall: Column<ValueCall>;
+    conversionTarget: Column<ConversionTarget>;
+    conversion: Column<Conversion>;
+    arrow: Column<ArrowInput>;
+    closure: Column<Closure>;
+    moveClosure: Column<MoveClosure>;
+
+    constructor() {
+        this.history = createList<ActionKind>();
+        this.staticRead = new Column<StaticRead>(actStaticRead, actStaticRead);
+        this.comptimeTarget = new Column<ComptimeTarget>(actComptimeTarget, actComptimeTarget);
+        this.comptime = new Column<Comptime>(actComptime, actComptime);
+        this.constant = new Column<ModuleConstant>(actModuleConstant, actModuleConstant);
+        this.constantRead = new Column<ConstantRead>(actConstantRead, actConstantRead);
+        this.jump = new Column<Jump>(actBreak, actContinue);
+        this.qualifier = new Column<ClassQualifier>(actClassQualifier, actClassQualifier);
+        this.slot = new Column<SlotCall>(actOperatorCall, actOperatorUpdate);
+        this.coalesce = new Column<Coalesce>(actCoalesce, actCoalesce);
+        this.conditional = new Column<Conditional>(actConditional, actOrElse);
+        this.test = new Column<TypeTest>(actTypeTest, actTypeTest);
+        this.patternTarget = new Column<PatternTarget>(actPatternTarget, actPatternTarget);
+        this.suspension = new Column<Suspension>(actAwait, actYield);
+        this.resource = new Column<ResourceBuild>(actResourceBuild, actResourceBuild);
+        this.resourceTarget = new Column<ResourceTarget>(actResourceTarget, actResourceTarget);
+        this.resourceCall = new Column<ResourceCall>(actResourceCall, actResourceCall);
+        this.payload = new Column<PayloadSelection>(actPayloadRead, actPayloadCopy);
+        this.array = new Column<ArrayBuild>(actFixedArrayZero, actFixedArrayElements);
+        this.collection = new Column<CollectionHead>(actArrayName, actFinFactory);
+        this.finFrom = new Column<FinFrom>(actFinFrom, actFinFrom);
+        this.branch = new Column<Branch>(actBranch, actBranch);
+        this.protection = new Column<Protection>(actTry, actTry);
+        this.copyTarget = new Column<CopyTarget>(actCopyTarget, actCopyTarget);
+        this.explicitCopy = new Column<ExplicitCopy>(actExplicitCopy, actExplicitCopy);
+        this.moveTarget = new Column<MoveTarget>(actMoveTarget, actMoveTarget);
+        this.explicitMove = new Column<ExplicitMove>(actExplicitMove, actExplicitMove);
+        this.local = new Column<LocalAction>(actCatchParameter, actReplaceLocal);
+        this.methodCall = new Column<MethodCall>(actMethodCall, actMethodCall);
+        this.method = new Column<MethodSelection>(actMethodTarget, actMethodName);
+        this.construction = new Column<Construction>(actConstruct, actConstruct);
+        this.fieldWrite = new Column<FieldAction>(actConditionalFieldWrite, actReplaceField);
+        this.index = new Column<IndexSelection>(actIndexRead, actIndexPlace);
+        this.field = new Column<FieldSelection>(actFieldRead, actFieldPlace);
+        this.arithmetic = new Column<Arithmetic>(actArithmetic, actCompound);
+        this.overflow = new Column<OverflowAction>(actOverflowTarget, actCheckOverflow);
+        this.number = new Column<NumericAction>(actNumeric, actNumeric);
+        this.parameter = new Column<ParameterAccess>(actParameterRead, actReplaceParameter);
+        this.named = new Column<NamedFunction>(actExternalValue, actFunctionTarget);
+        this.sourceCall = new Column<SourceCall>(actSourceCall, actSourceCall);
+        this.externalCall = new Column<ExternalCall>(actExternalCall, actExternalCall);
+        this.unsafe = new Column<UnsafeAction>(actUnsafe, actUnsafeTarget);
+        this.valueCall = new Column<ValueCall>(actValueCall, actValueCall);
+        this.conversionTarget = new Column<ConversionTarget>(actConversionTarget, actConversionTarget);
+        this.conversion = new Column<Conversion>(actConvert, actConvert);
+        this.arrow = new Column<ArrowInput>(actArrowParameter, actArrowParameterName);
+        this.closure = new Column<Closure>(actClosure, actClosure);
+        this.moveClosure = new Column<MoveClosure>(actMoveClosure, actMoveClosure);
+    }
+
+    // Preparation of a constructor precedes its operands. Publishing the
+    // decision follows them. Undo payloads in reverse preparation order.
+    commit(this: mut<Actions>): void {
+        while (rowCount(this.history) !== 0) popRow(this.history);
+    }
+
+    mark(): uint32 { return rowCount(this.history); }
+
+    rewind(this: mut<Actions>, mark: uint32): void {
+        while (rowCount(this.history) > mark) {
+            const kind = popRow(this.history);
+            if (kind.between(actStaticRead, actOperatorUpdate)) {
+                if (this.staticRead.accepts(kind)) this.staticRead.takeLast();
+                else if (this.comptimeTarget.accepts(kind)) this.comptimeTarget.takeLast();
+                else if (this.comptime.accepts(kind)) this.comptime.takeLast();
+                else if (this.constant.accepts(kind)) this.constant.takeLast();
+                else if (this.constantRead.accepts(kind)) this.constantRead.takeLast();
+                else if (this.jump.accepts(kind)) this.jump.takeLast();
+                else if (this.qualifier.accepts(kind)) this.qualifier.takeLast();
+                else if (this.slot.accepts(kind)) this.slot.takeLast();
+                else throw new Error("Missing operation column");
+            } else if (kind.between(actCoalesce, actResourceCall)) {
+                if (this.coalesce.accepts(kind)) this.coalesce.takeLast();
+                else if (this.conditional.accepts(kind)) this.conditional.takeLast();
+                else if (this.test.accepts(kind)) this.test.takeLast();
+                else if (this.patternTarget.accepts(kind)) this.patternTarget.takeLast();
+                else if (this.suspension.accepts(kind)) this.suspension.takeLast();
+                else if (this.resource.accepts(kind)) this.resource.takeLast();
+                else if (this.resourceTarget.accepts(kind)) this.resourceTarget.takeLast();
+                else if (this.resourceCall.accepts(kind)) this.resourceCall.takeLast();
+                else throw new Error("Missing operation column");
+            } else if (kind.between(actPayloadRead, actExplicitCopy)) {
+                if (this.payload.accepts(kind)) this.payload.takeLast();
+                else if (this.array.accepts(kind)) this.array.takeLast();
+                else if (this.collection.accepts(kind)) this.collection.takeLast();
+                else if (this.finFrom.accepts(kind)) this.finFrom.takeLast();
+                else if (this.branch.accepts(kind)) this.branch.takeLast();
+                else if (this.protection.accepts(kind)) this.protection.takeLast();
+                else if (this.copyTarget.accepts(kind)) this.copyTarget.takeLast();
+                else if (this.explicitCopy.accepts(kind)) this.explicitCopy.takeLast();
+                else throw new Error("Missing operation column");
+            } else if (kind.between(actMoveTarget, actIndexPlace)) {
+                if (this.moveTarget.accepts(kind)) this.moveTarget.takeLast();
+                else if (this.explicitMove.accepts(kind)) this.explicitMove.takeLast();
+                else if (this.local.accepts(kind)) this.local.takeLast();
+                else if (this.methodCall.accepts(kind)) this.methodCall.takeLast();
+                else if (this.method.accepts(kind)) this.method.takeLast();
+                else if (this.construction.accepts(kind)) this.construction.takeLast();
+                else if (this.fieldWrite.accepts(kind)) this.fieldWrite.takeLast();
+                else if (this.index.accepts(kind)) this.index.takeLast();
+                else throw new Error("Missing operation column");
+            } else if (kind.between(actFieldRead, actExternalCall)) {
+                if (this.field.accepts(kind)) this.field.takeLast();
+                else if (this.arithmetic.accepts(kind)) this.arithmetic.takeLast();
+                else if (this.overflow.accepts(kind)) this.overflow.takeLast();
+                else if (this.number.accepts(kind)) this.number.takeLast();
+                else if (this.parameter.accepts(kind)) this.parameter.takeLast();
+                else if (this.named.accepts(kind)) this.named.takeLast();
+                else if (this.sourceCall.accepts(kind)) this.sourceCall.takeLast();
+                else if (this.externalCall.accepts(kind)) this.externalCall.takeLast();
+                else throw new Error("Missing operation column");
+            } else if (kind.between(actUnsafe, actMoveClosure)) {
+                if (this.unsafe.accepts(kind)) this.unsafe.takeLast();
+                else if (this.valueCall.accepts(kind)) this.valueCall.takeLast();
+                else if (this.conversionTarget.accepts(kind)) this.conversionTarget.takeLast();
+                else if (this.conversion.accepts(kind)) this.conversion.takeLast();
+                else if (this.arrow.accepts(kind)) this.arrow.takeLast();
+                else if (this.closure.accepts(kind)) this.closure.takeLast();
+                else if (this.moveClosure.accepts(kind)) this.moveClosure.takeLast();
+                else throw new Error("Missing operation column");
+            } else throw new Error("Unrecorded operation");
+        }
+    }
+
+    addStaticRead(this: mut<Actions>, type: TypeId, variable: TypeId): Action {
+        return this.staticRead.add(this.history, actStaticRead, type, new StaticRead(variable));
+    }
+
+    addComptimeTarget(this: mut<Actions>, value: owned<ComptimeTarget>): Action {
+        const type = value.type;
+        return this.comptimeTarget.add(this.history, actComptimeTarget, type, move(value));
+    }
+
+    addComptime(this: mut<Actions>, target: ComptimeTarget): Action {
+        return this.comptime.add(this.history, actComptime, target.type, new Comptime(target));
+    }
+
+    addModuleConstant(this: mut<Actions>, type: TypeId, value: ConstantValue): Action {
+        return this.constant.add(this.history, actModuleConstant, type, new ModuleConstant(value));
+    }
+
+    addConstantRead(this: mut<Actions>, type: TypeId, declaration: DeclarationId, definition: NodeId, owned: boolean): Action {
+        return this.constantRead.add(this.history, actConstantRead, type,
+            new ConstantRead(declaration, definition, owned));
+    }
+
+    addJump(this: mut<Actions>, reason: ExitReason, type: TypeId, target: NodeId): Action {
+        return this.jump.add(this.history, jumpKind(reason), type, new Jump(target));
+    }
+
+    addClassQualifier(this: mut<Actions>, type: TypeId, declaration: DeclarationId): Action {
+        return this.qualifier.add(this.history, actClassQualifier, type, new ClassQualifier(declaration));
+    }
+
+    addSlotCall(this: mut<Actions>, kind: ActionKind, type: TypeId, slot: SlotOperator,
+        declaration: DeclarationId, signature: TypeId, actuals: Environment | null): Action {
+        return this.slot.add(this.history, kind, type, new SlotCall(slot, declaration, signature, actuals));
+    }
+
+    addCoalesce(this: mut<Actions>, result: TypeId, present: TypeId, outcome: BranchOutcome): Action {
+        return this.coalesce.add(this.history, actCoalesce, result, new Coalesce(present, outcome));
+    }
+
+    addConditional(this: mut<Actions>, kind: ActionKind, type: TypeId, outcome: BranchOutcome): Action {
+        return this.conditional.add(this.history, kind, type, new Conditional(outcome));
+    }
+
+    addTypeTest(this: mut<Actions>, type: TypeId, target: PatternTarget, partition: Partition): Action {
+        return this.test.add(this.history, actTypeTest, type, new TypeTest(target, partition));
+    }
+
+    addPatternTarget(this: mut<Actions>, value: owned<PatternTarget>): Action {
+        const type = value.type;
+        return this.patternTarget.add(this.history, actPatternTarget, type, move(value));
+    }
+
+    addSuspension(this: mut<Actions>, kind: ActionKind, type: TypeId): Action {
+        return this.suspension.add(this.history, kind, type, new Suspension());
+    }
+
+    addResourceBuild(this: mut<Actions>, type: TypeId, resource: CoreDeclaration, signature: TypeId): Action {
+        return this.resource.add(this.history, actResourceBuild, type, new ResourceBuild(resource, signature));
+    }
+
+    addResourceTarget(this: mut<Actions>, value: owned<ResourceTarget>): Action {
+        const type = value.type;
+        return this.resourceTarget.add(this.history, actResourceTarget, type, move(value));
+    }
+
+    addResourceCall(this: mut<Actions>, type: TypeId, target: ResourceTarget): Action {
+        return this.resourceCall.add(this.history, actResourceCall, type, new ResourceCall(target));
+    }
+
+    addPayloadSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, storage: TypeId,
+        place: Place | null, guard: NodeId | null): Action {
+        return this.payload.add(this.history, kind, type, new PayloadSelection(storage, place, guard));
+    }
+
+    addArrayBuild(this: mut<Actions>, type: TypeId, collection: CoreDeclaration, requiredExtent: uint32 | null): Action {
+        const kind = requiredExtent === null || requiredExtent === 0 ? actFixedArrayZero : actFixedArrayElements;
+        return this.array.add(this.history, kind, type, new ArrayBuild(collection, requiredExtent));
+    }
+
+    addCollectionHead(this: mut<Actions>, value: owned<CollectionHead>): Action {
+        const kind = value.kind;
+        const type = value.type;
+        return this.collection.add(this.history, kind, type, move(value));
+    }
+
+    addFinFrom(this: mut<Actions>, value: owned<FinFrom>): Action {
+        const type = value.type;
+        return this.finFrom.add(this.history, actFinFrom, type, move(value));
+    }
+
+    addBranch(this: mut<Actions>, type: TypeId, outcome: BranchOutcome, refinement: owned<Refinements | null>): Action {
+        return this.branch.add(this.history, actBranch, type, new Branch(outcome, move(refinement)));
+    }
+
+    addProtection(this: mut<Actions>, type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean): Action {
+        return this.protection.add(this.history, actTry, type, new Protection(catches, finalizes, resumes, continues));
+    }
+
+    addCopyTarget(this: mut<Actions>, value: owned<CopyTarget>): Action {
+        const type = value.type;
+        return this.copyTarget.add(this.history, actCopyTarget, type, move(value));
+    }
+
+    addExplicitCopy(this: mut<Actions>, type: TypeId, target: CopyTarget): Action {
+        return this.explicitCopy.add(this.history, actExplicitCopy, type, new ExplicitCopy(target));
+    }
+
+    addMoveTarget(this: mut<Actions>, value: owned<MoveTarget>): Action {
+        const type = value.type;
+        return this.moveTarget.add(this.history, actMoveTarget, type, move(value));
+    }
+
+    addExplicitMove(this: mut<Actions>, target: MoveTarget, live: boolean): Action {
+        return this.explicitMove.add(this.history, actExplicitMove, target.type, new ExplicitMove(target, live));
+    }
+
+    addLocalAction(this: mut<Actions>, kind: ActionKind, type: TypeId, local: NodeId, storage: TypeId, access: ResultMode): Action {
+        return this.local.add(this.history, kind, type, new LocalAction(local, storage, access));
+    }
+
+    addMethodCall(this: mut<Actions>, type: TypeId, target: MethodSelection): Action {
+        return this.methodCall.add(this.history, actMethodCall, type, new MethodCall(target));
+    }
+
+    addMethodSelection(this: mut<Actions>, value: owned<MethodSelection>): Action {
+        const kind = value.kind;
+        const type = value.type;
+        return this.method.add(this.history, kind, type, move(value));
+    }
+
+    addConstruction(this: mut<Actions>, type: TypeId, initializer: Initializer | null): Action {
+        return this.construction.add(this.history, actConstruct, type, new Construction(initializer));
+    }
+
+    addFieldAction(this: mut<Actions>, kind: ActionKind, type: TypeId, field: DeclarationId): Action {
+        return this.fieldWrite.add(this.history, kind, type, new FieldAction(field));
+    }
+
+    addIndexSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, storage: TypeId, place: Place | null,
+        index: uint32 | null, bounded: boolean): Action {
+        return this.index.add(this.history, kind, type, new IndexSelection(storage, place, index, bounded));
+    }
+
+    addFieldSelection(this: mut<Actions>, kind: ActionKind, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null,
+        installation: ResultMode): Action {
+        return this.field.add(this.history, kind, type, new FieldSelection(field, storage, place, installation));
+    }
+
+    addArithmetic(this: mut<Actions>, kind: ActionKind, operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean): Action {
+        return this.arithmetic.add(this.history, kind, type, new Arithmetic(operator, domain, checked));
+    }
+
+    addOverflowAction(this: mut<Actions>, kind: ActionKind, scope: CoreDeclaration, type: TypeId): Action {
+        return this.overflow.add(this.history, kind, type, new OverflowAction(scope));
+    }
+
+    addNumericAction(this: mut<Actions>, type: TypeId, bits: NumericBits): Action {
+        return this.number.add(this.history, actNumeric, type, new NumericAction(bits));
+    }
+
+    addParameterAccess(this: mut<Actions>, kind: ActionKind, type: TypeId, parameter: uint32, storage: TypeId): Action {
+        return this.parameter.add(this.history, kind, type, new ParameterAccess(parameter, storage));
+    }
+
+    addNamedFunction(this: mut<Actions>, value: owned<NamedFunction>): Action {
+        const kind = value.kind;
+        const type = value.type;
+        return this.named.add(this.history, kind, type, move(value));
+    }
+
+    addSourceCall(this: mut<Actions>, result: TypeId, target: NamedFunction): Action {
+        return this.sourceCall.add(this.history, actSourceCall, result, new SourceCall(target));
+    }
+
+    addExternalCall(this: mut<Actions>, type: TypeId, target: NamedFunction, acknowledgement: NodeId | null): Action {
+        return this.externalCall.add(this.history, actExternalCall, type, new ExternalCall(target, acknowledgement));
+    }
+
+    addUnsafeAction(this: mut<Actions>, kind: ActionKind, type: TypeId, operation: CoreDeclaration): Action {
+        return this.unsafe.add(this.history, kind, type, new UnsafeAction(operation));
+    }
+
+    addValueCall(this: mut<Actions>, value: owned<ValueCall>): Action {
+        const type = value.type;
+        return this.valueCall.add(this.history, actValueCall, type, move(value));
+    }
+
+    addConversionTarget(this: mut<Actions>, value: owned<ConversionTarget>): Action {
+        const type = value.type;
+        return this.conversionTarget.add(this.history, actConversionTarget, type, move(value));
+    }
+
+    addConversion(this: mut<Actions>, result: TypeId, target: ConversionTarget, checked: boolean): Action {
+        return this.conversion.add(this.history, actConvert, result, new Conversion(target, checked));
+    }
+
+    addArrowInput(this: mut<Actions>, kind: ActionKind, type: TypeId, local: NodeId,
+        parameter: uint32, access: PassingMode): Action {
+        return this.arrow.add(this.history, kind, type, new ArrowInput(local, parameter, access));
+    }
+
+    addClosure(this: mut<Actions>, type: TypeId, moving: boolean): Action {
+        return this.closure.add(this.history, actClosure, type, new Closure(moving));
+    }
+
+    addMoveClosure(this: mut<Actions>, target: MoveTarget): Action {
+        return this.moveClosure.add(this.history, actMoveClosure, target.type, new MoveClosure(target));
+    }
+
+    functionTarget(action: owned<Action>): borrow<NamedFunction> {
+        if (action.kind.same(actSourceCall)) return this.sourceCall.get(action).target;
+        if (action.kind.same(actExternalCall)) return this.externalCall.get(action).target;
+        return this.named.get(action);
+    }
+
+    targetType(action: Action): TypeId {
+        if (action.kind.same(actMethodCall)) return this.methodCall.get(action).target.type;
+        if (action.kind.same(actSourceCall) || action.kind.same(actExternalCall)) return this.functionTarget(action).type;
+        if (action.kind.same(actResourceCall)) return this.resourceCall.get(action).target.type;
+        if (action.kind.same(actFinFrom)) return this.finFrom.get(action).target.type;
+        if (action.kind.same(actTypeTest)) return this.test.get(action).target.type;
+        if (action.kind.same(actExplicitCopy)) return this.explicitCopy.get(action).target.type;
+        if (action.kind.same(actConvert)) return this.conversion.get(action).target.type;
+        if (action.kind.same(actComptime)) return this.comptime.get(action).target.type;
+        if (action.kind.same(actExplicitMove)) return this.explicitMove.get(action).target.type;
+        if (action.kind.same(actMoveClosure)) return this.moveClosure.get(action).target.type;
+        throw new Error("Missing operation target");
+    }
+
+    coreOperation(action: Action): CoreId {
+        if (this.unsafe.accepts(action.kind)) return this.unsafe.get(action).operation;
+        if (action.kind.same(actCopyTarget)) return this.copyTarget.get(action).operation;
+        if (action.kind.same(actMoveTarget)) return this.moveTarget.get(action).operation;
+        if (action.kind.same(actPatternTarget)) return this.patternTarget.get(action).operation;
+        if (action.kind.same(actComptimeTarget)) return this.comptimeTarget.get(action).operation;
+        if (action.kind.same(actComptime)) return this.comptime.get(action).target.operation;
+        if (action.kind.same(actTypeTest)) return this.test.get(action).target.operation;
+        if (action.kind.same(actExplicitMove)) return this.explicitMove.get(action).target.operation;
+        if (action.kind.same(actMoveClosure)) return this.moveClosure.get(action).target.operation;
+        if (action.kind.same(actExplicitCopy)) return this.explicitCopy.get(action).target.operation;
+        throw new Error("Missing core operation");
+    }
+
+    storageOf(action: Action): TypeId {
+        if (this.local.accepts(action.kind)) return this.local.get(action).storage;
+        if (this.parameter.accepts(action.kind)) return this.parameter.get(action).storage;
+        if (this.field.accepts(action.kind)) return this.field.get(action).storage;
+        if (this.index.accepts(action.kind)) return this.index.get(action).storage;
+        if (this.payload.accepts(action.kind)) return this.payload.get(action).storage;
+        throw new Error("Operation has no storage");
+    }
+
+    placeOf(action: Action): Place | null {
+        if (this.field.accepts(action.kind)) return this.field.get(action).place;
+        if (this.index.accepts(action.kind)) return this.index.get(action).place;
+        if (this.payload.accepts(action.kind)) return this.payload.get(action).place;
+        throw new Error("Operation has no place");
+    }
+
+    resultCopyOf(action: Action): boolean {
+        if (this.sourceCall.accepts(action.kind)) return this.sourceCall.get(action).resultCopy;
+        if (this.methodCall.accepts(action.kind)) return this.methodCall.get(action).resultCopy;
+        if (this.externalCall.accepts(action.kind)) return this.externalCall.get(action).resultCopy;
+        if (this.valueCall.accepts(action.kind)) return this.valueCall.get(action).resultCopy;
+        if (this.slot.accepts(action.kind)) return this.slot.get(action).resultCopy;
+        throw new Error("Operation has no resultCopy");
+    }
+
+    parameterOf(action: Action): uint32 {
+        if (this.parameter.accepts(action.kind)) return this.parameter.get(action).parameter;
+        if (this.arrow.accepts(action.kind)) return this.arrow.get(action).parameter;
+        throw new Error("Operation has no parameter");
+    }
+
+    outcomeOf(action: Action): BranchOutcome {
+        if (this.conditional.accepts(action.kind)) return this.conditional.get(action).outcome;
+        if (this.branch.accepts(action.kind)) return this.branch.get(action).outcome;
+        if (this.coalesce.accepts(action.kind)) return this.coalesce.get(action).outcome;
+        throw new Error("Operation has no outcome");
+    }
+
+    actualsOf(action: Action): Environment | null {
+        if (this.named.accepts(action.kind)) return this.named.get(action).actuals;
+        if (this.method.accepts(action.kind)) return this.method.get(action).actuals;
+        if (this.slot.accepts(action.kind)) return this.slot.get(action).actuals;
+        throw new Error("Operation has no actuals");
+    }
+
+    signatureOf(action: Action): TypeId {
+        if (this.slot.accepts(action.kind)) return this.slot.get(action).signature;
+        if (this.valueCall.accepts(action.kind)) return this.valueCall.get(action).signature;
+        if (this.resource.accepts(action.kind)) return this.resource.get(action).signature;
+        throw new Error("Operation has no signature");
+    }
+
+    localOf(action: Action): NodeId {
+        if (this.local.accepts(action.kind)) return this.local.get(action).local;
+        if (this.arrow.accepts(action.kind)) return this.arrow.get(action).local;
+        throw new Error("Operation has no local");
+    }
+
+    fieldOf(action: Action): DeclarationId {
+        if (this.field.accepts(action.kind)) return this.field.get(action).field;
+        if (this.fieldWrite.accepts(action.kind)) return this.fieldWrite.get(action).field;
+        throw new Error("Operation has no field");
+    }
+
+    policyOf(action: Action): ArithmeticPolicy {
+        if (this.arithmetic.accepts(action.kind)) return this.arithmetic.get(action).policy;
+        if (this.conversion.accepts(action.kind)) return this.conversion.get(action).policy;
+        throw new Error("Operation has no policy");
+    }
+
+    collectionOf(action: Action): CoreId {
+        if (this.collection.accepts(action.kind)) return this.collection.get(action).collection;
+        if (this.array.accepts(action.kind)) return this.array.get(action).collection;
+        throw new Error("Operation has no collection");
+    }
+
+    operatorOf(action: Action): NumericOperator {
+        if (this.arithmetic.accepts(action.kind)) return this.arithmetic.get(action).operator;
+        if (this.slot.accepts(action.kind)) return this.slot.get(action).operator;
+        throw new Error("Operation has no operator");
+    }
+}
+
+export function sourceDeclaration(ops: Actions, action: Action): DeclarationId | null {
+    if (action.kind.same(actSourceCall)) return ops.sourceCall.get(action).target.declaration;
+    if (action.kind.same(actMethodCall)) return ops.methodCall.get(action).target.declaration;
+    if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) return ops.slot.get(action).declaration;
+    if (action.kind.same(actConstruct)) {
+        const initializer = ops.construction.get(action).initializer;
+        if (initializer !== null) return initializer.declaration;
+    }
     return null;
 }
 
-export function selectedTypeArguments(action: Action): Environment | null {
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
-        || action.kind === "MethodTarget" || action.kind === "MethodName"
-        || action.kind === "FunctionTarget" || action.kind === "ExternalTarget") return action.actuals;
-    if (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "MethodCall") return action.target.actuals;
+export function selectedTypeArguments(ops: Actions, action: Action): Environment | null {
+    if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)
+        || action.kind.same(actMethodTarget) || action.kind.same(actMethodName)
+        || action.kind.same(actFunctionTarget) || action.kind.same(actExternalTarget)) return ops.actualsOf(action);
+    if (action.kind.same(actSourceCall) || action.kind.same(actExternalCall)) return ops.functionTarget(action).actuals;
+    if (action.kind.same(actMethodCall)) return ops.methodCall.get(action).target.actuals;
     throw new Error("No named selection");
 }
 
-export function selectedSignature(action: Action): TypeId | null {
-    if (action.kind === "FinFrom" || action.kind === "MethodCall" || action.kind === "SourceCall"
-        || action.kind === "ResourceCall" || action.kind === "ExternalCall" || action.kind === "TypeTest"
-        || action.kind === "ExplicitCopy" || action.kind === "Convert") {
-        return action.target.type;
+export function selectedSignature(ops: Actions, action: Action): TypeId | null {
+    if (action.kind.same(actFinFrom) || action.kind.same(actMethodCall) || action.kind.same(actSourceCall)
+        || action.kind.same(actResourceCall) || action.kind.same(actExternalCall) || action.kind.same(actTypeTest)
+        || action.kind.same(actExplicitCopy) || action.kind.same(actConvert)) {
+        return ops.targetType(action);
     }
-    if (action.kind === "Construct") return action.initializer === null ? null : action.initializer.signature;
-    if (action.kind === "ResourceBuild" || action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
-        || action.kind === "ValueCall") {
-        return action.signature;
+    if (action.kind.same(actConstruct)) {
+        const initializer = ops.construction.get(action).initializer;
+        return initializer === null ? null : initializer.signature;
+    }
+    if (action.kind.same(actResourceBuild) || action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)
+        || action.kind.same(actValueCall)) {
+        return ops.signatureOf(action);
     }
     return null;
 }

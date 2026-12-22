@@ -1,3 +1,4 @@
+import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
     formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias, formTypeArguments,
     formTypeHead, formValueName } from "../syntax/forms.js";
@@ -222,11 +223,11 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         const action = builder.action(site);
         if (action === null) throw new Error("Missing bound operation");
         let valid: boolean;
-        if (action.kind === "ExternalCall") {
-            const target = action.target;
+        if (action.kind.same(actExternalCall)) {
+            const target = builder.ops.externalCall.get(action).target;
             valid = checkConditions(syntax, builder, headers, expansion.facts, site, target, reports);
-        } else if (action.kind === "Compound" || action.kind === "Arithmetic") {
-            const domain = action.domain;
+        } else if (action.kind.same(actCompound) || action.kind.same(actArithmetic)) {
+            const domain = builder.ops.arithmetic.get(action).domain;
             valid = checkCount(syntax, builder, headers, expansion.facts, site, domain, reports);
         } else valid = checkIndex(syntax, builder, headers, expansion.facts, site, expansion.specialization, reports);
         if (!valid) {

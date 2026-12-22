@@ -1,3 +1,5 @@
+import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actFunctionValue, actIndexCopy, actIndexPlace,
+    actIndexRead, actLocalCopy, actLocalRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
 import { CaptureId, type NodeId } from "../model/ids.js";
@@ -122,7 +124,7 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         if (inherited !== null) skip = plan.at(inherited).depth;
     }
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
-    let place = inherited === null || outer === null ? owner.address(builder.decision(node))
+    let place = inherited === null || outer === null ? owner.address(builder.ops, builder.decision(node))
         : calls.captures.address(outer, inherited);
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
@@ -131,14 +133,14 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         const value: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
         const step = builder.decision(calls.captures.projection(rest - 1));
         let position: uint32;
-        if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
+        if (step.kind.same(actFieldRead) || step.kind.same(actFieldPlace) || step.kind.same(actFieldCopy)) {
             if (value.fields === null) throw new Error("Missing captured field");
-            position = builder.bindings.fieldPosition(value.fields.declaration, step.field);
-        } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
-            && step.index !== null) {
-            if (step.index >= value.count) throw new Error("Unvalidated fixed index");
+            position = builder.bindings.fieldPosition(value.fields.declaration, builder.ops.field.get(step).field);
+        } else if (step.kind.same(actIndexRead) || step.kind.same(actIndexCopy) || step.kind.same(actIndexPlace)) {
+            const index = builder.ops.index.get(step).index;
+            if (index === null || index >= value.count) throw new Error("Unvalidated fixed index");
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
-            position = step.index;
+            position = index;
         } else throw new Error("Missing retained projection");
         place = value.binding(position) ?? Location.element(id, position);
     }
@@ -150,22 +152,23 @@ function create(syntax: Syntax, builder: BodyBuilder, types: Types,
     const action = builder.decision(frame.node);
     const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
     if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
-    if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
-    if (action.kind !== "Closure") throw new Error("Missing closure");
+    if (action.kind.same(actFunctionValue)) return new Callable(type, frame.node, null, null);
+    if (!action.kind.same(actClosure)) throw new Error("Missing closure");
     const creator = frame.specialization;
-    if (action.captures === null || action.captures.count() === 0) return new Callable(type, frame.node, creator, null);
+    const plan: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
+    if (plan === null || plan.count() === 0) return new Callable(type, frame.node, creator, null);
     if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
     if (calls.captures === null) calls.captures = new CaptureStore();
-    const key = calls.captures.create(frame.node, action.captures.count());
+    const key = calls.captures.create(frame.node, plan.count());
     const owner = frame.environment;
-    for (let slot: uint32 = 0; owner !== null && slot < action.captures.count(); slot += 1) {
+    for (let slot: uint32 = 0; owner !== null && slot < plan.count(); slot += 1) {
         if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return null;
-        const capture = action.captures.at(slot);
+        const capture = plan.at(slot);
         const node = calls.captures.trace(syntax, capture, frame.site, reports);
         if (node === null) return null;
         const place = root(calls, builder, node, capture, owner, frame.site, reports);
         if (place === null) return null;
-        if (action.moving) {
+        if (builder.ops.closure.get(action).moving) {
             const moved = calls.take(place);
             if (moved === null || calls.captures === null) throw new Error("Missing moved capture");
             calls.captures.acquire(key, true, moved);
@@ -184,16 +187,15 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     if (frame.environment !== null || key === null) return true;
     if (calls.captures === null) throw new Error("Missing capture storage");
     const action = builder.decision(frame.node);
-    if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
-    const plan: borrow<CapturePlan> = action.captures;
+    const plan: borrow<CapturePlan> = builder.capturePlan(frame.node);
     if (frame.next !== 0) {
-        if (action.moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
+        if (builder.ops.closure.get(action).moving || plan.at(frame.next - 1).writes) throw new Error("Non-reading static capture");
         calls.captures.acquire(key, false, frame.takeCapture());
     }
     if (frame.next === plan.count()) return true;
     if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
     const capture = plan.at(frame.next);
-    if (action.moving || capture.writes || capture.depth !== 0) return false;
+    if (builder.ops.closure.get(action).moving || capture.writes || capture.depth !== 0) return false;
     const use = builder.decision(capture.site);
-    return use.kind === "LocalRead" || use.kind === "LocalCopy";
+    return use.kind.same(actLocalRead) || use.kind.same(actLocalCopy);
 }

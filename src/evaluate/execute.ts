@@ -364,10 +364,10 @@ export class Activation {
                 const edge = jumpExit(kind);
                 if (edge === null) return site;
                 const jump = builder.action(site);
-                if (jump === null || jump.kind !== jumpKind(edge)) throw new Error("Missing checked loop edge");
+                if (jump === null || !jump.kind.same(jumpKind(edge))) throw new Error("Missing checked loop edge");
                 this.exit = edge;
                 this.jump = site;
-                this.target = jump.target;
+                this.target = builder.ops.jump.get(jump).target;
             }
         }
         return null;
