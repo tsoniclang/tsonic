@@ -1,4 +1,4 @@
-import { type DeclarationId, type InstanceId, type NodeId, type TypeId, WitnessId } from "../model/ids.js";
+import { WitnessId, instanceKey, type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../model/ids.js";
 import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -114,7 +114,7 @@ export class Interfaces {
     }
 
     witness(instance: InstanceId | null, site: NodeId): WitnessId | null {
-        const key = this.links.lookup(instance === null ? 0 : instance.key(), site.index());
+        const key = this.links.lookup(instanceKey(instance), site.index());
         return key === null ? null : new WitnessId(key);
     }
 
@@ -126,7 +126,7 @@ export class Interfaces {
         if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner));
         const witness = rowAt(this.witnesses, key);
         if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
-        const previous = this.links.insert(instance === null ? 0 : instance.key(), site.index(), key);
+        const previous = this.links.insert(instanceKey(instance), site.index(), key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");
         return new WitnessId(key);
     }

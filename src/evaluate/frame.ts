@@ -17,7 +17,7 @@ import type { Calls } from "./slots.js";
 import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type Action, type Actions, type LocalAction } from "../check/operations.js";
-import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
+import { instanceKey, type InstanceId, type NodeId, type TypeId, type WitnessId } from "../model/ids.js";
 import type { OperationFault, Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
@@ -287,7 +287,7 @@ export class Frame {
         if (action.kind.same(actDeclareLocal)) return null;
         if (action.kind.same(actBindLocal) && this.next === 0) this.next = syntax.childCount(this.node) - 1;
         if (action.kind.same(actComptime) && ((!required && !builder.preparation.trial())
-            || builder.ops.comptime.get(action).ready(this.specialization === null ? 0 : this.specialization.key()) !== null)) return null;
+            || builder.ops.comptime.get(action).ready(instanceKey(this.specialization)) !== null)) return null;
         if (action.kind.same(actConstantRead)) {
             const definition = builder.ops.constantRead.get(action).definition;
             return required && initializers && this.next === 0 && builder.action(definition) === null ? syntax.constantValue(definition) : null;
@@ -548,7 +548,7 @@ export class Frame {
             if (this.environment === null) throw new Error("Missing parameter activation");
             return calls.parameter(builder.constants, this.environment, builder.ops.parameter.get(action).parameter);
         }
-        if (action.kind.same(actComptime)) return builder.ops.comptime.get(action).ready(this.specialization === null ? 0 : this.specialization.key()) ?? right;
+        if (action.kind.same(actComptime)) return builder.ops.comptime.get(action).ready(instanceKey(this.specialization)) ?? right;
         if (action.kind.same(actNumeric)) return result(builder.ops, types, action, builder.ops.number.get(action).bits);
         if (action.kind.same(actStaticRead)) {
             if (this.specialization === null) return null;

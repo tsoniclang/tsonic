@@ -1,6 +1,6 @@
 import { NodeList } from "../model/id-lists.js";
 import { Interfaces } from "./interfaces.js";
-import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } from "../model/ids.js";
+import { InstanceId, TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
@@ -253,12 +253,12 @@ export class Instances {
     }
 
     retain(this: mut<Instances>, source: InstanceId | null, node: NodeId, target: Destination): void {
-        if (this.edges.insert(source === null ? 0 : source.key(), node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
+        if (this.edges.insert(instanceKey(source), node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
         appendRow(this.targets, target);
     }
 
     target(source: InstanceId | null, node: NodeId): Destination | null {
-        const index = this.edges.lookup(source === null ? 0 : source.key(), node.index());
+        const index = this.edges.lookup(instanceKey(source), node.index());
         return index === null ? null : rowAt(this.targets, index);
     }
 

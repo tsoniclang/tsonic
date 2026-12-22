@@ -75,7 +75,7 @@ export class Candidates {
     }
 
     count(): uint32 {
-        if (this.first === null) return 1 + (this.rest === null ? 0 : rowCount(this.rest));
+        if (this.first === null) return this.rest === null ? 1 : rowCount(this.rest) + 1;
         return this.second === null ? this.first.count() : this.first.count() + this.second.count();
     }
 

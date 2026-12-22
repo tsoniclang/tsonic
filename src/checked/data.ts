@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import type { EntryId } from "../model/ids.js";
 import type { Choice } from "../platform/choice.js";
-import type { owned, uint32 } from "../platform/core.js";
+import { move, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { References } from "./references.js";
@@ -27,9 +27,9 @@ export class ProgramData {
     constructor(bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>,
         selected: owned<Choice<ApplicationEntry, Uint32Vector>>) {
         this.refs = new References();
-        this.bindings = bindings;
-        this.headers = headers;
-        this.bodies = bodies;
-        this.selected = selected;
+        this.bindings = move(bindings);
+        this.headers = move(headers);
+        this.bodies = move(bodies);
+        this.selected = move(selected);
     }
 }

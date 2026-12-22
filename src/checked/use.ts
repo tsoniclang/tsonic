@@ -39,7 +39,7 @@ import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
 import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, selectedSignature, selectedTypeArguments, sourceDeclaration, type ValueCall } from "../check/operations.js";
 import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
-import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
+import { instanceKey, type ContextId, type DeclarationId, type NodeId, type TypeId, type WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
     opGreater, opGreaterEqual, opPositive, opNegate, opComplement, modeExact, modeWrapping, modeChecked, modeIEEE }
@@ -576,7 +576,7 @@ export class CheckedUse {
             return new CheckedConstant(this.#data, this.#data.bodies.ops.constant.get(definition).value);
         }
         if (action !== null && action.kind.same(actComptime)) {
-            const value = this.#data.bodies.ops.comptime.get(action).ready(key === null ? 0 : key.key());
+            const value = this.#data.bodies.ops.comptime.get(action).ready(instanceKey(key));
             if (value !== null) return new CheckedConstant(this.#data, value);
         }
         throw new Error("Not a materialized constant");

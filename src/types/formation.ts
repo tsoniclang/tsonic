@@ -10,7 +10,7 @@ import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -340,7 +340,7 @@ export class Types {
     ownedBinding(): ResultBindingId { return this.bindings.owned; }
 
     internBinding(this: mut<Types>, binding: owned<ResultBinding>): ResultBindingId {
-        return this.bindings.intern(binding);
+        return this.bindings.intern(move(binding));
     }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
@@ -525,7 +525,7 @@ export class Types {
     }
 
     sequence(items: Environment | null, receiver: TypeId | null): uint32 | null {
-        const prefix = items === null ? 0 : items.domain;
+        const prefix: uint32 = items === null ? 0 : items.domain;
         return receiver === null ? prefix : this.prefixes.lookup(prefix, receiver.index());
     }
 
@@ -548,9 +548,9 @@ export class Types {
     }
 
     environment(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList, self: TypeId | null): Environment {
-        if (this.environments === null) throw new Error("Closed substitutions");
         const domain = this.internSequence(argumentsList);
         const key = self === null ? domain : this.extendSequence(domain, self);
+        if (this.environments === null) throw new Error("Closed substitutions");
         const next = rowCount(this.environments.rows);
         const prior = self === null ? this.environments.ordinary.insert(owner.index(), key, next)
             : this.environments.claims.insert(owner.index(), key, next);
@@ -617,8 +617,10 @@ export class Types {
     }
 
     errorType(this: mut<Types>): TypeId {
-        if (this.error === null) this.error = this.library(kindError, new TypeList());
-        return this.error;
+        if (this.error !== null) return this.error;
+        const type = this.library(kindError, new TypeList());
+        this.error = type;
+        return type;
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {

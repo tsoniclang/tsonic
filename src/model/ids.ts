@@ -31,7 +31,10 @@ export class InstanceId implements ImplicitlyCopyable {
     }
 
     index(): uint32 { return this.position; }
-    key(): uint32 { return this.position + 1; }
+}
+
+export function instanceKey(id: InstanceId | null): uint32 {
+    return id === null ? 0 : id.index() + 1;
 }
 
 export class ModuleId implements ImplicitlyCopyable {

@@ -8,7 +8,7 @@ import { activeExpansion, failedExpansion, queuedExpansion } from "../check/inst
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/operations.js";
-import type { InstanceId, NodeId } from "../model/ids.js";
+import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
 import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -493,7 +493,7 @@ export class ScalarFacts {
                 }
                 const inputAction = builder.decision(child);
                 const specialization = environment === null ? this.owner : run.calls.at(environment).specialization;
-                if (request !== null && inputAction.kind.same(actComptime) && builder.ops.comptime.get(inputAction).ready(specialization === null ? 0 : specialization.key()) === null) {
+                if (request !== null && inputAction.kind.same(actComptime) && builder.ops.comptime.get(inputAction).ready(instanceKey(specialization)) === null) {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
                 }
                 if (!eligible(builder.ops, syntax, headers.types(), inputAction, request !== null && !staticInput, environment !== null, builder.instances, specialization)) {
@@ -542,7 +542,7 @@ export class ScalarFacts {
             }
             const copies = request !== null && frame.copies(builder.ops, action);
             const materialize = request !== null && action.kind.same(actComptime)
-                && builder.ops.comptime.get(action).ready(frame.specialization === null ? 0 : frame.specialization.key()) === null;
+                && builder.ops.comptime.get(action).ready(instanceKey(frame.specialization)) === null;
             if (value === "ShiftRange" || value === "Overflow" || value === "ZeroDivisor" || value === "ConversionRange" || value === "Bounds") {
                 if (request !== null) {
                     if (frame.staticInput) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
@@ -695,7 +695,7 @@ export class ScalarFacts {
         if (!reports.admitOperation(site)) return false;
         const action = builder.action(node);
         if (action === null || !action.kind.same(actComptime)) throw new Error("Expected explicit request");
-        if (builder.ops.comptime.get(action).ready(this.owner === null ? 0 : this.owner.key()) !== null) return true;
+        if (builder.ops.comptime.get(action).ready(instanceKey(this.owner)) !== null) return true;
         if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
         return this.read(syntax, builder, headers, node, reports, node, site, false) !== null;
     }

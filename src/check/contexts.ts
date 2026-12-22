@@ -34,7 +34,7 @@ import { FailureChecks } from "./failures.js";
 import { editLast } from "../platform/stack.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
-import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId, instanceKey, type InstanceId } from "../model/ids.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -1003,7 +1003,7 @@ export class BodyBuilder {
         if (this.definitions === null) throw new Error("Closed bodies");
         let action = this.sites.decision(node);
         if (!action.kind.same(actComptime)) throw new Error("Missing compile-time operation");
-        this.ops.comptime.edit(action).resolve(instance === null ? 0 : instance.key(), value);
+        this.ops.comptime.edit(action).resolve(instanceKey(instance), value);
     }
 
     reachSuspension(this: mut<BodyBuilder>, node: NodeId): void {

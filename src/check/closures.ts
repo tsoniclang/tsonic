@@ -96,8 +96,10 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
         const parameter = syntax.parameter(site, slot);
         const input = types.parameterType(type, slot);
         const access = types.parameterAccess(type, slot);
-        builder.decide(parameter, builder.ops.addArrowInput(actArrowParameter, input, parameter, slot, access));
-        builder.decide(syntax.child(parameter, 0), builder.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access));
+        const binding = builder.ops.addArrowInput(actArrowParameter, input, parameter, slot, access);
+        builder.decide(parameter, binding);
+        const name = builder.ops.addArrowInput(actArrowParameterName, input, parameter, slot, access);
+        builder.decide(syntax.child(parameter, 0), name);
     }
     return builder.ops.addClosure(type, moving);
 }
@@ -128,8 +130,10 @@ export class PendingArrow implements ImplicitlyCopyable {
         if (this.movement !== null) {
             const target = new MoveTarget(type, this.movement);
             const site = builder.groups(syntax, syntax.child(leaf, 0), type);
-            builder.decide(site, builder.ops.addMoveTarget(target));
-            builder.decide(leaf, builder.ops.addMoveClosure(target));
+            const operation = builder.ops.addMoveTarget(target);
+            builder.decide(site, operation);
+            const moved = builder.ops.addMoveClosure(target);
+            builder.decide(leaf, moved);
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }
         if (leaf.index() !== this.site.index()) throw new Error("Crossed arrow literal");

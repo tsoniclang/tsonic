@@ -8,7 +8,7 @@ import { formArrow, formConst, formExternalFunction, formParameter, formThrow } 
 import { exitThrow, exitReturn } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
+import { NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -233,7 +233,7 @@ class Affinity {
     }
 
     call(this: mut<Affinity>, definition: NodeId, instance: InstanceId | null): void {
-        if (this.visited.insert(definition.index(), instance === null ? 0 : instance.key(), 0) === null) {
+        if (this.visited.insert(definition.index(), instanceKey(instance), 0) === null) {
             appendRow(this.pending, new Invocation(definition, instance));
         }
     }
@@ -265,8 +265,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instance === null
-                ? 0 : instance.key(), 0) !== null) return true;
+            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instanceKey(instance), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = builder.ops.closure.get(closure).captures;

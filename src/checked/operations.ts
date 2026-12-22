@@ -84,7 +84,8 @@ function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, ar
             }
             root = syntax.ungroup(syntax.child(root, 0));
         }
-        if (plan.position(root) !== slot) throw new Error("Crossed capture root");
+        const position = plan.position(root);
+        if (position === null || position !== slot) throw new Error("Crossed capture root");
         writes = writes || capture.writes;
     }
     if (next !== plan.count() || writes !== plan.writes) throw new Error("Invalid environment");
@@ -756,8 +757,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
                 const node = syntax.child(list, 0);
                 const extent = bodies.actionTypeAt(node) ?? headers.typeAt(node);
-                const absent = types.kind(types.alternative(operation.type, 0)).same(kindAbsence) ? 0 : 1;
-                const bounded = types.alternative(operation.type, 1 - absent);
+                const absent: uint32 = types.kind(types.alternative(operation.type, 0)).same(kindAbsence) ? 0 : 1;
+                const bounded = types.alternative(operation.type, absent === 0 ? 1 : 0);
                 if (!types.kind(types.alternative(operation.type, absent)).same(kindAbsence) || !types.kind(bounded).same(kindFin)
                     || extent === null || types.argument(bounded, 0).index() !== extent.index()) throw new Error("Crossed Fin extent");
             }
@@ -882,7 +883,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
             const expected = headers.types().parameterType(body.callableType(), bodies.ops.parameter.get(operation).parameter);
             const target = bindings.expressionValue(declaration, site);
-            if (target === null || target.slot() !== bodies.ops.parameter.get(operation).parameter
+            const position = target === null ? null : target.slot();
+            if (position === null || position !== bodies.ops.parameter.get(operation).parameter
                 || expected.index() !== bodies.ops.parameter.get(operation).storage.index()) throw new Error("Crossed parameter access");
         }
     }
