@@ -18,7 +18,7 @@ import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
-import { builtin, readType, typeParameters } from "./types.js";
+import { builtin, readBound, readResult, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
 import { SyntaxBuilder } from "./builder.js";
@@ -127,7 +127,7 @@ class Parser {
         if (!this.scanner.scan(reports) || !this.parameters(events, form.same(formMethod) || form.same(formRequirement), reports)) return false;
         if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Result", false);
         if (!this.scanner.scan(reports)) return false;
-        if (!readType(this.scanner, events, reports, "Result", 0)) return false;
+        if (!readResult(this.scanner, events, reports, 0)) return false;
         if (form.same(formExternalFunction)) {
             if (!this.scanner.kind().same(tokenSemicolon) && !this.scanner.kind().same(tokenEnd) && !this.scanner.lineBefore()) {
                 return failure(this.scanner, reports, "Semicolon", "Declaration", false);
@@ -258,7 +258,7 @@ class Parser {
                 return failure(this.scanner, reports, "Type", "Class", false);
             }
             if (!reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
-            if (!readType(this.scanner, events, reports, "Constraint", 0)) return false;
+            if (!readBound(this.scanner, events, reports, "Constraint", 0)) return false;
             if (!this.scanner.kind().same(tokenComma)) break;
         }
         const end = events.lastEnd();

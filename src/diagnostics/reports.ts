@@ -28,6 +28,9 @@ function compareFindings(first: Finding, second: Finding): int32 {
     return compareSpans(left, right);
 }
 
+// A project may request a smaller limit than the host can accommodate.
+export const maximumNesting: uint32 = 128;
+
 export class TrialFindings {
     readonly count: uint32;
     readonly depth: uint32;
@@ -120,7 +123,7 @@ export class Reports {
         this.diagnostics = new Counter(budgetDiagnostics, limits.diagnostics());
         this.work = move(work);
         this.instances = new Counter(budgetInstances, limits.instances());
-        this.depth = limits.depth();
+        this.depth = limits.depth() < maximumNesting ? limits.depth() : maximumNesting;
         const evaluation = limits.evaluation();
         this.frames = evaluation.frames();
         this.steps = new Counter(budgetEvaluationSteps, evaluation.steps());

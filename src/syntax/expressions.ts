@@ -18,7 +18,7 @@ import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.
 import type { Completions } from "./events.js";
 import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import { readType } from "./types.js";
+import { readResult, readType, readTypeArgument } from "./types.js";
 
 function binary(kind: Terminal): SyntaxForm | null {
     if (kind.same(tokenPlus)) return formAdd;
@@ -127,7 +127,7 @@ function typeArguments(scanner: mut<Scanner>, events: mut<Completions>, depth: u
     reports: mut<Reports>): uint32 | null {
     if (!reports.enter(chargeType, depth, scanner.span()) || !scanner.scan(reports)) return null;
     while (true) {
-        if (!readType(scanner, events, reports, "Expression", depth + 1)) return null;
+        if (!readTypeArgument(scanner, events, reports, depth + 1)) return null;
         if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return null;
         if (scanner.kind().same(tokenGreater)) break;
@@ -200,7 +200,7 @@ function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
     if (!scanner.scan(reports)) return false;
     if (scanner.kind().same(tokenColon)) {
         if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
-            || !readType(scanner, events, reports, "Result", depth)) return false;
+            || !readResult(scanner, events, reports, depth)) return false;
     }
     const arrow = scanner.kind().same(tokenArrow);
     if (!arrow || scanner.lineBefore()) return failure(scanner, reports, "Arrow", "Expression", arrow);
