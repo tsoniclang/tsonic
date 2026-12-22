@@ -16,7 +16,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/outcome | the union `Outcome`, `Trail` | |
 | evaluate/result | the result of an evaluation as constants | |
 | evaluate/frame | `Frame`: one running body with its slots | control |
-| evaluate/flags | for each body, which flags an edge sets and clears. The flags of the running bodies. | |
+| evaluate/flags | for each body, which flags an edge changes and which flags belong to a scope. The flags of the running bodies. | |
 | evaluate/activity | the unions `Activity` and `Goal`, `Departure` | |
 | evaluate/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/location | the step from a place to its location, and reading and writing there | |
@@ -117,7 +117,7 @@ The machine has one list of activities. The last one is running.
 | `Activity` | Waits for |
 | --- | --- |
 | `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/walk`. |
-| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. |
+| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. Only a departure ends it. |
 | `InChoice` | the end of the selected block |
 | `InLoop(loop, part)` | the end of body or step |
 | `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |
@@ -129,7 +129,7 @@ The machine has one list of activities. The last one is running.
 | `Hooked` | the end of a hook |
 | `Requested` | the end of the body that is evaluated |
 
-An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on.
+An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
 
 **A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit`, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
 
@@ -146,9 +146,11 @@ An activity that is the last one, and is not `Steps` or a list, sees that what w
 
 The machine never works out what to release. It looks for the row `(scope, edge)`, and a missing row means an empty list. After an error in a release the row for the way `released` is used where the first edge has none, as described in section 5 of [Core and Program](00-core-and-program.md).
 
-**Flags.** Before a body with flags runs for the first time, `flags` turns its lists of edges into a table by operation. Each frame has the state of its flags. An edge changes them when control goes over it: before the releases on this edge, and for `released` when the error takes over.
+**Flags.** Before a body with flags runs for the first time, `flags` makes two tables from its facts: the changes by operation, and the flags by scope. Each frame has the state of its flags. The flags of a scope are cleared when control enters it. An edge changes flags when control goes over it: before the releases on this edge, and for `released` when the error takes over. A change with `unless` needs the state before the operation. A flag that is named there has no such change itself, so the changes with `unless` come first and see the old state.
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
+
+**A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.
 
 ## 5. Releases
 
