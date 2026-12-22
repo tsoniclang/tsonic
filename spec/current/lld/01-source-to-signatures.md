@@ -1,0 +1,246 @@
+# 1. Source to signatures
+
+[Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md)
+
+A project can contain files that no root reaches. Check the inventory first. Then discover reachable files, parse each once, resolve their names together and form declaration headers. A missing name in a reached body is an error even if the expression cannot execute. No body is executed to discover a name.
+
+## 1. Inputs and results
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Admission | Source records, roots, package routes, provider contracts and limits | An `AdmittedProject`, an input issue or the first refusal |
+| `Closure.discover` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
+| `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
+| `bindProject` | Owned syntax, closure, prelude selection and reports | `Bindings` with declarations, scopes, links and resolved references |
+| `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
+| Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
+
+A failed production drops its local events. Recovery retains earlier complete items and the first failing span. A capacity or budget refusal ends the pass immediately. Recoverable findings may accumulate in source order. No failed header is an applicable candidate. An open header task has an explicit prerequisite. Its eventual driver belongs to the program stage.
+
+File names below are relative to `src` and omit `.ts`. The last column gives a boundary for each file.
+
+## 2. Base and source
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| base/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
+| base/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
+| base/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
+| base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
+| base/uint32-vector | Bounded words with used length, append, replace and truncate | semantic sentinels |
+| base/pair-index | Exact ordered pairs, collision chains and replacement | interpreting a key |
+| base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/order | Stable index merge, ties retain input order | moving input rows |
+| base/range | Check a slice without overflowing its end | allocation |
+| base/digits | Digit and radix recognition | choosing a numeric type |
+| base/stack | Mutable access to the last element | owning the stack |
+| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, contracts)` | module lookup |
+| source/catalog | Key arena, transferable unit table, roots, routes and limits | parsing unreachable files |
+| source/span | Module key and half-open UTF-16 interval, comparison | line lookup |
+| source/cursor | Byte and UTF-16 offsets and line starts. Restore all three from a mark | token classification |
+| source/position | `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
+| source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
+| source/external | Revision, operation start, ordered rules and effects | choosing a host provider |
+| source/parameter | Normal and failure writes, retention, callback and condition, with obligation only on a residual condition | accepting unchecked parameter text as evidence |
+| source/provider-effects | Write, callback and operation effects including failure, affinity and reentry | deriving effects of source bodies |
+
+The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
+
+## 3. Diagnostics
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| diagnostics/input | Field, module or encoding failure and its public issue | looking up syntax |
+| diagnostics/admission | Inventory costs and the first input failure or refusal | body diagnostics |
+| diagnostics/charges | Names of dimensions and chargeable operations | counters |
+| diagnostics/counter | Ceiling, consumed count and checked debit | deciding what to charge |
+| diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
+| diagnostics/limits | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
+| diagnostics/site | Public projection of a charge and request position | extending a trail |
+| diagnostics/trail | Nested evaluation requests, marks and restoration | evaluation |
+| diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
+| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
+| diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
+| diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
+| diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
+| diagnostics/related | Ordered related locations | inferring origins |
+| diagnostics/diagnostics | Public collection of detail, primary location and related sites | mutable analysis state |
+
+Speculative angle parsing restores the scanner, event suffix, provisional findings and syntax node count together. Candidate trials retain their actual work charges. Replaying control flow drops provisional findings. A refusal survives every discard. A zero debit and an exact fit succeed.
+
+## 4. Syntax
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| syntax/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
+| syntax/token | Terminal, escaped name or quoted string, with token position | interning |
+| syntax/characters | Character and identifier predicates | advancing the scanner |
+| syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
+| syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
+| syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
+| syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
+| syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
+| syntax/arrow-lookahead | Parenthesized head and conditional-colon preview | keeping speculative events |
+| syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
+| syntax/assignment | Assignment token to assignment operator | desugaring |
+| syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
+| syntax/modifier | Generator or asynchronous marker with its span | validating the result type |
+| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals and loop exits | universal form tags |
+| syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
+| syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
+| syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
+| syntax/node | `Node(span, width, firstChild, childCount)`, node and name identities | type or binding |
+| syntax/production | `Production` union, module, identifier with name id, quoted text and path | reverse projection to a tag |
+| syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
+| syntax/type-syntax | Application, signature, union, group, sequence, binder and negative argument | normalization |
+| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction and arrow | selected operations |
+| syntax/statement | Local, assignment, branch, loop, protection, handler, exit and block edges | control-flow facts |
+| syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
+| syntax/declaration-data | Derive parameters, members, visibility and named edges from completed children | scanning |
+| syntax/type-data | Form type edges and ordered argument runs | binding |
+| syntax/expression-data | Form operand edges and numeric-literal-only summaries | constant folding |
+| syntax/statement-data | Form local, loop, assignment and protected edges | flattening control |
+| syntax/modules | Import and export lists, aliases, type markers and paths | forwarding |
+| syntax/declarations | Top-level grammar and brace-aware recovery | following imports |
+| syntax/members | Callable headers, bodies, decorators and class members | validating conformance |
+| syntax/types | Type grammar, constraints, origin maps and static arguments | deciding whether a type is permitted |
+| syntax/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
+| syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
+| syntax/statements | Statement grammar, line breaks and unmatched brace depth | reachability |
+| syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
+| syntax/file-tree | File-local node arena, keyed production table, path offsets and spellings | assigning global ids |
+| syntax/file | Parsed file and its placement with node and name bases | resolution |
+| syntax/external-slot | Declaration site and provider operation position | choosing a provider |
+| syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
+
+Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
+
+## 5. Names
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| names/modules | Select roots and look up a composite module key | parsing |
+| names/paths | Sorted source and package directories, route lookup and ambiguity | filesystem probing |
+| names/relative | Logical segments and relative source suffix | crossing a package root |
+| names/standard | Recognize the standard module specifiers and their vocabulary | type interning |
+| names/core | Index standard declarations by module, namespace and spelling | inferring a standard operation from a user name |
+| names/closure | Work queue, reached files and edges to a source file or standard module | recursive discovery |
+| names/components | Iterative visit, low links, component order and limits | resolving symbols |
+| names/declaration | Declaration and scope rows, ids and declaration lists | type information |
+| names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
+| names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
+| names/members | Fields and slots, instance and static members, constructors and operator groups | receiver typing |
+| names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
+| names/locals | Visible heads, shadow log and scope exit | flow liveness |
+| names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
+| names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
+| names/type-order | Iterative dependency order for aliases and constraints | rejecting a recursive function |
+| names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
+
+- `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
+- A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
+- A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
+- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not retry a broken edge as a prelude lookup.
+- A possible static input keeps both the type answer and a value source when available. The value source is a binder, a local site or a constant declaration. Each capture records the occurrence, root and intervening arrow if present.
+
+## 6. Types
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
+| types/operators | Arithmetic policy and scalar faults | syntax lookup |
+| types/type-names | Display names for types and scalar domains | equality by display name |
+| types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
+| types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
+| types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
+| types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
+| types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
+| types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
+| types/bounds | Binder constraints and implication | collecting source claims |
+| types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
+| types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
+| types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
+| types/properties | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
+| types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
+| types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
+| types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
+| types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
+| types/value | Scalars, literal pool and closed constant alternatives | mutable evaluation frames |
+
+`TypeId` indexes an interned row with its shape and derived facts about open variables and patterns. `Type` is the union of the following shapes.
+
+| Shape | Identity |
+| --- | --- |
+| Primitive or wildcard | Named primitive or the pattern hole |
+| Self, variable, constructor | Owner, with a binder slot for a variable and arity for a constructor |
+| Static value | Domain and exact scalar bits |
+| Class or interface application | Declaration and ordered actuals, preserving nominal identity |
+| Library application | Constructor and ordered arguments including static extents |
+| Open application | Head and ordered actuals |
+| Callable | Ordered input type and passing-mode pairs, result type and result binding |
+| Union | Ordered distinct non-bottom alternatives |
+
+`Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
+
+`ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
+
+A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. A runtime location or an unfinished aggregate cannot become a published constant. Existing interpreter-only rows move out of the type representation as a separate evaluation concern.
+
+The three closed-type queries use component data supplied by the declaration pass, with work lists for recursive declarations. A read view and an exclusive view have different copy and transfer conditions. A zero-length array has no stored element. Open variables retain their conservative obligations.
+
+## 7. Signatures
+
+| File | Data and work | Excludes |
+| --- | --- | --- |
+| signatures/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
+| signatures/inputs | Header tasks and ordered prerequisites on constants or other headers | evaluating a constant |
+| signatures/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
+| signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
+| signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
+| signatures/static | Typed static literal or a prerequisite | reading runtime values |
+| signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
+| signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
+| signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
+| signatures/contracts | Claims, groups, applications and bound entailment | implicit structural opt-in |
+| signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
+| signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
+| signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
+| signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+
+A header task has a declaration and a list of prerequisites. Resolve declaration heads before their applications. Schedule alias dependencies before expansion. Keep header and domain completion separate when a constant is required. Complete a task once. An unavailable prerequisite has a source site and a reason. It never silently substitutes a default value.
+
+The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declared type and access. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
+
+First form the headers and their origin layouts. Check applications and inline storage under substitution. Check the public requirement against the complete candidate set. Reject duplicate domains after binder renaming, invalid operator ownership and incompatible hooks. Validate `Task` and `Sequence` returns and the input ownership required by a generator. Resolve each external against the exact admitted operation.
+
+## 8. Rule references and acceptance
+
+The R numbers locate the baseline comparisons for this part. The descriptions and diagnostic codes identify the rules independently of those numbers.
+
+| Rules | Decision | Evidence at the part boundary |
+| --- | --- | --- |
+| R001–006 | Stable order, pair identity and source position | Collisions, replacement, tied keys, supplementary characters, CRLF and restoration |
+| R007–017 | Ordering, trials, work, nesting, capacity and evaluation trail | Exact fit, one past, first refusal and inducing site for each dimension |
+| R018–037 | Tokens and recovery, SYN01–03 and SYN05–11 | Escaped names, invalid literals, mixed line endings and the next declaration after an error |
+| R038–055 | Declarations, SYN03–06 and BIND01 | Type-only aliases, computed keys, duplicate decorators, starred forms and missing bodies |
+| R056–079 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
+| R080–088 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
+| R089–104 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
+| R105–124 | Type equality, substitution and partitions, SIG01, SIG02, SIG05 and SIG10 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| R125–130 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
+| R131–148 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
+| R149–168 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
+| R169–180 | Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
+| R444–457 | Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
+
+Establish the missing controls on the reference first. These are R042, R071, R141, R169–170 and R454–456. Compare acceptance, codes, spans, related sites and ordered observations. Run the production build, architecture and owner checks, whole programs and handbook examples together at the boundary. Report test totals and exceptions by repository. Keep the nullable generic requirement comparison for part 5 and the releasable union move for part 4.
+
+## 9. Migration and open questions
+
+- The parser now produces typed nodes. The old checker and reader still call projections in the syntax tree. Move these to an isolated compatibility file and enforce the precise importer list in the architecture checks. New code reads the production and its fields. Remove the compatibility file with the last caller.
+- `base/ids` and `base/id-lists` still include temporary identities. Replace declaration, scope and type keys with their actual rows in this part. Delete the remaining exceptions as their owners move. Retire `binding` and `model` here.
+- The input boundary retains guarded reads of host records. Replace trivial internal accessors with fields. Keep computations and checks, including validation of a supplied limit.
+- Which written nesting ceiling survives both Node and a 1 MiB native stack? Measure nested types, groups, control statements and block arrows, including mixed paths. The provisional ceiling of 128 is subject to measurement. Flat lists and long left spines must remain independent of the host stack.
+- How much do completion storage and union dispatch cost on the compiler itself? Compare elapsed time and peak memory with the reference before choosing any representation changes.
