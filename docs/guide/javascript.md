@@ -29,10 +29,13 @@ node dist/driver.js --diagnostics 50 --out out/audio \
 
 Put profile, diagnostic and external options before `--out`. Put all exports before the final source list. The driver checks source before reading provider bindings. To supply multiple library roots or custom package mappings, use the frontend and target APIs.
 
-The driver prints a [one-line explanation](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/messages.ts)
-for each of the 120 frontend input and source codes. Check the primary
-and related sites before changing the source. For example, `DROP03`
-can mean that a drop body damages its receiver or lets an error escape.
+The driver prints a [one-line explanation](https://github.com/tsoniclang/tsonic-javascript/blob/main/cli/messages.js)
+for each frontend input and source code. Lines and columns start at one.
+In source builds, `SYN11` points at the backslash in an unknown escape and
+`SYN12` points at the first token of a split return value.
+[Try the corrected examples](language.md#try-both-rules).
+Check related sites too. For example, `DROP03` can mean that a drop
+body damages its receiver or lets an error escape.
 
 ## Read the manifest
 

@@ -9,6 +9,7 @@ rewriter stands between the author and these rules.
 
 ```ts
 import { Pixel } from "./pixel.js";
+import { print } from "./output.js";
 
 function advance(value: mut<int32>): void {
     value += 1;

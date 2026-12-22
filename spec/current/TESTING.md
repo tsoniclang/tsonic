@@ -40,12 +40,20 @@ the [decision index](README.md) and [plan](PLAN.md).
 
 | ID | Required observation | Opposite or edge |
 | --- | --- | --- |
-| A01 | Parse signed minima, separators, escaped identifiers, nested `>>` generic closers, shift and comparison, decorated class, `this` parameter and `using`; source text and exact ranges survive. | Malformed escape, unterminated literal, bad separators and excessive depth stop at a real location. CRLF plus a non-BMP character before the error locates it correctly. |
+| A01 | Parse signed minima, separators, escaped identifiers, nested `>>` generic closers, shift and comparison, decorated class, `this` parameter and `using`; source text and exact ranges survive. | Check `SYN11` on exactly `\q`, `\z` or `\/`, including in module paths. Keep `SYN09` and `SYN10` for unterminated and malformed strings. Bad separators and excessive depth stop at a real location. CRLF plus a non-BMP character before the error locates it correctly. |
 | A02 | Default prelude, explicit canonical import with prelude disabled and renamed re-export select one definition. | Same-shaped local `int32`, foreign `unsafe` and noncanonical operator keys do not gain intrinsic behavior. Missing import with prelude off is diagnosed. |
 | A03 | Two resolved paths to one module agree. A declaration cycle can call in both directions. A library import causes no startup action. | Two package instances stay distinct. Missing export, type-only value use, runtime top-level call/initializer, unresolved forward cycle and cyclic constants have different causes. |
 | A04 | Application entry is the selected exported `main`; library roots have no implicit execution. Diagnose an invalid unused function in the source closure. | Missing or ambiguous roots, forged manifest mapping, duplicate module ID and invalid UTF-8 fail before publication. Side-effect import, ambient global and mutable module state fail. |
 | A05 | Run pure checker from a clean client on an input without a compiler SDK, target, file service or process globals being read. | Injecting a same-ordinal foreign reference or a fabricated use into a reader cannot yield a successful answer. Reordered queries and input enumeration preserve meanings and diagnostics. |
 | A06 | Modern selected compiler decorator at its legal site has no runtime call. Ordinary library names preserve case. | Runtime decorators, duplicate decorators, parameter decorators, legacy builder/marker forms, namespace merging, class inheritance, unchecked member lookup, type assertions and `var` are not alternative paths. |
+
+**A01 — string and return boundaries.** Decode both quote escapes, a literal
+backslash, control characters, a continued line and `\uD83D\uDE00`. Accept
+multiline expressions begun on the return line, bare returns before a
+statement keyword and explicit `return;`. Check `SYN12` at each expression
+starter after a line break, including inside a comment and in a void
+function. Keep `using` declarations separate from `using()`. Check both
+`SYN11` and `SYN12` at zero diagnostic budget.
 
 **A03/A05 — one resolver.** Use identical logical inventories from disk
 and memory. Resolve `./point.js` and `./geometry/../point.js` to the same

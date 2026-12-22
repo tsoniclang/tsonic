@@ -69,7 +69,7 @@ In a source build, `"\q"` reports `SYN11` on the two characters you need
 to change. Write a path as `"./tick.js"`. A slash needs no escape.
 
 ```ts
-function heading(): string {
+export function heading(): string {
     return "C:\\notes\\today.txt\n\uD83D\uDE00";
 }
 ```
@@ -122,7 +122,7 @@ Conditions require booleans. Short-circuit AND, OR, the conditional operator and
 Start the value on the same line as `return`. An opening parenthesis is enough.
 
 ```ts
-function within(x: int32): boolean {
+export function within(x: int32): boolean {
     return (
         x >= 0 &&
         x < 10
@@ -139,6 +139,22 @@ another [expression starter](../../spec/current/LANGUAGE.md#return-boundaries).
 
 The two diagnostics `SYN11` and `SYN12` are newer than the published
 `@tsonic/javascript@0.2.0` compiler.
+
+### Try both rules
+
+Build the [sibling checkouts](../examples/README.md#3-emit-a-library).
+From the frontend checkout, compile the [two functions](../examples/syntax.ts)
+into a fresh directory and run the [Node caller](../examples/syntax.mjs).
+
+```sh
+node ../tsonic-javascript/dist/driver.js --out .temp/syntax \
+  --library docs/examples/syntax.ts --export heading --export within
+node docs/examples/syntax.mjs .temp/syntax
+```
+
+The caller prints the path and emoji on separate lines. It checks that
+`within(0)` and `within(9)` succeed and that `within(-1)` and `within(10)`
+fail.
 
 For exceptional control flow, scoped cleanup and suspension see [Resources](resources.md). The [syntax inventory](../../spec/current/LANGUAGE.md#syntax-boundary) defines the supported forms. It excludes arbitrary JavaScript objects, prototype mutation, `any`, class inheritance, optional/rest arguments and ambient external declarations.
 

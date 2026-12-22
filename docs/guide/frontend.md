@@ -67,6 +67,8 @@ columns start at zero. Add one for conventional editor positions.
 | --- | --- |
 | A named input appears twice or a mapping points at the wrong module | Start with `inputIssues()` and compare package identities, paths and the requested root. |
 | `SYN03` or `SYN06` | Use the token span and production to distinguish an expected token from syntax outside the implementation. |
+| `SYN11` | The range covers the backslash and [unknown character](language.md#writing-backslashes). Use the character directly or write `\\` for the backslash. |
+| `SYN12` | The range covers the first token of a [split return value](language.md#returning-a-value-across-lines). Start the value on the return line, or end a bare return with `return;`. |
 | `BIND01` | Inspect the later duplicate binding and its related site at the first definition. |
 | `ENTRY01` | Confirm the application root exports `main`. A library root has a different entry contract. |
 | `CONST01` or `CONST02` | Trace the closing dependency. A cycle in type inference differs from a cycle while requesting a value. |

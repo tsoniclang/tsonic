@@ -107,9 +107,14 @@ for this in-process boundary.
   Retain a line-start index for reporting. String **values** obey the language
   scalar rule independently of diagnostic offsets.
 - A scanner returns kind, start/end, preceding line-break state and raw literal
-  location. Skip trivia without losing its span. Diagnose malformed escapes,
-  invalid numeric separators and unterminated constructs at the token.
-  No IEEE conversion in scanning.
+  location. Skip trivia without losing its span. Keep malformed strings
+  opaque. Report an [unknown escape](LANGUAGE.md#quoted-strings) at the
+  backslash and following character. Malformed numeric and Unicode escapes,
+  invalid numeric separators and unterminated constructs retain their token
+  spans. No IEEE conversion in scanning.
+- Apply the [return rule](LANGUAGE.md#return-boundaries) before binding.
+  A line break, including one in a comment, followed by an expression
+  starter after `return` is an error at that starter.
 - Recursive descent for declarations/types and precedence parsing for
   expressions. Split a closing generic `>` from adjacent closers in type
   context. A speculative type-argument parse commits only at a legal

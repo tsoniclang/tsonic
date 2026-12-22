@@ -24,6 +24,11 @@ source checkout or starting compiler.
 ## A write through a parameter
 
 ```ts
+export class Pixel {
+    red: int32;
+    constructor(red: int32) { this.red = red; }
+}
+
 function advance(target: mut<int32>): void {
     target += 1;
 }
@@ -70,7 +75,7 @@ The [frontend reference](docs/guide/frontend.md) explains library roots, module 
 
 | Topic | Guide |
 | --- | --- |
-| Source language | [Values, numeric conversions, union narrowing and loops](docs/guide/language.md) |
+| Source language | [Values, numeric conversions, union narrowing and loops](docs/guide/language.md) · [String escapes and multiline returns](docs/guide/language.md#try-both-rules) |
 | Type system | [Overloads, generics, interfaces, operators, specialization and fixed arrays](docs/guide/types.md) |
 | Storage | [Borrowing, moves, returned locations, views and captures](docs/guide/ownership.md) |
 | Lifetime | [Cleanup, errors, sharing, concurrency and deferred work](docs/guide/resources.md) |
