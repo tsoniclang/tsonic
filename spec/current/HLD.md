@@ -48,7 +48,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 
 **Identity.** One phantom type for every id, one store for every tree:
 
-    export class Id<K> implements ImplicitlyCopyable { readonly index: uint32; ... }
+    export class Id<K> implements ImplicitlyCopyable { readonly position: uint32; ... }
     export class Arena<T> {
         add(this: mut<Arena<T>>, row: owned<T>): Id<T>;
         at(id: Id<T>): borrow<T, this>;
