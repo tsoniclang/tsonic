@@ -8,9 +8,10 @@ import type { Span } from "../model/span.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Environment, Partition, Types } from "../types/formation.js";
+import type { Environment, Partition } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { Substitutions } from "../types/substitution.js";
-import type { ReleaseSlot } from "./release.js";
+import type { ReleaseSlot } from "./release-profile.js";
 
 class ExpansionState implements ImplicitlyCopyable {
     private readonly code: uint32;

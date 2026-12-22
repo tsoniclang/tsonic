@@ -2,7 +2,7 @@ import { WitnessId, instanceKey, type DeclarationId, type InstanceId, type NodeI
 import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { PassingMode } from "../types/formation.js";
+import type { PassingMode } from "../types/type-rows.js";
 import type { Destination } from "./instances.js";
 
 export class InterfaceSupply implements ImplicitlyCopyable {

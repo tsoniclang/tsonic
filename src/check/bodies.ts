@@ -27,7 +27,9 @@ import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts.js";
+import { Bodies, CheckedBody } from "./body-data.js";
+import { BodyBuilder } from "./contexts.js";
+import type { BodyMark } from "./body-mark.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;

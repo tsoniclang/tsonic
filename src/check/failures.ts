@@ -22,7 +22,9 @@ import type { Syntax } from "../syntax/tree.js";
 import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import { resourceLock, type Action, type Actions } from "./operations.js";
+import { resourceLock } from "./storage-actions.js";
+import type { Action } from "./action-columns.js";
+import type { Actions } from "./operations.js";
 
 class Effect implements ImplicitlyCopyable {
     private readonly code: uint32;

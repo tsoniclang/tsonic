@@ -6,12 +6,13 @@ import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
 import { type ContextId, type NodeId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedScopes, Completion, ScopeTableId } from "../check/contexts.js";
+import type { Bodies } from "../check/body-data.js";
+import type { CheckedScopes, Completion, ScopeTableId } from "../check/scope-exits.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
     openLoop, startTry, type ExitReason, jumpExit, exitThrow, exitClose, exitBreak, exitContinue, exitNormal,
     exitReturn, exitNoReturn } from "../check/control.js";
-import type { ReleaseSlot } from "../check/release.js";
-import { jumpKind } from "../check/operations.js";
+import type { ReleaseSlot } from "../check/release-profile.js";
+import { jumpKind } from "../check/flow-actions.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";

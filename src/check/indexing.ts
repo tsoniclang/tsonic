@@ -17,7 +17,7 @@ import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";
-import { type Action } from "./operations.js";
+import type { Action } from "./action-columns.js";
 
 function ordinal(fact: Scalar | null): uint32 | null {
     if (fact === null) return null;

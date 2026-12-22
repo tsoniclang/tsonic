@@ -12,7 +12,8 @@ import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { View } from "./dependencies.js";
 import type { Initialization } from "./initialization.js";
-import { type Action, selectedSignature } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { selectedSignature } from "./call-targets.js";
 import type { Place, PlaceId } from "./places.js";
 import type { Candidates, ViableCandidates } from "./selection.js";
 
@@ -95,7 +96,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     node: NodeId, action: Action, family: Candidates, candidates: ViableCandidates, headers: Headers,
     reports: mut<Reports>): ChoiceEffect | null {
     const types = headers.types();
-    if (!writes.hasIteration()) throw new Error("Unbound selection dependencies");
+    if (!writes.journal.hasIteration()) throw new Error("Unbound selection dependencies");
     const site = syntax.span(node);
     let inputs = createList<View>();
     let effects = createList<Effects>();
@@ -145,14 +146,14 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             effect.include(mutation(types, signature, slot, place, rule));
         }
         if (distinct) {
-            const input = writes.iterationRead(argument);
+            const input = writes.journal.iterationRead(argument);
             if (input !== null) appendRow(inputs, input);
         }
         if (effect.varies()) varies = true;
         if (effect.possible.changes()) appendRow(effects, move(effect));
     }
     if ((!varies && !stops) || rowCount(inputs) === 0) return knownEffects;
-    const source = writes.deferChoice(node, site, move(inputs));
+    const source = writes.journal.deferChoice(node, site, move(inputs));
     for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
         const effect = rowAt(effects, index);
         const place = writes.placeTable().at(effect.place);
@@ -160,6 +161,6 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         if (effect.varies() && !writes.invalidate(place, effect.possible.whole(), site, reports, source)) return null;
     }
     if (!stops) return pendingWrite;
-    writes.conditional(source);
+    writes.journal.conditional(source);
     return pendingExit;
 }

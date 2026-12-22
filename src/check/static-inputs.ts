@@ -3,7 +3,7 @@ import { issueLOCAL01 } from "../model/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
-import { scalarOwner } from "../evaluate/frame.js";
+import { scalarOwner } from "../evaluate/eligibility.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";

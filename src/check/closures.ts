@@ -10,9 +10,11 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ParameterList, type Types } from "../types/formation.js";
+import { ParameterList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, MoveTarget } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { MoveTarget } from "./storage-actions.js";
 
 export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Action | null {

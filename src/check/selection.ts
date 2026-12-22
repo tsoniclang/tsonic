@@ -8,7 +8,7 @@ import { Candidate, infer } from "./inference.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { MethodSelection } from "./operations.js";
+import type { MethodSelection } from "./call-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -16,7 +16,8 @@ import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
 

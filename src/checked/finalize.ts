@@ -9,7 +9,7 @@ import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass,
     headerTypeParameters } from "../check/header-uses.js";
 import { checkOperations } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies } from "../check/contexts.js";
+import type { Bodies } from "../check/body-data.js";
 import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
@@ -119,7 +119,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                     }
                     const operation = bindings.coreType(head);
                     if (operation === null || !operation.isConstructorBound() || !bodies.hasHeader(argument, context, headerArityLiteral)
-                        || headers.types().threadConstrained(declaration, slot) || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
+                        || headers.types().bounds.threadConstrained(declaration, slot) || headers.types().bounds.transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
                 } else {
                     for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                         const bound = syntax.child(binder, index);
@@ -129,8 +129,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                             if (capability === null || !capability.isCapability()) throw new Error("Missing capability");
                             const requirement = capability.threadRequirement();
                             if (requirement !== null) {
-                                if (!headers.types().threadBound(declaration, slot, requirement)) throw new Error("Missing thread bound");
-                            } else if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
+                                if (!headers.types().bounds.threadBound(declaration, slot, requirement)) throw new Error("Missing thread bound");
+                            } else if (headers.types().bounds.transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
                         } else {
                             const head = syntax.constraintHead(bound);
                             for (let member = owner.index() + 1; member < bindings.count()

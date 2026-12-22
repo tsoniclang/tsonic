@@ -15,10 +15,11 @@ import { PairIndex } from "../platform/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, TypeList, type Types } from "../types/formation.js";
+import { type Environment, TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import type { MethodSelection } from "./operations.js";
+import type { MethodSelection } from "./call-actions.js";
 import type { PendingArrow } from "./closures.js";
 
 export class Candidate {
@@ -417,7 +418,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
             const node = syntax.child(supplied, slot);
-            const domain = headers.types().binderDomain(declaration, slot);
+            const domain = headers.types().bounds.binderDomain(declaration, slot);
             const literal = syntax.staticLiteral(node);
             const source = builder.inputSource(node);
             let actual: TypeId | null;
@@ -435,7 +436,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (actual === null || !sameTypeId(headers.types().staticDomain(actual), domain)) {
                 return chooseRight<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
             }
-            const expected = headers.types().binderArity(declaration, slot);
+            const expected = headers.types().bounds.binderArity(declaration, slot);
             const arity = headers.types().constructorArity(actual);
             if (arity !== expected) {
                 return chooseRight<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
@@ -446,7 +447,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             solution.assign(new Solution(slot, actual, syntax.span(node), false));
             parameters.append(arity > 0 ? actual : headers.editTypes().parameter(declaration, slot));
         } else {
-            if (headers.types().binderArity(declaration, slot) !== 0) {
+            if (headers.types().bounds.binderArity(declaration, slot) !== 0) {
                 return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, syntax.span(syntax.child(list, slot))));
             }
             parameters.append(headers.editTypes().parameter(declaration, slot));
@@ -509,7 +510,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
         if (actual === null) return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, binder));
-        if (!sameTypeId(headers.types().staticDomain(actual), headers.types().binderDomain(declaration, slot))) {
+        if (!sameTypeId(headers.types().staticDomain(actual), headers.types().bounds.binderDomain(declaration, slot))) {
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
         const reason = headers.requirement(declaration, slot);
@@ -526,11 +527,11 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         const origin = solution.site(slot);
         const group = headers.contracts.groupIndex(formal);
         let thread = true;
-        if (headers.types().threadConstrained(declaration, slot)) {
+        if (headers.types().bounds.threadConstrained(declaration, slot)) {
             if (uses === null) uses = createList<ThreadUse>();
             thread = permitsThread(syntax, headers.types(), headers.formation().annotations, declaration, slot, actual, uses, reports, origin);
         }
-        if (!thread || !permitsTransfer(headers.types(), headers.types().transferBound(declaration, slot), actual, reports, origin)
+        if (!thread || !permitsTransfer(headers.types(), headers.types().bounds.transferBound(declaration, slot), actual, reports, origin)
             || (group !== null && headers.types().kind(actual).same(kindVoid))) {
             if (reports.stopped()) return null;
             return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(syntax.child(list, slot))));

@@ -141,12 +141,12 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
 
 function carried(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     writes: mut<Initialization>, node: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
-    let crossed = writes.crossings(source);
+    let crossed = writes.journal.crossings(source);
     if (crossed === null) return true;
     if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports)) return false;
     while (crossed !== null) {
         if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return false;
-        const row = writes.crossing(crossed);
+        const row = writes.journal.crossing(crossed);
         builder.continuations.retainBinding(row.cut, source);
         crossed = row.previous;
     }
@@ -163,17 +163,17 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
             reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(guard)));
             return false;
         }
-        return writes.suspend(node, syntax.span(node), reports);
+        return writes.journal.suspend(node, syntax.span(node), reports);
     }
     if (action.kind.same(actBindLocal) || action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal)
         || action.kind.same(actConditionalLocalWrite)) {
-        if (builder.output.ops.local.get(action).access.value() || action.kind.same(actBindLocal)) writes.establish(builder.output.ops.local.get(action).local);
+        if (builder.output.ops.local.get(action).access.value() || action.kind.same(actBindLocal)) writes.journal.establish(builder.output.ops.local.get(action).local);
         return true;
     }
     if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter)
         || action.kind.same(actConditionalParameterWrite)) {
         const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
-        if (headers.parameterAccess(syntax, source).owned()) writes.establish(source);
+        if (headers.parameterAccess(syntax, source).owned()) writes.journal.establish(source);
         return true;
     }
     if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
@@ -195,7 +195,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
         if (!reports.admitWork(chargeAccess, count, syntax.span(node))) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const root = builder.captureAt(node, slot).root;
-            if (writes.crossings(root) === null) continue;
+            if (writes.journal.crossings(root) === null) continue;
             const binding = builder.action(root);
             const storage = binding !== null && (binding.kind.same(actBindLocal) || binding.kind.same(actDeclareLocal))
                 ? builder.output.ops.local.get(binding).storage : headers.typeAt(root);

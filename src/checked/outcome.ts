@@ -2,7 +2,7 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { OutcomeKind } from "../platform/vocabulary.js";
 export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../model/admission.js";
-import type { Diagnostics } from "../model/issues.js";
+import type { Diagnostics } from "../model/diagnostics.js";
 import type { LimitIssue } from "../model/limits.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
 import { move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";

@@ -1,4 +1,4 @@
-import { invalidRange, isUint32, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { invalidRange, isUint32, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 
@@ -35,4 +35,12 @@ export class Span implements ImplicitlyCopyable {
 // field has no runtime access check.
 export function readSpan(span: Span): Span {
     return new Span(span.key(), span.start(), span.end());
+}
+
+export function compareSpans(first: Span, second: Span): int32 {
+    const order = first.key().compare(second.key());
+    if (order !== 0) return order;
+    if (first.start() !== second.start()) return first.start() < second.start() ? -1 : 1;
+    if (first.end() === second.end()) return 0;
+    return first.end() < second.end() ? -1 : 1;
 }

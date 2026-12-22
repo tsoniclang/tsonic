@@ -11,7 +11,8 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import type { ValueRequirements } from "../types/substitution.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { SignatureFormation } from "./annotations.js";
 import { acceptsRestrictions, type Contract, type Contracts } from "./contracts.js";
 
@@ -70,7 +71,7 @@ export class Conformance {
             if (!reports.admitWork(chargeConformance, count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
-                    || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
+                    || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.member(issueIMPL02, site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
@@ -96,11 +97,11 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (!reports.admitWork(chargeConformance, arity, site)) return false;
     let argumentsList = new TypeList();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
-        const expected = types.transferBound(required, slot);
-        const added = types.transferBound(candidate, slot);
+        const expected = types.bounds.transferBound(required, slot);
+        const added = types.bounds.transferBound(candidate, slot);
         if (added !== null && !grantsTransfer(expected, added)) return false;
-        if (types.threadBound(candidate, slot, sendable) && !types.threadBound(required, slot, sendable)) return false;
-        if (types.threadBound(candidate, slot, shareable) && !types.threadBound(required, slot, shareable)) return false;
+        if (types.bounds.threadBound(candidate, slot, sendable) && !types.bounds.threadBound(required, slot, sendable)) return false;
+        if (types.bounds.threadBound(candidate, slot, shareable) && !types.bounds.threadBound(required, slot, shareable)) return false;
         argumentsList.append(types.parameter(candidate, slot));
     }
     const rename = formation.editWork().substitutions.bind(types, required, argumentsList, reports, site);

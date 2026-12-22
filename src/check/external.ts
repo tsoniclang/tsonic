@@ -11,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { NamedFunction } from "./operations.js";
+import type { NamedFunction } from "./call-actions.js";
 
 export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
     if (syntax.argumentCount(call) !== 1 || syntax.typeArguments(call) !== null) return null;

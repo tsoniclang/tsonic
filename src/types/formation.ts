@@ -2,241 +2,29 @@ import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
 import { kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindFloat32, kindFloat64, kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
-import { mutableMode, readMode, type ResultBinding, type ResultBindingId, ResultBindings, type ResultMode, valueMode } from "./origins.js";
+import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
-import { copyable, implicitlyCopyable, libraryArity, movable, sendable, shareable,
-    type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { libraryArity, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import { TypeBounds } from "./bounds.js";
+import { TypeList, type PassingMode, mutablePassing, decodeMode, type ParameterList, TypeRange, Signature, Variable,
+    TypeRow, Nominal, ConstructorType, Application, StaticValue, primitiveCount, Environment, Environments } from "./type-rows.js";
 
 export function atomicDomain(kind: Kind): boolean {
     return kind.same(kindBoolean) || (kind.numeric() && !kind.same(kindFloat32) && !kind.same(kindFloat64));
 }
 
-export class TypeList {
-    private slots: Uint32Vector;
-
-    constructor() { this.slots = new Uint32Vector(0xffff_ffff); }
-
-    pop(this: mut<TypeList>): TypeId { return new TypeId(this.slots.pop()); }
-
-    clear(this: mut<TypeList>): void { this.slots.clear(); }
-    append(this: mut<TypeList>, type: TypeId): void { this.slots.append(type.index()); }
-    count(): uint32 { return this.slots.count(); }
-    at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
-}
-
-class PassingMode implements ImplicitlyCopyable {
-    private readonly code: uint32;
-
-    constructor(code: uint32) {
-        if (code > 2) throw new Error("Invalid input convention");
-        this.code = code;
-    }
-
-    index(): uint32 { return this.code; }
-    read(): boolean { return this.code === 0; }
-    mutable(): boolean { return this.code === 1; }
-    owned(): boolean { return this.code === 2; }
-    same(other: PassingMode): boolean { return this.code === other.code; }
-    local(): ResultMode { return this.read() ? readMode : this.mutable() ? mutableMode : valueMode; }
-}
-
-export const readPassing = new PassingMode(0);
-export const mutablePassing = new PassingMode(1);
-export const ownedPassing = new PassingMode(2);
-export type { PassingMode };
-
-function decodeMode(code: uint32): PassingMode {
-    if (code === readPassing.index()) return readPassing;
-    if (code === mutablePassing.index()) return mutablePassing;
-    if (code === ownedPassing.index()) return ownedPassing;
-    throw new Error("Invalid input convention");
-}
-
-export class ParameterList {
-    private inputs: TypeList;
-    private modes: Uint32Vector;
-
-    constructor() {
-        this.inputs = new TypeList();
-        this.modes = new Uint32Vector(0xffff_ffff);
-    }
-
-    clear(this: mut<ParameterList>): void {
-        this.inputs.clear();
-        this.modes.clear();
-    }
-
-    append(this: mut<ParameterList>, type: TypeId, access: PassingMode): void {
-        this.inputs.append(type);
-        this.modes.append(access.index());
-    }
-
-    types(): borrow<TypeList> { return this.inputs; }
-
-    access(position: uint32): PassingMode {
-        return decodeMode(this.modes.at(position));
-    }
-}
-
-export class Partition implements ImplicitlyCopyable {
-    readonly matched: TypeId;
-    readonly remaining: TypeId;
-
-    constructor(matched: TypeId, remaining: TypeId) {
-        this.matched = matched;
-        this.remaining = remaining;
-    }
-}
-
-class TypeRange implements ImplicitlyCopyable {
-    readonly domain: uint32;
-    readonly start: uint32;
-    readonly count: uint32;
-
-    readonly open: boolean;
-    readonly patterned: boolean;
-
-    constructor(domain: uint32, start: uint32, count: uint32, open: boolean, patterned: boolean) {
-        this.patterned = patterned;
-        this.open = open;
-        this.domain = domain;
-        this.start = start;
-        this.count = count;
-    }
-}
-
-class Signature {
-    readonly inputs: TypeRange;
-    readonly accessStart: uint32;
-    readonly accessMask: uint32;
-    readonly result: TypeId;
-    readonly binding: ResultBindingId;
-
-    readonly open: boolean;
-    readonly patterned: boolean;
-
-    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBindingId, openResult: boolean,
-        patternedResult: boolean) {
-        this.patterned = inputs.patterned || patternedResult;
-        this.open = inputs.open || openResult;
-        this.binding = binding;
-        this.accessMask = accessMask;
-        this.accessStart = accessStart;
-        this.inputs = inputs;
-        this.result = result;
-    }
-}
-
-export class Variable implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
-    readonly position: uint32;
-
-    constructor(declaration: DeclarationId, position: uint32) {
-        this.declaration = declaration;
-        this.position = position;
-    }
-}
-
-class TypeRow implements ImplicitlyCopyable {
-    readonly kind: Kind;
-    readonly position: uint32;
-
-    constructor(kind: Kind, position: uint32) {
-        this.kind = kind;
-        this.position = position;
-    }
-}
-
-class Nominal {
-    readonly declaration: DeclarationId;
-    readonly actuals: TypeRange;
-
-    readonly fixed: boolean;
-
-    constructor(declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
-        this.fixed = fixed;
-        this.declaration = declaration;
-        this.actuals = actuals;
-    }
-}
-
-class ConstructorType implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
-    readonly arity: uint32;
-    readonly template: TypeId;
-
-    constructor(declaration: DeclarationId, arity: uint32, template: TypeId) {
-        this.declaration = declaration;
-        this.arity = arity;
-        this.template = template;
-    }
-}
-
-class Application {
-    readonly head: TypeId;
-    readonly actuals: TypeRange;
-
-    constructor(head: TypeId, actuals: TypeRange) {
-        this.head = head;
-        this.actuals = actuals;
-    }
-}
-
-class StaticValue {
-    readonly domain: TypeId;
-    readonly value: Scalar;
-
-    constructor(domain: TypeId, value: Scalar) {
-        this.domain = domain;
-        this.value = value;
-    }
-}
-
-const primitiveCount: uint32 = 15;
-
-class Environment implements ImplicitlyCopyable {
-    readonly scope: uint32;
-    readonly domain: uint32;
-    readonly owner: DeclarationId;
-    readonly self: TypeId | null;
-    readonly start: uint32;
-    readonly count: uint32;
-
-    constructor(scope: uint32, domain: uint32, owner: DeclarationId, self: TypeId | null, start: uint32, count: uint32) {
-        this.domain = domain;
-        this.scope = scope;
-        this.owner = owner;
-        this.self = self;
-        this.start = start;
-        this.count = count;
-    }
-}
-
-export type { Environment };
-
-class Environments {
-    ordinary: PairIndex;
-    claims: PairIndex;
-    rows: List<Environment>;
-
-    constructor() {
-        this.ordinary = new PairIndex();
-        this.claims = new PairIndex();
-        this.rows = createList<Environment>();
-    }
-}
-
 export class Types {
+    bounds: TypeBounds;
     private environments: Environments | null;
     private rows: List<TypeRow>;
     private selfOwners: List<DeclarationId>;
@@ -252,8 +40,6 @@ export class Types {
     private variables: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
-    private kinds: PairIndex;
-    private staticDomains: PairIndex;
     private bitPatterns: PairIndex;
     private constants: PairIndex;
     private prefixes: PairIndex;
@@ -268,14 +54,12 @@ export class Types {
     private error: TypeId | null;
     private storageInstances: TypeList | null;
     private storageHead: uint32;
-    private sends: PairIndex | null;
-    private shares: PairIndex | null;
-    private copyRights: PairIndex;
     private unions: PairIndex;
     private slots: TypeList;
     readonly literals: LiteralValues;
 
     constructor() {
+        this.bounds = new TypeBounds();
         this.literals = new LiteralValues();
         this.environments = new Environments();
         this.rows = createList<TypeRow>();
@@ -291,8 +75,6 @@ export class Types {
         this.variables = new PairIndex();
         this.constructors = new PairIndex();
         this.applications = new PairIndex();
-        this.kinds = new PairIndex();
-        this.staticDomains = new PairIndex();
         this.bitPatterns = new PairIndex();
         this.constants = new PairIndex();
         this.prefixes = new PairIndex();
@@ -307,9 +89,6 @@ export class Types {
         this.error = null;
         this.storageInstances = null;
         this.storageHead = 0;
-        this.sends = null;
-        this.shares = null;
-        this.copyRights = new PairIndex();
         this.unions = new PairIndex();
         this.slots = new TypeList();
         this.primitives = allocateWords(primitiveCount);
@@ -401,28 +180,11 @@ export class Types {
         return id;
     }
 
-    declareKind(this: mut<Types>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        if (arity === 0 || this.kinds.insert(owner.index(), position, arity) !== null) throw new Error("Invalid kind binder");
-    }
-
-    binderArity(owner: DeclarationId, position: uint32): uint32 {
-        return this.kinds.lookup(owner.index(), position) ?? 0;
-    }
-
-    declareStatic(this: mut<Types>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        if (this.staticDomains.insert(owner.index(), position, domain.index()) !== null) throw new Error("Duplicate static binder");
-    }
-
-    binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
-        const index = this.staticDomains.lookup(owner.index(), position);
-        return index === null ? null : new TypeId(index);
-    }
-
     staticDomain(term: TypeId): TypeId | null {
         const row = rowAt(this.rows, term.index());
         if (row.kind.same(kindVariable)) {
             const variable = rowAt(this.parameters, row.position);
-            return this.binderDomain(variable.declaration, variable.position);
+            return this.bounds.binderDomain(variable.declaration, variable.position);
         }
         return row.kind.same(kindStaticValue) ? rowAt(this.values, row.position).domain : null;
     }
@@ -478,7 +240,7 @@ export class Types {
         const row = rowAt(this.rows, type.index());
         if (row.kind.same(kindVariable)) {
             const variable = rowAt(this.parameters, row.position);
-            return this.binderArity(variable.declaration, variable.position);
+            return this.bounds.binderArity(variable.declaration, variable.position);
         }
         return row.kind.same(kindTypeConstructor) ? rowAt(this.heads, row.position).arity : 0;
     }
@@ -693,7 +455,7 @@ export class Types {
         const type = new TypeId(index);
         const range = this.retain(domain, actuals);
         let fixed = false;
-        if (kind.same(kindNominal) && !range.patterned && (this.constructors.count() !== 0 || this.staticDomains.count() !== 0)) {
+        if (kind.same(kindNominal) && !range.patterned && (this.constructors.count() !== 0 || this.bounds.hasStaticParameters())) {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
                 if (this.projectsStorage(actuals.at(slot))) {
                     fixed = true;
@@ -732,42 +494,8 @@ export class Types {
         return rowAt(this.instances, row.position);
     }
 
-    private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
-        const claim = this.copyRights.lookup(owner.index(), key);
-        if (claim === null) return null;
-        return claim === 2 ? implicitlyCopyable : claim === 1 ? copyable : movable;
-    }
-
     nominalCapability(id: TypeId): TransferCapability {
-        return this.transfer(this.nominalOwner(id), 0) ?? movable;
-    }
-
-    declareTransfer(this: mut<Types>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
-        const level = capability.level;
-        if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
-    }
-
-    declareThread(this: mut<Types>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
-        if (requirement.send) {
-            if (this.sends === null) this.sends = new PairIndex();
-            this.sends.insert(owner.index(), slot, 0);
-        } else {
-            if (this.shares === null) this.shares = new PairIndex();
-            this.shares.insert(owner.index(), slot, 0);
-        }
-    }
-
-    threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
-        return this.shares !== null && this.shares.lookup(owner.index(), slot) !== null;
-    }
-
-    threadConstrained(owner: DeclarationId, slot: uint32): boolean {
-        return this.threadBound(owner, slot, sendable) || this.threadBound(owner, slot, shareable);
-    }
-
-    transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
-        return this.transfer(owner, slot + 1);
+        return this.bounds.nominal(this.nominalOwner(id));
     }
 
     nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }
@@ -867,3 +595,5 @@ export class Types {
         return new TypeId(index);
     }
 }
+
+export { ParameterList } from "./type-rows.js";

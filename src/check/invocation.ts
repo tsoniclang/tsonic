@@ -14,15 +14,19 @@ import { editLast } from "../platform/stack.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, summarizeCaptures } from "./captures.js";
-import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
+import type { BodyBuilder } from "./contexts.js";
+import { Completion, type ExitStreamId } from "./scope-exits.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
     openLoop, startTry, jumpExit, exitThrow, exitBreak, exitNormal, exitReturn, exitNoReturn, eitherArm } from "./control.js";
-import { bindingRelease, releaseFailure, Resources } from "./release.js";
-import { Initialization, type Split } from "./initialization.js";
+import { bindingRelease } from "./release-profile.js";
+import { releaseFailure, Resources } from "./release.js";
+import { Initialization } from "./initialization.js";
+import type { Split } from "./flow-facts.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
 import { applyEdge } from "./refinement.js";
-import { checkStatement, inspectArguments, Statement } from "./statements.js";
+import { checkStatement, Statement } from "./statements.js";
+import { inspectArguments } from "./argument-preview.js";
 
 class BlockScan {
     control: Control;
@@ -75,7 +79,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     if (site === null && syntax.functionModifier(definition) !== null) {
         const count = syntax.parameterCount(definition);
         if (!reports.admitWork(chargeFlow, count, syntax.span(definition))) return false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.establish(syntax.parameter(definition, slot));
+        for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.journal.establish(syntax.parameter(definition, slot));
     }
     while (true) {
         const arrow = frame.locals.arrow === null ? null : frame.locals.arrow.site;
@@ -253,7 +257,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 locals.writes.releaseGuard(guard);
                 guard = locals.writes.lastGuard();
             }
-            if (scan.control.live() && !locals.writes.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
+            if (scan.control.live() && !locals.writes.journal.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
                 if (reports.stopped()) return false;
                 scan.reject();
             }
@@ -262,7 +266,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         }
         if (point.same(alternateBranch)) {
             let split = editLast(scan.branches);
-            if (!locals.writes.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
+            if (!locals.writes.journal.alternate(split, scan.control.live(), syntax.span(scan.control.selection()), reports)) return false;
             const action = builder.action(scan.control.selection());
             if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, false,
                 syntax.span(scan.control.selection()), reports)) return false;
@@ -271,7 +275,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         }
         if (point.same(joinBranch)) {
             let branch = popRow(scan.branches);
-            if (!locals.writes.join(branch, scan.control.thenContinues(), scan.control.live(), headers.editTypes(), syntax.span(scan.control.selection()), reports)) return false;
+            if (!locals.writes.journal.join(branch, scan.control.thenContinues(), scan.control.live(), headers.editTypes(), syntax.span(scan.control.selection()), reports)) return false;
             scan.control.join();
             continue;
         }
@@ -312,7 +316,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (form.same(formIf)) {
             const action = builder.action(statement);
             const outcome = action !== null && action.kind.same(actBranch) ? builder.output.ops.branch.get(action).outcome : eitherArm;
-            appendRow(scan.branches, locals.writes.split(statement));
+            appendRow(scan.branches, locals.writes.journal.split(statement));
             if (action !== null && action.kind.same(actBranch) && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, true,
                 syntax.span(statement), reports)) return false;
             scan.control.advance(syntax, terminal, outcome, locals.pendingTruth());

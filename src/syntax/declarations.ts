@@ -19,7 +19,8 @@ import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
-import { FunctionModifier, ParsedFile, SyntaxBuilder, type TreeRows } from "./tree.js";
+import { FunctionModifier, SyntaxBuilder, type TreeRows } from "./builder.js";
+import { ParsedFile } from "./tree.js";
 
 function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean {
     const next = scanner.followingWord(allowLineBreak);

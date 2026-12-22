@@ -5,7 +5,7 @@ import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import type { Environment } from "../types/formation.js";
+import type { Environment } from "../types/type-rows.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

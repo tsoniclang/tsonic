@@ -21,7 +21,9 @@ import type { Initialization } from "./initialization.js";
 import type { Support } from "./loans.js";
 import type { BodyBuilder } from "./contexts.js";
 import { invokedDefinition } from "./failures.js";
-import { selectedSignature, type Action, type Actions } from "./operations.js";
+import { selectedSignature } from "./call-targets.js";
+import type { Action } from "./action-columns.js";
+import type { Actions } from "./operations.js";
 
 class Source implements ImplicitlyCopyable {
     readonly owner: DeclarationId;

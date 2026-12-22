@@ -11,11 +11,13 @@ import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Partition, Types } from "../types/formation.js";
+import type { Partition } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Initialization, Split } from "./initialization.js";
+import type { Initialization } from "./initialization.js";
+import type { Split } from "./flow-facts.js";
 import type { LocalFlow } from "./locals.js";
-import { Branch, Refinement, Refinements } from "./operations.js";
+import { Branch, Refinement, Refinements } from "./flow-actions.js";
 
 export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
     const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
@@ -215,7 +217,7 @@ export class ExpressionChoice {
         this.order = order;
         this.site = site;
         this.live = writes.live();
-        this.split = writes.split(node);
+        this.split = writes.journal.split(node);
         const taken = order.firstWhenTrue();
         const outcome = decision === null ? eitherArm : decision.outcome;
         this.first = outcome.allows(taken);
@@ -244,7 +246,7 @@ export class ExpressionChoice {
     }
 
     alternate(this: mut<ExpressionChoice>, writes: mut<Initialization>, types: Types, reports: mut<Reports>): boolean {
-        if (!writes.alternate(this.split, this.first, this.site, reports)) return false;
+        if (!writes.journal.alternate(this.split, this.first, this.site, reports)) return false;
         this.inSecond = true;
         writes.enter(this.live && this.second);
         if (!this.runs && this.order.logical()) return true;
@@ -264,15 +266,15 @@ export class ExpressionChoice {
     }
 
     abandon(writes: mut<Initialization>, reports: mut<Reports>): void {
-        if (!writes.rewind(this.split.mark, this.site, reports)) return;
-        writes.restoreBoundary(this.split);
+        if (!writes.journal.rewind(this.split.mark, this.site, reports)) return;
+        writes.journal.restoreBoundary(this.split);
         writes.enter(this.live);
     }
 
     finish(this: mut<ExpressionChoice>, locals: mut<LocalFlow>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
         locals.writes.enter(this.live);
-        return locals.writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
+        return locals.writes.journal.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
     }
 }
 

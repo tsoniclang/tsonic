@@ -1,6 +1,7 @@
 import { chargeLiteral } from "../model/charges.js";
 import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
-import { type Bindings, StaticInput } from "../binding/scopes.js";
+import type { Bindings } from "../binding/scopes.js";
+import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
@@ -90,7 +91,7 @@ export class Kinds {
                     if (role.isConstructorBound() && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;
-                        if (arity > 0) types.declareKind(owner, position, arity);
+                        if (arity > 0) types.bounds.declareKind(owner, position, arity);
                         continue;
                     }
                     if (!role.isCapability() || head.index() !== bound.index()) {
@@ -102,7 +103,7 @@ export class Kinds {
                     const thread = role.threadRequirement();
                     if (thread !== null) {
                         this.constrained.insert(owner.index(), 0, 0);
-                        types.declareThread(owner, position, thread);
+                        types.bounds.declareThread(owner, position, thread);
                         continue;
                     }
                     const requirement = role.transferRequirement();
@@ -110,10 +111,10 @@ export class Kinds {
                 }
                 if (transfer !== null) {
                     this.constrained.insert(owner.index(), 0, 0);
-                    types.declareTransfer(owner, position, transfer);
+                    types.bounds.declareTransfer(owner, position, transfer);
                 }
             }
-            const domain = types.binderDomain(owner, position);
+            const domain = types.bounds.binderDomain(owner, position);
             const next = this.arguments.count();
             const input = this.arguments.insert(arity, domain === null ? 0 : domain.index() + 1, next) ?? next;
             const step = this.shapes.count() + 1;
@@ -133,11 +134,11 @@ export class Kinds {
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
         if (this.constrained.lookup(owner.index(), 0) !== null) appendRow(this.applications, new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
-            if (types.binderDomain(owner, slot) !== null) {
+            if (types.bounds.binderDomain(owner, slot) !== null) {
                 this.statics.insert(syntax.child(target, slot + 1).index(), 0, syntax.child(parameters, slot).index());
                 continue;
             }
-            const arity = types.binderArity(owner, slot);
+            const arity = types.bounds.binderArity(owner, slot);
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);

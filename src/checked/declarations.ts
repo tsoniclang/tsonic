@@ -5,7 +5,7 @@ import { headerAnnotation, headerConstraintApplication, headerImplements, header
     headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies } from "../check/contexts.js";
+import type { Bodies } from "../check/body-data.js";
 import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

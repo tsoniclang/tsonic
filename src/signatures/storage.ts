@@ -12,8 +12,9 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Substitutions } from "../types/substitution.js";
-import { TypeList, type Types } from "../types/formation.js";
-import type { Annotations } from "./annotations.js";
+import { TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
+import type { Annotations } from "./type-syntax.js";
 
 class SchemaId implements ImplicitlyCopyable {
     readonly position: uint32;

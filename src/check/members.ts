@@ -24,7 +24,9 @@ import { valueMode, type ResultMode } from "../types/origins.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, evaluation, MethodSelection, selectedSignature } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { evaluation, MethodSelection } from "./call-actions.js";
+import { selectedSignature } from "./call-targets.js";
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
     position: ExpressionPosition, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): Action | null {

@@ -4,7 +4,8 @@ import { actConditionalLocalWrite, actConditionalParameterWrite, actLocalCopy, a
 import { formMethod, formParameter } from "../syntax/forms.js";
 import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import { type Action, type Actions } from "../check/operations.js";
+import type { Action } from "../check/action-columns.js";
+import type { Actions } from "../check/operations.js";
 import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";

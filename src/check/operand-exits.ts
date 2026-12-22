@@ -70,7 +70,7 @@ export class OperandExit {
             if (transfer.exit.source.index() !== this.node.index() || !transfer.exit.kind.same(this.close ? exitClose : exitThrow)) {
                 throw new Error("Mismatched operand transfer");
             }
-            if (!writes.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;
+            if (!writes.journal.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;
         }
         if (this.cleanup === null) return true;
         if (writes.loans === null) throw new Error("Missing operand loans");
