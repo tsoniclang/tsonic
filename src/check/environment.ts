@@ -1,5 +1,5 @@
 import type { NodeId } from "../model/ids.js";
-import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../platform/core.js";
+import { move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -23,8 +23,8 @@ export class CapturePlan {
     readonly writes: boolean;
 
     constructor(entries: owned<List<Capture>>, uses: owned<PairIndex>, writes: boolean) {
-        this.entries = entries;
-        this.uses = uses;
+        this.entries = move(entries);
+        this.uses = move(uses);
         this.writes = writes;
     }
 

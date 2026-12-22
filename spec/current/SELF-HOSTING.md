@@ -254,7 +254,16 @@ to `readProject` alongside ordinary file inputs from that same instance such as
 `model/range.ts` and `model/ids.ts`. Its type exports forward the selected
 `tsonic/core` declarations and its Error constructor comes from
 `tsonic/resources`. Neither the file path nor the seed definitions grant
-authority. Pin the two ordinary external operations to their complete
+authority. Forward the canonical `move` value through the same module.
+For an independent working table with no observable cleanup, moving a
+whole owner on its last use passes its existing JS storage directly to
+the next owner. That transfer needs no runtime operation apart from the
+handoff. The same rule applies in the seed and the generated JS. The
+source checker alone proves last use and authority. Do not use a direct
+handoff to take an element out of a live container or to skip a drop.
+Use the list’s consuming operations for its elements.
+
+Pin the two ordinary external operations to their complete
 source and revision. Both take a single read input, retain nothing,
 have no callback and can run on any thread. The width predicate validates
 the host carrier at the seed boundary and succeeds for every admitted

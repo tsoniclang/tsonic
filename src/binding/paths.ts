@@ -5,7 +5,7 @@ import type { Span } from "../model/span.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import type { UnitSource } from "../model/project.js";
-import type { borrow, int32, mut, owned, uint32 } from "../platform/core.js";
+import { move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
 import type { AdmittedProject } from "../project/input.js";
@@ -56,7 +56,7 @@ class Directory {
             if (first.destination.index() === second.destination.index()) return 0;
             return first.destination.index() < second.destination.index() ? -1 : 1;
         });
-        this.rows = rows;
+        this.rows = move(rows);
     }
 
     count(): uint32 { return rowCount(this.rows); }
@@ -89,8 +89,8 @@ export class ModulePaths {
     private readonly sources: Directory;
 
     private constructor(packages: owned<Directory>, sources: owned<Directory>) {
-        this.packages = packages;
-        this.sources = sources;
+        this.packages = move(packages);
+        this.sources = move(sources);
     }
 
     static create(input: AdmittedProject, issues: mut<Problems>): ModulePaths | null {
@@ -104,7 +104,7 @@ export class ModulePaths {
                 || !validPackagePath(mapping.specifier())) return issues.invalid(InputIssue.mapping(key));
             appendRow(routes, new Address(mapping.packageInstance(), mapping.specifier(), destination));
         }
-        const packages = new Directory(routes);
+        const packages = new Directory(move(routes));
         for (let position: uint32 = 1; position < packages.count(); position += 1) {
             const previous = packages.at(position - 1);
             const next = packages.at(position);
@@ -119,7 +119,7 @@ export class ModulePaths {
             const unit = input.unit(id);
             appendRow(modules, new Address(unit.key().packageInstance(), unit.logicalPath(), id));
         }
-        return new ModulePaths(packages, new Directory(modules));
+        return new ModulePaths(move(packages), new Directory(move(modules)));
     }
 
     resolveSource(unit: UnitSource, text: string, site: Span, reports: mut<Reports>): ModuleId | null {

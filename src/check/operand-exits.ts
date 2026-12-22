@@ -1,6 +1,6 @@
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { type FailureChecks, loanRisk } from "./failures.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -119,6 +119,6 @@ export class OperandExits {
         if (slot === null) return null;
         const exit = exchangeRow<OperandExit | null>(this.entries, slot, null);
         if (exit === null) throw new Error("Operand exit already taken");
-        return exit;
+        return move(exit);
     }
 }

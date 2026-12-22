@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -102,7 +102,7 @@ class Loan {
         this.pending = false;
         this.local = local;
         this.exclusive = exclusive;
-        this.sources = sources;
+        this.sources = move(sources);
     }
 
     stableRevision(): uint32 | null { return this.positions === null ? this.revision : null; }
@@ -191,7 +191,7 @@ export class ResultDestination {
 
     private constructor(target: Place | null, protectedSources: owned<List<Support> | null>) {
         this.target = target;
-        this.protectedSources = protectedSources;
+        this.protectedSources = move(protectedSources);
     }
 
     static installation(target: Place): ResultDestination { return new ResultDestination(target, null); }
@@ -326,9 +326,9 @@ export class Loans {
             }
             writes.grant(local, slot, lifetime, null);
         }
-        const loan = new Loan(local, revision, exclusive, sources, cleanup);
-        if (prior === null) appendRow(writes.ensureLoans().bindings, loan);
-        else replaceRow(writes.ensureLoans().bindings, prior, loan);
+        const loan = new Loan(local, revision, exclusive, move(sources), cleanup);
+        if (prior === null) appendRow(writes.ensureLoans().bindings, move(loan));
+        else replaceRow(writes.ensureLoans().bindings, prior, move(loan));
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,

@@ -1,6 +1,6 @@
 import { DeclarationList } from "../model/id-lists.js";
 import type { DeclarationId } from "../model/ids.js";
-import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -158,7 +158,7 @@ export class ResultBindings {
         const position = rowCount(this.records);
         const previous = this.terminals.insert(prefix, mode, position);
         if (previous !== null) return new ResultBindingId(previous);
-        appendRow(this.records, binding);
+        appendRow(this.records, move(binding));
         return new ResultBindingId(position);
     }
 }

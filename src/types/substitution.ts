@@ -1,7 +1,7 @@
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, ParameterList, TypeList, type Environment, type Types } from "./formation.js";
@@ -247,7 +247,7 @@ export class Substitutions {
     constructor(obligations: owned<ValueRequirements | null>) {
         this.cache = new PairIndex();
         this.items = new TypeList();
-        this.obligations = obligations;
+        this.obligations = move(obligations);
     }
 
     requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {

@@ -1,7 +1,7 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -99,7 +99,7 @@ export class Dependencies {
 
     private append(this: mut<Dependencies>, inputs: owned<Inputs>): InputId {
         const key = new InputId(rowCount(this.inputs));
-        appendRow(this.inputs, inputs);
+        appendRow(this.inputs, move(inputs));
         return key;
     }
 

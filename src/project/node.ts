@@ -34,10 +34,11 @@ const write = new ExternalParameter("Contents", "None", false, "Never", "None", 
 export function coreBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32 } from "tsonic/core";\n'
         + 'export type { uint32, int32, float64, borrow, mut, owned, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export { move } from "tsonic/core";\n'
         + 'export { Error } from "tsonic/resources";\n');
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
-    return library.input(packageInstance, "platform/core.ts", "platform-core-3");
+    return library.input(packageInstance, "platform/core.ts", "platform-core-4");
 }
 
 export function inputBinding(packageInstance: string): SourceInput {

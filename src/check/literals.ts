@@ -5,7 +5,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { NumericToken } from "../model/token.js";
 import type { Span } from "../model/span.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
@@ -211,7 +211,7 @@ class OperandRange<Value> {
     append(this: mut<OperandRange<Value>>, slot: uint32, value: owned<Value>): void {
         const index = slot - this.first;
         while (rowCount(this.values) < index) appendRow<Value | null>(this.values, null);
-        appendRow<Value | null>(this.values, value);
+        appendRow<Value | null>(this.values, move(value));
     }
 
     rewind(this: mut<OperandRange<Value>>, limit: uint32): void {

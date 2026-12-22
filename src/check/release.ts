@@ -3,7 +3,7 @@ import { NodeList } from "../model/id-lists.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -624,7 +624,7 @@ export class Resources {
             if (result === null) result = new NodeList();
             result.append(popRow(this.slots).source);
         }
-        return result;
+        return move(result);
     }
 
     check(syntax: Syntax, types: Types, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,

@@ -6,7 +6,7 @@ import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js"
 import type { Environment } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -303,11 +303,11 @@ export class Preparation {
     }
 
     resumeArrows(this: mut<Preparation>, context: owned<ArrowTrials>): void {
-        this.arrows = context;
+        this.arrows = move(context);
     }
 
     answerArrow(this: mut<Preparation>, parent: owned<ArrowTrials>, valid: boolean, independent: boolean): void {
-        this.arrows = parent;
+        this.arrows = move(parent);
         const shared = this.arrows.answer(valid, independent);
         if (shared === null) return;
         if (this.independent === null) this.independent = new PairIndex();

@@ -6,7 +6,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../model/operators.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -100,7 +100,7 @@ export class Visit {
 
     selectMethods(this: mut<Visit>, methods: owned<Candidates>): void {
         if (this.intrinsic !== null || this.candidates !== null || !methods.hasMethods()) throw new Error("Invalid method group");
-        this.candidates = methods;
+        this.candidates = move(methods);
     }
 
     forwardMethods(this: mut<Visit>, parent: mut<Visit>): void {
@@ -170,7 +170,7 @@ export class Visit {
 
     deferLiteral(this: mut<Visit>, literal: owned<PendingLiteral>): void {
         const slot = this.slot(this.next - 1);
-        this.pending().addLiteral(slot, literal);
+        this.pending().addLiteral(slot, move(literal));
     }
 
     deferArrow(this: mut<Visit>, arrow: PendingArrow): void {

@@ -16,7 +16,7 @@ import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -184,7 +184,7 @@ export class ScopeExits {
 
     constructor(block: NodeId, first: uint32, after: uint32, stream: ExitStreamId, normal: boolean, cleanups: owned<NodeList | null>) {
         if (first > after) throw new Error("Inverted scope exit range");
-        this.cleanups = cleanups;
+        this.cleanups = move(cleanups);
         this.block = block;
         this.first = first;
         this.after = after;
@@ -306,7 +306,7 @@ export class CheckedScopes {
         while (rowCount(this.ranges) <= slot) appendRow<ScopeExits | null>(this.ranges, null);
         if (rowAt(this.ranges, slot) !== null) throw new Error("Repeated scope completion");
         const after = this.terminalCount(stream);
-        replaceRow<ScopeExits | null>(this.ranges, slot, new ScopeExits(block, first, after, stream, normal, cleanups));
+        replaceRow<ScopeExits | null>(this.ranges, slot, new ScopeExits(block, first, after, stream, normal, move(cleanups)));
     }
 
     rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
@@ -1018,7 +1018,7 @@ export class BodyBuilder {
         if (this.definitions === null) throw new Error("Closed bodies");
         let closure = this.sites.edit(arrow);
         if (closure.kind !== "Closure" || closure.captures !== null) throw new Error("Unexpected capture plan");
-        closure.captures = plan;
+        closure.captures = move(plan);
     }
 
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
@@ -1124,7 +1124,7 @@ export class BodyBuilder {
             this.releaseRoots.append(declaration);
         }
         const inventory = new ScopeTableId(rowCount(this.inventories));
-        appendRow(this.inventories, scopes);
+        appendRow(this.inventories, move(scopes));
         replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 

@@ -6,7 +6,7 @@ import { type DeclarationId, type NodeId, sameTypeId, type TypeId } from "../mod
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
@@ -26,7 +26,7 @@ export class Candidate {
     readonly threadUses: List<ThreadUse> | null;
 
     constructor(position: uint32, signature: TypeId, actuals: Environment | null, uses: owned<List<ThreadUse> | null>) {
-        this.threadUses = uses;
+        this.threadUses = move(uses);
         this.position = position;
         this.signature = signature;
         this.actuals = actuals;

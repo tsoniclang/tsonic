@@ -11,7 +11,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -459,7 +459,7 @@ export class Initialization {
 
     restoreCreators(this: mut<Initialization>, creators: owned<List<Invocation>>): void {
         if (this.creators !== null) throw new Error("Invocation already has a creator stack");
-        this.creators = creators;
+        this.creators = move(creators);
     }
 
     locateLoan(root: NodeId, site: Span, reports: mut<Reports>): LoanLocation | null {
@@ -876,7 +876,7 @@ export class Initialization {
     split(this: mut<Initialization>, statement: NodeId): Split {
         const split = new Split(rowCount(this.changes), this.boundary, this.reach);
         this.boundary = statement.index();
-        return split;
+        return move(split);
     }
 
     private undo(this: mut<Initialization>, change: Change): void {

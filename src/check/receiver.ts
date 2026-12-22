@@ -3,7 +3,7 @@ import type { Span } from "../model/span.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -106,7 +106,7 @@ class Observation {
     constructor(owner: DeclarationId, site: NodeId, saved: owned<Backings | null>, prior: uint32 | null) {
         this.owner = owner;
         this.site = site;
-        this.saved = saved;
+        this.saved = move(saved);
         this.prior = prior;
     }
 }

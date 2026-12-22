@@ -2,7 +2,7 @@ import { DeclarationList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -105,7 +105,7 @@ export class LoanPath {
         this.access = access;
         let path = new DeclarationList();
         for (let i: uint32 = 0; i < walk.depth(); i += 1) path.append(walk.field(i));
-        this.fields = path;
+        this.fields = move(path);
     }
 
     merge(this: mut<LoanPath>, walk: Traversal, access: ResultMode): boolean {
