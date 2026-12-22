@@ -188,7 +188,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | Query | Answer |
 | --- | --- |
 | `modules()` | key, path for display |
-| `types()` | the store of part 1. Types of closed bodies contain no variables. |
+| `types()` | The type store of part 1, including [closed value properties](01-source-to-signatures.md#6-types). Types of closed bodies contain no variables. |
 | `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
