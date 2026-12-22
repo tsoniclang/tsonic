@@ -228,7 +228,11 @@ Example of the intended style (lowering/coalesce.ts):
 
 ## 12. Order of work
 
-The reference is the compiler on main before the redesign, commit ccc5edb04, and c16e033 of tsonic-javascript. Old files leave when their replacement starts, not at the end. Parts go through all stages to running JavaScript, so that the whole-program tests measure progress from the second part on:
+The reference is the published compiler `@tsonic/javascript@0.2.0` and the source at `ccc5edb04` in tsonic and `c16e033` in tsonic-javascript. Use the reference outside the new compiler.
+
+Part 1 removes the previous checker, checked reader, evaluator and all adapters for their representations. This includes the syntax projections, old identity domains, interpreter values in the type store, exports that depend on the removed code and probes of those internals. There is a single implementation of each stage. Signatures read typed syntax and resolved names directly.
+
+Before part 2 runs, verify production sources with 0.2.0 and run the stage and architecture tests. Preserve every whole-program acceptance and rejection case, expected code and position. Count them as outstanding until the new pipeline runs them. From part 2 each part goes through all stages to running JavaScript.
 
 1. base, source, diagnostics, syntax, names, types, signatures: complete
 2. functions, numbers, strings, locals, branches, loops -> running

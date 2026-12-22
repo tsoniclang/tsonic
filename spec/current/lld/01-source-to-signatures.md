@@ -32,7 +32,6 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | base/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
-| base/ids | Temporary identity domains for stages awaiting replacement, removed by part 10 | defining a new id domain |
 | base/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
 | base/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
 | base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
@@ -120,7 +119,6 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/file-tree | File-local node arena, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
 | syntax/external-slot | Declaration site and provider operation position | choosing a provider |
-| syntax/legacy | Temporary projections for the previous checker and reader and their internal probes, removed by part 10 | imports by any new stage |
 | syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
@@ -166,6 +164,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
 | types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
 | types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
+| types/requirements (not written yet) | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
@@ -195,7 +194,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
-A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. A runtime location or an unfinished aggregate cannot become a published constant. Existing interpreter-only rows move out of the type representation as a separate evaluation concern.
+A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. A runtime location or an unfinished aggregate cannot become a published constant. Interpreter frames, unfinished aggregates and runtime locations do not exist in the type store. Part 7 defines the evaluator over core constants.
 
 `types/properties` alone answers the three questions for a closed type. `signatures/capabilities` checks the capability a declaration claims. `signatures/threads` collects the thread guarantees a declaration requires from its components and callers.
 
@@ -315,12 +314,14 @@ The R numbers locate the baseline comparisons for this part. The descriptions an
 | R169–180 | Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
 | R444–457 | Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
 
-Establish the missing controls on the reference first. These are R042, R071, R141, R169–170 and R454–456. Compare acceptance, codes, spans, related sites and ordered observations. Run the production build, architecture and owner checks, whole programs and handbook examples together at the boundary. Report test totals and exceptions by repository. Keep the nullable generic requirement comparison for part 5 and the releasable union move for part 4.
+Establish the missing controls on the reference first. These are R042, R071, R141, R169–170 and R454–456. Compare acceptance, codes, spans, related sites and ordered observations. Compile the entire production inventory with 0.2.0 in standalone mode, then run the architecture tests and focused stage clients. Whole programs and handbook examples remain outstanding until the new pipeline can run them. Report test totals and exceptions by repository. Keep the nullable generic requirement comparison for part 5 and the releasable union move for part 4.
 
 ## 10. Migration and open questions
 
-- The parser produces typed nodes at grammar sites. The old checker, evaluator and reader still consume projections in `syntax/legacy`. The architecture check lists each importer and the list only shrinks. Remove the signature callers in part 1 and the other production callers by the end of part 9. Delete this file with the last internal probes in part 10 at the latest. New stages read productions directly.
-- `base/ids` holds only identities whose rows have yet to move. Declarations and scopes use their actual rows. Move the type id to `types/type-rows` in this part, remove each remaining exception as its owner moves, and delete `base/ids` by part 10. The old `binding` and `model` directories have been retired.
+- `src/index.ts` publishes the input and diagnostic contracts available in this part. The program driver owns the future compiler entry. No entry dispatches to the reference compiler or fabricates an outcome.
+- Signatures use `Syntax.production` and the named edges of each case. A shared query can answer a semantic question, such as the declared result or the list of parameters. No projection reconstructs a token or form table. Each declaration, scope and type id names its actual row.
+- Test clients import the stage under examination through `compileClient`. Replace obsolete owner probes and assertions about action slots with direct checks of the stage result. Keep whole-program cases, including those in files that also held internal probes. Record their status separately.
+
 - The input boundary retains guarded reads of host records. Replace trivial internal accessors with fields. Keep computations and checks, including validation of a supplied limit.
 - Which written nesting ceiling survives both Node and a 1 MiB native stack? Measure nested types, groups, control statements and block arrows, including mixed paths. The provisional ceiling of 128 is subject to measurement. Flat lists and long left spines must remain independent of the host stack.
 - How much do completion storage and union dispatch cost on the compiler itself? Compare elapsed time and peak memory with the reference before choosing any representation changes.
