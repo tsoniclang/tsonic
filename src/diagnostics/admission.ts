@@ -8,26 +8,16 @@ import { Counter } from "./counter.js";
 import type { InputIssue } from "./input.js";
 import { LimitIssue } from "./refusal.js";
 
-class Inventory {
-    work: Counter;
-    bytes: Counter;
-
-    constructor(limits: ProjectLimits) {
-        this.work = new Counter(budgetWork, limits.work());
-        this.bytes = new Counter(budgetBytes, limits.bytes());
-    }
-
-    takeWork(this: owned<Inventory>): Counter { return move(this.work); }
-}
-
 type Failure = InputIssue | LimitIssue;
 
 export class Problems {
-    private inventory: Inventory | null;
+    private work: Counter | null;
+    private bytes: Counter | null;
     private failure: Failure | null;
 
     constructor() {
-        this.inventory = null;
+        this.work = null;
+        this.bytes = null;
         this.failure = null;
     }
 
@@ -40,50 +30,51 @@ export class Problems {
 
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
         if (this.stopped()) return false;
-        if (this.inventory !== null) throw new Error("Inventory already admitted");
+        if (this.work !== null) throw new Error("Inventory already admitted");
         let modules = new Counter(budgetModules, limits.modules());
         this.failure = modules.admit(count, Charge.inventory());
         if (this.stopped()) return false;
-        this.inventory = new Inventory(limits);
+        this.work = new Counter(budgetWork, limits.work());
+        this.bytes = new Counter(budgetBytes, limits.bytes());
         return true;
     }
 
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
-        if (this.inventory === null) throw new Error("No inventory");
-        this.failure = this.inventory.work.admit(count, Charge.inventory());
+        if (this.work === null) throw new Error("No inventory");
+        this.failure = this.work.admit(count, Charge.inventory());
         return !this.stopped();
     }
 
     takeWork(this: owned<Problems>): Counter {
-        const inventory = move(this.inventory);
-        this.inventory = null;
-        if (this.stopped() || inventory === null) throw new Error("No admitted work");
-        return move(inventory).takeWork();
+        const work = move(this.work);
+        this.work = null;
+        if (this.stopped() || work === null) throw new Error("No admitted work");
+        return move(work);
     }
 
     remainingBytes(): uint32 {
-        if (this.inventory === null) throw new Error("No inventory");
-        return this.inventory.bytes.remaining();
+        if (this.bytes === null) throw new Error("No inventory");
+        return this.bytes.remaining();
     }
 
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
         if (this.stopped()) return null;
-        if (this.inventory === null) throw new Error("No inventory");
+        if (this.bytes === null) throw new Error("No inventory");
         const site = Charge.decode(key);
         const size = narrowWidth(count);
         if (size === null) {
-            this.failure = LimitIssue.capacity(this.inventory.bytes.usage(), count, move(site));
+            this.failure = LimitIssue.capacity(this.bytes.usage(), count, move(site));
             return null;
         }
-        this.failure = this.inventory.bytes.admit(size, move(site));
+        this.failure = this.bytes.admit(size, move(site));
         return this.stopped() ? null : size;
     }
 
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (this.stopped()) return null;
-        if (this.inventory === null) throw new Error("No inventory");
-        this.failure = this.inventory.bytes.capacity(count, Charge.decode(key));
+        if (this.bytes === null) throw new Error("No inventory");
+        this.failure = this.bytes.capacity(count, Charge.decode(key));
         return null;
     }
 

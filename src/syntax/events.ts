@@ -78,7 +78,7 @@ export class Completions {
 }
 
 export class Children {
-    private readonly events: borrow<Completions>;
+    private readonly events: borrow<Completions, events>;
     private readonly first: uint32;
     private readonly start: uint32;
     readonly count: uint32;

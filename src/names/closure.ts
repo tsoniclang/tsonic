@@ -29,9 +29,10 @@ export class Closure {
     discover(this: mut<Closure>, input: owned<AdmittedProject>, roots: Uint32Vector, paths: ModulePaths,
         positions: mut<Uint32Vector>, reports: mut<Reports>): Syntax | null {
         if (reports.stopped()) return null;
-        let discovery = new Discovery(input, roots);
-        let files = createList<ParsedFile>();
         if (rowCount(this.edges) !== 0 || positions.count() !== 0) throw new Error("Repeated discovery");
+        this.order = new Uint32Vector(input.count());
+        let discovery = new Discovery(input, roots, this.order);
+        let files = createList<ParsedFile>();
         for (let position: uint32 = 0; position < discovery.count(); position += 1) {
             const file = parseModule(input.takeUnit(discovery.module(position)), reports);
             if (file === null) return null;
@@ -57,7 +58,7 @@ export class Closure {
             appendRow(files, move(file));
             appendRow(this.edges, move(row));
         }
-        this.order = move(discovery).close(roots, input.rootCount(), files, this.edges, positions);
+        move(discovery).close(roots, input.rootCount(), files, this.edges, positions);
         return new Syntax(move(files));
     }
 
@@ -71,11 +72,11 @@ export class Closure {
 
 class Discovery {
     private queue: Uint32Vector;
-    private order: Uint32Vector;
+    private order: mut<Uint32Vector, order>;
 
-    constructor(input: AdmittedProject, roots: Uint32Vector) {
+    constructor(input: AdmittedProject, roots: Uint32Vector, order: mut<Uint32Vector>) {
         this.queue = new Uint32Vector(input.count());
-        this.order = new Uint32Vector(input.count());
+        this.order = order;
         for (let index: uint32 = 0; index < input.count(); index += 1) {
             if (roots.at(index) !== 0) {
                 this.queue.append(index);
@@ -95,7 +96,7 @@ class Discovery {
     }
 
     close(this: owned<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,
-        edges: mut<List<List<Request>>>, positions: mut<Uint32Vector>): Uint32Vector {
+        edges: mut<List<List<Request>>>, positions: mut<Uint32Vector>): void {
         for (let index: uint32 = 0; index < rootCount; index += 1) positions.append(0);
         let next: uint32 = 0;
         for (let index: uint32 = 0; index < this.order.count(); index += 1) {
@@ -114,6 +115,5 @@ class Discovery {
             next += 1;
             this.order.replace(index, next);
         }
-        return move(this.order);
     }
 }

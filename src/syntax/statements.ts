@@ -45,9 +45,9 @@ class Start implements ImplicitlyCopyable {
 }
 
 class Body {
-    private scanner: mut<Scanner>;
-    private events: mut<Completions>;
-    private reports: mut<Reports>;
+    private scanner: mut<Scanner, scanner>;
+    private events: mut<Completions, events>;
+    private reports: mut<Reports, reports>;
     braces: uint32;
 
     constructor(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>) {

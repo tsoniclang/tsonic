@@ -71,12 +71,10 @@ function appendItem(tree: mut<FileTree>, item: Completions, pending: mut<Uint32V
 }
 
 export class SyntaxBuilder {
-    private source: UnitSource;
     private items: List<Completions>;
     private width: uint32;
 
-    constructor(unit: owned<UnitSource>) {
-        this.source = move(unit);
+    constructor() {
         this.items = createList<Completions>();
         this.width = 1;
     }
@@ -90,9 +88,9 @@ export class SyntaxBuilder {
         return true;
     }
 
-    finish(this: owned<SyntaxBuilder>, complete: boolean, reports: mut<Reports>): FileTree | null {
+    finish(unit: owned<UnitSource>, complete: boolean, reports: mut<Reports>): FileTree | null {
         const count = rowCount(this.items);
-        let tree = new FileTree(move(this.source), complete, this.width, count);
+        let tree = new FileTree(move(unit), complete, this.width, count);
         let position: uint32 = 1;
         for (let index: uint32 = 0; index < count; index += 1) {
             tree.offsets.append(position);

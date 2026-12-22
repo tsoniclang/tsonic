@@ -61,11 +61,11 @@ function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal):
 }
 
 class ExpressionParser {
-    private scanner: mut<Scanner>;
-    private events: mut<Completions>;
+    private scanner: mut<Scanner, scanner>;
+    private events: mut<Completions, events>;
     private readonly outer: uint32;
-    private pending: mut<List<Pending>>;
-    private reports: mut<Reports>;
+    private pending: mut<List<Pending>, pending>;
+    private reports: mut<Reports, reports>;
     private needOperand: boolean;
 
     constructor(scanner: mut<Scanner>, events: mut<Completions>, outer: uint32,
@@ -105,11 +105,11 @@ class ExpressionParser {
             if (nested ? arrowBeforeAlternative(this.scanner) : beginsArrow(this.scanner)) {
                 const arrow = arrowInputs(this.scanner, this.events, depth + 1, this.reports);
                 if (arrow === null) return false;
-                appendRow(this.pending, new Operator(arrow, first, start, nested));
+                appendRow<Pending>(this.pending, new Operator(arrow, first, start, nested));
                 return true;
             }
         }
-        appendRow(this.pending, new Operator(form, first, start, false));
+        appendRow<Pending>(this.pending, new Operator(form, first, start, false));
         return this.next();
     }
 
@@ -119,7 +119,7 @@ class ExpressionParser {
             const first = this.events.count();
             const start = this.scanner.start();
             if (!construction(this.scanner, this.events, depth, this.reports)) return false;
-            appendRow(this.pending, new Operator(openConstruct, first, start, false));
+            appendRow<Pending>(this.pending, new Operator(openConstruct, first, start, false));
             return true;
         }
         const frame = this.open();
@@ -144,7 +144,7 @@ class ExpressionParser {
             || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
         const nested = this.underQuestion();
         const arrow = new ArrowHead(new Siblings(0, 1), null);
-        appendRow(this.pending, new Operator(arrow, first, name.start(), nested));
+        appendRow<Pending>(this.pending, new Operator(arrow, first, name.start(), nested));
         const data = parameter(new Children(this.events, first), arrowParameterRole);
         this.events.close(data, name, first);
         return this.next();
@@ -167,8 +167,8 @@ class ExpressionParser {
         const left = this.events.at(end - 1);
         const first = end - left.width;
         const start = left.span.start();
-        if (form === null) appendRow(this.pending, new Question(first, start));
-        else appendRow(this.pending, new Operator(form, first, start, false));
+        if (form === null) appendRow<Pending>(this.pending, new Question(first, start));
+        else appendRow<Pending>(this.pending, new Operator(form, first, start, false));
         this.needOperand = true;
         return this.next();
     }
@@ -178,7 +178,7 @@ class ExpressionParser {
         if (is<Question>(operator)) {
             if (!token.same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Expression");
             const nested = this.underQuestion();
-            appendRow(this.pending, new Operator(openConditional, operator.first, operator.start, nested));
+            appendRow<Pending>(this.pending, new Operator(openConditional, operator.first, operator.start, nested));
             this.needOperand = true;
         } else {
             const closer = matches(operator.form, openIndex) ? tokenRBracket : tokenRParen;

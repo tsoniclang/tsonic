@@ -44,9 +44,9 @@ function argumentForm(scanner: Scanner): Atom | null {
 }
 
 class TypeParser {
-    private scanner: mut<Scanner>;
-    private events: mut<Completions>;
-    private reports: mut<Reports>;
+    private scanner: mut<Scanner, scanner>;
+    private events: mut<Completions, events>;
+    private reports: mut<Reports, reports>;
     private readonly production: TypeProduction;
     private readonly expected: Expectation;
 

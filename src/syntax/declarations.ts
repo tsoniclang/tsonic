@@ -35,7 +35,8 @@ class Parser {
         this.scanner = new Scanner(key, source, cursor);
     }
 
-    parse(this: owned<Parser>, builder: owned<SyntaxBuilder>, reports: mut<Reports>): FileTree | null {
+    parse(this: owned<Parser>, unit: owned<UnitSource>, reports: mut<Reports>): FileTree | null {
+        let builder = new SyntaxBuilder();
         let complete = true;
         if (!this.scanner.scan(reports)) return null;
         while (!this.scanner.kind().same(tokenEnd)) {
@@ -47,7 +48,7 @@ class Parser {
             }
         }
         if (reports.stopped()) return null;
-        return move(builder).finish(complete, reports);
+        return builder.finish(move(unit), complete, reports);
     }
 
     private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -234,7 +235,7 @@ class Parser {
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
     if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
     let cursor = new SourceCursor(unit.text());
-    const rows = new Parser(unit.key(), unit.text(), cursor).parse(new SyntaxBuilder(move(unit)), reports);
+    const rows = new Parser(unit.key(), unit.text(), cursor).parse(move(unit), reports);
     if (rows === null) return null;
     while (cursor.read() !== null) continue;
     return new ParsedFile(move(rows), move(cursor));
