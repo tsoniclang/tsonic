@@ -101,7 +101,7 @@ export class SignatureFormation {
 
     resolve(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, root: NodeId, terms: TypeList,
         reports: mut<Reports>): boolean {
-        this.requireClosed();
+        // The owning header can already be complete while another declaration waits for this value.
         if (this.pending === null) throw new Error("Missing delayed types");
         const range = this.pending.requests.deferred(root);
         if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");

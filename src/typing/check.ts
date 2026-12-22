@@ -12,28 +12,25 @@ import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateStatement, evaluateThrow } from "../syntax/operation-roles.js";
 import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForLoop, Handler as Written,
-    Local as Binding, Protected,
-    Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
+    Local as Binding, Protected, Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import { assign, declare } from "./assignment.js";
 import { type BodyResult, TypedBody, TypedRows } from "./body.js";
-import { Grant } from "./transfers.js";
+import { expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
-import { settled } from "./callables.js";
 import { type Bodies, type Context, unwritten } from "./context.js";
 import { errorType } from "./errors.js";
 import { closeGuard, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
-import type { ExpressionId, TypedExpression } from "./expressions.js";
+import type { ExpressionId } from "./expressions.js";
 import { errorName, thrown } from "./failure.js";
-import { Destination } from "./findings.js";
 import { installations } from "./installation.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
-import { type Action, Branch, type Declaration, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
+import { type Action, Branch, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
     type Throw, type TypedStatement, type Update } from "./statements.js";
 
 class Checker {
@@ -179,14 +176,7 @@ class Checker {
         const request = new Request(source, context.result, false);
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
-        const grant = Grant.binding(this.output.access, context.result);
-        const input = grant.source(this.rows, id);
-        const value: TypedExpression = this.rows.expressions.at(input);
-        if (grant.accepts(context, this.rows, value, reports)) {
-            const fits = Destination.value(context.result, this.annotation).fits(context, source, value.type, reports);
-            if (fits) settled(context, this.rows, input, reports);
-        }
-        return new Return(input);
+        return new Result(this.output, this.annotation).take(context, this.rows, source, id, reports);
     }
 
     // The expression behind `=>` is the result. The return has the arrow as its place.
@@ -195,10 +185,7 @@ class Checker {
         const site = context.bindings.syntax().span(arrow);
         leave(context, routeReturn, site, reports);
         if (result === null) return null;
-        let children = new IdList<TypedStatement>();
-        children.append(this.rows.statement(arrow, result));
-        const group = this.rows.sequence(children);
-        return this.rows.statement(source, group);
+        return expressionBody(this.rows, arrow, source, result);
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,

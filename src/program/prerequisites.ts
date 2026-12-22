@@ -1,0 +1,136 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { issueCONST01, issueCONST02 } from "../diagnostics/codes.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { ConstantValue, Family } from "../names/symbol.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { HeaderTasks } from "../signatures/headers.js";
+import { ConstantAnswer, Failed, Finished, type HeaderId, type HeaderTask, NeedConstant, NeedHeader,
+    PrerequisiteAnswer, type Prerequisite } from "../signatures/inputs.js";
+import { ModuleConstant } from "../syntax/declaration.js";
+import { valueNameRole } from "../syntax/leaves.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import { Identifier } from "../syntax/production.js";
+import { evaluate } from "./fragments.js";
+import { Evaluations } from "./outcomes.js";
+
+// A parent re-reads its cursor after its prerequisite has finished. Only signatures can advance it.
+class Order {
+    private work: List<Prerequisite>;
+    private active: PairIndex;
+    private evaluations: Evaluations;
+
+    constructor(reports: Reports) {
+        this.work = createList<Prerequisite>();
+        this.active = new PairIndex();
+        this.evaluations = new Evaluations(reports.evaluation());
+    }
+
+    private dependency(this: mut<Order>, tasks: HeaderTasks, id: DeclarationId, site: NodeId): void {
+        const key = tasks.dependency(id);
+        if (key !== null) appendRow<Prerequisite>(this.work, new NeedHeader(site, key));
+    }
+
+    // Prepare the signature of every candidate before an ordinary selection sees the family.
+    private prepare(this: mut<Order>, bindings: Bindings, tasks: HeaderTasks, id: DeclarationId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const node = bindings.definition(id);
+        const data = syntax.production(node);
+        if (!is<ModuleConstant>(data)) return false;
+        const first = data.value.of(node).position;
+        const end = bindings.extent(id);
+        if (!reports.admitWork(chargeDependency, end - first, syntax.span(node))) return false;
+        for (let i = end; i > first; i -= 1) {
+            const site = new Id<Node>(i - 1);
+            const part = syntax.production(site);
+            if (!is<Identifier>(part)) continue;
+            const value = part.role.same(valueNameRole) ? bindings.value(site)
+                : bindings.staticInput(site) === null ? null : bindings.inputSource(site);
+            if (is<ConstantValue>(value)) appendRow<Prerequisite>(this.work, new NeedConstant(site, value.owner));
+            if (is<Family>(value)) {
+                for (let j = value.count(); j > 0; j -= 1) this.dependency(tasks, bindings.overload(value, j - 1), site);
+            }
+        }
+        this.dependency(tasks, id, node);
+        return true;
+    }
+
+    private constant(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, need: NeedConstant,
+        reports: mut<Reports>): boolean {
+        const id = need.constant;
+        if (tasks.term(id) !== null) {
+            popRow(this.work);
+            return true;
+        }
+        const depth = rowCount(this.work);
+        const running = this.active.insert(id.position, 0, depth);
+        if (running === null) return this.prepare(bindings, tasks, id, reports);
+        if (running !== depth) {
+            const syntax = bindings.syntax();
+            const code = tasks.resolved(syntax, id) ? issueCONST02 : issueCONST01;
+            reports.report(Finding.plain(code, syntax.span(bindings.nameNode(id)), syntax.span(need.site)));
+            return false;
+        }
+        let headers = tasks.available(need);
+        const answer = evaluate(bindings, headers, id, this.evaluations, reports);
+        if (answer === null) return false;
+        tasks.answer(bindings.syntax(), id, answer.type, answer.term);
+        this.active.pop();
+        popRow(this.work);
+        return true;
+    }
+
+    private header(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, id: HeaderId,
+        reports: mut<Reports>): boolean {
+        const state = tasks.state(id);
+        if (is<Failed>(state)) return false;
+        if (is<Finished>(state)) {
+            popRow(this.work);
+            return true;
+        }
+        const need = state.input;
+        let answer: HeaderId | ConstantAnswer | null = null;
+        if (is<NeedHeader>(need)) {
+            if (is<Finished>(tasks.state(need.header))) answer = need.header;
+        } else {
+            const term = tasks.term(need.constant);
+            if (term !== null) answer = new ConstantAnswer(need.constant, term);
+        }
+        if (answer === null) {
+            appendRow(this.work, need);
+            return true;
+        }
+        const reply = new PrerequisiteAnswer(state, answer);
+        return !is<Failed>(tasks.complete(bindings, id, reply, reports));
+    }
+
+    finish(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < tasks.taskCount(); i += 1) {
+            const key = new Id<HeaderTask>(i);
+            const state = tasks.state(key);
+            if (is<Finished>(state)) continue;
+            if (is<Failed>(state)) return false;
+            appendRow<Prerequisite>(this.work, new NeedHeader(state.site(), key));
+            while (rowCount(this.work) !== 0) {
+                const next: Prerequisite = rowAt(this.work, rowCount(this.work) - 1);
+                const site = bindings.syntax().span(is<NeedHeader>(next) ? next.site : next.site);
+                if (!reports.admitWork(chargeDependency, 1, site)) return false;
+                if (is<NeedHeader>(next)) {
+                    if (!this.header(bindings, tasks, next.header, reports)) return false;
+                } else if (!this.constant(bindings, tasks, next, reports)) return false;
+            }
+        }
+        return tasks.validate(bindings, reports);
+    }
+}
+
+export function prerequisites(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    if (tasks.taskCount() === 0) return true;
+    let order = new Order(reports);
+    return order.finish(bindings, tasks, reports);
+}

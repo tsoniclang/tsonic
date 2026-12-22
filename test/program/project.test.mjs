@@ -1,3 +1,4 @@
+import { checkPrerequisites } from "./prerequisites.mjs";
 import { checkOverloads } from "./overloads.mjs";
 import { checkInference } from "./inference.mjs";
 import { checkTemplates } from "./templates.mjs";
@@ -12,11 +13,11 @@ before(async () => {
     api = await compileClient("test/program/project.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100 } = {}) {
+function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000 } = {}) {
     const project = api.createProject(application, true);
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
     api.limitAnalysis(project, 128, 100000000, instances);
-    api.limitEvaluation(project, 10000, 128, 100000);
+    api.limitEvaluation(project, steps, 128, 100000);
     for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
     for (const path of roots) api.addRoot(project, "app", path);
     return api.checkSource(project);
@@ -267,3 +268,4 @@ checkCollections(check, accepted);
 checkTemplates(() => api, check, accepted);
 checkInference(() => api, check, accepted);
 checkOverloads(() => api, check, accepted);
+checkPrerequisites(() => api, check, accepted);

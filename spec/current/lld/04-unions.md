@@ -82,3 +82,5 @@ Compare the released compiler and the public source entry on codes, ranges and r
 - Move the only releasable payload, count its cleanup at the destination and verify the wrapper is empty. Test a replacement after the move and both arms at a join.
 - Empty and nonempty arrays, zero fill, wrong extent, constant and dynamic bounds, a proved index, a changing index expression, overlapping and disjoint element loans, and reverse release order.
 - Keep a long left chain iterative. Refuse excessive work through the same limit and do not retain speculative diagnostics.
+
+An index snapshot keeps the operand of a literal. If a computed index is known, preserve the computation and use a constant for the resulting projection.
