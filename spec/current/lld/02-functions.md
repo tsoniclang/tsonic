@@ -16,9 +16,9 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |
 | typing/observations (not written yet) | Source facts retained for tooling | Emission |
-| typing/context (not written yet) | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
+| typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
 | typing/locals | Binding identity, declared type and mutability | Definite installation |
-| typing/literals (not written yet) | Signed literals, peer and destination evidence | Bit encoding |
+| typing/literals | Signed literals, peer and destination evidence | Bit encoding |
 | typing/operators (not written yet) | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions (not written yet) | Scalar constructor and explicit conversion rules | Implicit widening |
 | typing/calls (not written yet) | Selection of a declared function and input expectations | Runtime dispatch |
