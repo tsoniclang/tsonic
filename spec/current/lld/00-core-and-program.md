@@ -10,7 +10,8 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| core/run, core/pool | `Run<Row>`, and `Pool`, which stores lists of identities of any row type | meaning of a row |
+| core/run | `Run<Row>` describes a range of identities in a pool | storage of the list |
+| core/pool | `Pool` stores lists of identities of any row type | meaning of a row |
 | core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
 | core/constant | the union `Constant`: scalar, text, absence, aggregate, callable | literals without a type |
@@ -25,8 +26,8 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
-| core/builder | helpers of lowering that write common rows | |
-| core/walk | execution order | |
+| core/builder (not written yet) | helpers of lowering that write common rows | |
+| core/walk (not written yet) | execution order | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |

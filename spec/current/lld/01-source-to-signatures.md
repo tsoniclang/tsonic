@@ -32,6 +32,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | base/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
+| base/ids | Temporary identity domains for stages awaiting replacement, removed by part 10 | defining a new id domain |
 | base/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
 | base/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
 | base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
@@ -119,6 +120,7 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/file-tree | File-local node arena, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
 | syntax/external-slot | Declaration site and provider operation position | choosing a provider |
+| syntax/legacy | Temporary projections for the previous checker and reader and their internal probes, removed by part 10 | imports by any new stage |
 | syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
@@ -160,23 +162,23 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/operators | Arithmetic policy and scalar faults | syntax lookup |
 | types/type-names | Display names for types and scalar domains | equality by display name |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
-| types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
+| types/sequences (not written yet) | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
-| types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
-| types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
+| types/unions (not written yet) | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
+| types/environments (not written yet) | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
-| types/properties | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
+| types/properties (not written yet) | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
 | types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
 | types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/value | Scalars and the literal pool | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
 
-`TypeId` indexes an interned row with its shape and derived facts about open variables and patterns. `Type` is the union of the following shapes.
+`TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
 
 | Shape | Identity |
 | --- | --- |
@@ -217,7 +219,7 @@ For every closed value type that reaches a body or the program boundary, publish
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups, applications and bound entailment | implicit structural opt-in |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
-| signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
+| signatures/overloads (not written yet) | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
 | signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
 
@@ -308,8 +310,8 @@ Establish the missing controls on the reference first. These are R042, R071, R14
 
 ## 10. Migration and open questions
 
-- The parser now produces typed nodes. Some construction helpers still inspect children to recover roles. Move those decisions to the grammar and retain only offsets and summaries in the helpers. The old checker and reader still call projections in the syntax tree. Move these to an isolated compatibility file and enforce the precise importer list in the architecture checks. New code reads the production and its fields. Remove the compatibility file with the last caller.
-- `base/ids` and `base/id-lists` still include temporary identities. Replace declaration, scope and type keys with their actual rows in this part. Delete the remaining exceptions as their owners move. Retire `binding` and `model` here.
+- The parser produces typed nodes at grammar sites. The old checker, evaluator and reader still consume projections in `syntax/legacy`. The architecture check lists each importer and the list only shrinks. Remove the signature callers in part 1 and the other production callers by the end of part 9. Delete this file with the last internal probes in part 10 at the latest. New stages read productions directly.
+- `base/ids` holds only identities whose rows have yet to move. Declarations and scopes use their actual rows. Move the type id to `types/type-rows` in this part, remove each remaining exception as its owner moves, and delete `base/ids` by part 10. The old `binding` and `model` directories have been retired.
 - The input boundary retains guarded reads of host records. Replace trivial internal accessors with fields. Keep computations and checks, including validation of a supplied limit.
 - Which written nesting ceiling survives both Node and a 1 MiB native stack? Measure nested types, groups, control statements and block arrows, including mixed paths. The provisional ceiling of 128 is subject to measurement. Flat lists and long left spines must remain independent of the host stack.
 - How much do completion storage and union dispatch cost on the compiler itself? Compare elapsed time and peak memory with the reference before choosing any representation changes.
