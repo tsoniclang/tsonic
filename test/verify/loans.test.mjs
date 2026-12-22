@@ -186,7 +186,7 @@ test("random bodies have the findings that real loans give", () => {
             : has.has("LOAN02 " + cause.use) || has.has("ACCESS03 " + cause.kills)));
         // A refused operation gives no loans, also on the paths on which it was right. So something later can be missing.
         const first = Math.min(...found.map(item => Number(item.split(" ")[1].replace("}", ""))));
-        const late = causes => causes.every(cause => first <= ("origin" in cause ? cause.origin : Math.max(cause.kills, Number(cause.use.replace("}", "")))));
+        const late = causes => causes.every(cause => first <= ("origin" in cause ? cause.at : Math.max(cause.kills, Number(cause.use.replace("}", "")))));
         if (missed.some(causes => !late(causes))) wrong.push({ seed, missed: missed.find(causes => !late(causes)), found });
         if (other.length !== 0 || real.ambiguous) continue;
         counts.exact += 1;

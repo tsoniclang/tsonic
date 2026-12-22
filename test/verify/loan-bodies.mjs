@@ -322,7 +322,7 @@ export function lendings(body, most = 4000) {
                 const fits = returned ? starts(entry.place, [0, "*"])
                     : behind ? part(entry.place, [...cell, "*"]) && entry.through.every(link => given(link.cell[0]) || known.has(link.loan))
                         : !overlap(entry.place, place) && (links.length !== 0 || !entry.through.some(link => overlap(link.cell, place)));
-                if (!fits) throw new Bad([{ origin: filler(state, row.value) }]);
+                if (!fits) throw new Bad([{ origin: filler(state, row.value), at: row.id }]);
             }
         }));
     }

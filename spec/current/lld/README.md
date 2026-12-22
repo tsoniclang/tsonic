@@ -11,7 +11,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) | in review |
 | 5 | generics, interfaces, instances, overloads, operators | 05-generics.md | |
 | 6 | closures, retention | 06-closures.md | |
-| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | interpreter in review, driver not written yet |
+| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | interpreter agreed, driver not written yet |
 | 8 | failure, protected regions, `using`, finish | 08-failure.md | |
 | 9 | tasks, sequences, locks, thread transfer, external modules | 09-concurrency.md | |
 | 10 | the compiler compiles itself | 10-self-build.md | |

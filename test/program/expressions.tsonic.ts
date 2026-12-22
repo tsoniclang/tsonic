@@ -28,6 +28,8 @@ import { Return, Sequence } from "../../src/typing/statements.js";
 
 import { solve, Summaries } from "../../src/verify/effects.js";
 import { scan } from "../../src/verify/scan.js";
+import { Handover } from "../../src/verify/handover.js";
+import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
 import { verify } from "../../src/verify/verify.js";
 
 // Check a single body with the declared completion of its direct callees.
@@ -47,7 +49,9 @@ function verified(context: Context, body: TypedBody, demand: mut<Demand>, report
     const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.headers, context.declaration);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
-    const checked = verify(move(lowered), effects, evidence, reports);
+    let replacements = new Replacements();
+    let handover = new Handover(instanceOwner(instance), replacements);
+    const checked = verify(move(lowered), effects, evidence, handover, reports);
     if (reports.stopped()) throw new Error("Stopped during verification");
     return checked !== null;
 }

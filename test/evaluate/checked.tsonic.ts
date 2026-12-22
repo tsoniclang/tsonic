@@ -19,6 +19,8 @@ import type { TypeId } from "../../src/types/type-rows.js";
 import { solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
     type OriginPromise } from "../../src/verify/evidence.js";
+import { Handover } from "../../src/verify/handover.js";
+import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
 import { verify } from "../../src/verify/verify.js";
 
 class Answers implements Evidence {
@@ -40,6 +42,9 @@ class Answers implements Evidence {
     member(origin: Origin, depth: uint32): Span { return this.span(origin); }
     declaration(name: Origin): Span { return this.span(name); }
     terminal(): boolean { return false; }
+    hook(): boolean { return false; }
+    routine(): Span { throw new Error("The body has no declaration"); }
+    replaces(target: Target, input: uint32): boolean { return false; }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
@@ -90,7 +95,9 @@ export function checked(body: owned<Body>, rows: ProgramRows): Verified {
         summaries.declare(true);
         if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.effects.fail(new Id<InstanceKey>(instance));
     }
-    const verified = verify(move(body), solve(move(summaries)), new Answers(rows), reports);
+    let replacements = new Replacements();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), replacements);
+    const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);
 }
