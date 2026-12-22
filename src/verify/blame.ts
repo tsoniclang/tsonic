@@ -1,0 +1,130 @@
+import { IdList } from "../base/id-list.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { type Edge, wayCompleted } from "../core/edge.js";
+import type { OperationId } from "../core/operation.js";
+import type { SlotId, Slot } from "../core/slot.js";
+import { issueACCESS03, issueLOAN02 } from "../diagnostics/codes.js";
+import type { Region, RegionId } from "../flow/regions.js";
+import type { mut, uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
+import type { Ledger, Lending } from "./access.js";
+import { Journal, Misuse } from "./journal.js";
+import { Endings, Search, Window } from "./uses.js";
+
+export function spanOf(ledger: Ledger, operation: OperationId): Span {
+    return ledger.evidence.span(ledger.body.rows.operations.at(operation).origin);
+}
+
+function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
+
+// Where the slot got its value.
+export function filledAt(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
+    const filler = ledger.scopes.filler(slot);
+    return filler === null ? otherwise : spanOf(ledger, filler);
+}
+
+// The whole declaration of a slot. A temporary has only the operation that filled it.
+export function declared(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
+    const name = ledger.body.rows.slots.at(slot).name;
+    return name === null ? filledAt(ledger, slot, otherwise) : ledger.evidence.declaration(name.origin);
+}
+
+// What the rule for loans has found.
+export class Blame {
+    journal: Journal;
+    endings: Endings;
+    private search: Search;
+    // The owners whose release already has a finding, and the length of the journal before it.
+    private owners: IdList<Slot>;
+    private marks: Uint32Vector;
+
+    constructor() {
+        this.journal = new Journal();
+        this.endings = new Endings();
+        this.search = new Search();
+        this.owners = new IdList<Slot>();
+        this.marks = new Uint32Vector(0xffff_ffff);
+    }
+
+    rewind(this: mut<Blame>, mark: uint32): void {
+        this.journal.rewind(mark);
+        while (this.marks.count() !== 0 && this.marks.at(this.marks.count() - 1) >= mark) {
+            this.marks.pop();
+            this.owners.pop();
+        }
+    }
+
+    // False if the loan in the cell cannot be used. Then there is a finding.
+    use(this: mut<Blame>, ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, operation: OperationId): boolean {
+        const slot = ledger.rootOf(cell);
+        const since = named(ledger, slot) ? null : ledger.scopes.filler(slot);
+        const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
+        if (cause === null) return true;
+        const root = ledger.rootOf(cause);
+        const site = spanOf(ledger, since ?? operation);
+        if (named(ledger, root)) {
+            this.journal.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            return false;
+        }
+        const related = filledAt(ledger, slot, site);
+        this.overlapping(ledger, held, cause, related);
+        const support = ledger.supportOf(held, cause);
+        const whole = ledger.supports.whole(support);
+        ledger.store(held, cause, whole);
+        return false;
+    }
+
+    // Each operation that has broken the loan of a temporary before its use.
+    private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cause: RegionId, related: Span): void {
+        const support = ledger.supportOf(held, cause);
+        const breaks = ledger.supports.at(support).breaks;
+        for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
+            const site = spanOf(ledger, ledger.supports.operations.at(breaks, position));
+            this.journal.add(new Misuse(issueACCESS03, site, related));
+        }
+    }
+
+    // False if one of the loans in the cells cannot be used.
+    useAll(this: mut<Blame>, ledger: mut<Ledger>, held: mut<Lending>, cells: IdList<Region>, operation: OperationId): boolean {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const cell = cells.at(position);
+            // Several loan positions can have the same cell. They follow each other.
+            if (position !== 0 && cells.at(position - 1).same(cell)) continue;
+            if (!this.use(ledger, held, cell, operation)) return false;
+        }
+        return true;
+    }
+
+    private known(slot: SlotId): boolean {
+        for (let position: uint32 = 0; position < this.owners.count(); position += 1) {
+            if (this.owners.at(position).same(slot)) return true;
+        }
+        return false;
+    }
+
+    // The hook of an owner uses its loans when control leaves by the edge.
+    release(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: IdList<Region>, edge: Edge): void {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const cause = this.search.cause(ledger, held, this.endings, cells.at(position), new Window(null, edge.operation));
+            if (cause === null || this.known(slot)) continue;
+            this.owners.append(slot);
+            this.marks.append(this.journal.count());
+            const site = leaving(ledger, slot, edge);
+            const root = ledger.rootOf(cause);
+            const support = ledger.supportOf(held, cause);
+            const lost = this.endings.needed(ledger, support);
+            if (named(ledger, root) || lost) this.journal.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            else {
+                const related = filledAt(ledger, slot, site);
+                this.overlapping(ledger, held, cause, related);
+            }
+        }
+    }
+}
+
+// The closing brace at the normal end of a scope, otherwise the operation that leaves it.
+function leaving(ledger: Ledger, slot: SlotId, edge: Edge): Span {
+    if (!edge.way.same(wayCompleted)) return spanOf(ledger, edge.operation);
+    const scope = ledger.body.rows.slots.at(slot).scope;
+    return ledger.evidence.span(ledger.scopes.closing(ledger.body, scope));
+}
