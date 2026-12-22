@@ -83,11 +83,11 @@ A temporary is written once on every path and taken once at most.
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access | a loan of the place | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
-| `Arithmetic` | result, operator, domain, policy, left, right | two operands of one domain. The right operand of a shift has its own domain. | checked policy, division, shift |
-| `Unary` | result, operator, domain, policy, operand | | checked policy |
+| `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
+| `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
 | `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
 | `Not` | result, operand | | |
-| `Convert` | result, from, to, rule, policy, operand | | by rule |
+| `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length | continues only if the index is below the length | yes |
 | `Test` | result, place, arms | is one of the arms active | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
@@ -104,7 +104,7 @@ A temporary is written once on every path and taken once at most.
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
-| `Protect` | body, handler or null, finalizer or null, pending | the handler has an `ErrorSlot`. With a finalizer, `pending` is a slot of the scope outside: it owns an error while the finalizer runs. A pending return value is in the result slot, which is outside as well. | |
+| `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` owns an error while the finalizer runs. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot. | |
 | `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
@@ -164,7 +164,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.
 
-`Flag { scope, start, set, clear }` remembers how control got here. It has the value `start` when control enters the scope, also in a later round of a loop. `start` is true only for an owner that is there from the beginning: an owned input. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
+`Flag { scope, start, set, clear }` remembers how control got here. It has the value `start` when control enters the scope, also in a later round of a loop. `start` is true only for an owner that is there from the beginning: an owned input, or the error of a handler. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge. A release that depends on a flag clears it. That can be seen only if the exit belongs to another scope than the flag, and only [a result that a finalizer abandons](08-failure.md#what-the-rules-are-told) has such a release.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
