@@ -1,0 +1,79 @@
+import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { is, type borrow, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { FieldHeader } from "../signatures/publication.js";
+import { Field, Routine } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindNominal } from "../types/domains.js";
+import { PassingMode, type TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import { type Context, unwritten } from "./context.js";
+import { type ExpressionId, Faulty, Projection, type TypedExpression } from "./expressions.js";
+import { rights } from "./places.js";
+
+export function member(context: Context, owner: DeclarationId | null, name: NodeId, shared: boolean,
+    reports: mut<Reports>): DeclarationId | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const id = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
+    if (id === null || owner === null) {
+        const related = owner === null ? null : syntax.span(bindings.nameNode(owner));
+        reports.report(Finding.plain(issueFIELD04, syntax.span(name), related));
+        return null;
+    }
+    const related = syntax.span(bindings.nameNode(id));
+    if (bindings.hasDropDecorator(id)) {
+        reports.report(Finding.plain(issueDROP02, syntax.span(name), related));
+        return null;
+    }
+    const declaration = syntax.production(bindings.definition(id));
+    const restricted = is<Field>(declaration) ? declaration.restricted
+        : is<Routine>(declaration) && declaration.modifiers.restricted;
+    const parent = bindings.parent(context.declaration);
+    if (restricted && (parent === null || !parent.same(owner))) {
+        reports.report(Finding.plain(issueFIELD02, syntax.span(name), related));
+        return null;
+    }
+    return id;
+}
+
+export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): DeclarationId | null {
+    const types = context.headers.types();
+    const owner = types.kind(type).same(kindNominal) ? types.nominalOwner(type) : null;
+    return member(context, owner, name, false, reports);
+}
+
+export class SelectField implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly name: NodeId;
+
+    constructor(node: NodeId, name: NodeId) {
+        this.node = node;
+        this.name = name;
+    }
+
+    select(context: Context, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const value: TypedExpression = rows.expressions.at(base);
+        if (is<Faulty>(value.meaning)) return null;
+        const field = instanceMember(context, value.type, this.name, reports);
+        if (field === null) return null;
+        const bindings: borrow<Bindings> = context.bindings;
+        const syntax = bindings.syntax();
+        const site = bindings.nameNode(field);
+        const declaration = syntax.production(bindings.definition(field));
+        const header = context.headers.at(field);
+        if (!is<FieldHeader>(header) || !is<Field>(declaration)) {
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.name), syntax.span(site), "Callable"));
+            return null;
+        }
+        const type = context.headers.component(value.type, field);
+        if (type === null) return unwritten(this.node);
+        const parent = rights(context, rows, value);
+        const access = parent.project(site, new PassingMode(header.access), declaration.frozen);
+        const slot = bindings.fieldPosition(header.owner, field);
+        return rows.expression(this.node, type, new Projection(base, field, slot, access));
+    }
+}

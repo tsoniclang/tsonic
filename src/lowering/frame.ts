@@ -19,12 +19,13 @@ import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } fr
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindNever, kindVoid } from "../types/domains.js";
-import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
-import type { TypedBody } from "../typing/body.js";
+import { type PassingMode, type TypeId } from "../types/type-rows.js";
+import type { BodyResult, TypedBody } from "../typing/body.js";
 import type { Local, LocalId } from "../typing/locals.js";
 
 export interface Targets {
     instance(declaration: DeclarationId): InstanceId;
+    resultAccess(declaration: DeclarationId): PassingMode;
     access(declaration: DeclarationId, position: uint32): PassingMode;
     kind(type: TypeId): Kind;
     span(node: NodeId): Span;
@@ -53,6 +54,7 @@ export class Frame {
     builder: Builder;
     private locals: IdList<Slot>;
     readonly result: SlotId | null;
+    readonly output: BodyResult;
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
@@ -62,8 +64,9 @@ export class Frame {
             const input = body.rows.locals.at(new Id<Local>(i));
             locals.append(builder.input(input.type, input.content, slotName(input)));
         }
-        const kind = targets.kind(body.result);
-        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(body.result, ownedPassing);
+        this.output = body.result;
+        const kind = targets.kind(body.result.type);
+        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(body.result.type, body.result.access);
         let blocks = createList<PendingBlock>();
         appendRow(blocks, new PendingBlock(builder.root, null));
         this.blocks = move(blocks);
@@ -88,6 +91,8 @@ export class Frame {
         const scope = this.scope();
         this.locals.append(this.builder.local(local.type, local.content, slotName(local), scope));
     }
+
+    slot(local: LocalId): SlotId { return this.locals.at(local.position); }
 
     place(this: mut<Frame>, local: LocalId): PlaceId {
         const slot = this.locals.at(local.position);

@@ -13,6 +13,7 @@ import type { Headers } from "../signatures/publication.js";
 import { Routine } from "../syntax/declaration.js";
 import { routineFunction } from "../syntax/declaration-roles.js";
 import { kindNever } from "../types/domains.js";
+import { checkConstructors } from "../typing/construction.js";
 import { checkBody } from "../typing/check.js";
 import { Context, preparePrimitives, unwritten } from "../typing/context.js";
 import { type Effects, solve, Summaries } from "../verify/effects.js";
@@ -136,6 +137,7 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     if (reports.hasErrors() || reports.stopped()) return null;
     let rows = new ProgramRows();
     const headers = tasks.publish(reports);
+    if (!checkConstructors(bindings, headers, reports)) return null;
     const main = assemble(bindings, headers, roots, rows, reports);
     if (reports.hasErrors() || reports.stopped()) return null;
     const locations = sites(syntax, rows.modules, reports);

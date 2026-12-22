@@ -102,3 +102,28 @@ test("direct calls accept a literal, a named place or a computed input", () => {
     assert.equal(routine("return run(x);", "int32", "x: int32"), "Int32");
     assert.equal(routine("let y: int32; return run(y);", "int32", "x: int32"), "LOCAL01");
 });
+
+test("method receivers and constructor parameters have distinct input positions", () => {
+    const box = "class Box { n:int32; constructor(i:int32){this.n=i;} " +
+        "get():int32{return this.n;} add(this:mut<Box>, x:int32):void{this.n+=x;} " +
+        "static zero():int32{return 0;} } ";
+    assert.equal(check("int32", "new Box(3).n", box), "Int32");
+    assert.equal(check("int32", "new Box(3).get()", box), "Int32");
+    assert.equal(check("int32", "Box.zero()", box), "Int32");
+    assert.equal(check("int32", "new Box().get()", box), "CALL02");
+    assert.equal(check("int32", "new Box(true).n", box), "CALL03");
+    assert.equal(check("int32", "new Box(1).missing", box), "FIELD04");
+    assert.equal(check("int32", "new Box(1).get", box), "BODY05");
+    assert.equal(check("void", "new Box(1).add(3)", box), "ACCESS01");
+});
+
+test("moving a whole const, a field, and a loan require different grants", () => {
+    const box = "class Box { n:int32; constructor(){this.n=1;} } ";
+    const run = (body, type) => check(type, body, box);
+    assert.equal(run("move(new Box())", "Box"), "MOVE01");
+    assert.equal(run("copy(new Box())", "Box"), "CAP04");
+    assert.equal(routine("const x=1; return move(x);"), "Int32");
+    assert.equal(routine("return move(x);", "int32", "x:int32"), "MOVE01");
+    assert.equal(routine("return copy(x);", "int32", "x:int32"), "Int32");
+    assert.equal(routine("return move(x);", "int32", "x:owned<int32>"), "Int32");
+});

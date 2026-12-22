@@ -1,17 +1,18 @@
 import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { Choose, Leave, Loop as Repeat, returnExit, Scope } from "../core/control.js";
+import { Choose, Loop as Repeat, Scope } from "../core/control.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { Branch, Break, Continue, Declaration, Evaluation, Loop, Return, Sequence, type StatementId,
-    Store, Update } from "../typing/statements.js";
+import { Branch, Break, Continue, Declaration, Evaluation, Loop, Return, Sequence, type StatementId, Store,
+    Update } from "../typing/statements.js";
+import { begin, complete } from "./construction.js";
 import { assign } from "./assignment.js";
 import { predicate } from "./conditions.js";
-import { expression } from "./expressions.js";
+import { expression, granted } from "./expressions.js";
 import { Frame, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
 import { install } from "./values.js";
@@ -66,12 +67,13 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
     if (action.value !== null) {
-        const value = expression(frame, rows, action.value);
+        const mode = frame.output.access;
+        const value = granted(frame, rows, action.value, mode);
         if (frame.stopped()) return;
         const result = frame.result;
         install(frame, origin, result, value);
     }
-    frame.emit(origin, new Leave(returnExit));
+    complete(frame, origin);
 }
 
 function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
@@ -103,8 +105,9 @@ export function lower(body: TypedBody, targets: Targets, constants: mut<Arena<Co
     if (!is<Sequence>(group)) throw new Error("Missing function block");
     let frame = new Frame(body, targets, constants, reports);
     if (!frame.admit(root.node)) return null;
+    begin(frame, root.node);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
-    if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), new Leave(returnExit));
+    if (body.fallsThrough) complete(frame, new Origin(root.node, roleClosing));
     return move(frame).finish();
 }

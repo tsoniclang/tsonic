@@ -242,13 +242,14 @@ If the place is certainly one whole slot or field, the new entries replace the o
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/places (not written yet) | Source places, roots, projections and the rights of the last step | Which fields have values |
-| typing/members (not written yet) | Field and method selection from a class and its published header | Instance numbering |
-| typing/transfers (not written yet) | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
-| typing/construction (not written yet) | Constructor selection, receiver and result context | Field initialization on a path |
-| lowering/places (not written yet) | One evaluation of a root, field positions and steps through a loan | Access checks |
-| lowering/transfers (not written yet) | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
-| lowering/construction (not written yet) | Start and completion of the result object | Whether completion is legal |
+| typing/places | Source places, roots, projections and the rights of the last step | Which fields have values |
+| typing/members | Field and method selection from a class and its published header | Instance numbering |
+| typing/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
+| typing/construction | Constructor selection, receiver and result context | Field initialization on a path |
+| typing/installation (not written yet) | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
+| lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
+| lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
+| lowering/construction | Start and completion of the result object | Whether completion is legal |
 | program/layouts (not written yet) | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
 These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.
@@ -257,7 +258,7 @@ These extend the [scalar stages](02-functions.md). The same body checker, expres
 
 A place identifies storage before an operation acts on it. A local, a receiver, an object under construction or a computed value can be its root. A field projection records its base, selected field declaration, field position, referent type and content mode. Each step points back to the previous one. Construct a path in constant work per step. Walk it iteratively from the root when needed. Keep the source node of each projection. A use of a place selects an action. Selecting a field does not read the receiver as a whole.
 
-`Bindings` supplies the declaration and field position. `Headers.component` supplies the field type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. The first installation of a field by a constructor has the rights of construction. A constructor cannot take a field out. A terminal method can.
+`Bindings` supplies the declaration and field position. `Headers.component` supplies the field type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
 
 For a loan, distinguish the cell holding the loan from the place it denotes. Installing a parameter, a local loan or a loan field writes the cell. Reading or assigning through that loan uses a `TargetStep`. A store through a mutable view can change the referent. Replacing an object that contains a loan also has to satisfy the lifetime of its destination, including the origins of a returned mutable place. Section 5 gives the two independent checks.
 
@@ -288,7 +289,7 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 ### Construction
 
-An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. On every normal return emit `Complete(result)` then `Leave(ReturnExit)`. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. On every normal return emit `Complete(result)` then `Leave(ReturnExit)`. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
 
 The last field can arrive before the `Complete` operation. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
 
@@ -302,4 +303,4 @@ Use the public project entry and real emitted modules for construction, reads an
 
 ## 10. Open questions
 
-Changes to the core shapes require agreement with both consumers.
+None.
