@@ -5,7 +5,8 @@ import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { ownedPassing, type PassingMode } from "../types/type-rows.js";
+import { kindNever, kindVoid } from "../types/domains.js";
+import { ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { Building, Projection, Transfer, Calculation, Choice, Comparison, Conversion, DefaultObject,
@@ -241,6 +242,15 @@ class Expressions {
         if (rowCount(this.values) !== 1) throw new Error("Unexpected number of expression results");
         return popRow(this.values);
     }
+}
+
+// The read still observes initialization and loan conflicts. It creates no second owner.
+export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): void {
+    const row = rows.expressions.at(id);
+    const kind = frame.targets.kind(row.type);
+    const place = is<Read | Building | Projection | Choice>(row.meaning);
+    const read = place && !kind.same(kindVoid) && !kind.same(kindNever);
+    granted(frame, rows, id, read ? readPassing : null);
 }
 
 export function expression(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
