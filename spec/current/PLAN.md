@@ -57,8 +57,26 @@ and the public export boundary. The [origin tests](../../test/e2e/generic-origin
 exercise specialization and reject escapes through generic calls.
 
 This establishes the G04.01 inventory for this revision. The remaining
-G04 checks, the complete F01 reader, the JavaScript application cases and
-a repeat of the emitted rebuild on the new inventory remain open.
+G04 checks, the complete F01 reader and a repeat of the emitted rebuild
+on the new inventory remain open.
+
+### Installed JavaScript execution on 2026-12-22
+
+A fresh consumer installed both packages built from frontend `872dab366`
+and [target `316c066`](https://github.com/tsoniclang/tsonic-javascript/tree/316c0663c67afbcba63f1518214a0a265a61aaff/test).
+All 23 target checks passed under Node 26.13.1. These are the P10, F02
+and F03 observations from the seed compiler.
+
+| Input | Observed result |
+| --- | --- |
+| Pixel mutation and evaluation order | `tick` returned 42 and left the caller's field at 42. A receiver ran once. Arguments ran left to right. A write before failure survived with its sibling intact. |
+| Application and library loading | Static and dynamic imports were silent. A worker-only provider loaded in a worker. Public `then` failed with `JS_NAME`. An alias, private link, local and method worked. |
+| Recorder | Two distinct calls selected one width-4 entry. The launcher invoked main once, read two blocks and called the microphone eight times. `observe(42, 1, 5, 8)` preceded one `closed()` on success and injected failure. The original error reached the caller. |
+| Changed inputs | Shadowing the conversion produced samples 99 and 99. Removing the drop hook removed the close event. Incompatible actuals and an unused matrix mismatch produced `CALL06`. Missing, stale or wrong-profile bindings produced `JS_PROVIDER` before publication. |
+| Runtime errors | Division, remainder, shifts, overflow, conversion and indexing retained category, operation and source offsets. Rethrow and task delivery preserved the division site. |
+
+The emitted compiler still needs to reproduce these outcomes. Ownership,
+resource, provider, concurrency and cost coverage remains in progress.
 
 ## 0. Design review
 
