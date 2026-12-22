@@ -118,4 +118,30 @@ export function checkTemplates(client, check, accepted) {
                 [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]]);
         }
     });
+
+    test("a delayed count error relates the call that fixed the forwarded length", () => {
+        const text = `
+            import { FixedArray } from "tsonic/collections";
+            function build<N extends comptime<uint32>>(): void { new FixedArray<int32, N>(1, 2); }
+            function relay<M extends comptime<uint32>>(): void { build<M>(); }
+            export function run(): void { relay<3>(); relay<3>(); }
+        `;
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
+            [["CALL02", text.indexOf("new FixedArray"), text.indexOf("relay<3>"), 3, 2]]);
+    });
+
+    test("an owned type parameter may require finish even when it can be copied", () => {
+        const text = "export function discard<T extends ImplicitlyCopyable>(x: owned<T>): void {}";
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["FINISH02", text.indexOf("}"), text.indexOf("x: owned")]]);
+        accepted(check({ "entry.ts": `
+            import { FixedArray } from "tsonic/collections";
+            export function empty<T>(a: owned<FixedArray<T, 0>>): void {}
+            export function pass<T>(value: owned<T>): T { return move(value); }
+        ` }));
+    });
 }

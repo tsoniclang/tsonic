@@ -42,7 +42,7 @@ export class Expansion {
             if (key.actuals.open || (key.owner !== null && headers.types().open(key.owner))) {
                 throw new Error("Open application in a closed body");
             }
-            const target = demand.reserve(key, reports);
+            const target = demand.request(key, this.site, reports);
             if (target === null) return false;
             map.targets.insert(id.position, 0, target.position);
         }

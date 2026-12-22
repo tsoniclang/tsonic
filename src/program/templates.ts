@@ -106,7 +106,7 @@ export class Templates {
         const id = key.declaration;
         const definition = this.definitions.lookup(id.position, 0);
         if (definition !== null) {
-            const site = demand.span(demand.bindings.nameNode(id));
+            const site = demand.requested(index);
             const template = this.bodies.at(new Id<Template>(definition));
             const expansion = new Expansion(template, this.applications, this.constants, site);
             return expansion.build(headers, key, demand, output, reports);

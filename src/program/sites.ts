@@ -57,11 +57,11 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(index), this.syntax.span(base));
     }
 
-    array(origin: Origin): Locations {
+    array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
         if (!is<Construct>(data)) throw new Error("Expected an array construction");
-        return new Locations(this.syntax.span(node), this.syntax.span(data.target.of(node)));
+        return this.syntax.span(node);
     }
 }
 
