@@ -91,7 +91,7 @@ export function owners(body, instances, answer = null) {
             return true;
         }
         if (building && place.length === 1) {
-            find("FIELD03", row.id, site.slot(place[0]));
+            find("FIELD03", row.id, "nowhere");
             return true;
         }
         const around = lost.filter(path => path.length <= place.length), first = least(around.length === 0 ? lost : around);

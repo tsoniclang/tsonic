@@ -26,6 +26,7 @@ function effectsOf(instances) {
 
 // An operation is its number, the closing brace of a scope is `}` and its operation, a slot is `s`, and field 1 of type 4 is `t4.1`.
 function label(position) {
+    if (position === most) return "nowhere";
     if (position < 5000) return String(position);
     if (position < 10000) return "}" + (position - 5000);
     if (position < 15000) return "s" + (position - 10000);
@@ -36,7 +37,11 @@ function check(body, instances = [], work = most) {
     const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ?? false, work, text);
     const finds = [];
     for (let i = 0; i < client.findings(answer); i += 1) {
-        finds.push([client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" "));
+        const code = client.codeAt(answer, i);
+        assert.equal(client.foundLength(answer, i), { LOCAL01: 1, FIELD05: 2 }[code] ?? 0, code);
+        const related = label(client.declaredAt(answer, i));
+        assert.equal(client.declaredLength(answer, i), code === "FINISH02" && related.startsWith("s") ? 3 : 0, code);
+        finds.push([code, label(client.foundAt(answer, i)), related].join(" "));
     }
     const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
     if (!client.accepted(answer)) return result;

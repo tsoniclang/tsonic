@@ -12,9 +12,9 @@ import type { SubjectId } from "./subjects.js";
 export class Misuse implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly site: Span;
-    readonly related: Span;
+    readonly related: Span | null;
 
-    constructor(code: DiagnosticCode, site: Span, related: Span) {
+    constructor(code: DiagnosticCode, site: Span, related: Span | null) {
         this.code = code;
         this.site = site;
         this.related = related;

@@ -103,6 +103,17 @@ class Answers implements Evidence, SourceIndex {
         return new Span(this.unit.key(), position, position);
     }
 
+    // The length says which one it was.
+    root(origin: Origin): Span { return this.wide(origin, 1); }
+    member(origin: Origin, depth: uint32): Span { return this.wide(origin, 2 + depth); }
+
+    declaration(name: Origin): Span { return this.wide(name, 3); }
+
+    private wide(origin: Origin, length: uint32): Span {
+        const start = this.span(origin).start();
+        return new Span(this.unit.key(), start, start + length);
+    }
+
     private shape(type: TypeId): borrow<Shape, this> { return rowAt(this.types.shapes, type.position); }
     terminal(): boolean { return this.ending; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
@@ -349,6 +360,20 @@ export function foundAt(answer: Answer, position: uint32): uint32 {
     return rowAt(answer.findings.rows, position).primary.span.start();
 }
 
+export function foundLength(answer: Answer, position: uint32): uint32 {
+    if (answer.findings === null) throw new Error("No findings");
+    const span = rowAt(answer.findings.rows, position).primary.span;
+    return span.end() - span.start();
+}
+
+export function declaredLength(answer: Answer, position: uint32): uint32 {
+    if (answer.findings === null) throw new Error("No findings");
+    const related: borrow<List<Location>> = rowAt(answer.findings.rows, position).related;
+    if (rowCount(related) === 0) return 0;
+    const span = rowAt(related, 0).span;
+    return span.end() - span.start();
+}
+
 export function codeAt(answer: Answer, position: uint32): string {
     if (answer.findings === null) throw new Error("No findings");
     return diagnosticCode(rowAt(answer.findings.rows, position).detail).name;
@@ -356,7 +381,8 @@ export function codeAt(answer: Answer, position: uint32): string {
 
 export function declaredAt(answer: Answer, position: uint32): uint32 {
     if (answer.findings === null) throw new Error("No findings");
-    return rowAt(rowAt(answer.findings.rows, position).related, 0).span.start();
+    const related: borrow<List<Location>> = rowAt(answer.findings.rows, position).related;
+    return rowCount(related) === 0 ? 0xffff_ffff : rowAt(related, 0).span.start();
 }
 
 function facts(answer: Answer): borrow<Facts, answer> {
