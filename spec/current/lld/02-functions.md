@@ -12,12 +12,12 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | --- | --- | --- |
 | flow/facts | Sparse facts, undo marks and changes since a mark | Meaning of a fact |
 | flow/paths | Fork, join of continuing paths, collection of exits and loop rounds | Core operations |
-| typing/expressions (not written yet) | Typed values, places and selected operations | Syntax productions |
-| typing/statements (not written yet) | Typed actions, branches, jumps and loop phases | Core blocks |
-| typing/body (not written yet) | Body arenas, lists, parameters and locals | Program storage |
+| typing/expressions | Typed values, places and selected operations | Syntax productions |
+| typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
+| typing/body | Body arenas, lists, parameters and locals | Program storage |
 | typing/observations (not written yet) | Source facts retained for tooling | Emission |
 | typing/context (not written yet) | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
-| typing/locals (not written yet) | Binding identity, declared type and mutability | Definite installation |
+| typing/locals | Binding identity, declared type and mutability | Definite installation |
 | typing/literals (not written yet) | Signed literals, peer and destination evidence | Bit encoding |
 | typing/operators (not written yet) | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions (not written yet) | Scalar constructor and explicit conversion rules | Implicit widening |

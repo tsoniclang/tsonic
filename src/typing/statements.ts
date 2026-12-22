@@ -1,0 +1,108 @@
+import type { Id } from "../base/id.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { NumericOperation } from "../types/operators.js";
+import type { ExpressionId } from "./expressions.js";
+import type { LocalId } from "./locals.js";
+
+export type StatementId = Id<TypedStatement>;
+
+export class Sequence implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(first: uint32, count: uint32) {
+        this.first = first;
+        this.count = count;
+    }
+}
+
+export class Declaration implements ImplicitlyCopyable {
+    readonly local: LocalId;
+    readonly initializer: ExpressionId | null;
+
+    constructor(local: LocalId, initializer: ExpressionId | null) {
+        this.local = local;
+        this.initializer = initializer;
+    }
+}
+
+export class Store implements ImplicitlyCopyable {
+    readonly local: LocalId;
+    readonly value: ExpressionId;
+
+    constructor(local: LocalId, value: ExpressionId) {
+        this.local = local;
+        this.value = value;
+    }
+}
+
+export class Update implements ImplicitlyCopyable {
+    readonly local: LocalId;
+    readonly operation: NumericOperation;
+    readonly value: ExpressionId;
+
+    constructor(local: LocalId, operation: NumericOperation, value: ExpressionId) {
+        this.local = local;
+        this.operation = operation;
+        this.value = value;
+    }
+}
+
+export class Evaluation implements ImplicitlyCopyable {
+    readonly expression: ExpressionId;
+
+    constructor(expression: ExpressionId) { this.expression = expression; }
+}
+
+export class Branch implements ImplicitlyCopyable {
+    readonly test: ExpressionId;
+    readonly yes: StatementId;
+    readonly no: StatementId | null;
+
+    constructor(test: ExpressionId, yes: StatementId, no: StatementId | null) {
+        this.test = test;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Loop implements ImplicitlyCopyable {
+    readonly initializer: StatementId | null;
+    readonly test: ExpressionId | null;
+    readonly body: StatementId;
+    readonly step: StatementId | null;
+
+    constructor(initializer: StatementId | null, test: ExpressionId | null, body: StatementId, step: StatementId | null) {
+        this.initializer = initializer;
+        this.test = test;
+        this.body = body;
+        this.step = step;
+    }
+}
+
+export class Return implements ImplicitlyCopyable {
+    readonly value: ExpressionId | null;
+
+    constructor(value: ExpressionId | null) { this.value = value; }
+}
+
+export class Break implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class Continue implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type Action = Sequence | Declaration | Store | Update | Evaluation | Branch | Loop | Return | Break | Continue;
+
+export class TypedStatement implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly action: Action;
+
+    constructor(node: NodeId, action: Action) {
+        this.node = node;
+        this.action = action;
+    }
+}
