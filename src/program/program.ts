@@ -1,13 +1,14 @@
 import { Arena } from "../base/arena.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Id } from "../base/id.js";
+import { Components } from "../types/properties.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Table } from "../base/table.js";
 import type { Constant } from "../core/constant.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
 import type { Origin } from "../core/origin.js";
-import { move, type mut, type owned } from "../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
@@ -15,6 +16,18 @@ import type { Delivery, Entry, External, Module, ModuleConstant, Site } from "./
 import type { Closure, Instance } from "./function.js";
 import type { ClassLayout, Cleanup, CleanupPart, Field } from "./layout.js";
 import type { Input } from "./signature.js";
+
+class MethodEffects implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly sendable: boolean;
+    readonly shareable: boolean;
+
+    constructor(type: TypeId, sendable: boolean, shareable: boolean) {
+        this.type = type;
+        this.sendable = sendable;
+        this.shareable = shareable;
+    }
+}
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
@@ -32,6 +45,7 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     pool: Pool;
+    private effects: Arena<MethodEffects>;
     private classOf: PairIndex;
     private cleanupOf: PairIndex;
 
@@ -50,8 +64,31 @@ export class ProgramRows {
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
+        this.effects = new Arena<MethodEffects>();
         this.classOf = new PairIndex();
         this.cleanupOf = new PairIndex();
+    }
+
+    restrictMethods(this: mut<ProgramRows>, type: TypeId, sendable: boolean, shareable: boolean): void {
+        this.effects.add(new MethodEffects(type, sendable, shareable));
+    }
+
+    publish(types: mut<Types>): void {
+        let components = new Components(types.count());
+        for (let i: uint32 = 0; i < this.classes.count(); i += 1) {
+            const layout = this.classes.at(new Id<ClassLayout>(i));
+            const cleanup = this.cleanup(layout.type);
+            components.declare(layout.type, layout.reference, cleanup !== null && cleanup.hook !== null);
+            for (let slot: uint32 = 0; slot < layout.fields.count; slot += 1) {
+                const field = this.fields.at(this.pool.at(layout.fields, slot));
+                components.field(layout.type, field.type, field.content);
+            }
+        }
+        for (let i: uint32 = 0; i < this.effects.count(); i += 1) {
+            const effect = this.effects.at(new Id<MethodEffects>(i));
+            components.restrict(effect.type, effect.sendable, effect.shareable);
+        }
+        types.publish(components);
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
@@ -82,7 +119,9 @@ export class Program {
     readonly main: InstanceId | null;
 
     constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, main: InstanceId | null) {
-        this.types = move(types);
+        let completed = move(types);
+        rows.publish(completed);
+        this.types = move(completed);
         this.rows = move(rows);
         this.sites = move(sites);
         this.main = main;

@@ -170,7 +170,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
-| types/properties (not written yet) | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
+| types/properties | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
 | types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |

@@ -1,4 +1,5 @@
 import { Arena } from "../base/arena.js";
+import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -13,6 +14,7 @@ import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindInterface, kindN
     kindStaticValue, kindString, kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
+import type { Components, Properties } from "./properties.js";
 import { Sequences } from "./sequences.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, SelfType, Signature,
     StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
@@ -24,6 +26,7 @@ export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;
     private rows: Arena<TypeRow>;
+    private closed: Table<TypeRow, Properties | null>;
     private sequences: Sequences;
     private environments: Environments;
     private bindings: ResultBindings;
@@ -49,6 +52,7 @@ export class Types {
         this.bounds = new TypeBounds();
         this.layouts = new OriginLayouts();
         this.rows = new Arena<TypeRow>();
+        this.closed = new Table<TypeRow, Properties | null>();
         this.sequences = new Sequences();
         this.environments = new Environments();
         this.bindings = new ResultBindings();
@@ -76,6 +80,17 @@ export class Types {
     kind(id: TypeId): Kind { return this.at(id).kind(); }
     patterned(type: TypeId): boolean { return this.at(type).patterned; }
     open(type: TypeId): boolean { return this.at(type).open; }
+
+    publish(this: mut<Types>, components: mut<Components>): void {
+        this.closed = components.solve(this.rows, this.sequences);
+    }
+
+    properties(type: TypeId): Properties {
+        if (type.position >= this.closed.count()) throw new Error("Missing closed properties");
+        const facts: Properties | null = this.closed.at(type);
+        if (facts === null) throw new Error("Missing closed properties");
+        return facts;
+    }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
         const index = this.count();
