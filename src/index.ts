@@ -5,7 +5,8 @@ export { EvaluationLimits, ModuleKey, ProjectLimits } from "./model/project.js";
 export { ExternalModule, ExternalOperation } from "./project/contracts.js";
 export { ExternalParameter } from "./model/external.js";
 export type { ExternalAffinity, ExternalCallback, ExternalCondition, ExternalContract, ExternalFailure, ExternalWrite } from "./model/external.js";
-export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./project/input-data.js";
+export { ModuleMapping, ProjectRoot } from "./project/input-data.js";
+export { SourceInput, SourceProject } from "./platform/defaults.js";
 
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";

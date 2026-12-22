@@ -5,7 +5,8 @@ import { ExternalModule, ExternalOperation } from "./contracts.js";
 import type { uint32 } from "../platform/core.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { ModuleKey, type ProjectLimits } from "../model/project.js";
-import { type ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
+import { type ModuleMapping, ProjectRoot } from "./input-data.js";
+import { SourceInput, SourceProject } from "../platform/defaults.js";
 
 // A contract pins the exact UTF-16 source, including the export keyword.
 class Library {
@@ -39,6 +40,11 @@ export function coreBinding(packageInstance: string): SourceInput {
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
     return library.input(packageInstance, "platform/core.ts", "platform-core-5");
+}
+
+export function defaultsBinding(packageInstance: string): SourceInput {
+    const library = new Library('export { SourceInput, SourceProject } from "../project/input-data.js";\n');
+    return library.input(packageInstance, "platform/defaults.ts", "platform-defaults-1");
 }
 
 export function inputBinding(packageInstance: string): SourceInput {
@@ -465,7 +471,7 @@ export function readFrontend(packageInstance: string, sourceDirectory: string, l
         roots.push(key);
     }
     const libraries = [
-        choiceBinding(packageInstance), coreBinding(packageInstance), floatBinding(packageInstance),
+        choiceBinding(packageInstance), coreBinding(packageInstance), defaultsBinding(packageInstance), floatBinding(packageInstance),
         identityBinding(packageInstance), inputBinding(packageInstance), listBinding(packageInstance),
         nameBinding(packageInstance), privateBinding(packageInstance), stringBinding(packageInstance), unicodeBinding(packageInstance),
         utf8Binding(packageInstance), vocabularyBinding(packageInstance), wideBinding(packageInstance), wordBinding(packageInstance),

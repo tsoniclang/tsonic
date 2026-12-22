@@ -433,6 +433,13 @@ scanned limit of zero.
 Add exact literal magnitudes, work stacks and output storage at their first
 real consumers. They are not dependencies of the cursor or name index.
 
+Use the input defaults binding at the public entry. Common source uses the
+complete constructors in `project/input-data`. The JS constructor binding
+supplies null for an omitted external module and true for an omitted
+prelude flag before delegating to those constructors. It introduces no
+fields, alternate validation or additional representation. An explicit
+false remains false.
+
 The vocabulary binding contains only the public text types. The seed
 uses literal unions to restrict each field in emitted TS declarations.
 Each is physically immutable text in common source. Counts remain a
