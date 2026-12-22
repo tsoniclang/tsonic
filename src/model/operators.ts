@@ -2,7 +2,23 @@ import { type NumericDomain } from "./type-kinds.js";
 import { floating } from "./core.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
-export type NumericFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange";
+export class Fault implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 5) throw new Error("Unknown evaluation fault");
+        this.code = code;
+    }
+
+    same(other: Fault): boolean { return this.code === other.code; }
+}
+
+export const faultOverflow = new Fault(0);
+export const faultZeroDivisor = new Fault(1);
+export const faultShiftRange = new Fault(2);
+export const faultConversionRange = new Fault(3);
+export const faultBounds = new Fault(4);
+export const faultThrow = new Fault(5);
 
 export class NumericOperator implements ImplicitlyCopyable {
     private readonly code: uint32;

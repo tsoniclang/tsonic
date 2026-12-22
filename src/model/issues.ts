@@ -1,5 +1,5 @@
 import { type Kind } from "./type-kinds.js";
-import type { NumericFault } from "./operators.js";
+import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange, faultThrow, faultZeroDivisor, type Fault } from "./operators.js";
 import { unreachable } from "./core.js";
 import { typeName, type TypeKind } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -14,8 +14,18 @@ import type { LineLookup } from "./source.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-export type OperationFault = NumericFault | "Bounds";
-export type EvaluationFault = OperationFault | "Throw";
+type EvaluationFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange" | "Bounds" | "Throw";
+
+function faultName(fault: Fault): EvaluationFault {
+    if (fault.same(faultOverflow)) return "Overflow";
+    if (fault.same(faultZeroDivisor)) return "ZeroDivisor";
+    if (fault.same(faultShiftRange)) return "ShiftRange";
+    if (fault.same(faultConversionRange)) return "ConversionRange";
+    if (fault.same(faultBounds)) return "Bounds";
+    if (fault.same(faultThrow)) return "Throw";
+    throw new Error("Unknown evaluation fault");
+}
+
 export type Actual = EvaluationFault | TokenKind | TypeKind | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | "Value" | TypeKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
@@ -67,8 +77,8 @@ export class Finding {
     }
 
     static constant(code: ConstantCode, request: Span,
-        origin: Span, trail: owned<List<Span>>, fault: EvaluationFault | null): Finding {
-        return new Finding(code, request, origin, null, fault, null, null, trail);
+        origin: Span, trail: owned<List<Span>>, fault: Fault | null): Finding {
+        return new Finding(code, request, origin, null, fault === null ? null : faultName(fault), null, null, trail);
     }
 
     static simple(code: SimpleCode, span: Span): Finding {

@@ -1,6 +1,6 @@
 import { type NumericDomain } from "../model/type-kinds.js";
 import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
-import type { EvaluationFault } from "../model/issues.js";
+import type { Fault } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -368,11 +368,11 @@ export class FailureId implements ImplicitlyCopyable {
 export class LanguageError implements ImplicitlyCopyable {
     readonly kind: "Error";
     readonly type: TypeId;
-    readonly reason: EvaluationFault;
+    readonly reason: Fault;
     readonly text: string | null;
     readonly origin: FailureId | null;
 
-    constructor(type: TypeId, reason: EvaluationFault, text: string | null, origin: FailureId | null) {
+    constructor(type: TypeId, reason: Fault, text: string | null, origin: FailureId | null) {
         this.kind = "Error";
         this.origin = origin;
         this.type = type;

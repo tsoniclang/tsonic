@@ -5,7 +5,8 @@ import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, ac
 import type { NodeId } from "../model/ids.js";
 import type { EvaluationFailureCode, EvaluationSite } from "../model/limits.js";
 import type { Span } from "../model/span.js";
-import { type EvaluationFault, Finding, type OperationFault, type Reports } from "../model/issues.js";
+import type { Fault } from "../model/operators.js";
+import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -44,12 +45,12 @@ export function propagate(syntax: Syntax, types: mut<Types>, request: NodeId, si
 }
 
 export function propagateFault(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<Steps>,
-    calls: mut<Calls>, temporaries: uint32, reason: OperationFault, reports: mut<Reports>): boolean {
+    calls: mut<Calls>, temporaries: uint32, reason: Fault, reports: mut<Reports>): boolean {
     return unwind(syntax, types, request, site, stack, calls, temporaries, reason, null, reports);
 }
 
 function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<Steps>,
-    calls: mut<Calls>, temporaries: uint32, reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
+    calls: mut<Calls>, temporaries: uint32, reason: Fault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
     const primary = syntax.span(request);
     const previous = problem === null ? null : problem.origin;
     const fresh = previous === null ? origin(syntax, primary, site, stack, reports) : null;
@@ -91,7 +92,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     return escaped(primary, fresh, reason, reports);
 }
 
-function escaped(primary: Span, trace: owned<FailureOrigin>, reason: EvaluationFault, reports: mut<Reports>): boolean {
+function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
     reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
     return false;
 }

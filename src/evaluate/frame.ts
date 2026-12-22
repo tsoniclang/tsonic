@@ -18,14 +18,13 @@ import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { type Action, type Actions, type LocalAction } from "../check/operations.js";
 import { instanceKey, type InstanceId, type NodeId, type TypeId, type WitnessId } from "../model/ids.js";
-import type { OperationFault, Reports } from "../model/issues.js";
-import type { NumericFault } from "../model/operators.js";
+import type { Reports } from "../model/issues.js";
+import { comparison, faultThrow } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { editRow, rowCount, type List } from "../platform/list.js";
-import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
-import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
+import type { Calculation } from "../types/arithmetic.js";
 import { type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue, thrownError } from "../types/value.js";
@@ -63,15 +62,7 @@ function number(value: RuntimeValue): NumericBits {
     return value.bits;
 }
 
-function result(ops: Actions, types: Types, action: Action, value: NumericBits | boolean | NumericFault): RuntimeValue | NumericFault {
-    if (value === "Overflow" || value === "ZeroDivisor" || value === "ShiftRange" || value === "ConversionRange") return value;
-    if (value === true || value === false) return value;
-    const domain = action.kind.same(actCompound) ? ops.arithmetic.get(action).domain : numeric(types.kind(action.type));
-    if (domain === null) throw new Error("Missing numeric result domain");
-    return new ConstantNumber(domain, value);
-}
-
-function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, codec: mut<FloatCodec>): boolean {
+function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, calculation: mut<Calculation>): boolean {
     if (left === "Absence") return right === "Absence";
     if (left === true) return right === true;
     if (left === false) return right === false;
@@ -80,7 +71,7 @@ function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, ri
     if (left.kind === "Nominal" && right.kind === "Nominal") return calls.products.at(left).sameIdentity(calls.products.at(right));
     const domain = numeric(types.kind(first.type));
     if (domain === null || left.kind !== "Number" || right.kind !== "Number") throw new Error("Wrong equality operands");
-    return equalNumbers(left.bits, right.bits, domain, codec);
+    return calculation.equal(left.bits, right.bits, domain);
 }
 
 function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
@@ -455,8 +446,8 @@ export class Frame {
             || (action.kind.same(actConstantRead) && ops.constantRead.get(action).owned) || (action.kind.same(actComptime) && this.demand.owning());
     }
 
-    complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
-        reports: mut<Reports>): RuntimeValue | OperationFault | null {
+    complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, calculation: mut<Calculation>,
+        reports: mut<Reports>): RuntimeValue | null {
         const action = builder.decision(this.node);
         if (!this.enabled || this.failedInput) return null;
         if (this.captured !== null) {
@@ -477,7 +468,7 @@ export class Frame {
                 throw new Error("Missing error text");
             }
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
-            return new LanguageError(action.type, "Throw", right.value, null);
+            return new LanguageError(action.type, faultThrow, right.value, null);
         }
         if (action.kind.same(actConstruct)) return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
         if (action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)) {
@@ -496,7 +487,7 @@ export class Frame {
             } else {
                 if (right === null || right === true || right === false || right === "Absence") throw new Error("Missing index");
                 position = right.kind === "Fin" ? right.index : number(right).low;
-                if (position >= base.count) return "Bounds";
+                if (position >= base.count) return calculation.bounds();
             }
             const binding = base.binding(position);
             if (this.demand.needsCell()) {
@@ -549,7 +540,11 @@ export class Frame {
             return calls.parameter(builder.constants, this.environment, builder.ops.parameter.get(action).parameter);
         }
         if (action.kind.same(actComptime)) return builder.ops.comptime.get(action).ready(instanceKey(this.specialization)) ?? right;
-        if (action.kind.same(actNumeric)) return result(builder.ops, types, action, builder.ops.number.get(action).bits);
+        if (action.kind.same(actNumeric)) {
+            const domain = numeric(types.kind(action.type));
+            if (domain === null) throw new Error("Missing numeric literal domain");
+            return new ConstantNumber(domain, builder.ops.number.get(action).bits);
+        }
         if (action.kind.same(actStaticRead)) {
             if (this.specialization === null) return null;
             return types.staticValue(builder.instances.request(this.specialization).type(types, builder.ops.staticRead.get(action).variable));
@@ -575,22 +570,30 @@ export class Frame {
         if (action.kind.same(actEqual) || action.kind.same(actNotEqual)) {
             if (left === null || right === null) throw new Error("Missing equality operand");
             const operand = builder.decision(syntax.child(this.node, 0));
-            const same = equal(calls, types, operand, left, right, codec);
+            const same = equal(calls, types, operand, left, right, calculation);
             return action.kind.same(actEqual) ? same : !same;
         }
         if (action.kind.same(actConvert)) {
             const source = builder.decision(syntax.child(this.node, 1));
             const domain = numeric(types.kind(source.type));
             if (domain === null || right === null) throw new Error("Missing numeric source");
-            return result(builder.ops, types, action, convert(number(right), domain, builder.ops.conversion.get(action).target.domain, builder.ops.conversion.get(action).policy, codec));
+            const conversion = builder.ops.conversion.get(action);
+            const bits = calculation.convert(number(right), domain, conversion.target.domain, conversion.policy);
+            return bits === null ? null : new ConstantNumber(conversion.target.domain, bits);
         }
         if (action.kind.same(actCompound) || action.kind.same(actArithmetic)) {
             if (left === null || right === null) throw new Error("Missing arithmetic operand");
+            const arithmetic = builder.ops.arithmetic.get(action);
+            const first = number(left);
             const second = this.next === 2 ? number(right) : null;
-            const value = result(builder.ops, types, action, calculate(builder.ops.arithmetic.get(action).operator, builder.ops.arithmetic.get(action).domain, builder.ops.arithmetic.get(action).policy, number(left), second, codec));
-            if (!action.kind.same(actCompound) || value === "Overflow" || value === "ZeroDivisor"
-                || value === "ShiftRange" || value === "ConversionRange") return value;
-            return this.update(calls, syntax, builder, value);
+            if (comparison(arithmetic.operator)) {
+                if (second === null || action.kind.same(actCompound)) throw new Error("Invalid comparison operands");
+                return calculation.compare(arithmetic.operator, arithmetic.domain, first, second);
+            }
+            const bits = calculation.calculate(arithmetic.operator, arithmetic.domain, arithmetic.policy, first, second);
+            if (bits === null) return null;
+            const value = new ConstantNumber(arithmetic.domain, bits);
+            return action.kind.same(actCompound) ? this.update(calls, syntax, builder, value) : value;
         }
         throw new Error("Nonconstant operation");
     }

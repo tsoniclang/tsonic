@@ -12,7 +12,8 @@ import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
 import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
+import { faultBounds, faultShiftRange } from "../model/operators.js";
+import { Calculation } from "../types/arithmetic.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -113,7 +114,7 @@ export class ScalarFacts {
     private layouts: Layouts | null;
     private index: PairIndex;
     private values: List<Fact>;
-    private codec: FloatCodec;
+    private calculation: Calculation;
     private readonly initializers: boolean;
     private suspended: List<Evaluation>;
 
@@ -126,7 +127,7 @@ export class ScalarFacts {
         this.values = createList<Fact>();
         this.suspended = createList<Evaluation>();
         this.owner = owner;
-        this.codec = createFloatCodec();
+        this.calculation = new Calculation();
         this.initializers = initializers;
     }
 
@@ -521,10 +522,11 @@ export class ScalarFacts {
                 && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             if (frame.enabled && (action.kind.same(actConvert) || action.kind.same(actArithmetic) || action.kind.same(actCompound))
                 && !frame.faulted() && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
-            let value = frame.complete(run.calls, syntax, builder, headers.types(), this.codec, reports);
+            let value = frame.complete(run.calls, syntax, builder, headers.types(), this.calculation, reports);
+            const fault = this.calculation.takeFault();
             if (reports.stopped()) return null;
             let failed = frame.faulted();
-            if (value === null && frame.needsValue()) {
+            if (fault === null && value === null && frame.needsValue()) {
                 if (action.kind.same(actConstantRead) && this.initializers) {
                     const initializer = syntax.constantValue(builder.ops.constantRead.get(action).definition);
                     const slot = this.index.lookup(initializer.index(), answer);
@@ -543,10 +545,10 @@ export class ScalarFacts {
             const copies = request !== null && frame.copies(builder.ops, action);
             const materialize = request !== null && action.kind.same(actComptime)
                 && builder.ops.comptime.get(action).ready(instanceKey(frame.specialization)) === null;
-            if (value === "ShiftRange" || value === "Overflow" || value === "ZeroDivisor" || value === "ConversionRange" || value === "Bounds") {
+            if (fault !== null) {
                 if (request !== null) {
                     if (frame.staticInput) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
-                    if ((value === "ShiftRange" || value === "Bounds") && frame.environment === null
+                    if ((fault.same(faultShiftRange) || fault.same(faultBounds)) && frame.environment === null
                         && (this.initializers || this.owner !== null)) {
                         const input = syntax.child(frame.node, 1);
                         const active = liveDepth(frame);
@@ -556,11 +558,10 @@ export class ScalarFacts {
                         if (fact === null || fact.value !== null) return null;
                     }
                     const site = frame.node;
-                    if (!propagateFault(syntax, headers.editTypes(), request, site, run.stack, run.calls, temporaryCount(run.temporaries), value, reports)) return null;
+                    if (!propagateFault(syntax, headers.editTypes(), request, site, run.stack, run.calls, temporaryCount(run.temporaries), fault, reports)) return null;
                     continue;
                 }
                 failed = true;
-                value = null;
             }
             if (failed) {
                 if (request !== null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
