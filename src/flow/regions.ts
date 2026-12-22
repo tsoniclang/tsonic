@@ -4,24 +4,24 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 
-class StepKind implements ImplicitlyCopyable {
+class StepForm implements ImplicitlyCopyable {
     readonly label: string;
 
     constructor(label: string) { this.label = label; }
-    same(other: StepKind): boolean { return this.label === other.label; }
+    same(other: StepForm): boolean { return this.label === other.label; }
 }
 
-const rootStep = new StepKind("root");
-const fieldStep = new StepKind("field");
-const elementStep = new StepKind("element");
+const rootStep = new StepForm("root");
+const fieldStep = new StepForm("field");
+const elementStep = new StepForm("element");
 // An element whose index is not known.
-const someStep = new StepKind("some");
-const targetStep = new StepKind("target");
+const someStep = new StepForm("some");
+const targetStep = new StepForm("target");
 
 // A place: a root and a path of steps. Each one is stored once, so equal places have the same id.
 export class Region implements ImplicitlyCopyable {
     readonly parent: Id<Region> | null;
-    readonly kind: StepKind;
+    readonly form: StepForm;
     // The number of the root, the position of the field or the index of the element.
     readonly label: uint32;
     readonly root: uint32;
@@ -29,17 +29,18 @@ export class Region implements ImplicitlyCopyable {
     // An index on the way is not known, so it can be one of several places.
     readonly uncertain: boolean;
 
-    constructor(parent: Id<Region> | null, kind: StepKind, label: uint32, root: uint32, depth: uint32, uncertain: boolean) {
+    // `over` is the row of the parent.
+    constructor(form: StepForm, label: uint32, parent: Id<Region> | null, over: Region | null) {
         this.parent = parent;
-        this.kind = kind;
+        this.form = form;
         this.label = label;
-        this.root = root;
-        this.depth = depth;
-        this.uncertain = uncertain;
+        this.root = over === null ? label : over.root;
+        this.depth = over === null ? 0 : over.depth + 1;
+        this.uncertain = form.same(someStep) || (over !== null && over.uncertain);
     }
 
     // The place is what a loan refers to.
-    refers(): boolean { return this.kind.same(targetStep); }
+    refers(): boolean { return this.form.same(targetStep); }
 }
 
 export type RegionId = Id<Region>;
@@ -77,7 +78,7 @@ export class Regions {
         if (known !== null) return new Id<Region>(known);
         this.below.append(0);
         this.rest.append(0);
-        return this.rows.add(new Region(null, rootStep, number, number, 0, false));
+        return this.rows.add(new Region(rootStep, number, null, null));
     }
 
     field(this: mut<Regions>, parent: RegionId, position: uint32): RegionId {
@@ -101,9 +102,9 @@ export class Regions {
         return known === null ? this.add(parent, targetStep, 0) : new Id<Region>(known);
     }
 
-    private add(this: mut<Regions>, parent: RegionId, kind: StepKind, label: uint32): RegionId {
+    private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32): RegionId {
         const over = this.rows.at(parent);
-        const row = new Region(parent, kind, label, over.root, over.depth + 1, over.uncertain || kind.same(someStep));
+        const row = new Region(form, label, parent, over);
         const first = this.below.at(parent.position);
         this.below.append(0);
         this.rest.append(first);
@@ -118,7 +119,7 @@ export class Regions {
         while (true) {
             const row = this.at(at);
             if (row.depth <= depth || row.parent === null) return at;
-            if (row.kind.same(targetStep)) return null;
+            if (row.form.same(targetStep)) return null;
             at = row.parent;
         }
     }
@@ -147,9 +148,9 @@ export class Regions {
 }
 
 function apart(one: Region, other: Region): boolean {
-    if (one.kind.same(other.kind)) return one.label !== other.label;
-    const elements = (one.kind.same(elementStep) || one.kind.same(someStep))
-        && (other.kind.same(elementStep) || other.kind.same(someStep));
+    if (one.form.same(other.form)) return one.label !== other.label;
+    const elements = (one.form.same(elementStep) || one.form.same(someStep))
+        && (other.form.same(elementStep) || other.form.same(someStep));
     return !elements;
 }
 
