@@ -81,8 +81,39 @@ export class Search {
         return true;
     }
 
+    // Whether something has broken this loan and none of those through which it was made.
+    alone(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): boolean {
+        const support = ledger.supportOf(held, cell);
+        return broken(ledger, support, window) && !explained(ledger, held, endings, support);
+    }
+
+    // Whether a loan that this one needs is broken, in any order. Most uses end here.
+    private fails(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): boolean {
+        if (!endings.active && !ledger.damaged(held)) return false;
+        this.round += 1;
+        let pending = new IdList<Region>();
+        this.first(cell);
+        pending.append(cell);
+        while (pending.count() !== 0) {
+            const next = pending.pop();
+            const support = ledger.supportOf(held, next);
+            if (broken(ledger, support, window) || endings.needed(ledger, support)) return true;
+            let near = new IdList<Region>();
+            inside(ledger, held, support, near);
+            const cells = ledger.supports.through(support);
+            const count = ledger.supports.cells.count(cells);
+            ledger.work += 1 + count;
+            for (let position: uint32 = 0; position < count; position += 1) near.append(ledger.supports.cells.at(cells, position));
+            for (let position: uint32 = 0; position < near.count(); position += 1) {
+                if (this.first(near.at(position))) pending.append(near.at(position));
+            }
+        }
+        return false;
+    }
+
     // The nearest loan that an operation has broken by itself. Null if the loan in the cell can be used.
     cause(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): RegionId | null {
+        if (!this.fails(ledger, held, endings, cell, window)) return null;
         this.round += 1;
         let pending = new IdList<Region>();
         pending.append(cell);
@@ -107,28 +138,16 @@ function broken(ledger: Ledger, support: SupportId, window: Window): boolean {
     return false;
 }
 
-// The cells through which a loan was made.
-function through(ledger: mut<Ledger>, support: SupportId): IdList<Region> {
-    let all = noMembers<Region>();
-    for (let position: uint32 = 0; position < ledger.supports.entryCount(support); position += 1) {
-        const entry = ledger.supports.entryAt(support, position);
-        all = ledger.supports.cells.union(all, entry.through);
-    }
-    let result = new IdList<Region>();
-    for (let position: uint32 = 0; position < ledger.supports.cells.count(all); position += 1) {
-        result.append(ledger.supports.cells.at(all, position));
-    }
-    ledger.work += 1 + result.count();
-    return move(result);
-}
-
 // Whether everything that has broken the loan has also broken one through which it was made.
 function explained(ledger: mut<Ledger>, held: Lending, endings: Endings, support: SupportId): boolean {
-    const cells = through(ledger, support);
+    const cells = ledger.supports.through(support);
+    const count = ledger.supports.cells.count(cells);
+    ledger.work += 1 + count;
     let all = noMembers<OperationRow>();
     let open = endings.needed(ledger, support);
-    for (let position: uint32 = 0; position < cells.count(); position += 1) {
-        const other = ledger.supportOf(held, cells.at(position));
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const near = ledger.supports.cells.at(cells, position);
+        const other = ledger.supportOf(held, near);
         if (endings.needed(ledger, other)) open = false;
         const breaks = ledger.supports.at(other).breaks;
         all = ledger.supports.operations.union(all, breaks);
@@ -143,12 +162,16 @@ function explained(ledger: mut<Ledger>, held: Lending, endings: Endings, support
 
 // The loans through which it was made. The nearest one, which has the longest way itself, comes last and is taken first.
 function outside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending: mut<IdList<Region>>): void {
-    const cells = through(ledger, support);
+    const cells = ledger.supports.through(support);
+    const count = ledger.supports.cells.count(cells);
+    ledger.work += 1 + count;
     let lengths = new Uint32Vector(0xffff_ffff);
     let order = new Uint32Vector(0xffff_ffff);
-    for (let position: uint32 = 0; position < cells.count(); position += 1) {
-        const other = ledger.supportOf(held, cells.at(position));
-        lengths.append(through(ledger, other).count());
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const near = ledger.supports.cells.at(cells, position);
+        const other = ledger.supportOf(held, near);
+        const way = ledger.supports.through(other);
+        lengths.append(ledger.supports.cells.count(way));
         order.append(position);
         for (let at = position; at > 0 && lengths.at(order.at(at - 1)) > lengths.at(position); at -= 1) {
             const later = order.at(at - 1);
@@ -156,7 +179,9 @@ function outside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending
             order.replace(at - 1, position);
         }
     }
-    for (let position: uint32 = 0; position < order.count(); position += 1) pending.append(cells.at(order.at(position)));
+    for (let position: uint32 = 0; position < order.count(); position += 1) {
+        pending.append(ledger.supports.cells.at(cells, order.at(position)));
+    }
 }
 
 // The loans inside of what it refers to.

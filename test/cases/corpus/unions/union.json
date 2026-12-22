@@ -1,0 +1,116 @@
+{
+  "rules": [
+    {
+      "rule": "transparent union aliases select a unique fitting or default arm independent of order",
+      "cases": [
+        {
+          "name": "transparent-union-aliases-select-unique-1",
+          "source": "type Choice=int8 | uint8;type Value=Choice;const positive:Value=200;const negative:Value=-1;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-2",
+          "source": "type Choice=int8 | uint8;type Value=Choice;const value:Value=3;export function main(): void {}",
+          "refused": [{ "code": "NUM02", "at": "3", "start": 61, "end": 62 }]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-3",
+          "source": "type Choice=uint8 | int8;type Value=Choice;const positive:Value=200;const negative:Value=-1;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-4",
+          "source": "type Choice=uint8 | int8;type Value=Choice;const value:Value=3;export function main(): void {}",
+          "refused": [{ "code": "NUM02", "at": "3", "start": 61, "end": 62 }]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-5",
+          "source": [
+            "type Choice=int32 | float64;",
+            "function identity<Value extends ImplicitlyCopyable>(value:Value):Value {return value;}",
+            "function real(value:Choice):boolean {return is<float64>(value);}",
+            "const whole=real(identity<Choice>(3));",
+            "const fractional=real(identity<Choice>(3.0));",
+            "const selected=real(identity<Choice>(float64(3)));export function main(): void {}",
+            "export function readWhole():boolean{return whole;}",
+            "export function readFractional():boolean{return fractional;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readWhole", "readFractional"],
+          "calls": [
+            { "call": "readWhole", "gives": false },
+            { "call": "readFractional", "gives": true }
+          ]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-6",
+          "source": [
+            "type Choice=float64 | int32;",
+            "function identity<Value extends ImplicitlyCopyable>(value:Value):Value {return value;}",
+            "function real(value:Choice):boolean {return is<float64>(value);}",
+            "const whole=real(identity<Choice>(3));",
+            "const fractional=real(identity<Choice>(3.0));",
+            "const selected=real(identity<Choice>(float64(3)));export function main(): void {}",
+            "export function readWhole():boolean{return whole;}",
+            "export function readFractional():boolean{return fractional;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readWhole", "readFractional"],
+          "calls": [
+            { "call": "readWhole", "gives": false },
+            { "call": "readFractional", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a known type-test outcome never skips or duplicates its operand in required evaluation",
+      "cases": [
+        {
+          "name": "known-type-test-outcome-never-1",
+          "source": [
+            "function next(value:mut<int32>):int32 {",
+            "    value += 1;",
+            "    return value;",
+            "}",
+            "export function run():int32 {",
+            "    let calls = 0;",
+            "    if (is<int32>(next(calls))) return calls;",
+            "    return -calls;",
+            "}",
+            "const observed = run();export function main(): void {}",
+            "export function readObserved():int32{return observed;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readObserved"],
+          "calls": [
+            { "call": "readObserved", "gives": 1 },
+            { "call": "run", "gives": 1 }
+          ]
+        },
+        {
+          "name": "known-type-test-outcome-never-2",
+          "source": [
+            "function next(value:mut<int32>):int32 {",
+            "    value += 1;",
+            "    return value;",
+            "}",
+            "export function run():int32 {",
+            "    let calls = 0;",
+            "    if (is<float64>(next(calls))) return calls;",
+            "    return -calls;",
+            "}",
+            "const observed = run();export function main(): void {}",
+            "export function readObserved():int32{return observed;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readObserved"],
+          "calls": [
+            { "call": "readObserved", "gives": -1 },
+            { "call": "run", "gives": -1 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "rules": [
+    {
+      "rule": "a grouped comma alone cannot introduce an arrow parameter list",
+      "cases": [
+        {
+          "name": "grouped-comma-alone-cannot-introduce-1",
+          "source": "export function main():void{consume((left,right));}",
+          "refused": [{ "code": "SYN03", "at": ",", "start": 41, "end": 42, "expected": "RParen", "actual": "Comma" }]
+        },
+        {
+          "name": "grouped-comma-alone-cannot-introduce-2",
+          "source": "export function main():void{consume((true,false));}",
+          "refused": [{ "code": "SYN03", "at": ",", "start": 41, "end": 42, "expected": "RParen", "actual": "Comma" }]
+        },
+        {
+          "name": "grouped-comma-alone-cannot-introduce-3",
+          "source": [
+            "function consume(callback:(left:int32,right:boolean)=>int32):void{}",
+            "        export function main():void{ consume((left, right:boolean,) => left); }"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the colon after a grouped callable belongs to the conditional, not the other arrow",
+      "cases": [
+        {
+          "name": "colon-after-grouped-callable-belongs",
+          "source": [
+            "function accept(callback:(value:int32)=>int32):void{}",
+            "        function pick(flag:boolean,first:(value:int32)=>int32):void {",
+            "            accept(flag ? (first) : other => other);",
+            "        }",
+            "        export function main():void{}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "chosen-callable",
+          "source": [
+            "function accept(callback:(value:int32)=>int32):int32{return callback(4);}",
+            "function twice(value:int32):int32{return value*2;}",
+            "function pick(flag:boolean,first:(value:int32)=>int32):int32{return accept(flag?(first):other=>other);}",
+            "export function run(flag:boolean):int32{return pick(flag,twice);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 8 },
+            { "call": "run", "with": [false], "gives": 4 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "rules": [
+    {
+      "rule": "finishing transfers ownership and prevents a second use of the builder",
+      "cases": [
+        {
+          "name": "finishing-transfers-ownership-prevents-second-1",
+          "source": [
+            "class Builder {",
+            "        finish(this: owned<Builder>): void {}",
+            "        append(): void {}",
+            "    }",
+            "    export function main(): void {",
+            "        const builder = new Builder();",
+            "        move(builder).finish();}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finishing-transfers-ownership-prevents-second-2",
+          "source": [
+            "class Builder {",
+            "        finish(this: owned<Builder>): void {}",
+            "        append(): void {}",
+            "    }",
+            "    export function main(): void {",
+            "        const builder = new Builder();",
+            "        move(builder).finish();move(builder).finish();}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "builder", "start": 204, "end": 211, "related": [{ "at": "builder", "start": 143, "end": 150 }] }
+          ]
+        },
+        {
+          "name": "finishing-transfers-ownership-prevents-second-3",
+          "source": [
+            "class Builder {",
+            "        finish(this: owned<Builder>): void {}",
+            "        append(): void {}",
+            "    }",
+            "    export function main(): void {",
+            "        const builder = new Builder();",
+            "        move(builder).finish();builder.append();}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "builder", "start": 199, "end": 206, "related": [{ "at": "builder", "start": 143, "end": 150 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "rules": [
+    {
+      "rule": "local slots distinguish declared storage, its first write, a replacement and a copy out",
+      "cases": [
+        {
+          "name": "local-slots-distinguish-declared-storage",
+          "source": [
+            "export function step(input:uint8):uint8 {",
+            "        let count:uint8;",
+            "        count=input;",
+            "        count=count+1;",
+            "        const saved=count;",
+            "        return saved;",
+            "    }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["step", "main"],
+          "calls": [
+            { "call": "step", "with": [255], "gives": 0 },
+            { "call": "step", "with": [4], "gives": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "nested scopes shadow names only inside the block and preserve the exact inner exit",
+      "cases": [
+        {
+          "name": "nested-scopes-shadow-names-only",
+          "source": [
+            "export function f(flag:boolean):boolean {",
+            "        let x=flag",
+            "        { const x='inner'; x; { const flag=x; flag; } }",
+            "        { const flag=x; {return flag;} }",
+            "        x=false",
+            "    }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": true },
+            { "call": "f", "with": [false], "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "local annotations are resolved by the same owner as signatures and guide literal and callable checks",
+      "cases": [
+        {
+          "name": "local-annotations-resolved-by-same",
+          "source": [
+            "type Byte = uint8;",
+            "        function echo(value:Byte):Byte{return value;}",
+            "        function id<T>(thing:T):void { let empty:T; }",
+            "        export function read():Byte{",
+            "            const call:(item:Byte)=>Byte=echo;",
+            "            const int32:Byte=253+1;",
+            "            return call(int32);",
+            "        }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["read", "main"],
+          "calls": [{ "call": "read", "gives": 254 }]
+        }
+      ]
+    },
+    {
+      "rule": "the binder predeclares each whole block; invalid local access cannot select a shadowed name",
+      "cases": [
+        {
+          "name": "binder-predeclares-each-whole-block-1",
+          "source": "class Item{}export function main():void{const x=x;}",
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 48, "end": 49, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-2",
+          "source": "class Item{}export function main():void{int32(3); const int32=1;}",
+          "refused": [{ "code": "LOCAL01", "at": "int32", "start": 40, "end": 45, "related": [{ "at": "int32", "start": 56, "end": 61 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-3",
+          "source": "class Item{}export function main():void{let x=1;{ x;let x=true; }}",
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 50, "end": 51, "related": [{ "at": "x", "start": 56, "end": 57 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-4",
+          "source": "class Item{}export function main():void{let x:boolean;x=x;}",
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 56, "end": 57, "related": [{ "at": "x", "start": 44, "end": 45 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-5",
+          "source": "class Item{}export function main():void{let x:boolean; x;}",
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 55, "end": 56, "related": [{ "at": "x", "start": 44, "end": 45 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-6",
+          "source": "class Item{}export function main():void{{let x=1;} x;}",
+          "refused": [{ "code": "BIND04", "at": "x", "start": 51, "end": 52 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-7",
+          "source": "class Item{}export function main():void{x=1;let x:int32;}",
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 40, "end": 41, "related": [{ "at": "x", "start": 48, "end": 49 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-8",
+          "source": "class Item{}export function main():void{const x=1; x=2;}",
+          "refused": [{ "code": "LOCAL02", "at": "x", "start": 51, "end": 52, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-9",
+          "source": "class Item{}export function main():void{const x=main();}",
+          "refused": [{ "code": "LOCAL03", "at": "main()", "start": 48, "end": 54, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-10",
+          "source": "class Item{}export function main():void{let x:void;}",
+          "refused": [{ "code": "SIG05", "at": "void", "start": 46, "end": 50 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-11",
+          "source": "class Item{}export function main():void{let x:bool;}",
+          "refused": [{ "code": "BIND02", "at": "bool", "start": 46, "end": 50 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-12",
+          "source": "class Item{}export function main():void{let x=true; x='wrong';}",
+          "refused": [{ "code": "BODY02", "at": "'wrong'", "start": 54, "end": 61, "related": [{ "at": "x", "start": 44, "end": 45 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-13",
+          "source": "class Item{}export function main():void{let x:string=true;}",
+          "refused": [{ "code": "BODY02", "at": "true", "start": 53, "end": 57, "related": [{ "at": "string", "start": 46, "end": 52 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-14",
+          "source": "class Item{}export function main():void{let x:uint8=256;}",
+          "refused": [{ "code": "NUM01", "at": "256", "start": 52, "end": 55 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-15",
+          "source": "class Item{}export function main():void{const x=1; let x=2;}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 55, "end": 56, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-16",
+          "source": "class Item{}export function main():void{let x;}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 45, "end": 46 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-17",
+          "source": "class Item{}export function main():void{const x:boolean;}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 55, "end": 56 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-18",
+          "source": "class Item{}export function main():void{const int32=1;int32(2);}",
+          "refused": [{ "code": "CALL01", "at": "int32", "start": 54, "end": 59 }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-19",
+          "source": "class Item{}export function main():void{let value=new Item();const other=value;}",
+          "refused": [{ "code": "BODY04", "at": "value", "start": 73, "end": 78, "related": [{ "at": "value", "start": 44, "end": 49 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-20",
+          "source": "class Item{}export function main():void{let Item=1;new Item();}",
+          "refused": [{ "code": "CALL05", "at": "Item", "start": 55, "end": 59, "related": [{ "at": "Item", "start": 44, "end": 48 }] }]
+        },
+        {
+          "name": "binder-predeclares-each-whole-block-21",
+          "source": "function f(x:boolean):void{let x=true;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 31, "end": 32, "related": [{ "at": "x", "start": 11, "end": 12 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a declaration of storage with no inhabitants is not itself a nonreturning operation",
+      "cases": [
+        {
+          "name": "declaration-storage-no-inhabitants-not-1",
+          "source": "function f():int32{let slot:never;}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 34, "end": 35, "related": [{ "at": "int32", "start": 13, "end": 18 }] }]
+        },
+        {
+          "name": "declaration-storage-no-inhabitants-not-2",
+          "source": "function stop():never{return stop();}function f():int32{let slot=stop();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a local can stand in thousands of nested blocks, and the depth has a limit",
+      "cases": [
+        {
+          "name": "deep-block-checking-uses-bounded-1",
+          "source": {
+            "parts": [
+              "export function main():void{let x:uint16;",
+              { "repeat": "{", "times": 4096 },
+              "x=7;",
+              { "repeat": "}", "times": 4096 },
+              "x;}"
+            ]
+          },
+          "limits": { "depth": 4096 },
+          "cuts": ["depth", "nodes"],
+          "accepted": true
+        },
+        {
+          "name": "deep-block-checking-uses-bounded-2",
+          "source": {
+            "parts": [
+              "export function main():void{let x:uint16;",
+              { "repeat": "{", "times": 4096 },
+              "x=(7);",
+              { "repeat": "}", "times": 4096 },
+              "x;}"
+            ]
+          },
+          "limits": { "depth": 4096 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    }
+  ]
+}

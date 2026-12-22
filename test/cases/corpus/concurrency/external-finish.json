@@ -1,0 +1,183 @@
+{
+  "rules": [
+    {
+      "rule": "a finish method cannot let an external operation replace its receiver",
+      "cases": [
+        {
+          "name": "finish-method-cannot-let-external-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "independent": true, "parameters": [{ "normal": "Replace" }] }] }
+            }
+          ],
+          "refused": [
+            { "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }
+          ]
+        },
+        {
+          "name": "finish-method-cannot-let-external-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Replace" }] }] }
+            }
+          ],
+          "refused": [
+            { "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }
+          ]
+        },
+        {
+          "name": "finish-method-cannot-let-external-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "failure": "Replace" }] }] }
+            }
+          ],
+          "refused": [
+            { "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }
+          ]
+        },
+        {
+          "name": "finish-method-cannot-let-external-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Contents", "failure": "Replace" }] }] }
+            }
+          ],
+          "refused": [
+            { "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an external operation can change the contents of a receiver",
+      "cases": [
+        {
+          "name": "external-operation-can-change-contents-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "independent": true, "parameters": [{ "normal": "Contents" }] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "external-operation-can-change-contents-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "failure": "Contents" }] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "external-operation-can-change-contents-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "    export declare function reset(t: mut<Tx>): void;",
+                "    class Tx {",
+                "        id: int32;",
+                "        constructor(n: int32) { this.id = n; }",
+                "        @finish end(this: owned<Tx>): void { reset(this); }",
+                "    }",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Contents", "failure": "Contents" }] }] }
+            }
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

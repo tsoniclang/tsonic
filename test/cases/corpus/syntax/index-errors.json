@@ -1,0 +1,50 @@
+{
+  "rules": [
+    {
+      "rule": "malformed index elements report the precise first unexpected token",
+      "cases": [
+        {
+          "name": "malformed-index-elements-report-precise-1",
+          "source": "export function main():void{let table:int32=3;table[]}",
+          "refused": [{ "code": "SYN03", "at": "]", "start": 52, "end": 53, "expected": "Expression", "actual": "RBracket" }]
+        },
+        {
+          "name": "malformed-index-elements-report-precise-2",
+          "source": "export function main():void{let table:int32=3;table[ ]}",
+          "refused": [{ "code": "SYN03", "at": "]", "start": 53, "end": 54, "expected": "Expression", "actual": "RBracket" }]
+        },
+        {
+          "name": "malformed-index-elements-report-precise-3",
+          "source": "export function main():void{let table:int32=3;table[0;}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 53, "end": 54, "expected": "RBracket", "actual": "Semicolon" }]
+        },
+        {
+          "name": "malformed-index-elements-report-precise-4",
+          "source": "export function main():void{let table:int32=3;table[0,1]}",
+          "refused": [{ "code": "SYN03", "at": ",", "start": 53, "end": 54, "expected": "RBracket", "actual": "Comma" }]
+        },
+        {
+          "name": "malformed-index-elements-report-precise-5",
+          "source": "export function main():void{let table:int32=3;table[(1]}",
+          "refused": [{ "code": "SYN03", "at": "]", "start": 54, "end": 55, "expected": "RParen", "actual": "RBracket" }]
+        }
+      ]
+    },
+    {
+      "rule": "a zero diagnostic cap stops at that same first error",
+      "cases": [
+        {
+          "name": "zero-diagnostic-cap-stops-at-1",
+          "source": "export function main():void{let table:int32=3;table[]}",
+          "refused": [{ "code": "SYN03", "at": "]", "start": 52, "end": 53 }]
+        },
+        {
+          "name": "zero-diagnostic-cap-stops-at-2",
+          "source": "export function main():void{let table:int32=3;table[]}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+        }
+      ]
+    }
+  ]
+}

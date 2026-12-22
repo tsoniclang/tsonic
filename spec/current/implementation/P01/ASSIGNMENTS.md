@@ -202,7 +202,7 @@ instructions plus card 6 and the following acceptance sequence:
 
 ### 8 · Independent contract and end-to-end evidence
 
-- **Write:** `test/contracts/` and `test/e2e/` only. Use [Verification](VERIFICATION.md)
+- **Write:** `test/public/` and `test/cases/` only. Use [Verification](VERIFICATION.md)
   independently of worker implementation expectations. Reserve raw cases
   and constants first; run the actual client after root integration.
 - **Inputs:** public package only for pure consumers. Use real temp files

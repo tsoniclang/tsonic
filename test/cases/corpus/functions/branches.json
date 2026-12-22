@@ -1,0 +1,485 @@
+{
+  "rules": [
+    {
+      "rule": "a dangling else belongs to the nearest unmatched selection and each return keeps its own source",
+      "cases": [
+        {
+          "name": "dangling-else-belongs-nearest-unmatched",
+          "source": "export function f(left:boolean,right:boolean):string{if(left) if(right) return 'a'; else return 'b'; else {return 'c';} return 'dead';}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [
+            { "call": "f", "with": [true, true], "gives": "a" },
+            { "call": "f", "with": [true, false], "gives": "b" },
+            { "call": "f", "with": [false, true], "gives": "c" },
+            { "call": "f", "with": [false, false], "gives": "c" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "initialization intersects only continuing paths; the false edge starts from the original state",
+      "cases": [
+        {
+          "name": "initialization-intersects-only-continuing-paths-1",
+          "source": "export function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;else item=2;return item;}export function main(): void {}",
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [
+            { "call": "choose", "with": [true, true], "gives": 1 },
+            { "call": "choose", "with": [false, true], "gives": 2 }
+          ]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-2",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)return 3;else item=1;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-3",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;else return 3;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-4",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){if(second)item=1;else return 4;}else item=2;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-5",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){if(second)item=1;item=2;}else item=3;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-6",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){let item:int32=1;return item;} item=2;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-7",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;return item;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 90, "end": 94, "related": [{ "at": "item", "start": 56, "end": 60 }] }]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-8",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;else item=item+2;return item;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 93, "end": 97, "related": [{ "at": "item", "start": 56, "end": 60 }] },
+            { "code": "LOCAL01", "at": "item", "start": 107, "end": 111, "related": [{ "at": "item", "start": 56, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-9",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){}else item=1;return item;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 97, "end": 101, "related": [{ "at": "item", "start": 56, "end": 60 }] }]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-10",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){if(second)item=2;}else item=1;return item;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 114, "end": 118, "related": [{ "at": "item", "start": 56, "end": 60 }] }]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-11",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first){let item:int32=1;}else item=2;return item;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 114, "end": 118, "related": [{ "at": "item", "start": 56, "end": 60 }] }]
+        },
+        {
+          "name": "initialization-intersects-only-continuing-paths-12",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;item+=1;return item;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 83, "end": 87, "related": [{ "at": "item", "start": 56, "end": 60 }] },
+            { "code": "LOCAL01", "at": "item", "start": 98, "end": 102, "related": [{ "at": "item", "start": 56, "end": 60 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "conditional installation, replacement and initialization remain distinct on the same binding",
+      "cases": [
+        {
+          "name": "conditional-installation-replacement-initialization-remain",
+          "source": "export function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=2;item=3;item=4;return item;}export function main(): void {}",
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [
+            { "call": "choose", "with": [true, true], "gives": 4 },
+            { "call": "choose", "with": [false, true], "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "known scalar outcomes select an edge without erasing the condition or skipping checks",
+      "cases": [
+        {
+          "name": "known-scalar-outcomes-select-edge-1",
+          "source": "export function choose():string{const flag=true;if(!flag) return 'off';else return 'on';}export function main(): void {}",
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [{ "call": "choose", "gives": "on" }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-2",
+          "source": "function choose():string{const flag=true;if(!flag) return unknownValue;else return 'on';}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "unknownValue", "start": 58, "end": 70 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-3",
+          "source": "export function choose():string{const flag=false;if(!flag) return 'off';else return 'on';}export function main(): void {}",
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [{ "call": "choose", "gives": "off" }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-4",
+          "source": "function choose():string{const flag=false;if(!flag) return 'off';else return unknownValue;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "unknownValue", "start": 77, "end": 89 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-5",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(1===1)item=1;return item;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-6",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(false)item=1;return item;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 90, "end": 94, "related": [{ "at": "item", "start": 56, "end": 60 }] }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-7",
+          "source": "function f():void{if('no')return;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "'no'", "start": 21, "end": 25 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-8",
+          "source": "function f():void{if(0)return;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "0", "start": 21, "end": 22 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-9",
+          "source": "function f():void{if(true)let n=1;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "let", "start": 26, "end": 29 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-10",
+          "source": "function f():void{if(true){return;}else const n=2;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "const", "start": 40, "end": 45 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-11",
+          "source": "function f():void{if(true {return;}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "{", "start": 26, "end": 27 }]
+        },
+        {
+          "name": "known-scalar-outcomes-select-edge-12",
+          "source": "function f():void{if(true)}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "}", "start": 26, "end": 27 }]
+        }
+      ]
+    },
+    {
+      "rule": "multiple abrupt exits can coexist with one ordinary end; never conditions open neither arm",
+      "cases": [
+        {
+          "name": "multiple-abrupt-exits-can-coexist-1",
+          "source": "function f(left:boolean,right:boolean):void{if(left)return;if(right)stop();}function stop():never{return stop();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "multiple-abrupt-exits-can-coexist-2",
+          "source": "function f():string{if(stop())return 'a';else return 'b';}function stop():never{return stop();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "multiple-abrupt-exits-can-coexist-3",
+          "source": "function f(flag:boolean):string{if(flag)return 'ok';}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 52, "end": 53, "related": [{ "at": "string", "start": 25, "end": 31 }] }]
+        },
+        {
+          "name": "multiple-abrupt-exits-can-coexist-4",
+          "source": "function f(flag:boolean):string{if(flag)return 'ok';else stop();}function stop():never{return stop();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "constructor field order, read permission and readonly uniqueness follow the actual branch",
+      "cases": [
+        {
+          "name": "constructor-field-order-read-permission-1",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;else this.data=2;this.read();}read():int32{return this.data;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constructor-field-order-read-permission-2",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag){this.data=1;this.read();return;}this.data=2;}read():int32{return this.data;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constructor-field-order-read-permission-3",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag){this.data=1;}else{this.data=2;return;}this.read();}read():int32{return this.data;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constructor-field-order-read-permission-4",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;}read():int32{return this.data;}}export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 76, "end": 77, "related": [{ "at": "data", "start": 19, "end": 23 }] }]
+        },
+        {
+          "name": "constructor-field-order-read-permission-5",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)return;this.data=2;}read():int32{return this.data;}}export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "return;", "start": 64, "end": 71, "related": [{ "at": "data", "start": 19, "end": 23 }] }]
+        },
+        {
+          "name": "constructor-field-order-read-permission-6",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;this.data=2;}read():int32{return this.data;}}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD01", "at": "{if(flag)this.data=1;this.data=2;}", "start": 55, "end": 89, "related": [{ "at": "data", "start": 19, "end": 23 }] },
+            { "code": "FIELD06", "at": "this.data", "start": 76, "end": 85, "related": [{ "at": "data", "start": 19, "end": 23 }] }
+          ]
+        },
+        {
+          "name": "constructor-field-order-read-permission-7",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;else this.data=this.data;}read():int32{return this.data;}}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD05", "at": "data", "start": 96, "end": 100, "related": [{ "at": "data", "start": 19, "end": 23 }] },
+            { "code": "FIELD01", "at": "}", "start": 101, "end": 102, "related": [{ "at": "data", "start": 19, "end": 23 }] }
+          ]
+        },
+        {
+          "name": "constructor-field-order-read-permission-8",
+          "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag){this.data=1;this.read();}else{this.read();this.data=2;}}read():int32{return this.data;}}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD03", "at": "this.read", "start": 95, "end": 104, "related": [{ "at": "read", "start": 121, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "constructor-field-order-read-permission-9",
+          "source": "class Box{data:int32;constructor(flag:boolean){if(flag)this.data=1;this.data=2;this.read();}read():int32{return this.data;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "last-write-in-a-constructor",
+          "source": [
+            "class Box{data:int32;constructor(flag:boolean){if(flag)this.data=1;this.data=2;this.read();}read():int32{return this.data;}}",
+            "export function run(flag:boolean):int32{return new Box(flag).read();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 2 },
+            { "call": "run", "with": [false], "gives": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an exclusive test call and branches share the same order and exact access rules",
+      "cases": [
+        {
+          "name": "exclusive-test-call-branches-share-1",
+          "source": "function f(x:mut<int32>,y:int32):int32{if(decide(x,y))return x;else return y;}function decide(left:mut<int32>,right:int32):boolean{left=right;return true;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exclusive-test-call-branches-share-2",
+          "source": "function f(x:mut<int32>,y:int32):int32{if(decide(x,x))return x;else return y;}function decide(left:mut<int32>,right:int32):boolean{left=right;return true;}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 51, "end": 52, "related": [{ "at": "x", "start": 49, "end": 50 }] }]
+        },
+        {
+          "name": "condition-writes-before-the-branch",
+          "source": [
+            "function f(x:mut<int32>,y:int32):int32{if(decide(x,y))return x;else return y;}",
+            "function decide(left:mut<int32>,right:int32):boolean{left=right+1;return true;}",
+            "export function run(a:int32,b:int32):int32{let x=a;return f(x,b)*10+x;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1, 2], "gives": 33 }]
+        }
+      ]
+    },
+    {
+      "rule": "selections can be nested thousands of times",
+      "cases": [
+        {
+          "name": "deep-chain-selections-uses-source",
+          "source": {
+            "parts": [
+              "function f(flag:boolean):int32{let x:int32;",
+              { "repeat": "if(flag)", "times": 5000 },
+              "x=1;x=2;return x;}export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 5000 },
+          "cuts": ["depth"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "all lower work cuts and the final publication boundary preserve original outcomes",
+      "cases": [
+        {
+          "name": "all-lower-work-cuts-final",
+          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;else{if(second)item=2;else return 3;}return item;}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a body without a return is refused at its end",
+      "cases": [
+        {
+          "name": "end-of-a-body-with-a-result",
+          "source": "function helper(): boolean {}\nexport function main(): void {}",
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 28, "end": 29, "expected": "Boolean", "actual": "Fallthrough", "related": [{ "at": "boolean", "start": 19, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "end-of-a-body-without-room-for-a-diagnostic",
+          "source": "function helper(): boolean {}\nexport function main(): void {}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+        },
+        {
+          "name": "both-arms-without-room-for-a-diagnostic",
+          "source": "function test():boolean {return true ? first : second;}export function main():void{}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+        },
+        {
+          "name": "statement-after-a-return",
+          "source": "export function f(x:string):string {return x; return 'a';}",
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": ["b"], "gives": "b" }]
+        }
+      ]
+    },
+    {
+      "rule": "a local is written on every path of two nested selections before it is read",
+      "cases": [
+        {
+          "name": "each-arm-writes-or-returns",
+          "library": true,
+          "accepted": ["read0", "read1", "read2", "read3", "read4", "read5", "read6", "read7", "read8", "read9", "read10", "read11", "read12", "read13", "read14", "read15"],
+          "source": [
+            "export function read0(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else return -2;}else{if(b)return -3;else return -4;}return value;}",
+            "export function read1(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else return -2;}else{if(b)return -3;else return -4;}return value;}",
+            "export function read2(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else value=2;}else{if(b)return -3;else return -4;}return value;}",
+            "export function read3(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b)return -3;else return -4;}return value;}",
+            "export function read4(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else return -2;}else{if(b)value=3;else return -4;}return value;}",
+            "export function read5(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else return -2;}else{if(b)value=3;else return -4;}return value;}",
+            "export function read6(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else value=2;}else{if(b)value=3;else return -4;}return value;}",
+            "export function read7(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b)value=3;else return -4;}return value;}",
+            "export function read8(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else return -2;}else{if(b)return -3;else value=4;}return value;}",
+            "export function read9(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else return -2;}else{if(b)return -3;else value=4;}return value;}",
+            "export function read10(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else value=2;}else{if(b)return -3;else value=4;}return value;}",
+            "export function read11(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b)return -3;else value=4;}return value;}",
+            "export function read12(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else return -2;}else{if(b)value=3;else value=4;}return value;}",
+            "export function read13(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else return -2;}else{if(b)value=3;else value=4;}return value;}",
+            "export function read14(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)return -1;else value=2;}else{if(b)value=3;else value=4;}return value;}",
+            "export function read15(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b)value=3;else value=4;}return value;}"
+          ],
+          "calls": [
+            { "call": "read0", "with": [true, true, false], "gives": -1 },
+            { "call": "read0", "with": [true, false, false], "gives": -2 },
+            { "call": "read0", "with": [false, false, true], "gives": -3 },
+            { "call": "read0", "with": [false, false, false], "gives": -4 },
+            { "call": "read1", "with": [true, true, false], "gives": 1 },
+            { "call": "read1", "with": [true, false, false], "gives": -2 },
+            { "call": "read1", "with": [false, false, true], "gives": -3 },
+            { "call": "read1", "with": [false, false, false], "gives": -4 },
+            { "call": "read2", "with": [true, true, false], "gives": -1 },
+            { "call": "read2", "with": [true, false, false], "gives": 2 },
+            { "call": "read2", "with": [false, false, true], "gives": -3 },
+            { "call": "read2", "with": [false, false, false], "gives": -4 },
+            { "call": "read3", "with": [true, true, false], "gives": 1 },
+            { "call": "read3", "with": [true, false, false], "gives": 2 },
+            { "call": "read3", "with": [false, false, true], "gives": -3 },
+            { "call": "read3", "with": [false, false, false], "gives": -4 },
+            { "call": "read4", "with": [true, true, false], "gives": -1 },
+            { "call": "read4", "with": [true, false, false], "gives": -2 },
+            { "call": "read4", "with": [false, false, true], "gives": 3 },
+            { "call": "read4", "with": [false, false, false], "gives": -4 },
+            { "call": "read5", "with": [true, true, false], "gives": 1 },
+            { "call": "read5", "with": [true, false, false], "gives": -2 },
+            { "call": "read5", "with": [false, false, true], "gives": 3 },
+            { "call": "read5", "with": [false, false, false], "gives": -4 },
+            { "call": "read6", "with": [true, true, false], "gives": -1 },
+            { "call": "read6", "with": [true, false, false], "gives": 2 },
+            { "call": "read6", "with": [false, false, true], "gives": 3 },
+            { "call": "read6", "with": [false, false, false], "gives": -4 },
+            { "call": "read7", "with": [true, true, false], "gives": 1 },
+            { "call": "read7", "with": [true, false, false], "gives": 2 },
+            { "call": "read7", "with": [false, false, true], "gives": 3 },
+            { "call": "read7", "with": [false, false, false], "gives": -4 },
+            { "call": "read8", "with": [true, true, false], "gives": -1 },
+            { "call": "read8", "with": [true, false, false], "gives": -2 },
+            { "call": "read8", "with": [false, false, true], "gives": -3 },
+            { "call": "read8", "with": [false, false, false], "gives": 4 },
+            { "call": "read9", "with": [true, true, false], "gives": 1 },
+            { "call": "read9", "with": [true, false, false], "gives": -2 },
+            { "call": "read9", "with": [false, false, true], "gives": -3 },
+            { "call": "read9", "with": [false, false, false], "gives": 4 },
+            { "call": "read10", "with": [true, true, false], "gives": -1 },
+            { "call": "read10", "with": [true, false, false], "gives": 2 },
+            { "call": "read10", "with": [false, false, true], "gives": -3 },
+            { "call": "read10", "with": [false, false, false], "gives": 4 },
+            { "call": "read11", "with": [true, true, false], "gives": 1 },
+            { "call": "read11", "with": [true, false, false], "gives": 2 },
+            { "call": "read11", "with": [false, false, true], "gives": -3 },
+            { "call": "read11", "with": [false, false, false], "gives": 4 },
+            { "call": "read12", "with": [true, true, false], "gives": -1 },
+            { "call": "read12", "with": [true, false, false], "gives": -2 },
+            { "call": "read12", "with": [false, false, true], "gives": 3 },
+            { "call": "read12", "with": [false, false, false], "gives": 4 },
+            { "call": "read13", "with": [true, true, false], "gives": 1 },
+            { "call": "read13", "with": [true, false, false], "gives": -2 },
+            { "call": "read13", "with": [false, false, true], "gives": 3 },
+            { "call": "read13", "with": [false, false, false], "gives": 4 },
+            { "call": "read14", "with": [true, true, false], "gives": -1 },
+            { "call": "read14", "with": [true, false, false], "gives": 2 },
+            { "call": "read14", "with": [false, false, true], "gives": 3 },
+            { "call": "read14", "with": [false, false, false], "gives": 4 },
+            { "call": "read15", "with": [true, true, false], "gives": 1 },
+            { "call": "read15", "with": [true, false, false], "gives": 2 },
+            { "call": "read15", "with": [false, false, true], "gives": 3 },
+            { "call": "read15", "with": [false, false, false], "gives": 4 }
+          ]
+        },
+        {
+          "name": "arm-1-does-nothing",
+          "source": "function read(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a){}else value=2;}else{if(b)value=3;else value=4;}return value;}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 139, "end": 144, "related": [{ "at": "value", "start": 58, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "arm-2-does-nothing",
+          "source": "function read(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else {}}else{if(b)value=3;else value=4;}return value;}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 139, "end": 144, "related": [{ "at": "value", "start": 58, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "arm-3-does-nothing",
+          "source": "function read(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b){}else value=4;}return value;}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 139, "end": 144, "related": [{ "at": "value", "start": 58, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "arm-4-does-nothing",
+          "source": "function read(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b)value=3;else {}}return value;}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 139, "end": 144, "related": [{ "at": "value", "start": 58, "end": 63 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

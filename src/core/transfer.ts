@@ -49,4 +49,22 @@ export class Write implements ImplicitlyCopyable {
     }
 }
 
-export type Transfer = Move | Copy | Borrow | Write;
+// Holds a place until the `Unpin`. Nothing may change, move or end the place or something around it. A change inside is
+// allowed. This is no access, and a target does nothing for it.
+export class Pin implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly place: PlaceId;
+
+    constructor(result: SlotId, place: PlaceId) {
+        this.result = result;
+        this.place = place;
+    }
+}
+
+export class Unpin implements ImplicitlyCopyable {
+    readonly pin: SlotId;
+
+    constructor(pin: SlotId) { this.pin = pin; }
+}
+
+export type Transfer = Move | Copy | Borrow | Write | Pin | Unpin;

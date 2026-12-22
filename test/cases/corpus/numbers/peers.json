@@ -1,0 +1,339 @@
+{
+  "rules": [
+    {
+      "rule": "only the established numeric peer supplies the same-domain context, in either operand order",
+      "cases": [
+        {
+          "name": "only-established-numeric-peer-supplies-1",
+          "source": [
+            "const result = (127 + 1) < int8(0);export function main(): void {}",
+            "export function readResult():boolean{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": true }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-2",
+          "source": "const result = checked((127 + 1) < int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-3",
+          "source": [
+            "const result = int8(0) < (127 + 1);export function main(): void {}",
+            "export function readResult():boolean{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": false }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-4",
+          "source": "const result = checked(int8(0) < (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-5",
+          "source": [
+            "const result = (127 + 1) <= int8(0);export function main(): void {}",
+            "export function readResult():boolean{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": true }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-6",
+          "source": "const result = checked((127 + 1) <= int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-7",
+          "source": [
+            "const result = int8(0) <= (127 + 1);export function main(): void {}",
+            "export function readResult():boolean{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": false }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-8",
+          "source": "const result = checked(int8(0) <= (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-9",
+          "source": "const result = (127 + 1) > int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-10",
+          "source": "const result = checked((127 + 1) > int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-11",
+          "source": "const result = int8(0) > (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-12",
+          "source": "const result = checked(int8(0) > (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-13",
+          "source": "const result = (127 + 1) >= int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-14",
+          "source": "const result = checked((127 + 1) >= int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-15",
+          "source": "const result = int8(0) >= (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-16",
+          "source": "const result = checked(int8(0) >= (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-17",
+          "source": "const result = (127 + 1) === int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-18",
+          "source": "const result = checked((127 + 1) === int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-19",
+          "source": "const result = int8(0) === (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-20",
+          "source": "const result = checked(int8(0) === (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-21",
+          "source": "const result = (127 + 1) !== int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-22",
+          "source": "const result = checked((127 + 1) !== int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-23",
+          "source": "const result = int8(0) !== (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-24",
+          "source": "const result = checked(int8(0) !== (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-25",
+          "source": "const result = (127 + 1) & int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-26",
+          "source": "const result = checked((127 + 1) & int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-27",
+          "source": "const result = int8(0) & (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-28",
+          "source": "const result = checked(int8(0) & (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-29",
+          "source": "const result = (127 + 1) | int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-30",
+          "source": "const result = checked((127 + 1) | int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-31",
+          "source": "const result = int8(0) | (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-32",
+          "source": "const result = checked(int8(0) | (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-33",
+          "source": "const result = (127 + 1) ^ int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-34",
+          "source": "const result = checked((127 + 1) ^ int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-35",
+          "source": "const result = int8(0) ^ (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-36",
+          "source": "const result = checked(int8(0) ^ (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-37",
+          "source": "const result = (127 + 1) + int8(0);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-38",
+          "source": "const result = checked((127 + 1) + int8(0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-39",
+          "source": "const result = int8(0) + (127 + 1);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-40",
+          "source": "const result = checked(int8(0) + (127 + 1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "peer dependency does not change first reached fault or retype an established operand",
+      "cases": [
+        {
+          "name": "peer-dependency-does-not-change-1",
+          "source": "const result = checked((127+1) < (int8(1)/0));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127+1", "start": 24, "end": 29 }] }
+          ]
+        },
+        {
+          "name": "peer-dependency-does-not-change-2",
+          "source": "const result = checked((int8(1)/0) === (127+1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)/0", "start": 24, "end": 33 }] }
+          ]
+        },
+        {
+          "name": "peer-dependency-does-not-change-3",
+          "source": "function wrong(value:uint8):boolean{return value < (int32(1)+2);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "peer-dependency-does-not-change-4",
+          "source": "function wrong(value:uint8):boolean{return value === (256+1);}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "256", "start": 54, "end": 57 }]
+        }
+      ]
+    },
+    {
+      "rule": "shifts contextualize a pure left operand from the result but independently require a uint32 count",
+      "cases": [
+        {
+          "name": "shifts-contextualize-pure-left-operand-1",
+          "source": [
+            "export function shift(distance:uint32):uint8{return (1+2)<<distance;}const shifted=shift(1);const other=uint8(3)<<(1+1);export function main(): void {}",
+            "export function readShifted():uint8{return shifted;}",
+            "export function readOther():uint8{return other;}"
+          ],
+          "library": true,
+          "accepted": ["shift", "main", "readShifted", "readOther"],
+          "calls": [
+            { "call": "readShifted", "gives": 6 },
+            { "call": "readOther", "gives": 12 },
+            { "call": "shift", "with": [7], "gives": 128 },
+            { "call": "shift", "with": [8], "throws": "ShiftRange" }
+          ]
+        },
+        {
+          "name": "shifts-contextualize-pure-left-operand-2",
+          "source": "function wrong(distance:uint8):uint8{return (1+2)<<distance;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "(1+2)", "start": 44, "end": 49 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "every work cut through right-to-left typing withholds the result and charges each token once",
+      "cases": [
+        {
+          "name": "work-cut-through-right-left",
+          "source": "const selected=(127+1) < int8(0);export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

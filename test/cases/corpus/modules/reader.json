@@ -1,0 +1,32 @@
+{
+  "rules": [
+    {
+      "rule": "wrong program, wrong relation and a valid empty range have distinct outcomes",
+      "cases": [
+        {
+          "name": "wrong-program-wrong-relation-valid",
+          "source": [
+            "function helper(): void {}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a module can have thousands of functions",
+      "cases": [
+        {
+          "name": "retained-references-survive-growth-non",
+          "source": {
+            "parts": [
+              { "repeat": "function f{i}(): void {}\n", "times": 4096 },
+              "export function main(): void {}"
+            ]
+          },
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

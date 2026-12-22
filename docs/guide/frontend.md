@@ -73,7 +73,7 @@ columns start at zero. Add one for conventional editor positions.
 | `CONST03` or `CONST04` | Follow the required computation to an ineligible operation or result, or to the specific evaluation fault. |
 | `UNSAFE03` | Check for a statically excluded argument, such as the minimum signed integer passed to the [external magnitude example](../handbook/external.md). |
 
-The [published vocabulary](../../test/reader/vocabulary.d.ts) lists the input, source and reference codes. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
+The [codes](../../src/diagnostics/codes.ts) of the source are one list. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
 
 ## Traverse the checked graph
 
@@ -124,7 +124,7 @@ export function useKind(program: CheckedProgram, node: NodeRef, context: Context
 }
 ```
 
-Dispatch on `kind()` before requesting a kind-specific field. The following groups are a lookup aid. The [use reader](../../src/checked/use.ts) and [vocabulary](../../test/reader/vocabulary.d.ts) give the complete names.
+Dispatch on `kind()` before requesting a kind-specific field. The following groups are a lookup aid. Release 0.2.0 has the complete names in its declarations.
 
 | Question | Relevant observations |
 | --- | --- |

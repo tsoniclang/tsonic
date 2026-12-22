@@ -100,7 +100,7 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, by: Reached, 
     for (let position: uint32 = 0; position < count; position += 1) {
         const entry = ledger.supports.entryAt(from, position);
         const through = ledger.supports.cells.union(entry.through, by.used);
-        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes && !reads, through));
+        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes && !reads, entry.pins, through));
     }
     ledger.work += count;
     return result;

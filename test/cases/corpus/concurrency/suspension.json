@@ -1,0 +1,545 @@
+{
+  "rules": [
+    {
+      "rule": "generator inputs require an owner before the first resume",
+      "cases": [
+        {
+          "name": "generator-inputs-require-owner-before",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* stream(x:int32):Sequence<int32> { yield x; }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND01", "at": "x:int32", "start": 309, "end": 316, "related": [{ "at": "*", "start": 300, "end": 301 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a borrowed parameter cannot move from the prefix to the continuation",
+      "cases": [
+        {
+          "name": "borrowed-parameter-cannot-move-from",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function read(x:int32):Task<int32> { const y=await pause(); return x+y; }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "x", "start": 365, "end": 366, "related": [{ "at": "x:int32", "start": 312, "end": 319 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a view remains borrowed through an owned wrapper",
+      "cases": [
+        {
+          "name": "view-remains-borrowed-through-owned",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function read(x:int32):Task<int32> {",
+            "        const v = new View(x);",
+            "        const y = await pause();",
+            "        return v.n + y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "v", "start": 414, "end": 415, "related": [{ "at": "const v = new View(x);", "start": 343, "end": 365 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a scoped callback may not forward a borrowed result across await",
+      "cases": [
+        {
+          "name": "scoped-callback-may-not-forward",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(cb:(v:owned<View>)=>View, x:int32):Task<int32> {",
+            "        const v = cb(new View(x));",
+            "        const y = await pause();",
+            "        return v.n + y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "v", "start": 441, "end": 442, "related": [{ "at": "const v = cb(new View(x));", "start": 366, "end": 392 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the task frame cannot retain a borrowed callback",
+      "cases": [
+        {
+          "name": "task-frame-cannot-retain-borrowed",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(cb:(v:owned<View>)=>View):Task<int32> {",
+            "        const y = await pause();",
+            "        const v = cb(new View(y));",
+            "        return v.n;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "cb", "start": 400, "end": 402, "related": [{ "at": "cb:(v:owned<View>)=>View", "start": 309, "end": 333 }] },
+            { "code": "LOCAL01", "at": "v", "start": 432, "end": 433, "related": [{ "at": "v", "start": 396, "end": 397 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a captured borrowed input prevents an arrow from crossing await",
+      "cases": [
+        {
+          "name": "captured-borrowed-input-prevents-arrow",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(x:int32):Task<int32> {",
+            "        const cb = ():int32 => x;",
+            "        const y = await pause();",
+            "        return cb()+y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pause()", "start": 384, "end": 397, "related": [{ "at": "const cb = ():int32 => x;", "start": 340, "end": 365 }] },
+            { "code": "SUSPEND03", "at": "cb", "start": 414, "end": 416, "related": [{ "at": "const cb = ():int32 => x;", "start": 340, "end": 365 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a borrow held only by a prepared left operand is live at await",
+      "cases": [
+        {
+          "name": "borrow-held-only-by-prepared",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function read(v:View, n:int32):int32 { return v.n+n; }",
+            "    async function f(x:int32):Task<int32> { return read(new View(x), await pause()); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pause()", "start": 416, "end": 429, "related": [{ "at": "new View(x)", "start": 403, "end": 414 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guard needed only by cleanup still cannot cross a yield",
+      "cases": [
+        {
+          "name": "guard-needed-only-by-cleanup",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { const m=new Mutex<int32>(1); using g=m.lock(); yield 1; }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "yield 1;", "start": 371, "end": 379, "related": [{ "at": "using g=m.lock();", "start": 353, "end": 370 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot cross an immediately ready await",
+      "cases": [
+        {
+          "name": "guard-cannot-cross-immediately-ready",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f():Task<int32> { const m=new Mutex<int32>(1); using g=m.lock(); return await pause(); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pause()", "start": 379, "end": 392, "related": [{ "at": "using g=m.lock();", "start": 354, "end": 371 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "cancelling at yield cannot abandon a mandatory transaction",
+      "cases": [
+        {
+          "name": "cancelling-at-yield-cannot-abandon",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { const t=new Ticket(); yield 1; move(t).end(); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "yield 1;", "start": 346, "end": 354, "related": [{ "at": "const t=new Ticket();", "start": 324, "end": 345 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a finalizer reached by close cannot suspend again",
+      "cases": [
+        {
+          "name": "finalizer-reached-by-close-cannot",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { try { yield 1; } finally { yield 2; } }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CLOSE01", "at": "yield 2;", "start": 351, "end": 359, "related": [{ "at": "try { yield 1; } finally { yield 2; }", "start": 324, "end": 361 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a required query cannot suspend by a direct task call",
+      "cases": [
+        {
+          "name": "required-query-cannot-suspend-by",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "const x = comptime(pause());export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "x", "start": 293, "end": 294, "related": [{ "at": "pause()", "start": 306, "end": 313 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a required query cannot suspend through a helper",
+      "cases": [
+        {
+          "name": "required-query-cannot-suspend-through",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function relay():int32 { const t=pause(); return 2; }",
+            "    const x=comptime(relay());export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "x", "start": 356, "end": 357, "related": [{ "at": "relay()", "start": 367, "end": 374 }, { "at": "pause()", "start": 325, "end": 332 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "tasks transfer, mutexes guard transferable state, atomic fields share",
+      "cases": [
+        {
+          "name": "tasks-transfer-mutexes-guard-transferable",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "",
+            "        function f(task:Task<int32>, guard:Mutex<Task<int32>>, cell:Shared<Atomic<int32>>):void {",
+            "            send(task); send(guard); share(guard); send(cell); share(cell);",
+            "        }",
+            "        async function g(x:int32):Task<int32> {",
+            "            const v=new View(x);",
+            "            const before=v.n;",
+            "            const y=await pause();",
+            "            return before+y;",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "Task<int32> fails the share bound",
+      "cases": [
+        {
+          "name": "task-int32-fails-share-bound",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Task<int32>):void { share<Task<int32>>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Task<int32>", "start": 431, "end": 442, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the send bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-send",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Shared<Task<int32>>):void { send<Shared<Task<int32>>>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 438, "end": 457, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the share bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-share",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Shared<Task<int32>>):void { share<Shared<Task<int32>>>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 439, "end": 458, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the send bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-send-bound",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Mutex<View>):void { send<Mutex<View>>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Mutex<View>", "start": 430, "end": 441, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the share bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-share-bound",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Mutex<View>):void { share<Mutex<View>>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Mutex<View>", "start": 431, "end": 442, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "View fails the send bound",
+      "cases": [
+        {
+          "name": "view-fails-send-bound",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:View):void { send<View>(v); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "View", "start": 423, "end": 427, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Sendable cannot be asserted by an implements clause",
+      "cases": [
+        {
+          "name": "sendable-cannot-be-asserted-by",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "class Fake implements Sendable {}export function main(): void {}"
+          ],
+          "refused": [{ "code": "CAP01", "at": "Sendable", "start": 309, "end": 317 }]
+        }
+      ]
+    },
+    {
+      "rule": "Shareable cannot be asserted by an implements clause",
+      "cases": [
+        {
+          "name": "shareable-cannot-be-asserted-by",
+          "source": [
+            "",
+            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "class Fake implements Shareable {}export function main(): void {}"
+          ],
+          "refused": [{ "code": "CAP01", "at": "Shareable", "start": 309, "end": 318 }]
+        }
+      ]
+    }
+  ]
+}

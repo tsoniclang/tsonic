@@ -128,7 +128,12 @@ export function generateLoans(random, guarded = false) {
             view.names.push(to);
             view.own.push(to);
         } else if (choice < 7) {
-            const to = pick(places(view).filter(row => row.is[1] === "owned" && row.changes)), from = value(into, view, to.is);
+            const to = pick(places(view).filter(row => row.is[1] === "owned" && row.changes)), field = to.place.length > 1 && to.place.at(-1) !== "*";
+            const base = field && places(view).find(row => key(row.place) === key(to.place.slice(0, -1)));
+            const pin = field && chance(50) ? add("temporary", base.is[0], "read", view.scope) : null;
+            if (pin !== null) into.push({ kind: "pin", to: pin, from: base.place });
+            const from = value(into, view, to.is);
+            if (pin !== null) into.push({ kind: "unpin", from: pin });
             // Moving the value can have taken the place away.
             if (from !== null && view.names.includes(to.place[0])) into.push({ kind: "write", to: to.place, value: from });
             else if (from !== null) into.push({ kind: "call", instance: 0, inputs: [from] });
@@ -239,7 +244,8 @@ export function lendings(body, most = 4000) {
     function touch(state, place, changes, used, id, whole = true) {
         for (const { loan } of loans(state)) {
             if (used.includes(loan) || state.dead.has(loan)) continue;
-            const hit = loan.entries.some(entry => (changes || entry.changes) && (overlap(entry.place, place)
+            // A held place breaks if it is changed as a whole or with something around it.
+            const hit = loan.entries.some(entry => entry.pin ? changes && whole && (part(entry.place, place) || entry.through.some(link => overlap(link.cell, place))) : (changes || entry.changes) && (overlap(entry.place, place)
                 || (whole && entry.through.some(link => overlap(link.cell, place)))));
             if (hit) state.dead.set(loan, id);
         }
@@ -266,7 +272,7 @@ export function lendings(body, most = 4000) {
     const filler = (state, slot) => state.fills.findLast(([other]) => other === slot)?.[1] ?? -1;
 
     // The places that a path of steps comes to, each with the loans on the way.
-    function reach(state, place, id) {
+    function reach(state, place, id, uses = true) {
         let ends = [{ place: [place[0]], used: [], links: [] }];
         const crossed = [];
         for (const step of place.slice(1)) {
@@ -275,7 +281,7 @@ export function lendings(body, most = 4000) {
                 const loan = state.at(end.place);
                 if (loan === null) return [];
                 crossed.push({ place: end.place, used: [...end.used, loan] });
-                use(state, loan, end.place[0], id);
+                if (uses) use(state, loan, end.place[0], id);
                 return loan.entries.map(entry => ({ place: entry.place, used: [...end.used, loan, ...entry.through.map(link => link.loan)],
                     links: [...end.links, { cell: end.place, loan }, ...entry.through] }));
             });
@@ -361,6 +367,15 @@ export function lendings(body, most = 4000) {
         lend: (state, row) => {
             const changes = row.access === "mut", ends = visit(state, list(row.from), changes, row.id);
             return [{ entries: ends.map(({ place, links }) => ({ place, changes, through: links })), root: row.to }];
+        },
+        pin: (state, row) => [{ entries: reach(state, list(row.from), row.id, false).ends.map(({ place, links }) => ({ place, changes: false, pin: true, through: links })), root: row.to }],
+        unpin: (state, row) => {
+            const loan = state.at([row.from]), kills = loan && state.dead.get(loan);
+            drop(state, row.from);
+            if (loan && kills !== undefined && !loan.entries.some(entry => entry.through.some(link => state.dead.get(link.loan) === kills))) {
+                throw new Bad([{ kills, use: String(filler(state, row.from)), root: row.from }]);
+            }
+            return null;
         },
         write: (state, row) => {
             const loans = taken(state, row.value, row.id), to = list(row.to), { type, content } = typeAt(to);

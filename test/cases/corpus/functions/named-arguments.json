@@ -1,0 +1,222 @@
+{
+  "rules": [
+    {
+      "rule": "static selection chooses the correct namespace even with a same-named type and value",
+      "cases": [
+        {
+          "name": "static-selection-chooses-correct-namespace-1",
+          "source": [
+            "type size=string;const size=uint32(3);const ordinary=test<size>();const named=width<size>();function test<T>():boolean{return is<T>(\"text\");}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readOrdinary():boolean{return ordinary;}",
+            "export function readNamed():uint32{return named;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOrdinary", "readNamed"],
+          "calls": [
+            { "call": "readOrdinary", "gives": true },
+            { "call": "readNamed", "gives": 3 }
+          ]
+        },
+        {
+          "name": "static-selection-chooses-correct-namespace-2",
+          "source": "interface size{}const size:uint32=4;const out=width<size>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "static-selection-chooses-correct-namespace-3",
+          "source": "type size<T extends Copyable>=T;const size:uint32=4;const out=width<size>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "static-selection-chooses-correct-namespace-4",
+          "source": "type size=boolean;const size=uint32(3);const result=width<size>();function width<T>():uint32{return uint32(1);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "width<size>()", "start": 52, "end": 65, "related": [{ "at": "width", "start": 120, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "static-selection-chooses-correct-namespace-5",
+          "source": "const size:int32=3;const result=width<size>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "size", "start": 38, "end": 42, "related": [{ "at": "N extends comptime<uint32>", "start": 61, "end": 87 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "immutable local inputs retain lexical identity and require constant constituents",
+      "cases": [
+        {
+          "name": "immutable-local-inputs-retain-lexical-1",
+          "source": [
+            "const extent=uint32(9);const out=read();function read():uint32{const extent=uint32(1);const total=extent+2;return width<total>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 3 }]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-2",
+          "source": [
+            "const value=read();function read():uint32{const extent=comptime(width<8>());return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readValue():uint32{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": 8 }]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-3",
+          "source": "const value=read();function read():uint32{const extent=width<8>();return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "extent", "start": 79, "end": 85, "related": [{ "at": "N extends comptime<uint32>", "start": 105, "end": 131 }] }
+          ]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-4",
+          "source": "const extent=uint32(9);const out=read();function read():uint32{let extent=uint32(1);const total=extent+2;return width<total>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "total", "start": 118, "end": 123, "related": [{ "at": "N extends comptime<uint32>", "start": 143, "end": 169 }] }
+          ]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-5",
+          "source": "const extent:uint32=9;function f(extent:uint32):uint32{return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "extent", "start": 68, "end": 74, "related": [{ "at": "N extends comptime<uint32>", "start": 94, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-6",
+          "source": "function f(arg:uint32):uint32{const size=true?uint32(4):arg;return width<size>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "size", "start": 73, "end": 77, "related": [{ "at": "N extends comptime<uint32>", "start": 97, "end": 123 }] }
+          ]
+        },
+        {
+          "name": "immutable-local-inputs-retain-lexical-7",
+          "source": [
+            "const left=read<3>();const right=read<8>();function read<N extends comptime<uint32>>():uint32{const alias=N;return width<alias>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readLeft():uint32{return left;}",
+            "export function readRight():uint32{return right;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readLeft", "readRight"],
+          "calls": [
+            { "call": "readLeft", "gives": 3 },
+            { "call": "readRight", "gives": 8 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "type and value dependencies report only genuine request sites and preserve unrelated producer errors",
+      "cases": [
+        {
+          "name": "type-value-dependencies-report-only-1",
+          "source": "const out=width<size>();const size=width<out>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "out", "start": 6, "end": 9, "related": [{ "at": "size", "start": 16, "end": 20 }, { "at": "out", "start": 41, "end": 44 }] }
+          ]
+        },
+        {
+          "name": "type-value-dependencies-report-only-2",
+          "source": "const out=width<extent>();const extent=comptime(helper());function helper():uint32{return out;}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "out", "start": 6, "end": 9, "related": [{ "at": "extent", "start": 16, "end": 22 }, { "at": "helper()", "start": 48, "end": 56 }, { "at": "out", "start": 90, "end": 93 }] }
+          ]
+        },
+        {
+          "name": "type-value-dependencies-report-only-3",
+          "source": [
+            "const out:uint32=width<x>();const x:uint32=true?3:out;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 3 }]
+        },
+        {
+          "name": "type-value-dependencies-report-only-4",
+          "source": [
+            "const out:uint32=helper();function helper():uint32{const slot:uint32=true?uint32(3):out;return width<slot>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 3 }]
+        },
+        {
+          "name": "type-value-dependencies-report-only-5",
+          "source": "const out:uint32=helper();function helper():uint32{const slot:uint32=false?uint32(3):out;return width<slot>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "out", "start": 6, "end": 9, "related": [{ "at": "helper()", "start": 17, "end": 25 }, { "at": "out", "start": 85, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "type-value-dependencies-report-only-6",
+          "source": "const out=width<slot>();const slot=side();function side():uint32{const result=width<out>();return uint32(3);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "out", "start": 6, "end": 9, "related": [{ "at": "slot", "start": 16, "end": 20 }, { "at": "side()", "start": 35, "end": 41 }, { "at": "out", "start": 84, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "type-value-dependencies-report-only-7",
+          "source": "const out:uint32=helper(false);function helper(flag:boolean):uint32{if(flag)return width<out>();return uint32(1);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "out", "start": 6, "end": 9, "related": [{ "at": "helper(false)", "start": 17, "end": 30 }, { "at": "out", "start": 89, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "type-value-dependencies-report-only-8",
+          "source": "const out=width<extent>();const extent:uint32=1/0;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "CONST04", "at": "extent", "start": 32, "end": 38, "related": [{ "at": "1/0", "start": 46, "end": 49 }] }]
+        },
+        {
+          "name": "type-value-dependencies-report-only-9",
+          "source": "const out=width<extent>();const extent:uint32=true;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "true", "start": 46, "end": 50, "related": [{ "at": "uint32", "start": 39, "end": 45 }] }]
+        },
+        {
+          "name": "type-value-dependencies-report-only-10",
+          "source": "const out=width<extent>();const extent:uint32=missing;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 46, "end": 53 }]
+        }
+      ]
+    },
+    {
+      "rule": "an initializer can wait for a value which needs a body which needs another initializer",
+      "cases": [
+        {
+          "name": "initializer-can-wait-for-value",
+          "source": [
+            "const out=width<extent>();const extent:uint32=helper();function helper():uint32{const result=other;return result;}const other=width<value>();const value=uint32(5);function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "a named static argument can depend on thousands of later constants",
+      "cases": [
+        {
+          "name": "deep-forward-named-input-chains",
+          "source": {
+            "parts": [
+              { "repeat": "const n{i}=width<n{i+1}>();", "times": 2500 },
+              "const n2500=uint32(3);function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}\nexport function readN0():uint32{return n0;}"
+            ]
+          },
+          "library": true,
+          "accepted": ["main", "readN0"],
+          "calls": [{ "call": "readN0", "gives": 3 }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "rules": [
+    {
+      "rule": "a valid prefix or damaged body never supplies an empty executable entry",
+      "cases": [
+        {
+          "name": "valid-prefix-damaged-body-never-1",
+          "source": [
+            "//😃\r",
+            "export function main(: void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": ":", "start": 27, "end": 28, "expected": "RParen", "actual": "Colon" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-2",
+          "source": "export function main(): void;",
+          "refused": [{ "code": "SYN04", "at": ";", "start": 28, "end": 29, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-3",
+          "source": "export function main(): void",
+          "refused": [{ "code": "SYN04", "at": "", "start": 28, "end": 28, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-4",
+          "source": "export function main(): void {",
+          "refused": [{ "code": "SYN03", "at": "", "start": 30, "end": 30 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-5",
+          "source": "export function main(): void {} /*",
+          "refused": [{ "code": "SYN01", "at": "/*", "start": 32, "end": 34 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-6",
+          "source": "export function main(): void {}\u0000",
+          "refused": [{ "code": "SYN02", "at": "\u0000", "start": 31, "end": 32 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-7",
+          "source": "function a(): void; function b(): void; export function main(): void {}",
+          "refused": [
+            { "code": "SYN04", "at": ";", "start": 18, "end": 19, "related": [{ "at": "a", "start": 9, "end": 10 }] },
+            { "code": "SYN04", "at": ";", "start": 38, "end": 39, "related": [{ "at": "b", "start": 29, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-8",
+          "source": "export function boolean(): void {}",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 34, "end": 34 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-9",
+          "source": "export function var(): void {}",
+          "refused": [{ "code": "SYN05", "at": "var", "start": 16, "end": 19, "spelling": "var" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-10",
+          "source": "export function function(): void {}",
+          "refused": [{ "code": "SYN05", "at": "function", "start": 16, "end": 24, "spelling": "function" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-11",
+          "source": "export function export(): void {}",
+          "refused": [{ "code": "SYN05", "at": "export", "start": 16, "end": 22, "spelling": "export" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-12",
+          "source": "export function main(): void { switch; }",
+          "refused": [{ "code": "SYN06", "at": "switch", "start": 31, "end": 37, "production": "Block" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-13",
+          "source": "export function ma\\u{30}: void {}",
+          "refused": [{ "code": "SYN03", "at": ":", "start": 24, "end": 25 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-14",
+          "source": "export function main(x: boolean): void {}",
+          "refused": [{ "code": "ENTRY03", "at": "x: boolean", "start": 21, "end": 31 }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-15",
+          "source": "export function main(): void {}@",
+          "refused": [{ "code": "SYN03", "at": "", "start": 32, "end": 32, "expected": "BindingName", "actual": "End" }]
+        },
+        {
+          "name": "valid-prefix-damaged-body-never-16",
+          "source": "export function main(): void {}return;",
+          "refused": [{ "code": "SYN06", "at": "return", "start": 31, "end": 37 }]
+        }
+      ]
+    },
+    {
+      "rule": "entry selection never infers a winner from visibility, silence or body validity",
+      "cases": [
+        {
+          "name": "entry-selection-never-infers-winner-1",
+          "source": "",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 0, "end": 0 }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-2",
+          "source": "function main(): void {}",
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-3",
+          "source": "export function helper(): void {}",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 33, "end": 33 }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-4",
+          "source": [
+            "// @ts-ignore",
+            "function main(): void {}"
+          ],
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 23, "end": 27 }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-5",
+          "source": [
+            "export function main(): void {}",
+            "function main(): void {}"
+          ],
+          "refused": [{ "code": "BIND01", "at": "main", "start": 41, "end": 45, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-6",
+          "source": [
+            "function main(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BIND01", "at": "main", "start": 41, "end": 45, "related": [{ "at": "main", "start": 9, "end": 13 }] }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-7",
+          "source": "export function main(): boolean {}",
+          "refused": [
+            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "Void", "actual": "Boolean" },
+            { "code": "BODY01", "at": "}", "start": 33, "end": 34, "expected": "Boolean", "actual": "Fallthrough", "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-8",
+          "source": [
+            "function helper(): boolean {}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY01", "at": "}", "start": 28, "end": 29, "related": [{ "at": "boolean", "start": 19, "end": 26 }] }]
+        },
+        {
+          "name": "entry-selection-never-infers-winner-9",
+          "source": [
+            "export function main(): void {}",
+            "function main(): void {}",
+            "function main(): boolean {}"
+          ],
+          "refused": [
+            { "code": "BIND01", "at": "main", "start": 41, "end": 45, "related": [{ "at": "main", "start": 16, "end": 20 }] },
+            { "code": "BIND01", "at": "main", "start": 66, "end": 70, "related": [{ "at": "main", "start": 16, "end": 20 }] },
+            { "code": "BODY01", "at": "}", "start": 83, "end": 84, "related": [{ "at": "boolean", "start": 74, "end": 81 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

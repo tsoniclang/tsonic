@@ -1,0 +1,209 @@
+{
+  "rules": [
+    {
+      "rule": "a suspended callable header contextualizes its operand before literal selection",
+      "cases": [
+        {
+          "name": "suspended-callable-header-contextualizes-operand-1",
+          "source": [
+            "type Probe=Dim<result>;const result:uint32=read(4294967295+0);class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Word<N extends comptime<uint32>>=uint32;function read(value:Word<size>):uint32{return value;}const size=uint32(4);export function main(): void {}",
+            "export function readResult():uint32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": 4294967295 }]
+        },
+        {
+          "name": "suspended-callable-header-contextualizes-operand-2",
+          "source": "type Probe=Dim<result>;const result:uint32=read(4294967296+0);class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Word<N extends comptime<uint32>>=uint32;function read(value:Word<size>):uint32{return value;}const size=uint32(4);export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "4294967296", "start": 48, "end": 58 }]
+        },
+        {
+          "name": "suspended-callable-header-contextualizes-operand-3",
+          "source": "type Probe=Dim<result>;const result:uint32=read(4294967295+0);class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Word<N extends comptime<uint32>>=uint32;function read(value:Word<4>):uint32{return value;}const size=uint32(4);export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "suspended-callable-header-contextualizes-operand-4",
+          "source": "type Probe=Dim<result>;const result:uint32=read(4294967296+0);class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Word<N extends comptime<uint32>>=uint32;function read(value:Word<4>):uint32{return value;}const size=uint32(4);export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "4294967296", "start": 48, "end": 58 }]
+        }
+      ]
+    },
+    {
+      "rule": "a module value hides an alias only in a static slot",
+      "cases": [
+        {
+          "name": "module-value-hides-alias-only-1",
+          "source": "type size=Dim<size>;const size:uint32=4;class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "module-value-hides-alias-only-2",
+          "source": "type size=Dim<size>;const size:uint32=4;class Dim<T>{}export function main(): void {}",
+          "refused": [{ "code": "BIND03", "at": "size", "start": 14, "end": 18, "related": [{ "at": "size", "start": 5, "end": 9 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "declaration slots select their canonical overload for named and literal calls",
+      "cases": [
+        {
+          "name": "declaration-slots-select-their-canonical-1",
+          "source": "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const four:uint32=4;function pick(value:Dim<4>):int32{return 4;}function pick(value:Dim<5>):int32{return 5;}function run():void{pick(new Dim<4>());pick(new Dim<four>());pick(new Dim<5>());}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "declaration-slots-select-their-canonical-2",
+          "source": "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const four:uint32=4;function pick(value:Dim<four>):int32{return 4;}function pick(value:Dim<5>):int32{return 5;}function run():void{pick(new Dim<4>());pick(new Dim<four>());pick(new Dim<5>());}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "overload-for-a-named-extent",
+          "source": [
+            "class Dim<N extends comptime<uint32>>implements ImplicitlyCopyable{}",
+            "const four:uint32=4;",
+            "function pick(value:Dim<four>):int32{return 4;}",
+            "function pick(value:Dim<5>):int32{return 5;}",
+            "export function run():int32{return pick(new Dim<4>())*100+pick(new Dim<four>())*10+pick(new Dim<5>());}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 445 }]
+        }
+      ]
+    },
+    {
+      "rule": "named static signature duplicates report both overload names",
+      "cases": [
+        {
+          "name": "named-static-signature-duplicates-report",
+          "source": "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const four:uint32=4;function pick(value:Dim<4>):int32{return 4;}function pick(value:Dim<four>):int32{return 5;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "pick", "start": 142, "end": 146, "related": [{ "at": "pick", "start": 98, "end": 102 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the same named value binds storage, constructor and method result",
+      "cases": [
+        {
+          "name": "same-named-value-binds-storage-1",
+          "source": "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const size:uint32=4;class Field{dim:Dim<size>;constructor(dim:Dim<size>){this.dim=dim;}read():Dim<4>{return this.dim;}}function use():void{const field=new Field(new Dim<size>());const value:Dim<4>=field.read();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "same-named-value-binds-storage-2",
+          "source": "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const size:uint32=5;class Field{dim:Dim<size>;constructor(dim:Dim<size>){this.dim=dim;}read():Dim<4>{return this.dim;}}function use():void{const field=new Field(new Dim<size>());const value:Dim<4>=field.read();}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "this.dim", "start": 177, "end": 185, "related": [{ "at": "Dim<4>", "start": 163, "end": 169 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a named extent supplies a nominal static claim and reaches the same consumer as a literal",
+      "cases": [
+        {
+          "name": "named-extent-supplies-nominal-static-1",
+          "source": [
+            "const extent: uint32 = 4;",
+            "interface Sized<N extends comptime<uint32>> {}",
+            "class Four implements Sized<4> {}",
+            "function needs<T extends Sized<4>>(item: T): void {}",
+            "export function main(): void { needs(new Four()); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "named-extent-supplies-nominal-static-2",
+          "source": [
+            "const extent: uint32 = 4;",
+            "interface Sized<N extends comptime<uint32>> {}",
+            "class Four implements Sized<extent> {}",
+            "function needs<T extends Sized<4>>(item: T): void {}",
+            "export function main(): void { needs(new Four()); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "named-extent-supplies-nominal-static-3",
+          "source": [
+            "const extent: uint32 = 5;",
+            "interface Sized<N extends comptime<uint32>> {}",
+            "class Four implements Sized<extent> {}",
+            "function needs<T extends Sized<4>>(item: T): void {}",
+            "export function main(): void { needs(new Four()); }"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "new Four()", "start": 202, "end": 212, "related": [{ "at": "Sized", "start": 137, "end": 142 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a header can suspend for a checked call whose body needs another header",
+      "cases": [
+        {
+          "name": "header-can-suspend-for-checked-1",
+          "source": [
+            "type Rows=Dim<extent>;const extent:uint32=comptime(width());class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function width():uint32{const board:Board|null=null;return 1;}type Board=Dim<size>;const size:uint32=comptime(base());function base():uint32{return 4;}export function main(): void {}",
+            "export function readExtent():uint32{return extent;}",
+            "export function readSize():uint32{return size;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readExtent", "readSize"],
+          "calls": [
+            { "call": "readExtent", "gives": 1 },
+            { "call": "readSize", "gives": 4 }
+          ]
+        },
+        {
+          "name": "header-can-suspend-for-checked-2",
+          "source": "type Rows=Dim<extent>;const extent:uint32=comptime(width());class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function width():uint32{const board:Board|null=null;return 1;}type Board=Dim<size>;const size:uint32=comptime(base());function base():uint32{return extent;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "extent", "start": 28, "end": 34, "related": [{ "at": "width()", "start": 51, "end": 58 }, { "at": "Board", "start": 165, "end": 170 }, { "at": "size", "start": 206, "end": 210 }, { "at": "base()", "start": 239, "end": 245 }, { "at": "extent", "start": 277, "end": 283 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "required generic calls bind interface methods even in untaken code before header closure",
+      "cases": [
+        {
+          "name": "required-generic-calls-bind-interface-1",
+          "source": [
+            "interface Sized{size():uint32;}class Four implements Sized{size():uint32{return 4;}}function make<T>():T{return make<T>();}function extent<T extends Sized>():uint32{if(false){const item=make<T>();return item.size();}return 4;}const count:uint32=comptime(extent<Four>());export function main(): void {}",
+            "export function readCount():uint32{return count;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readCount"],
+          "calls": [{ "call": "readCount", "gives": 4 }]
+        },
+        {
+          "name": "required-generic-calls-bind-interface-2",
+          "source": "interface Sized{size():uint32;}class Four implements Sized{size():uint32{return 4;}}function make<T>():T{return make<T>();}function extent<T extends Sized>():uint32{if(false){const item=make<T>();return item.size();}return 4;}const count:uint32=comptime(extent<Four>());class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Board=Dim<count>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "required-generic-calls-bind-interface-3",
+          "source": "interface Sized{size():uint32;}class Four implements Sized{size():int32{return 4;}}function make<T>():T{return make<T>();}function extent<T extends Sized>():uint32{if(false){const item=make<T>();return item.size();}return 4;}const count:uint32=comptime(extent<Four>());class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Board=Dim<count>;export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "size", "start": 59, "end": 63, "related": [{ "at": "size", "start": 16, "end": 20 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a failed declaration input does not hide unrelated faults and body errors",
+      "cases": [
+        {
+          "name": "failed-declaration-input-does-not",
+          "source": "const size:int32=4;class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Bad=Dim<size>;const broken:int32=1/0;function unrelated():int32{return true;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "size", "start": 101, "end": 105, "related": [{ "at": "N extends comptime<uint32>", "start": 29, "end": 55 }] },
+            { "code": "CONST04", "at": "broken", "start": 113, "end": 119, "related": [{ "at": "1/0", "start": 126, "end": 129 }] },
+            { "code": "BODY02", "at": "true", "start": 164, "end": 168, "related": [{ "at": "int32", "start": 151, "end": 156 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

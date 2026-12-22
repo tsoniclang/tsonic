@@ -1,0 +1,107 @@
+{
+  "rules": [
+    {
+      "rule": "a root and a module have texts that are not empty and well formed, and a library has at least one root and no root twice",
+      "cases": [
+        {
+          "name": "untyped-projects-cannot-pass-structural-1",
+          "modules": [
+
+          ],
+          "roots": [["", "entry"]],
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "untyped-projects-cannot-pass-structural-2",
+          "modules": [
+
+          ],
+          "roots": [["pkg", "\ud800"]],
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "untyped-projects-cannot-pass-structural-3",
+          "modules": [
+            {
+              "instance": "package",
+              "module": "entry",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": ""
+            }
+          ],
+          "roots": [],
+          "library": true,
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "untyped-projects-cannot-pass-structural-4",
+          "modules": [
+            {
+              "instance": "package",
+              "module": "entry",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": ""
+            }
+          ],
+          "roots": [["", "a"]],
+          "library": true,
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "untyped-projects-cannot-pass-structural-5",
+          "modules": [
+            {
+              "instance": "package",
+              "module": "entry",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": ""
+            }
+          ],
+          "roots": [["package", "entry"], ["package", "entry"]],
+          "library": true,
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "untyped-projects-cannot-pass-structural-6",
+          "modules": [
+            {
+              "instance": "package",
+              "module": "entry",
+              "logical": "",
+              "path": "b",
+              "text": ""
+            }
+          ],
+          "roots": [["package", "entry"]],
+          "invalid": { "code": "IN03", "field": "logicalPath" }
+        }
+      ]
+    },
+    {
+      "rule": "a mapping has an owner and a specifier that are not empty",
+      "cases": [
+        {
+          "name": "mapping-admission-rejects-retired-constructor-1",
+          "modules": [
+
+          ],
+          "roots": [["package", "entry"]],
+          "maps": [["", "name", ["package", "entry"]]],
+          "invalid": { "code": "IN08", "field": "mappings" }
+        },
+        {
+          "name": "mapping-admission-rejects-retired-constructor-2",
+          "modules": [
+
+          ],
+          "roots": [["package", "entry"]],
+          "maps": [["package", "", ["package", "entry"]]],
+          "invalid": { "code": "IN08", "field": "mappings" }
+        }
+      ]
+    }
+  ]
+}

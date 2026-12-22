@@ -5,7 +5,7 @@ import ts from "typescript";
 import { headerProbe } from "./headers.mjs";
 import { syntaxProbe } from "./syntax.mjs";
 import { modules } from "./modules.mjs";
-import { operation, body, symbol } from "../reader/operations.mjs";
+import { operation, body, symbol } from "./operations.mjs";
 
 const helpers = `
 type Compare = (first: uint32, second: uint32) => int32;
@@ -52,12 +52,11 @@ function free(m) {
     return "export function " + symbol(m) + "(" + args.join(", ") + "): " + m.result + " { return " + expression + "; }";
 }
 
-export async function probes(map) {
+export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
-    map("@platform/core", "platform/core.ts");
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
         "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location",
@@ -96,7 +95,6 @@ export async function probes(map) {
     values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@" + path.slice(0,-3);
-        map(specifier,path);
         const names = list.split(" ").map(n => (values.has(n) ? "" : "type ") + n);
         lines.push("import { " + names.join(", ") + " } from " + JSON.stringify(specifier) + ";");
     }
@@ -104,7 +102,7 @@ export async function probes(map) {
     for (const m of methods) {
         const query = m.owner === "Syntax" ? syntaxProbe(m.name) : headerProbe(m);
         if (query) {
-            const signature = (m.owner ? body(m, new Set()) : free(m)).split(" { ")[0];
+            const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
             lines.push(signature + " { " + query + " }");
         } else if (!m.owner) lines.push(free(m));
         else if (m.owner === "ValueBinding") {
@@ -114,16 +112,16 @@ export async function probes(map) {
                 local: "is<LocalValue>(view) ? view.site : null",
                 constant: "is<ConstantValue>(view) ? view.owner : null",
             }[m.name];
-            lines.push(body(m, new Set()).replace("view." + m.name + "()", query));
+            lines.push(body(m).replace("view." + m.name + "()", query));
         } else if (m.owner === "Problems" && m.name === "issue") {
             lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
                 + " const failure = move(view).issue();"
                 + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"
                 + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
         } else if (m.owner === "Reports" && m.name === "rejection") {
-            lines.push(body(m, new Set()).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
+            lines.push(body(m).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
         } else if (m.owner === "Finding") {
-            lines.push(body(m, new Set())
+            lines.push(body(m)
                 .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
                 .replace("Finding.fallthrough(span, result, expected)",
                     'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
@@ -133,10 +131,10 @@ export async function probes(map) {
             const read = m.name === "ordinal" ? "is<Position>(view) ? view.line" : "is<BeyondScan>(view) ? view.limit";
             lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
         } else if (m.owner === "UnitSource" && m.ctor) {
-            lines.push(body(m, new Set()).replace("key, logicalPath, diagnosticPath, text,",
+            lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",
                 "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
         } else if (m.owner === "OriginLayouts" && m.name === "expand") {
-            lines.push(body(m, new Set()).replace("view.expand(", "expandOrigins(view, "));
+            lines.push(body(m).replace("view.expand(", "expandOrigins(view, "));
         } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
@@ -146,8 +144,8 @@ export async function probes(map) {
                 : m.owner === "DeclarationId" ? "Id<Declaration>"
                 : m.owner === "ScopeId" ? "Id<Scope>"
                 : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
-            lines.push(body(m, new Set()).replace("new " + m.owner + "(", "new " + type + "("));
-        } else lines.push(body(m,new Set()));
+            lines.push(body(m).replace("new " + m.owner + "(", "new " + type + "("));
+        } else lines.push(body(m));
     }
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

@@ -1,0 +1,117 @@
+{
+  "rules": [
+    {
+      "rule": "owned handoff reinitializes and mutates a transferred scalar",
+      "cases": [
+        {
+          "name": "owned-handoff-reinitializes-mutates-transferred",
+          "source": [
+            "const result=run();export function run():int32{return relay(4);}function relay(value:owned<int32>):int32{const first=move(value);value=first+1;inc(value);return move(value);}function inc(value:mut<int32>):void{value+=1;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readResult"],
+          "calls": [
+            { "call": "readResult", "gives": 6 },
+            { "call": "run", "gives": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a bare scalar passed to an owned parameter copies before callee mutation",
+      "cases": [
+        {
+          "name": "bare-scalar-passed-owned-parameter",
+          "source": [
+            "const result=run();export function run():int32{let input:int32=4;const changed=bump(input);return changed*10+input;}function bump(value:owned<int32>):int32{inc(value);return value;}function inc(value:mut<int32>):void{value+=1;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readResult"],
+          "calls": [
+            { "call": "readResult", "gives": 54 },
+            { "call": "run", "gives": 54 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a transferred scalar cannot be read without reinstallation",
+      "cases": [
+        {
+          "name": "transferred-scalar-cannot-be-read",
+          "source": "const result=run();function run():int32{let input:int32=4;const first=relay(move(input));return first+input;}function relay(value:owned<int32>):int32{return move(value);}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "input", "start": 102, "end": 107, "related": [{ "at": "input", "start": 44, "end": 49 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owned formal copies caller storage and mut forwarding changes only the activation",
+      "cases": [
+        {
+          "name": "owned-formal-copies-caller-storage",
+          "source": [
+            "const result=run();export function run():int32{let input:int32=4;const changed=forward(input);return changed*100+input;}function forward(value:owned<int32>):int32{first(value);first(value);return value;}function first(value:mut<int32>):void{second(value);}function second(value:mut<int32>):void{value+=1;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readResult"],
+          "calls": [
+            { "call": "readResult", "gives": 604 },
+            { "call": "run", "gives": 604 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owned formal moved in branches and loop iterations is reinstalled after each RHS",
+      "cases": [
+        {
+          "name": "owned-formal-moved-branches-loop-1",
+          "source": [
+            "const result=branch();export function branch():int32{return choose(2,true)*10+choose(2,false);}function choose(value:owned<int32>,flag:boolean):int32{if(flag){value=move(value)+1;}else{value=move(value)+3;}return value;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["branch", "main", "readResult"],
+          "calls": [
+            { "call": "readResult", "gives": 35 },
+            { "call": "branch", "gives": 35 }
+          ]
+        },
+        {
+          "name": "owned-formal-moved-branches-loop-2",
+          "source": [
+            "const result=cycle();export function cycle():int32{return repeat(1);}function repeat(value:owned<int32>):int32{let total=0;for(let index=0;index<3;index+=1){value=move(value)+2;total=total+value;}return value*100+total;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["cycle", "main", "readResult"],
+          "calls": [
+            { "call": "readResult", "gives": 715 },
+            { "call": "cycle", "gives": 715 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owned activation reinstallation and forwarding preserve all four exact budget frontiers",
+      "cases": [
+        {
+          "name": "owned-activation-reinstallation-forwarding-preserve",
+          "source": [
+            "const answer=bump(2);function bump(input:owned<int32>):int32{const initial=move(input);input=initial+1;increment(input);return move(input);}function increment(input:mut<int32>):void{input+=1;}export function main(): void {}",
+            "export function readAnswer():int32{return answer;}"
+          ],
+          "library": true,
+          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": ["main", "readAnswer"],
+          "calls": [{ "call": "readAnswer", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

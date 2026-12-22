@@ -1,0 +1,209 @@
+{
+  "rules": [
+    {
+      "rule": "only declared conformance supplies checked method witnesses; requirements have no executable entries",
+      "cases": [
+        {
+          "name": "only-declared-conformance-supplies-checked",
+          "source": "interface Drawable { draw(): int32; }interface Resizable { resize(this: mut<this>, size:uint32):void; }class Pixel implements Drawable, Resizable { draw():int32{return 1;}resize(this:mut<Pixel>, amount:uint32):void{} }class Coincidence{draw():int32{return 0;}}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "matching requires public instance methods, exact access, arity, arguments and result",
+      "cases": [
+        {
+          "name": "matching-requires-public-instance-methods-1",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{static draw():int32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL01", "at": "Drawable", "start": 58, "end": 66, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-2",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{private draw():int32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 75, "end": 79, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-3",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{draw():uint32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 67, "end": 71, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-4",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{draw(n:uint32):int32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 67, "end": 71, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-5",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{draw<T>():int32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 67, "end": 71, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-6",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{draw(this:mut<Dot>):int32{return 3;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 67, "end": 71, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-7",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable{draw:int32; constructor(){this.draw=1;}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "draw", "start": 67, "end": 71, "related": [{ "at": "draw", "start": 21, "end": 25 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-8",
+          "source": "interface Resizable { resize(this: mut<this>, size:uint32):void; }class Dot implements Resizable{resize(size:uint32):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "resize", "start": 97, "end": 103, "related": [{ "at": "resize", "start": 22, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-9",
+          "source": "interface Resizable { resize(this: mut<this>, size:uint32):void; }class Dot implements Resizable{resize(this:mut<Dot>,size:mut<uint32>):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "resize", "start": 97, "end": 103, "related": [{ "at": "resize", "start": 22, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-10",
+          "source": "interface Drawable { draw(): int32; }function store(x:Drawable):void{}type Stored=Drawable;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "matching-requires-public-instance-methods-11",
+          "source": "interface Equal{compare(other:this):boolean;}function store(x:Equal):void{}export function main(): void {}",
+          "refused": [{ "code": "CAP01", "at": "Equal", "start": 62, "end": 67, "related": [{ "at": "Equal", "start": 10, "end": 15 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-12",
+          "source": "interface Equal{compare(other:this):boolean;}type Illegal=Equal;export function main(): void {}",
+          "refused": [{ "code": "CAP01", "at": "Equal", "start": 58, "end": 63, "related": [{ "at": "Equal", "start": 10, "end": 15 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-13",
+          "source": "function bad():this{}export function main(): void {}",
+          "refused": [{ "code": "SIG09", "at": "this", "start": 15, "end": 19 }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-14",
+          "source": "interface A{run(x:int32,x:int32):void;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 24, "end": 25, "related": [{ "at": "x", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "matching-requires-public-instance-methods-15",
+          "source": "interface A{run():void;run():void;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "run", "start": 23, "end": 26, "related": [{ "at": "run", "start": 12, "end": 15 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "one requirement specializes independently for each receiver, enclosing argument and method binder",
+      "cases": [
+        {
+          "name": "one-requirement-specializes-independently-for-1",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<string>{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-2",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:T):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<string>{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "accept", "start": 35, "end": 41, "related": [{ "at": "accept", "start": 97, "end": 103 }] }
+          ]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-3",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<string>{accept<W>(s:string,self:Bucket<string>,w:W):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "accept", "start": 173, "end": 179, "related": [{ "at": "accept", "start": 97, "end": 103 }] }
+          ]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-4",
+          "source": "class Bucket<T> implements Sink<int32>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<string>{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "accept", "start": 39, "end": 45, "related": [{ "at": "accept", "start": 101, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-5",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<void>{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Sink<void>", "start": 160, "end": 170 }]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-6",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "Sink", "start": 160, "end": 164, "related": [{ "at": "Sink", "start": 89, "end": 93 }] }]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-7",
+          "source": "class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<int32,int32>{accept<W>(s:string,self:this,w:W):void{}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "Sink<int32,int32>", "start": 160, "end": 177, "related": [{ "at": "Sink", "start": 89, "end": 93 }] }
+          ]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-8",
+          "source": "interface Drawable { draw(): int32; }class Dot implements Drawable<int32>{draw():int32{return 1;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG04", "at": "Drawable", "start": 58, "end": 66, "related": [{ "at": "Drawable", "start": 10, "end": 18 }] }
+          ]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-9",
+          "source": "class Dot implements Movable<int32>{}export function main(): void {}",
+          "refused": [{ "code": "SIG04", "at": "Movable", "start": 21, "end": 28 }]
+        },
+        {
+          "name": "one-requirement-specializes-independently-for-10",
+          "source": "type Alias=string;interface K<T>{} class C implements K<Alias>,K<string>{}export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "K<string>", "start": 63, "end": 72, "related": [{ "at": "K<Alias>", "start": 54, "end": 62 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a forwarded type-only contract retains its actual declaration across files and decoded method spellings",
+      "cases": [
+        {
+          "name": "forwarded-type-only-contract-retains",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import type { Print as Show } from \"./via.js\";class P implements Show {render():string{return \"ok\";}}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "via",
+              "logical": "via.ts",
+              "text": "export type { Text as Print } from \"./source.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "source",
+              "logical": "source.ts",
+              "text": "export interface Text { r\\u0065nder():string }"
+            }
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "every interface fan-out and substitution cut stops before publishing an incomplete conformance",
+      "cases": [
+        {
+          "name": "interface-fan-out-substitution-cut",
+          "source": [
+            "interface Task<T>{run(value:T):void;",
+            "finish():void}class Work implements Task<int32>{run(other:int32):void{}finish():void{}}export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

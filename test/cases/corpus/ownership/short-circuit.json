@@ -1,0 +1,150 @@
+{
+  "rules": [
+    {
+      "rule": "conditional and short-circuit consumption follows only the selected path",
+      "cases": [
+        {
+          "name": "conditional-short-circuit-consumption-follows-1",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();false&&inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-2",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();true||inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-3",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();false?inspect(move(token)):false;inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-4",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();true?false:inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-5",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();true&&inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 194, "end": 199, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-6",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();false||inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 195, "end": 200, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-7",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();true?inspect(move(token)):false;inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-8",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag&&inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 194, "end": 199, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-9",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag||inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 194, "end": 199, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-10",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?inspect(move(token)):false;inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "conditional-short-circuit-consumption-follows-11",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?false:inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "both conditional arms move and overwriting the moved place reinitializes it",
+      "cases": [
+        {
+          "name": "both-conditional-arms-move-overwriting-1",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?inspect(move(token)):inspect(move(token));inspect(move(token));}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "token", "start": 214, "end": 219, "related": [{ "at": "token", "start": 136, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "both-conditional-arms-move-overwriting-2",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?inspect(move(token)):inspect(move(token));token=new Token();inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "both-conditional-arms-move-overwriting-3",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag&&inspect(move(token));token=new Token();inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "both-conditional-arms-move-overwriting-4",
+          "source": [
+            "@reference class Token { constructor() {} }",
+            "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?inspect(move(token)):false;token=new Token();inspect(move(token));}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

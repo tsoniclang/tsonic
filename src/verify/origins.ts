@@ -127,7 +127,7 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
             if (!gone) cells.append(cell);
         }
         const through = ledger.supports.cells.intern(cells);
-        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes, through));
+        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes, entry.pins, through));
     }
     return result;
 }

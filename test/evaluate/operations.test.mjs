@@ -144,6 +144,19 @@ test("an object is copied with everything inside, and a loan reaches the origina
     }), [[1, 20], [30, 4]]);
 });
 
+test("a pin changes nothing", () => {
+    const program = new Program(), { int32 } = program, point = program.record("Point", { x: int32, y: int32 });
+    assert.deepEqual(result(program, point, code => {
+        const it = code.local(point);
+        code.write([it], record(code, point, 1, 2));
+        const pin = code.pin([it], point);
+        code.writeConstant([it, field(1, int32)], program.number(7));
+        code.unpin(pin);
+        code.writeConstant([it, field(0, int32)], program.number(5));
+        return [it];
+    }), [5, 7]);
+});
+
 test("arrays: elements by slot and by constant, and filled ones", () => {
     const program = new Program(), { int32, uint32 } = program, five = program.array(int32, 5);
     assert.deepEqual(result(program, five, code => {

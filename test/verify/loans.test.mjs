@@ -48,6 +48,20 @@ test("two loans of one call exclude each other if one can change", () => {
     assert.deepEqual(check(reads), []);
 });
 
+test("a held place breaks if it is replaced, moved or ended as a whole", () => {
+    // s is a pair behind an input: s.0 = f(X);
+    const body = (from, type, access = "mut") => ({ slots: [input(pair, "mut"), loan(pair, "read"), loan(type, access), temporary(int)],
+        operations: [{ kind: "pin", to: 1, from: [0, "*"] }, lend(2, from, access), call(0, [2], 3), { kind: "unpin", from: 1 }, write([0, "*", 0], 3)] });
+    assert.deepEqual(check(body([0, "*"], pair)), ["ACCESS03 1 0"]);
+    assert.deepEqual(check(body([0, "*"], pair, "read")), []);
+    assert.deepEqual(check(body([0, "*", 0], int)), []);
+    assert.deepEqual(check(body([0, "*", 1], int)), []);
+    // The access of the place reports a name that is broken too: const m: mut<P> = s; m.0 = f(s);
+    const named = { slots: [input(pair, "mut"), loan(pair, "mut"), local(pair, "mut"), loan(pair, "read"), loan(pair, "mut"), temporary(int)],
+        operations: [lend(1, [0, "*"], "mut"), write(2, 1), { kind: "pin", to: 3, from: [2, "*"] }, lend(4, [0, "*"], "mut"), call(0, [4], 5), { kind: "unpin", from: 3 }, write([2, "*", 0], 5)] };
+    assert.deepEqual(check(named), ["LOAN02 6 s2"]);
+});
+
 test("a broken loan that nobody uses is no finding", () => {
     const body = { slots: [local(int), loan(int, "mut"), loan(int, "mut")], operations: [set(0), lend(1, 0, "mut"), set(0), lend(2, 0, "mut"), call(0, [2])] };
     assert.deepEqual(check(body), []);

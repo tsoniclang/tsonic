@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 
@@ -10,7 +11,7 @@ function declarations(file) {
 
 function publicType(type) {
     const names = new Map([
-        ["uint32", "number"], ["ByteWidth", "number"], ["InputBytes", "Uint8Array"],
+        ["uint32", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
         ["Actual", "string | number"], ["Expected", "string | number"], ["RefusalKind", '"budget" | "capacity"'],
     ]);
     return type.getText().replace(/(?:mut|owned)<(\w+)>/g, "$1").replace(/List<(\w+)>/g, "readonly $1[]")
@@ -35,4 +36,25 @@ test("the declared fields match the public rows", () => {
     const rows = ["issue", "limit", "diagnostic", "program"].flatMap(name => declarations("src/public/" + name + ".ts"));
     const written = new Map(rows.filter(ts.isClassDeclaration).map(row => [row.name.text, fields(row)]));
     assert.deepEqual(declared, written);
+});
+
+// The number of the first error of TypeScript for one statement of a client, or null.
+function refusals(statements) {
+    const options = { strict: true, noEmit: true, types: [], module: ts.ModuleKind.NodeNext, target: ts.ScriptTarget.ES2024, lib: ["lib.es2024.d.ts"] };
+    const host = ts.createCompilerHost(options), read = host.readFile;
+    const clients = new Map(statements.map((line, i) => [resolve("test/public/client-" + i + ".mts"), line]));
+    host.readFile = file => clients.get(file) ?? read(file);
+    const program = ts.createProgram([...clients.keys()], options, host);
+    return [...clients.keys()].map(file => ts.getPreEmitDiagnostics(program, program.getSourceFile(file))[0]?.code ?? null);
+}
+
+test("the declarations refuse a wrong caller", () => {
+    const api = 'import * as api from "@tsonic/host"; ';
+    assert.deepEqual(refusals([
+        api + "declare const p: api.SourceProject; const r = api.checkSource(p); if (r.program) api.programEntries(r.program);",
+        api + "declare const p: api.Program; api.checkSource(p);",
+        api + "api.checkSource();",
+        api + "api.programModules({});",
+        'import { References } from "@tsonic/host/dist/checked/references.js";',
+    ]), [null, 2345, 2554, 2345, 2307]);
 });

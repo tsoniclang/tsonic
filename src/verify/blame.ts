@@ -79,6 +79,16 @@ export class Blame {
         return false;
     }
 
+    // The end of a pin. If a loan on the way was broken too, the operation that uses the place reports that one.
+    unpin(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, pin: SlotId, operation: OperationId): void {
+        const cells = ledger.storage.ofSlot(pin);
+        const cell = cells.at(0);
+        const window = new Window(ledger.scopes.filler(pin), operation);
+        if (!this.search.alone(ledger, held, this.endings, cell, window)) return;
+        const related = filledAt(ledger, pin, spanOf(ledger, operation));
+        this.overlapping(ledger, held, cell, related);
+    }
+
     // Each operation that has broken the loan of a temporary before its use.
     private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cause: RegionId, related: Span): void {
         const support = ledger.supportOf(held, cause);

@@ -1,0 +1,80 @@
+{
+  "rules": [
+    {
+      "rule": "contextual and reserved property names select their declarations independent of escape spelling",
+      "cases": [
+        {
+          "name": "contextual-reserved-property-names-select",
+          "source": [
+            "class Cell {",
+            "        readonly class:int32;",
+            "        constructor(){this.class=1;}",
+            "        public readonly():int32{return this.cl\\u0061ss;}",
+            "        static",
+            "        default():int32{return 1;}",
+            "    }",
+            "    interface Required { default():int32; }",
+            "    export function main():void{new Cell().readonly(); Cell.def\\u0061ult();}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "members-named-by-keywords",
+          "source": [
+            "class Cell{readonly class:int32;constructor(){this.class=1;}public readonly():int32{return this.cl\\u0061ss;}static default():int32{return 2;}}",
+            "export function run():int32{return new Cell().readonly()*10+Cell.def\\u0061ult();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "member spellings do not relax reserved lexical names, malformed modifiers or constructor positions",
+      "cases": [
+        {
+          "name": "member-spellings-do-not-relax-1",
+          "source": "function test(cl\\u0061ss:int32):void{}export function main(): void {}",
+          "refused": [{ "code": "SYN05", "at": "cl\\u0061ss", "start": 14, "end": 24 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-2",
+          "source": "function test():void{const default=1;}export function main(): void {}",
+          "refused": [{ "code": "SYN05", "at": "default", "start": 27, "end": 34 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-3",
+          "source": "class View{constructor:int32;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ":", "start": 22, "end": 23 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-4",
+          "source": "class View{p\\u0075blic read():int32{return 1;}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "read", "start": 23, "end": 27 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-5",
+          "source": [
+            "class View{private /*",
+            "*/ read():int32{return 1;}}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "read", "start": 25, "end": 29 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-6",
+          "source": [
+            "class View{readonly /*",
+            "*/ field:int32;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "field", "start": 26, "end": 31 }]
+        },
+        {
+          "name": "member-spellings-do-not-relax-7",
+          "source": "class View{static [class.add](a:View,b:View):int32{return 1;}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "class", "start": 19, "end": 24 }]
+        }
+      ]
+    }
+  ]
+}
