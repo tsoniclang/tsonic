@@ -134,7 +134,10 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
     if (types.open(input)) {
         if (!types.kind(input).same(kindVariable) || result.index() !== input.index() || contract.count() !== 1) return false;
         const origin = contract.at(0);
-        return origin.parameter === slot && origin.carried && origin.shape.subtree() && origin.inputDepth === 0;
+        const parameter = origin.parameter;
+        const depth = origin.inputDepth;
+        return parameter !== null && parameter === slot && origin.carried && origin.shape.subtree()
+            && depth !== null && depth === 0;
     }
     const paths = types.layouts.expand(types, input, reports, syntax.span(site));
     if (paths === null || rowCount(paths) === 0) return false;
@@ -145,8 +148,10 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
         for (let j: uint32 = 0; j < contract.count(); j += 1) {
             if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return false;
             const origin = contract.at(j);
-            if (origin.parameter !== slot || !origin.carried || (origin.access.mutable() && !path.access.mutable())
-                || origin.inputDepth !== (width === 0 ? null : width) || origin.fieldCount() < width) continue;
+            const parameter = origin.parameter;
+            const depth = origin.inputDepth;
+            if (parameter === null || parameter !== slot || !origin.carried || (origin.access.mutable() && !path.access.mutable())
+                || (width === 0 ? depth !== null : depth === null || depth !== width) || origin.fieldCount() < width) continue;
             if (!reports.admitWork(chargeAccess, width, syntax.span(site))) return false;
             const start = origin.fieldCount() - width;
             found = true;

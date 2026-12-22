@@ -69,7 +69,8 @@ export class OriginLayouts {
     }
 
     belongs(field: DeclarationId, owner: DeclarationId): boolean {
-        return this.parents.lookup(field.index(), 0) === owner.index();
+        const parent = this.parents.lookup(field.index(), 0);
+        return parent !== null && parent === owner.index();
     }
 
     record(this: mut<OriginLayouts>, owner: DeclarationId, paths: owned<List<LoanPath>>): void {

@@ -119,7 +119,7 @@ function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeI
     if (!kind.same(kindNominal) && !kind.same(kindFixedArray) && !kind.same(kindUnion)) return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
-    const leaves = loanPaths(syntax, bindings, annotation, null, types.layouts, null, reports);
+    const leaves = loanPaths(syntax, bindings, annotation, null, types.layouts, reports);
     return leaves !== null && rowCount(leaves) > 0;
 }
 
@@ -194,14 +194,14 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal) && !form.same(kindFixedArray)) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     }
-    const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, types.layouts, null, reports);
+    const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, types.layouts, reports);
     if (paths === null) return null;
     if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     let transferable = new PairIndex();
     const count = parameters.types().count();
     if (!reports.admitWork(chargeHeaders.work, count, syntax.span(annotation))) return null;
     if (receiver !== null && receiver.owned() && owner !== null) {
-        const fields = loanPaths(syntax, bindings, signature, owner, types.layouts, null, reports);
+        const fields = loanPaths(syntax, bindings, signature, owner, types.layouts, reports);
         if (fields === null) return null;
         if (rowCount(fields) !== 0) transferable.insert(0, 0, 0);
     }

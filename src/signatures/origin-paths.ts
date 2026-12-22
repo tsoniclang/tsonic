@@ -141,7 +141,14 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     return true;
 }
 
+// Only layout discovery memoizes closed, path-free classes.
 export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, constructing: DeclarationId | null,
+    layouts: OriginLayouts, reports: mut<Reports>): List<LoanPath> | null {
+    let empty: PairIndex | null = null;
+    return collectPaths(syntax, bindings, annotation, constructing, layouts, empty, reports);
+}
+
+function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, constructing: DeclarationId | null,
     layouts: OriginLayouts, empty: mut<PairIndex | null>, reports: mut<Reports>): List<LoanPath> | null {
     let result = createList<LoanPath>();
     let walk = new Traversal();
@@ -233,7 +240,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
 // can be substituted. No concrete type IDs are retained across trials.
 export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    let empty = new PairIndex();
+    let empty: PairIndex | null = new PairIndex();
     for (let end = bindings.count(); end > 0; end -= 1) {
         const owner = bindings.declarationAt(end - 1);
         const definition = bindings.definition(owner);
@@ -242,11 +249,11 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
             if (parent !== null) layouts.field(owner, parent);
         }
         if (!syntax.kind(definition).same(formClass)) continue;
-        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || empty.lookup(owner.index(), 0) !== null) {
+        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.index(), 0) !== null)) {
             layouts.markEmpty(owner);
             continue;
         }
-        const paths = loanPaths(syntax, bindings, definition, owner, layouts, empty, reports);
+        const paths = collectPaths(syntax, bindings, definition, owner, layouts, empty, reports);
         if (paths === null) return false;
         if (rowCount(paths) === 0) layouts.markEmpty(owner);
         else layouts.record(owner, move(paths));
