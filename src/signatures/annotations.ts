@@ -36,22 +36,23 @@ import { Annotations, callable, CallableSite, TypeReader } from "./type-syntax.j
 class SignatureWork {
     requests: Requests;
     items: TypeList;
-    substitutions: Substitutions;
     kinds: Kinds;
 
     constructor(nodes: uint32) {
         this.requests = new Requests(nodes);
         this.items = new IdList<TypeRow>();
-        this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
     }
 }
 
 export class SignatureFormation {
+    // Instance formation needs the same value requirements and substitution cache after the requests are closed.
+    substitutions: Substitutions;
     annotations: Annotations;
     private pending: SignatureWork | null;
 
     constructor(nodes: uint32) {
+        this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork(nodes);
     }
@@ -70,9 +71,8 @@ export class SignatureFormation {
         if (this.pending === null) throw new Error("Signature formation already closed");
     }
 
-    finished(): borrow<Annotations> {
+    requireClosed(): void {
         if (this.pending !== null) throw new Error("Unfinished declaration types");
-        return this.annotations;
     }
 
     close(this: mut<SignatureFormation>): void {
@@ -180,14 +180,14 @@ export class SignatureFormation {
     private translate(this: mut<SignatureFormation>, bindings: Bindings, node: NodeId, types: mut<Types>,
         reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        let reader = new TypeReader(bindings, this.annotations, this.pending.items, this.pending.substitutions.requirements());
+        let reader = new TypeReader(bindings, this.annotations, this.pending.items, this.substitutions.requirements());
         return reader.resolve(node, types, reports);
     }
 
     private named(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, node: NodeId,
         direct: NodeId | null, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        let names = new NamedTypes(bindings, this.annotations, this.pending.kinds, this.pending.substitutions, this.pending.items);
+        let names = new NamedTypes(bindings, this.annotations, this.pending.kinds, this.substitutions, this.pending.items);
         return names.named(node, types, direct !== null && direct.same(node), reports);
     }
 
@@ -245,7 +245,7 @@ export class SignatureFormation {
             const site = new Id<Node>(start);
             const type = this.annotations.get(site);
             if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
-                this.editWork().substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
+                this.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }
         }
@@ -355,7 +355,7 @@ export class SignatureFormation {
             if (!this.resolveRange(bindings, types,
                 new WrittenRange(annotation.position, end, self, null, null), reports)) return null;
             const type = this.annotations.get(annotation);
-            if (type === null || !this.editWork().substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
+            if (type === null || !this.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
             this.annotations.assign(bindings.nameNode(id), type);
             return type;

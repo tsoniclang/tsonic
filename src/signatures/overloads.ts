@@ -58,7 +58,7 @@ export function checkOverloads(bindings: Bindings, types: mut<Types>, formation:
             : operators.insert(operator.family.first.position, shape, position);
         const group = prior ?? position;
         const rename = new Renaming(id, bindings.declarationAt(group), arity);
-        const domain = formation.editWork().substitutions.renamedDomain(types, rename, callable, reports, syntax.span(name));
+        const domain = formation.substitutions.renamedDomain(types, rename, callable, reports, syntax.span(name));
         if (domain === null) return false;
         const previous = signatures.insert(group, domain, position);
         if (previous !== null) {

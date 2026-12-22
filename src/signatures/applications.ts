@@ -88,7 +88,7 @@ export class Applications {
                 const site = syntax.span(syntax.child(target, slot + 1));
                 const actual = actuals.at(slot);
                 if (types.kind(actual).same(kindWildcard)) continue;
-                if (types.kind(actual).same(kindVariable)) formation.editWork().substitutions.requirements().value(types, actual, inputPosition, reports, site);
+                if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new Actual(new Variable(owner, slot), actual);
                 if (types.kind(actual).same(kindVoid)
@@ -100,7 +100,7 @@ export class Applications {
                 if (group === null) continue;
                 const required = claims.group(group);
                 if (context === null) {
-                    context = formation.editWork().substitutions.bind(types, owner, actuals, reports, syntax.span(target));
+                    context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
                     if (reports.stopped()) return false;
                     if (context === null) break;
                 }
@@ -110,7 +110,7 @@ export class Applications {
                 for (let position: uint32 = 0; position < required.count(); position += 1) {
                     if (!reports.admitWork(chargeConformance, 1, site)) return false;
                     const bound = claims.inGroup(required, position);
-                    let search = new ClaimSearch(types, formation.editWork().substitutions, claims, reports, site);
+                    let search = new ClaimSearch(types, formation.substitutions, claims, reports, site);
                     if (search.find(receiver, actual, bound, null, context) === null) {
                         if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(bound.head)))) return false;
                     }

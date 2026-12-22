@@ -91,7 +91,7 @@ A temporary is written once on every path and taken once at most.
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length | continues only if the index is below the length | yes |
-| `Test` | result, place, arms | is one of the arms active | |
+| `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |

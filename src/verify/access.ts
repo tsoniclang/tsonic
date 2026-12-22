@@ -6,7 +6,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
@@ -174,7 +174,7 @@ export class Ledger {
             const next = new Reached(this.below(end.region, step, content.owned()), end.used);
             exchangeRow(reach.ends, position, next);
         }
-        reach.type = typeOf(step);
+        reach.type = stepType(step);
         reach.content = content;
     }
 
@@ -185,7 +185,7 @@ export class Ledger {
             const known = is<Id<Constant>>(index) ? this.evidence.index(index) : null;
             return this.storage.element(region, known, step.type);
         }
-        return is<ArmStep>(step) ? region : this.storage.element(region, null, typeOf(step));
+        return is<ArmStep>(step) ? region : this.storage.element(region, null, stepType(step));
     }
 
     private follow(this: mut<Ledger>, held: Lending, reach: mut<Reach>, type: TypeId): void {
@@ -285,13 +285,6 @@ export class Ledger {
         }
         return false;
     }
-}
-
-function typeOf(step: Step): TypeId {
-    if (is<FieldStep>(step)) return step.type;
-    if (is<ElementStep>(step)) return step.type;
-    if (is<ArmStep>(step)) return step.type;
-    return is<TargetStep>(step) ? step.type : step.type;
 }
 
 function add(ends: mut<List<Reached>>, row: Reached): void {

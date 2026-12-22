@@ -35,7 +35,7 @@ function project(types: Types, root: TypeId, binding: ResultBinding, row: uint32
 // union the path is opaque, just as in the syntax walk. A missing class
 // layout or an unresolved family leaves the original term intact.
 export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
-    if (types.open(root)) return null;
+    // During the template proof only explicit paths contribute. Substitution waits for a closed root.
     let result = createList<LoanPath>();
     let pending = createList<Projection>();
     appendRow(pending, new Projection(root, null, 0, false));
@@ -65,6 +65,7 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
         }
         if (!leaf) {
             const kind = types.kind(type);
+            if (kind.same(kindVariable) || kind.same(kindApplication)) continue;
             if (kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString)
                 || kind.same(kindVoid) || kind.same(kindNever)) continue;
             // The written walk follows FixedArray elements. Fin and
@@ -162,7 +163,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
         const actual = origin.access.value() && origin.shape.subtree() ? project(types, result, binding, start) : null;
-        const paths = actual === null ? null : expandOrigins(types.layouts, types, actual, reports, site);
+        const paths = actual === null || types.open(actual) ? null : expandOrigins(types.layouts, types, actual, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
         const count: uint32 = paths === null ? 1 : rowCount(paths);

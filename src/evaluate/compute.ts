@@ -11,6 +11,7 @@ import { compareIdentity, compareText, type Fault, faultBounds, PlainSubject, ty
     relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
     relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
+import { isUnion } from "./constants.js";
 import { armAt, give, resolve, scalarAt, valueAt } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
@@ -101,7 +102,8 @@ function bound(machine: Machine, source: Source, code: Verified, index: Operand,
 }
 
 function test(machine: Machine, source: Source, code: Verified, operation: Test): boolean {
-    const arm = armAt(machine, source, resolve(machine, source, code, operation.place));
+    const type = code.body.rows.places.at(operation.place).type;
+    const arm = isUnion(source.types(), type) ? armAt(machine, source, resolve(machine, source, code, operation.place)) : type;
     for (let position: uint32 = 0; position < operation.arms.count; position += 1) {
         if (code.body.rows.pool.at(operation.arms, position).same(arm)) return true;
     }

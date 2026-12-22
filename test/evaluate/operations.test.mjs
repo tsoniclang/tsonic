@@ -300,13 +300,16 @@ test("the payload of a constant is read in place, copied and taken", () => {
     }), [6, 9, 5, 7, 9, 0]);
 });
 
-test("a test can name several arms", () => {
-    const program = new Program(), { int32, text, absence, truth } = program, union = program.union(int32, text, absence), row = program.array(truth, 4);
+test("a test can name several arms, or the only type of a place", () => {
+    const program = new Program(), { int32, text, absence, truth } = program, union = program.union(int32, text, absence), row = program.array(truth, 6);
     assert.deepEqual(result(program, row, code => {
         const it = code.local(union);
         code.write([it], code.widen(code.temporary(union), text, { constant: program.textValue("") }));
-        return code.items(code.temporary(row), [[int32, text], [text, absence], [int32, absence], [int32, absence, text]].map(types => code.testArm(code.temporary(truth), [it], ...types)));
-    }), [true, true, false, true]);
+        const numbers = code.items(code.temporary(program.array(int32, 1)), [{ constant: program.number(1) }]);
+        const only = [numbers, fixed(program.number(0, "uint32"), int32)]; // A place without arms.
+        return code.items(code.temporary(row), [...[[int32, text], [text, absence], [int32, absence], [int32, absence, text]].map(types => code.testArm(code.temporary(truth), [it], ...types)),
+            code.testArm(code.temporary(truth), only, int32), code.testArm(code.temporary(truth), only, text)]);
+    }), [true, true, false, true, true, false]);
 });
 
 test("the zero of each type, and an array without one", () => {

@@ -130,7 +130,7 @@ export class Contracts {
         const contract = formation.annotations.get(typeSource(role).site);
         if (contract === null) throw new Error("Missing interface header");
         const match = new Implementation(contract, receiver);
-        const environment = formation.editWork().substitutions.implementation(types, match, argumentsList, reports, site);
+        const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,

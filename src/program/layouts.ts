@@ -133,7 +133,7 @@ export class Layouts {
         if (this.reads.has(child)) this.reads.mark(type);
     }
 
-    expand(this: mut<Layouts>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
         if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
@@ -155,6 +155,8 @@ export class Layouts {
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
+            if (headers.resolveComponent(type, id, site, reports) === null) return false;
             const field = this.field(headers, type, slot);
             if (field.content.owned()) this.contain(headers, type, field.type);
             else this.include(headers, field.type);
