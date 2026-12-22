@@ -1,6 +1,6 @@
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { Bindings } from "../binding/scopes.js";
-import { move, type borrow, type origins, type owned } from "../platform/core.js";
+import { invalidRange, isUint32, move, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
 import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
@@ -25,6 +25,17 @@ export class CheckedProgram {
     modules(): ModuleRange {
         const view = readRecord(this, this.slot, "CheckedProgram");
         return new ReferenceRange<ModuleId>(view.refs.module, 0, view.bindings.syntax().fileCount());
+    }
+
+    // Same public positions as modules().at and SourceUnit.nodes().at.
+    // The resulting credential depends only on this program.
+    nodeAt(modulePosition: owned<uint32>, nodePosition: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedProgram");
+        const syntax = view.bindings.syntax();
+        if (!isUint32(modulePosition) || modulePosition >= syntax.fileCount()) invalidRange("Invalid module position");
+        const file = syntax.file(modulePosition);
+        if (!isUint32(nodePosition) || nodePosition >= file.parsed.count()) invalidRange("Invalid node position");
+        return issueCredential(view.refs.node, file.start + nodePosition);
     }
 
     source(module: ModuleRef): origins<Read<SourceUnit>, this> {

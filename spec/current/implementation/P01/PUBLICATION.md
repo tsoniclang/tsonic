@@ -220,6 +220,7 @@ types. `Read` always carries the declared success type or a ReferenceIssue.
 | --- | --- |
 | `root()` | `CheckedRoot.kind()` selects the arm. For an application, `module()` and `entry()` return the selected ModuleRef and EntryRef. For a library, see [library roots](../P02/MODULES.md). |
 | `modules()` | Range of ModuleRef in canonical source order |
+| `nodeAt(uint32, uint32)` | NodeRef borrowed from this program for a position in `modules()` and a position in the corresponding source's `nodes()`. Check both public range bounds as for `at`. The result has the same identity without depending on an intermediate reader. |
 | `source(ModuleRef)` | `Read<SourceUnit>` with key, logical and diagnostic paths, exact text, line/column, `root()` NodeRef, `nodes()` range of NodeRef and `node(NodeRef)` checked read |
 | `declaration(DeclarationRef)` | `Read<CheckedDeclaration>`: defining module, definition and name nodes, spelling, export bit, declared type and function result |
 | `type(TypeRef)` | `Read<CheckedType>`: Void or callable with zero parameters and actual result TypeRef on accepted inputs |
