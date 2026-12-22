@@ -39,6 +39,12 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
         layout(type: TypeId): ClassLayout | null;
         cleanup(type: TypeId): Cleanup | null;
         delivery(id: DeliveryId): Delivery;
+        field(run: Run<Field>, position: uint32): Field;
+        part(run: Run<CleanupPart>, position: uint32): CleanupPart;
+        component(run: Run<Constant>, position: uint32): ConstantId;
+        change(run: Run<ChangedElement>, position: uint32): ChangedElement;
+        target(delivery: Delivery, position: uint32): InstanceId;
+        types(): borrow<Types, this>;
     }
 
 `run(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome` runs until it has a result or needs something:
@@ -46,7 +52,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 | Outcome | Meaning | The driver |
 | --- | --- | --- |
 | `Produced(value: Cell)` | the body returned | makes a constant, section 6 |
-| `Needed(what: InstanceId or ModuleConstantId)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
+| `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
 | `Prohibited(trail)` | an operation that may not run in the compiler | CONST03 |
 | `Escaped(fault, trail)` | an error left the body. `fault` is one of the faults of `types/operators`, or `faultThrow`. | CONST04 |
 | `Refused(dimension, requested, trail)` | the account does not have enough | a limit |
@@ -137,7 +143,7 @@ An error in a release does not end the list. The rest runs, and then the departu
 `constants` changes a cell into a `Constant` and back.
 
 - **To a constant.** Scalars, texts, absence, arrays and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
-- A filled array becomes a `FilledConstant` with its changed elements. See section 9.
+- A filled array becomes a `FilledConstant` with its changed elements, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7).
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
 - **Copy** makes new objects for everything inside. Texts, functions without an owned capture and loans are the same value again.
 
@@ -164,15 +170,15 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. Tests t
 
 ## 9. Requirements for other files
 
-1. `program/layout`, `program/function`, `program/signature` and the class `Delivery` describe closed bodies and are read here, but `program` comes after `evaluate`. They move to `core/layout`, `core/function`, `core/signature` and `core/delivery`. `ProgramRows`, `Program`, modules, entries, externals and sites stay.
-2. `core/constant` gets `FilledConstant(type, changes: Run<ChangedElement>)`. Without it a large zero array would need a constant for each element, in the compiler and in the output. The zero value follows from the type, as for `ArrayFill`.
-3. The driver makes the diagnostics and the limits from `Outcome`. `EvaluationTrail`, `EvaluationSite`, `admitEvaluation` and the functions near it in `diagnostics` are not used any more and go.
+1. `program/layout`, `program/function`, `program/signature` and the class `Delivery` describe closed bodies and are read here, but `program` comes after `evaluate`. They are in `core` for this reason.
+2. `FilledConstant` in `core/constant`. Without it a large zero array would need a constant for each element, in the compiler and in the output.
+3. The driver makes the diagnostics and the limits from `Outcome`. `EvaluationTrail`, `EvaluationSite`, `admitEvaluation` and the functions near it in `diagnostics` are not used any more. They go when their last user and its tests have moved.
 
 ## 10. Rules
 
 | Rule | Where |
 | --- | --- |
-| CONST02 | driver, from `Needed` |
+| CONST02 | driver, from `NeededInstance` and `NeededConstant` |
 | CONST03 | `Prohibited` |
 | CONST04 | `Escaped`: `ZeroDivisor`, `Overflow`, `ShiftRange`, `Bounds`, `ConversionRange`, `Throw` |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
@@ -182,7 +188,7 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. Tests t
 Bodies are written by hand, as for the backend, so the tests do not wait for lowering.
 - Every operation, each with its smallest body: result, fault, cost.
 - Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right.
-- `Needed`, then `run` again: the same result and the same cost as if everything had been ready.
+- `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
 - **Two implementations.** The random bodies of the JavaScript backend are written so that they put their events into an array. Each body runs here and as emitted JavaScript, and results, events and faults are compared.
 

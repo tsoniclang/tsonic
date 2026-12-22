@@ -225,6 +225,8 @@ Example of the intended style (lowering/coalesce.ts):
 - References from another program are no longer detected (REF01 to REF04).
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
+- A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. `checkSource(null)` is still IN01, but a missing argument is an error of the caller. ([Interface](lld/11-interface.md))
+- An input row or a key that is an object of another kind (IN03 `row`) cannot be written, because the functions of the interface take texts.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

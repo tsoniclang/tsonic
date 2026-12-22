@@ -6,7 +6,7 @@ What a caller of the compiler can do: describe a project, check it, and read the
 
 ## 1. Files
 
-File names are relative to `src` and omit `.ts`. Files marked with * exist and change. The others are not written yet.
+File names are relative to `src` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -34,14 +34,14 @@ Now an object is an ordinary class with readonly fields. A caller in JavaScript 
 
 | Wrong | Reported |
 | --- | --- |
-| no project: null or undefined | IN01 `project` |
+| no project: `null` | IN01 `project` |
 | no limits, or one group missing | IN01 `limits` or `evaluation`. A project starts without limits. |
 | no root, or more than one for an application | IN01 `root` |
 | a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of today |
 | a contract for another module, another text, offsets out of order, an unknown name of an effect | IN09 with the key of the module |
 
 **Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
-1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. Before, it was IN01. An object without these fields is an error in the calling program, and JavaScript throws a `TypeError`.
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. Before, it was IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. Before, it was IN01 as well.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input

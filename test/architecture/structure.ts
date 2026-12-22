@@ -99,7 +99,7 @@ const choices = new Map([
     ["EdgeWay", "core/edge.ts"],
     ["OriginRole", "core/origin.ts"],
     ["SlotUse", "core/slot.ts"],
-    ["BodyForm", "program/function.ts"],
+    ["BodyForm", "core/function.ts"],
 ]);
 
 function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {

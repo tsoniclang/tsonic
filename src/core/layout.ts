@@ -1,8 +1,8 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
-import type { InstanceId } from "../core/key.js";
-import type { Origin } from "../core/origin.js";
-import type { Run } from "../core/run.js";
+import type { InstanceId } from "./key.js";
+import type { Origin } from "./origin.js";
+import type { Run } from "./run.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 
 export class Field implements ImplicitlyCopyable {

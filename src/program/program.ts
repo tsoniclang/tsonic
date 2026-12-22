@@ -4,7 +4,11 @@ import { Id } from "../base/id.js";
 import { Components } from "../types/properties.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Table } from "../base/table.js";
-import type { Constant } from "../core/constant.js";
+import type { ChangedElement, Constant } from "../core/constant.js";
+import type { Delivery } from "../core/delivery.js";
+import type { Closure, Instance } from "../core/function.js";
+import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js";
+import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
 import type { Origin } from "../core/origin.js";
@@ -12,10 +16,7 @@ import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
-import type { Delivery, Entry, External, Module, ModuleConstant, Site } from "./boundary.js";
-import type { Closure, Instance } from "./function.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field } from "./layout.js";
-import type { Input } from "./signature.js";
+import type { Entry, External, Module, ModuleConstant, Site } from "./boundary.js";
 
 class MethodEffects implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -38,6 +39,7 @@ export class ProgramRows {
     externals: Table<ExternalKey, External>;
     moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
     constants: Arena<Constant>;
+    changes: Arena<ChangedElement>;
     classes: Arena<ClassLayout>;
     cleanups: Arena<Cleanup>;
     fields: Arena<Field>;
@@ -57,6 +59,7 @@ export class ProgramRows {
         this.externals = new Table<ExternalKey, External>();
         this.moduleConstants = new Table<ModuleConstantKey, ModuleConstant>();
         this.constants = new Arena<Constant>();
+        this.changes = new Arena<ChangedElement>();
         this.classes = new Arena<ClassLayout>();
         this.cleanups = new Arena<Cleanup>();
         this.fields = new Arena<Field>();

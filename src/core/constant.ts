@@ -39,6 +39,27 @@ export class AggregateConstant implements ImplicitlyCopyable {
     }
 }
 
+export class ChangedElement implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly value: ConstantId;
+
+    constructor(position: uint32, value: ConstantId) {
+        this.position = position;
+        this.value = value;
+    }
+}
+
+// An array of zero values, except for these elements. Their positions rise.
+export class FilledConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly changes: Run<ChangedElement>;
+
+    constructor(type: TypeId, changes: Run<ChangedElement>) {
+        this.type = type;
+        this.changes = changes;
+    }
+}
+
 // A function that is used as a value.
 export class CallableConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -50,5 +71,5 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = ScalarConstant | TextConstant | AbsentConstant | AggregateConstant | CallableConstant;
+export type Constant = ScalarConstant | TextConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;
