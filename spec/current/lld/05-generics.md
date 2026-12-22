@@ -25,6 +25,10 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
 | instances/checks (not written yet) | Discharge delayed length, index, numeric and construction checks | Running a verifier rule |
+| program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
+| program/translation (not written yet) | Check a source once and lower it for a given table of targets | Choosing the roots |
+| program/pending (not written yet) | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |
+| program/instantiate (not written yet) | Reserve the projected calls of a template and materialize its closed rows | Typing its syntax |
 | program/templates (not written yet) | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/deliveries (not written yet) | Concrete and interface pair, ordered witnesses and reachable implementations | Looking up a member by spelling |
 
@@ -56,7 +60,7 @@ At the back edge use strongly connected components. Report each cyclic selection
 
 ## 5. From a template to an instance
 
-`program/templates` checks every source definition once, including unused templates. Check and lower against symbolic inputs. A template has its own table of selected keys, constants and deliveries. An `InstanceId` inside it indexes that table. For example, a recursive call can name the key of `f<T>` without demanding a second body. The table records exactly one application per distinct symbolic key. An unresolved requirement uses `RequirementTarget`. An open fragment uses `EvaluationTarget`.
+`program/templates` checks every source definition once, including unused templates. Check and lower against symbolic inputs. Templates in a proof group share a table of selected keys, constants and deliveries. Each body records its own constant range and the ids it references. An `InstanceId` inside it indexes the group table. For example, a recursive call can name the key of `f<T>` without demanding a second body. The table records exactly one application per distinct symbolic key. An unresolved requirement uses `RequirementTarget`. An open fragment uses `EvaluationTarget`.
 
 A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
 

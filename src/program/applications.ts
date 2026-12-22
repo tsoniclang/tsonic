@@ -1,0 +1,40 @@
+import { IdList } from "../base/id-list.js";
+import { InstanceKey } from "../core/key.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { CallableHeader, type Headers } from "../signatures/publication.js";
+import { Application, type Specialization } from "../signatures/specialize.js";
+import type { Span } from "../source/span.js";
+import type { TypeRow } from "../types/type-rows.js";
+
+// Rebind the already selected callable. The arguments here belong to the caller.
+export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
+    return new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
+}
+
+export function signature(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
+    const header = headers.at(key.declaration);
+    if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
+    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
+    const application = bind(headers, key, site, reports);
+    return application === null ? null : application.signature(headers, header, site, reports);
+}
+
+export function project(headers: mut<Headers>, context: Specialization, key: InstanceKey, site: Span,
+    reports: mut<Reports>): InstanceKey | null {
+    const receiver = key.owner;
+    const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
+    if (receiver !== null && owner === null) return null;
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+        const template = headers.types().argument(key.actuals, i);
+        const type = context.project(headers, template, site, reports);
+        if (type === null) return null;
+        inputs.append(type);
+    }
+    const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
+    if (application === null) return null;
+    return new InstanceKey(key.declaration, owner, application.actuals());
+}

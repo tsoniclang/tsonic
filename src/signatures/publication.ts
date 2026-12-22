@@ -137,11 +137,11 @@ export class MemberEvidence {
 export class Headers {
     private table: mut<Types, types>;
     private substitutions: mut<Substitutions, substitutions>;
-    private readonly declarations: borrow<Declarations, rows>;
+    private declarations: mut<Declarations, rows>;
     private readonly annotations: borrow<Annotations, annotations>;
     private readonly evidence: borrow<MemberEvidence, evidence>;
 
-    constructor(types: mut<Types>, rows: Declarations, annotations: Annotations, evidence: MemberEvidence,
+    constructor(types: mut<Types>, rows: mut<Declarations>, annotations: Annotations, evidence: MemberEvidence,
         substitutions: mut<Substitutions>) {
         this.substitutions = substitutions;
         this.table = types;
@@ -197,6 +197,18 @@ export class Headers {
     domain(id: DeclarationId): uint32 | null {
         const header = this.at(id);
         return is<CallableHeader>(header) ? this.table.domain(header.signature) : null;
+    }
+
+    // Applications formed in bodies arrive after the initial storage walk.
+    resolveComponent(this: mut<Headers>, type: TypeId, field: DeclarationId, site: Span,
+        reports: mut<Reports>): TypeId | null {
+        const known = this.component(type, field);
+        if (known !== null) return known;
+        const header = this.at(field);
+        if (!is<FieldHeader>(header)) throw new Error("Expected field of a class");
+        const projected = this.substitutions.member(this.table, type, header.type, reports, site);
+        if (projected !== null) this.declarations.components.insert(type.position, field.position, projected.position);
+        return projected;
     }
 
     component(type: TypeId, field: DeclarationId): TypeId | null {

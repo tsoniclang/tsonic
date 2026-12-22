@@ -86,8 +86,7 @@ class Bodies {
     effects(bindings: Bindings, headers: Headers, demand: Demand, rows: ProgramRows, reports: mut<Reports>): Effects | null {
         let summaries = new Summaries();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const type = headers.bodyResult(demand.at(i));
-            if (type === null) throw new Error("Missing result for body");
+            const type = demand.selected(i).header.bodyResult;
             summaries.declare(!headers.types().kind(type).same(kindNever));
         }
         const syntax = bindings.syntax();
@@ -118,7 +117,7 @@ class Bodies {
             const checked = verify(move(body), effects, evidence, handover, reports);
             if (reports.stopped()) return;
             if (checked === null || i >= this.published || reports.hasErrors()) continue;
-            publish(bindings, headers, demand.at(i), move(checked), rows);
+            publish(bindings, headers, demand.selected(i), move(checked), rows);
         }
         if (this.hooks(bindings, demand, effects, reports)) replacements.solve(reports);
     }
