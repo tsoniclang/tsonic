@@ -43,6 +43,7 @@ import { kindAbsence, kindAtomic, kindBoolean, kindError, kindFixedArray, kindFi
 import { Types } from "../../src/types/formation.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../src/types/origins.js";
 import { mutablePassing, ownedPassing, ParameterList, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
+import { checked } from "./checked.tsonic.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Scalar } from "../../src/types/value.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
@@ -239,8 +240,9 @@ export class Draft {
     firsts: Uint32Vector;
     counts: Uint32Vector;
     operands: List<Operand>;
-    // What verify would have found out.
+    // What verify would have found out, for a body that it does not know yet.
     facts: Facts;
+    byHand: boolean;
     released: IdList<ReleaseStep>;
     runs: List<Run<ReleaseStep>>;
     exits: IdList<ScopeExit>;
@@ -253,6 +255,7 @@ export class Draft {
     constructor(first: uint32) {
         this.first = first;
         this.facts = new Facts();
+        this.byHand = false;
         this.released = new IdList<ReleaseStep>();
         this.runs = createList<Run<ReleaseStep>>();
         this.exits = new IdList<ScopeExit>();
@@ -266,6 +269,7 @@ export class Draft {
         this.operands = createList<Operand>();
         this.form = 0;
         this.code = new BodyRows();
+        this.code.scopes.add(new ScopeMark());
         this.steps = new IdList<Step>();
         this.taken = new IdList<Taken>();
         this.captured = new IdList<Capture>();
@@ -526,6 +530,7 @@ export function protects(draft: mut<Draft>, error: uint32, pending: uint32): voi
     if (error !== 0) handler = new Handler(slotAt(error - 1), lastBlock(draft));
     const body = lastBlock(draft);
     add(draft, new Protect(body, handler, finalizer));
+    draft.byHand = true;
 }
 export function raises(draft: mut<Draft>, error: uint32): void { add(draft, new Leave(new ThrowExit(slotAt(error)))); }
 export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, new SlotUse("error"), type, 2).position; }
@@ -591,6 +596,7 @@ export function flagClear(draft: mut<Draft>): void {
     draft.facts.flags.add(new Flag(set, clear));
 }
 export function operationFacts(draft: mut<Draft>, previous: uint32, completes: boolean): void {
+    draft.byHand = true;
     draft.previous.append(previous);
     draft.completes.append(completes ? 1 : 0);
 }
@@ -614,7 +620,7 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, releases, live, continuations));
 }
 
-function finish(draft: owned<Draft>, result: uint32): Verified {
+function finish(draft: owned<Draft>, result: uint32, constants: Arena<Constant>): Verified {
     const root = draft.code.block(draft.operations);
     const inputs = draft.code.pool.run(draft.inputSlots);
     const captures = draft.code.pool.run(draft.captureSlots);
@@ -622,6 +628,7 @@ function finish(draft: owned<Draft>, result: uint32): Verified {
     const code = move(draft.code);
     draft.code = move(empty);
     const body = new Body(move(code), inputs, captures, result === 0 ? null : slotAt(result - 1), root);
+    if (!draft.byHand) return checked(move(body), constants);
     const none = new Facts();
     let facts = move(draft.facts);
     draft.facts = move(none);
@@ -648,7 +655,8 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
     const header = signature(builder, draft, type, mode);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
-    builder.rows.instances.append(new Instance(named, form, header, finish(move(draft), result)));
+    const code = finish(move(draft), result, builder.rows.constants);
+    builder.rows.instances.append(new Instance(named, form, header, move(code)));
     return position;
 }
 
@@ -656,7 +664,8 @@ export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint
     const form = bodyForm(draft.form);
     const header = signature(builder, draft, type, mode);
     const position = builder.rows.closures.count();
-    builder.rows.closures.append(new Closure(origin(), form, header, finish(move(draft), result)));
+    const code = finish(move(draft), result, builder.rows.constants);
+    builder.rows.closures.append(new Closure(origin(), form, header, move(code)));
     return position;
 }
 

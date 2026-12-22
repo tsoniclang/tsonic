@@ -117,7 +117,7 @@ The machine has one list of activities. The last one is running.
 | `Activity` | Waits for |
 | --- | --- |
 | `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/walk`. |
-| `InScope(mark, body)` | the end of a `Scope`. A body has no scope without this operation, so its inputs are released by the `Scope` around its statements. |
+| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. |
 | `InChoice` | the end of the selected block |
 | `InLoop(loop, part)` | the end of body or step |
 | `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |

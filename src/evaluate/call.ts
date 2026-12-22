@@ -3,13 +3,14 @@ import { type BuiltIn, builtError, BuiltInTarget, type Call, SlotTarget, ValueTa
 import { CallableConstant } from "../core/constant.js";
 import { ordinaryForm } from "../core/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
+import { rootScope } from "../core/marks.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { Cursor } from "../core/walk.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { faultThrow } from "../types/operators.js";
 import type { Account } from "./account.js";
-import { Calling, Hooked, Requested, Steps } from "./activity.js";
+import { Calling, Hooked, InScope, Requested, Steps } from "./activity.js";
 import { type CodeId, codeOf, requestCode } from "./frame.js";
 import { give, owned, slotCell, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
@@ -75,10 +76,11 @@ function open(machine: mut<Machine>, source: Source, account: mut<Account>, id: 
     return account.enter(count) ? machine.memory.make(count) : null;
 }
 
-// The inputs are in the slots.
+// The inputs are in the slots. The body begins with its root scope.
 function begin(machine: mut<Machine>, source: Source, id: CodeId, slots: ObjectId, environment: ObjectId | null): void {
     machine.enter(source, id, slots, environment);
     const root = codeOf(source, id).body.root;
+    machine.push(new InScope(rootScope(), root));
     machine.push(new Steps(new Cursor(root, 0)));
 }
 
