@@ -151,7 +151,7 @@ export class Refinements {
     count(): uint32 { return this.additional === null ? 1 : rowCount(this.additional) + 1; }
 
     at(index: owned<uint32>): borrow<Refinement> {
-        const extra = this.additional === null ? 0 : rowCount(this.additional);
+        const extra: uint32 = this.additional === null ? 0 : rowCount(this.additional);
         if (index === extra) return this.first;
         if (this.additional === null || index > extra) invalidRange("Invalid branch fact");
         return rowAt(this.additional, extra - index - 1);

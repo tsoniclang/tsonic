@@ -128,7 +128,7 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     const limit = bindings.count();
     const first = owner.index() + 1;
     let end = first;
-    while (end < limit && syntax.containingDeclaration(end) === owner.index()) {
+    while (end < limit && syntax.belongsTo(end, owner.index())) {
         if (!reports.admitWork("headers", 1, syntax.span(root))) return false;
         end += 1;
     }

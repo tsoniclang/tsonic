@@ -113,7 +113,7 @@ export class Visit {
         return this.blocked || this.choice !== null && !this.choice.enabled() ? child : this.inactiveRoot;
     }
 
-    slot(index: uint32): uint32 { return this.dependent === 0 ? 1 - index : index; }
+    slot(index: uint32): uint32 { return this.dependent !== null && this.dependent === 0 ? 1 - index : index; }
 
     childType(this: mut<Visit>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         reports: mut<Reports>): TypeId | null {

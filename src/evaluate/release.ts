@@ -23,7 +23,8 @@ export class Steps {
     }
 
     count(): uint32 {
-        return rowCount(this.expressions) + (this.releases === null ? 0 : rowCount(this.releases));
+        const count: uint32 = this.releases === null ? 0 : rowCount(this.releases);
+        return rowCount(this.expressions) + count;
     }
 
     root(): NodeId { return rowAt(this.expressions, 0).node; }

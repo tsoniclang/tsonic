@@ -82,7 +82,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     const receiver = specialization === null || template === null ? template
         : builder.instances.request(specialization).type(headers.types(), template);
     if (receiver !== null && headers.types().kind(receiver) === "Interface") {
-        if (!method || syntax.containingDeclaration(selected.index()) !== headers.types().nominalOwner(receiver).index()) {
+        if (!method || !syntax.belongsTo(selected.index(), headers.types().nominalOwner(receiver).index())) {
             throw new Error("Crossed interface requirement");
         }
         return true;
@@ -184,7 +184,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const witness = builder.instances.interfaces.link(specialization, node, source, destination, claim.head, owner);
     const limit = syntax.definitionCount();
     const first = owner.index() + 1 + builder.instances.interfaces.table(witness).count();
-    for (let next = first; next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
+    for (let next = first; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
         if (!reports.admitWork("conformance", 1, site)) return false;
         const requirement = new DeclarationId(next);
         const declaration = headers.implementation(claim.head, requirement);

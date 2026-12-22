@@ -212,7 +212,7 @@ export class Bindings {
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
-        if (this.tree.kind(this.definition(field)) !== "Field" || this.tree.containingDeclaration(field.index()) !== owner.index()) {
+        if (this.tree.kind(this.definition(field)) !== "Field" || !this.tree.belongsTo(field.index(), owner.index())) {
             throw new Error("Field outside receiver class");
         }
         return this.rows.fieldSlots.at(field.index());

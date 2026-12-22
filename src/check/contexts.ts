@@ -206,7 +206,10 @@ export class ScopeExits {
         return order === null || position === order.count() ? null : order.at(position);
     }
 
-    exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
+    exitCount(): uint32 {
+        const count = this.after - this.first;
+        return this.normal ? count + 1 : count;
+    }
 }
 
 export class CheckedScopes {
@@ -1080,7 +1083,7 @@ export class BodyBuilder {
 
     hasReleases(body: NodeId, instance: InstanceId | null): boolean {
         const id = this.inventoryAt(body);
-        const count = id === null ? 0 : this.scopes(id).releaseCount();
+        const count: uint32 = id === null ? 0 : this.scopes(id).releaseCount();
         return instance === null ? count !== 0 : this.instances.request(instance).hasReleases(count);
     }
 

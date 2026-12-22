@@ -235,7 +235,7 @@ export class Releases {
                     duty = requiredCompletion;
                 }
                 const end = bindings.count();
-                for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
+                for (let index = owner.index() + 1; index < end && syntax.belongsTo(index, owner.index()); index += 1) {
                     if (!reports.admitWork("storage", 1, site)) return null;
                     const field = syntax.definition(index);
                     if (syntax.kind(field) !== "Field") continue;
@@ -511,7 +511,7 @@ export class Resources {
                 appendRow(this.slots, slot);
                 const root = writes.places().root(scope, receiver);
                 const end = bindings.count();
-                for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
+                for (let index = parent.index() + 1; index < end && syntax.belongsTo(index, parent.index()); index += 1) {
                     if (!reports.admitWork("storage", 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
                     if (syntax.kind(field) !== "Field" || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;

@@ -57,8 +57,8 @@ class Match implements ImplicitlyCopyable {
         this.answer = answer;
     }
 
-    possible(): boolean { return this.answer !== false; }
-    certain(): boolean { return this.answer === true; }
+    possible(): boolean { return this.answer === null || this.answer; }
+    certain(): boolean { return this.answer !== null && this.answer; }
 }
 
 const matches = new Match(true);

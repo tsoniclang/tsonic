@@ -147,7 +147,7 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
     declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: Environment | null): void {
     const types = headers.types();
     const generic = syntax.isTemplate(declaration.index());
-    const width = generic ? bodies.width(context) : 1;
+    const width: uint32 = generic ? bodies.width(context) : 1;
     for (let slot: uint32 = 0; slot < width; slot += 1) {
         const caller = bodies.context(new ContextId(context.index() + slot));
         const selected = bodies.selectedEntry(site, caller, declaration);
@@ -168,7 +168,8 @@ function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, c
         const instance = bodies.instance(target);
         const actual = receiver === null ? null : bodies.projectType(types, source, receiver);
         if (!sameTypeId(instance.receiver, actual)) throw new Error("Crossed executable receiver");
-        if (instance.argumentCount() !== (inputs === null ? 0 : inputs.count)) throw new Error("Wrong executable arity");
+        const arity: uint32 = inputs === null ? 0 : inputs.count;
+        if (instance.argumentCount() !== arity) throw new Error("Wrong executable arity");
         if (inputs === null) continue;
         for (let index: uint32 = 0; index < inputs.count; index += 1) {
             const term = types.substitutionArgument(inputs, index);

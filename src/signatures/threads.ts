@@ -98,7 +98,7 @@ class Derivation {
             const next = new ReceiverId(slot);
             appendRow(this.classes, new Requirements(target));
             for (let member = target.index() + 1; member < syntax.definitionCount()
-                && syntax.containingDeclaration(member) === target.index(); member += 1) {
+                && syntax.belongsTo(member, target.index()); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"

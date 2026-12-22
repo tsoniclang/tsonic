@@ -77,8 +77,10 @@ export class Annotations {
 
     access(syntax: Syntax, parameter: NodeId): PassingMode {
         const application = inputRoot(syntax, parameter);
-        if (this.conventions.lookup(application.index(), 0) === parameter.index()) return mutablePassing;
-        if (this.conventions.lookup(application.index(), 1) === parameter.index()) return ownedPassing;
+        const mutable = this.conventions.lookup(application.index(), 0);
+        if (mutable !== null && mutable === parameter.index()) return mutablePassing;
+        const consumed = this.conventions.lookup(application.index(), 1);
+        if (consumed !== null && consumed === parameter.index()) return ownedPassing;
         return readPassing;
     }
 
@@ -302,7 +304,7 @@ export class SignatureFormation {
             this.annotations.assign(definition, types.declareSelf(id));
             const end = syntax.subtreeEnd(definition);
             if (!reports.admitWork("headers", end - definition.index(), syntax.span(definition))) return false;
-            for (let index = id.index() + 1; index < bindings.count() && syntax.containingDeclaration(index) === id.index(); index += 1) {
+            for (let index = id.index() + 1; index < bindings.count() && syntax.belongsTo(index, id.index()); index += 1) {
                 const method = syntax.definition(index);
                 if (syntax.typeParameterCount(method) !== 0) return true;
                 const receiver = syntax.receiver(method);

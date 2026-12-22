@@ -567,7 +567,7 @@ export class Requirements {
         const demand = popRow(this.pending);
         // Siblings share a prefix or refer to earlier positions. An inner map
         // cannot be reachable from a demand below its enclosing expression.
-        const count = demand.transfer === null ? 0 : demand.transfer.position + 1;
+        const count: uint32 = demand.transfer === null ? 0 : demand.transfer.position + 1;
         if (this.transfers !== null) {
             while (rowCount(this.transfers) > count) popRow(this.transfers);
         }

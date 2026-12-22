@@ -111,7 +111,7 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
         if (contract === null) continue;
         const owner = contract.index();
         const head = syntax.constraintHead(claim);
-        for (let index = owner + 1; index < bindings.count() && syntax.containingDeclaration(index) === owner; index += 1) {
+        for (let index = owner + 1; index < bindings.count() && syntax.belongsTo(index, owner); index += 1) {
             const requirement = bindings.declarationAt(index);
             const method = headers.implementation(head, requirement);
             const name = bindings.nameNode(requirement);

@@ -40,8 +40,9 @@ export class View implements ImplicitlyCopyable {
     }
 
     sameInputs(other: View): boolean {
-        return this.type.index() === other.type.index()
-            && (this.inputs === null ? null : this.inputs.slot) === (other.inputs === null ? null : other.inputs.slot);
+        if (this.type.index() !== other.type.index()) return false;
+        if (this.inputs === null) return other.inputs === null;
+        return other.inputs !== null && this.inputs.slot === other.inputs.slot;
     }
 }
 

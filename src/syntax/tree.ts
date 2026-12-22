@@ -295,6 +295,11 @@ export class Syntax implements SourceIndex {
         return this.fileOf(slot.definition).parsed.unit().external(slot.position);
     }
 
+    belongsTo(position: uint32, owner: uint32): boolean {
+        const parent = this.containingDeclaration(position);
+        return parent !== null && parent === owner;
+    }
+
     containingDeclaration(position: uint32): uint32 | null {
         const parent = this.parents.at(position);
         return parent === 0 ? null : parent - 1;
@@ -416,7 +421,7 @@ export class Syntax implements SourceIndex {
     }
 
     loopTest(loop: NodeId): NodeId | null {
-        const position = this.loopInitializer(loop) === null ? 0 : 1;
+        const position: uint32 = this.loopInitializer(loop) === null ? 0 : 1;
         if (position + 1 >= this.childCount(loop)) return null;
         const test = this.child(loop, position);
         return this.kind(test) === "ForUpdate" ? null : test;
@@ -493,9 +498,15 @@ export class Syntax implements SourceIndex {
         return this.kind(list) === "TypeParameters" ? list : null;
     }
 
+    private afterTypeParameters(definition: NodeId): uint32 {
+        const first = this.namePosition(definition) + 1;
+        return first < this.childCount(definition) && this.kind(this.child(definition, first)) === "TypeParameters"
+            ? first + 1 : first;
+    }
+
     implementations(definition: NodeId): NodeId | null {
         if (this.kind(definition) !== "Class") return null;
-        const next = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        const next = this.afterTypeParameters(definition);
         if (next >= this.childCount(definition)) return null;
         const item = this.child(definition, next);
         return this.kind(item) === "Implements" ? item : null;
@@ -525,7 +536,7 @@ export class Syntax implements SourceIndex {
 
     receiver(definition: NodeId): NodeId | null {
         if (this.kind(definition) !== "Method" && this.kind(definition) !== "Requirement") return null;
-        const index = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        const index = this.afterTypeParameters(definition);
         const node = this.child(definition, index);
         return this.kind(node) === "ReceiverParameter" ? node : null;
     }
@@ -548,13 +559,16 @@ export class Syntax implements SourceIndex {
         if (kind === "FunctionType" || kind === "Arrow") return 0;
         if (kind === "Constructor") return this.namePosition(definition) + 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod" && kind !== "ExternalFunction" && kind !== "Requirement") throw new Error("Expected callable");
-        const first = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        const first = this.afterTypeParameters(definition);
         return this.receiver(definition) === null ? first : first + 1;
     }
 
     private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
-        if (kind === "Arrow") return this.childCount(definition) - (this.arrowResult(definition) === null ? 1 : 2);
+        if (kind === "Arrow") {
+            const tail: uint32 = this.arrowResult(definition) === null ? 1 : 2;
+            return this.childCount(definition) - tail;
+        }
         if (kind === "FunctionType" || kind === "Constructor" || kind === "ExternalFunction" || kind === "Requirement") return this.childCount(definition) - 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
         return this.childCount(definition) - 2;

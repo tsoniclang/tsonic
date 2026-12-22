@@ -53,7 +53,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             if (role.name === "Movable") continue;
             let decorator = syntax.decorator(definition);
             for (let member = index + 1; decorator === null && member < bindings.count()
-                && syntax.containingDeclaration(member) === index; member += 1) {
+                && syntax.belongsTo(member, index); member += 1) {
                 decorator = syntax.decorator(syntax.definition(member));
             }
             if (decorator !== null) {
@@ -74,7 +74,7 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
     claims: List<Claim>, reports: mut<Reports>): boolean {
     for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
         const claim = rowAt(claims, index);
-        for (let member = claim.owner + 1; member < bindings.count() && syntax.containingDeclaration(member) === claim.owner; member += 1) {
+        for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
             if (syntax.kind(field) !== "Field") continue;
             const type = annotations.get(field);

@@ -146,7 +146,7 @@ export function checkInterfaces(syntax: Syntax, bindings: Bindings, types: mut<T
         for (let slot: uint32 = 0; slot < group.count(); slot += 1) {
             const contract = contracts.inGroup(group, slot);
             const parent = contract.environment.owner.index();
-            for (let member = parent + 1; member < bindings.count() && syntax.containingDeclaration(member) === parent; member += 1) {
+            for (let member = parent + 1; member < bindings.count() && syntax.belongsTo(member, parent); member += 1) {
                 const required = bindings.declarationAt(member);
                 if (!checkMember(syntax, bindings, types, formation, contracts, contract, required, results, reports)) return false;
             }

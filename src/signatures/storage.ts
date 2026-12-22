@@ -59,7 +59,7 @@ class Frame {
 
     take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
         if (rowCount(this.pending) !== 0) return popRow(this.pending);
-        while (this.next < bindings.count() && syntax.containingDeclaration(this.next) === schema.owner.index()) {
+        while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.index())) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);

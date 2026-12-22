@@ -320,7 +320,7 @@ export class Initialization {
         this.owner = owner;
         if (owner === null) return;
         this.end = owner.index() + 1;
-        while (this.end < syntax.definitionCount() && syntax.containingDeclaration(this.end) === owner.index()) {
+        while (this.end < syntax.definitionCount() && syntax.belongsTo(this.end, owner.index())) {
             if (syntax.kind(syntax.definition(this.end)) === "Field") this.fields += 1;
             this.end += 1;
         }

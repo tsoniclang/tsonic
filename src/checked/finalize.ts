@@ -40,12 +40,12 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             throw new Error("Invalid closed interface witness");
         }
         const end = owner + witness.count() + 1;
-        if (end < syntax.definitionCount() && syntax.containingDeclaration(end) === owner) throw new Error("Incomplete witness");
+        if (end < syntax.definitionCount() && syntax.belongsTo(end, owner)) throw new Error("Incomplete witness");
         for (let index = owner + 1; index < end; index += 1) {
             const slot = witness.at(index - owner - 1);
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
-            if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
+            if (slot.requirement.index() !== index || !syntax.belongsTo(index, owner)
                 || !sameDeclarationId(headers.implementation(claim.head, slot.requirement), target.declaration)
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
@@ -124,7 +124,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         } else {
                             const head = syntax.constraintHead(bound);
                             for (let member = owner.index() + 1; member < bindings.count()
-                                && syntax.containingDeclaration(member) === owner.index(); member += 1) {
+                                && syntax.belongsTo(member, owner.index()); member += 1) {
                                 if (headers.requirementType(head, bindings.declarationAt(member)) === null) {
                                     throw new Error("Missing applied requirement");
                                 }
