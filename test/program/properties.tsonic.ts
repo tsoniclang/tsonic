@@ -15,7 +15,7 @@ import { domainUInt32 } from "../../src/names/standard.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Error, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import type { Site } from "../../src/program/boundary.js";
-import { ClassLayout, Cleanup, Field, type CleanupPart } from "../../src/program/layout.js";
+import { ClassLayout, Cleanup, Field, type CleanupPart } from "../../src/core/layout.js";
 import { Program, ProgramRows } from "../../src/program/program.js";
 import type { Node } from "../../src/syntax/node.js";
 import { kindBoolean, kindFixedArray, kindInterface, kindMutex, kindNominal, kindShared, kindTask,

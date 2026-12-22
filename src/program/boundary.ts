@@ -1,25 +1,11 @@
 import type { TypeId } from "../types/type-rows.js";
 import type { ConstantId } from "../core/constant.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import type { InstanceId } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
-import type { Run } from "../core/run.js";
 import { move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import type { ExternalRules } from "../source/external.js";
 import type { ModuleId } from "../source/project.js";
-import type { CallSignature, Definition } from "./signature.js";
-
-// A class that is seen through an interface: one function for each position of the interface.
-export class Delivery implements ImplicitlyCopyable {
-    readonly concrete: TypeId;
-    readonly seen: TypeId;
-    readonly functions: Run<InstanceKey>;
-
-    constructor(concrete: TypeId, seen: TypeId, functions: Run<InstanceKey>) {
-        this.concrete = concrete;
-        this.seen = seen;
-        this.functions = functions;
-    }
-}
+import type { CallSignature, Definition } from "../core/signature.js";
 
 export class External {
     readonly origin: Origin;

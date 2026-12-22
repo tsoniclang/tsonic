@@ -1,5 +1,5 @@
-import type { Origin } from "../core/origin.js";
-import type { Verified } from "../core/verified.js";
+import type { Origin } from "./origin.js";
+import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
 import type { ModuleId } from "../source/project.js";
 import type { CallSignature, Definition } from "./signature.js";
