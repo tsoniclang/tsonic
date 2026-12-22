@@ -93,7 +93,7 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 ## 5. Verification
 
-The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above; liveness and the walk against control come with the first rule that needs them, in part 3.
+The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above; liveness and the walk against control come with the first rule that needs them, in part 9.
 
 **Interface.** The caller works through all bodies three times:
 
@@ -123,7 +123,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 `Facts` and `Paths` of `flow` keep the state and join it. The walk contains no second join. An arm that ends in a `Leave` contributes only to the destination of that `Leave`.
 
-**Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. What `exits` and the walk record is replaced in each round, so the last round decides. In this part one round is enough: nothing makes a slot not ready again except a new execution of its scope. The successors of an operation are fixed before the walk and the transfer of installation is monotone: a slot that is not ready in an early round is not ready in the last one. So a finding is reported at once, and at most one time for an operation. Part 3 brings moves, and with them a second round and the rule that keeps nested loops from repeating each other's rounds.
+**Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. What `exits` and the walk record is replaced in each round, so the last round decides. In this part one round is enough: nothing makes a slot not ready again except a new execution of its scope. The successors of an operation are fixed before the walk and the transfer of installation is monotone: a slot that is not ready in an early round is not ready in the last one. So a finding is reported at once, and at most one time for an operation. Part 3 brings moves, and with them a second round; [03](03-ownership.md#4-loops) has the rule for nested loops.
 
 **Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
 

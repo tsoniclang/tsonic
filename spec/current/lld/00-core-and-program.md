@@ -69,7 +69,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 There are two kinds of input to an operation:
 
 - `Operand`: a place or a constant. The operation reads it at the moment when it runs.
-- `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first.
+- `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first. A constant can stand where a loan for reading is expected.
 
 A temporary is written once on every path and taken once at most.
 
@@ -152,9 +152,11 @@ A full expression that owns temporaries has a `Scope` of its own.
 | --- | --- |
 | `always` | the owner is there |
 | `ByArm(place, arms)` | it is there if one of these arms is active |
-| `ByFlag(flag)` | a `Flag` decides. The flag lists the edges that set it and the edges that clear it. |
+| `ByFlag(flag)` | a `Flag` decides. See below. |
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.
+
+`Flag { scope, set, clear }` remembers how control got here. It is clear when control enters the scope, also in a later round of a loop. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
