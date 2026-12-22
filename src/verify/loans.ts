@@ -13,7 +13,7 @@ import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
-import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -131,16 +131,13 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.moved = createList<SupportId>();
         this.targets = createList<Reach>();
         this.refused = false;
-        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
-            const input = this.inputs.at(position);
-            if (!input.taken) continue;
-            const cells = this.ledger.storage.ofSlot(input.slot);
-            this.useAll(held, cells, operation);
-        }
+        if (is<Unpin>(row)) this.blame.unpin(this.ledger, held, row.pin, operation);
+        else this.useInputs(held, operation);
         if (is<Copy>(row)) this.read(held, row.place, false, operation);
         else if (is<Test>(row)) this.test(held, row.place, operation);
         else if (is<Move>(row)) this.read(held, row.place, true, operation);
         else if (is<Borrow>(row)) this.lend(held, row, operation);
+        else if (is<Pin>(row)) this.pin(held, row);
         else if (is<Write>(row)) this.write(held, row, operation);
         else if (is<Call>(row)) this.call(held, row);
         else {
@@ -149,6 +146,15 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         this.drain(held);
         return this.charge(operation, reports);
+    }
+
+    private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
+        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
+            const input = this.inputs.at(position);
+            if (!input.taken) continue;
+            const cells = this.ledger.storage.ofSlot(input.slot);
+            this.useAll(held, cells, operation);
+        }
     }
 
     private call(this: mut<Loans>, held: Lending, row: Call): void {
@@ -243,7 +249,19 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         let support = noSupport();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            support = this.ledger.supports.withEntry(support, new Entry(end.region, changes, end.used));
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, changes, false, end.used));
+        }
+        join(this.ledger, this.moved, 0, support);
+    }
+
+    // Uses no loan on the way. The operation that comes for the place does it.
+    private pin(this: mut<Loans>, held: Lending, row: Pin): void {
+        const reach = this.ledger.reach(held, row.place);
+        if (reach === null) return;
+        let support = noSupport();
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, false, true, end.used));
         }
         join(this.ledger, this.moved, 0, support);
     }

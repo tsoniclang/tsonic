@@ -146,19 +146,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const target = this.records.subjects.target(row.place);
         if (target === null) return;
         const subject = target.subject;
-        if (!this.lacking && !this.refused) {
-            this.clear(held, subject, operation);
-            return;
-        }
-        // The body is refused already. Its owner still has to end somewhere, but nothing can be moved out of a missing object.
-        let around = subject;
-        while (is<FieldSubject>(this.records.subjects.at(around))) {
-            around = this.records.subjects.object(around);
-            if (!present(stateOf(this.records.subjects, held, around))) return;
-        }
-        if (!present(stateOf(this.records.subjects, held, around))) return;
-        const state = joined(stateOf(this.records.subjects, held, subject), empty());
-        setState(this.records.subjects, held, subject, state);
+        // A move that is refused leaves everything as it was. The value can be put in order afterwards.
+        if (!this.lacking && !this.refused) this.clear(held, subject, operation);
     }
 
     // Everything on the way to the place has to be there, and for a read also the place and its parts.

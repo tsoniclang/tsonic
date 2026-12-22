@@ -18,7 +18,7 @@ import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, t
 import { ByFlag, type Continuation, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
 import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
-import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Counter } from "../../src/diagnostics/counter.js";
 import type { Diagnostics } from "../../src/diagnostics/diagnostics.js";
@@ -361,6 +361,12 @@ export function lend(draft: mut<Draft>, result: uint32, content: string): void {
     const from = current(draft);
     draft.add(new Borrow(slotAt(result), from, modeOf(content)));
 }
+
+export function pin(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Pin(slotAt(result), from));
+}
+export function unpin(draft: mut<Draft>, slot: uint32): void { draft.add(new Unpin(slotAt(slot))); }
 
 export function write(draft: mut<Draft>, value: uint32): void {
     const to = current(draft);

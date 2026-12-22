@@ -9,7 +9,7 @@ import type { Operation } from "./operation.js";
 import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
-import { Borrow, Copy, Move, type Transfer } from "./transfer.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "./transfer.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 
@@ -83,6 +83,8 @@ export class Inputs {
         if (is<Copy>(operation)) this.place(body, operation.place, false);
         else if (is<Move>(operation)) this.place(body, operation.place, false);
         else if (is<Borrow>(operation)) this.place(body, operation.place, true);
+        else if (is<Pin>(operation)) return;
+        else if (is<Unpin>(operation)) this.taken(operation.pin);
         else {
             if (body.places.at(operation.place).steps.count !== 0) this.place(body, operation.place, true);
             this.taken(operation.value);
@@ -160,6 +162,7 @@ export function resultOf(operation: Operation): SlotId | null {
     if (is<Copy>(operation)) return operation.result;
     if (is<Move>(operation)) return operation.result;
     if (is<Borrow>(operation)) return operation.result;
+    if (is<Pin>(operation)) return operation.result;
     if (is<Call>(operation)) return operation.result;
     if (is<Await>(operation)) return operation.result;
     if (is<Compute>(operation)) return computedSlot(operation);

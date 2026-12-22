@@ -83,6 +83,8 @@ A temporary is written once on every path and taken once at most.
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access | a loan of the place | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
+| `Pin` | result: Slot, place | holds the place until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. It is no access, and a target does nothing for it. | |
+| `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
 | `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
@@ -112,6 +114,12 @@ A temporary is written once on every path and taken once at most.
 An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
+
+**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the end, because the verifier shows with a pin that it is still the same one. `s.red = value` is
+
+    pin = Pin(s); value; Unpin(pin); Write(s.red, value)
+
+and `a[index]` is `Pin(a)`, the index, `Unpin`, `Bound`, then the access. There is no pin for a place without a field or an element, and none if what comes between is a literal, a name or a field of a name, because it cannot change anything. A compound assignment has its loan.
 
 `Complete` permits use of the whole object. Release of the whole object, including its hook, is already due on failure after the last field was installed.
 

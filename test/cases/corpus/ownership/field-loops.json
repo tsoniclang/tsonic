@@ -50,7 +50,6 @@
           "name": "outer-for-initializer-field-owners-5",
           "source": "class Box{value:int32;constructor(value:int32){this.value=value;}}function abandoned(limit:int32):void{let rounds:int32=limit;for(let cell=new Box(1);rounds>0;){move(cell.value);break;}}export function main(): void {}",
           "refused": [
-            { "code": "MOVE02", "at": "break;", "start": 178, "end": 184, "related": [{ "at": "value", "start": 10, "end": 15 }] },
             { "code": "MOVE02", "at": "}", "start": 184, "end": 185, "related": [{ "at": "value", "start": 10, "end": 15 }] }
           ]
         }

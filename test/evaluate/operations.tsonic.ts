@@ -12,7 +12,7 @@ import { LoopMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleWritten } from "../../src/core/origin.js";
 import type { Operand, Taken } from "../../src/core/place.js";
-import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
 import { appendRow, popRow } from "../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract } from "../../src/syntax/operators.js";
@@ -40,6 +40,8 @@ export function copies(draft: mut<Draft>, result: uint32, source: uint32): void 
 export function lends(draft: mut<Draft>, result: uint32, source: uint32, mode: uint32): void {
     add(draft, new Borrow(slotAt(result), placeAt(source), passing(mode)));
 }
+export function pins(draft: mut<Draft>, result: uint32, source: uint32): void { add(draft, new Pin(slotAt(result), placeAt(source))); }
+export function unpins(draft: mut<Draft>, pin: uint32): void { add(draft, new Unpin(slotAt(pin))); }
 export function writes(draft: mut<Draft>, destination: uint32, value: uint32): void {
     add(draft, new Write(placeAt(destination), slotAt(value)));
 }

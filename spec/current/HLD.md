@@ -230,6 +230,8 @@ Example of the intended style (lowering/coalesce.ts):
 - A hole on a failure edge still gives MOVE02 if the body has another ownership finding. If several owners need finishing on the same edge, each gives FINISH02. [Ownership and exits](lld/03-ownership.md) defines the order.
 - Cleanup is a use of each loan its hook can reach. If `g` is declared before `r`, then `g = new H(r)` can leave the hook of `g` reading the released `r`. That use gives LOAN02. The previous compiler accepted it.
 - A temporary whose hook can read a loan holds that loan until cleanup. For example, if `gg(x)` holds a mutable loan of `x` and has such a hook, `see(gg(x).v) + x` gives ACCESS03 at the last `x`.
+- An owner declared in the header of a `for` ends once, after the loop. A hole in it is reported there, and not also at a `break` before it.
+- If the value of an assignment moves the owner of its destination, as in `s.n = take(move(s))`, there is a MOVE02 at the destination in addition to the ACCESS03.
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
 - When a loan escapes through a store, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
 - Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))

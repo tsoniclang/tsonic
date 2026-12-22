@@ -12,11 +12,14 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core
 export class Entry implements ImplicitlyCopyable {
     readonly region: RegionId;
     readonly changes: boolean;
+    // It holds the place and does not read what is inside.
+    readonly pins: boolean;
     readonly through: SetId<Region>;
 
-    constructor(region: RegionId, changes: boolean, through: SetId<Region>) {
+    constructor(region: RegionId, changes: boolean, pins: boolean, through: SetId<Region>) {
         this.region = region;
         this.changes = changes;
+        this.pins = pins;
         this.through = through;
     }
 }
@@ -47,6 +50,7 @@ export class Supports {
     private entryRows: Arena<Entry>;
     private reading: PairIndex;
     private changing: PairIndex;
+    private pinning: PairIndex;
     private rows: Arena<Support>;
     private known: PairIndex;
     // For each support one more than the set of all loans through which it was made, or zero.
@@ -61,6 +65,7 @@ export class Supports {
         this.entryRows = new Arena<Entry>();
         this.reading = new PairIndex();
         this.changing = new PairIndex();
+        this.pinning = new PairIndex();
         this.rows = new Arena<Support>();
         this.known = new PairIndex();
         this.ways = new Uint32Vector(0xffff_ffff);
@@ -96,8 +101,10 @@ export class Supports {
 
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const next = this.entryRows.count();
-        const known = row.changes ? this.changing.insert(row.region.position, row.through.position, next)
-            : this.reading.insert(row.region.position, row.through.position, next);
+        const region = row.region.position;
+        const known = row.pins ? this.pinning.insert(region, row.through.position, next)
+            : row.changes ? this.changing.insert(region, row.through.position, next)
+            : this.reading.insert(region, row.through.position, next);
         return known === null ? this.entryRows.add(row) : new Id<Entry>(known);
     }
 
@@ -131,7 +138,7 @@ export class Supports {
             }
             const before = this.entry(rows.at(known - 1));
             const all = this.cells.union(before.through, row.through);
-            const both = this.internEntry(new Entry(row.region, row.changes, all));
+            const both = this.internEntry(new Entry(row.region, row.changes, row.pins, all));
             rows.replace(known - 1, both);
         }
     }
@@ -173,7 +180,8 @@ export class Supports {
 }
 
 function placeOf(row: Entry): uint32 {
-    const first = row.region.position * 2;
+    const first = row.region.position * 3;
+    if (row.pins) return first + 2;
     return row.changes ? first + 1 : first;
 }
 

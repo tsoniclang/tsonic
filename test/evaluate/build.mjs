@@ -50,6 +50,8 @@ class Code {
     begin(result) { client.begins(this.draft, result, this.types[result]); return result; }
     complete(object) { client.completes(this.draft, object); }
     // A new loan for change of a place, in a temporary.
+    pin(place, type) { const result = this.temporary(type, "read"); client.pins(this.draft, result, this.place(place)); return result; }
+    unpin(pin) { client.unpins(this.draft, pin); }
     loan(place, type) { return this.lend(this.temporary(type, "change"), place); }
 
     // An operand is a place, an int32 as a constant, or { constant }.

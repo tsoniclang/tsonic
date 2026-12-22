@@ -303,10 +303,7 @@ export function owners(body, instances, answer = null) {
         }
         states = each(states, state => { for (const slot of taken(row)) put(state, [slot], null); });
         if (row.kind === "move") states = each(states, state => {
-            if (at(state, list(row.from)) === null) return;
-            const kept = clone(state);
-            put(state, list(row.from), null);
-            return refused ? [state, kept] : [state];
+            if (!refused) put(state, list(row.from), null);
         });
         if (row.kind === "return" || row.kind === "throw") {
             depart(states, row, "left", open, row);

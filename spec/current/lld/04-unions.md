@@ -62,7 +62,7 @@ Recognize the resolved collection declaration. A closed `FixedArray<T, N>` has a
 
 A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. A `Fin<N>` proves the bound for its extent. `Fin.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
-Prepare the receiver and index once, in order. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+Prepare the receiver and index once, in order. The array is [pinned](00-core-and-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
 
 ## 7. Checks
 

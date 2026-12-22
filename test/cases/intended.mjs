@@ -4,6 +4,7 @@ const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses
 
 const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
 const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
+const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -17,4 +18,5 @@ export const intended = new Map([
         terminal + "mandatory-owner-cannot-be-abandoned", terminal + "terminal-receiver-must-discharge-nested-1"].map(name => [name, brace]),
     ...[fields + "5", fields + "7", fields + "12", "generics/capabilities:opt-authorizes-real-value-copy-2",
         "generics/capabilities:opt-authorizes-real-value-copy-3"].map(name => [name, types]),
+    ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
 ]);

@@ -6,7 +6,7 @@ import { Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../cor
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
 import type { Operand, Place } from "../core/place.js";
-import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
@@ -76,6 +76,7 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation)) {
         return compute(machine, source, code, operation);
     }
+    if (is<Pin>(operation) || is<Unpin>(operation)) return null;
     throw new Error("Unexpected operation");
 }
 

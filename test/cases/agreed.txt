@@ -1654,8 +1654,10 @@ ownership/field-calls:recursive-calls-inspect-only-selected-3
 ownership/field-calls:recursive-calls-inspect-only-selected-4
 ownership/field-calls:recursive-calls-inspect-only-selected-5
 ownership/field-calls:recursive-calls-inspect-only-selected-6
+ownership/field-calls:restoration-through-nonfailing-callee-retains
 ownership/field-faults:faulting-operations-through-open-field-1
 ownership/field-faults:faulting-operations-through-open-field-2
+ownership/field-faults:open-mutable-field-permits-nonfailing
 ownership/field-grants:field-moves-preserve-independent-sibling-1
 ownership/field-grants:field-moves-preserve-independent-sibling-2
 ownership/field-grants:field-moves-preserve-independent-sibling-3
@@ -1676,12 +1678,14 @@ ownership/field-loops:outer-for-initializer-field-owners-1
 ownership/field-loops:outer-for-initializer-field-owners-2
 ownership/field-loops:outer-for-initializer-field-owners-3
 ownership/field-loops:outer-for-initializer-field-owners-4
+ownership/field-loops:outer-for-initializer-field-owners-5
 ownership/field-retry:conditional-field-transfer-restores-before-1
 ownership/field-retry:conditional-field-transfer-restores-before-2
 ownership/field-retry:loop-widening-rechecks-failure-assumptions-1
 ownership/field-retry:loop-widening-rechecks-failure-assumptions-2
 ownership/fields:fields-after-a-refill
 ownership/fields:hole-read-whole-transfer-whole-1
+ownership/fields:hole-read-whole-transfer-whole-2
 ownership/fields:hole-read-whole-transfer-whole-3
 ownership/fields:narrowed-direct-field-can-be-1
 ownership/fields:partial-move-keeps-sibling-readable
