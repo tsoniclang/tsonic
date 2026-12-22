@@ -216,3 +216,13 @@ Do not create future phase directories or publish placeholder interfaces.
 
 See the [engineering policy](docs/architecture/workspace-agent-policy.md)
 and [license](spec/LICENSE.md).
+
+## Export the portable frontend
+
+After a strict production build, run `node scripts/frontend-project.mjs .temp/frontend-input`
+with a new destination under an existing directory. The script exports
+the same source inventory and library roots that `readFrontend` supplies
+to the checker. The output includes `src/`, a `project.json` with external
+contracts, and a separate `platform/` containing the Node host primitives
+and their numeric bit carrier. An independent consumer supplies its own
+runtime calling conventions and verifies provider loading before emission.
