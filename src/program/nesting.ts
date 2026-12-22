@@ -13,7 +13,7 @@ import type { Facts, Verified } from "../core/verified.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
 import { mutablePassing } from "../types/type-rows.js";
-import { Inputs, resultOf } from "./inputs.js";
+import { Inputs, resultOf } from "../core/inputs.js";
 
 // One number for each slot of a body.
 class SlotNumbers {

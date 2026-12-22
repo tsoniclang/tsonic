@@ -16,7 +16,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
 | core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable; `ChangedElement` | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
-| core/slot | `Slot`, `SlotRole` | releases |
+| core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
@@ -27,6 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
+| core/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | core/walk | execution order | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
@@ -36,7 +37,6 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
-| program/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | program/nesting | which temporaries can be written at their use | |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
