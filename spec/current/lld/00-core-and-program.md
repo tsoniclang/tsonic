@@ -143,7 +143,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 ## 5. Releases
 
-**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
+**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
 
 `Release { place, type, when, plain }`
 
@@ -161,7 +161,21 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `failed` and the `closed` edge of the same operation can have different lists, and a target compares them for each scope. A target with `finally` and a target with jumps read the same table.
 
-The implicit cleanup of the language does not fail, so a release has no edge of its own. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. Then a target runs the remaining releases before it passes the error on.
+**Releases that fail.** A cleanup method cannot let an error out. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
+
+    try { const task = start(); } catch (error) { … }   // catches an error of closing `task`
+
+The `released` edge describes this. An operation has one if control continues normally from it, the releases there can fail, and something outside needs to know what is left:
+
+| Releases | State at the edge |
+| --- | --- |
+| at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. |
+| of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
+
+If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
+
+A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 
 **Finalizers.** `continuations(protect)` lists the edges that wait while the finalizer runs, each with the slot that holds its value, and where each goes afterwards. If the finalizer leaves by itself, the exits of that `Leave` contain the release of the waiting value.
 
@@ -177,7 +191,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `continuations(protect)` | the edges that wait for its finalizer |
 | `replaced(write)` | first store, or the release steps for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
-| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
+| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `capture(closure, position)` | what the body of the closure does with it: read or written. Whether the closure owns it is in the `Capture`. |
