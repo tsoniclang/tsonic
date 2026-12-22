@@ -229,7 +229,7 @@ For every closed value type that reaches a body or the program boundary, publish
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups, applications and bound entailment | implicit structural opt-in |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
-| signatures/overloads (not written yet) | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
+| signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
 | signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
 
