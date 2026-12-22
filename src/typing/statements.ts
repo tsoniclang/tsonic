@@ -2,6 +2,7 @@ import type { Id } from "../base/id.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { NumericOperation } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 
@@ -97,7 +98,39 @@ export class Continue implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Action = Sequence | Declaration | Store | Update | Evaluation | Branch | Loop | Return | Break | Continue;
+export class Throw implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+
+    constructor(value: ExpressionId) { this.value = value; }
+}
+
+export class Handler implements ImplicitlyCopyable {
+    // Null for `catch { … }`.
+    readonly error: LocalId | null;
+    readonly body: StatementId;
+
+    constructor(error: LocalId | null, body: StatementId) {
+        this.error = error;
+        this.body = body;
+    }
+}
+
+export class Protect implements ImplicitlyCopyable {
+    readonly body: StatementId;
+    readonly handler: Handler | null;
+    readonly finalizer: StatementId | null;
+    readonly error: TypeId;
+
+    constructor(body: StatementId, handler: Handler | null, finalizer: StatementId | null, error: TypeId) {
+        this.body = body;
+        this.handler = handler;
+        this.finalizer = finalizer;
+        this.error = error;
+    }
+}
+
+export type Action = Sequence | Declaration | Store | Update | Evaluation | Branch | Loop | Return | Break | Continue
+    | Throw | Protect;
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

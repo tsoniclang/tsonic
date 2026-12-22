@@ -64,6 +64,8 @@ export interface Evidence {
     // below the root. If there is none, the same as `span`.
     root(origin: Origin): Span;
     member(origin: Origin, depth: uint32): Span;
+    // The name of the method if the origin is the receiver of a call, else null.
+    method(origin: Origin): Span | null;
     // The whole declaration of the slot with this name.
     declaration(name: Origin): Span;
     // The value of a constant that is a test.

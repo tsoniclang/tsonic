@@ -38,6 +38,11 @@ export class Destination implements ImplicitlyCopyable {
         return new Destination(type, site, issueCALL03);
     }
 
+    // The parameter of a built-in operation has no place in a source.
+    static builtIn(type: TypeId): Destination {
+        return new Destination(type, null, issueCALL03);
+    }
+
     rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         const other = this.related;

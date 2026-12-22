@@ -15,6 +15,7 @@ import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type Context, unwritten } from "./context.js";
 import { Building, DirectCall, Faulty, Projection, View, type TypedExpression } from "./expressions.js";
+import { fail } from "./exits.js";
 import { Destination } from "./findings.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
@@ -111,7 +112,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     if (operator === null) {
         if (!initial && !new Grant(ownedPassing, left.type, null).accepts(context, rows, value, reports)) return null;
         if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
-        context.flow.invalidate(rows, id, context.bindings.syntax().span(target), reports);
+        context.flow.assign(rows, id, value.type, context.bindings.syntax().span(target), reports);
         return new Store(id, expression);
     }
     const selected = arithmetic(context, new ArithmeticRequest(operator, null, false), left, value, reports);
@@ -122,5 +123,11 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         return null;
     }
     const right = rows.known.bits(rows.expressions, expression);
-    return new Update(id, selected, expression, arithmeticFails(selected, null, right));
+    const fails = arithmeticFails(selected, null, right);
+    if (fails && context.exits.active) {
+        const site = context.bindings.syntax().span(node);
+        rows.fail(expression);
+        fail(context, site, reports);
+    }
+    return new Update(id, selected, expression, fails);
 }

@@ -108,7 +108,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const read = readPlace(row);
         if (read !== null) this.examine(held, read, operation, false);
         else if (is<Write>(row)) this.replace(held, row, operation);
-        else if (is<Complete>(row)) this.complete(held, row, operation);
+        else if (is<Complete>(row)) this.complete(held, row.object, operation);
         else if (is<Leave>(row)) {
             const stored = this.stored;
             if (stored !== null) this.writers.replace(operation.position, stored.position + 1);
@@ -161,9 +161,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const early = stateOf(this.records.subjects, held, start).same(unfinished());
         if (early && start.same(target.subject)) {
             if (!target.whole) return target;
+            const method = this.records.evidence.method(this.body.rows.operations.at(operation).origin);
+            if (method !== null && this.reads(held, start, operation)) return target;
             this.refused = true;
             const site = this.records.span(operation);
-            this.records.blame(new Misuse(issueFIELD03, site, null));
+            this.records.blame(new Misuse(issueFIELD03, site, method));
             return target;
         }
         const missing = this.missing(held, target.subject, stored);
@@ -173,6 +175,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const site = early && direct ? this.records.evidence.member(origin, 0) : this.records.evidence.span(origin);
         this.refuse(early && direct ? issueFIELD05 : issueMOVE02, site, missing);
         return target;
+    }
+
+    // Whether the operation is a loan for reading of an object with all its fields.
+    private reads(held: Holdings, object: SubjectId, operation: OperationId): boolean {
+        const row = this.body.rows.operations.at(operation).operation;
+        return is<Borrow>(row) && !row.access.mutable() && hole(this.records.subjects, held, object) === null;
     }
 
     // The outermost field on the way that can be missing, or else the first missing part inside. A field that is
@@ -208,8 +216,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!releases.same(noReleases())) this.records.note(new Replacement(operation, releases));
     }
 
-    private complete(this: mut<Ownership>, held: Holdings, row: Complete, operation: OperationId): void {
-        const object = this.records.subjects.slot(row.object);
+    // Every field of a new object has to be there at the end of its construction.
+    private complete(this: mut<Ownership>, held: Holdings, slot: SlotId, operation: OperationId): void {
+        const object = this.records.subjects.slot(slot);
         const count = this.records.subjects.fieldCount(object);
         const site = this.records.span(operation);
         for (let position: uint32 = 0; position < count; position += 1) {
@@ -301,6 +310,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
+        const result = this.body.result;
+        if (result !== null && this.records.scopes.builds && this.body.rows.slots.at(result).scope.same(scope)
+            && given(this.records, this.records.subjects.slot(result), edge)) this.complete(held, result, edge.operation);
         const own = departing(this.records, held, scope, edge, reports);
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);

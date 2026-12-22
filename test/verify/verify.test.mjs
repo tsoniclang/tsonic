@@ -127,6 +127,23 @@ test("a name is set after a choice only if both arms that go on have set it", ()
     assert.deepEqual(check(body([{ kind: "return" }])).finds, []);
 });
 
+test("a method that reads can be called when the last field of a new object is written", () => {
+    // Type 3 has two fields. constructor() { this.a = …; this.b = …; this.read(); }
+    const body = (fields, access, kind = "receive") => ({
+        slots: [{ kind: "result", type: 3 }, { kind: "temporary", type: 3 }, { kind: "loan", type: 3, content: access }],
+        operations: [{ kind: "begin", to: 1 }, ...fields.map(field => ({ kind: "set", to: [1, field] })), { kind, to: 2, from: 1, access },
+            { kind: "call", instance: 0, inputs: [2] }, { kind: "set", to: [1, 0] }, { kind: "set", to: [1, 1] }, { kind: "complete", to: 1 }, { kind: "write", to: 0, value: 1 }, { kind: "return" }],
+    });
+    const calls = [{ fails: false, completes: true }], finds = (...given) => {
+        const answer = client.check(build(client, known, body(...given)), effectsOf(calls), known, "", most, text);
+        return Array.from({ length: client.findings(answer) }, (_, i) => [client.codeAt(answer, i), label(client.foundAt(answer, i)), client.declaredLength(answer, i)].join(" "));
+    };
+    assert.deepEqual(finds([0, 1], "read"), []);
+    assert.deepEqual(finds([0, 1], "mut"), ["FIELD03 3 4"]);
+    assert.deepEqual(finds([0], "read"), ["FIELD03 2 4"]);
+    assert.deepEqual(finds([0, 1], "read", "lend"), ["FIELD03 3 0"]);
+});
+
 test("a constant test makes one arm unreachable", () => {
     const body = test => ({
         slots: [local, temporary],
@@ -276,8 +293,17 @@ test("a hole has to be filled before something can fail", () => {
 test("each missing field of a new object is a finding, also after a loop", () => {
     const { slots, when } = writer(4, "result");
     const loop = { kind: "loop", mark: 0, step: [], body: [when([{ kind: "break", mark: 0 }])] };
-    const body = { slots, loops: 1, building: true, operations: [{ kind: "begin", to: 0 }, loop, { kind: "complete", to: 0 }, { kind: "return" }] };
+    const body = { slots, loops: 1, building: true, operations: [{ kind: "begin", to: 0 }, loop, { kind: "return" }] };
     assert.deepEqual(check(body, instances).finds, ["FIELD01 4 t4.0", "FIELD01 4 t4.1", "FIELD01 4 t4.2"]);
+});
+
+test("a finalizer can still write a field after the return of a constructor", () => {
+    const { slots, store } = writer(5, "result");
+    const body = (inside, after) => ({ slots: [...slots], building: true, operations: [{ kind: "begin", to: 0 },
+        { kind: "protect", body: [...inside, { kind: "return" }], finalizer: after }] });
+    assert.deepEqual(check(body([], store([0, 0], 1)), instances).finds, []);
+    assert.deepEqual(check(body(store([0, 0], 1), []), instances).finds, []);
+    assert.deepEqual(check(body([], []), instances).finds, ["FIELD01 1 t5.0"]);
 });
 
 test("the receiver of a terminal method ends field by field", () => {

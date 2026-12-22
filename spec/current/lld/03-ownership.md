@@ -73,9 +73,9 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 - An operation is **refused** if it misses an input or a part. Then each place that it would fill gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, and a slot without a name is refused without another finding. A refused move takes nothing: after `move(pair)` with a hole in `pair` the hole can still be filled, without another finding. A move with this rule is not monotone where it is refused. That can only change what else is reported in a body that is refused already.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object before `Complete` is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
+**Construction.** An unfinished object cannot be used as a whole (FIELD03). One use is allowed: after the last field was written on every path, a method that only reads its receiver can be called, `this.data = 2; this.read();`. The operation is a `Borrow` for reading with the role of a receiver. The related site of a refused receiver is the name of the method. `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark of a temporary. The result of a constructor keeps it until the body is left. `Complete`, and an edge of a return out of the root scope, need all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. For the return the finding is at the `Leave`, also if a finalizer runs in between: `try { return; } finally { this.x = 1; }` is a complete object. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object while it has the mark is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
-An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
+An unfinished object is one owner from the moment the last field is filled, not from the end of the construction on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 
 | Fields | Release |
 | --- | --- |
@@ -163,7 +163,7 @@ The state can now get worse in a loop: a move in the body makes a slot `Maybe` a
 
 **The order of the states.** All facts are sets of possible cases, compared by inclusion: the states of section 2, the pairs of section 3, the support and `broken` of section 5. A point that no path reaches has no facts at all and is below everything. Every transfer is monotone, and each fact can grow only a finite number of times. The successors of an operation do not depend on the facts. So the rounds end, and the result does not depend on the order of the rounds.
 
-**Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one `Complete` are two findings.
+**Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one return are two findings.
 
 - On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. `Rule` gets `forget(facts, scope)`, called where control goes on outside the scope.
 
@@ -317,7 +317,7 @@ A capture of a closure is an input of its body. A function value and an interfac
 - Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, an object with a hole on one path only, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
 - Loans against a reference that keeps for each path which loan was made from which, in random bodies with views, reborrows, moves, replacements and loops. A loan is dead there as soon as an access that is not through it touches what it depends on.
 - A view that comes from two loans on two paths, a provider that is replaced while its view is used later, a loan installed through a view, and two loans in one object.
-- Two missing fields at one `Complete` give two findings, also after a loop.
+- Two missing fields at one return give two findings, also after a loop. A field that a finalizer writes after the return is not missing.
 - Classes with one field in all of these: moved as a whole and by its field, on one path or on both, refilled, and written as a whole over a hole.
 - Deliberate breaks of the join, the order, the flags, the overlap and the proof of section 4.
 
@@ -374,9 +374,9 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 ### Construction
 
-The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. On every normal return emit `Complete(result)` then `Leave(ReturnExit)`. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. A normal return is only `Leave(ReturnExit)`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
 
-The last field can arrive before the `Complete` operation. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
+The last field can arrive long before the return. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
 
 ### Publication and evidence
 

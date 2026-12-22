@@ -13,7 +13,7 @@ import type { InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
-import { Origin, roleClosing, roleWritten } from "../../src/core/origin.js";
+import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/origin.js";
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { ByFlag, type Continuation, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
@@ -184,6 +184,7 @@ class Answers implements Evidence, SourceIndex {
     root(origin: Origin): Span { return this.wide(origin, 1); }
     member(origin: Origin, depth: uint32): Span { return this.wide(origin, 2 + depth); }
 
+    method(origin: Origin): Span | null { return origin.role.same(roleReceiver) ? this.wide(origin, 4) : null; }
     declaration(name: Origin): Span { return this.wide(name, 3); }
 
     private wide(origin: Origin, length: uint32): Span {
@@ -277,6 +278,11 @@ export class Draft {
         const node = this.builder.rows.operations.count();
         this.builder.rows.operations.add(new OperationRow(at(node), operation));
     }
+
+    receiver(this: mut<Draft>, operation: Operation): void {
+        const node = new Id<Node>(this.builder.rows.operations.count());
+        this.builder.rows.operations.add(new OperationRow(new Origin(node, roleReceiver), operation));
+    }
 }
 
 export function createDraft(): Draft { return new Draft(); }
@@ -367,6 +373,12 @@ export function pin(draft: mut<Draft>, result: uint32): void {
     draft.add(new Pin(slotAt(result), from));
 }
 export function unpin(draft: mut<Draft>, slot: uint32): void { draft.add(new Unpin(slotAt(slot))); }
+
+// The receiver of a method, for reading or for change.
+export function receives(draft: mut<Draft>, result: uint32, content: string): void {
+    const from = current(draft);
+    draft.receiver(new Borrow(slotAt(result), from, modeOf(content)));
+}
 
 export function write(draft: mut<Draft>, value: uint32): void {
     const to = current(draft);

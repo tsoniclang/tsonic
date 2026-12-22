@@ -2,11 +2,11 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import type { Target } from "../core/call.js";
+import { builtError, BuiltInTarget, type Target } from "../core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
-import { type Origin, roleTransfer } from "../core/origin.js";
+import { type Origin, roleReceiver, roleTransfer } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -98,6 +98,13 @@ export class BodyEvidence implements Evidence {
     root(origin: Origin): Span { return this.projection(origin, null); }
     member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
 
+    method(origin: Origin): Span | null {
+        if (!origin.role.same(roleReceiver)) return null;
+        const written = this.syntax.production(ungroup(this.syntax, origin.node));
+        if (!is<Member>(written)) throw new Error("Missing method of a receiver");
+        return this.syntax.span(written.name.of(ungroup(this.syntax, origin.node)));
+    }
+
     declaration(name: Origin): Span {
         // Local names are the first child in preorder. Parameter origins already cover the parameter.
         if (name.node.position === 0) return this.span(name);
@@ -134,6 +141,7 @@ export class BodyEvidence implements Evidence {
 
     promiseCount(target: Target, callee: TypeId | null): uint32 {
         if (is<Id<InstanceKey>>(target)) return this.demand.promises.count(target);
+        if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return 0;
         throw new Error("Unresolved call in a direct body");
     }
 
@@ -149,7 +157,9 @@ export class BodyEvidence implements Evidence {
     hook(): boolean { return this.releasing; }
     routine(): Span { return this.definition; }
 
+    // An error only takes over its text.
     replaces(target: Target, input: uint32): boolean {
+        if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return false;
         throw new Error("Unresolved call in a direct body");
     }
 

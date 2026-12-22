@@ -5,6 +5,10 @@ const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses
 const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
 const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
 const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
+const second = "0.2.0 reports the first conflict of a call only. The index is not known, so the second loan is in conflict too (high-level design, section 11).";
+const exact = "0.2.0 takes each arithmetic operation as one that can fail (high-level design, section 11).";
+const kept = "0.2.0 forgets what a finalizer changed (high-level design, section 11).";
+const dead = "0.2.0 checks paths in code that no path reaches (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -18,5 +22,11 @@ export const intended = new Map([
         terminal + "mandatory-owner-cannot-be-abandoned", terminal + "terminal-receiver-must-discharge-nested-1"].map(name => [name, brace]),
     ...[fields + "5", fields + "7", fields + "12", "generics/capabilities:opt-authorizes-real-value-copy-2",
         "generics/capabilities:opt-authorizes-real-value-copy-3"].map(name => [name, types]),
+    ...["failure/constructors:readonly-field-stored-once-on-3", "failure/constructors:readonly-field-stored-once-on-6"].map(name => [name, types]),
+    ...["failure/cleanup:hook-handles-every-error-body-4", "failure/paths:handler-counts-for-end-function-4"].map(name => [name, exact]),
+    ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
+    ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
+    ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
+    ["arrays/build:choice-indexing-protects-possible-bases-4", second],
 ]);

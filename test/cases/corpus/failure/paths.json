@@ -1,0 +1,304 @@
+{
+  "rules": [
+    {
+      "rule": "a handler counts for the end of a function only if something in the block can fail",
+      "cases": [
+        {
+          "name": "handler-counts-for-end-function-1",
+          "source": [
+            "function f(): int32 { try { return 1; } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handler-counts-for-end-function-2",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "function f(): int32 { try { return one(); } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":94,"end":95,"related":[{"at":"int32","start":50,"end":55}]}
+          ]
+        },
+        {
+          "name": "handler-counts-for-end-function-3",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "function f(): int32 { try { if (false && one() === 1) { } return 1; } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handler-counts-for-end-function-4",
+          "source": [
+            "function f(a: int32): int32 { try { return a / 2; } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handler-counts-for-end-function-5",
+          "source": [
+            "function f(a: int32, b: int32): int32 { try { return a / b; } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":76,"end":77,"related":[{"at":"int32","start":32,"end":37}]}
+          ]
+        },
+        {
+          "name": "handler-counts-for-end-function-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function two(a: int32, b: int32): int32 { return a; }",
+            "function f(): int32 { try { return two(stop(), 1); } catch (e) { } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":212,"end":213,"related":[{"at":"int32","start":159,"end":164}]}
+          ]
+        },
+        {
+          "name": "handler-counts-for-end-function-7",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function two(a: int32, b: int32): int32 { return a; }",
+            "function f(): int32 { try { return two(1, stop()); } catch { return 1; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handler-counts-for-end-function-8",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "function f(): int32 { try { true || one() === 1; return 1; } catch { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a return, jump or throw of a finalizer takes the place of what waits",
+      "cases": [
+        {
+          "name": "return-jump-or-throw-finalizer-1",
+          "source": [
+            "function f(): int32 { while (true) { try { break; } finally { return 1; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-jump-or-throw-finalizer-2",
+          "source": [
+            "function f(): int32 { for (let i = 0; i < 3; i += 1) { try { continue; } finally { break; } } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-jump-or-throw-finalizer-3",
+          "source": [
+            "function f(): int32 { while (true) { try { break; } finally { continue; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-jump-or-throw-finalizer-4",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function f(): int32 { try { throw new Error(\"a\"); } finally { return 1; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-jump-or-throw-finalizer-5",
+          "source": [
+            "function note(): void {}",
+            "function f(): int32 { while (true) { try { note(); break; } finally { } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":99,"end":100,"related":[{"at":"int32","start":39,"end":44}]}
+          ]
+        },
+        {
+          "name": "return-jump-or-throw-finalizer-6",
+          "source": [
+            "function f(): void { try { return; } finally { throw 1; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY02","at":"1","start":53,"end":54,"related":[{"at":"throw 1;","start":47,"end":55}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "both the block and the handler have to end with a result",
+      "cases": [
+        {
+          "name": "both-block-handler-have-end-1",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function f(): int32 { try { throw new Error(\"a\"); } catch (e) { return 1; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "both-block-handler-have-end-2",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function f(): int32 { try { throw new Error(\"a\"); } catch { return 1; } finally { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "both-block-handler-have-end-3",
+          "source": [
+            "function note(): void {}",
+            "function f(): int32 { try { note(); } catch { return 1; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":83,"end":84,"related":[{"at":"int32","start":39,"end":44}]}
+          ]
+        },
+        {
+          "name": "both-block-handler-have-end-4",
+          "source": [
+            "function note(): void {}",
+            "function f(): int32 { try { note(); return 1; } catch { } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":83,"end":84,"related":[{"at":"int32","start":39,"end":44}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "nothing follows an operand that never returns",
+      "cases": [
+        {
+          "name": "nothing-follows-operand-never-returns-1",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function two(a: int32, b: int32): int32 { return a; }",
+            "function f(): int32 { two(stop(), 1); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-2",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(b: boolean): int32 { b && stop(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":136,"end":137,"related":[{"at":"int32","start":115,"end":120}]}
+          ]
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-3",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(b: boolean): int32 { stop() && b; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-4",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(b: boolean): int32 { b ? stop() : stop(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-5",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(): int32 { const x = 1 + stop(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "class O { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(o: mut<O>): int32 { o.v = 1 + stop(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-7",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(b: boolean): int32 { if (stop() && b) { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-8",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(b: boolean): int32 { while (stop() && b) { } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-9",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function stop(): never { throw new Error(\"a\"); }",
+            "function f(): int32 { -stop(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY03","at":"stop()","start":114,"end":120,"related":[]}
+          ]
+        },
+        {
+          "name": "nothing-follows-operand-never-returns-10",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function f(): never { throw new Error(\"a\"); return; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY02","at":"return;","start":86,"end":93,"related":[{"at":"never","start":56,"end":61}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import { FieldStep, type Place, type PlaceId, type Step, stepType } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { Borrow, Copy, Move, type Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
@@ -66,13 +66,6 @@ function stepAt(code: Verified, place: Place, position: uint32): Step {
     return code.body.rows.steps.at(code.body.rows.pool.at(place.steps, position));
 }
 
-function typeAfter(step: Step): TypeId {
-    if (is<FieldStep>(step)) return step.type;
-    if (is<ElementStep>(step)) return step.type;
-    if (is<ArmStep>(step)) return step.type;
-    return is<TargetStep>(step) ? step.type : step.type;
-}
-
 // What the slot or the field at the end of a place holds: a value or a loan. Elements and payloads are values.
 function contentAt(source: Source, code: Verified, place: Place): PassingMode {
     const root = place.root;
@@ -84,7 +77,7 @@ function contentAt(source: Source, code: Verified, place: Place): PassingMode {
     const step = stepAt(code, place, count - 1);
     if (!is<FieldStep>(step)) return ownedPassing;
     let type = place.type;
-    if (count > 1) type = typeAfter(stepAt(code, place, count - 2));
+    if (count > 1) type = stepType(stepAt(code, place, count - 2));
     else if (is<Id<Slot>>(root)) type = code.body.rows.slots.at(root).type;
     const layout = source.layout(type);
     if (layout === null) throw new Error("Expected a class");
