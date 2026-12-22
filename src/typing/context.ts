@@ -6,6 +6,8 @@ import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
     kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { Reach } from "./exits.js";
+import { Narrowing } from "./narrowing.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
@@ -32,12 +34,16 @@ export type Expectation = TypeId | null;
 export class Context {
     readonly bindings: borrow<Bindings, bindings>;
     headers: mut<Headers, headers>;
+    flow: Narrowing;
+    exits: Reach;
     readonly declaration: DeclarationId;
     readonly result: TypeId;
 
     constructor(bindings: Bindings, headers: mut<Headers>, declaration: DeclarationId, result: TypeId) {
         this.bindings = bindings;
         this.headers = headers;
+        this.flow = new Narrowing();
+        this.exits = new Reach();
         this.declaration = declaration;
         this.result = result;
     }

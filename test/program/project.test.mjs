@@ -1,3 +1,4 @@
+import { checkCollections } from "./collections.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
@@ -244,3 +245,5 @@ test("a transfer blames the rejected input or the escaping expression", () => {
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, site]]);
     }
 });
+
+checkCollections(check, accepted);

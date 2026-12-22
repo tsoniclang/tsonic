@@ -17,6 +17,7 @@ import { predicate } from "./conditions.js";
 import { discard, expression, granted } from "./expressions.js";
 import { Frame, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
+import { widen } from "./unions.js";
 import { install } from "./values.js";
 
 function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
@@ -88,7 +89,10 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
     frame.beginExpression();
     if (action.value !== null) {
         const mode = frame.output.access;
-        const value = granted(frame, rows, action.value, mode);
+        const source = rows.expressions.at(action.value);
+        const input = granted(frame, rows, action.value, mode);
+        const type = frame.output.type;
+        const value = widen(frame, source, source.type, type, input);
         if (frame.stopped()) return;
         const result = frame.result;
         install(frame, origin, result, value);

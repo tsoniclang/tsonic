@@ -3,25 +3,28 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import { FieldHeader, type Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { expandOrigins } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
+import type { Layouts } from "./layouts.js";
 import { LoanPosition } from "../verify/evidence.js";
 
 // Signature paths use declarations. Body projections use the corresponding field numbers.
 class Positions {
     private readonly paths: List<LoanPath>;
     private readonly descriptions: List<LoanPosition>;
+    private readonly hidden: List<TypeId | null>;
     private readonly offsets: Uint32Vector;
     private readonly fields: Uint32Vector;
     private readonly steps: PairIndex;
     private readonly leaves: PairIndex;
 
-    constructor(bindings: Bindings, headers: Headers, paths: owned<List<LoanPath>>) {
+    constructor(bindings: Bindings, headers: Headers, type: TypeId, paths: owned<List<LoanPath>>) {
+        let hidden = createList<TypeId | null>();
         let descriptions = createList<LoanPosition>();
         let offsets = new Uint32Vector(0xffff_ffff);
         let fields = new Uint32Vector(0xffff_ffff);
@@ -31,19 +34,25 @@ class Positions {
             const path = rowAt(paths, i);
             offsets.append(fields.count());
             let cleanup = false;
+            let inner: TypeId | null = type;
             let prefix: uint32 = 0;
             for (let j: uint32 = 0; j < path.fields.count(); j += 1) {
                 const field = path.fields.at(j);
                 const owner = bindings.parent(field);
                 if (owner === null) throw new Error("Missing loan field owner");
                 if (headers.dropHook(owner) !== null) cleanup = true;
+                const member = headers.at(field);
+                if (inner === null || !is<FieldHeader>(member)) throw new Error("Invalid loan field path");
+                inner = member.access.value() ? headers.component(inner, field) : null;
                 fields.append(bindings.fieldPosition(owner, field));
                 const next = steps.count() + 1;
                 prefix = steps.insert(prefix, field.position, next) ?? next;
             }
             leaves.insert(prefix, 0, i);
+            appendRow(hidden, inner);
             appendRow(descriptions, new LoanPosition(new PassingMode(path.access), cleanup, path.fields.count()));
         }
+        this.hidden = move(hidden);
         this.paths = move(paths);
         this.descriptions = move(descriptions);
         this.offsets = move(offsets);
@@ -53,7 +62,13 @@ class Positions {
     }
 
     count(): uint32 { return rowCount(this.paths); }
-    at(position: uint32): LoanPosition { return rowAt(this.descriptions, position); }
+    at(position: uint32, layouts: Layouts): LoanPosition {
+        const row: LoanPosition = rowAt(this.descriptions, position);
+        const hidden: TypeId | null = rowAt(this.hidden, position);
+        if (hidden === null || !layouts.readsLoans(hidden)) return row;
+        return new LoanPosition(row.access, true, row.depth);
+    }
+
     field(position: uint32, depth: uint32): uint32 { return this.fields.at(this.offsets.at(position) + depth); }
 
     result(binding: ResultBinding, row: uint32): uint32 {
@@ -104,7 +119,7 @@ export class Loans {
         }
         if (!reports.admitWork(chargePublication, rowCount(paths), site)) return false;
         this.lookup.insert(type.position, 0, rowCount(this.stored) + 1);
-        appendRow(this.stored, new Positions(bindings, headers, move(paths)));
+        appendRow(this.stored, new Positions(bindings, headers, type, move(paths)));
         return true;
     }
 

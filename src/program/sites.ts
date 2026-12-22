@@ -125,7 +125,7 @@ export class BodyEvidence implements Evidence {
     loanCount(type: TypeId): uint32 { return this.demand.promises.loans.count(type); }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        return this.demand.promises.loans.at(type).at(position);
+        return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {

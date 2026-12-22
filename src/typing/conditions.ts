@@ -1,9 +1,9 @@
 import type { Reports } from "../diagnostics/reports.js";
-import { is, type mut } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindBoolean, kindNever, kindString, kindVoid, numeric } from "../types/domains.js";
+import { kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
 import { compareText, compareTruth, type CompareSubject } from "../types/operators.js";
-import { accepts } from "../types/relations.js";
+import { accepts, joinAbsence } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Context } from "./context.js";
@@ -19,16 +19,34 @@ export function condition(context: Context, operand: TypedExpression, reports: m
 }
 
 
-export function choiceType(context: Context, node: NodeId, first: TypedExpression, second: TypedExpression,
+export class ChoiceSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly expected: TypeId | null;
+
+    constructor(node: NodeId, expected: TypeId | null) {
+        this.node = node;
+        this.expected = expected;
+    }
+}
+
+export function choiceType(context: mut<Context>, request: ChoiceSite, first: TypedExpression, second: TypedExpression,
     reports: mut<Reports>): TypeId | null {
     if (is<Faulty>(first.meaning) || is<Faulty>(second.meaning)) return null;
     const types = context.headers.types();
-    const site = context.bindings.syntax().span(node);
+    const site = context.bindings.syntax().span(request.node);
     if (accepts(types, first.type, second.type, reports, site)) return first.type;
     if (reports.stopped()) return null;
     if (accepts(types, second.type, first.type, reports, site)) return second.type;
     if (reports.stopped()) return null;
-    return invalidOperand(context, second, typeName(types.kind(first.type)), first.node, reports);
+    const expected = request.expected;
+    if (expected !== null && types.kind(expected).same(kindUnion)
+        && accepts(types, expected, first.type, reports, site) && accepts(types, expected, second.type, reports, site)) {
+        return expected;
+    }
+    if (reports.stopped()) return null;
+    const joined = joinAbsence(context.headers.editTypes(), first.type, second.type, reports, site);
+    if (joined !== null || reports.stopped()) return joined;
+    return invalidOperand(context, second, typeName(context.headers.types().kind(first.type)), first.node, reports);
 }
 
 export function equality(context: Context, left: TypedExpression, right: TypedExpression,

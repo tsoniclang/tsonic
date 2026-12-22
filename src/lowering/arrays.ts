@@ -1,0 +1,92 @@
+import { ArrayBuild, ArrayFill } from "../core/build.js";
+import { Bound, Compare, Convert } from "../core/compute.js";
+import { Choose } from "../core/control.js";
+import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
+import { ElementStep, type Taken } from "../core/place.js";
+import type { SlotId } from "../core/slot.js";
+import { domainUInt32 } from "../names/standard.js";
+import { NumericBits } from "../platform/bits.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { List } from "../platform/list.js";
+import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
+import { modeExact, relationLess } from "../types/operators.js";
+import { Scalar } from "../types/value.js";
+import type { TypedRows } from "../typing/body.js";
+import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
+import { argumentsOf } from "./calls.js";
+import type { Frame } from "./frame.js";
+import { widen } from "./unions.js";
+import { constant, install, operand } from "./values.js";
+
+function unsigned(frame: mut<Frame>, n: uint32): Taken {
+    const type = frame.targets.primitive(kindUInt32);
+    return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
+}
+
+export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
+    values: mut<List<Taken | null>>): SlotId | null {
+    const inputs = argumentsOf(frame, array.count, values);
+    if (inputs === null) return null;
+    const result = frame.temporary(row.type);
+    const site = new Origin(row.node, roleWritten);
+    if (array.fill) frame.emit(site, new ArrayFill(result, row.type));
+    else frame.emit(site, new ArrayBuild(result, row.type, inputs));
+    return result;
+}
+
+// Evaluate and check the index before evaluating the next step or the value of a store.
+export class Snapshot implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly element: Element;
+
+    constructor(id: ExpressionId, element: Element) {
+        this.id = id;
+        this.element = element;
+    }
+
+    save(frame: mut<Frame>, rows: TypedRows, value: Taken): void {
+        const part = this.element;
+        const row = rows.expressions.at(this.id);
+        const index = part.known === null ? value : unsigned(frame, part.known);
+        const bound = part.bound;
+        if (bound !== null) {
+            const size = frame.targets.size(bound);
+            const length = unsigned(frame, size);
+            const left = operand(frame, index);
+            const right = operand(frame, length);
+            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right));
+        }
+        const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
+        frame.remember(this.id, step);
+    }
+}
+
+// The success edge proves the number is a Fin. On failure the factory returns absence.
+export function finite(frame: mut<Frame>, row: TypedExpression, from: FinFrom, value: Taken | null): Taken | null {
+    if (value === null) return null;
+    const size = frame.targets.size(from.extent);
+    const length = unsigned(frame, size);
+    const index = operand(frame, value);
+    const limit = operand(frame, length);
+    const logical = frame.targets.primitive(kindBoolean);
+    const valid = frame.temporary(logical);
+    const condition = new Origin(row.node, roleCondition);
+    frame.emit(condition, new Compare(valid, relationLess, domainUInt32, index, limit));
+    const result = frame.temporary(row.type);
+    const site = new Origin(row.node, roleResult);
+    frame.arm();
+    const converted = frame.temporary(from.finite);
+    frame.emit(site, new Convert(converted, domainUInt32, domainUInt32, modeExact, index));
+    const present = widen(frame, row, from.finite, row.type, converted);
+    install(frame, site, result, present);
+    const yes = frame.end();
+    frame.arm();
+    const absence = frame.targets.primitive(kindAbsence);
+    const empty = constant(frame, absence, Scalar.absent());
+    const missing = widen(frame, row, absence, row.type, empty);
+    install(frame, site, result, missing);
+    const no = frame.end();
+    const test = frame.builder.place(valid);
+    frame.emit(condition, new Choose(test, yes, no));
+    return result;
+}

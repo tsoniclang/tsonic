@@ -1,5 +1,5 @@
 import { move, type borrow, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Id } from "./id.js";
 
 // Each analysis fills its own dense facts in the arena's insertion order.
@@ -12,6 +12,11 @@ export class Table<Key, Value> {
 
     append(this: mut<Table<Key, Value>>, value: owned<Value>): void {
         appendRow(this.facts, move(value));
+    }
+
+    // Only the unpublished suffix of a speculative pass may be discarded.
+    pop(this: mut<Table<Key, Value>>): origins<Value, this> {
+        return popRow(this.facts);
     }
 
     at(key: Id<Key>): borrow<Value, this> {

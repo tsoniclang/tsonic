@@ -1,17 +1,18 @@
 import { Id } from "../base/id.js";
-import { type ConstantId, ScalarConstant, TextConstant } from "../core/constant.js";
+import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "../core/constant.js";
 import { Origin } from "../core/origin.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { is, type mut } from "../platform/core.js";
-import { kindNever, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindNever, kindVoid } from "../types/domains.js";
 import { type TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { Frame } from "./frame.js";
 
 export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | string): ConstantId {
     if (is<string>(value)) return frame.constants.add(new TextConstant(value));
+    if (value.kind.same(kindAbsence)) return frame.constants.add(new AbsentConstant(type));
     return frame.constants.add(new ScalarConstant(type, value));
 }
 

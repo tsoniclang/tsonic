@@ -13,7 +13,7 @@ import { kindUInt32, kindVoid } from "../types/domains.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type Context, unwritten } from "./context.js";
-import { Building, DirectCall, Faulty, Projection, type TypedExpression } from "./expressions.js";
+import { Building, DirectCall, Faulty, Projection, View, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
@@ -75,20 +75,25 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
     const mode = annotation !== null ? new PassingMode(context.headers.loanAccess(annotation))
         : is<DirectCall>(value.meaning) ? rights(context, rows, value).content : ownedPassing;
-    if (!new Grant(mode, type, null).accepts(context, rows, value, reports)) return null;
-    if (!mode.owned() && !lasting(context, rows, expression, reports)) return null;
+    const grant = new Grant(mode, type, null);
+    const input = grant.source(rows, expression);
+    if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) return null;
+    if (!mode.owned() && !lasting(context, rows, input, reports)) return null;
+    if (mode.mutable()) context.flow.exclusive(rows, input, syntax.span(source), reports);
     const mutable = data.role.same(localLet) && !mode.read();
     const local = new Local(name, spelling(syntax, name), type, mode, mutable);
     const id = rows.locals.declare(node, local);
     if (!mutable) rows.known.bind(id, expression);
-    return new Declaration(id, expression);
+    return new Declaration(id, input);
 }
 
 export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
     reports: mut<Reports>): Store | Update | null {
     const target = data.target.of(node);
-    const id = checkExpression(context, rows, new Request(target, null, false), reports);
-    if (id === null) return null;
+    const checked = checkExpression(context, rows, new Request(target, null, false), reports);
+    if (checked === null) return null;
+    const view = rows.expressions.at(checked).meaning;
+    const id = is<View>(view) && data.operator.same(simpleAssignment) ? view.base : checked;
     const left: TypedExpression = rows.expressions.at(id);
     if (is<Faulty>(left.meaning)) return null;
     const access = rights(context, rows, left);
@@ -105,6 +110,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     if (operator === null) {
         if (!initial && !new Grant(ownedPassing, left.type, null).accepts(context, rows, value, reports)) return null;
         if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
+        context.flow.invalidate(rows, id, context.bindings.syntax().span(target), reports);
         return new Store(id, expression);
     }
     const selected = arithmetic(context, new ArithmeticRequest(operator, null, false), left, value, reports);

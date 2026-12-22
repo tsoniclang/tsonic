@@ -244,13 +244,13 @@ Before part 2 runs, verify production sources with 0.2.0 and run the stage and a
 
 1. base, source, diagnostics, syntax, names, types, signatures: complete
 2. functions, numbers, strings, locals, branches, loops: public library and application running
-3. classes, fields, constructors, moves, copies, borrows, origins, releases
+3. classes, fields, constructors, moves, copies, borrows, origins, releases: running through JavaScript
 4. unions, narrowing, coalescing, fixed arrays
 5. generics, interfaces, instances, overloads, operators
 6. closures, retention
 7. constants and compile-time evaluation
-8. try, throw, finally, using, finish
-9. tasks, generators, locks, thread transfer, external modules
+8. try, throw, finally, finish
+9. tasks, generators, locks, using, thread transfer, external modules
 10. the compiler compiles itself; Tsumo; speed; specification; tests of internals rewritten
 
 The JavaScript tree, printer, runtime and project are built at the same time as parts 1 and 2. A part is tested as a whole when it is complete.

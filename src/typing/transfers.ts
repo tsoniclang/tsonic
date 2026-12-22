@@ -12,7 +12,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, Choice, DirectCall, type ExpressionId, Faulty, Projection, Read, Transfer, type TypedExpression } from "./expressions.js";
+import { Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, View, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -58,7 +58,9 @@ export class Explicit implements ImplicitlyCopyable {
 function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
     const form = value.meaning;
     const access = rights(context, rows, value);
-    if (access.content.owned() && !is<Read | Building | Projection>(form)) return true;
+    if (is<Present>(form)) {
+        if (form.temporary) return true;
+    } else if (access.content.owned() && !is<Read | Building | Element | Projection | View>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
@@ -88,7 +90,19 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const form = value.meaning;
         if (is<Read | Building>(form)) continue;
+        if (is<Present>(form)) {
+            pending.append(form.source);
+            continue;
+        }
+        if (is<Element>(form)) {
+            pending.append(form.base);
+            continue;
+        }
         if (is<Projection>(form)) {
+            pending.append(form.base);
+            continue;
+        }
+        if (is<View>(form)) {
             pending.append(form.base);
             continue;
         }
@@ -109,7 +123,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
                     if (origin.carried) continue;
                     const input = origin.parameter;
                     const slot: uint32 = input === null ? 0 : header.receiver === null ? input : input + 1;
-                    pending.append(rows.argument(form, slot));
+                    pending.append(rows.argument(form.first, slot));
                 }
                 continue;
             }
@@ -131,6 +145,13 @@ export class Grant implements ImplicitlyCopyable {
         this.parameter = parameter;
     }
 
+    // An exclusive request for the entire wrapper can replace it even on a narrowed path.
+    source(rows: TypedRows, id: ExpressionId): ExpressionId {
+        const view = rows.expressions.at(id).meaning;
+        if (this.mode.mutable() && is<View>(view) && rows.expressions.at(view.base).type.same(this.type)) return view.base;
+        return id;
+    }
+
     accepts(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
         const choice = value.meaning;
         if (!is<Choice>(choice) || (this.parameter !== null && !this.mode.owned())) {
@@ -146,6 +167,8 @@ export class Grant implements ImplicitlyCopyable {
             if (is<Choice>(next)) {
                 alternatives.append(next.no);
                 alternatives.append(next.yes);
+            } else if (this.mode.owned() && is<Present>(next) && is<Choice>(rows.expressions.at(next.source).meaning)) {
+                alternatives.append(next.source);
             } else if (!this.direct(context, rows, arm, reports)) {
                 valid = false;
                 if (reports.stopped() || this.parameter !== null || !this.mode.owned()) return false;
@@ -160,9 +183,15 @@ export class Grant implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const site = syntax.span(value.node);
         const access = rights(context, rows, value);
+        const meaning = value.meaning;
+        if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || (is<View>(meaning) && !meaning.payload))) {
+            const parameter = this.parameter;
+            reports.report(Finding.plain(issueACCESS02, site, parameter === null ? null : syntax.span(parameter)));
+            return false;
+        }
         if (this.parameter === null) {
             if (this.mode.mutable() ? access.writable
-                : is<Read | Projection | Building>(value.meaning) || !access.content.owned()) return true;
+                : is<Read | Projection | Element | Building | View | Present>(value.meaning) || !access.content.owned()) return true;
             reports.report(Finding.plain(issueLOAN01, site, null));
             return false;
         }
