@@ -1,0 +1,184 @@
+# Low-level design, part 6: closures and retention
+
+This part covers arrows with their captured places, calls of function values, and what a function keeps of its inputs.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/arrows (not written yet) | The signature of an arrow from its written parts and its context, and the arm of a union that supplies the context | The body, the choice between overloads |
+| typing/enclosing (not written yet) | The names around an arrow as locals of its body: type, access, known value, and whether a call of a function only reads | Which places are captured |
+| typing/captures (not written yet) | The places that a body needs from outside, with the access to each | Whether the outer body may give that access |
+| typing/callables (not written yet) | Whether a call of a function expression changes what it captured, where such a function can go, and the target of a call through a value | Selection among declarations |
+| lowering/closures (not written yet) | `ClosureBuild` with its captured values, the root of a captured place in the body, and calls through a value | Access rules |
+| verify/demands (not written yet) | The graph over all bodies: nodes, edges, findings that wait for a node, and the solver. It moves here from `verify/replacement`. | What a node stands for |
+| verify/retention (not written yet) | Which owned inputs a function keeps | Loans inside one body |
+
+`typing/check` checks the body of an arrow with the same `Checker` as a function. `names/captures` already gives the occurrences of outer names for each arrow, also through arrows in between.
+
+## 2. Data
+
+| Type | Fields | Meaning |
+| --- | --- | --- |
+| `ArrowValue` in typing/expressions | body, first, count, moving | The position of the body in `TypedRows.arrows`, and the run of its captures |
+| `CapturedPlace` in typing/captures | source, access, region | The place as an expression of the outer body, what the arrow needs, and the same place in the body of the arrow |
+| `ValueCall` in typing/expressions | callee, first, count, exclusive | A call of a function value |
+| `FunctionReference` in typing/expressions | target | A declared function used as a value |
+| `Lowered` in lowering/lower | body, closures | The body of a function and the bodies of all arrows inside, in the order of their nodes |
+
+Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an expression of the outer body. So an attempt can check an arrow and discard it, and a repeated loop round discards it with its other rows.
+
+`TypedRows` gets three more tables next to `failing`, with the same `rewind`: the places that are changed, the function expressions whose call changes a capture, and the arrows.
+
+Locals of an arrow are its parameters, then the names from outside, then its own. Core has the same order: inputs, captures, locals.
+
+`ClosureBuild.body` counts from the first closure of the function that contains it. `program` adds the position at which it publishes the closures of this instance, as it does for other keys of a template. So an arrow in a generic function has one row for each instance.
+
+## 3. The signature of an arrow
+
+1. A parameter takes its written type and access. Otherwise it takes those of the context. The result does the same. The context is a function type with the same number of parameters.
+2. If a part is not written and the context is a union, each arm is tried. An arm fits if the signature formed with it is the arm itself. Exactly one arm has to fit.
+3. An arrow with all parts written needs no context. It keeps its own type, and the normal conversion to the destination follows.
+4. ARROW01 is at the first parameter without a type, at the arrow if the result is missing, and at the arrow if a union does not decide.
+
+`typing/arrows` has two functions: `written(context, node)` for the parts that stand in the source, and `signature(context, node, expected)`. Selection in part 5 uses both. It does not look into an arrow by itself.
+
+## 4. The body of an arrow
+
+The body starts with an empty `Narrowing` and empty `Routes`. `break` and `continue` do not reach a loop outside (LOOP01), and `return` belongs to the arrow. A name from outside has its declared type. What a test outside has shown does not hold inside, because the arrow can run later:
+
+    if (w !== null) { const k = (): int32 => w.n; }       // FIELD04, as in 0.2.0
+
+The value of a `const` outside is known inside. An expression as the body is a `Return` with the arrow as origin. A name whose declaration has not been reached is LOCAL01 at its use.
+
+`this` in an arrow is the receiver of the method around it. In a constructor it cannot be captured (FIELD03 at `this`), because the object is not complete.
+
+## 5. Captures
+
+A capture is a place, not a name. For every use of an outer name the place is the longest path of fields and known elements that the expression has. It ends before an index that is not known and before an arm of a union. If the body also uses a parent of this place, the parent is captured and covers both. Captures are in the order of their first use in the source.
+
+    let k = (): void => { p.n = 2; };  p.m = 3;  k();              // allowed: only p.n is captured
+    let k = (): void => { p.n = 2; see(p.n); };  see(p.n);  k();   // LOAN02 at k()
+
+The access is the strongest one that the body needs:
+
+| Use in the body | Access |
+| --- | --- |
+| read, copy | read |
+| write, a loan for change, a call that changes a capture | change |
+| `move`, or an owned capture of a moving arrow inside | take |
+
+Typing already reports each change of a place to `context.flow` (`assign`, `invalidate`, `exclusive`), with the expression of the place. This is where it is recorded. `Explicit` records a move. There is no second walk over the syntax.
+
+After the body, `typing/captures` makes one expression in the outer body for each captured place. This is an ordinary use there. If the outer body is an arrow too, it captures the place by the same rule. If the access is a change, the outer facts about this place end.
+
+**A plain arrow** borrows each place. A loan for change follows the rules of `mut` arguments in the outer body. Taking is ARROW02 at the `move`, with the declaration of the name.
+
+**`move(arrow)`** takes every place by a `Move`, also a number. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. A value that has to be finished cannot be taken (ARROW02), because a closure has no point where somebody finishes it. If a field is taken, the object has a hole like after any move of a field.
+
+**After each call the captures are whole again.** On every edge out of the root scope of an arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. This is a rule of `verify/ownership`, for the captured slots with an owned content.
+
+LOCAL01, MOVE02, LOAN02 and ACCESS03 at the arrow need nothing new: a capture is a `Borrow` or a `Move` in the outer body.
+
+## 6. Functions that change what they captured
+
+A call of such a function needs exclusive access to the function. Its type does not say so. So it can only be where a caller knows it:
+
+| Allowed | |
+| --- | --- |
+| the initializer or a new value of an own `let` local whose type is this function type | |
+| the callee of a call | |
+| an argument for a `mut` parameter of this function type | from a local or as a temporary |
+| a capture of `move(arrow)` | then this arrow changes a capture too |
+| an operand of `move`, an arm of `?:` or `??`, a statement that ignores it | the question passes to the whole expression |
+
+Everything else is ARROW02 at the expression: a `const`, a parameter without `mut`, an owned parameter, a field, an element, a union, the result, a captured name, and a store through a loan. The related position is the arrow, or the declaration of the local if the function comes from one.
+
+The expression itself says whether its call changes a capture:
+
+- an arrow with a capture that it changes, or an owned capture that its body changes,
+- a loan `mut<F>`, because its owner can have put such a function there,
+- a `let` local, as long as its current value can be such a function,
+- a conditional with such an arm.
+
+**The current value of a `let` local** uses the facts that typing has. A function type is not a union, so its place has no fact today. Now a fact at the place of a `let` local, with its own type, means that a call only reads. A new value sets it or removes it. Lending the local for change leaves it, because a callee cannot store a changing function through a loan. After a join it holds if it held on both paths, which is what the existing `merge` does. Loops, handlers and finalizers need nothing new:
+
+    let k = reader;  while (b) { run(k); k = writer; }     // ARROW02 at run(k), found in the second round
+    let k = writer;  k = reader;  run(k);                  // allowed
+
+## 7. Calls through a value
+
+The callee is evaluated before the arguments and is held until the call. It is a loan of the place, for change if the call changes a capture. A computed function is a temporary. The arguments follow the modes of the function type like those of a declared function. The result has the origins of the type. A call through a value can always fail (part 8). CALL01 is at a callee that is not a function, CALL02 at a wrong number of arguments.
+
+A `Call` with a `ValueTarget` uses the slot of the callee. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
+
+A declared function as a value is a `FunctionConstant`. A generic or overloaded one needs a context that selects one (BODY05, part 5).
+
+## 8. Retention
+
+A function **keeps** an owned input if loans inside it can get to a place that outlives the call without the result saying so. Those places are:
+
+- a field of a `@reference` object, and the content of `Shared`, `Mutex` and `Atomic`,
+- an owned argument of a function value or an interface method, unless the origins of its result name every loan of this argument,
+- an owned argument of an external function that is declared to keep it,
+- a task or a sequence, which holds its inputs while it is suspended (part 9),
+- an owned argument that the called function keeps.
+
+A kept value must not depend on anything:
+
+    function store(v: owned<View>): View { new Box(copy(v)); return move(v); }    // keeps v
+    store(new View(x));                                  // ORIGIN02 at the argument, with x
+    const f: (v: owned<View>) => View = store;           // ORIGIN02 at store, with v
+
+The second error is needed because the type says that the result carries the loans of `v`, and a caller of `f` trusts that. If the result does not name them, the caller has to give an independent value anyway, and the conversion is allowed.
+
+**In one body.** `verify/loans` looks at each entry of a kept value. An entry in storage of this body, or behind an input that is a loan, is ORIGIN02. An entry that comes from an owned input makes this body keep that input. An owned capture counts as an input of the arrow.
+
+**Over all bodies.** `verify/retention` has one node for each owned input of a function or an arrow. Bodies add to it in any order: this input is kept, this input is kept if that one is, or a finding if that input is kept. After the last body `solve` goes back from the kept inputs over the calls. `verify/replacement` needs the same graph. So the graph moves to `verify/demands`, and both use it: a node is a share there and an input here. Findings are reported in the order of the source.
+
+`Evidence` gets three questions: `persistent(place step)` for a write, `keeps(target, input)` for external functions and built-in operations, and `covered(callee, input)` for a function type.
+
+## 9. Core, facts and evaluation
+
+`ClosureBuild` and its `Capture` stay as they are. For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
+
+| Fact | Rule |
+| --- | --- |
+| `capture(closure, position).written` | The body of the arrow writes the slot or something below it, lends it for change, or moves out of it. For a loan this is its mode. |
+| `capture(closure, position).escapes` | The closure can be used after the scope of its `ClosureBuild` has ended: it is returned, stored in a field, an element or a union, given to an owned input, taken by another closure that escapes, or it is in a local of an outer scope. A closure that is only called or lent does not escape. |
+
+`escapes` lets a target keep the environment in the frame. It is never a reason for a finding. `verify/publish` computes both after the walk.
+
+A closure releases its owned captures, the last one first (03, section 3). If one of them has a hook, the function value has loans that its release reads. `evaluate` has all operations already.
+
+A moving arrow keeps the loans that its captured values contain. Returning it needs origins that cover them, else ORIGIN02. A plain arrow can be returned if its places belong to the inputs that the result names. If the result names none and there is exactly one possible input, the signature has inferred it (01).
+
+## 10. Rules
+
+| Rules | Decided in |
+| --- | --- |
+| R062–064, R098, R099, R203 | syntax, names, and section 4 |
+| R215, R257–259 | typing/arrows |
+| R272, R283, R296 | typing/callables with typing/calls |
+| R305, R351, R352 | typing/captures, and the capture as an ordinary use |
+| R353, R355 | verify/loans, verify/ownership |
+| R354 | typing/callables |
+| R346–348 | verify/retention |
+| R366, R367 | typing/captures (no obligation in a closure), verify/ownership |
+| R386, R393 | lowering/closures and program |
+
+R246, R247, R253 and R254 (equations from arrows) stay with part 5, R379 (a closure that goes to another thread) with part 9.
+
+Differences from 0.2.0: returning an arrow that changes a local gives ARROW02, not ORIGIN02, because both hold and typing comes first. For `const k = move(j)` with a changing function in `j`, the related position is the declaration of `j`, not the arrow that was stored in it.
+
+## 11. Tests
+
+- `test/cases/corpus/closures/captures.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
+- `test/cases/corpus/closures/retention.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
+- `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for `written` and `escapes`, and for the graph with bodies in both orders.
+- `test/program`: closures of a function with two instances, and an arrow inside an arrow.
+- Random functions with closures, compared with 0.2.0 like those of part 8. Changing a rule on purpose has to fail a test.
+
+## 12. Open
+
+None in this part. Part 5 supplies the context for arguments of generic calls.
