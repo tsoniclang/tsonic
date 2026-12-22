@@ -42,9 +42,11 @@ export class Components {
             while (rowCount(visits) !== 0) {
                 let visit = editLast(visits);
                 if (visit.edge < closure.syntax.file(visit.file).parsed.pathCount()) {
-                    const target = closure.target(visit.file, visit.edge);
+                    const edge = closure.target(visit.file, visit.edge);
                     visit.edge += 1;
-                    if (target === null || target === "Core" || target === "Collections" || target === "Resources" || finished.at(target) !== 0) continue;
+                    if (edge === null || edge.file === null) continue;
+                    const target = edge.file;
+                    if (finished.at(target) !== 0) continue;
                     const order = discovered.at(target);
                     if (order === 0) {
                         serial += 1;

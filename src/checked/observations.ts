@@ -7,7 +7,7 @@ import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
 import type { Headers } from "../signatures/headers.js";
-import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { coreModule, collectionsModule, resourcesModule, definingModule, type CoreDeclaration, type NumericKind, type StandardModule as Library, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { PassingMode, TypeKind, Types } from "../types/formation.js";
@@ -54,13 +54,22 @@ export class CheckedRoot {
     }
 }
 
+type StandardModule = "Core" | "Collections" | "Resources";
+
+function standardName(library: Library): StandardModule {
+    if (library.same(coreModule)) return "Core";
+    if (library.same(collectionsModule)) return "Collections";
+    if (library.same(resourcesModule)) return "Resources";
+    throw new Error("Unknown standard module");
+}
+
 export class CheckedCore {
     readonly #definition: CoreDeclaration;
 
     constructor(definition: CoreDeclaration) { this.#definition = definition; }
 
     name(): string { return this.#definition.name; }
-    module(): StandardModule { return definingModule(this.#definition); }
+    module(): StandardModule { return standardName(definingModule(this.#definition)); }
     kind(): CoreDeclaration["kind"] { return this.#definition.kind; }
     domain(): NumericKind {
         if (this.#definition.kind !== "Scalar") throw new Error("Not a scalar");
@@ -78,13 +87,14 @@ export class CheckedLink {
     }
 
     standardModule(): StandardModule | null {
-        const module = this.#binding.module;
-        return module === "Core" || module === "Collections" || module === "Resources" ? module : null;
+        const library = this.#binding.module.library;
+        return library === null ? null : standardName(library);
     }
 
     source(): ModuleRef {
-        if (this.#binding.module === "Core" || this.#binding.module === "Collections" || this.#binding.module === "Resources") throw new Error("Not a source module");
-        return issueCredential(this.#data.refs.module, this.#binding.module);
+        const file = this.#binding.module.file;
+        if (file === null) throw new Error("Not a source module");
+        return issueCredential(this.#data.refs.module, file);
     }
 
     typeCore(): CoreRef | null {

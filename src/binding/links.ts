@@ -6,7 +6,7 @@ import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List 
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Closure, ModuleTarget } from "./closure.js";
+import { type Closure, Destination, type ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 
 export class TypeBinding implements ImplicitlyCopyable {
@@ -223,11 +223,11 @@ class Targets implements ImplicitlyCopyable {
 }
 
 export class NamedLink implements ImplicitlyCopyable {
-    readonly module: uint32 | StandardModule;
+    readonly module: Destination;
     readonly type: TypeBinding | CoreType | null;
     readonly value: ModuleValue | null;
 
-    constructor(module: uint32 | StandardModule, type: TypeBinding | CoreType | null, value: ModuleValue | null) {
+    constructor(module: Destination, type: TypeBinding | CoreType | null, value: ModuleValue | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;
@@ -251,7 +251,7 @@ class Edge implements ImplicitlyCopyable {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly;
-        this.key = source === null || source === "Core" || source === "Collections" || source === "Resources" ? null : syntax.file(source).findName(syntax.spelling(this.requested));
+        this.key = source === null || source.file === null ? null : syntax.file(source.file).findName(syntax.spelling(this.requested));
     }
 }
 
@@ -355,7 +355,7 @@ export class Links {
             const typed = kind === "TypeImport" || kind === "TypeExport";
             const count = syntax.childCount(item);
             const remote = syntax.kind(syntax.child(item, count - 1)) === "ModulePath";
-            const source = remote ? closure.target(position, path) : position;
+            const source = remote ? closure.target(position, path) : Destination.source(position);
             if (remote) path += 1;
             const end = remote ? count - 1 : count;
             for (let slot: uint32 = 0; slot < end; slot += 1) {
@@ -401,8 +401,8 @@ export class Links {
                 editRow(this.groups, position).failed = true;
                 continue;
             }
-            const answer = edge.source === "Core" || edge.source === "Collections" || edge.source === "Resources"
-                ? heads.intrinsic(edge.source, syntax.spelling(edge.requested))
+            const answer = edge.source.library !== null
+                ? heads.intrinsic(edge.source.library, syntax.spelling(edge.requested))
                 : target !== null ? rowAt(this.groups, target).answer
                 : edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
             if (!this.join(syntax, heads, position, edge, edge.source, answer, reports)) return false;
@@ -411,11 +411,11 @@ export class Links {
     }
 
     private join(this: mut<Links>, syntax: Syntax, heads: Heads, position: uint32, edge: Edge,
-        source: uint32 | StandardModule, available: Targets | null, reports: mut<Reports>): boolean {
+        source: Destination, available: Targets | null, reports: mut<Reports>): boolean {
         let group = editRow(this.groups, position);
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
-            if (source !== "Core" && source !== "Collections" && source !== "Resources" && !syntax.file(source).parsed.complete()) return true;
+            if (source.file !== null && !syntax.file(source.file).parsed.complete()) return true;
             const hidden = edge.key === null ? null : heads.definition(syntax, heads.direct(syntax, edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
             return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));

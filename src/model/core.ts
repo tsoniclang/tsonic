@@ -6,12 +6,26 @@ export function unreachable(_alternative: never): never {
     throw new Error("Unhandled alternative");
 }
 
-export type StandardModule = "Core" | "Collections" | "Resources";
+export class StandardModule implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    private constructor(code: uint32) { this.code = code; }
+
+    static core(): StandardModule { return new StandardModule(0); }
+    static collections(): StandardModule { return new StandardModule(1); }
+    static resources(): StandardModule { return new StandardModule(2); }
+
+    same(other: StandardModule): boolean { return this.code === other.code; }
+}
+
+export const coreModule = StandardModule.core();
+export const collectionsModule = StandardModule.collections();
+export const resourcesModule = StandardModule.resources();
 
 export function standardModule(specifier: string): StandardModule | null {
-    if (specifier === "tsonic/core") return "Core";
-    if (specifier === "tsonic/resources") return "Resources";
-    if (specifier === "tsonic/collections") return "Collections";
+    if (specifier === "tsonic/core") return coreModule;
+    if (specifier === "tsonic/resources") return resourcesModule;
+    if (specifier === "tsonic/collections") return collectionsModule;
     return null;
 }
 
@@ -268,8 +282,8 @@ export type CoreDeclaration = CoreValue | CoreType;
 export type CoreValue = Resource | Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | UnsafeOperation | Scalar | OverflowScope | CoreDecorator;
 
 export function definingModule(binding: CoreDeclaration): StandardModule {
-    if (binding.kind === "Resource") return "Resources";
-    return binding.kind === "Collection" ? "Collections" : "Core";
+    if (binding.kind === "Resource") return resourcesModule;
+    return binding.kind === "Collection" ? collectionsModule : coreModule;
 }
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
@@ -349,6 +363,6 @@ export class CoreCatalog {
         const slot = this.names.lookup(name);
         if (slot === null) return null;
         const definition = this.at(slot);
-        return definingModule(definition) === module ? definition : null;
+        return definingModule(definition).same(module) ? definition : null;
     }
 }

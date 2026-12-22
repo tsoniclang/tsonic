@@ -1,7 +1,7 @@
 import { standardModule, type StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { AdmittedProject } from "../project/input.js";
@@ -9,7 +9,20 @@ import { parseModule } from "../syntax/declarations.js";
 import { type ParsedFile, Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
-export type ModuleTarget = uint32 | StandardModule | null;
+export class Destination implements ImplicitlyCopyable {
+    readonly file: uint32 | null;
+    readonly library: StandardModule | null;
+
+    private constructor(file: uint32 | null, library: StandardModule | null) {
+        this.file = file;
+        this.library = library;
+    }
+
+    static source(position: uint32): Destination { return new Destination(position, null); }
+    static standard(module: StandardModule): Destination { return new Destination(null, module); }
+}
+
+export type ModuleTarget = Destination | null;
 
 export class Closure {
     readonly syntax: Syntax;
@@ -17,8 +30,8 @@ export class Closure {
 
     constructor(syntax: owned<Syntax>, edges: owned<List<List<ModuleTarget>>>) {
         if (rowCount(edges) !== syntax.fileCount()) throw new Error("Incomplete dependency graph");
-        this.syntax = syntax;
-        this.edges = edges;
+        this.syntax = move(syntax);
+        this.edges = move(edges);
     }
 
     target(file: uint32, edge: uint32): ModuleTarget {
@@ -31,8 +44,8 @@ export class DiscoveredProject {
     readonly roots: Uint32Vector;
 
     constructor(closure: owned<Closure>, roots: owned<Uint32Vector>) {
-        this.closure = closure;
-        this.roots = roots;
+        this.closure = move(closure);
+        this.roots = move(roots);
     }
 }
 
@@ -86,13 +99,13 @@ class Discovery {
             let row = editRow(edges, position);
             for (let slot: uint32 = 0; slot < rowCount(row); slot += 1) {
                 const target = rowAt(row, slot);
-                if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") {
-                    const destination = this.order.at(target) - 1;
-                    replaceRow<ModuleTarget>(row, slot, destination);
+                if (target !== null && target.file !== null) {
+                    const destination = this.order.at(target.file) - 1;
+                    if (destination !== target.file) replaceRow<ModuleTarget>(row, slot, Destination.source(destination));
                 }
             }
         }
-        return positions;
+        return move(positions);
     }
 }
 
@@ -112,7 +125,7 @@ export function discover(input: owned<AdmittedProject>, roots: Uint32Vector, pat
             const text = file.pathText(slot);
             const standard = standardModule(text);
             if (standard !== null) {
-                appendRow<ModuleTarget>(row, standard);
+                appendRow<ModuleTarget>(row, Destination.standard(standard));
                 continue;
             }
             const destination = paths.resolveSource(file.unit(), text, site, reports);
@@ -120,13 +133,13 @@ export function discover(input: owned<AdmittedProject>, roots: Uint32Vector, pat
                 if (reports.stopped()) return null;
                 appendRow<ModuleTarget>(row, null);
             } else {
-                appendRow<ModuleTarget>(row, destination.index());
+                appendRow<ModuleTarget>(row, Destination.source(destination.index()));
                 discovery.enqueue(destination);
             }
         }
-        appendRow(files, file);
-        appendRow(edges, row);
+        appendRow(files, move(file));
+        appendRow(edges, move(row));
     }
     const positions = discovery.close(roots, input.rootCount(), files, edges);
-    return new DiscoveredProject(new Closure(new Syntax(files), edges), positions);
+    return new DiscoveredProject(new Closure(new Syntax(move(files)), move(edges)), move(positions));
 }

@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, typeRole, valueRole } from "../model/core.js";
+import { coreModule, unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -412,7 +412,7 @@ export class Bindings {
         if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
         const text = syntax.spelling(node);
         if (text === "undefined") return "Absence";
-        const core = this.core().prelude ? this.core().lookup("Core", text) : null;
+        const core = this.core().prelude ? this.core().lookup(coreModule, text) : null;
         return valueRole(core);
     }
 
@@ -624,7 +624,7 @@ export class Bindings {
                 const declaration = next - 1;
                 let target = this.variable(declaration, name) ?? this.symbols.type(this.rows.heads, name);
                 if (target === 0 && !this.symbols.broken(name, false) && this.core().prelude) {
-                    const core = typeRole(this.core().lookup("Core", this.tree.spelling(node)));
+                    const core = typeRole(this.core().lookup(coreModule, this.tree.spelling(node)));
                     if (core !== null) target = core.position + 1;
                 }
                 this.rows.resolutions.append(target);
