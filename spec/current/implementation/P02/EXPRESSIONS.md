@@ -689,9 +689,15 @@ and the instantiated storage type. Use this same identity in conditional
 facts, writable argument checks and prefix overlap; never compare path
 spellings. A temporary has no reusable place. The same field declaration
 on different roots, siblings or different cases of a generic class is not
-one fact. On a whole write, reset that place and every tracked descendant;
-a payload or mutable receiver preserves the enclosing case but can
-invalidate descendants. This includes operator writeback. Maintain the
+one fact. On a whole write, reset that place and every tracked descendant.
+After overwrite cleanup has selected the old occupant, an exact assignment
+on the normal edge establishes the case set of its delivered value. Use
+the checked delivery type. The proof starts at the write and carries no
+dependency on an earlier test of the destination. Join it with other
+reachable cases in the same flow journal. Unknown indices and possible
+writes cannot establish a replacement case. A payload or mutable receiver
+preserves the enclosing case but can invalidate descendants.
+This includes operator writeback. Maintain the
 sparse descendant index as refinements are first installed, not by scanning
 every local after each call. Debit each traversed child range.
 

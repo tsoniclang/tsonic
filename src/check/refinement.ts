@@ -1,6 +1,6 @@
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
-import type { NodeId } from "../model/ids.js";
+import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -11,6 +11,30 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
 import { type BranchOutcome, Refinement, Refinements } from "./operations.js";
+
+export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
+    const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
+    const actual = builder.action(source);
+    if (actual === null) throw new Error("Missing installation source");
+    const supply = builder.instances.interfaces.supply(source);
+    return supply === null ? actual.type : supply.destination;
+}
+
+// Run on the normal edge, after the old occupant's release decision.
+export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types, assignment: NodeId,
+    writes: mut<Initialization>, reports: mut<Reports>): boolean {
+    const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
+    if (types.kind(target.type) !== "Union") return true;
+    if (target.kind === "PayloadPlace" || (target.kind === "FieldPlace" && !target.installation.value())) return true;
+    const actual = installedType(syntax, builder, assignment);
+    if (actual.index() === target.type.index() || types.kind(actual) === "Never") return true;
+    const place = writes.locate(syntax, owner, target);
+    if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
+    const site = syntax.span(assignment);
+    if (!reports.admitWork("flow", 1, site)) return false;
+    writes.refine(place, actual, site, site);
+    return true;
+}
 
 export class Edges {
     readonly outcome: BranchOutcome;

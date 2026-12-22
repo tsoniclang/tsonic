@@ -1,3 +1,4 @@
+import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
 import { NodeList } from "../model/id-lists.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -391,14 +392,6 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     if (!retained && kind === "Nominal" && headers.requiresFinish(headers.types().nominalOwner(storage))) return true;
     const origin = headers.types().kind(checked) === "Nominal" ? bindings.nameNode(headers.types().nominalOwner(checked)) : site;
     return abandon(syntax.span(site), syntax.span(origin), reports);
-}
-
-function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
-    const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
-    const actual = builder.action(source);
-    if (actual === null) throw new Error("Missing installation source");
-    const supply = builder.instances.interfaces.supply(source);
-    return supply === null ? actual.type : supply.destination;
 }
 
 function mustFinish(inventory: CheckedScopes, node: NodeId): boolean {

@@ -21,7 +21,7 @@ import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.js";
-import type { Edges } from "./refinement.js";
+import { assignedCase, type Edges } from "./refinement.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
@@ -494,6 +494,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (handler !== null && role !== "ExternalCall"
                 && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion("Throw", node, null),
                     reports, locals.exits, failure)) return null;
+            if (kind === "Assign" && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
+                && !assignedCase(syntax, builder, definition, headers.types(), node, locals.writes, reports)) return null;
         }
         const produces = !visit.position.write() && kind !== "UninitializedLet";
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
