@@ -94,6 +94,7 @@ test("a call through an interface reaches the function of the class, with a loan
     }), [40, 3, 5, 1, 40, 40, 40]);
 });
 
+// The name of a loan gets another one in each round of a loop. Here it is written twice, which `verify` does not accept.
 test("a loan of an interface value stays with its object when the variable gets another one", () => {
     const program = new Program(), { int32 } = program, seen = program.view(), point = program.record("Point", { x: int32 }), code = program.code(), self = code.input(point, "read"), first = code.output(int32);
     code.leave(first, code.copy(code.temporary(int32), [self, target(point), field(0, int32)]));
@@ -109,6 +110,7 @@ test("a loan of an interface value stays with its object when the variable gets 
     const loan = start.lend(start.temporary(seen, "read"), [it, target(seen)], "read");
     show(2);
     start.leave(out, start.callMember(0, [loan], start.temporary(int32)));
+    start.facts({});
     assert.equal(program.value(start.done("start", out)), 1);
 });
 
@@ -135,7 +137,7 @@ test("identity is that of the object, through loans and interfaces", () => {
             code.write([it], made);
             return it;
         });
-        const left = code.loan([nodes[0]], node), right = code.loan([nodes[same ? 0 : 1]], node);
+        const [left, right] = [0, same ? 0 : 1].map(at => code.lend(code.temporary(node, "read"), [nodes[at]], "read"));
         const first = code.compare(code.temporary(truth), "equal", [left, target(node)], [right, target(node)], "identity");
         const views = [left, right].map(loan => code.show(code.temporary(seen, "read"), delivery, loan, "read"));
         const second = code.compare(code.temporary(truth), "not equal", [views[0], target(seen)], [views[1], target(seen)], "identity");
@@ -190,6 +192,8 @@ test("a result that cannot be a constant is refused", () => {
     for (const [name, make] of Object.entries(forms)) {
         const program = new Program(), [type, write, content = "value"] = make(program), code = program.code(), out = code.output(type, content);
         code.leave(out, write(code));
+        // `verify` does not accept a loan of a local variable as the result.
+        if (name === "loan") code.facts({});
         const evaluation = program.evaluate(code.done("start", out, type, content));
         assert.equal(evaluation.run(), "produced", name);
         assert.equal(evaluation.value(), "prohibited", name);

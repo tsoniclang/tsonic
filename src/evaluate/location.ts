@@ -95,7 +95,7 @@ export function armAt(machine: Machine, source: Source, spot: Spot): TypeId {
 }
 
 // Whether the type is the arm itself or a union with fewer arms that has it.
-function includes(types: Types, type: TypeId, arm: TypeId): boolean {
+export function includes(types: Types, type: TypeId, arm: TypeId): boolean {
     if (!isUnion(types, type)) return type.same(arm);
     for (let position: uint32 = 0; position < types.alternativeCount(type); position += 1) {
         if (types.alternative(type, position).same(arm)) return true;

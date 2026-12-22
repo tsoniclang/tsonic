@@ -1,5 +1,6 @@
 import { Id } from "../../src/base/id.js";
 import type { Body } from "../../src/core/body.js";
+import type { Target } from "../../src/core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import type { Field } from "../../src/core/layout.js";
@@ -16,7 +17,8 @@ import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 import type { TypeId } from "../../src/types/type-rows.js";
 import { solve, Summaries } from "../../src/verify/effects.js";
-import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence } from "../../src/verify/evidence.js";
+import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
+    type OriginPromise } from "../../src/verify/evidence.js";
 import { verify } from "../../src/verify/verify.js";
 
 class Answers implements Evidence {
@@ -29,7 +31,25 @@ class Answers implements Evidence {
         const row: Constant = this.rows.constants.at(constant);
         return is<ScalarConstant>(row) && row.value.bits.low === 1;
     }
+    index(constant: ConstantId): uint32 {
+        const row: Constant = this.rows.constants.at(constant);
+        if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
+        return row.value.bits.low;
+    }
+    root(origin: Origin): Span { return this.span(origin); }
+    member(origin: Origin, depth: uint32): Span { return this.span(origin); }
+    declaration(name: Origin): Span { return this.span(name); }
     terminal(): boolean { return false; }
+
+    // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
+    // are not named here.
+    loanCount(type: TypeId): uint32 { return 0; }
+    loan(type: TypeId, position: uint32): LoanPosition { throw new Error("The type has no loans"); }
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
+    promiseCount(target: Target, callee: TypeId | null): uint32 { return 0; }
+    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
+    ownPromiseCount(): uint32 { return 0; }
+    ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }
 
     // Only a class has storage that has to be given back here. The type of everything else with an owner has a cleanup.
     duty(type: TypeId): Duty {
@@ -55,6 +75,9 @@ function failing(code: Verified): boolean {
     return false;
 }
 
+// The code of a finding, for a test whose body is wrong.
+function refusal(reports: Reports): string { return reports.latestCode().name; }
+
 // The facts that verify finds. A function can call one that is written later. Such a call may fail.
 export function checked(body: owned<Body>, rows: ProgramRows): Verified {
     const most: uint32 = 0xffff_ffff;
@@ -68,6 +91,6 @@ export function checked(body: owned<Body>, rows: ProgramRows): Verified {
         if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.effects.fail(new Id<InstanceKey>(instance));
     }
     const verified = verify(move(body), solve(move(summaries)), new Answers(rows), reports);
-    if (verified === null) throw new Error("The body is refused");
+    if (verified === null) throw new Error(refusal(reports));
     return move(verified);
 }

@@ -172,6 +172,9 @@ export class Tape {
         this.numbers = program.array(int32, Math.max(1, draws.length));
         const drawn = [...draws.entries()].filter(([, value]) => value !== 0).map(([at, value]) => [at, program.number(value)]);
         this.draws = program.constant("draws", this.numbers, program.filled(this.numbers, Object.fromEntries(drawn)));
+        // An object owns a value that has the loan. A body can put it into its result, where a loan alone would need a declared origin.
+        this.holder = program.record("Holder", { tape: [this.type, "change"] });
+        this.holding = this.hold();
         this.failure = program.failure();
         this.functions = new Map();
         this.types = [int32];
@@ -193,11 +196,11 @@ export class Tape {
 
     declare(type) {
         const { program } = this, { fields, duty } = types[type], content = Object.fromEntries(fields.map((inner, at) => ["f" + at, this.types[inner]]));
-        const owner = program.record("Type" + type, { ...content, number: program.int32, tape: [this.type, "change"] });
+        const owner = program.record("Type" + type, { ...content, number: program.int32, tape: this.holder });
         this.types.push(owner);
         if (duty !== "release") return;
         const code = program.code(), it = code.input(owner, "change"), place = [it, target(owner)];
-        this.note(code, [...place, field(fields.length + 1, this.type), target(this.type)], [...place, field(fields.length, program.int32)]);
+        this.note(code, [...place, field(fields.length + 1, this.holder), field(0, this.type), target(this.type)], [...place, field(fields.length, program.int32)]);
         program.cleanup(owner, [...fields.entries()].filter(([, inner]) => owns(inner)).map(([at, inner]) => [at, this.types[inner]]).reverse(), code.done("close" + type));
     }
     // The number and the tape of a new object.
@@ -206,8 +209,15 @@ export class Tape {
         code.begin(object);
         this.add(code, next, "int32");
         code.write(number, code.copy(code.temporary(program.int32), next));
-        code.write([object, field(fields.length + 1, this.type)], this.lend(code, place));
+        code.write([object, field(fields.length + 1, this.holder)], code.call(this.holding, [this.lend(code, place)], code.temporary(this.holder)));
         this.note(code, place, [code.compute(code.temporary(program.int32), "Add", number, slope, "int32", false)]);
+    }
+    hold() {
+        const code = this.program.code(), list = code.input(this.type, "change"), out = code.output(this.holder), made = code.begin(code.temporary(this.holder));
+        code.write([made, field(0, this.type)], this.lend(code, [list, target(this.type)]));
+        code.complete(made);
+        code.leave(out, made);
+        return code.done("hold", out);
     }
     draw() {
         const { program } = this, code = program.code(), place = [code.input(this.type, "change"), target(this.type)], out = code.output(program.int32);

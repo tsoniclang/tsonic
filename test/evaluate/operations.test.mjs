@@ -194,6 +194,22 @@ test("unions: widening, tests, payloads and narrower unions", () => {
     assert.deepEqual(result(last.program, last.large, code => code.widen(code.temporary(last.large), last.text, { constant: last.program.textValue("x") })), ["x"]);
 });
 
+test("a union is converted to one that has the active arm", () => {
+    for (const held of ["number", "text", "absence"]) for (const loan of [true, false]) {
+        const program = new Program(), { int32, text, absence, truth } = program, to = program.union(int32, absence), other = program.union(int32, text, absence);
+        const known = { number: [int32, program.number(4)], text: [text, program.textValue("x")], absence: [absence, program.absent()] }[held];
+        const run = () => result(program, truth, code => {
+            const own = code.local(other), content = loan ? "read" : "value";
+            code.write([own], code.widen(code.temporary(other), known[0], { constant: known[1] }));
+            const value = loan ? code.lend(code.temporary(other, "read"), [own], "read") : code.move(code.temporary(other), [own]);
+            const made = code.widen(code.temporary(to, content), other, value);
+            return code.testArm(code.temporary(truth), loan ? [made, target(to)] : [made], known[0]);
+        });
+        if (held === "text") assert.throws(run, /not in the new union/);
+        else assert.equal(run(), true);
+    }
+});
+
 test("a loan that is widened shows its referent as the arm", () => {
     const program = new Program(), { int32, absence, truth } = program, point = program.record("Point", { x: int32 }), maybe = program.union(point, absence);
     const callee = program.code(), it = callee.input(maybe, "read"), out = callee.output(int32);

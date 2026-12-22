@@ -2,9 +2,10 @@ import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, Inter
     type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
-import { give, lentConstant, put, take } from "./location.js";
+import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
@@ -78,12 +79,28 @@ function show(machine: mut<Machine>, source: Source, account: mut<Account>, code
     give(machine, operation.result, plainCell(new ShownValue(operation.delivery, loan, false)));
 }
 
+// The arm of a value of a union. A loan has none of its own, except if it was widened itself.
+function activeArm(machine: Machine, source: Source, cell: Cell): TypeId {
+    const value = cell.value;
+    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) {
+        return armAt(machine, source, new Spot(value, cell.arm));
+    }
+    const arm = cell.arm;
+    if (arm === null) throw new Error("A union without an arm");
+    return arm;
+}
+
 function widen(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Widen): void {
     const content = code.body.rows.slots.at(operation.result).content;
     const cell = lentConstant(operation.value, content) ?? take(machine, source, account, code, operation.value);
     if (cell === null) return;
-    const wider = isUnion(source.types(), operation.from) ? cell.arm : operation.from;
-    give(machine, operation.result, new Cell(cell.value, wider));
+    if (!isUnion(source.types(), operation.from)) {
+        give(machine, operation.result, new Cell(cell.value, operation.from));
+        return;
+    }
+    const arm = activeArm(machine, source, cell);
+    if (!includes(source.types(), operation.to, arm)) throw new Error("The active arm is not in the new union");
+    give(machine, operation.result, cell);
 }
 
 export function build(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
