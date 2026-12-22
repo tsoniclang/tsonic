@@ -82,7 +82,7 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | `ErrorValue` | the fault, and the trail of the first time it was thrown, or null before that |
 | `Location` | a loan |
 
-A **cell** holds a value or is empty. If its type is a union, `arm` names the active arm. The value itself has no wrapper, so a loan of the payload is a loan of the same cell, and narrowing costs nothing. `Widen` sets the arm.
+A **cell** holds a value or is empty. If its type is a union, `arm` names the active arm. The value itself has no wrapper, so a loan of the payload is a loan of the same cell, and narrowing costs nothing. `Widen` sets the arm. If it converts from one union to another, the active arm must be one of the destination. Otherwise this is a fault of the compiler. For a loan this is the arm of what it refers to.
 
 **Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read. So `Location` is the union of
 - `CellPlace(object, position)`,
