@@ -68,8 +68,13 @@ export interface Evidence {
     truth(constant: ConstantId): boolean;
     // The value of a constant that is an index.
     index(constant: ConstantId): uint32;
-    // Whether this is the body of a `@finish` method.
+    // Whether this is the body of a `@finish` method, or of a `@drop` method.
     terminal(): boolean;
+    hook(): boolean;
+    // The whole declaration of the function.
+    routine(): Span;
+    // Whether an external function or an operation of the language can replace the whole of what the input refers to.
+    replaces(target: Target, input: uint32): boolean;
     duty(type: TypeId): Duty;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;

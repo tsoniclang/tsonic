@@ -44,7 +44,7 @@ class Checker {
         return is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever);
     }
 
-    private test(this: mut<Checker>, context: Context, node: NodeId, path: mut<Reach>,
+    private test(this: mut<Checker>, context: mut<Context>, node: NodeId, path: mut<Reach>,
         reports: mut<Reports>): ExpressionId | null {
         const id = checkExpression(context, this.rows, new Request(node, null, false), reports);
         if (id === null) return null;
@@ -53,7 +53,7 @@ class Checker {
         return id;
     }
 
-    private branch(this: mut<Checker>, context: Context, node: NodeId, data: If, path: mut<Reach>,
+    private branch(this: mut<Checker>, context: mut<Context>, node: NodeId, data: If, path: mut<Reach>,
         reports: mut<Reports>): Branch | null {
         const test = this.test(context, data.test.of(node), path, reports);
         if (test === null) return null;
@@ -70,7 +70,7 @@ class Checker {
         return new Branch(test, yes, no);
     }
 
-    private loop(this: mut<Checker>, context: Context, node: NodeId, data: ForLoop, path: mut<Reach>,
+    private loop(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, path: mut<Reach>,
         reports: mut<Reports>): Loop | null {
         const initial = data.initializer;
         const initializer = initial === null ? null : this.statement(context, initial.of(node), path, reports);
@@ -89,7 +89,7 @@ class Checker {
         return new Loop(initializer, test, body, step);
     }
 
-    private returned(this: mut<Checker>, context: Context, node: NodeId, data: Returning,
+    private returned(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Returning,
         reports: mut<Reports>): Return | null {
         const child = data.value;
         if (child === null) {
@@ -111,7 +111,7 @@ class Checker {
         return new Return(id);
     }
 
-    private evaluate(this: mut<Checker>, context: Context, node: NodeId, data: Evaluate,
+    private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
         reports: mut<Reports>): Evaluation | Store | Update | null {
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) return unwritten(node);
         const source = data.expression.of(node);
@@ -121,7 +121,7 @@ class Checker {
         return id === null ? null : new Evaluation(id);
     }
 
-    private action(this: mut<Checker>, context: Context, node: NodeId, path: mut<Reach>,
+    private action(this: mut<Checker>, context: mut<Context>, node: NodeId, path: mut<Reach>,
         reports: mut<Reports>): Action | null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(node);
@@ -129,7 +129,8 @@ class Checker {
             let children = new IdList<TypedStatement>();
             const range = data.statements;
             for (let i: uint32 = 0; i < range.count; i += 1) {
-                const id = this.statement(context, syntax.child(node, range.first + i), path, reports);
+                const child = context.bindings.syntax().child(node, range.first + i);
+                const id = this.statement(context, child, path, reports);
                 if (reports.stopped()) return null;
                 if (id !== null) children.append(id);
             }
@@ -151,7 +152,7 @@ class Checker {
         return unwritten(node);
     }
 
-    statement(this: mut<Checker>, context: Context, node: NodeId, path: mut<Reach>,
+    statement(this: mut<Checker>, context: mut<Context>, node: NodeId, path: mut<Reach>,
         reports: mut<Reports>): StatementId | null {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
         const action = this.action(context, node, path, reports);
@@ -163,7 +164,7 @@ class Checker {
     }
 }
 
-export function checkBody(context: Context, reports: mut<Reports>): TypedBody | null {
+export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | null {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
@@ -181,9 +182,10 @@ export function checkBody(context: Context, reports: mut<Reports>): TypedBody | 
     if (root === null || reports.stopped()) return null;
     const kind = context.headers.types().kind(context.result);
     if (path.active && !kind.same(kindVoid)) {
-        const span = syntax.span(body);
+        const written = context.bindings.syntax();
+        const span = written.span(body);
         const closing = new Span(span.key(), span.end() - 1, span.end());
-        reports.report(Finding.difference(issueBODY01, closing, syntax.span(annotation), typeName(kind), "Fallthrough"));
+        reports.report(Finding.difference(issueBODY01, closing, written.span(annotation), typeName(kind), "Fallthrough"));
     }
     if (reports.stopped() || reports.findingCount() !== before) return null;
     if (output.constructing) installations(context, checker.rows, root, reports);

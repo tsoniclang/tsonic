@@ -27,7 +27,7 @@ import { budgetWork } from "../../src/diagnostics/dimensions.js";
 import { Location, type SourceIndex } from "../../src/diagnostics/location.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { domainInt32 } from "../../src/names/standard.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { SourceText } from "../../src/platform/text.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
@@ -41,6 +41,8 @@ import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeI
 import { type Effects, solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence, LoanPosition,
     OriginPromise } from "../../src/verify/evidence.js";
+import { Handover } from "../../src/verify/handover.js";
+import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
 import { scan } from "../../src/verify/scan.js";
 import { verify } from "../../src/verify/verify.js";
 
@@ -49,6 +51,7 @@ import { verify } from "../../src/verify/verify.js";
 const closings: uint32 = 5000;
 const names: uint32 = 10000;
 const fields: uint32 = 15000;
+const routines: uint32 = 18000;
 const yes: uint32 = 1;
 const own: uint32 = 9;
 
@@ -159,11 +162,13 @@ class Answers implements Evidence, SourceIndex {
     private readonly unit: UnitSource;
     private readonly types: borrow<Types, types>;
     private readonly ending: boolean;
+    private readonly releasing: boolean;
 
     // Positions are only numbers here, but a location has to be inside the text.
-    constructor(text: string, types: Types, ending: boolean) {
+    constructor(text: string, types: Types, role: string) {
         this.types = types;
-        this.ending = ending;
+        this.ending = role === "finish";
+        this.releasing = role === "drop";
         const paths = new SourcePaths("a.ts", "a.ts");
         this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a"), paths, new SourceText(text, 2 * names), null);
     }
@@ -187,6 +192,9 @@ class Answers implements Evidence, SourceIndex {
 
     private shape(type: TypeId): borrow<Shape, this> { return rowAt(this.types.shapes, type.position); }
     terminal(): boolean { return this.ending; }
+    hook(): boolean { return this.releasing; }
+    routine(): Span { return this.span(at(routines)); }
+    replaces(target: Target, input: uint32): boolean { return true; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     fieldCount(type: TypeId): uint32 {
@@ -457,7 +465,7 @@ export function declare(summaries: mut<Summaries>, completes: boolean): void { s
 
 export function scanBody(summaries: mut<Summaries>, instance: uint32, body: Body, types: Types): boolean {
     let reports = createReports(0xffff_ffff);
-    return scan(summaries, new Id<InstanceKey>(instance), body, new Answers("", types, false), reports);
+    return scan(summaries, new Id<InstanceKey>(instance), body, new Answers("", types, ""), reports);
 }
 
 export function solveAll(summaries: owned<Summaries>): Effects { return solve(move(summaries)); }
@@ -476,12 +484,42 @@ export class Answer {
     }
 }
 
-export function check(body: owned<Body>, effects: Effects, types: Types, terminal: boolean, work: uint32, text: string): Answer {
+export function check(body: owned<Body>, effects: Effects, types: Types, role: string, work: uint32, text: string): Answer {
     let reports = createReports(work);
-    const verified = verify(move(body), effects, new Answers(text, types, terminal), reports);
+    let replacements = new Replacements();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), replacements);
+    const verified = verify(move(body), effects, new Answers(text, types, role), handover, reports);
+    const whole = replacements.solve(reports);
     const stopped = reports.stopped();
-    const findings = stopped || !reports.hasErrors() ? null : reports.rejection(new Answers(text, types, terminal));
+    const findings = stopped || !reports.hasErrors() ? null : reports.rejection(new Answers(text, types, role));
+    if (!whole) return new Answer(null, move(findings), stopped);
     return new Answer(move(verified), move(findings), stopped);
+}
+
+// Several bodies that call each other.
+export class Group {
+    reports: Reports;
+    replacements: Replacements;
+
+    constructor() {
+        this.reports = createReports(0xffff_ffff);
+        this.replacements = new Replacements();
+    }
+}
+
+export function createGroup(): Group { return new Group(); }
+
+export function include(group: mut<Group>, body: owned<Body>, instance: uint32, effects: Effects, evidence: Answers): void {
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(instance)), group.replacements);
+    const verified = verify(move(body), effects, evidence, handover, group.reports);
+}
+
+export function answersFor(text: string, types: Types, role: string): origins<Answers, types> { return new Answers(text, types, role); }
+
+export function close(group: owned<Group>, evidence: Answers): Answer {
+    group.replacements.solve(group.reports);
+    const findings = group.reports.hasErrors() ? group.reports.rejection(evidence) : null;
+    return new Answer(null, move(findings), false);
 }
 
 export function accepted(answer: Answer): boolean { return answer.verified !== null; }

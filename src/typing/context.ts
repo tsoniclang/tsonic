@@ -31,11 +31,11 @@ export type Expectation = TypeId | null;
 
 export class Context {
     readonly bindings: borrow<Bindings, bindings>;
-    readonly headers: borrow<Headers, headers>;
+    headers: mut<Headers, headers>;
     readonly declaration: DeclarationId;
     readonly result: TypeId;
 
-    constructor(bindings: Bindings, headers: Headers, declaration: DeclarationId, result: TypeId) {
+    constructor(bindings: Bindings, headers: mut<Headers>, declaration: DeclarationId, result: TypeId) {
         this.bindings = bindings;
         this.headers = headers;
         this.declaration = declaration;

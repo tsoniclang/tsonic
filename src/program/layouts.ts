@@ -11,6 +11,7 @@ import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import { ClassHeader, FieldHeader, type Headers } from "../signatures/publication.js";
 import { kindNominal } from "../types/domains.js";
+import type { Span } from "../source/span.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -18,16 +19,14 @@ import type { ProgramRows } from "./program.js";
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
-    private readonly headers: borrow<Headers, headers>;
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
     private releases: PairIndex;
     private pending: IdList<TypeRow>;
 
-    constructor(bindings: Bindings, headers: Headers) {
+    constructor(bindings: Bindings) {
         this.bindings = bindings;
-        this.headers = headers;
         this.positions = new PairIndex();
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
@@ -37,34 +36,43 @@ export class Layouts {
 
     count(): uint32 { return this.order.count(); }
     at(position: uint32): TypeId { return this.order.at(position); }
-    hook(type: TypeId): DeclarationId | null { return this.headers.dropHook(this.headers.types().nominalOwner(type)); }
+    hook(headers: Headers, type: TypeId): DeclarationId | null { return headers.dropHook(headers.types().nominalOwner(type)); }
 
     terminal(declaration: DeclarationId): boolean {
         const decorator = this.bindings.decorator(declaration);
         return decorator !== null && decorator.isFinishDecorator();
     }
 
-    duty(type: TypeId): Duty {
-        const types = this.headers.types();
+    hooked(declaration: DeclarationId): boolean {
+        const decorator = this.bindings.decorator(declaration);
+        return decorator !== null && decorator.isDropDecorator();
+    }
+
+    definition(declaration: DeclarationId): Span {
+        return this.bindings.syntax().span(this.bindings.definition(declaration));
+    }
+
+    duty(headers: Headers, type: TypeId): Duty {
+        const types = headers.types();
         if (!types.kind(type).same(kindNominal)) return dutyNothing;
         const owner = types.nominalOwner(type);
-        if (this.headers.requiresFinish(owner)) return dutyFinish;
+        if (headers.requiresFinish(owner)) return dutyFinish;
         if (this.releasesValue(type)) return dutyRelease;
         return types.nominalCapability(type).implicit() ? dutyNothing : dutyPlain;
     }
 
-    fieldCount(type: TypeId): uint32 {
-        const types = this.headers.types();
+    fieldCount(headers: Headers, type: TypeId): uint32 {
+        const types = headers.types();
         if (!types.kind(type).same(kindNominal)) return 0;
         return this.bindings.fieldCount(types.nominalOwner(type));
     }
 
-    field(type: TypeId, position: uint32): Field {
-        const owner = this.headers.types().nominalOwner(type);
+    field(headers: Headers, type: TypeId, position: uint32): Field {
+        const owner = headers.types().nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
-        const info = this.headers.at(id);
+        const info = headers.at(id);
         if (!is<FieldHeader>(info)) throw new Error("Missing field header");
-        const item = this.headers.component(type, id);
+        const item = headers.component(type, id);
         if (item === null) throw new Error("Missing closed field type");
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
@@ -83,24 +91,24 @@ export class Layouts {
         return index;
     }
 
-    include(this: mut<Layouts>, type: TypeId): void {
-        if (!this.headers.types().kind(type).same(kindNominal)) return;
+    include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
+        if (!headers.types().kind(type).same(kindNominal)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
         appendRow(this.parents, new IdList<TypeRow>());
     }
 
-    expand(this: mut<Layouts>, type: TypeId, reports: mut<Reports>): boolean {
-        const owner = this.headers.types().nominalOwner(type);
+    expand(this: mut<Layouts>, headers: Headers, type: TypeId, reports: mut<Reports>): boolean {
+        const owner = headers.types().nominalOwner(type);
         const site = this.bindings.syntax().span(this.bindings.nameNode(owner));
-        const count = this.fieldCount(type);
+        const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
-        if (this.hook(type) !== null) this.release(type);
+        if (this.hook(headers, type) !== null) this.release(type);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const field = this.field(type, slot);
-            if (!this.headers.types().kind(field.type).same(kindNominal)) continue;
-            this.include(field.type);
+            const field = this.field(headers, type, slot);
+            if (!headers.types().kind(field.type).same(kindNominal)) continue;
+            this.include(headers, field.type);
             if (!field.content.owned()) continue;
             const position = this.position(field.type);
             editRow(this.parents, position).append(type);
@@ -121,9 +129,9 @@ export class Layouts {
         }
     }
 
-    publish(type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
-        const owner = this.headers.types().nominalOwner(type);
-        const header = this.headers.at(owner);
+    publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
+        const owner = headers.types().nominalOwner(type);
+        const header = headers.at(owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing layout header");
         const name = this.bindings.nameNode(owner);
         const origin = new Origin(name, roleWritten);
@@ -131,7 +139,7 @@ export class Layouts {
         let fields = new IdList<Field>();
         let parts = new IdList<CleanupPart>();
         for (let i: uint32 = 0; i < header.fields; i += 1) {
-            const field = this.field(type, i);
+            const field = this.field(headers, type, i);
             fields.append(rows.fields.add(field));
             if (field.content.owned() && this.releasesValue(field.type)) {
                 parts.append(rows.parts.add(new FieldPart(i, field.type)));

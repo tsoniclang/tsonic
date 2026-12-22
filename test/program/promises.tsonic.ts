@@ -66,11 +66,11 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
         || !tasks.finishStorage(bindings, source.reports) || source.reports.hasErrors()) throw new Error("Bad contract");
     const headers = tasks.publish(source.reports);
     const id = bindings.declarationAt(bindings.count() - 1);
-    let demand = new Demand(bindings, headers);
+    let demand = new Demand(bindings);
     const instance = demand.reserve(id, source.reports);
-    if (instance === null) throw new Error("Missing instance");
+    if (instance === null || !demand.contracts(headers, source.reports)) throw new Error("Missing instance");
     const constants = new Arena<Constant>();
-    const evidence = new BodyEvidence(bindings.syntax(), constants, demand, id);
+    const evidence = new BodyEvidence(bindings.syntax(), constants, demand, headers, id);
     let type = headers.bodyResult(id);
     if (is<Constructor>(bindings.syntax().production(bindings.definition(id)))) {
         const parent = bindings.parent(id);

@@ -34,7 +34,7 @@ function label(position) {
 }
 
 function check(body, instances = [], work = most) {
-    const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ?? false, work, text);
+    const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ? "finish" : "", work, text);
     const finds = [];
     for (let i = 0; i < client.findings(answer); i += 1) {
         const code = client.codeAt(answer, i);

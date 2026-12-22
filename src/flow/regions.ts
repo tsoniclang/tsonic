@@ -140,6 +140,17 @@ export class Regions {
         return false;
     }
 
+    // The same, but also for what the loans inside of the second one refer to.
+    behind(inner: RegionId, outer: RegionId): boolean {
+        const depth = this.at(outer).depth;
+        let at = inner;
+        while (true) {
+            const row = this.at(at);
+            if (row.depth <= depth || row.parent === null) return at.same(outer);
+            at = row.parent;
+        }
+    }
+
     // Whether the storage of the first one is a part of the second one, or the same.
     within(inner: RegionId, outer: RegionId): boolean {
         const part = this.cut(inner, this.at(outer).depth);

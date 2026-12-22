@@ -286,7 +286,7 @@ export class HeaderTasks {
         return valid;
     }
 
-    publish(reports: Reports): origins<Headers, this> {
+    publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this> {
         this.inputs.assertComplete();
         if (this.claims !== null || this.pendingStorage !== null || reports.hasErrors() || reports.stopped()) {
             throw new Error("Cannot publish unfinished headers");

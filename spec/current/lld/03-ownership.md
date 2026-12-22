@@ -27,11 +27,12 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
-| verify/replacement (not written yet) | Which functions replace the whole of an input: DROP03 and FINISH03 | Other uses of a receiver |
+| verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it | Calls of calls |
+| verify/replacement | Which functions replace the whole of an input: DROP03 and FINISH03 | Bodies |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -258,7 +259,7 @@ First the place is accessed, which breaks the loans that depend on the old value
 
 | The written place is | An entry is allowed if | Otherwise |
 | --- | --- | --- |
-| the result, or a part of it | its region is inside one that the declared origins of this position name | ORIGIN02 |
+| the result, or a part of it | its region is inside one that the declared origins of this position name, or behind a loan inside of it | ORIGIN02 |
 | behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
 | anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
 
@@ -277,15 +278,22 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 - for a position of an owned input, it gets the fact of this position,
 - for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
 
-Expand a closed type once with `expandOrigins`. A `LoanPosition` records access, whether cleanup can reach this loan, and the number of fields from the root. Keep field positions for verification and use declaration identities for matching an origin. A hook on a containing owner can use the loan. A hook on a sibling or beyond the borrowed field cannot. An array or union combines the hidden paths at that step.
-
-Project the signature's `ResultBinding` once per instance. Each `OriginPromise` names a result position, input, source position and access. A null result position means the result is itself a loan. A null source means the storage of the input. A carried source contributes its compatible positions according to the suffix selected by `inputDepth`, or all of them if no path was selected. The receiver is input zero for methods. Constructor promises use the field origins already recorded in the signature. Their first explicit parameter is input zero, since the object under construction is the result. Charge the work of expansion and matching at the declaration before verification.
-
 If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function can only put back what the caller had put there.
 
 ### Replacing the receiver
 
-A hook or a finish method cannot replace its whole receiver, also not through a function that it calls. While a body is walked, the rule records each write of the whole region behind an input, and each call that takes over a loan of the whole region behind an input for change. `verify/replacement` solves this over all bodies after the last one: DROP03 or FINISH03 at the write or at the call.
+A hook or a finish method cannot replace its whole receiver, also not through a function that it calls. A **share** is what a caller has lent for change with one input: what the loan itself refers to, what the loan at one loan position of an owned input refers to, or anything behind those. The last ones are one share for each input.
+
+While a body is walked, `verify/handover` records
+
+- each write of a whole share,
+- each call that gets a whole share of this body, with the share that it is for the called function, and
+- the same two for the receiver of a hook (what `this` refers to) or of a finish method (the slot of `this`).
+
+A capture of a closure is an input of its body. A function value and an interface method can do everything with what they get. For an external function and an operation of the language `Evidence.replaces(target, input)` says it. `verify/replacement` starts at the shares that are written and goes back over the calls after the last body. If it comes to a receiver, the finding is DROP03 or FINISH03 at the write or at the input of the call, with the declaration of the method.
+
+    @drop end(this: mut<R>): void { reset(this); }      // DROP03 at `this`
+    function reset(r: mut<R>): void { r = new R(); }
 
 **Suspension** needs to know which places live across it. This is the first question about later uses, so `verify/backward` and `verify/liveness` come with part 9.
 

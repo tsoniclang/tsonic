@@ -38,7 +38,7 @@ export class Origins {
         if (this.own === null) return false;
         for (let position: uint32 = 0; position < rowCount(this.own); position += 1) {
             const row = rowAt(this.own, position);
-            if (row.cell.same(cell) && ledger.storage.regions.within(entry.region, row.region)) return true;
+            if (row.cell.same(cell) && ledger.storage.regions.behind(entry.region, row.region)) return true;
         }
         return false;
     }

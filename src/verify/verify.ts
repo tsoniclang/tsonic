@@ -10,6 +10,7 @@ import { type List, rowAt, rowCount } from "../platform/list.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Course, Forward } from "./forward.js";
+import type { Handover } from "./handover.js";
 import { type Journal, Misuse } from "./journal.js";
 import { lends, Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
@@ -32,22 +33,21 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
 }
 
 // False if there is a finding or if the work is refused.
-function checkLoans(course: Course, scopes: Scopes, reports: mut<Reports>): boolean {
+function checkLoans(course: Course, scopes: Scopes, handover: mut<Handover>, reports: mut<Reports>): boolean {
     if (!lends(course.body, course.evidence)) return true;
-    let rule = new Loans(course.body, course.evidence, scopes);
+    let rule = new Loans(course.body, course.evidence, scopes, handover);
     let walk = new Forward<Region, Support>(course.body);
     return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
 }
 
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
-function analyse(body: Body, effects: Effects, evidence: Evidence, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
-    let rule = new Ownership(body, evidence);
-    let walk = new Forward<Subject, State>(body);
+function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
+    let rule = new Ownership(course.body, course.evidence);
+    let walk = new Forward<Subject, State>(course.body);
     rule.begin(walk.facts);
-    const course = new Course(body, effects, evidence);
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule.records.scopes, reports) || !owned) return null;
+    if (!checkLoans(course, rule.records.scopes, handover, reports) || !owned) return null;
     return publish(rule.records, walk.outcomes, facts);
 }
 
@@ -63,10 +63,11 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
     }
 }
 
-// Null after a finding or if the work is refused. `reports` has the reason.
-export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, reports: mut<Reports>): Verified | null {
+// Null after a finding or if the work is refused. `reports` has the reason. After the last body the caller has to solve
+// the replacements that the handovers have recorded.
+export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
-    const places = analyse(body, effects, evidence, facts, reports);
+    const places = analyse(new Course(body, effects, evidence), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);
     return new Verified(move(body), move(facts));

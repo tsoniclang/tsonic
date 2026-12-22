@@ -19,6 +19,8 @@ export class Storage {
     regions: Regions;
     // One more than the type of each region, or zero if nobody has gone there.
     private types: Uint32Vector;
+    // One more than the type of what the loan in each region refers to, or zero.
+    private lent: Uint32Vector;
     // One more than the array or the union around each region that holds all its loans, or zero.
     private holders: Uint32Vector;
     // The regions of each slot that hold a loan.
@@ -31,6 +33,7 @@ export class Storage {
         this.evidence = evidence;
         this.regions = new Regions();
         this.types = new Uint32Vector(0xffff_ffff);
+        this.lent = new Uint32Vector(0xffff_ffff);
         this.holders = new Uint32Vector(0xffff_ffff);
         this.cells = createList<IdList<Region>>();
         this.listed = new Uint32Vector(0xffff_ffff);
@@ -40,6 +43,7 @@ export class Storage {
     private keep(this: mut<Storage>, region: RegionId, type: TypeId | null, holder: uint32): RegionId {
         if (region.position === this.types.count()) {
             this.types.append(0);
+            this.lent.append(0);
             this.holders.append(holder);
             this.listed.append(0);
         }
@@ -50,7 +54,21 @@ export class Storage {
     slot(this: mut<Storage>, id: SlotId): RegionId {
         const region = this.regions.root(id.position);
         const slot: Slot = this.body.rows.slots.at(id);
-        return this.keep(region, slot.content.owned() ? slot.type : null, 0);
+        if (slot.content.owned()) return this.keep(region, slot.type, 0);
+        this.keep(region, null, 0);
+        return this.refer(region, slot.type);
+    }
+
+    // The region holds a loan of a value of this type.
+    private refer(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
+        this.lent.replace(region.position, type.position + 1);
+        return region;
+    }
+
+    // Null if several types are possible.
+    typeOf(region: RegionId): TypeId | null {
+        const type = this.types.at(region.position);
+        return type === 0 ? null : this.typeAt(type - 1);
     }
 
     // The holder of the loans below this region, if it is an array, a union or a part of one.
@@ -68,11 +86,13 @@ export class Storage {
 
     private typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
 
-    // The type is null if the field is a loan.
-    field(this: mut<Storage>, region: RegionId, position: uint32, type: TypeId | null): RegionId {
+    // `owned` is false if the field is a loan of a value of this type.
+    field(this: mut<Storage>, region: RegionId, position: uint32, type: TypeId, owned: boolean): RegionId {
         const holder = this.inside(region, false);
         const field = this.regions.field(region, position);
-        return this.keep(field, type, holder);
+        if (owned) return this.keep(field, type, holder);
+        this.keep(field, null, holder);
+        return this.refer(field, type);
     }
 
     element(this: mut<Storage>, region: RegionId, index: uint32 | null, type: TypeId): RegionId {
@@ -86,7 +106,9 @@ export class Storage {
     target(this: mut<Storage>, cell: RegionId): RegionId {
         const mixed = this.types.at(cell.position) !== 0;
         const target = this.regions.target(cell);
-        return this.keep(target, null, mixed ? target.position + 1 : 0);
+        const type = this.lent.at(cell.position);
+        const known = type === 0 ? null : this.typeAt(type - 1);
+        return this.keep(target, known, mixed ? target.position + 1 : 0);
     }
 
     // The loan has led to a value of this type.
@@ -156,7 +178,7 @@ export class Storage {
             if (this.closed(region)) return this.cell(region);
             const place = this.evidence.loanField(type, position, step);
             const field = this.evidence.field(at, place);
-            region = this.field(region, place, field.content.owned() ? field.type : null);
+            region = this.field(region, place, field.type, field.content.owned());
             at = field.type;
         }
         return this.cell(region);

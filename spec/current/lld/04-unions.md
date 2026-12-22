@@ -17,7 +17,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | lowering/unions (not written yet) | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce (not written yet) | Single evaluation and conditional result of coalescing | Type inference |
 | lowering/arrays (not written yet) | Creation, index snapshot, bound and element step | Proof of bounds |
-| program/targets (not written yet) | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
+| program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
 Extend the typed rows in `typing/expressions`, statement walk in `typing/check`, shared expression stack in `typing/spine` and `lowering/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.
 

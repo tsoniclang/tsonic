@@ -173,7 +173,7 @@ export class Ledger {
     }
 
     private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean): RegionId {
-        if (is<FieldStep>(step)) return this.storage.field(region, step.position, owned ? step.type : null);
+        if (is<FieldStep>(step)) return this.storage.field(region, step.position, step.type, owned);
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = is<Id<Constant>>(index) ? this.evidence.index(index) : null;

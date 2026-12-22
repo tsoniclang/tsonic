@@ -131,12 +131,12 @@ export class MemberEvidence {
 }
 
 export class Headers {
-    private readonly table: borrow<Types, types>;
+    private table: mut<Types, types>;
     private readonly declarations: borrow<Declarations, rows>;
     private readonly annotations: borrow<Annotations, annotations>;
     private readonly evidence: borrow<MemberEvidence, evidence>;
 
-    constructor(types: Types, rows: Declarations, annotations: Annotations, evidence: MemberEvidence) {
+    constructor(types: mut<Types>, rows: Declarations, annotations: Annotations, evidence: MemberEvidence) {
         this.table = types;
         this.declarations = rows;
         this.annotations = annotations;
@@ -144,6 +144,7 @@ export class Headers {
     }
 
     types(): borrow<Types> { return this.table; }
+    editTypes(this: mut<Headers>): mut<Types> { return this.table; }
     at(id: DeclarationId): Header | null { return this.declarations.at(id); }
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
     loanAccess(node: NodeId): ResultMode { return this.annotations.loans.access(node); }
