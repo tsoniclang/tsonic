@@ -57,7 +57,7 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const slot = records.subjects.root(subject);
     const filler = records.body.rows.slots.at(slot).name === null ? records.scopes.filler(slot) : null;
     const filled = filler === null ? call.site : records.span(filler);
-    return new Loss(call.normal() ? filled : call.site, records.declaration(subject, filled));
+    return new Loss(call.normal() ? filled : call.site, records.source(subject, filled));
 }
 
 // Somebody had to finish this value before.
@@ -242,7 +242,8 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     if (!present(state) || duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.owner(noReleases(), subject, state.same(maybe()));
     const site = records.span(operation);
-    records.misuse(issueFINISH02, site, subject);
+    const related = records.source(subject, site);
+    records.journal.add(new Misuse(issueFINISH02, site, related));
     return noReleases();
 }
 

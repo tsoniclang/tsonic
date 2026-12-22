@@ -47,6 +47,11 @@ export class BodyEvidence implements Evidence {
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
     }
 
+    // The names of a place come with the lowering of fields.
+    root(origin: Origin): Span { return this.span(origin); }
+    member(origin: Origin, depth: uint32): Span { return this.span(origin); }
+    declaration(name: Origin): Span { return this.span(name); }
+
     truth(constant: ConstantId): boolean {
         const row = this.constants.at(constant);
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");

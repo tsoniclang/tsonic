@@ -26,6 +26,12 @@ export const dutyFinish = new Duty("finish");
 // What a body does not say by itself. There is one object for each body.
 export interface Evidence {
     span(origin: Origin): Span;
+    // The name in the source at the root of the place that the origin names, and the name of the field at this depth
+    // below the root. If there is none, the same as `span`.
+    root(origin: Origin): Span;
+    member(origin: Origin, depth: uint32): Span;
+    // The whole declaration of the slot with this name.
+    declaration(name: Origin): Span;
     // The value of a constant that is a test.
     truth(constant: ConstantId): boolean;
     // Whether this is the body of a `@finish` method.

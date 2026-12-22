@@ -24,7 +24,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/origins (not written yet) | What a result may depend on, and ORIGIN02 | Inference of origins in a signature |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -53,15 +53,15 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 
 **Rules for places**
 
-- `Move` of a slot makes it `Empty`. A later read is LOCAL01 at the read, with the declaration of the slot.
+- `Move` of a slot makes it `Empty`. A later read is LOCAL01, with the declaration of the slot.
 - `Move` of a field makes a hole.
-- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
+- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01 at the root name of the place. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
 - A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
 - An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
 - An operation is **refused** if it misses an input or a part. Then each place that it would fill or empty gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, an owner is still lost at the end after a refused move, and a slot without a name is refused without another finding. A transfer with this rule stays monotone.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03. Lowering never joins a path on which the object is unfinished with one on which it is complete.
+**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object before `Complete` is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
 An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 

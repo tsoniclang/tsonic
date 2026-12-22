@@ -134,7 +134,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 **Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
 
 - A result is ready if everything the operation reads or takes is ready.
-- A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the origin of the operation, with the declaration of the slot as related position.
+- A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the root name of the place, with the declaration of the slot as related position.
 - A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
 - Where two paths meet, a slot is ready only if it is ready on both.
 
