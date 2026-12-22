@@ -2,6 +2,7 @@ import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { ScopeId } from "./marks.js";
+import type { Origin } from "./origin.js";
 
 // The receiver is input 0.
 export class InputSlot implements ImplicitlyCopyable {
@@ -30,15 +31,26 @@ export const errorSlot = new SlotUse("error");
 
 export type SlotRole = InputSlot | CaptureSlot | SlotUse;
 
+// The name in the source, and the declaration that a finding about the slot points to.
+export class SlotName implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly origin: Origin;
+
+    constructor(text: string, origin: Origin) {
+        this.text = text;
+        this.origin = origin;
+    }
+}
+
 // Storage of one body. It holds a value, or a loan of the mode in `content`. Then `type` is the type of the referent.
 export class Slot implements ImplicitlyCopyable {
     readonly role: SlotRole;
     readonly type: TypeId;
     readonly content: PassingMode;
-    readonly name: string | null;
+    readonly name: SlotName | null;
     readonly scope: ScopeId;
 
-    constructor(role: SlotRole, type: TypeId, content: PassingMode, name: string | null, scope: ScopeId) {
+    constructor(role: SlotRole, type: TypeId, content: PassingMode, name: SlotName | null, scope: ScopeId) {
         this.role = role;
         this.type = type;
         this.content = content;
