@@ -1,5 +1,5 @@
 import type {
-    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, Syntax, TypeId, Types,
+    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, ResultMode, Syntax, TypeId, Types,
 } from "./client.mjs";
 type uint32 = number;
 type mut<T> = T;
@@ -42,6 +42,7 @@ export class Headers {
     types(): borrow<Types>;
     at(id: DeclarationId): Header | null;
     typeAt(node: NodeId): TypeId | null;
+    loanAccess(node: NodeId): ResultMode;
     bodyResult(id: DeclarationId): TypeId | null;
     domain(id: DeclarationId): uint32 | null;
     receiverAccess(id: DeclarationId): PassingMode | null;

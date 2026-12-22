@@ -7,7 +7,7 @@ import type { ExternalSlot } from "../syntax/external-slot.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
-import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
+import { ClassType, type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Annotations } from "./type-syntax.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
@@ -47,10 +47,12 @@ export class InterfaceHeader implements ImplicitlyCopyable {
 }
 
 export class FieldHeader implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
     readonly type: TypeId;
     readonly access: ResultMode;
 
-    constructor(type: TypeId, access: ResultMode) {
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode) {
+        this.owner = owner;
         this.type = type;
         this.access = access;
     }
@@ -82,6 +84,7 @@ export class Declarations {
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
 
+    count(): uint32 { return this.headers.count(); }
     at(id: DeclarationId): Header | null { return this.headers.at(id); }
 
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
@@ -143,6 +146,7 @@ export class Headers {
     types(): borrow<Types> { return this.table; }
     at(id: DeclarationId): Header | null { return this.declarations.at(id); }
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
+    loanAccess(node: NodeId): ResultMode { return this.annotations.loans.access(node); }
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
 
@@ -176,8 +180,11 @@ export class Headers {
 
     component(type: TypeId, field: DeclarationId): TypeId | null {
         const entry = this.at(field);
-        if (!is<FieldHeader>(entry)) return null;
-        if (this.table.argumentCount(type) === 0) return entry.type;
+        const receiver = this.table.at(type).shape;
+        if (!is<FieldHeader>(entry) || !is<ClassType>(receiver) || !receiver.declaration.same(entry.owner)) {
+            throw new Error("Field does not belong to receiver");
+        }
+        if (receiver.actuals.count === 0) return entry.type;
         const index = this.declarations.components.lookup(type.position, field.position);
         return index === null ? null : new Id<TypeRow>(index);
     }

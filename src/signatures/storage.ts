@@ -103,7 +103,7 @@ class Frame {
             if (!is<Field>(data)) continue;
             const type = annotations.get(node);
             if (type === null) continue;
-            const access = annotations.loans.access(syntax, bindings, data.annotation.of(node));
+            const access = annotations.loans.access(data.annotation.of(node));
             return new Projection(field, access.value() ? type : null, schema.specialized);
         }
         return null;
@@ -217,7 +217,7 @@ export class Storage {
                         continue;
                     }
                     output.insert(type.position, field.position, actual.position);
-                    if (!annotations.loans.access(syntax, bindings, data.annotation.of(node)).value()) continue;
+                    if (!annotations.loans.access(data.annotation.of(node)).value()) continue;
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.position >= count) pending.append(actual);
                 }

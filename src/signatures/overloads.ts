@@ -10,7 +10,6 @@ import type { Bindings } from "../names/scopes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
 import { Types } from "../types/formation.js";
 import { Renaming } from "../types/substitution.js";
 import { SignatureFormation } from "./annotations.js";
@@ -36,7 +35,7 @@ function validSlot(bindings: Bindings, types: Types, method: DeclarationId, sign
 }
 
 export function checkOverloads(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-    domains: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+    reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     let families = new PairIndex();
     let signatures = new PairIndex();
@@ -63,7 +62,6 @@ export function checkOverloads(bindings: Bindings, types: mut<Types>, formation:
         if (domain === null) return false;
         const previous = signatures.insert(group, domain, position);
         if (previous !== null) {
-            domains.replace(position, previous);
             const first = bindings.nameNode(bindings.declarationAt(previous));
             if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }

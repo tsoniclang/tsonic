@@ -193,3 +193,40 @@ test("a generic bound retains its substituted member signature without choosing 
     assert.ok(fn);
     assert.equal(types.parameterType(signature, 0).position, types.parameterType(fn, 0).position);
 });
+
+test("a field belongs only to its declared class for generic and plain receivers", () => {
+    const { bindings, publish } = prepare("class A { value:int32; } class B { value:boolean; }" +
+        "class Box<T> { value:T; } type Cell=Box<boolean>;");
+    const result = publish();
+    const a = result.at(bindings.declarationAt(0))?.aggregate();
+    const cell = result.at(bindings.declarationAt(6))?.alias();
+    assert.ok(a && cell);
+    const field = (position: number) => bindings.declarationAt(position);
+    const direct = result.component(a, field(1)), projected = result.component(cell, field(5));
+    assert.ok(direct && projected);
+    assert.equal(typeName(result.types().kind(direct)), "Int32");
+    assert.equal(typeName(result.types().kind(projected)), "Boolean");
+    assert.throws(() => result.component(a, field(3)), /Field does not belong/);
+    assert.throws(() => result.component(a, field(5)), /Field does not belong/);
+    assert.throws(() => result.component(cell, field(1)), /Field does not belong/);
+    assert.throws(() => result.component(a, field(0)), /Field does not belong/);
+    assert.throws(() => result.component(direct, field(1)), /Field does not belong/);
+});
+
+test("a grouped result and its underlying application keep the same access mode", () => {
+    const { bindings, syntax, headers, publish } = prepare(
+        "function read(x:int32):((borrow<int32,x>)){return x;}" +
+        "function change(x:mut<int32>):((mut<int32,x>)){return x;}" +
+        "function value(x:int32):int32{return x;}");
+    const annotations = [0, 1, 2].map(slot => headers.annotation(syntax, bindings.declarationAt(slot)));
+    const result = publish();
+    for (const [slot, node] of annotations.entries()) {
+        const access = result.loanAccess(node);
+        assert.equal(access.read(), slot === 0);
+        assert.equal(access.value(), slot === 2);
+        if (slot < 2) {
+            const application = syntax.child(syntax.child(node, 0), 0);
+            assert.deepEqual(result.loanAccess(application), access);
+        }
+    }
+});
