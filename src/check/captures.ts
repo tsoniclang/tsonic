@@ -10,7 +10,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -76,7 +76,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, syntax.argument(site, slot), false);
         }
     }
-    return uses;
+    return move(uses);
 }
 
 export function captureStorage(ops: Actions, action: Action): TypeId {
@@ -199,7 +199,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
             return invalid(syntax, item.site, item.place.root, reports);
         }
         selected.insert(item.place.id.index(), 0, slot);
-        appendRow(demands, item);
+        appendRow(demands, move(item));
     }
     let slots = new PairIndex();
     let entries = createList<Capture>();
@@ -228,7 +228,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
         if (item.writes) writes = true;
         occurrences.insert(bindings.capture(arrow, slot).occurrence.index(), 0, prior ?? next);
     }
-    builder.recordCaptures(arrow, new CapturePlan(entries, occurrences, writes));
+    builder.recordCaptures(arrow, new CapturePlan(move(entries), move(occurrences), writes));
     return true;
 }
 

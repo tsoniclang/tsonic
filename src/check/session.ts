@@ -1,5 +1,5 @@
 import { chargePublication } from "../model/charges.js";
-import type { owned } from "../platform/core.js";
+import { move, type owned } from "../platform/core.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import { discover } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
@@ -17,37 +17,37 @@ import { selectApplication } from "./application.js";
 import { checkBodies } from "./bodies.js";
 
 function failedInput(problems: owned<Problems>): Outcome {
-    const failure = problems.issue();
-    return isLeft(failure) ? Outcome.invalid(takeLeft(failure)) : Outcome.limited(takeRight(failure));
+    const failure = move(problems).issue();
+    return isLeft(failure) ? Outcome.invalid(takeLeft(move(failure))) : Outcome.limited(takeRight(move(failure)));
 }
 
 export function checkSource(project: SourceProject): Outcome {
     let problems = new Problems();
     const input = admit(project, problems);
-    if (input === null) return failedInput(problems);
+    if (input === null) return failedInput(move(problems));
     const roots = selectRoots(input, problems);
-    if (roots === null) return failedInput(problems);
+    if (roots === null) return failedInput(move(problems));
     const paths = ModulePaths.create(input, problems);
-    if (paths === null) return failedInput(problems);
+    if (paths === null) return failedInput(move(problems));
     let reports = new Reports(input.limits(), problems.takeWork());
     const prelude = input.prelude;
     const application = input.isApplication();
-    const discovered = discover(input, roots, paths, reports);
-    if (discovered === null) return Outcome.limited(reports.limit());
+    const discovered = discover(move(input), roots, paths, reports);
+    if (discovered === null) return Outcome.limited(move(reports).limit());
     const bindings = bindProject(discovered.closure, prelude, reports);
-    if (bindings === null) return Outcome.limited(reports.limit());
+    if (bindings === null) return Outcome.limited(move(reports).limit());
     const syntax = bindings.syntax();
     let headers = resolveHeaders(bindings, reports);
-    if (headers === null) return Outcome.limited(reports.limit());
+    if (headers === null) return Outcome.limited(move(reports).limit());
     const bodies = checkBodies(syntax, bindings, headers, reports);
-    if (bodies === null) return Outcome.limited(reports.limit());
+    if (bodies === null) return Outcome.limited(move(reports).limit());
     let selected: DeclarationId | null = null;
     if (application) {
         selected = selectApplication(syntax, syntax.file(discovered.roots.at(0)), bindings, headers, reports);
-        if (reports.stopped()) return Outcome.limited(reports.limit());
+        if (reports.stopped()) return Outcome.limited(move(reports).limit());
         if (selected === null) return Outcome.rejected(reports.rejection(syntax));
     }
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
-    if (!syntax.admitPass(chargePublication, reports)) return Outcome.limited(reports.limit());
-    return Outcome.accepted(finish(discovered.roots, bindings, headers, bodies, selected));
+    if (!syntax.admitPass(chargePublication, reports)) return Outcome.limited(move(reports).limit());
+    return Outcome.accepted(finish(discovered.roots, move(bindings), move(headers), move(bodies), selected));
 }

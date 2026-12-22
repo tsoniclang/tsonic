@@ -569,7 +569,7 @@ export class Reports {
         if (this.stopped()) return false;
         if (active >= this.depth) {
             const site = Charge.at(span.key(), span, operation.syntax, null, 0);
-            this.nestingFailure = new LimitIssue(false, budgetDepth, active, 1, this.depth, site);
+            this.nestingFailure = new LimitIssue(false, budgetDepth, active, 1, this.depth, move(site));
             return false;
         }
         return this.nodes.admitAt(1, operation.syntax, span);

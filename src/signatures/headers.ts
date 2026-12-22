@@ -13,7 +13,7 @@ import { typeOrder } from "../binding/type-order.js";
 import type { Bindings, StaticInput } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -380,7 +380,7 @@ export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Heade
     if (order === null) return null;
     let headers = new Headers(syntax);
     if (!headers.declare(bindings, order, reports)) return null;
-    return headers;
+    return move(headers);
 }
 
 function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,

@@ -221,17 +221,17 @@ export class Visit {
             this.present = cases === null ? null : cases.remaining;
             decision = absentEdges(syntax, builder, owner, headers.types(), test, cases, locals.writes);
         } else {
-            decision = testEdges(syntax, builder, owner, headers, test, composed, locals, reports);
+            decision = testEdges(syntax, builder, owner, headers, test, move(composed), locals, reports);
             if (reports.stopped()) return;
         }
         if (this.blocked) decision = new Edges(neitherArm, null);
-        this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, headers.types(), reports);
+        this.choice = new ExpressionChoice(order, this.node, site, move(decision), locals.writes, headers.types(), reports);
     }
 
     compose(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
         locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Edges | null {
         if (this.choice === null) throw new Error("Missing logical choice");
-        return this.choice.compose(syntax, builder, owner, locals, headers, this.node, composed, reports);
+        return this.choice.compose(syntax, builder, owner, locals, headers, this.node, move(composed), reports);
     }
 
     abandonArms(locals: mut<LocalFlow>, reports: mut<Reports>): void {
@@ -510,7 +510,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (test === null) return builder.ops.addBranch(result, thenOnly, null);
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
         if (visit.blocked) return builder.ops.addBranch(result, neitherArm, null);
-        const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, composed, locals, reports);
+        const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, move(composed), locals, reports);
         if (reports.stopped()) return null;
         return builder.ops.addBranch(result, edges === null ? eitherArm : edges.outcome, edges === null ? null : edges.refinement);
     }

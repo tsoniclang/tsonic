@@ -257,7 +257,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 if (reports.stopped()) return false;
                 scan.reject();
             }
-            builder.editScopes().store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, scan.control.live(), cleanup);
+            builder.editScopes().store(bindings.scopeOf(closed.node), closed.node, closed.first, scan.exits, scan.control.live(), move(cleanup));
             continue;
         }
         if (point.same(alternateBranch)) {

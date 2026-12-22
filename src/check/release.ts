@@ -210,7 +210,7 @@ export class Releases {
         while (true) {
             if (work.empty()) {
                 if (conditional === null) break;
-                work = conditional;
+                work = move(conditional);
                 conditional = null;
                 contingent = true;
             }

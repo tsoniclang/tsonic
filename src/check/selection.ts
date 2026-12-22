@@ -13,7 +13,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
@@ -305,10 +305,10 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, locals, reports);
             if (trial === null) return null;
             if (!isLeft(trial)) {
-                if (inference === null) inference = takeRight(trial);
+                if (inference === null) inference = takeRight(move(trial));
                 continue;
             }
-            candidate = takeLeft(trial);
+            candidate = takeLeft(move(trial));
         }
         const signature = candidate.signature;
         const wrong = mismatch(syntax, call, builder, headers, signature, definition, literals, reports, rejected);
@@ -323,19 +323,19 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         }
         if (applicable === null) {
             if (single === null) {
-                single = candidate;
+                single = move(candidate);
                 continue;
             }
             applicable = createList<Candidate>();
-            appendRow(applicable, single);
+            appendRow(applicable, move(single));
             single = null;
         }
-        appendRow(applicable, candidate);
+        appendRow(applicable, move(candidate));
     }
     if (applicable === null) {
-        if (single !== null) return single;
+        if (single !== null) return move(single);
         if (rejected !== null) reports.report(rejected.finding(syntax));
-        else if (inference !== null) reports.report(inference);
+        else if (inference !== null) reports.report(move(inference));
         else {
             const first = syntax.definition(family.at(builder.bindings, 0).index());
             reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
@@ -366,7 +366,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         }
         return null;
     }
-    if (alternatives !== null) alternatives.viable = viable;
+    if (alternatives !== null) alternatives.viable = move(viable);
     if (best !== width - 1) swapRows(applicable, best, width - 1);
     return popRow(applicable);
 }

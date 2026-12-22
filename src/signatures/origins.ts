@@ -8,7 +8,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { loanPaths, type LoanPath } from "./origin-paths.js";
 import { type DeclarationId, NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -242,5 +242,5 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (!choose(syntax, bindings, types, owner, signature, source, path, selected, receiver, parameters, transferable, origins, reports)) return null;
     }
     if (!maps.complete(syntax, reports)) return null;
-    return types.internBinding(origins);
+    return types.internBinding(move(origins));
 }

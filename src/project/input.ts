@@ -25,10 +25,10 @@ export class AdmittedProject {
         mappings: owned<List<ModuleMapping>>, prelude: boolean) {
         this.prelude = prelude;
         this.application = application;
-        this.roots = roots;
+        this.roots = move(roots);
         this.bounds = limits;
-        this.rows = units;
-        this.routes = mappings;
+        this.rows = move(units);
+        this.routes = move(mappings);
     }
 
     isApplication(): boolean { return this.application; }
@@ -160,7 +160,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
             invalid = "utf8";
             continue;
         }
-        appendRow(rows, descriptor);
+        appendRow(rows, move(descriptor));
     }
     if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
     const order = new OrderedPositions(count, (left, right) => rowAt(rows, left).key.compare(rowAt(rows, right).key));
@@ -186,7 +186,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const external = descriptor.input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;
-        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, descriptor.path, descriptor.display, text, contracts));
+        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, descriptor.path, descriptor.display, text, move(contracts)));
     }
-    return new AdmittedProject(application, roots, limits, units, routes, prelude);
+    return new AdmittedProject(application, move(roots), limits, move(units), move(routes), prelude);
 }

@@ -17,7 +17,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { conversionRule, explicitCopy, type CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
@@ -359,7 +359,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         commitCallee(syntax, member, builder, builder.ops.addCollectionHead(new CollectionHead(actFinQualifier, headers.editTypes().primitive(kindVoid), named)));
         builder.decide(syntax.child(member, 1), builder.ops.addCollectionHead(new CollectionHead(actFinFactoryName, factory.target.type, named)));
         commitCallee(syntax, call, builder, builder.ops.addCollectionHead(factory.target));
-        return builder.ops.addFinFrom(factory);
+        return builder.ops.addFinFrom(move(factory));
     }
     if (named !== null && named.isPatternOperation()) return typeTest(syntax, headers, builder, call, named, literals, reports);
     if (candidates !== null) {

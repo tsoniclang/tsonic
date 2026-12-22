@@ -1,7 +1,7 @@
 import { InputIssue, type Problems } from "../model/admission.js";
 import { ModuleId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { AdmittedProject } from "../project/input.js";
 
@@ -30,5 +30,5 @@ export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint
         if (seen.at(id.index()) !== 0) return issues.invalid(InputIssue.repeatedRoot(key));
         seen.replace(id.index(), position + 1);
     }
-    return seen;
+    return move(seen);
 }

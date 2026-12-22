@@ -443,7 +443,7 @@ export class Bindings {
 
     static resolve(syntax: owned<Syntax>, rows: owned<BindingRows>, symbols: owned<Links>, reports: mut<Reports>): Bindings | null {
         let owner = new Bindings(move(syntax), move(rows), move(symbols));
-        return owner.resolveNames(reports) ? owner : null;
+        return owner.resolveNames(reports) ? move(owner) : null;
     }
 
     private bindOperator(this: mut<Bindings>, method: DeclarationId,

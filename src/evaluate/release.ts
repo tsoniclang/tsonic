@@ -139,7 +139,7 @@ export function leave(syntax: Syntax, calls: Calls, origin: EvaluationSite, acti
     if (call.release === null || call.source === null) throw new Error("Missing release");
     const child = release(syntax, calls, call.release, call.source, origin, active, reports);
     call.release = null;
-    return child;
+    return move(child);
 }
 
 export function drain(syntax: Syntax, calls: Calls, rows: mut<List<Temporary> | null>, frame: Frame,
@@ -150,7 +150,7 @@ export function drain(syntax: Syntax, calls: Calls, rows: mut<List<Temporary> | 
         const item = popRow(rows);
         if (item.value === null) continue;
         const child = release(syntax, calls, item.value, item.source, frame.site, frame.active, reports);
-        if (reports.stopped() || child !== null) return child;
+        if (reports.stopped() || child !== null) return move(child);
     }
     return null;
 }
@@ -238,7 +238,7 @@ export class Release {
             } else value = calls.products.edit(id).takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, calls, value, this.node, this.site, this.active, reports);
-            if (reports.stopped() || child !== null) return child;
+            if (reports.stopped() || child !== null) return move(child);
         }
         return null;
     }

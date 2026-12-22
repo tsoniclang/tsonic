@@ -2,7 +2,7 @@ import { chargeDependency } from "../model/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -78,7 +78,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
                 continue;
             }
             if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
-            appendRow(path, frame);
+            appendRow(path, move(frame));
             if (bindings.staticInput(site) !== null) continue;
             const binding = bindings.sourceType(site);
             if (binding === null || binding.position !== null) continue;
@@ -94,5 +94,5 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             }
         }
     }
-    return order;
+    return move(order);
 }

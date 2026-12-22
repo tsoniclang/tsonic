@@ -555,5 +555,5 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         }
     }
     const result = builder.substitutions.project(headers.editTypes(), context, signature, reports, site);
-    return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, context, uses));
+    return result === null ? null : chooseLeft<Candidate, Finding>(new Candidate(position, result, context, move(uses)));
 }

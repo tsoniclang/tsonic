@@ -3,7 +3,7 @@ import type { RowField, EnvelopeField, InvalidField, InputCode } from "../platfo
 export type { DescriptorField, InputCode } from "../platform/vocabulary.js";
 import { budgetBytes, budgetModules, budgetWork, chargeDecode, chargeInventory, type Budget } from "./charges.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { Charge, Counter, dimensionName, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
@@ -88,7 +88,7 @@ export class Problems {
     stopped(): boolean { return this.failure !== null; }
 
     invalid(this: mut<Problems>, issue: owned<InputIssue>): null {
-        if (!this.stopped()) this.failure = chooseLeft<InputIssue, LimitIssue>(issue);
+        if (!this.stopped()) this.failure = chooseLeft<InputIssue, LimitIssue>(move(issue));
         return null;
     }
 
@@ -97,7 +97,7 @@ export class Problems {
         if (this.bytes !== null) throw new Error("Inventory already admitted");
         let modules = new Counter(budgetModules, limits.modules());
         if (!modules.admit(count, Charge.at(null, null, chargeInventory, null, 0))) {
-            this.failure = chooseRight<InputIssue, LimitIssue>(modules.issue());
+            this.failure = chooseRight<InputIssue, LimitIssue>(move(modules).issue());
             return false;
         }
         this.work = new Counter(budgetWork, limits.work());
@@ -141,10 +141,10 @@ export class Problems {
         const size = narrowWidth(count);
         if (size === null) {
             this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue(true, budgetBytes, this.bytes.used(), count,
-                this.bytes.used() + this.bytes.remaining(), site));
+                this.bytes.used() + this.bytes.remaining(), move(site)));
             return null;
         }
-        if (this.bytes.admit(size, site)) return size;
+        if (this.bytes.admit(size, move(site))) return size;
         this.byteRefusal();
         return null;
     }

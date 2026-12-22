@@ -20,7 +20,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from
     "../model/operators.js";
-import { Error, type mut } from "../platform/core.js";
+import { move, Error, type mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
@@ -55,7 +55,7 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
     if (first === null) return null;
     const second = left === null || right === null || sameOperatorFamily(left, right) ? null : right;
     const family = Candidates.declarations(first, second);
-    return reports.admitWork(chargeCandidate, family.count(), syntax.span(node)) ? family : null;
+    return reports.admitWork(chargeCandidate, family.count(), syntax.span(node)) ? move(family) : null;
 }
 
 function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,

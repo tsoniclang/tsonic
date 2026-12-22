@@ -26,7 +26,7 @@ import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -354,7 +354,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (reports.stopped()) return false;
     }
     if (region === null && writes.live() && rowCount(sources) !== 0) {
-        Loans.bind(writes, arrow, writing, sources, arrow);
+        Loans.bind(writes, arrow, writing, move(sources), arrow);
         if (moving && !task.access.same(evaluateAccess)) {
             const prepared = new Operand(arrow, transferAccess, null, null, task.delivery, null, false);
             const environment = writes.places().root(arrow, type);
@@ -606,7 +606,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             let protect: Delivery | null = null;
             if (syntax.kind(node).same(formIndex)) {
                 const fault = exits === null ? null : exits.take(node, false);
-                if (fault !== null) pending.exit(fault);
+                if (fault !== null) pending.exit(move(fault));
                 if (place === null && guards === null) {
                     guards = held.begin(task.site);
                     protect = guards;
@@ -633,11 +633,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         const count = syntax.childCount(node);
         if (!reports.admitWork(chargeAccess, count, site)) return false;
         const signature = action.kind.same(actOperatorUpdate) ? null : selectedSignature(builder.ops, action);
-        const fault = exits === null ? null : exits.take(node, false);
-        if (fault !== null && signature === null) pending.exit(fault);
+        if (exits !== null && signature === null) {
+            const fault = exits.take(node, false);
+            if (fault !== null) pending.exit(move(fault));
+        }
         if (exits !== null && (action.kind.same(actAwait) || action.kind.same(actYield))) {
             const close = exits.take(node, true);
-            if (close !== null) pending.exit(close);
+            if (close !== null) pending.exit(move(close));
         }
         if (action.kind.same(actConditional) || action.kind.same(actCoalesce) || action.kind.same(actAndThen) || action.kind.same(actOrElse)) {
             const logical = action.kind.same(actAndThen) || action.kind.same(actOrElse);
@@ -710,7 +712,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 }
                 continue;
             }
-            if (fault !== null) pending.exit(fault);
+            if (exits !== null) {
+                const fault = exits.take(node, false);
+                if (fault !== null) pending.exit(move(fault));
+            }
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.takesReceiver()))) {
                 pending.handoff(new Handoff(node, signature));

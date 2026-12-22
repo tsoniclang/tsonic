@@ -15,7 +15,7 @@ import { staticLiteral } from "./static.js";
 import { type Bindings, extentInput, type StaticInput } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -598,7 +598,7 @@ export class SignatureFormation {
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
         let argumentsList = new TypeList();
-        if (!syntax.kind(claim).same(formTypeApplication)) return argumentsList;
+        if (!syntax.kind(claim).same(formTypeApplication)) return move(argumentsList);
         const contract = bindings.sourceType(syntax.child(claim, 0));
         if (contract === null) throw new Error("Missing source constraint");
         if (!this.pending.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
@@ -609,7 +609,7 @@ export class SignatureFormation {
             if (actual === null) return null;
             argumentsList.append(actual);
         }
-        return argumentsList;
+        return move(argumentsList);
     }
 
     private bodyAnnotations(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,

@@ -102,12 +102,12 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (reports.stopped()) return null;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
                     if (current.header !== null) headers.inputs.edit(current.header).failed = true;
-                    else return builder.finish(headers.editTypes(), new PairIndex(), reports);
+                    else return move(builder).finish(headers.editTypes(), new PairIndex(), reports);
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
             } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
-                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.editTypes(), new PairIndex(), reports);
+                if (!builder.preparation.pending() && !reports.stopped()) return move(builder).finish(headers.editTypes(), new PairIndex(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
                 if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
@@ -188,7 +188,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
     }
     builder.outsideDeclarations(syntax.count());
-    return builder.finish(headers.editTypes(), independent, reports);
+    return move(builder).finish(headers.editTypes(), move(independent), reports);
 }
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,

@@ -135,7 +135,7 @@ class Loan {
                 }
             }
         }
-        return active;
+        return move(active);
     }
 }
 
@@ -827,7 +827,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if ((contract.access.value() && !carrying) || (demand.exclusive && !contract.access.mutable())) return refuse(syntax, node, reports);
         if (!pending.derive(builder.ops, syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
     }
-    return sources;
+    return move(sources);
 }
 
 export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>,
@@ -837,7 +837,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
-    if (rowCount(sources) === 0) return roots;
+    if (rowCount(sources) === 0) return move(roots);
     let seen = new PairIndex();
     if (!reports.admitWork(chargeAccess, rowCount(sources), syntax.span(source))) return null;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
@@ -848,7 +848,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
         // the slot again would read a later installation in that slot.
         roots.append(current.carried ? root : current.site);
     }
-    return roots;
+    return move(roots);
 }
 
 export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, node: NodeId, action: Action,
@@ -906,7 +906,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
-    if (local) Loans.bind(writes, node, access.mutable(), sources, node);
+    if (local) Loans.bind(writes, node, access.mutable(), move(sources), node);
     else if (returning && contract !== null) Loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
     return true;
 }

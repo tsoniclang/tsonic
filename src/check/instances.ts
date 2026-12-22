@@ -231,7 +231,7 @@ export class Instances {
             const current = this.request(next);
             if (!reports.admitWork(chargeSpecialization, 1, current.site)) return false;
             appendRow(sites, current.site);
-            if (current.caller === null) return reports.attachRequests(first, sites);
+            if (current.caller === null) return reports.attachRequests(first, move(sites));
             next = current.caller;
         }
     }

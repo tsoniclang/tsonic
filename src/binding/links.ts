@@ -4,7 +4,7 @@ import { formClass, formExportList, formExternalFunction, formFunction, formImpo
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -353,7 +353,7 @@ export class Links {
                 if (rowAt(links.groups, position).waiting() && !links.resolve(closure.syntax, heads, position, stack, reports)) return null;
             }
         }
-        return links;
+        return move(links);
     }
 
     private group(name: NameId, external: boolean): uint32 | null {
@@ -415,7 +415,7 @@ export class Links {
                 const first = rowAt(this.groups, target).first();
                 const issue = Finding.link(issueLINK04, syntax.span(edge.requested), syntax.spelling(edge.requested),
                     syntax.span(first));
-                if (!reports.report(issue)) return false;
+                if (!reports.report(move(issue))) return false;
                 editRow(this.groups, position).failed = true;
                 continue;
             }

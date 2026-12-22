@@ -5,7 +5,7 @@ import { resourceLock } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -80,6 +80,6 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (base === null) throw new Error("Missing lock receiver");
     const place = writes.locate(builder.ops, syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
-    Loans.bind(writes, node, false, sources, node);
+    Loans.bind(writes, node, false, move(sources), node);
     return true;
 }

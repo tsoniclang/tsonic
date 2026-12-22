@@ -80,7 +80,7 @@ class Parser {
     private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (builtin(this.scanner) !== null) {
             const issue = Finding.reserved(this.scanner.span(), this.scanner.spelling());
-            if (reports.report(issue)) this.scanner.scan(reports);
+            if (reports.report(move(issue))) this.scanner.scan(reports);
             return false;
         }
         if (!binding(this.scanner, events, reports)) return false;

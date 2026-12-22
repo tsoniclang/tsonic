@@ -170,7 +170,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         let statement = new Visit(syntax, bindings, owner, root, value,
             destination, false, valuePosition, headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
-        appendRow(cursor.pending, statement);
+        appendRow(cursor.pending, move(statement));
     }
     cursor.inspect = false;
     const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, reports);
@@ -247,7 +247,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             : kind.same(formMember) || kind.same(formIf) || kind.same(formWhile) ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
-                current.beforeArm(syntax, builder, definition, headers, locals, composed, reports);
+                current.beforeArm(syntax, builder, definition, headers, locals, move(composed), reports);
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
             composed = null;
@@ -303,16 +303,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             else if (kind.same(formGroupedExpression)) operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
             operand.runtime = current.runtime && !current.blocked && (current.intrinsic === null || !current.intrinsic.isComptimeOperation());
-            appendRow(cursor.pending, operand);
+            appendRow(cursor.pending, move(operand));
             if (reports.stopped()) return null;
             continue;
         }
         let branch: Edges | null = null;
         if (kind.same(formLogicalAnd) || kind.same(formLogicalOr)) {
-            composed = current.compose(syntax, builder, definition, headers, locals, composed, reports);
+            composed = current.compose(syntax, builder, definition, headers, locals, move(composed), reports);
             if (composed === null) return null;
         } else if (!kind.same(formGroupedExpression) && !kind.same(formLogicalNot)) {
-            if (kind.same(formIf) || kind.same(formFor) || kind.same(formWhile)) branch = composed;
+            if (kind.same(formIf) || kind.same(formFor) || kind.same(formWhile)) branch = move(composed);
             composed = null;
         }
         if (!current.finishArms(headers, locals, reports)) return null;
@@ -341,7 +341,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 popRow(cursor.pending);
             }
             if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.editTypes(), outer, destination, reports) ? exitNormal : null;
-            editLast(cursor.pending).deferLiteral(literal);
+            editLast(cursor.pending).deferLiteral(move(literal));
             continue;
         }
         if (visit.literals !== null && !kind.same(formCall) && !kind.same(formConstruct)) {
@@ -371,7 +371,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (selected === null) return null;
             if (cursor.preview === null) throw new Error("Missing preview result");
             cursor.preview.selected = move(selected);
-            appendRow(cursor.pending, visit);
+            appendRow(cursor.pending, move(visit));
             return exitNormal;
         }
         const resumed = cursor.suspended !== null;
@@ -380,7 +380,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (cursor.suspended.index() !== node.index()) throw new Error("Wrong suspended closure");
             cursor.suspended = null;
         } else {
-            fresh = decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
+            fresh = decide(syntax, bindings, headers, owner, builder, visit, locals, move(branch), reports);
             if (visit.deferred !== null) {
                 if (fresh !== null || !inspecting || rowCount(cursor.pending) === 0) throw new Error("Invalid deferred choice");
                 let parent = editLast(cursor.pending);
@@ -429,7 +429,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (resumed && !role.same(actClosure)) throw new Error("Expected installed closure");
             if (!inspecting && !resumed && role.same(actClosure)) {
                 cursor.suspended = node;
-                appendRow(cursor.pending, visit);
+                appendRow(cursor.pending, move(visit));
                 return null;
             }
             if (cursor.prepared !== null && !visit.blocked

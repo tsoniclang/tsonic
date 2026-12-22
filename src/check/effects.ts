@@ -5,7 +5,7 @@ import { payload, read, whole, type Write } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -119,7 +119,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
                 effect.include(method.mutatesReceiver() ? payload : read);
             }
             varies = effect.varies();
-            appendRow(effects, effect);
+            appendRow(effects, move(effect));
         }
     }
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
@@ -149,10 +149,10 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             if (input !== null) appendRow(inputs, input);
         }
         if (effect.varies()) varies = true;
-        if (effect.possible.changes()) appendRow(effects, effect);
+        if (effect.possible.changes()) appendRow(effects, move(effect));
     }
     if ((!varies && !stops) || rowCount(inputs) === 0) return knownEffects;
-    const source = writes.deferChoice(node, site, inputs);
+    const source = writes.deferChoice(node, site, move(inputs));
     for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
         const effect = rowAt(effects, index);
         const place = writes.placeTable().at(effect.place);

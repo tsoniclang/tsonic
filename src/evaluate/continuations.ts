@@ -9,7 +9,7 @@ import type { EvaluationSite } from "../model/limits.js";
 import type { Span } from "../model/span.js";
 import type { Fault } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -21,7 +21,7 @@ export function executionTrail(syntax: Syntax, stack: Steps, site: NodeId, repor
     if (!reports.admitWork(chargeConstant, stack.count(), syntax.span(site))) return null;
     let execution = createList<Span>();
     stack.collect(syntax, site, execution, false);
-    return execution;
+    return move(execution);
 }
 
 function origin(syntax: Syntax, primary: Span, site: NodeId, stack: Steps, reports: mut<Reports>): FailureOrigin | null {
@@ -29,7 +29,7 @@ function origin(syntax: Syntax, primary: Span, site: NodeId, stack: Steps, repor
     let trail = createList<Span>();
     const first = stack.collect(syntax, site, trail, true);
     if (first !== null) appendRow(trail, syntax.span(site));
-    return new FailureOrigin(first ?? syntax.span(site), trail);
+    return new FailureOrigin(first ?? syntax.span(site), move(trail));
 }
 
 export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Steps,
@@ -81,7 +81,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
         else {
             if (fresh === null) throw new Error("Missing first failure");
             if (!reports.admitEvaluationBytes(originSite, 48 + rowCount(fresh.trail) * 16)) return false;
-            const id = calls.retainFailure(fresh);
+            const id = calls.retainFailure(move(fresh));
             error = problem === null ? new LanguageError(types.errorType(), reason, null, id)
                 : new LanguageError(problem.type, reason, problem.text, id);
         }
@@ -91,7 +91,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     }
     if (previous !== null) return escaped(primary, calls.takeFailure(previous), reason, reports);
     if (fresh === null) throw new Error("Missing escaping failure");
-    return escaped(primary, fresh, reason, reports);
+    return escaped(primary, move(fresh), reason, reports);
 }
 
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {

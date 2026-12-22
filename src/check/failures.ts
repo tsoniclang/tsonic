@@ -14,7 +14,7 @@ import type { Headers } from "../signatures/headers.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift, opDivide, opRemainder, opShiftRight, modeChecked, modeIEEE } from "../model/operators.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -365,7 +365,7 @@ export class FailureChecks {
         for (let index: uint32 = 0; index < this.excluded.count(); index += 1) {
             result.insert(this.excluded.at(index).index(), 0, 0);
         }
-        return result;
+        return move(result);
     }
 
     skips(): uint32 { return this.excluded.count(); }

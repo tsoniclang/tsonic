@@ -13,7 +13,7 @@ import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
-import { Error, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
@@ -315,8 +315,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
     if (selected === null) {
         if (roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
-        const library = chooseRight<ApplicationEntry, Uint32Vector>(roots);
-        return new CheckedProgram(new ProgramData(bindings, headers, bodies, library));
+        const library = chooseRight<ApplicationEntry, Uint32Vector>(move(roots));
+        return new CheckedProgram(new ProgramData(move(bindings), move(headers), move(bodies), move(library)));
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
@@ -327,5 +327,5 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         throw new Error("Crossed application root");
     }
     const application = chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root));
-    return new CheckedProgram(new ProgramData(bindings, headers, bodies, application));
+    return new CheckedProgram(new ProgramData(move(bindings), move(headers), move(bodies), move(application)));
 }

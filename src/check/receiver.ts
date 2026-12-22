@@ -439,7 +439,7 @@ export class Replacements {
             if (this.stable === null) this.stable = new PairIndex();
             this.stable.insert(root.index(), revision, rowCount(this.operations));
         }
-        appendRow(this.operations, new Observation(owner, node, saved, null));
+        appendRow(this.operations, new Observation(owner, node, move(saved), null));
         return true;
     }
 

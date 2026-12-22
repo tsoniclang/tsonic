@@ -17,7 +17,7 @@ import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from 
 import { Finding, type Reports } from "../model/issues.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Candidates } from "./selection.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
@@ -109,7 +109,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
         if (methods === null) methods = Candidates.methods(selection);
         else methods.append(selection);
     }
-    return methods;
+    return move(methods);
 }
 
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: mut<Headers>,
@@ -140,7 +140,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const methods = requirements(syntax, bindings, headers, node, subjectType, builder, reports);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (methods === null) reports.report(Finding.member(issueFIELD04, syntax.span(name), null));
-        else if (position.callee()) visit.selectMethods(methods);
+        else if (position.callee()) visit.selectMethods(move(methods));
         else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(bindings, 0)))));
         return null;
     }

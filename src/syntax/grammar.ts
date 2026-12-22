@@ -2,7 +2,7 @@ import { formBindingName, formMemberName } from "./forms.js";
 import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
     tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut } from "../platform/core.js";
+import { move, type mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
@@ -105,7 +105,7 @@ export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expec
         const finding = unsupported || kind.same(tokenOther)
             ? Finding.unsupported(scanner.span(), production, tokenName(kind))
             : Finding.token(scanner.span(), expected, tokenName(kind));
-        reports.report(finding);
+        reports.report(move(finding));
     }
     return false;
 }

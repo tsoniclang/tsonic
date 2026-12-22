@@ -45,7 +45,7 @@ export class Layouts {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
             value.append(null);
         }
-        return value;
+        return move(value);
     }
 }
 
@@ -97,7 +97,7 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
     const first = Traversal.open(working, constants, root, duplicate, site, active, reports);
     if (first === null) return null;
     let stack = createList<Traversal>();
-    appendRow(stack, first);
+    appendRow(stack, move(first));
     while (rowCount(stack) !== 0) {
         let current = editLast(stack);
         const id = current.source;
@@ -129,7 +129,7 @@ function traverse(working: mut<AggregateTable>, constants: mut<AggregateTable>, 
         if (!duplicate && child.published) continue;
         const next = Traversal.open(working, constants, child, duplicate, site, active + rowCount(stack), reports);
         if (next === null) return null;
-        appendRow(stack, next);
+        appendRow(stack, move(next));
     }
     throw new Error("Missing traversal root");
 }

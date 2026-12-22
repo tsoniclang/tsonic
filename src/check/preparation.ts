@@ -8,7 +8,7 @@ import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js"
 import type { Environment } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -424,7 +424,7 @@ export class Preparation {
         }
         if (edge === null) edge = syntax.span(site);
         else appendRow(trail, syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, trail, null));
+        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, move(trail), null));
     }
 
     advance(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, instances: mut<Instances>): void {

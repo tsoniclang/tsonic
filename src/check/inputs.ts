@@ -4,7 +4,7 @@ import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { mut } from "../platform/core.js";
+import { move, type mut } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -54,6 +54,6 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             appendRow(pending, places.project(place, bindings.declarationAt(next), actual));
         }
     }
-    if (rowCount(origins) !== 0) Loans.bind(writes, source, false, origins, source);
+    if (rowCount(origins) !== 0) Loans.bind(writes, source, false, move(origins), source);
     return true;
 }

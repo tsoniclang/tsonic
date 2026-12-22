@@ -217,5 +217,5 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;
         appendRow(result, new LoanPath(walk, access, shape));
     }
-    return result;
+    return move(result);
 }

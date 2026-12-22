@@ -911,7 +911,7 @@ export class Initialization {
         while (rowCount(this.changes) > mark) {
             const change = popRow(this.changes);
             this.undo(change);
-            if (normal) appendRow(saved, change);
+            if (normal) appendRow(saved, move(change));
         }
         return true;
     }
@@ -968,7 +968,7 @@ export class Initialization {
         if (!reports.admitWork(chargeFlow, rowCount(this.refined), site)) return false;
         if (this.dependencies === null) this.dependencies = new Dependencies();
         const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, this.dependencies, this.reach);
-        appendRow(this.iterations, loop);
+        appendRow(this.iterations, move(loop));
         this.boundary = body.index();
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const slot = this.refinedSlot(index);

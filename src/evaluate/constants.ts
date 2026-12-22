@@ -13,7 +13,7 @@ import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../
 import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
 import { EvaluationSite, type TrailMark } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { faultBounds, faultShiftRange } from "../model/operators.js";
 import { Calculation } from "../types/arithmetic.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -196,7 +196,7 @@ export class ScalarFacts {
         const result = this.execute(syntax, builder, headers, run, reports, request, truth);
         if (run.trail !== null) {
             if (result !== null) throw new Error("Result from a suspended evaluation");
-            appendRow(this.suspended, run);
+            appendRow(this.suspended, move(run));
         }
         return result;
     }
@@ -249,7 +249,7 @@ export class ScalarFacts {
                     const active = frame.depth();
                     const task = leave(syntax, run.calls, frame.site, active, frame.invocation, reports);
                     if (reports.stopped()) return null;
-                    if (task !== null) run.stack.schedule(task);
+                    if (task !== null) run.stack.schedule(move(task));
                 } else if (child !== null) {
                     if (frame.invocation === null) throw new Error("Missing release invocation");
                     const id = frame.invocation.id;
@@ -264,7 +264,7 @@ export class ScalarFacts {
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
                     const input = new Frame(builder.ops, run.calls, child, action, true, site, false, active + 1, id, specialization,
                         valueInput, temporaryCount(run.temporaries));
-                    run.stack.push(input);
+                    run.stack.push(move(input));
                 } else {
                     const error = frame.invocation === null ? null : frame.invocation.takeFailure();
                     if (error !== null) {
@@ -275,7 +275,7 @@ export class ScalarFacts {
                         const task = frame.descend(syntax, run.calls, reports);
                         if (reports.stopped()) return null;
                         if (task === null) run.stack.finishCleanup(run.calls);
-                        else run.stack.schedule(task);
+                        else run.stack.schedule(move(task));
                     }
                 }
                 continue;
@@ -291,14 +291,14 @@ export class ScalarFacts {
                         const child = release(syntax, run.calls, composite(receiver), frame.node, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
-                            run.stack.schedule(child);
+                            run.stack.schedule(move(child));
                             continue;
                         }
                     }
                     const task = drain(syntax, run.calls, run.temporaries, frame, reports);
                     if (reports.stopped()) return null;
                     if (task !== null) {
-                        run.stack.schedule(task);
+                        run.stack.schedule(move(task));
                         continue;
                     }
                     const completed = run.stack.pop(run.calls);
@@ -324,7 +324,7 @@ export class ScalarFacts {
                     const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(headers.types(), action.type);
                     const array = createArray(headers.types(), type, action.kind.same(actFixedArrayZero), frame.site, reports);
                     if (array === null) return null;
-                    frame.first = composite(run.calls.products.add(array));
+                    frame.first = composite(run.calls.products.add(move(array)));
                 }
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
@@ -347,7 +347,7 @@ export class ScalarFacts {
                 if (this.layouts === null) this.layouts = new Layouts();
                 const receiver = this.layouts.create(builder.bindings, headers, type, frame.site, reports);
                 if (receiver === null) return null;
-                const id = run.calls.products.add(receiver);
+                const id = run.calls.products.add(move(receiver));
                 if (frame.invocation === null) frame.first = composite(id);
                 else run.calls.edit(frame.invocation.id).installReceiver(direct(composite(id)));
             }
@@ -506,7 +506,7 @@ export class ScalarFacts {
                     ? temporaryCount(run.temporaries) : null;
                 const next = new Frame(builder.ops, run.calls, child, inputAction, enabled, input, staticInput, active + 1, environment,
                     specialization, mode, start);
-                run.stack.push(next);
+                run.stack.push(move(next));
                 if (environment !== null && run.calls.at(environment).captures !== null
                     && !captured(syntax, builder, run.stack, run.calls, reports)) return null;
                 continue;
@@ -613,7 +613,7 @@ export class ScalarFacts {
                         if (child !== null) {
                             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                             frame.deferWrite(value);
-                            run.stack.schedule(child);
+                            run.stack.schedule(move(child));
                             continue;
                         }
                     }
@@ -643,7 +643,7 @@ export class ScalarFacts {
         if (task !== null) {
             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return false;
             frame.deferResult(value);
-            run.stack.schedule(task);
+            run.stack.schedule(move(task));
             return true;
         }
         if (request !== null && value !== null && (depth === 1 || readsConstant)) {

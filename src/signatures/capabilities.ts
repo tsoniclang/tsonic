@@ -4,7 +4,7 @@ import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -70,10 +70,10 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
         }
         if (claim !== null) {
             types.declareTransfer(owner, null, claim.requirement.grant);
-            appendRow(claims, claim);
+            appendRow(claims, move(claim));
         }
     }
-    return claims;
+    return move(claims);
 }
 
 export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
