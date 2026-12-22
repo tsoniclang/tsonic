@@ -235,7 +235,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     const root = capture.root;
     const kind = syntax.kind(root);
     if (kind.same(formMethod)) {
-        if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasDecorator(owner, "FinishDecorator")) return false;
+        if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasFinishDecorator(owner)) return false;
     } else if (kind.same(formParameter)) {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
         if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;

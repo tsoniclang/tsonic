@@ -249,7 +249,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
                 && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
-                && bindings.hasDecorator(declaration, "FinishDecorator");
+                && bindings.hasFinishDecorator(declaration);
             let closed: ReleaseSlot | null;
             if (terminal || slot.duty.guard()) closed = new ReleaseSlot(slot.source, actual, slot.role, slot.duty, slot.region);
             else {

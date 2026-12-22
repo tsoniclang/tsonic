@@ -3,7 +3,7 @@ import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, 
     formModuleConstant, formOperatorBase, formOriginMap, formParameter, formStaticMethod, formThis, formTypeAlias,
     formTypeApplication, formTypeArguments, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
-import { coreModule, type CoreDeclaration, type CoreCatalog, type DecoratorKind, typeRole, valueRole } from "../model/core.js";
+import { coreModule, type CoreDeclaration, type CoreCatalog, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -338,9 +338,19 @@ export class Bindings {
         return family !== null && sameOperatorFamily(family, group.family);
     }
 
-    hasDecorator(id: DeclarationId, kind: DecoratorKind): boolean {
+    hasReferenceDecorator(id: DeclarationId): boolean {
         const binding = this.decorator(id);
-        return binding !== null && binding.decorator() === kind;
+        return binding !== null && binding.isReferenceDecorator();
+    }
+
+    hasDropDecorator(id: DeclarationId): boolean {
+        const binding = this.decorator(id);
+        return binding !== null && binding.isDropDecorator();
+    }
+
+    hasFinishDecorator(id: DeclarationId): boolean {
+        const binding = this.decorator(id);
+        return binding !== null && binding.isFinishDecorator();
     }
 
     decorator(id: DeclarationId): CoreDeclaration | null {

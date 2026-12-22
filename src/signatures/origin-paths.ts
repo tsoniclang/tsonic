@@ -125,7 +125,7 @@ export class LoanPath {
 
 function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actuals: uint32 | null,
     opaque: boolean, walk: mut<Traversal>, reports: mut<Reports>): boolean {
-    if (bindings.hasDecorator(owner, "ReferenceDecorator")) return true;
+    if (bindings.hasReferenceDecorator(owner)) return true;
     const root = bindings.definition(owner);
     const limit = bindings.count();
     const first = owner.index() + 1;

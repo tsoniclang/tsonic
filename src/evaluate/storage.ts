@@ -28,7 +28,7 @@ export class Layouts {
         let layout: Fields;
         if (known === null) {
             if (!reports.admitEvaluationBytes(site, 32)) return null;
-            layout = new Fields(declaration, bindings.hasDecorator(declaration, "ReferenceDecorator"),
+            layout = new Fields(declaration, bindings.hasReferenceDecorator(declaration),
                 headers.dropHook(declaration), headers.requiresFinish(declaration));
             this.owners.insert(owner, 0, rowCount(this.layouts));
             appendRow(this.layouts, layout);

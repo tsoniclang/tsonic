@@ -150,7 +150,7 @@ function sameCallee(ops: Actions, actual: Action | null, call: Action): boolean 
         && ops.patternTarget.get(actual).pattern.index() === ops.test.get(call).target.pattern.index();
     if (call.kind.same(actExplicitCopy)) return actual.kind.same(actCopyTarget) && ops.copyTarget.get(actual).operation.same(ops.explicitCopy.get(call).target.operation);
     if (call.kind.same(actConvert)) return actual.kind.same(actConversionTarget) && ops.conversionTarget.get(actual).scalar.same(ops.conversion.get(call).target.scalar) && ops.conversionTarget.get(actual).domain === ops.conversion.get(call).target.domain
-        && ops.conversionTarget.get(actual).rule === ops.conversion.get(call).target.rule;
+        && ops.conversionTarget.get(actual).rule.same(ops.conversion.get(call).target.rule);
     if (call.kind.same(actFinFrom)) return actual.kind.same(actFinFactory) && ops.collection.get(actual).collection.same(ops.finFrom.get(call).target.collection);
     if (call.kind.same(actExplicitMove) || call.kind.same(actMoveClosure)) {
         return actual.kind.same(actMoveTarget) && ops.moveTarget.get(actual).operation.same(ops.coreOperation(call));

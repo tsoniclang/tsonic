@@ -41,7 +41,22 @@ export function libraryArity(kind: LibraryKind): uint32 {
 export type DefaultNumericKind = "Int32" | "Float64";
 export type NumericKind = DefaultNumericKind | "Int8" | "Int16" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64" | "Float32";
 
-export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
+export class ConversionRule implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 4) throw new Error("Unknown conversion rule");
+        this.code = code;
+    }
+
+    same(other: ConversionRule): boolean { return this.code === other.code; }
+}
+
+export const convertPreserve = new ConversionRule(0);
+export const convertIntegerModulo = new ConversionRule(1);
+export const convertRoundInteger = new ConversionRule(2);
+export const convertTruncateOrFault = new ConversionRule(3);
+export const convertRoundFloat = new ConversionRule(4);
 
 export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
 export type NonVoidKind = AtomKind | LibraryKind | "Callable" | "Union" | "Variable" | "Nominal" | "Interface"
@@ -52,12 +67,10 @@ export function floating(kind: NumericKind): boolean {
 }
 
 export function conversionRule(source: NumericKind, destination: NumericKind): ConversionRule {
-    if (source === destination) return "Preserve";
-    if (floating(source)) return floating(destination) ? "RoundFloat" : "TruncateOrFault";
-    return floating(destination) ? "RoundInteger" : "IntegerModulo";
+    if (source === destination) return convertPreserve;
+    if (floating(source)) return floating(destination) ? convertRoundFloat : convertTruncateOrFault;
+    return floating(destination) ? convertRoundInteger : convertIntegerModulo;
 }
-
-export type DecoratorKind = "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
 
 export type ThreadCapability = "Sendable" | "Shareable";
 export type CopyRequirement = "Copyable" | "ImplicitlyCopyable";
@@ -210,12 +223,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return new CoreDeclaration(position, "finish", 18, null, null, null);
     }
     isFinishDecorator(): boolean { return this.role === 18; }
-
-    decorator(): DecoratorKind | null {
-        if (this.isReferenceDecorator()) return "ReferenceDecorator";
-        if (this.isDropDecorator()) return "DropDecorator";
-        return this.isFinishDecorator() ? "FinishDecorator" : null;
-    }
 }
 
 export function definingModule(binding: CoreDeclaration): StandardModule {

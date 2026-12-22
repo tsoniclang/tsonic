@@ -146,7 +146,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     const related = syntax.span(bindings.nameNode(member));
-    if (bindings.hasDecorator(member, "DropDecorator")) {
+    if (bindings.hasDropDecorator(member)) {
         reports.report(Finding.release("DROP02", syntax.span(name), related));
         return null;
     }

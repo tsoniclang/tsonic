@@ -394,7 +394,7 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
         return null;
     }
     if (kind !== "Absence" && other !== "Absence" && kind !== "Never" && other !== "Never") {
-        const identity = kind === "Nominal" && bindings.hasDecorator(types.nominalOwner(left.type), "ReferenceDecorator");
+        const identity = kind === "Nominal" && bindings.hasReferenceDecorator(types.nominalOwner(left.type));
         if (!identity && kind !== "String" && kind !== "Boolean" && numeric(kind) === null) {
             reports.report(Finding.mismatch("BODY03", syntax.span(first), null, "Scalar", kind));
             return null;

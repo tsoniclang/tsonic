@@ -20,7 +20,8 @@ import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { PassingMode, Partition, Environment } from "../types/formation.js";
-import type { CoreDeclaration, CoreId, ConversionRule, NumericKind, ResourceKind } from "../model/core.js";
+import { convertIntegerModulo, convertPreserve, type CoreDeclaration, type CoreId, type ConversionRule,
+    type NumericKind, type ResourceKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy, modeExact, modeWrapping,
     modeChecked, modeIEEE } from "../model/operators.js";
@@ -628,8 +629,8 @@ export class Conversion {
 
     constructor(target: ConversionTarget, checked: boolean) {
         this.target = target;
-        this.policy = target.rule === "IntegerModulo" ? (checked ? modeChecked : modeWrapping)
-            : target.rule === "Preserve" ? modeExact : modeIEEE;
+        this.policy = target.rule.same(convertIntegerModulo) ? (checked ? modeChecked : modeWrapping)
+            : target.rule.same(convertPreserve) ? modeExact : modeIEEE;
     }
 }
 

@@ -170,7 +170,7 @@ export class Storage {
                     }
                     output.insert(type.index(), field.index(), actual.index());
                     if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
-                    if (types.kind(actual) === "Nominal" && bindings.hasDecorator(types.nominalOwner(actual), "ReferenceDecorator")) continue;
+                    if (types.kind(actual) === "Nominal" && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.index() >= count) pending.append(actual);
                 }
             }
@@ -189,7 +189,7 @@ export class Storage {
 
     private check(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         instance: TypeId, reports: mut<Reports>): boolean {
-        if (bindings.hasDecorator(types.nominalOwner(instance), "ReferenceDecorator")) return true;
+        if (bindings.hasReferenceDecorator(types.nominalOwner(instance))) return true;
         const initial = this.project(syntax, bindings, types, annotations, instance, reports);
         if (initial === null) return false;
         let root = editRow(this.schemas, initial.position);
@@ -223,7 +223,7 @@ export class Storage {
             const kind = types.kind(type);
             if (kind === "Nominal") {
                 const next = types.nominalOwner(type);
-                if (bindings.hasDecorator(next, "ReferenceDecorator")) continue;
+                if (bindings.hasReferenceDecorator(next)) continue;
                 const id = this.project(syntax, bindings, types, annotations, type, reports);
                 if (id === null) return false;
                 let target = editRow(this.schemas, id.position);

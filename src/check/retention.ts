@@ -191,7 +191,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (current.kind.same(actPayloadPlace) || current.kind.same(actPayloadRead)) return persistentStorage;
         if (current.kind.same(actFieldPlace) || current.kind.same(actFieldRead)) {
             const parent = bindings.parent(builder.ops.field.get(current).field);
-            if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return persistentStorage;
+            if (parent !== null && bindings.hasReferenceDecorator(parent)) return persistentStorage;
             if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.ops.field.get(current).field))).mutable()) {
                 return current.kind.same(actFieldPlace) && builder.ops.field.get(current).installation.mutable() ? constructorStorage : invariantStorage;
             }

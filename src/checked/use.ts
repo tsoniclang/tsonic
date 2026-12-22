@@ -36,7 +36,7 @@ import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
 import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, selectedSignature, selectedTypeArguments, sourceDeclaration, type ValueCall } from "../check/operations.js";
-import { type ConversionRule, type NumericKind } from "../model/core.js";
+import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
@@ -48,6 +48,7 @@ import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
+export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
 export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
 
 export type UseKind = "StaticRead" | "ComptimeTarget" | "Comptime" | "ModuleConstant" | "ConstantRead" | "Break"
@@ -594,7 +595,13 @@ export class CheckedUse {
     conversionRule(): ConversionRule {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || !action.kind.same(actConvert)) throw new Error("Not a conversion");
-        return this.#data.bodies.ops.conversion.get(action).target.rule;
+        const rule = this.#data.bodies.ops.conversion.get(action).target.rule;
+        if (rule.same(convertPreserve)) return "Preserve";
+        if (rule.same(convertIntegerModulo)) return "IntegerModulo";
+        if (rule.same(convertRoundInteger)) return "RoundInteger";
+        if (rule.same(convertTruncateOrFault)) return "TruncateOrFault";
+        if (rule.same(convertRoundFloat)) return "RoundFloat";
+        throw new Error("Unknown conversion rule");
     }
 
     localAccess(): ResultAccess {

@@ -680,7 +680,7 @@ export class SignatureFormation {
             const annotation = constant ? syntax.localType(definition) : syntax.fieldType(definition);
             if (annotation === null) return null;
             if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
-                && (bindings.initializer(parent) === null || bindings.hasDecorator(parent, "ReferenceDecorator"))) {
+                && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
                 reports.report(Finding.access("ORIGIN01", syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
                 return null;
             }

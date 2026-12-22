@@ -79,7 +79,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         if (!builder.preparation.trial() && frame.locals.resources === null) {
             frame.locals.resources = new Resources(arrow ?? definition);
             if (!frame.locals.resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
-            if (arrow === null && bindings.hasDecorator(owner, "DropDecorator")
+            if (arrow === null && bindings.hasDropDecorator(owner)
                 && !builder.failures.protect(syntax, root, syntax.span(definition), dropRisk, reports)) return false;
         }
         let valid: boolean;

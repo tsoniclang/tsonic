@@ -393,7 +393,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             }
             if (!trial) {
                 const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
-                if (operand !== null && operand.kind.same(actReceiver) && bindings.hasDecorator(owner, "FinishDecorator")) {
+                if (operand !== null && operand.kind.same(actReceiver) && bindings.hasFinishDecorator(owner)) {
                     reports.report(Finding.release("FINISH03", syntax.span(input), syntax.span(bindings.definition(owner))));
                     return null;
                 }

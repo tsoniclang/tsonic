@@ -232,7 +232,7 @@ export class Releases {
             } else if (kind === "Nominal") {
                 const owner = headers.types().nominalOwner(type);
                 const hook = headers.dropHook(owner);
-                const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
+                const reference = bindings.hasReferenceDecorator(owner);
                 if ((reference || hook !== null) && duty === null) duty = automaticRelease;
                 if (hook !== null) {
                     if (!detached) usesLoans = true;
@@ -504,7 +504,7 @@ export class Resources {
             if (kind.same(formMethod) && !bindInput(syntax, bindings, headers, builder, writes, scope, receiver, reports)) return false;
             if (kind.same(formConstructor)) {
                 this.constructorOwner = headers.requiresFinish(parent);
-            } else if (bindings.hasDecorator(owner, "FinishDecorator")) {
+            } else if (bindings.hasFinishDecorator(owner)) {
                 if (!reports.admitWork("flow", 1, syntax.span(scope))) return false;
                 const slot = new ReleaseSlot(scope, receiver, bindingRelease, automaticRelease, scope);
                 builder.editScopes().recordRelease(slot);

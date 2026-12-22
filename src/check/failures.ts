@@ -1,3 +1,4 @@
+import { convertTruncateOrFault } from "../model/core.js";
 import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
     actExternalCall, actExternalValue, actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy,
     actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
@@ -56,7 +57,7 @@ function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action):
         return ops.index.get(action).dynamic() ? directEffect : null;
     }
     if (action.kind.same(actValueCall)) return invocationEffect;
-    if (action.kind.same(actConvert)) return ops.conversion.get(action).policy.same(modeChecked) || ops.conversion.get(action).target.rule === "TruncateOrFault" ? scalarEffect : null;
+    if (action.kind.same(actConvert)) return ops.conversion.get(action).policy.same(modeChecked) || ops.conversion.get(action).target.rule.same(convertTruncateOrFault) ? scalarEffect : null;
     if (action.kind.same(actArithmetic) || action.kind.same(actCompound)) {
         if (ops.arithmetic.get(action).policy.same(modeIEEE)) return null;
         return ops.arithmetic.get(action).policy.same(modeChecked) || shift(ops.arithmetic.get(action).operator)
