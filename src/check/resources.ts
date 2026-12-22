@@ -1,5 +1,5 @@
 import { issueBODY04, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01 } from "../model/codes.js";
-import { kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
+import { atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
@@ -10,7 +10,7 @@ import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ownedPassing, readPassing, ParameterList, TypeList } from "../types/type-rows.js";
-import { atomicDomain, type Types } from "../types/formation.js";
+import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";

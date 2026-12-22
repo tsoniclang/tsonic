@@ -4,6 +4,7 @@ import { checkBodies } from "../../dist/check/bodies.js";
 import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
 import { finish } from "../../dist/checked/finalize.js";
 import { References, validate } from "../../dist/checked/references.js";
+import { leftValue, rightValue } from "../../dist/platform/choice.js";
 import { issueCredential } from "../../dist/platform/identity.js";
 import { check, generous, good, root } from "../fixtures/consumer.ts";
 import { resolved } from "../fixtures/declarations.ts";
@@ -43,9 +44,9 @@ test("only positions belonging to the actual syntax table are admitted", () => {
     const refs = new References();
     const count = syntax.count();
     assert.equal(count, 5);
-    assert.equal(validate(refs.node, issueCredential(refs.node, 4), count).value(), 4);
-    assert.equal(validate(refs.node, issueCredential(refs.node, 5), count).issue().code(), "REF03");
-    assert.equal(validate(refs.node, issueCredential(new References().node, 5), count).issue().code(), "REF02");
+    assert.equal(leftValue(validate(refs.node, issueCredential(refs.node, 4), count)), 4);
+    assert.equal(rightValue(validate(refs.node, issueCredential(refs.node, 5), count)).code(), "REF03");
+    assert.equal(rightValue(validate(refs.node, issueCredential(new References().node, 5), count)).code(), "REF02");
 });
 
 test("recovered headers and body errors cannot reach a completed checked program", () => {

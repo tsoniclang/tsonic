@@ -97,3 +97,7 @@ export function numeric(kind: Kind): NumericDomain | null {
     if (kind.same(kindFloat64)) return domainFloat64;
     throw new Error("Missing numeric domain");
 }
+
+export function atomicDomain(kind: Kind): boolean {
+    return kind.same(kindBoolean) || (kind.numeric() && !kind.same(kindFloat32) && !kind.same(kindFloat64));
+}

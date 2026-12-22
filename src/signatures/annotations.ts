@@ -1,6 +1,6 @@
 import { chargeHeaders, chargeSubstitution } from "../model/charges.js";
 import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09 } from "../model/codes.js";
-import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
+import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formArrow, formArrowParameter, formBindingName, formCall, formConst, formConstructor, formConstructorTarget,
     formExternalFunction, formField, formFunctionType, formGroupedType, formInterface, formLet, formMagnitude,
     formModuleConstant, formParameter, formReceiverName, formReceiverParameter, formRequirement, formSelfType,
@@ -19,7 +19,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { atomicDomain, type Types } from "../types/formation.js";
+import type { Types } from "../types/formation.js";
 import { TypeList } from "../types/type-rows.js";
 import { Kinds } from "./kinds.js";
 import { inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";

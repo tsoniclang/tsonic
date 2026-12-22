@@ -3,7 +3,7 @@ import { DeclarationList } from "../model/id-lists.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFin, kindFixedArray, kindInterface,
+import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
     kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -144,7 +144,10 @@ export class OriginLayouts {
             if (!leaf) {
                 const kind = types.kind(type);
                 if (kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString)
-                    || kind.same(kindVoid) || kind.same(kindNever) || kind.same(kindFin)) continue;
+                    || kind.same(kindVoid) || kind.same(kindNever)) continue;
+                // The written walk follows FixedArray elements. Fin and
+                // resource handles carry no paths from their type arguments.
+                if (kind.library() && !kind.same(kindFixedArray)) continue;
                 if (kind.same(kindFixedArray)) {
                     if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
                     appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), true));
