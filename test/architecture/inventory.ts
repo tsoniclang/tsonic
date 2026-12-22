@@ -49,6 +49,7 @@ export const portable = [
     "types/origins.ts", "types/patterns.ts", "types/properties.ts", "types/relations.ts",
     "types/requirements.ts", "types/sequences.ts", "types/substitution.ts", "types/type-names.ts",
     "types/type-rows.ts", "types/unions.ts", "types/value.ts",
+    "typing/body.ts", "typing/expressions.ts", "typing/locals.ts", "typing/statements.ts",
 ];
 
 const layers = new Map<string, string[]>([
@@ -62,6 +63,7 @@ const layers = new Map<string, string[]>([
     ["types", ["platform", "base", "source", "diagnostics", "syntax", "names", "types"]],
     ["signatures", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures"]],
     ["flow", ["platform", "base", "flow"]],
+    ["typing", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing"]],
     ["core", ["platform", "base", "source", "syntax", "names", "types", "core"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "core", "program"]],
     ["index.ts", ["platform", "base", "source", "diagnostics", "project", "types"]],

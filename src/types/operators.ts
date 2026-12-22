@@ -43,3 +43,46 @@ export function policy(operator: NumericOperator, domain: NumericDomain, checked
     }
     return modeExact;
 }
+
+export class NumericOperation implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly domain: NumericDomain;
+    readonly policy: ArithmeticPolicy;
+
+    constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy) {
+        this.operator = operator;
+        this.domain = domain;
+        this.policy = policy;
+    }
+}
+
+class Relation implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: Relation): boolean { return this.label === other.label; }
+}
+
+class PlainSubject implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: PlainSubject): boolean { return this.label === other.label; }
+}
+
+export type { PlainSubject, Relation };
+
+export const relationEqual = new Relation("equal");
+export const relationNotEqual = new Relation("not equal");
+export const relationLess = new Relation("less");
+export const relationLessEqual = new Relation("less or equal");
+export const relationGreater = new Relation("greater");
+export const relationGreaterEqual = new Relation("greater or equal");
+
+export const compareTruth = new PlainSubject("truth");
+export const compareText = new PlainSubject("text");
+export const compareIndex = new PlainSubject("index");
+// Two loans of the same object.
+export const compareIdentity = new PlainSubject("identity");
+
+export type CompareSubject = NumericDomain | PlainSubject;
