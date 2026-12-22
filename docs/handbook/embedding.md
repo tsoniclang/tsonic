@@ -57,8 +57,9 @@ A `mut` parameter needs a place. The manifest says how it is passed.
 | `parameters` | The caller passes |
 | --- | --- |
 | `Direct` | The value. For a `mut` parameter this is an object that is changed. |
-| `Cell` | An array with one element. The function changes the element. |
 | `Location` | Two arguments: an object or array, and the name or index of the place in it |
+
+For a `mut` number of your own, pass an array with one element and the index `0`. The function changes the element.
 
 A result with the convention `Location` works the same way. The function takes one more argument, an empty array. It returns the object and puts the name into the array.
 
