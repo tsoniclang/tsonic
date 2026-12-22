@@ -102,5 +102,6 @@ export class ReferenceRange<Key> {
 }
 
 export type ModuleRange = ReferenceRange<ModuleId>;
+export type DeclarationRange = ReferenceRange<DeclarationId>;
 export type EntryRange = ReferenceRange<EntryId>;
 export type ContextRange = ReferenceRange<ContextId>;

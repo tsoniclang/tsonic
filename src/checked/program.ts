@@ -1,12 +1,12 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { borrow, owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
-import { ContextId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
 import { CheckedUse } from "./use.js";
 import { ExitRange } from "./exits.js";
-import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
+import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRange, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, validate, type ScopeRef, type TypeRef } from "./references.js";
 import { SourceUnit } from "./source.js";
 
@@ -40,6 +40,10 @@ export class CheckedProgram {
         const position = validate(this.#data.refs.core, reference, catalog.count());
         if (!position.ok()) return Read.failure<CheckedCore>(position.issue());
         return Read.success(new CheckedCore(catalog.at(position.value())));
+    }
+
+    declarations(): DeclarationRange {
+        return new ReferenceRange<DeclarationId>(this.#data.refs.declaration, 0, this.#data.bindings.count());
     }
 
     declaration(reference: DeclarationRef): Read<CheckedDeclaration> {

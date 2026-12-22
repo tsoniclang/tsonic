@@ -13,7 +13,7 @@ export type { CheckedConstant } from "./checked/constant.js";
 export type { ArgumentAccess, CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, OriginShape } from "./checked/observations.js";
 export type { CheckedUse, CheckedInterfaceDelivery, InvocationEndpoint } from "./checked/use.js";
 export type { CheckedExit, ExitRange } from "./checked/exits.js";
-export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
+export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";
 export type { BranchOutcome, ExitKind, ResourceOperation, UseKind } from "./check/operations.js";
