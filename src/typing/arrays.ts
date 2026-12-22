@@ -3,15 +3,18 @@ import { issueCALL02, issueINDEX01, issueINDEX02, issueSIG01, issueSIG03 } from 
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { domainUInt32 } from "../names/standard.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
+import { modeExact, NumericConversion } from "../types/operators.js";
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
+import { conversion } from "./conversions.js";
 import { Element, type ExpressionId, Faulty, FinFrom, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { rights } from "./places.js";
@@ -49,7 +52,9 @@ export class Collection implements ImplicitlyCopyable {
         const finite = this.finite;
         if (finite !== null) {
             const extent = context.headers.types().extent(finite);
-            return rows.expression(node, this.result, new FinFrom(values.at(0), extent, finite));
+            const operation = new NumericConversion(domainUInt32, domainUInt32, modeExact);
+            const index = conversion(rows, operation, values.at(0));
+            return rows.expression(node, this.result, new FinFrom(index, extent, finite));
         }
         const array = rows.array(input.type, values, this.fill);
         return rows.expression(node, this.result, array);

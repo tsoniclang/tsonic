@@ -1,9 +1,8 @@
 import type { Id } from "../base/id.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { NumericDomain } from "../names/standard.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import type { ArithmeticPolicy, CompareSubject, NumericOperation, Relation } from "../types/operators.js";
+import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
@@ -84,12 +83,12 @@ export class ArrayValue implements ImplicitlyCopyable {
 }
 
 export class FinFrom implements ImplicitlyCopyable {
-    readonly source: ExpressionId;
+    readonly conversion: Conversion;
     readonly extent: TypeId;
     readonly finite: TypeId;
 
-    constructor(source: ExpressionId, extent: TypeId, finite: TypeId) {
-        this.source = source;
+    constructor(conversion: Conversion, extent: TypeId, finite: TypeId) {
+        this.conversion = conversion;
         this.extent = extent;
         this.finite = finite;
     }
@@ -166,26 +165,26 @@ export class DirectCall implements ImplicitlyCopyable {
 }
 
 export class Conversion implements ImplicitlyCopyable {
-    readonly from: NumericDomain;
-    readonly to: NumericDomain;
-    readonly policy: ArithmeticPolicy;
+    readonly operation: NumericConversion;
     readonly operand: ExpressionId;
+    readonly fails: boolean;
 
-    constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy, operand: ExpressionId) {
-        this.from = from;
-        this.to = to;
-        this.policy = policy;
+    constructor(operation: NumericConversion, operand: ExpressionId, fails: boolean) {
+        this.operation = operation;
         this.operand = operand;
+        this.fails = fails;
     }
 }
 
 export class UnaryCalculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly operand: ExpressionId;
+    readonly fails: boolean;
 
-    constructor(operation: NumericOperation, operand: ExpressionId) {
+    constructor(operation: NumericOperation, operand: ExpressionId, fails: boolean) {
         this.operation = operation;
         this.operand = operand;
+        this.fails = fails;
     }
 }
 
@@ -193,11 +192,13 @@ export class Calculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly left: ExpressionId;
     readonly right: ExpressionId;
+    readonly fails: boolean;
 
-    constructor(operation: NumericOperation, left: ExpressionId, right: ExpressionId) {
+    constructor(operation: NumericOperation, left: ExpressionId, right: ExpressionId, fails: boolean) {
         this.operation = operation;
         this.left = left;
         this.right = right;
+        this.fails = fails;
     }
 }
 

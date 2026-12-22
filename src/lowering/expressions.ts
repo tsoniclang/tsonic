@@ -11,7 +11,7 @@ import { ArrayValue, Building, Element, FinFrom, Present, Projection, Tested, Vi
     Choice, Comparison, Conversion, DefaultObject, DirectCall, type ExpressionId, Negation, Read,
     ShortCircuit, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
-import { retained } from "./coalesce.js";
+import { presentArm, retained } from "./coalesce.js";
 import { emptyObject } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
@@ -75,7 +75,7 @@ class Expressions {
                 this.push(new ConvertInput(id, op.element));
                 this.push(new Visit(id, ownedPassing));
             }
-        } else if (is<FinFrom>(op)) this.push(new Visit(op.source, ownedPassing));
+        } else if (is<FinFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right);
@@ -204,7 +204,8 @@ class Expressions {
             value = tested(frame, rows.expressions.at(op.subject).node, op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
             const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
-            this.arm(frame, row, new Arm(visit, fork, null, null));
+            const yes = presentArm(frame, rows, row, fork, this.values);
+            this.arm(frame, row, new Arm(visit, fork, yes, null));
             return;
         } else if (is<Comparison | Calculation>(op)) {
             const right = popRow(this.values);

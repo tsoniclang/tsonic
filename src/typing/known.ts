@@ -2,6 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { Table } from "../base/table.js";
 import { Facts } from "../flow/facts.js";
 import { NumericDomain } from "../names/standard.js";
+import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { opGreater, opGreaterEqual, opLess, opLessEqual, type NumericOperator } from "../syntax/operators.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
@@ -81,6 +82,11 @@ export class Known {
         return this.values.at(id);
     }
 
+    bits(rows: Arena<TypedExpression>, id: ExpressionId): NumericBits | null {
+        const value = this.value(rows, id);
+        return is<Scalar>(value) ? value.bits : null;
+    }
+
     test(rows: Arena<TypedExpression>, id: ExpressionId): boolean | null {
         const value = this.value(rows, id);
         return is<Scalar>(value) ? value.booleanValue() : null;
@@ -132,8 +138,9 @@ export class Known {
             const operand = this.value(rows, meaning.operand);
             if (!is<Scalar>(operand)) return null;
             let arithmetic = new Arithmetic();
-            const bits = arithmetic.convert(operand.bits, meaning.from, meaning.to, meaning.policy);
-            return bits === null ? null : Scalar.number(meaning.to, bits);
+            const operation = meaning.operation;
+            const bits = arithmetic.convert(operand.bits, operation.from, operation.to, operation.policy);
+            return bits === null ? null : Scalar.number(operation.to, bits);
         }
         return unknown(meaning);
     }
