@@ -79,7 +79,13 @@ The exporter writes the portable source inventory, library roots and external de
 
 ## Build and test
 
-`npm test` builds the implementation, checks test clients against emitted declarations and runs the unit and architecture tests. See the [verification contract](spec/current/TESTING.md) and [known inventory work](docs/architecture/source-review.md#evidence-and-open-work).
+Run `npm ci`, `npm run build` and `npm pack` in a clean checkout to create
+a local package. Packing checks that each source module has a JavaScript
+file and declaration in `dist/` and rejects extra files. This catches
+output left behind by a rename. Build again after edits because the
+inventory check compares names only.
+
+`npm test` builds the implementation, checks test clients against emitted declarations and runs the unit and architecture tests. See the [verification contract](spec/current/TESTING.md) and [source inventory review](docs/architecture/source-review.md#evidence-and-open-work).
 
 ## Layout
 
