@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
-let check;
+let check, routine;
 before(async () => {
     const client = await compileClient("test/program/expressions.tsonic.ts");
+    routine = (body, result = "int32", parameters = "") => client.expression(Buffer.from(
+        "export function run(" + parameters + "): " + result + " {" + body + "}"));
     check = (result, value, declarations = "") => client.expression(Buffer.from(
         declarations + "export function run(): " + result + " { return " + value + "; }"));
 });
@@ -38,4 +40,43 @@ test("the chosen function supplies input and result types and checked scopes req
 
 test("a flat chain does not use the host stack for typing", () => {
     assert.equal(check("int32", "1" + " + 1".repeat(10000)), "Int32");
+});
+
+test("bindings have identities through shadowing, assignment and parameters", () => {
+    assert.equal(routine("let n: int32; n = 1; n += 2; return n;"), "Int32");
+    assert.equal(routine("const x = true; { let x = false; x = !x; } return x;", "boolean"), "true");
+    assert.equal(routine("const n = 1; n = 2; return n;"), "LOCAL02");
+    assert.equal(routine("return x;", "int32", "x: int32"), "Int32");
+    assert.equal(routine("x = 1; return x;", "int32", "x: int32"), "ACCESS01");
+    assert.equal(routine("let x: int8 = 1; x <<= 8; return x;", "int8"), "NUM04");
+});
+
+test("a declaration without a value has a lexical identity and unknown uses have a diagnostic", () => {
+    assert.equal(routine("let x: int32; let x: int32; return 0;"), "BIND01");
+    assert.equal(routine("return missing;"), "BIND04");
+    assert.equal(routine("missing = 1; return 0;"), "BIND04");
+    assert.equal(routine("return missing();"), "BIND04");
+});
+
+test("fallthrough follows only live paths, while both arms are checked", () => {
+    assert.equal(routine(""), "BODY01");
+    assert.equal(routine("", "void"), "ok");
+    assert.equal(routine("return;"), "BODY02");
+    assert.equal(routine("return 1;", "void"), "BODY02");
+    assert.equal(routine("if (flag) return 1;", "int32", "flag: boolean"), "BODY01");
+    assert.equal(routine("if (flag) return 1; else return 2;", "int32", "flag: boolean"), "ok");
+    assert.equal(routine("const yes = true; if (yes) return 1;"), "ok");
+    assert.equal(routine("if (true) return 1; else return false;"), "BODY02");
+    assert.equal(routine("if (1) return 1; return 2;"), "BODY03");
+});
+
+test("only a reachable break of this loop can end an unconditional loop", () => {
+    assert.equal(routine("break;"), "LOOP01");
+    assert.equal(routine("continue;"), "LOOP01");
+    assert.equal(routine("while (true) { if (false) break; continue; }"), "ok");
+    assert.equal(routine("while (false) { return 1; }"), "BODY01");
+    assert.equal(routine("for (;;) { while (true) { break; } }"), "ok");
+    assert.equal(routine("for (;;) { if (true) break; }"), "BODY01");
+    assert.equal(routine("for (let i = 0; i < 3; i += 1) { continue; } return 1;"), "Int32");
+    assert.equal(routine("let i = 0; for (i = 1; true; i += 1) { continue; }"), "ok");
 });
