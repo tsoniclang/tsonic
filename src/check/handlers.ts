@@ -76,7 +76,7 @@ class Handler {
             if (exits === null || (!exit.kind.same(exitThrow) && !exit.kind.same(exitClose))) throw new Error("Missing operand route");
             exits.edit(operand, exit.source, exit.kind.same(exitClose)).route(this.position, slot);
         }
-        return writes.journal.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
+        return writes.journal.collect(this.split.mark, this.site.position, editRow(this.transfers, slot).state,
             headers.editTypes(), syntax.span(exit.source), reports);
     }
 
@@ -86,7 +86,7 @@ class Handler {
 
     boundary(syntax: Syntax, block: NodeId): NodeId {
         const body = syntax.catchBody(this.site);
-        if (body !== null && body.index() === this.section.index() && body.index() === block.index()) {
+        if (body !== null && body.position === this.section.position && body.position === block.position) {
             return syntax.catchParameter(this.site) ?? block;
         }
         return block;
@@ -95,7 +95,7 @@ class Handler {
     protectedOwner(): NodeId | null { return this.finalizing() ? this.pendingOwner : null; }
 
     finalizing(): boolean {
-        return this.finalizer !== null && this.section.index() === this.finalizer.index();
+        return this.finalizer !== null && this.section.position === this.finalizer.position;
     }
 
     onClose(): boolean { return this.closing && this.finalizing(); }
@@ -104,7 +104,7 @@ class Handler {
         control: mut<Control>, reports: mut<Reports>): boolean | null {
         const span = syntax.span(this.site);
         if (this.finalizing()) {
-            if (control.live() && !writes.journal.collect(this.finalMark, this.site.index(), this.changed, headers.editTypes(), span, reports)) return null;
+            if (control.live() && !writes.journal.collect(this.finalMark, this.site.position, this.changed, headers.editTypes(), span, reports)) return null;
             if (writes.loans !== null) {
                 if (!reports.admitWork(chargeFlow, rowCount(this.transfers), span)) return null;
                 for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
@@ -115,13 +115,13 @@ class Handler {
             return false;
         }
         if (control.live()) {
-            if (!writes.journal.collect(this.split.mark, this.site.index(), this.normal, headers.editTypes(), span, reports)) return null;
-            if (this.finalizer !== null && !writes.journal.collect(this.split.mark, this.site.index(), this.combined, headers.editTypes(), span, reports)) return null;
+            if (!writes.journal.collect(this.split.mark, this.site.position, this.normal, headers.editTypes(), span, reports)) return null;
+            if (this.finalizer !== null && !writes.journal.collect(this.split.mark, this.site.position, this.combined, headers.editTypes(), span, reports)) return null;
         }
         if (!writes.journal.rewind(this.split.mark, span, reports)) return null;
         const clause = syntax.catchClause(this.site);
         const body = syntax.catchBody(this.site);
-        if (clause !== null && body !== null && this.section.index() !== body.index()) {
+        if (clause !== null && body !== null && this.section.position !== body.position) {
             this.section = body;
             let failures = new Incoming();
             const count = rowCount(this.transfers);
@@ -233,7 +233,7 @@ export class Handlers {
         const position = this.pending();
         if (position === null) return null;
         const frame = this.at(position);
-        return loop !== null && loop.index() > frame.site.index() ? null : frame.protectedOwner();
+        return loop !== null && loop.position > frame.site.position ? null : frame.protectedOwner();
     }
 
     intercept(target: NodeId | null): uint32 | null {
@@ -241,7 +241,7 @@ export class Handlers {
         if (depth === 0) return null;
         const top = this.at(depth - 1);
         const position = top.finalizing() ? top.recipient : depth - 1;
-        if (position === null || (target !== null && target.index() >= this.at(position).site.index())) return null;
+        if (position === null || (target !== null && target.position >= this.at(position).site.position)) return null;
         return position;
     }
 }

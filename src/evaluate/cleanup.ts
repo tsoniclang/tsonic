@@ -31,7 +31,7 @@ export function advanceCleanup(syntax: Syntax, builder: mut<BodyBuilder>, header
         }
         if (frame.invocation === null) {
             let instance: InstanceId | null = null;
-            if (syntax.isTemplate(hook.index())) {
+            if (syntax.isTemplate(hook.position)) {
                 if (!reports.admitWork(chargeSpecialization, 1, syntax.span(frame.node))) return null;
                 const receiver = frame.receiverType();
                 const key = headers.types().sequence(null, receiver);

@@ -118,7 +118,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         const parent = Initialization.resume(move(frame));
         if (parent === null) return valid;
         frame = move(parent);
-        if (arrow === null || frame.cursor.suspended === null || frame.cursor.suspended.index() !== arrow.index()) throw new Error("Missing creator");
+        if (arrow === null || frame.cursor.suspended === null || frame.cursor.suspended.position !== arrow.position) throw new Error("Missing creator");
         frame.cursor.failed = !valid;
         if (valid && !builder.preparation.trial() && bindings.captureCount(arrow) !== 0) {
             frame.cursor.checkPlaces = true;
@@ -170,7 +170,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     if (entered) {
         const site = locals.handlers.at(depth - 1).site;
         const caught = syntax.catchParameter(site);
-        if (caught !== null && previous.index() === syntax.tryBody(site).index() && scan.control.live()
+        if (caught !== null && previous.position === syntax.tryBody(site).position && scan.control.live()
             && locals.resources !== null) {
             const error = headers.editTypes().errorType();
             if (!locals.resources.register(syntax, bindings, headers, builder,
@@ -196,8 +196,8 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     if (!reports.admitWork(chargeFlow, terminals, syntax.span(handler.site))) return false;
     for (let index: uint32 = 0; index < terminals; index += 1) {
         const exit = builder.activeScopes().terminal(inner, index);
-        if (exit.kind.same(exitThrow) && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
-        if (!exit.kind.same(exitNoReturn) && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
+        if (exit.kind.same(exitThrow) && protectedExit !== null && exit.source.position < syntax.subtreeEnd(protectedExit)) continue;
+        if (!exit.kind.same(exitNoReturn) && !handler.resumes() && finalizer !== null && exit.source.position < finalizer.position) continue;
         builder.editScopes().record(scan.exits, exit);
     }
     return handler.finish(syntax, headers, builder, locals.writes, scan.control, reports);
@@ -225,7 +225,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (point.same(openLoop)) {
             const node = scan.control.statement();
             const depth = rowCount(scan.loops);
-            if (depth === 0 || rowAt(scan.loops, depth - 1).node.index() !== node.index()) {
+            if (depth === 0 || rowAt(scan.loops, depth - 1).node.position !== node.position) {
                 appendRow(scan.loops, new Repetition(node, scan.exits, builder.editScopes().openStream()));
             }
             let loop = editLast(scan.loops);
@@ -248,18 +248,18 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             const closed = scan.control.leave();
             if (builder.preparation.trial()) continue;
             const depth = locals.handlers.count();
-            const boundary = closed.node.index() === block.index() ? definition
+            const boundary = closed.node.position === block.position ? definition
                 : depth === 0 ? closed.node : locals.handlers.at(depth - 1).boundary(syntax, closed.node);
             if (scan.control.live() && locals.resources !== null
                 && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, closed.node, reports,
                     builder.failures, false, locals.exits, null)) scan.reject();
             const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);
             let guard = locals.writes.lastGuard();
-            while (guard !== null && guard.index() > closed.node.index()) {
+            while (guard !== null && guard.position > closed.node.position) {
                 locals.writes.releaseGuard(guard);
                 guard = locals.writes.lastGuard();
             }
-            if (scan.control.live() && !locals.writes.journal.leaveScope(syntax, closed.node.index() === block.index() ? definition : closed.node, reports)) {
+            if (scan.control.live() && !locals.writes.journal.leaveScope(syntax, closed.node.position === block.position ? definition : closed.node, reports)) {
                 if (reports.stopped()) return false;
                 scan.reject();
             }

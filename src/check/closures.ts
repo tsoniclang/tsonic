@@ -57,7 +57,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== parameters) continue;
         const formed = trialSignature(syntax, bindings, headers, site, arm, reports);
         if (reports.stopped()) return null;
-        if ((formed === null || formed.index() !== arm.index())) continue;
+        if ((formed === null || formed.position !== arm.position)) continue;
         if (context !== null) return null;
         context = arm;
     }
@@ -141,7 +141,7 @@ export class PendingArrow implements ImplicitlyCopyable {
             builder.decide(leaf, moved);
             leaf = builder.groups(syntax, syntax.argument(leaf, 0), type);
         }
-        if (leaf.index() !== this.site.index()) throw new Error("Crossed arrow literal");
+        if (leaf.position !== this.site.position) throw new Error("Crossed arrow literal");
         const closure = closureAction(syntax, builder, types, this.site, type, this.movement !== null);
         builder.decide(this.site, closure);
     }

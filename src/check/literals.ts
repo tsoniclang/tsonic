@@ -177,7 +177,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
         if (!builder.preparation.inspectingArguments() || !types.kind(actual).same(kindUnion) || !types.kind(formal).same(kindUnion)) return null;
         const node = syntax.ungroup(site);
         const action = builder.action(node);
-        if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.index() !== actual.index()) return null;
+        if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.position !== actual.position) return null;
         return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.output.ops.coalesce.get(action).present : null, null);
     }
 

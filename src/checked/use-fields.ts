@@ -131,7 +131,7 @@ export function suspension(bodies: Bodies, node: owned<NodeId>): borrow<Suspensi
 export function projectedType(data: ProgramData, owner: owned<CheckedContext>, template: owned<TypeId>): TypeRef {
     const key = owner.specialization;
     const actual = data.bodies.projectType(data.headers.types(), key, template);
-    return issueCredential(data.refs.type, actual.index());
+    return issueCredential(data.refs.type, actual.position);
 }
 
 export function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeId): TypeId | null {

@@ -28,7 +28,7 @@ test("the later return is checked but cannot take over the exit", () => {
     const second = syntax.child(body.body(), 1);
     const range = scopeExits(bodies, bodies.contextOf(id), bindings.blockScope(declaration));
     assert.equal(range?.length, 1);
-    assert.equal(range?.[0]?.source.index(), first.index());
+    assert.equal(range?.[0]?.source.position, first.position);
     assert.deepEqual(bodies.actionAt(first)?.kind, actReturn);
     assert.deepEqual(bodies.actionAt(second)?.kind, actReturn);
     assert.deepEqual(bodies.actionAt(syntax.child(first, 0))?.kind, actParameterCopy);

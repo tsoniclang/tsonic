@@ -109,7 +109,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const form = syntax.kind(root);
         const annotation = cursor.initializer ? syntax.localType(bindings.definition(owner))
             : form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
-        const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
+        const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).position === root.position;
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = !form.same(formReturn) && !expressionBody ? null : headers.types().resultBindingId(
             callable !== null && callable.kind.same(actClosure) ? callable.type : headers.callableType(syntax, owner));
@@ -341,7 +341,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const resumed = cursor.suspended !== null;
         let fresh: Action | null = null;
         if (cursor.suspended !== null) {
-            if (cursor.suspended.index() !== node.index()) throw new Error("Wrong suspended closure");
+            if (cursor.suspended.position !== node.position) throw new Error("Wrong suspended closure");
             cursor.suspended = null;
         } else {
             fresh = decide(syntax, bindings, headers, owner, builder, visit, locals, move(branch), reports);
@@ -354,7 +354,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
         }
         if (!trial && fresh !== null && fresh.kind.same(actResourceCall) && builder.output.ops.resourceCall.get(fresh).target.operation.same(resourceLock)
-            && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
+            && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).position !== node.position)) {
             reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
             return null;
         }
@@ -380,7 +380,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             let copy = false;
             if (!trial && (visit.resultPosition || fresh.kind.same(actOperatorUpdate))) {
                 const inferred = !fresh.kind.same(actOperatorUpdate) && annotation === null && (form.same(formLet) || form.same(formConst))
-                    && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
+                    && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).position === (visit.acknowledgement ?? node).position;
                 if (!inferred) {
                     const needed = resultNeedsCopy(builder.output.ops, syntax, headers, node, fresh, reports);
                     if (needed === null) return null;
@@ -432,7 +432,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (role.same(actClosure) || role.same(actAwait) || role.same(actYield) || selectedSignature(builder.output.ops, inactive) !== null
                     || locals.writes.locate(builder.output.ops, syntax, definition, inactive) !== null) {
                     if (cursor.inactive === null) cursor.inactive = new PairIndex();
-                    cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
+                    cursor.inactive.insert(node.position, 0, visit.inactiveRoot.position);
                 }
             }
             const active = visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live();
@@ -451,7 +451,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             if (!trial && !builder.recordExecution(syntax, headers, owner, locals.writes, node, active, reports)) return null;
             if (!trial && role.same(actComptime)) {
                 if (initializer) builder.moduleRequests.append(node);
-                else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
+                else if (!syntax.isTemplate(owner.position) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
             }
             const action = builder.decision(node);
             locals.writes.observe(builder.output.ops, syntax, definition, node, action, reports);

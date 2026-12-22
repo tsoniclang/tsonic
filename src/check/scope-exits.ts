@@ -109,12 +109,12 @@ export class CheckedScopes {
     recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
         if (this.releases === null) this.releases = createList<ReleaseSlot>();
         if (this.bySite === null) this.bySite = new PairIndex();
-        if (this.bySite.insert(slot.source.index(), 0, rowCount(this.releases)) !== null) throw new Error("Duplicate release site");
+        if (this.bySite.insert(slot.source.position, 0, rowCount(this.releases)) !== null) throw new Error("Duplicate release site");
         appendRow(this.releases, slot);
     }
 
     releaseAtSource(site: NodeId): ReleaseSlot | null {
-        const index = this.bySite === null ? null : this.bySite.lookup(site.index(), 0);
+        const index = this.bySite === null ? null : this.bySite.lookup(site.position, 0);
         return index === null ? null : this.releaseAt(index);
     }
 
@@ -128,7 +128,7 @@ export class CheckedScopes {
     count(): uint32 { return rowCount(this.ranges); }
 
     projectOrders(instance: mut<Instance>, syntax: Syntax, reports: mut<Reports>): boolean {
-        const where = syntax.span(syntax.definition(this.declaration.index()));
+        const where = syntax.span(syntax.definition(this.declaration.position));
         if (!reports.admitWork(chargeSpecialization, rowCount(this.ranges), where)) return false;
         for (let index: uint32 = 0; index < rowCount(this.ranges); index += 1) {
             const exits = rowAt(this.ranges, index);
@@ -173,8 +173,8 @@ export class CheckedScopes {
 
     store(this: mut<CheckedScopes>, scope: ScopeId, block: NodeId, first: uint32, stream: ExitStreamId,
         normal: boolean, cleanups: owned<NodeList | null>): void {
-        if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
-        const slot = scope.index() - this.first().index();
+        if (scope.position < this.first().position) throw new Error("Scope before declaration");
+        const slot = scope.position - this.first().position;
         while (rowCount(this.ranges) <= slot) appendRow<ScopeExits | null>(this.ranges, null);
         if (rowAt(this.ranges, slot) !== null) throw new Error("Repeated scope completion");
         const after = this.terminalCount(stream);
@@ -189,18 +189,18 @@ export class CheckedScopes {
         }
         const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
         const end = syntax.subtreeEnd(loop);
-        for (let position = start.index(); position < end; position += 1) {
+        for (let position = start.position; position < end; position += 1) {
             const node = new Id<NodeDomain>(position);
             const kind = syntax.kind(node);
             if (!kind.same(formBlock) && !kind.same(formFor)) continue;
-            const slot = bindings.scopeOf(node).index() - this.first().index();
+            const slot = bindings.scopeOf(node).position - this.first().position;
             if (slot < rowCount(this.ranges)) replaceRow<ScopeExits | null>(this.ranges, slot, null);
         }
     }
 
     exitPosition(scope: ScopeId): uint32 | null {
-        if (this.firstScope === null || scope.index() < this.firstScope.index()) return null;
-        const slot = scope.index() - this.firstScope.index();
+        if (this.firstScope === null || scope.position < this.firstScope.position) return null;
+        const slot = scope.position - this.firstScope.position;
         return slot < rowCount(this.ranges) && rowAt(this.ranges, slot) !== null ? slot : null;
     }
 

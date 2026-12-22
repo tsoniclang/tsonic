@@ -49,9 +49,9 @@ export class FlowJournal {
 
     establish(this: mut<FlowJournal>, source: NodeId): void {
         const slot = rowCount(this.cells);
-        const existing = this.indices.insert(source.index(), 5, slot);
+        const existing = this.indices.insert(source.position, 5, slot);
         if (existing === null) {
-            appendRow(this.cells, Cell.storage(source.index(), uncrossed));
+            appendRow(this.cells, Cell.storage(source.position, uncrossed));
             if (this.continuation === null) this.continuation = new Uint32Vector(0xffff_ffff);
             this.continuation.append(slot);
         } else this.transition(existing, uncrossed);
@@ -78,16 +78,16 @@ export class FlowJournal {
     }
 
     crossings(source: NodeId): CrossingId | null {
-        const slot = this.indices.lookup(source.index(), 5);
+        const slot = this.indices.lookup(source.position, 5);
         if (slot === null) return null;
         return rowAt(this.cells, slot).state.history();
     }
 
     grant(this: mut<FlowJournal>, local: NodeId, ordinal: uint32, lifetime: NodeId, backing: NodeId | null): void {
         const next = rowCount(this.cells);
-        const existing = this.indices.insert(local.index(), 6 + ordinal, next);
+        const existing = this.indices.insert(local.position, 6 + ordinal, next);
         if (existing === null) {
-            appendRow(this.cells, new Cell(lifetime.index(), empty, null, true, backing));
+            appendRow(this.cells, new Cell(lifetime.position, empty, null, true, backing));
             if (backing !== null) {
                 if (this.scoped === null) this.scoped = new Uint32Vector(0xffff_ffff);
                 this.scoped.append(next);
@@ -97,22 +97,22 @@ export class FlowJournal {
     }
 
     expire(this: mut<FlowJournal>, local: NodeId, ordinal: uint32): void {
-        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        const slot = this.indices.lookup(local.position, 6 + ordinal);
         if (slot !== null) this.transition(slot, partial);
     }
 
     retire(this: mut<FlowJournal>, local: NodeId, ordinal: uint32): void {
-        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        const slot = this.indices.lookup(local.position, 6 + ordinal);
         if (slot !== null) this.transition(slot, empty);
     }
 
     holds(local: NodeId, ordinal: uint32): boolean {
-        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        const slot = this.indices.lookup(local.position, 6 + ordinal);
         return slot !== null && !rowAt(this.cells, slot).state.readiness().empty();
     }
 
     granted(local: NodeId, ordinal: uint32): boolean {
-        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        const slot = this.indices.lookup(local.position, 6 + ordinal);
         return slot !== null && rowAt(this.cells, slot).state.readiness().ready();
     }
 
@@ -151,7 +151,7 @@ export class FlowJournal {
         }
         const view = rowAt(this.cells, slot).state.view;
         if (view === null || this.dependencies === null) throw new Error("Unknown conditional write");
-        if (view.type.index() === place.storage.index()) return;
+        if (view.type.position === place.storage.position) return;
         const inputs = this.dependencies.join(view.inputs, effect);
         this.transition(slot, Fact.refined(view.type, view.test, inputs));
     }
@@ -164,8 +164,8 @@ export class FlowJournal {
                 if (this.scoped === null) throw new Error("Missing scoped storage");
                 const slot = this.scoped.at(index);
                 const cell = rowAt(this.cells, slot);
-                if (cell.state.readiness().ready() && cell.backing !== null && cell.backing.index() >= block.index()
-                    && cell.local !== null && cell.local < block.index()) this.transition(slot, partial);
+                if (cell.state.readiness().ready() && cell.backing !== null && cell.backing.position >= block.position
+                    && cell.local !== null && cell.local < block.position) this.transition(slot, partial);
             }
         }
         if (this.gaps.count() === 0) return true;
@@ -206,7 +206,7 @@ export class FlowJournal {
 
     split(this: mut<FlowJournal>, statement: NodeId): Split {
         const split = new Split(rowCount(this.changes), this.boundary, this.reach);
-        this.boundary = statement.index();
+        this.boundary = statement.position;
         return move(split);
     }
 
@@ -279,9 +279,9 @@ export class FlowJournal {
     beginIteration(this: mut<FlowJournal>, body: NodeId, site: Span, reports: mut<Reports>): boolean {
         if (!reports.admitWork(chargeFlow, rowCount(this.refined), site)) return false;
         if (this.dependencies === null) this.dependencies = new Dependencies();
-        const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, this.dependencies, this.reach);
+        const loop = new Iteration(rowCount(this.changes), body.position, this.boundary, this.dependencies, this.reach);
         appendRow(this.iterations, move(loop));
-        this.boundary = body.index();
+        this.boundary = body.position;
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const slot = this.refinedSlot(index);
             const cell = rowAt(this.cells, slot);
@@ -333,7 +333,7 @@ export class FlowJournal {
             if (cell.local !== null && cell.local >= boundary) continue;
             const prior = incoming.positions.insert(change.slot, 0, rowCount(incoming.rows));
             if (prior !== null && rowAt(incoming.rows, prior).latest === incoming.paths) continue;
-            const crossing = cell.backing !== null && cell.backing.index() >= boundary && cell.state.readiness().ready();
+            const crossing = cell.backing !== null && cell.backing.position >= boundary && cell.state.readiness().ready();
             const value = crossing ? partial : contribution(this.dependencies, cell.initial.view, change.before, cell.state, this.reach, types, site, reports);
             if (value === null) return false;
             if (prior === null) appendRow(incoming.rows, new Arrival(change.slot, change.before, incoming.paths, value));
@@ -348,7 +348,7 @@ export class FlowJournal {
         for (let index = mark; index < rowCount(this.changes); index += 1) {
             const change = rowAt(this.changes, index);
             const cell = rowAt(this.cells, change.slot);
-            if (!cell.support || cell.local === null || cell.local >= boundary.index()) continue;
+            if (!cell.support || cell.local === null || cell.local >= boundary.position) continue;
             const prior = incoming.positions.insert(change.slot, 0, rowCount(incoming.rows));
             if (prior === null) appendRow(incoming.rows, new Arrival(change.slot, change.before, 1, cell.state));
             else editRow(incoming.rows, prior).value = cell.state;
@@ -418,7 +418,7 @@ export class FlowJournal {
             if (merged === null) return null;
             if (entry.view === null || merged.view === null) {
                 if (!sameFact(entry, merged, false)) appendRow(widened, new Change(row.slot, entry, merged));
-            } else if (entry.view.type.index() !== merged.view.type.index()) {
+            } else if (entry.view.type.position !== merged.view.type.position) {
                 appendRow(widened, new Change(row.slot, entry, merged));
             } else if (entry.view.inputs !== null && row.value.view !== null) {
                 this.loopDependencies().link(entry.view.inputs, row.value.view.inputs);
@@ -449,7 +449,7 @@ export class FlowJournal {
 
     endIteration(this: mut<FlowJournal>, body: NodeId, repeat: boolean, site: Span, reports: mut<Reports>): boolean {
         const loop = popRow(this.iterations);
-        if (this.boundary !== loop.boundary || loop.boundary !== body.index()) throw new Error("Unclosed iteration");
+        if (this.boundary !== loop.boundary || loop.boundary !== body.position) throw new Error("Unclosed iteration");
         if (!repeat && rowCount(this.iterations) === 0) {
             if (!reports.admitWork(chargeFlow, rowCount(this.refined), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {

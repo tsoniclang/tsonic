@@ -96,14 +96,14 @@ export class BodyBuilder {
 
     private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
         slot: uint32 | null): void {
-        if (node.index() !== this.output.declarations.count()) throw new Error("Use outside syntax order");
-        this.output.declarations.append(declaration.index() + 1);
+        if (node.position !== this.output.declarations.count()) throw new Error("Use outside syntax order");
+        this.output.declarations.append(declaration.position + 1);
         this.output.sites.add(role, slot);
     }
 
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
         declaration: DeclarationId, slot: uint32 | null): void {
-        for (let index = start.index(); index < end; index += 1) {
+        for (let index = start.position; index < end; index += 1) {
             const type = new Id<NodeDomain>(index);
             const kind = syntax.kind(type);
             if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
@@ -153,7 +153,7 @@ export class BodyBuilder {
                         : headerConstraintApplication, declaration, null);
                     this.associate(syntax.child(bound, 0), headerTypeHead, declaration, null);
                     if (constructor) this.associate(first, headerArityLiteral, declaration, null);
-                    this.annotation(syntax, constructor ? new Id<NodeDomain>(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
+                    this.annotation(syntax, constructor ? new Id<NodeDomain>(first.position + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
         }
@@ -171,7 +171,7 @@ export class BodyBuilder {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, headerParameter, declaration, slot);
             this.associate(syntax.child(parameter, 0), headerParameterName, declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.position : syntax.parameter(definition, slot + 1).position;
             this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
         if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
@@ -179,7 +179,7 @@ export class BodyBuilder {
 
     typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
         const kind = syntax.kind(definition);
         let role: HeaderUse;
@@ -197,7 +197,7 @@ export class BodyBuilder {
             for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
                 const claim = syntax.child(implementations, index);
                 const head = syntax.constraintHead(claim);
-                if (head.index() !== claim.index()) this.associate(claim, headerConstraintApplication, declaration, null);
+                if (head.position !== claim.position) this.associate(claim, headerConstraintApplication, declaration, null);
                 this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
@@ -209,10 +209,10 @@ export class BodyBuilder {
     }
 
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Constant outside declaration order");
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Constant outside declaration order");
         appendRow<Definition | null>(this.definitions, null);
         this.head(syntax, declaration, definition, null);
-        const start = syntax.constantValue(definition).index();
+        const start = syntax.constantValue(definition).position;
         const annotation = syntax.localType(definition);
         if (annotation !== null) this.annotation(syntax, annotation, start, declaration, null);
         this.expressions(syntax, declaration, start, end);
@@ -220,14 +220,14 @@ export class BodyBuilder {
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Body outside declaration order");
-        const template = syntax.isTemplate(declaration.index());
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Body outside declaration order");
+        const template = syntax.isTemplate(declaration.position);
         appendRow<Definition | null>(this.definitions, null);
         const form = syntax.kind(definition);
         this.head(syntax, declaration, definition, callableUse(form, template));
-        this.signature(syntax, declaration, definition, annotation, block.index());
+        this.signature(syntax, declaration, definition, annotation, block.position);
         this.associate(block, headerBlock, declaration, null);
-        this.expressions(syntax, declaration, block.index() + 1, extent);
+        this.expressions(syntax, declaration, block.position + 1, extent);
     }
 
     private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
@@ -246,7 +246,7 @@ export class BodyBuilder {
                     if (annotation !== null) this.annotation(syntax, annotation, syntax.subtreeEnd(parameter), declaration, slot);
                 }
                 const result = syntax.arrowResult(node);
-                position = syntax.arrowBody(node).index();
+                position = syntax.arrowBody(node).position;
                 if (result !== null) this.annotation(syntax, result, position, declaration, null);
             } else if (form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet)) {
                 this.associate(syntax.child(node, 0), null, declaration, null);
@@ -376,7 +376,7 @@ export class BodyBuilder {
     }
 
     templateSite(syntax: Syntax, node: NodeId): boolean {
-        const owner = this.output.declarations.at(node.index());
+        const owner = this.output.declarations.at(node.position);
         if (owner === 0) throw new Error("Demand outside declaration");
         return syntax.isTemplate(owner - 1);
     }
@@ -397,7 +397,7 @@ export class BodyBuilder {
 
     decide(this: mut<BodyBuilder>, node: NodeId, action: owned<Action>): void {
         this.output.sites.decide(node, action);
-        this.decided.append(node.index());
+        this.decided.append(node.position);
     }
 
     action(node: owned<NodeId>): Action | null { return this.output.sites.action(node); }
@@ -481,7 +481,7 @@ export class BodyBuilder {
     }
 
     checkedBody(declaration: DeclarationId): CheckedBody | null {
-        const definition = rowAt(this.definitions, declaration.index());
+        const definition = rowAt(this.definitions, declaration.position);
         return definition === null ? null : definition.body;
     }
 
@@ -508,7 +508,7 @@ export class BodyBuilder {
     }
 
     checkedInventory(declaration: DeclarationId): ScopeTableId | null {
-        const definition = rowAt(this.definitions, declaration.index());
+        const definition = rowAt(this.definitions, declaration.position);
         return definition === null ? null : definition.inventory;
     }
 
@@ -521,9 +521,9 @@ export class BodyBuilder {
     }
 
     private inventoryAt(site: NodeId): ScopeTableId | null {
-        const owner = this.output.declarations.at(site.index());
+        const owner = this.output.declarations.at(site.position);
         if (this.checking && !this.preparation.checkingArrow()
-            && this.activeScopes().declaration.index() + 1 === owner) return currentInventory;
+            && this.activeScopes().declaration.position + 1 === owner) return currentInventory;
         return owner === 0 ? null : this.checkedInventory(new Id<DeclarationDomain>(owner - 1));
     }
 
@@ -561,20 +561,20 @@ export class BodyBuilder {
     }
 
     needsBody(declaration: DeclarationId): boolean {
-        return rowAt(this.definitions, declaration.index()) === null;
+        return rowAt(this.definitions, declaration.position) === null;
     }
 
     complete(this: mut<BodyBuilder>, syntax: Syntax, scopes: owned<CheckedScopes>, body: CheckedBody | null): void {
         const declaration = scopes.declaration;
-        if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
-        if (body !== null && body.declaration().index() !== declaration.index()) throw new Error("Crossed body inventory");
-        if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
+        if (rowAt(this.definitions, declaration.position) !== null) throw new Error("Already completed body");
+        if (body !== null && body.declaration().position !== declaration.position) throw new Error("Crossed body inventory");
+        if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.position)) {
             if (this.releaseRoots === null) this.releaseRoots = new IdList<DeclarationDomain>();
             this.releaseRoots.append(declaration);
         }
         const inventory = new ScopeTableId(rowCount(this.output.inventories));
         appendRow(this.output.inventories, move(scopes));
-        replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
+        replaceRow<Definition | null>(this.definitions, declaration.position, new Definition(syntax, declaration, body, inventory));
     }
 
     finish(this: owned<BodyBuilder>, types: mut<Types>, reports: mut<Reports>): boolean {

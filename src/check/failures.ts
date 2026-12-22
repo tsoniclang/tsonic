@@ -56,7 +56,7 @@ function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action):
     }
     if (action.kind.same(actAwait)) return directEffect;
     if (action.kind.same(actSourceCall)) {
-        return syntax.functionModifier(syntax.definition(ops.sourceCall.get(action).target.declaration.index())) === null
+        return syntax.functionModifier(syntax.definition(ops.sourceCall.get(action).target.declaration.position)) === null
             ? invocationEffect : null;
     }
     if (action.kind.same(actMethodCall)) return invocationEffect;
@@ -85,17 +85,17 @@ export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: No
     reports: mut<Reports>): InvocationTarget | null {
     if (action.kind.same(actConstruct)) {
         const initializer = builder.output.ops.construction.get(action).initializer;
-        return initializer === null ? null : new InvocationTarget(syntax.definition(initializer.declaration.index()));
+        return initializer === null ? null : new InvocationTarget(syntax.definition(initializer.declaration.position));
     }
     if (action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
-        return new InvocationTarget(syntax.definition(builder.output.ops.slot.get(action).declaration.index()));
+        return new InvocationTarget(syntax.definition(builder.output.ops.slot.get(action).declaration.position));
     }
     if (action.kind.same(actMethodCall)) {
-        const target = syntax.definition(builder.output.ops.methodCall.get(action).target.declaration.index());
+        const target = syntax.definition(builder.output.ops.methodCall.get(action).target.declaration.position);
         return syntax.kind(target).same(formRequirement) ? opaqueTarget : new InvocationTarget(target);
     }
     if (action.kind.same(actExternalCall) || action.kind.same(actSourceCall)) {
-        return new InvocationTarget(syntax.definition(builder.output.ops.functionTarget(action).declaration.index()));
+        return new InvocationTarget(syntax.definition(builder.output.ops.functionTarget(action).declaration.position));
     }
     if (action.kind.same(actValueCall)) return callableSource(syntax, builder, syntax.child(call, 0), reports);
     return null;
@@ -108,7 +108,7 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
         if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
         const action = builder.action(node);
         if (action !== null && (action.kind.same(actExternalValue) || action.kind.same(actFunctionValue))) {
-            return new InvocationTarget(syntax.definition(builder.output.ops.named.get(action).declaration.index()));
+            return new InvocationTarget(syntax.definition(builder.output.ops.named.get(action).declaration.position));
         }
         if (action !== null && action.kind.same(actClosure)) return new InvocationTarget(node);
         if (action !== null && (action.kind.same(actExplicitMove) || action.kind.same(actMoveClosure) || action.kind.same(actExplicitCopy))) {
@@ -118,7 +118,7 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
         if ((action === null || (!action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)))
             || !syntax.kind(builder.output.ops.local.get(action).local).same(formConst)) return opaqueTarget;
         const source = syntax.child(builder.output.ops.local.get(action).local, syntax.childCount(builder.output.ops.local.get(action).local) - 1);
-        if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
+        if (syntax.subtreeEnd(source) > node.position) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
     }
 }
@@ -221,7 +221,7 @@ class FailureGraph {
 
     private summary(this: mut<FailureGraph>, id: NodeId): FailureTarget {
         const next = rowCount(this.reached);
-        const existing = this.positions.insert(id.index(), 0, next);
+        const existing = this.positions.insert(id.position, 0, next);
         if (existing === null) appendRow(this.reached, new Summary(id, next));
         return rowAt(this.reached, existing ?? next).target;
     }
@@ -303,15 +303,15 @@ class FailureGraph {
         for (let index: uint32 = 0; index < rowCount(this.reached); index += 1) {
             const block = rowAt(this.reached, index).body;
             const end = syntax.subtreeEnd(block);
-            if (!reports.admitWork(chargeFlow, end - block.index(), syntax.span(block))) return false;
-            for (let position = block.index(); position < end; position += 1) {
+            if (!reports.admitWork(chargeFlow, end - block.position, syntax.span(block))) return false;
+            for (let position = block.position; position < end; position += 1) {
                 const node = new Id<NodeDomain>(position);
                 const action = builder.action(node);
                 if (action !== null && action.kind.same(actTry)) {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
                     const finalizer = syntax.finallyBody(node);
                     if (finalizer !== null && !builder.output.ops.protection.get(action).resumes) position = builder.output.ops.protection.get(action).finalizes
-                        ? finalizer.index() - 1 : syntax.subtreeEnd(node) - 1;
+                        ? finalizer.position - 1 : syntax.subtreeEnd(node) - 1;
                     continue;
                 }
                 if (action !== null && action.kind.same(actClosure)) {
@@ -368,7 +368,7 @@ export class FailureChecks {
         if (!reports.admitWork(chargeFlow, this.excluded.count(), site)) return null;
         let result = new PairIndex();
         for (let index: uint32 = 0; index < this.excluded.count(); index += 1) {
-            result.insert(this.excluded.at(index).index(), 0, 0);
+            result.insert(this.excluded.at(index).position, 0, 0);
         }
         return move(result);
     }

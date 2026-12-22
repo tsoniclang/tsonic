@@ -56,8 +56,8 @@ class Directory {
             const second = rowAt(rows, right);
             const order = first.compare(second.owner, second.name);
             if (order !== 0) return order;
-            if (first.destination.index() === second.destination.index()) return 0;
-            return first.destination.index() < second.destination.index() ? -1 : 1;
+            if (first.destination.position === second.destination.position) return 0;
+            return first.destination.position < second.destination.position ? -1 : 1;
         });
         this.rows = move(rows);
     }
@@ -111,9 +111,9 @@ export class ModulePaths {
         for (let position: uint32 = 1; position < packages.count(); position += 1) {
             const previous = packages.at(position - 1);
             const next = packages.at(position);
-            if (next.destination.index() === previous.destination.index()
+            if (next.destination.position === previous.destination.position
                 && next.compare(previous.owner, previous.name) === 0) {
-                return issues.invalid(InputIssue.mapping(input.keyAt(next.destination.index())));
+                return issues.invalid(InputIssue.mapping(input.keyAt(next.destination.position)));
             }
         }
         let modules = createList<Address>();

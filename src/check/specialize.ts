@@ -54,7 +54,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     const selected = sourceDeclaration(builder.output.ops, action);
     if (selected === null) return true;
     const bound = action.kind.same(actMethodCall) ? builder.output.ops.methodCall.get(action).target.bound : null;
-    if (bound === null && !syntax.isTemplate(selected.index())) return true;
+    if (bound === null && !syntax.isTemplate(selected.position)) return true;
     const site = syntax.span(node);
     if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
     const signature = selectedSignature(builder.output.ops, action);
@@ -73,7 +73,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     const receiver = specialization === null || template === null ? template
         : builder.output.instances.request(specialization).type(headers.types(), template);
     if (receiver !== null && headers.types().kind(receiver).same(kindInterface)) {
-        if (!method || !syntax.belongsTo(selected.index(), headers.types().nominalOwner(receiver).index())) {
+        if (!method || !syntax.belongsTo(selected.position, headers.types().nominalOwner(receiver).position)) {
             throw new Error("Crossed interface requirement");
         }
         return true;
@@ -88,7 +88,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     }
     if ((receiver !== null && headers.types().open(receiver)) || headers.types().open(expected)) throw new Error("Unresolved demand");
     let target: Destination | null;
-    if (syntax.isTemplate(declaration.index())) {
+    if (syntax.isTemplate(declaration.position)) {
         let inputs = provided;
         if (provided !== null) {
             if (!reports.admitWork(chargeSpecialization, provided.count, site)) return false;
@@ -106,7 +106,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
         target = requestInstance(headers, builder, declaration, receiver, inputs, expected, reports, site, specialization);
         if (target === null) return false;
     } else {
-        if (headers.callableType(syntax, declaration).index() !== expected.index()) throw new Error("Crossed implementation");
+        if (headers.callableType(syntax, declaration).position !== expected.position) throw new Error("Crossed implementation");
         target = new Destination(declaration, null);
     }
     builder.output.instances.retain(specialization, node, target);
@@ -134,7 +134,7 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     if (effects === null || !reports.admitWork(chargeSpecialization, effects.count, site)) return false;
     for (let hook: uint32 = 0; hook < effects.count; hook += 1) {
         const drop = builder.releases.hook(effects, hook);
-        if (!syntax.isTemplate(drop.hook.index())) continue;
+        if (!syntax.isTemplate(drop.hook.position)) continue;
         const signature = headers.callableType(syntax, drop.hook);
         if (requestInstance(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;
     }
@@ -182,7 +182,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
             if (slot.role.binding() && syntax.kind(slot.source).same(formParameter)
                 && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
-            const terminal = slot.source.index() === bindings.definition(declaration).index()
+            const terminal = slot.source.position === bindings.definition(declaration).position
                 && bindings.hasFinishDecorator(declaration);
             let closed: ReleaseSlot | null;
             if (terminal || slot.duty.guard()) closed = new ReleaseSlot(slot.source, actual, slot.role, slot.duty, slot.region);
@@ -207,7 +207,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
     const declaration = builder.output.instances.request(id).declaration;
     const end = bindings.extent(declaration);
     if (expansion.cursor === null) {
-        const first = bindings.definition(declaration).index();
+        const first = bindings.definition(declaration).position;
         if (!reports.admitWork(chargeSpecialization, end - first, builder.output.instances.request(id).site)) return false;
         expansion.cursor = first;
     }
@@ -221,7 +221,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         if (action === null) continue;
         const supply = builder.output.instances.interfaces.supply(node);
         if (supply !== null && !closeSupply(syntax, bindings, headers, builder, id, supply, reports)) {
-            if (builder.preparation.pending()) expansion.cursor = node.index();
+            if (builder.preparation.pending()) expansion.cursor = node.position;
             return false;
         }
         if ((action.kind.same(actConstruct) || action.kind.same(actResourceBuild) || action.kind.same(actFixedArrayZero)
@@ -266,13 +266,13 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         } else if (action.kind.same(actConstruct) || action.kind.same(actMethodCall) || action.kind.same(actSourceCall)
             || action.kind.same(actOperatorCall) || action.kind.same(actOperatorUpdate)) {
             if (!link(syntax, headers, builder, id, node, reports)) {
-                if (builder.preparation.pending()) expansion.cursor = node.index();
+                if (builder.preparation.pending()) expansion.cursor = node.position;
                 return false;
             }
         }
     }
     const closed = builder.output.instances.request(id);
-    if (closed.type(headers.types(), headers.callableType(syntax, declaration)).index() !== closed.signature.index()) {
+    if (closed.type(headers.types(), headers.callableType(syntax, declaration)).position !== closed.signature.position) {
         throw new Error("Inconsistent instance signature");
     }
     if (!linkReleases(syntax, bindings, headers, builder, declaration, id, reports)) return false;

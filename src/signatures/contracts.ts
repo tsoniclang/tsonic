@@ -77,7 +77,7 @@ export class Contracts {
     }
 
     atHead(head: NodeId): Contract {
-        const index = this.heads.lookup(head.index(), 0);
+        const index = this.heads.lookup(head.position, 0);
         if (index === null) throw new Error("Missing contract head");
         return rowAt(this.claims, index);
     }
@@ -90,7 +90,7 @@ export class Contracts {
         return rowAt(this.claims, group.position(slot));
     }
 
-    groupIndex(type: TypeId): uint32 | null { return this.byType.lookup(type.index(), 0); }
+    groupIndex(type: TypeId): uint32 | null { return this.byType.lookup(type.position, 0); }
 
     private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
@@ -114,14 +114,14 @@ export class Contracts {
         if (contract === null) throw new Error("Missing interface header");
         const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
-        const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
+        const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
             site, syntax.span(new Id<NodeDomain>(duplicate))));
         const position = rowCount(this.claims);
-        if (this.heads.insert(head.index(), 0, position) !== null) throw new Error("Duplicate contract head");
+        if (this.heads.insert(head.position, 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
         const next = rowCount(this.groups);
-        const known = this.byType.insert(receiver.index(), 0, next);
+        const known = this.byType.insert(receiver.position, 0, next);
         if (known === null) appendRow(this.groups, new ClaimGroup(position));
         else editRow(this.groups, known).append(position, syntax.count());
         return true;
@@ -167,9 +167,9 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
         wanted.append(argument);
     }
     if (types.kind(actual).same(kindInterface)) {
-        if (types.nominalOwner(actual).index() !== expected.owner.index()) return null;
+        if (types.nominalOwner(actual).position !== expected.owner.position) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.argument(actual, slot).index() !== wanted.at(slot).index()) return null;
+            if (types.argument(actual, slot).position !== wanted.at(slot).position) return null;
         }
         return required.head;
     }
@@ -186,7 +186,7 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
         if (!reports.admitWork(chargeConformance, 1, site)) return null;
         const claim = claims.inGroup(offered, index);
         const candidate = claim.environment;
-        if (candidate.owner.index() !== owner.index()) continue;
+        if (candidate.owner.position !== owner.position) continue;
         if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
         let compatible = true;
         for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
@@ -194,7 +194,7 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
             const template = types.substitutionArgument(candidate, slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
             if (provided === null) return null;
-            if (provided.index() === wanted.index()) continue;
+            if (provided.position === wanted.position) continue;
             if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
                 const match = matchPattern(types, provided, wanted, reports, site);
                 if (match === null) return null;
@@ -230,7 +230,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         const application = rowAt(formation.work().kinds.applications, index);
         const target = application.target;
         const owner = application.owner;
-        const parameters = syntax.typeParameters(syntax.definition(owner.index()));
+        const parameters = syntax.typeParameters(syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
@@ -265,7 +265,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (context === null) break;
             }
             const receiver = types.kind(actual).same(kindNominal)
-                ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
+                ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).position)) : actual;
             if (receiver === null) throw new Error("Missing receiver declaration");
             for (let position: uint32 = 0; position < required.count(); position += 1) {
                 if (!reports.admitWork(chargeConformance, 1, site)) return false;
@@ -294,7 +294,7 @@ export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substi
         for (let position: uint32 = 0; position < offered.count(); position += 1) {
             if (!reports.admitWork(chargeConformance, 1, site)) return false;
             const promise = claims.inGroup(offered, position).environment;
-            if (extra.owner.index() !== promise.owner.index()) continue;
+            if (extra.owner.position !== promise.owner.position) continue;
             found = true;
             for (let index: uint32 = 0; index < promise.count; index += 1) {
                 const argument = types.substitutionArgument(promise, index);
@@ -302,7 +302,7 @@ export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substi
                 if (applied === null) return false;
                 const renamed = substitutions.project(types, rename, applied, reports, site);
                 if (renamed === null) return false;
-                if (renamed.index() !== types.substitutionArgument(extra, index).index()) {
+                if (renamed.position !== types.substitutionArgument(extra, index).position) {
                     found = false;
                     break;
                 }

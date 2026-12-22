@@ -36,12 +36,12 @@ export class Captures {
     }
 
     count(arrow: NodeId): uint32 {
-        const index = this.slots.lookup(arrow.index(), 0);
+        const index = this.slots.lookup(arrow.position, 0);
         return index === null ? 0 : rowCount(rowAt(this.rows, index));
     }
 
     at(arrow: NodeId, position: uint32): CaptureUse {
-        const index = this.slots.lookup(arrow.index(), 0);
+        const index = this.slots.lookup(arrow.position, 0);
         if (index === null) invalidRange("Missing capture");
         return rowAt(rowAt(this.rows, index), position);
     }
@@ -51,10 +51,10 @@ export class Captures {
         let through: NodeId | null = null;
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
-            if (root.index() >= arrow.index() && root.index() < syntax.subtreeEnd(arrow)) break;
+            if (root.position >= arrow.position && root.position < syntax.subtreeEnd(arrow)) break;
             if (!reports.admitWork(chargeBinding, 1, syntax.span(occurrence))) return false;
             const next = rowCount(this.rows);
-            const slot = this.slots.insert(arrow.index(), 0, next);
+            const slot = this.slots.insert(arrow.position, 0, next);
             if (slot === null) appendRow(this.rows, createList<CaptureUse>());
             appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root, through));
             through = arrow;
@@ -98,7 +98,7 @@ export class LexicalNames {
     enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
         bindings: Bindings, reports: mut<Reports>, scope: NodeId): boolean {
         const definition = bindings.definition(owner);
-        const outer = !syntax.kind(definition).same(formModuleConstant) && syntax.body(definition).index() === block.index();
+        const outer = !syntax.kind(definition).same(formModuleConstant) && syntax.body(definition).position === block.position;
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
             const item = syntax.child(block, index);
@@ -106,17 +106,17 @@ export class LexicalNames {
             if (!form.same(formLet) && !form.same(formConst) && !form.same(formUninitializedLet) && !form.same(formArrowParameter)
                 && !form.same(formCatchParameter) && !form.same(formUsing)) continue;
             const name = syntax.child(item, 0);
-            const key = syntax.nameId(name).index();
+            const key = syntax.nameId(name).position;
             const previous = this.resolve(key);
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
-            if (parameter !== null || (previous > scope.index() && previous <= end)) {
+            if (parameter !== null || (previous > scope.position && previous <= end)) {
                 const prior = parameter ?? new Id<NodeDomain>(previous - 1);
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }
             appendRow(this.stack, new Shadow(end, key, previous));
             while (this.visible.count() <= key) this.visible.append(0);
-            this.visible.replace(key, item.index() + 1);
+            this.visible.replace(key, item.position + 1);
         }
         return true;
     }

@@ -38,15 +38,15 @@ export class LoanPositions {
         if (!syntax.kind(application).same(formTypeApplication)) return;
         const role = bindings.coreType(syntax.child(application, 0));
         if (role !== null && role.isOriginContract()) {
-            if (result) this.positions.insert(application.index(), 0, 2);
+            if (result) this.positions.insert(application.position, 0, 2);
             return;
         }
         if (role === null || (!role.isBorrowAccess() && !role.isMutableAccess())) return;
-        this.positions.insert(application.index(), 0, result ? 1 : 0);
+        this.positions.insert(application.position, 0, result ? 1 : 0);
     }
 
     permits(syntax: Syntax, application: NodeId): boolean {
-        const qualified = this.positions.lookup(application.index(), 0);
+        const qualified = this.positions.lookup(application.position, 0);
         if (qualified === null) return false;
         const count = syntax.childCount(application);
         return qualified === 2 ? count === 3 : count === 2 || (count === 3 && qualified === 1);
@@ -54,7 +54,7 @@ export class LoanPositions {
 
     access(syntax: Syntax, bindings: Bindings, annotation: NodeId): ResultMode {
         const application = conventionRoot(syntax, annotation);
-        const position = this.positions.lookup(application.index(), 0);
+        const position = this.positions.lookup(application.position, 0);
         if (position === null || position === 2) return valueMode;
         const binding = bindings.coreType(syntax.child(application, 0));
         return binding !== null && binding.isMutableAccess() ? mutableMode : readMode;
@@ -83,7 +83,7 @@ class OriginMaps {
         reports: mut<Reports>): NodeId | null {
         const owner = bindings.parent(field);
         if (owner === null) throw new Error("Missing origin field owner");
-        if (this.maps.insert(term.index(), 0, 0) === null) {
+        if (this.maps.insert(term.position, 0, 0) === null) {
             const count = syntax.childCount(term);
             if (!reports.admitWork(chargeHeaders, count, syntax.span(term))) return null;
             if (count === 0) return invalid(syntax, term, reports);
@@ -92,11 +92,11 @@ class OriginMaps {
                 const name = syntax.child(entry, 0);
                 const found = bindings.instanceMember(owner, name);
                 if (found === null || !syntax.kind(bindings.definition(found)).same(formField)
-                    || this.terms.insert(term.index(), found.index(), entry.index()) !== null) return invalid(syntax, name, reports);
+                    || this.terms.insert(term.position, found.position, entry.position) !== null) return invalid(syntax, name, reports);
                 this.entries.append(entry);
             }
         }
-        const entry = this.terms.lookup(term.index(), field.index());
+        const entry = this.terms.lookup(term.position, field.position);
         if (entry === null) return null;
         this.matched.insert(entry, 0, 0);
         return conventionRoot(syntax, syntax.child(new Id<NodeDomain>(entry), 1));
@@ -106,7 +106,7 @@ class OriginMaps {
         if (this.entries.count() === this.matched.count()) return true;
         for (let index: uint32 = 0; index < this.entries.count(); index += 1) {
             const entry = this.entries.at(index);
-            if (this.matched.lookup(entry.index(), 0) === null) {
+            if (this.matched.lookup(entry.position, 0) === null) {
                 invalid(syntax, syntax.child(entry, 0), reports);
                 return false;
             }
@@ -142,8 +142,8 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
     let chosen = new PairIndex();
     if (term !== null) {
         const end = syntax.subtreeEnd(term);
-        if (!reports.admitWork(chargeHeaders, end - term.index(), syntax.span(term))) return false;
-        for (let position = term.index(); position < end; position += 1) {
+        if (!reports.admitWork(chargeHeaders, end - term.position, syntax.span(term))) return false;
+        for (let position = term.position; position < end; position += 1) {
             const leaf = new Id<NodeDomain>(position);
             const kind = syntax.kind(leaf);
             if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;

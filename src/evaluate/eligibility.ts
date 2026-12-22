@@ -32,7 +32,7 @@ export function eligible(ops: Actions, syntax: Syntax, types: Types, action: Act
     }
     if (action.kind.same(actSourceCall) || action.kind.same(actFunctionValue)) {
         const target = action.kind.same(actSourceCall) ? ops.sourceCall.get(action).target : ops.named.get(action);
-        return required && syntax.functionModifier(syntax.definition(target.declaration.index())) === null;
+        return required && syntax.functionModifier(syntax.definition(target.declaration.position)) === null;
     }
     if (action.kind.same(actClosure) || action.kind.same(actMoveClosure) || action.kind.same(actValueCall)
         || action.kind.same(actMethodCall) || action.kind.same(actOperatorCall)

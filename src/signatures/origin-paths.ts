@@ -86,7 +86,7 @@ class Traversal {
             if (scope.start !== this.leaves) continue;
             const definition = bindings.definition(scope.owner);
             if (syntax.kind(definition).same(formClass) && syntax.typeParameterCount(definition) === 0) {
-                empty.insert(scope.owner.index(), 0, 0);
+                empty.insert(scope.owner.position, 0, 0);
             }
         }
     }
@@ -126,9 +126,9 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     if (bindings.hasReferenceDecorator(owner)) return true;
     const root = bindings.definition(owner);
     const limit = bindings.count();
-    const first = owner.index() + 1;
+    const first = owner.position + 1;
     let end = first;
-    while (end < limit && syntax.belongsTo(end, owner.index())) {
+    while (end < limit && syntax.belongsTo(end, owner.position)) {
         if (!reports.admitWork(chargeHeaders, 1, syntax.span(root))) return false;
         end += 1;
     }
@@ -183,11 +183,11 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
             if (target !== null) {
                 if (target.position !== null) {
                     generic = true;
-                    if (constructing !== null && target.owner.index() === constructing.index() && kind.same(formTypeName)) {
+                    if (constructing !== null && target.owner.position === constructing.position && kind.same(formTypeName)) {
                         slot = target.position;
                     }
                     let scope = walk.scope(actuals);
-                    while (scope !== null && scope.owner.index() !== target.owner.index()) {
+                    while (scope !== null && scope.owner.position !== target.owner.position) {
                         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
@@ -196,11 +196,11 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         continue;
                     }
                 } else if (!syntax.kind(target.site).same(formInterface)) {
-                    if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.index(), 0) !== null)) continue;
+                    if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.position, 0) !== null)) continue;
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
                         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
-                        if (scope.owner.index() === target.owner.index()) {
+                        if (scope.owner.position === target.owner.position) {
                             recursive = true;
                             break;
                         }
@@ -250,7 +250,7 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
             if (parent !== null) layouts.field(owner, parent);
         }
         if (!syntax.kind(definition).same(formClass)) continue;
-        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.index(), 0) !== null)) {
+        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.position, 0) !== null)) {
             layouts.markEmpty(owner);
             continue;
         }

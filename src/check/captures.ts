@@ -44,7 +44,7 @@ function invalid(syntax: Syntax, site: NodeId, origin: NodeId, reports: mut<Repo
 }
 
 function mark(uses: mut<PairIndex>, syntax: Syntax, site: NodeId, transfer: boolean): void {
-    uses.insert(syntax.ungroup(site).index(), 0, transfer ? 1 : 0);
+    uses.insert(syntax.ungroup(site).position, 0, transfer ? 1 : 0);
 }
 
 function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow: NodeId, reports: mut<Reports>): PairIndex | null {
@@ -52,7 +52,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
     const types = headers.types();
     const body = syntax.arrowBody(arrow);
     const end = syntax.subtreeEnd(body);
-    for (let position = body.index(); position < end; position += 1) {
+    for (let position = body.position; position < end; position += 1) {
         const site = new Id<NodeDomain>(position);
         if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const action = builder.action(site);
@@ -116,7 +116,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
                     place = places.element(place, builder.output.ops.index.get(step).index, builder.output.ops.index.get(step).storage);
                 } else if (step.kind.same(actPayloadRead) || step.kind.same(actPayloadPlace) || step.kind.same(actPayloadCopy)) {
                     const guard = builder.output.ops.payload.get(step).guard;
-                    if (guard !== null && guard.index() !== root.index()) throw new Error("Crossed guard");
+                    if (guard !== null && guard.position !== root.position) throw new Error("Crossed guard");
                     place = places.payload(place, builder.output.ops.payload.get(step).storage);
                 } else throw new Error("Crossed capture projection");
             }
@@ -142,28 +142,28 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
         const position = captures.position(site);
         if (position === null) throw new Error("Missing nested occurrence");
         const parent = captures.at(position);
-        if (parent.root.index() !== root.index()) throw new Error("Crossed nested root");
+        if (parent.root.position !== root.position) throw new Error("Crossed nested root");
         site = parent.site;
         transfer = builder.output.ops.closure.get(action).moving;
         writes = transfer || parent.writes;
     } else {
         let cursor = site;
         let fixed = true;
-        while (cursor.index() > arrow.index()) {
+        while (cursor.position > arrow.position) {
             if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
             const action = builder.action(cursor);
             if (action === null) throw new Error("Unchecked capture");
             if (action.kind.same(actLocalPlace) || action.kind.same(actParameterPlace)
                 || action.kind.same(actFieldPlace) || action.kind.same(actIndexPlace) || action.kind.same(actPayloadPlace)) writes = true;
-            const grant = uses.lookup(cursor.index(), 0);
+            const grant = uses.lookup(cursor.position, 0);
             if (grant !== null) {
                 writes = true;
                 transfer = grant === 1;
             }
-            const parent = new Id<NodeDomain>(cursor.index() - 1);
+            const parent = new Id<NodeDomain>(cursor.position - 1);
             const kind = syntax.kind(parent);
             if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
-            if (syntax.child(parent, 0).index() !== cursor.index()) break;
+            if (syntax.child(parent, 0).position !== cursor.position) break;
             cursor = parent;
             if (kind.same(formGroupedExpression)) continue;
             const projection = builder.action(parent);
@@ -231,7 +231,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
             }
         }
         if (item.writes) writes = true;
-        occurrences.insert(bindings.capture(arrow, slot).occurrence.index(), 0, prior ?? next);
+        occurrences.insert(bindings.capture(arrow, slot).occurrence.position, 0, prior ?? next);
     }
     builder.recordCaptures(arrow, new CapturePlan(move(entries), move(occurrences), writes));
     return true;

@@ -32,7 +32,7 @@ export class LoanPath {
     merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
         if (this.fields.count() !== fields.count()) return false;
         for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (this.fields.at(i).index() !== fields.at(i).index()) return false;
+            if (this.fields.at(i).position !== fields.at(i).position) return false;
         }
         if (access.mutable() || (access.read() && this.access.value())) {
             this.access = access;
@@ -59,19 +59,19 @@ export class OriginLayouts {
         this.targets = new PairIndex();
     }
 
-    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.index(), 0) !== null; }
+    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.position, 0) !== null; }
 
     markEmpty(this: mut<OriginLayouts>, owner: DeclarationId): void {
-        this.emptyClasses.insert(owner.index(), 0, 0);
+        this.emptyClasses.insert(owner.position, 0, 0);
     }
 
     field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
-        this.parents.insert(field.index(), 0, owner.index());
+        this.parents.insert(field.position, 0, owner.position);
     }
 
     belongs(field: DeclarationId, owner: DeclarationId): boolean {
-        const parent = this.parents.lookup(field.index(), 0);
-        return parent !== null && parent === owner.index();
+        const parent = this.parents.lookup(field.position, 0);
+        return parent !== null && parent === owner.position;
     }
 
     record(this: mut<OriginLayouts>, owner: DeclarationId, paths: owned<List<LoanPath>>): void {
@@ -82,11 +82,11 @@ export class OriginLayouts {
             let prefix: uint32 = 0;
             for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
                 const next = this.prefixes.count() + 1;
-                prefix = this.prefixes.insert(prefix, path.fields.at(depth).index(), next) ?? next;
+                prefix = this.prefixes.insert(prefix, path.fields.at(depth).position, next) ?? next;
             }
-            this.targets.insert(owner.index(), prefix, slot);
+            this.targets.insert(owner.position, prefix, slot);
         }
-        this.classes.insert(owner.index(), 0, rowCount(this.paths));
+        this.classes.insert(owner.position, 0, rowCount(this.paths));
         appendRow(this.paths, move(paths));
     }
 
@@ -96,10 +96,10 @@ export class OriginLayouts {
         let prefix: uint32 = 0;
         for (let depth: uint32 = 0; depth < binding.at(row).fieldCount(); depth += 1) {
             if (!types.kind(type).same(kindNominal)) return null;
-            const next = this.prefixes.lookup(prefix, binding.field(row, depth).index());
+            const next = this.prefixes.lookup(prefix, binding.field(row, depth).position);
             if (next === null) return null;
             prefix = next;
-            const slot = this.targets.lookup(types.nominalOwner(type).index(), prefix);
+            const slot = this.targets.lookup(types.nominalOwner(type).position, prefix);
             if (slot === null) continue;
             if (slot >= types.argumentCount(type)) return null;
             type = types.argument(type, slot);
@@ -126,7 +126,7 @@ export class OriginLayouts {
             let shape = commonOrigin;
             let leaf = false;
             if (row !== null) {
-                const table = this.classes.lookup(types.nominalOwner(type).index(), 0);
+                const table = this.classes.lookup(types.nominalOwner(type).position, 0);
                 if (table === null) return null;
                 const path = rowAt(rowAt(this.paths, table), row);
                 if (!step.opaque) {
@@ -160,7 +160,7 @@ export class OriginLayouts {
                     else {
                         const owner = types.nominalOwner(type);
                         if (this.empty(owner)) continue;
-                        const table = this.classes.lookup(owner.index(), 0);
+                        const table = this.classes.lookup(owner.position, 0);
                         if (table === null) return null;
                         count = rowCount(rowAt(this.paths, table));
                     }
@@ -272,7 +272,7 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
 export function projectedBinding(types: mut<Types>, signature: TypeId, parameters: ParameterList, result: TypeId,
     reports: mut<Reports>, site: Span): ResultBindingId | null {
     const id = types.resultBindingId(signature);
-    if (id.index() === 0 || types.resultType(signature).index() === result.index() || !types.binding(id).access.value()) return id;
+    if (id.index() === 0 || types.resultType(signature).position === result.position || !types.binding(id).access.value()) return id;
     const projected = specialize(types, parameters, result, types.binding(id), reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));

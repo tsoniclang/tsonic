@@ -69,12 +69,12 @@ export class ValueRequirements {
     }
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
-        const row = this.required.lookup(owner.index(), slot);
+        const row = this.required.lookup(owner.position, slot);
         return row === null ? null : rowAt(this.reasons, row);
     }
 
     private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
-        if (this.required.insert(owner.index(), slot, rowCount(this.reasons)) !== null) return false;
+        if (this.required.insert(owner.position, slot, rowCount(this.reasons)) !== null) return false;
         appendRow(this.reasons, reason);
         return true;
     }
@@ -89,7 +89,7 @@ export class ValueRequirements {
         if (kind.same(kindVariable)) {
             const variable = types.variable(type);
             if (this.require(variable.declaration, variable.position, reason)
-                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
+                && this.dependencies.lookup(variable.declaration.position, variable.position) !== null) this.ready.append(type);
         }
         return true;
     }
@@ -124,7 +124,7 @@ export class ValueRequirements {
                 continue;
             }
             const position = rowCount(this.waiting);
-            const previous = this.dependencies.insert(edge.owner.index(), edge.slot, position);
+            const previous = this.dependencies.insert(edge.owner.position, edge.slot, position);
             if (previous === null) appendRow(this.waiting, createList<Forward>());
             appendRow(editRow(this.waiting, previous ?? position), edge);
         }
@@ -133,7 +133,7 @@ export class ValueRequirements {
             const variable = types.variable(this.ready.at(index));
             const owner = variable.declaration;
             const slot = variable.position;
-            const row = this.dependencies.lookup(owner.index(), slot);
+            const row = this.dependencies.lookup(owner.position, slot);
             const reason = this.get(owner, slot);
             if (row === null || reason === null) throw new Error("Missing type obligation");
             const count = rowCount(rowAt(this.waiting, row));
@@ -192,7 +192,7 @@ class Step implements ImplicitlyCopyable {
 }
 
 function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
-    const row = cache.lookup(scope, type.index());
+    const row = cache.lookup(scope, type.position);
     if (row === null) throw new Error("Unresolved substitution child");
     return new Id<TypeDomain>(row);
 }
@@ -296,7 +296,7 @@ export class Substitutions {
     renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
         representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
         const count = types.parameterCount(signature);
-        if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
+        if (arity === 0 || owner.position === representative.position || count === 0) return types.domain(signature);
         if (!reports.admitWork(chargeSubstitution, arity, site)) return null;
         let variables = new IdList<TypeDomain>();
         for (let position: uint32 = 0; position < arity; position += 1) {
@@ -371,7 +371,7 @@ export class Substitutions {
         }
         if (types.kind(head).same(kindVariable)) {
             const application = types.application(head, argumentsList);
-            this.cache.insert(context.scope, type.index(), application.index());
+            this.cache.insert(context.scope, type.position, application.position);
             return true;
         }
         if (types.kind(head).same(kindWildcard)) {
@@ -383,9 +383,9 @@ export class Substitutions {
         if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
         const environment = types.environment(target.declaration, argumentsList, null);
         const scope = environment.scope;
-        const prior = this.cache.lookup(scope, target.template.index());
+        const prior = this.cache.lookup(scope, target.template.position);
         if (prior !== null) {
-            this.cache.insert(context.scope, type.index(), prior);
+            this.cache.insert(context.scope, type.position, prior);
         } else {
             appendRow(pending, Step.resume(context, type, scope, target.template));
             appendRow(pending, Step.visit(environment, target.template));
@@ -397,7 +397,7 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): TypeId | null {
         const key = environment.scope;
         if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-        const previous = this.cache.lookup(key, template.index());
+        const previous = this.cache.lookup(key, template.position);
         if (previous !== null) return new Id<TypeDomain>(previous);
         let pending = createList<Step>();
         appendRow(pending, Step.visit(environment, template));
@@ -406,10 +406,10 @@ export class Substitutions {
             const type = step.type;
             const context = step.context;
             const scope = context.scope;
-            if (this.cache.lookup(scope, type.index()) !== null) continue;
+            if (this.cache.lookup(scope, type.position) !== null) continue;
             if (step.sourceTemplate !== null) {
                 const result = mapped(this.cache, step.sourceScope, step.sourceTemplate);
-                this.cache.insert(scope, type.index(), result.index());
+                this.cache.insert(scope, type.position, result.position);
                 continue;
             }
             const kind = types.kind(type);
@@ -420,7 +420,7 @@ export class Substitutions {
                 }
                 const result = rebuild(types, type, step.sourceScope, this.cache, this.items, reports, site);
                 if (result === null) return null;
-                this.cache.insert(scope, type.index(), result.index());
+                this.cache.insert(scope, type.position, result.position);
             } else if (kind.same(kindCallable) || kind.same(kindUnion) || kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const width = children(types, type);
                 if (!reports.admitWork(chargeSubstitution, width, site)) return null;
@@ -434,14 +434,14 @@ export class Substitutions {
                     const child = childAt(types, type, end - 1);
                     appendRow(pending, Step.visit(context, child));
                 }
-            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
-                this.cache.insert(scope, type.index(), context.self.index());
+            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).position === context.owner.position) {
+                this.cache.insert(scope, type.position, context.self.position);
             } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
-                const image = variable.declaration.index() === context.owner.index() ? types.substitutionArgument(context, variable.position) : type;
-                this.cache.insert(scope, type.index(), image.index());
+                const image = variable.declaration.position === context.owner.position ? types.substitutionArgument(context, variable.position) : type;
+                this.cache.insert(scope, type.position, image.position);
             } else {
-                this.cache.insert(scope, type.index(), type.index());
+                this.cache.insert(scope, type.position, type.position);
             }
         }
         return mapped(this.cache, key, template);

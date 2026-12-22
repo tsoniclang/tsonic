@@ -31,7 +31,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
     for (let slot: uint32 = 0; slot < partials.count(); slot += 1) stack.append(partials.at(slot));
     while (stack.count() > 0) {
         const pattern = stack.pop();
-        if (seen.insert(pattern.index(), 0, 0) !== null) continue;
+        if (seen.insert(pattern.position, 0, 0) !== null) continue;
         if (!concreteHead(types, pattern)) {
             reports.report(Finding.plain(issueSIG10, site, null));
             return false;
@@ -81,7 +81,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         const pair = popRow(stack);
         const source = pair.subject;
         const target = pair.pattern;
-        if (source.index() === target.index() || types.kind(target).same(kindWildcard) || types.kind(source).same(kindWildcard)) continue;
+        if (source.position === target.position || types.kind(target).same(kindWildcard) || types.kind(source).same(kindWildcard)) continue;
         if (!types.patterned(target) && !types.patterned(source)) {
             if (!types.open(source) && !types.open(target)) return differs;
             result = unresolved;
@@ -96,8 +96,8 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
             continue;
         }
         if (!types.kind(source).same(types.kind(target))) return differs;
-        if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return differs;
-        if (seen.insert(source.index(), target.index(), 0) !== null) continue;
+        if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).position !== types.nominalOwner(target).position) return differs;
+        if (seen.insert(source.position, target.position, 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork(chargeRelation, count, site)) return null;
         for (let slot = count; slot > 0; slot -= 1) {
@@ -129,7 +129,7 @@ export function partitionAbsence(types: mut<Types>, source: TypeId, reports: mut
 export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Partition | null {
     const empty = types.primitive(kindNever);
     if (types.patterned(source)) throw new Error("A pattern cannot be a value");
-    if (source.index() === pattern.index()) return new Partition(source, empty);
+    if (source.position === pattern.position) return new Partition(source, empty);
     if (types.kind(pattern).same(kindNever)) return new Partition(empty, source);
     if (types.kind(pattern).same(kindAbsence)) return absence(types, source, empty, reports, site);
     const inputs = width(types, source);
@@ -154,8 +154,8 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     let openInput = false;
     for (let slot: uint32 = 0; slot < inputs; slot += 1) {
         const input = arm(types, source, slot);
-        while (next < count && arm(types, pattern, next).index() < input.index()) next += 1;
-        if (next < count && arm(types, pattern, next).index() === input.index()) {
+        while (next < count && arm(types, pattern, next).position < input.position) next += 1;
+        if (next < count && arm(types, pattern, next).position === input.position) {
             matched.append(input);
             exact += 1;
             continue;

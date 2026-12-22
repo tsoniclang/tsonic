@@ -62,12 +62,12 @@ class Frame {
     constructor(schema: SchemaId, owner: DeclarationId) {
         this.pending = createList<Projection>();
         this.schema = schema;
-        this.next = owner.index() + 1;
+        this.next = owner.position + 1;
     }
 
     take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
         if (rowCount(this.pending) !== 0) return popRow(this.pending);
-        while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.index())) {
+        while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.position)) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
@@ -103,7 +103,7 @@ export class Storage {
         let instance = template;
         const fixed = types.specializedStorage(type);
         if (fixed) {
-            const previous = this.known.lookup(owner.index(), type.index());
+            const previous = this.known.lookup(owner.position, type.position);
             if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
@@ -115,8 +115,8 @@ export class Storage {
             instance = types.nominal(owner, argumentsList, kindNominal);
         }
         const next = rowCount(this.schemas);
-        const prior = this.known.insert(owner.index(), instance.index(), next);
-        if (fixed && instance.index() !== type.index()) this.known.insert(owner.index(), type.index(), prior ?? next);
+        const prior = this.known.insert(owner.position, instance.position, next);
+        if (fixed && instance.position !== type.position) this.known.insert(owner.position, type.position, prior ?? next);
         if (prior !== null) return new SchemaId(prior);
         if (fixed && !reports.admitWork(chargeStorage, syntax.childCount(definition), syntax.span(definition))) return null;
         appendRow(this.schemas, new Schema(owner, instance, fixed));
@@ -152,7 +152,7 @@ export class Storage {
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
-            if (seen.insert(type.index(), 0, 0) !== null) continue;
+            if (seen.insert(type.position, 0, 0) !== null) continue;
             const kind = types.kind(type);
             if (kind.same(kindFixedArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
@@ -175,10 +175,10 @@ export class Storage {
                         if (!reports.hasErrors()) throw new Error("Missing storage projection");
                         continue;
                     }
-                    output.insert(type.index(), field.index(), actual.index());
+                    output.insert(type.position, field.position, actual.position);
                     if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
-                    if (actual.index() >= count) pending.append(actual);
+                    if (actual.position >= count) pending.append(actual);
                 }
             }
         }
@@ -244,17 +244,17 @@ export class Storage {
                     if (!reports.report(Finding.plain(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
                     continue;
                 }
-                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 const count = target.stored.count();
                 if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
             } else if (kind.same(kindFixedArray)) {
-                if (types.emptyExtent(types.extent(type)) || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (types.emptyExtent(types.extent(type)) || this.visited.insert(current.position, type.position, 0) !== null) continue;
                 appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
             } else if (kind.same(kindUnion)) {
-                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
@@ -262,8 +262,8 @@ export class Storage {
                 }
             } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
-                if (variable.declaration.index() !== schema.owner.index()) throw new Error("Foreign field variable");
-                if (this.visited.insert(current.index(), type.index(), 0) === null) {
+                if (variable.declaration.position !== schema.owner.position) throw new Error("Foreign field variable");
+                if (this.visited.insert(current.position, type.position, 0) === null) {
                     editRow(this.schemas, position).stored.append(variable.position);
                 }
             }

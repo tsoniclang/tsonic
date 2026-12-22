@@ -300,7 +300,7 @@ export class Activation {
             if (!this.exit.same(exitNormal)) {
                 if (this.exit.jumps()) {
                     if (this.jump === null || this.target === null) throw new Error("Missing checked jump");
-                    if (site.index() === this.target.index()) {
+                    if (site.position === this.target.position) {
                         if (this.exit.same(exitBreak) && !this.leave(storage, syntax, builder, reports)) return null;
                         this.exit = exitNormal;
                         this.jump = null;

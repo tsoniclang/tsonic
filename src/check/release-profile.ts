@@ -205,7 +205,7 @@ export class Releases {
             if (!reports.admitWork(chargeStorage, 1, site)) return null;
             const detached = work.inline.count() === 0;
             const type = detached ? work.persistent.pop() : work.inline.pop();
-            if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
+            if (seen.insert(type.position, contingent ? 1 : 0, 0) !== null) continue;
             const kind = headers.types().kind(type);
             if (kind.same(kindFixedArray)) {
                 const extent = headers.types().size(headers.types().extent(type));
@@ -222,7 +222,7 @@ export class Releases {
                 if (!reports.admitWork(chargeStorage, width, site)) return null;
                 for (let index: uint32 = 0; index < width; index += 1) work.append(headers.types().alternative(type, index), detached);
             } else if (kind.same(kindNominal)) {
-                if (this.trivial !== null && this.trivial.lookup(type.index(), 0) !== null) continue;
+                if (this.trivial !== null && this.trivial.lookup(type.position, 0) !== null) continue;
                 if (!detached && !contingent && duty === null && !headers.types().open(type)) {
                     if (candidates === null) candidates = new IdList<TypeDomain>();
                     candidates.append(type);
@@ -240,7 +240,7 @@ export class Releases {
                     duty = requiredCompletion;
                 }
                 const end = bindings.count();
-                for (let index = owner.index() + 1; index < end && syntax.belongsTo(index, owner.index()); index += 1) {
+                for (let index = owner.position + 1; index < end && syntax.belongsTo(index, owner.position); index += 1) {
                     if (!reports.admitWork(chargeStorage, 1, site)) return null;
                     const field = syntax.definition(index);
                     if (!syntax.kind(field).same(formField)) continue;
@@ -284,7 +284,7 @@ export class Releases {
         if (candidates !== null && duty === null && !mandatory && !borrows && !possible && !usesLoans) {
             if (this.trivial === null) this.trivial = new PairIndex();
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-                this.trivial.insert(candidates.at(index).index(), 0, 0);
+                this.trivial.insert(candidates.at(index).position, 0, 0);
             }
         }
         return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
@@ -292,14 +292,14 @@ export class Releases {
 
     effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
-        const existing = this.positions.lookup(type.index(), 1);
+        const existing = this.positions.lookup(type.position, 1);
         if (existing !== null) return rowAt(this.effectsByType, existing);
         if (this.classify(syntax, bindings, headers, substitutions, type, site, true, reports) === null) {
             if (this.hooks !== null) this.hooks.discard();
             return null;
         }
         const effects = this.hookTable().finish();
-        this.positions.insert(type.index(), 1, rowCount(this.effectsByType));
+        this.positions.insert(type.position, 1, rowCount(this.effectsByType));
         appendRow(this.effectsByType, effects);
         return effects;
     }
@@ -331,11 +331,11 @@ export class Releases {
         if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !kind.same(kindVariable)
             && !kind.same(kindApplication) && !kind.same(kindInterface) && !kind.same(kindCallable) && !kind.same(kindShared) && !kind.same(kindWeak)
             && !kind.same(kindMutex) && !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindError) && !kind.same(kindGuard)) return this.scalar;
-        const prior = this.positions.lookup(storage.index(), 0);
+        const prior = this.positions.lookup(storage.position, 0);
         if (prior !== null) return rowAt(this.profiles, prior);
         const profile = this.classify(syntax, bindings, headers, substitutions, storage, site, false, reports);
         if (profile !== null) {
-            this.positions.insert(storage.index(), 0, rowCount(this.profiles));
+            this.positions.insert(storage.position, 0, rowCount(this.profiles));
             appendRow(this.profiles, profile);
         }
         return profile;

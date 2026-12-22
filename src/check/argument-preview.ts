@@ -56,7 +56,7 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
     if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
     if (!frame.locals.writes.live() || !frame.locals.writes.journal.openChoice(root)) inquiry.preview.viable = null;
     let completed = popRow(inquiry.pending);
-    if (completed.node.index() !== root.index() || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
+    if (completed.node.position !== root.position || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
     completed.next = next;
     completed.blocked = blocked;
     completed.protectedOperation = protectedOperation;

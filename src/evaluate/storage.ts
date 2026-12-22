@@ -24,7 +24,7 @@ export class Layouts {
     create(this: mut<Layouts>, bindings: Bindings, headers: Headers, type: TypeId,
         site: EvaluationSite, reports: mut<Reports>): Aggregate | null {
         const declaration = headers.types().nominalOwner(type);
-        const owner = declaration.index();
+        const owner = declaration.position;
         const known = this.owners.lookup(owner, 0);
         let layout: Fields;
         if (known === null) {

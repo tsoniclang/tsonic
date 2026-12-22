@@ -64,8 +64,8 @@ export class ModuleValues {
             const form = syntax.kind(site);
             if (!form.same(formValueName)) {
                 if (form.same(formBlock) && frame.firstBlock === null) frame.firstBlock = site;
-                if (form.same(formArrow) && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
-                if (site.index() >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
+                if (form.same(formArrow) && site.position >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
+                if (site.position >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
                     this.counts.append(site);
                 }
                 continue;

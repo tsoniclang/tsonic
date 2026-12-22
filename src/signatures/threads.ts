@@ -85,7 +85,7 @@ class Derivation {
 
     private demand(this: mut<Derivation>, receiver: ReceiverId, type: TypeId, capability: ThreadCapability): void {
         let owner = editRow(this.classes, receiver.position);
-        if (owner.visited.insert(type.index(), key(capability), 0) === null) {
+        if (owner.visited.insert(type.position, key(capability), 0) === null) {
             appendRow(this.pending, new Demand(receiver, type, capability));
         }
     }
@@ -98,12 +98,12 @@ class Derivation {
         uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
         const target = types.nominalOwner(demand.type);
         const slot = rowCount(this.classes);
-        const previous = this.known.insert(target.index(), key(demand.capability), slot);
+        const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {
             const next = new ReceiverId(slot);
             appendRow(this.classes, new Requirements(target));
-            for (let member = target.index() + 1; member < syntax.definitionCount()
-                && syntax.belongsTo(member, target.index()); member += 1) {
+            for (let member = target.position + 1; member < syntax.definitionCount()
+                && syntax.belongsTo(member, target.position); member += 1) {
                 if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field).same(formMethod) && (demand.capability.send
@@ -131,7 +131,7 @@ class Derivation {
     private need(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
         let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
-        if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
+        if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;

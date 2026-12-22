@@ -36,7 +36,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         }
         return null;
     }
-    if (id !== null && exported !== null && exported.first.index() !== id.index()) {
+    if (id !== null && exported !== null && exported.first.position !== id.position) {
         const other = syntax.span(bindings.nameNode(exported.first));
         reports.report(Finding.plain(issueENTRY04, other, syntax.span(bindings.nameNode(id))));
         return null;

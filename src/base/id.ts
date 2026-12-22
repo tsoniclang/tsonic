@@ -9,7 +9,5 @@ export class Id<Row> implements ImplicitlyCopyable {
         this.position = position;
     }
 
-    index(): uint32 { return this.position; }
-
     same(other: Id<Row>): boolean { return this.position === other.position; }
 }

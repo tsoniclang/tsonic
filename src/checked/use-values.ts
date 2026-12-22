@@ -105,14 +105,14 @@ export function selectedLocalAccess(view: CheckedUseFields): ResultAccess {
 export function selectedLocal(view: CheckedUseFields): NodeRef {
     if (view.role === "StaticArgument") {
         const source = view.data.bindings.inputSource(view.node);
-        if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.index());
+        if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.position);
     }
     const action = view.data.bodies.actionAt(view.node);
     if (action === null || (!action.kind.same(actArrowParameter) && !action.kind.same(actArrowParameterName)
         && !action.kind.same(actLocalName) && !action.kind.same(actCatchParameter) && !action.kind.same(actDeclareLocal) && !action.kind.same(actBindLocal)
         && !action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy) && !action.kind.same(actLocalPlace)
         && !action.kind.same(actConditionalLocalWrite) && !action.kind.same(actInitializeLocal) && !action.kind.same(actReplaceLocal))) throw new Error("Not a local binding");
-    return issueCredential(view.data.refs.node, view.data.bodies.ops.localOf(action).index());
+    return issueCredential(view.data.refs.node, view.data.bodies.ops.localOf(action).position);
 }
 
 export function selectedFieldAccess(view: CheckedUseFields): ResultAccess {

@@ -43,17 +43,17 @@ export class ExternalBindings {
             return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
         }
         if (this.slots === null) this.slots = new PairIndex();
-        this.slots.insert(node.index(), 0, slot);
+        this.slots.insert(node.position, 0, slot);
         return true;
     }
 
     lookup(node: NodeId): ExternalSlot | null {
-        const position = this.slots === null ? null : this.slots.lookup(node.index(), 0);
+        const position = this.slots === null ? null : this.slots.lookup(node.position, 0);
         return position === null ? null : new ExternalSlot(node, position);
     }
 
     selected(syntax: Syntax, id: DeclarationId): ExternalSlot {
-        const slot = this.lookup(syntax.definition(id.index()));
+        const slot = this.lookup(syntax.definition(id.position));
         if (slot === null) throw new Error("Missing selected external contract");
         return slot;
     }

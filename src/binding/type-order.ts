@@ -41,11 +41,11 @@ class Expansion {
                 const bound = bindings.staticBound(syntax.child(this.parameters, this.parameter));
                 this.parameter += 1;
                 if (bound === null || syntax.childCount(bound) !== 2) continue;
-                this.position = syntax.child(bound, 1).index();
+                this.position = syntax.child(bound, 1).position;
                 this.end = syntax.subtreeEnd(bound);
             } else if (this.alias) {
                 this.alias = false;
-                this.position = syntax.aliasTarget(this.definition).index();
+                this.position = syntax.aliasTarget(this.definition).position;
                 this.end = bindings.extent(this.id);
             } else return null;
         }
@@ -76,8 +76,8 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             let frame = popRow(path);
             const site = frame.next(syntax, bindings);
             if (site === null) {
-                order.append(frame.id.index());
-                state.replace(frame.id.index(), finished);
+                order.append(frame.id.position);
+                state.replace(frame.id.position, finished);
                 continue;
             }
             if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
@@ -87,12 +87,12 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
             if (binding === null || binding.position !== null) continue;
             const target = binding.owner;
             if (!needed(syntax, bindings.definition(target))) continue;
-            const status = state.at(target.index());
+            const status = state.at(target.position);
             if (status === active) {
                 const first = syntax.span(bindings.nameNode(target));
                 if (!reports.report(Finding.plain(issueBIND03, syntax.span(site), first))) return null;
             } else if (status === unseen) {
-                state.replace(target.index(), active);
+                state.replace(target.position, active);
                 appendRow(path, new Expansion(target, bindings, syntax));
             }
         }

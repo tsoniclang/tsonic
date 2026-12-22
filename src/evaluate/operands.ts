@@ -68,10 +68,10 @@ export function equal(calls: Calls, types: Types, first: Action, left: RuntimeVa
 
 export function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
     const actual = types.valueType(value);
-    if (!types.kind(matched).same(kindUnion)) return matched.index() === actual.index();
+    if (!types.kind(matched).same(kindUnion)) return matched.position === actual.position;
     for (let index: uint32 = 0; index < types.alternativeCount(matched); index += 1) {
         if (!reports.admitOperation(site)) return null;
-        if (types.alternative(matched, index).index() === actual.index()) return true;
+        if (types.alternative(matched, index).position === actual.position) return true;
     }
     return false;
 }

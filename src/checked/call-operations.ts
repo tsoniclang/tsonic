@@ -29,21 +29,21 @@ export function checkSuspension(syntax: Syntax, bindings: Bindings, headers: Hea
         if (bodies.ops.suspension.get(operation).reached() && types.kind(operand.type).same(kindNever)) throw new Error("Unreachable suspension");
         for (let index: uint32 = 0; index < bodies.ops.suspension.get(operation).count(); index += 1) {
             const holding = bodies.ops.suspension.get(operation).at(index);
-            if (holding.cut.index() !== site.index()) throw new Error("Crossed continuation");
+            if (holding.cut.position !== site.position) throw new Error("Crossed continuation");
             const input = bodies.actionIn(holding.source, context);
             if (!holding.prepared) {
                 if (input === null ? !bodies.hasHeader(holding.source, context, headerParameter)
                     : !input.kind.same(actBindLocal) && !input.kind.same(actDeclareLocal) && !input.kind.same(actCatchParameter)) {
                     throw new Error("Missing continuation binding");
                 }
-            } else if (input === null || syntax.subtreeEnd(holding.source) > site.index()) {
+            } else if (input === null || syntax.subtreeEnd(holding.source) > site.position) {
                 throw new Error("Unprepared continuation operand");
             }
         }
         if (operation.kind.same(actAwait)) {
             const input = types.kind(operand.type);
             if ((!input.same(kindTask) && !input.same(kindNever))
-                || (input.same(kindNever) ? operand.type : types.argument(operand.type, 0)).index() !== operation.type.index()) {
+                || (input.same(kindNever) ? operand.type : types.argument(operand.type, 0)).position !== operation.type.position) {
                 throw new Error("Wrong completion payload");
             }
         } else if (!types.kind(operation.type).same(kindVoid) || !types.kind(headers.resultType(syntax, declaration)).same(kindSequence)) {
@@ -66,18 +66,18 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
         const signature = operation.kind.same(actValueCall) ? bodies.ops.valueCall.get(operation).signature : bodies.ops.targetType(operation);
         if (!sameTypeId(bodies.actionTypeAt(callee), signature)
             || headers.types().parameterCount(signature) !== syntax.argumentCount(site)
-            || headers.types().resultType(signature).index() !== operation.type.index()) {
+            || headers.types().resultType(signature).position !== operation.type.position) {
             throw new Error("Crossed invocation signature");
         }
         if (operation.kind.same(actValueCall) && bodies.ops.valueCall.get(operation).exclusiveCount() !== 0) {
-            let first = callee.index();
+            let first = callee.position;
             const limit = syntax.subtreeEnd(callee);
             for (let slot: uint32 = 0; slot < bodies.ops.valueCall.get(operation).exclusiveCount(); slot += 1) {
                 const supplier = bodies.ops.valueCall.get(operation).exclusiveAt(slot);
-                if (supplier.index() < first || supplier.index() >= limit || bodies.actionAt(supplier) === null) {
+                if (supplier.position < first || supplier.position >= limit || bodies.actionAt(supplier) === null) {
                     throw new Error("Crossed exclusive callable");
                 }
-                first = supplier.index() + 1;
+                first = supplier.position + 1;
             }
         }
         if (operation.kind.same(actFinFrom)) {
@@ -94,7 +94,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             const absent: uint32 = types.kind(types.alternative(operation.type, 0)).same(kindAbsence) ? 0 : 1;
             const bounded = types.alternative(operation.type, absent === 0 ? 1 : 0);
             if (!types.kind(types.alternative(operation.type, absent)).same(kindAbsence) || !types.kind(bounded).same(kindFin)
-                || extent === null || types.argument(bounded, 0).index() !== extent.index()) throw new Error("Crossed Fin extent");
+                || extent === null || types.argument(bounded, 0).position !== extent.position) throw new Error("Crossed Fin extent");
         }
         if (!operation.kind.same(actValueCall) && !sameCallee(bodies.ops, bodies.actionAt(syntax.ungroup(callee)), operation)) {
             throw new Error("Wrong source endpoint");
@@ -162,7 +162,7 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         const types = headers.types();
         if (!sameCore(bindings.coreValue(bindings.expressionValue(declaration, site)), bodies.ops.copyTarget.get(operation).operation) || types.parameterCount(operation.type) !== 1
             || !types.parameterAccess(operation.type, 0).read()
-            || types.parameterType(operation.type, 0).index() !== types.resultType(operation.type).index()) {
+            || types.parameterType(operation.type, 0).position !== types.resultType(operation.type).position) {
             throw new Error("Crossed copy operation");
         }
     }
@@ -182,10 +182,10 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         const family = target === null ? null : target.family;
         if (family === null || (value && (family.count() !== 1 || external !== null && syntax.external(external).effects.unsafe))
             || (external !== null) !== (operation.kind.same(actExternalValue) || operation.kind.same(actExternalTarget))
-            || bindings.overload(family, bodies.ops.named.get(operation).slot).index() !== bodies.ops.named.get(operation).declaration.index()
+            || bindings.overload(family, bodies.ops.named.get(operation).slot).position !== bodies.ops.named.get(operation).declaration.position
             || !selectedArguments(syntax, bindings, bodies.ops.named.get(operation).declaration, bodies.ops.named.get(operation).actuals)
             || (bodies.ops.named.get(operation).actuals === null && ((external === null && bodies.entryFor(bodies.ops.named.get(operation).declaration) === null)
-                || operation.type.index() !== headers.callableType(syntax, bodies.ops.named.get(operation).declaration).index()))
+                || operation.type.position !== headers.callableType(syntax, bodies.ops.named.get(operation).declaration).position))
             || (bodies.ops.named.get(operation).actuals !== null && value)) {
             throw new Error("Crossed function value");
         }

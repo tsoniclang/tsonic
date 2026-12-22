@@ -141,8 +141,8 @@ test("a statement selection preserves the real condition, consequent extent and 
     assert.deepEqual(syntax.kind(then), formBlock);
     assert.deepEqual(syntax.kind(alternative), formIf);
     assert.equal(syntax.childCount(alternative), 2);
-    assert.equal(syntax.subtreeEnd(then), alternative.index());
-    assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).index());
+    assert.equal(syntax.subtreeEnd(then), alternative.position);
+    assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).position);
     sameSpan(syntax.span(branch), text.indexOf("if ("), text.lastIndexOf(" return;"));
     sameSpan(syntax.span(alternative), text.lastIndexOf("if ("), text.lastIndexOf(" return;"));
     assert.equal(refused(text, syntax.count() - 1).limit().dimension(), "nodes");
@@ -171,10 +171,10 @@ test("interface requirements stop at the result, not a fabricated method body", 
     assert.deepEqual(syntax.kind(contract), formInterface);
     assert.equal(syntax.isExported(contract), true);
     assert.deepEqual(syntax.kind(step), formRequirement);
-    assert.equal(syntax.definitionEnd(0), step.index());
+    assert.equal(syntax.definitionEnd(0), step.position);
     assert.equal(syntax.containingDeclaration(2), 0);
-    assert.equal(syntax.definitionEnd(1), reset.index());
-    assert.equal(syntax.receiver(step)?.index(), syntax.child(step, 1).index());
+    assert.equal(syntax.definitionEnd(1), reset.position);
+    assert.equal(syntax.receiver(step)?.position, syntax.child(step, 1).position);
     assert.equal(syntax.parameterCount(step), 1);
     assert.equal(syntax.receiver(reset), null);
     assert.equal(syntax.parameterCount(reset), 0);

@@ -47,7 +47,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        builder.outsideDeclarations(definition.index());
+        builder.outsideDeclarations(definition.position);
         const kind = syntax.kind(definition);
         if (kind.same(formModuleConstant)) {
             builder.constant(syntax, id, definition, bindings.extent(id));
@@ -64,7 +64,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
         }
-        if (scheduled && !syntax.isTemplate(id.index()) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
+        if (scheduled && !syntax.isTemplate(id.position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
             return false;
         }
         const annotation = kind.same(formConstructor) ? null : headers.annotation(syntax, id);
@@ -266,8 +266,8 @@ class TrialFrame {
 function independentArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, site: NodeId, reports: mut<Reports>): boolean {
     if (bindings.captureCount(site) !== 0) return false;
     const end = syntax.subtreeEnd(site);
-    if (!reports.admitWork(chargeDependency, end - site.index(), syntax.span(site))) return false;
-    for (let index = site.index(); index < end; index += 1) {
+    if (!reports.admitWork(chargeDependency, end - site.position, syntax.span(site))) return false;
+    for (let index = site.position; index < end; index += 1) {
         const node = new Id<NodeDomain>(index);
         const kind = syntax.kind(node);
         if (kind.same(formThis) || kind.same(formSelfType) || kind.same(formMember) || kind.same(formConstructorName)
@@ -280,7 +280,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (family !== null) {
             if (!reports.admitWork(chargeDependency, family.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
-                if (syntax.isTemplate(bindings.overload(family, slot).index())) return false;
+                if (syntax.isTemplate(bindings.overload(family, slot).position)) return false;
             }
         }
     }
@@ -296,7 +296,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         retry = false;
         const site = context.site;
         const end = syntax.subtreeEnd(site);
-        if (!reports.admitWork(chargeCandidate, end - site.index(), syntax.span(site))) return false;
+        if (!reports.admitWork(chargeCandidate, end - site.position, syntax.span(site))) return false;
         appendRow(frames, new TrialFrame(builder, headers, reports));
         const closure = closureAction(syntax, builder, headers.types(), site, context.signature, context.moving);
         builder.decide(site, closure);
@@ -349,7 +349,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         if (builder.preparation.waitingArrow() && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
-        if (!reports.admitWork(chargeBodies, end - root.index(), syntax.span(root))) return false;
+        if (!reports.admitWork(chargeBodies, end - root.position, syntax.span(root))) return false;
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);

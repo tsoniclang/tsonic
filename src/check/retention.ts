@@ -83,7 +83,7 @@ export class Retention {
                 continue;
             }
             const slot = rowCount(actuals);
-            const prior = positions.insert(edge.formal.index(), 0, slot);
+            const prior = positions.insert(edge.formal.position, 0, slot);
             if (prior === null) appendRow(actuals, createList<Edge>());
             appendRow(editRow(actuals, prior ?? slot), edge);
         }
@@ -94,8 +94,8 @@ export class Retention {
             if (edge.conversion || (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod))) {
                 return reports.report(Finding.plain(issueORIGIN02, syntax.span(edge.argument), syntax.span(source)));
             }
-            if (required.insert(source.index(), 0, 0) !== null) continue;
-            const slot = positions.lookup(source.index(), 0);
+            if (required.insert(source.position, 0, 0) !== null) continue;
+            const slot = positions.lookup(source.position, 0);
             if (slot === null) continue;
             const callers = rowAt(actuals, slot);
             if (!reports.admitWork(chargeAccess, rowCount(callers), syntax.span(source))) return false;
@@ -133,7 +133,7 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
     if (!contract.access.value() || contract.count() === 0) return false;
     const input = types.parameterType(signature, slot);
     if (types.open(input)) {
-        if (!types.kind(input).same(kindVariable) || result.index() !== input.index() || contract.count() !== 1) return false;
+        if (!types.kind(input).same(kindVariable) || result.position !== input.position || contract.count() !== 1) return false;
         const origin = contract.at(0);
         const parameter = origin.parameter;
         const depth = origin.inputDepth;
@@ -157,7 +157,7 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
             const start = origin.fieldCount() - width;
             found = true;
             for (let k: uint32 = 0; k < width; k += 1) {
-                if (contract.field(j, start + k).index() !== path.fields.at(k).index()) {
+                if (contract.field(j, start + k).position !== path.fields.at(k).position) {
                     found = false;
                     break;
                 }
@@ -177,7 +177,7 @@ export function recordConversion(syntax: Syntax, headers: Headers, builder: mut<
     if (!arrow && !action.kind.same(actFunctionValue) && !action.kind.same(actExternalValue)) return true;
     const types = headers.types();
     if (types.open(signature) || !types.hasNonReadInput(signature)) return true;
-    const target = arrow ? site : syntax.definition(builder.output.ops.named.get(action).declaration.index());
+    const target = arrow ? site : syntax.definition(builder.output.ops.named.get(action).declaration.position);
     const count = types.parameterCount(signature);
     if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -302,13 +302,13 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
 function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings, headers: Headers, target: Place, source: Support,
     reports: mut<Reports>): boolean {
     let place = source.place;
-    if (place.root.index() !== target.root.index() || place.uncertain !== null) return false;
+    if (place.root.position !== target.root.position || place.uncertain !== null) return false;
     if (source.carried && place.id.index() === target.id.index()) return true;
     const path = source.path;
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork(chargeAccess, path.fieldCount(), syntax.span(source.site))) return false;
     for (let end = path.fieldCount(); end > 0; end -= 1) {
-        if (place.parent === null || (place.field === null || place.field.index() !== writes.placeTable().supportField(path, end - 1).index())) return false;
+        if (place.parent === null || (place.field === null || place.field.position !== writes.placeTable().supportField(path, end - 1).position)) return false;
         if (end === path.fieldCount() && !source.carried
             && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))).value()) return false;
         place = writes.placeTable().at(place.parent);

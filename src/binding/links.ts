@@ -52,7 +52,7 @@ export class Family implements ImplicitlyCopyable {
         if (this.tail === null) appendRow(tails, new Uint32Vector(maximum));
         let members = editRow(tails, slot);
         if (members.count() !== this.width - 1 || this.width >= maximum) throw new Error("Invalid overload extension");
-        members.append(id.index());
+        members.append(id.position);
         return new Family(this.first, slot, this.width + 1);
     }
 }
@@ -68,14 +68,14 @@ export class ValueBinding implements ImplicitlyCopyable {
         this.family = family;
     }
 
-    static functions(family: Family): ValueBinding { return new ValueBinding(0, family.first.index(), family); }
-    static classValue(owner: DeclarationId): ValueBinding { return new ValueBinding(1, owner.index(), null); }
-    static moduleConstant(owner: DeclarationId): ValueBinding { return new ValueBinding(2, owner.index(), null); }
+    static functions(family: Family): ValueBinding { return new ValueBinding(0, family.first.position, family); }
+    static classValue(owner: DeclarationId): ValueBinding { return new ValueBinding(1, owner.position, null); }
+    static moduleConstant(owner: DeclarationId): ValueBinding { return new ValueBinding(2, owner.position, null); }
     static standard(value: CoreDeclaration): ValueBinding { return new ValueBinding(3, value.id.position, null); }
     static absent(): ValueBinding { return new ValueBinding(4, 0, null); }
-    static localValue(site: NodeId): ValueBinding { return new ValueBinding(5, site.index(), null); }
+    static localValue(site: NodeId): ValueBinding { return new ValueBinding(5, site.position, null); }
     static parameter(slot: uint32): ValueBinding { return new ValueBinding(6, slot, null); }
-    static staticParameter(site: NodeId): ValueBinding { return new ValueBinding(7, site.index(), null); }
+    static staticParameter(site: NodeId): ValueBinding { return new ValueBinding(7, site.position, null); }
 
     firstSource(): DeclarationId | null { return this.role <= 2 ? new Id<DeclarationDomain>(this.index) : null; }
     classOwner(): DeclarationId | null { return this.role === 1 ? new Id<DeclarationDomain>(this.index) : null; }
@@ -114,13 +114,13 @@ export class Heads {
         }
     }
 
-    namedType(name: NameId): uint32 { return this.typeNames.at(name.index()); }
+    namedType(name: NameId): uint32 { return this.typeNames.at(name.position); }
 
     declareNamedType(this: mut<Heads>, name: NameId, binding: TypeBinding): TypeBinding | null {
         const previous = this.namedType(name);
         if (previous !== 0) return this.sourceType(previous);
         const code = this.declareType(binding);
-        this.typeNames.replace(name.index(), code);
+        this.typeNames.replace(name.position, code);
         return null;
     }
 
@@ -156,12 +156,12 @@ export class Heads {
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {
-        const row = this.values.at(name.index());
-        const head = syntax.kind(syntax.definition(id.index()));
+        const row = this.values.at(name.position);
+        const head = syntax.kind(syntax.definition(id.position));
         if (row === 0) {
             appendRow(this.sourceValues, head.same(formClass) ? ValueBinding.classValue(id)
                 : head.same(formModuleConstant) ? ValueBinding.moduleConstant(id) : ValueBinding.functions(Family.single(id)));
-            this.values.replace(name.index(), rowCount(this.sourceValues));
+            this.values.replace(name.position, rowCount(this.sourceValues));
         } else {
             const prior: ValueBinding = rowAt(this.sourceValues, row - 1);
             const family = prior.family;
@@ -187,18 +187,18 @@ export class Heads {
         if (family === null) {
             const owner = value.firstSource();
             if (owner === null) throw new Error("Missing declaration for source value");
-            return syntax.isExported(syntax.definition(owner.index())) ? value : null;
+            return syntax.isExported(syntax.definition(owner.position)) ? value : null;
         }
         let count: uint32 = 0;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
-            if (syntax.isExported(syntax.definition(this.overload(family, slot).index()))) count += 1;
+            if (syntax.isExported(syntax.definition(this.overload(family, slot).position))) count += 1;
         }
         if (count === 0) return null;
         if (count === family.count()) return value;
         let subset: Family | null = null;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
             const id = this.overload(family, slot);
-            if (!syntax.isExported(syntax.definition(id.index()))) continue;
+            if (!syntax.isExported(syntax.definition(id.position))) continue;
             subset = subset === null ? Family.single(id) : this.extend(subset, id, syntax.definitionCount());
         }
         if (subset === null) throw new Error("Missing exported overload");
@@ -214,13 +214,13 @@ export class Heads {
     }
 
     value(name: NameId, external: boolean): ValueBinding | null {
-        const row = this.values.at(name.index());
+        const row = this.values.at(name.position);
         if (row === 0) return null;
         return external ? rowAt(this.published, row - 1) : rowAt(this.sourceValues, row - 1);
     }
 
     direct(syntax: Syntax, name: NameId, external: boolean): Targets {
-        let type = this.typeNames.at(name.index());
+        let type = this.typeNames.at(name.position);
         if (external && type !== 0 && !syntax.isExported(this.sourceType(type).site)) type = 0;
         return new Targets(type, this.value(name, external));
     }
@@ -228,7 +228,7 @@ export class Heads {
     definition(syntax: Syntax, targets: Targets): NodeId | null {
         if (targets.type !== 0) return this.sourceType(targets.type).site;
         const first = firstSource(targets.value);
-        return first === null ? null : syntax.definition(first.index());
+        return first === null ? null : syntax.definition(first.position);
     }
 }
 
@@ -323,7 +323,7 @@ class Group {
         this.answer = answer;
         this.typeSite = answer.type === 0 ? null : syntax.definitionName(heads.sourceType(answer.type).site);
         const first = firstSource(answer.value);
-        this.valueSite = first === null ? null : syntax.definitionName(syntax.definition(first.index()));
+        this.valueSite = first === null ? null : syntax.definitionName(syntax.definition(first.position));
     }
 }
 
@@ -359,7 +359,7 @@ export class Links {
     }
 
     private group(name: NameId, external: boolean): uint32 | null {
-        return this.index.lookup(name.index(), external ? 1 : 0);
+        return this.index.lookup(name.position, external ? 1 : 0);
     }
 
     private collect(this: mut<Links>, syntax: Syntax, closure: Closure, heads: Heads, position: uint32): void {
@@ -382,7 +382,7 @@ export class Links {
                 const edge = new Edge(syntax, node, source, remote, typed || syntax.kind(node).same(formTypeLink));
                 const name = syntax.nameId(edge.bound);
                 const next = rowCount(this.groups);
-                const previous = this.index.insert(name.index(), exporting ? 1 : 0, next);
+                const previous = this.index.insert(name.position, exporting ? 1 : 0, next);
                 if (previous === null) appendRow(this.groups, new Group(syntax, heads, heads.direct(syntax, name, exporting)));
                 editRow(this.groups, previous ?? next).add(edge);
             }
@@ -444,7 +444,7 @@ export class Links {
             group.failed = true;
             const original = firstSource(available.value);
             return reports.report(Finding.named(issueLINK05, syntax.span(edge.requested),
-                syntax.spelling(edge.requested), original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.index())))));
+                syntax.spelling(edge.requested), original === null ? null : syntax.span(syntax.definitionName(syntax.definition(original.position)))));
         }
         const type = available.type;
         const value = edge.typeOnly ? null : available.value;
@@ -456,13 +456,13 @@ export class Links {
         if (type !== 0) group.typeSite = edge.bound;
         if (value !== null) group.valueSite = edge.bound;
         group.answer = new Targets(type === 0 ? group.answer.type : type, value ?? group.answer.value);
-        this.sites.insert(edge.node.index(), 0, rowCount(this.resolved));
+        this.sites.insert(edge.node.position, 0, rowCount(this.resolved));
         appendRow(this.resolved, new NamedLink(source, type, value));
         return true;
     }
 
     link(node: NodeId): NamedLink | null {
-        const index = this.sites.lookup(node.index(), 0);
+        const index = this.sites.lookup(node.position, 0);
         return index === null ? null : rowAt(this.resolved, index);
     }
 

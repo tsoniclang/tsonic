@@ -25,11 +25,11 @@ export class Annotations {
     private interfaces: PairIndex;
 
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
-        this.interfaces.insert(id.index(), 0, template.index());
+        this.interfaces.insert(id.position, 0, template.position);
     }
 
     interfaceType(id: DeclarationId): TypeId | null {
-        const index = this.interfaces.lookup(id.index(), 0);
+        const index = this.interfaces.lookup(id.position, 0);
         return index === null ? null : new Id<TypeDomain>(index);
     }
 
@@ -43,8 +43,8 @@ export class Annotations {
     }
 
     assign(this: mut<Annotations>, node: NodeId, type: TypeId): void {
-        if (this.rows.at(node.index()) !== 0) throw new Error("Duplicate annotation decision");
-        this.rows.replace(node.index(), type.index() + 1);
+        if (this.rows.at(node.position) !== 0) throw new Error("Duplicate annotation decision");
+        this.rows.replace(node.position, type.position + 1);
     }
 
     private binderDomain(types: Types, binder: NodeId): TypeId | null {
@@ -71,20 +71,20 @@ export class Annotations {
         const binding = bindings.coreType(head);
         if (binding === null) return;
         if (binding.isMutableAccess() || binding.isOwnedAccess()) {
-            this.conventions.insert(application.index(), binding.isMutableAccess() ? 0 : 1, parameter.index());
+            this.conventions.insert(application.position, binding.isMutableAccess() ? 0 : 1, parameter.position);
         }
     }
 
     permits(application: NodeId, exclusive: boolean): boolean {
-        return this.conventions.lookup(application.index(), exclusive ? 0 : 1) !== null;
+        return this.conventions.lookup(application.position, exclusive ? 0 : 1) !== null;
     }
 
     access(syntax: Syntax, parameter: NodeId): PassingMode {
         const application = inputRoot(syntax, parameter);
-        const mutable = this.conventions.lookup(application.index(), 0);
-        if (mutable !== null && mutable === parameter.index()) return mutablePassing;
-        const consumed = this.conventions.lookup(application.index(), 1);
-        if (consumed !== null && consumed === parameter.index()) return ownedPassing;
+        const mutable = this.conventions.lookup(application.position, 0);
+        if (mutable !== null && mutable === parameter.position) return mutablePassing;
+        const consumed = this.conventions.lookup(application.position, 1);
+        if (consumed !== null && consumed === parameter.position) return ownedPassing;
         return readPassing;
     }
 
@@ -97,7 +97,7 @@ export class Annotations {
     }
 
     get(node: NodeId): TypeId | null {
-        const row = this.rows.at(node.index());
+        const row = this.rows.at(node.position);
         return row === 0 ? null : new Id<TypeDomain>(row - 1);
     }
 }

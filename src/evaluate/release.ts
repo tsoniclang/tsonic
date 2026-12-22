@@ -113,7 +113,7 @@ export class Steps {
         const count = rowCount(this.expressions);
         for (let index: uint32 = 0; index < count; index += 1) {
             const frame = rowAt(this.expressions, index);
-            if (frame.node.index() !== site.index() && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
+            if (frame.node.position !== site.position && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
                 if (splitFirst && first === null) first = syntax.span(frame.node);
                 else appendRow(trail, syntax.span(frame.node));
             }
@@ -121,7 +121,7 @@ export class Steps {
                 const task = rowAt(this.releases, release);
                 if (task.above !== index + 1) break;
                 release += 1;
-                if (task.node.index() === site.index()) continue;
+                if (task.node.position === site.position) continue;
                 if (splitFirst && first === null) first = syntax.span(task.node);
                 else appendRow(trail, syntax.span(task.node));
             }

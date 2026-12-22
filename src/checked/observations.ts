@@ -48,7 +48,7 @@ export class CheckedRoot {
 
     entry(): EntryRef {
         const view = readRecord(this, this.slot, "CheckedRoot");
-        return issueCredential(view.data.refs.entry, leftValue(view.data.selected).entry.index());
+        return issueCredential(view.data.refs.entry, leftValue(view.data.selected).entry.position);
     }
     libraryCount(): uint32 { return rightValue(readRecord(this, this.slot, "CheckedRoot").data.selected).count(); }
 
@@ -151,7 +151,7 @@ export class CheckedLink {
     typeDeclaration(): DeclarationRef | null {
         const view = readRecord(this, this.slot, "CheckedLink");
         const target = view.data.bindings.linkSource(view.binding);
-        return target === null ? null : issueCredential(view.data.refs.declaration, target.owner.index());
+        return target === null ? null : issueCredential(view.data.refs.declaration, target.owner.position);
     }
 
     valueCount(): uint32 {
@@ -166,11 +166,11 @@ export class CheckedLink {
         const binding = view.binding.value;
         if (binding === null) invalidRange("Missing source value");
         if (binding.family !== null) {
-            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding.family, position).index());
+            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding.family, position).position);
         }
         const first = binding.firstSource();
         if (first === null || position !== 0) invalidRange("Not a source declaration");
-        return issueCredential(view.data.refs.declaration, first.index());
+        return issueCredential(view.data.refs.declaration, first.position);
     }
 }
 
@@ -201,7 +201,7 @@ export class CheckedDeclaration {
     }
     definition(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.node, view.data.bindings.definition(view.id).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.definition(view.id).position);
     }
     functionKind(): FunctionKind {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
@@ -217,7 +217,7 @@ export class CheckedDeclaration {
     }
     declaredType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.type, view.data.headers.declaredType(view.data.bindings.syntax(), view.id).index());
+        return issueCredential(view.data.refs.type, view.data.headers.declaredType(view.data.bindings.syntax(), view.id).position);
     }
     fieldAccess(): ResultAccess {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
@@ -236,13 +236,13 @@ export class CheckedDeclaration {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
         const list = view.data.bindings.syntax().typeParameters(view.data.bindings.definition(view.id));
         if (list === null) invalidRange("No type parameters");
-        return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(list, position).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(list, position).position);
     }
 
     containingDeclaration(): DeclarationRef | null {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
         const parent = view.data.bindings.parent(view.id);
-        return parent === null ? null : issueCredential(view.data.refs.declaration, parent.index());
+        return parent === null ? null : issueCredential(view.data.refs.declaration, parent.position);
     }
 
     isPrivate(): boolean {
@@ -258,12 +258,12 @@ export class CheckedDeclaration {
     decorator(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
         const site = view.data.bindings.syntax().decorator(view.data.bindings.definition(view.id));
-        return site === null ? null : issueCredential(view.data.refs.node, site.index());
+        return site === null ? null : issueCredential(view.data.refs.node, site.position);
     }
 
     nameNode(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.node, view.data.bindings.nameNode(view.id).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.nameNode(view.id).position);
     }
     name(): string {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
@@ -275,7 +275,7 @@ export class CheckedDeclaration {
     }
     resultType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.type, view.data.headers.resultType(view.data.bindings.syntax(), view.id).index());
+        return issueCredential(view.data.refs.type, view.data.headers.resultType(view.data.bindings.syntax(), view.id).position);
     }
 }
 
@@ -309,31 +309,31 @@ export class CheckedEntry {
 
     declaration(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.declaration, view.record.declaration().index());
+        return issueCredential(view.data.refs.declaration, view.record.declaration().position);
     }
     functionNode(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.node, view.record.functionNode().index());
+        return issueCredential(view.data.refs.node, view.record.functionNode().position);
     }
     body(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.node, view.record.body().index());
+        return issueCredential(view.data.refs.node, view.record.body().position);
     }
     scope(): ScopeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.scope, view.data.bindings.blockScope(view.record.declaration()).index());
+        return issueCredential(view.data.refs.scope, view.data.bindings.blockScope(view.record.declaration()).position);
     }
     context(): ContextRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.context, view.data.bodies.contextOf(view.id).index());
+        return issueCredential(view.data.refs.context, view.data.bodies.contextOf(view.id).position);
     }
     callableType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.type, view.record.callableType().index());
+        return issueCredential(view.data.refs.type, view.record.callableType().position);
     }
     resultType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.type, view.record.resultType().index());
+        return issueCredential(view.data.refs.type, view.record.resultType().position);
     }
 
     typeArgumentCount(): uint32 {
@@ -348,7 +348,7 @@ export class CheckedEntry {
         const context = view.data.bodies.context(view.data.bodies.contextOf(view.id));
         const key = context.specialization;
         if (key === null) invalidRange("No entry arguments");
-        return issueCredential(view.data.refs.type, view.data.bodies.instance(key).argument(view.data.headers.types(), position).index());
+        return issueCredential(view.data.refs.type, view.data.bodies.instance(key).argument(view.data.headers.types(), position).position);
     }
 
     containingType(): TypeRef | null {
@@ -360,6 +360,6 @@ export class CheckedEntry {
         const key = context.specialization;
         const receiver = key === null ? view.data.headers.declaredType(view.data.bindings.syntax(), parent) : view.data.bodies.instance(key).receiver;
         if (receiver === null) throw new Error("Missing instance receiver");
-        return issueCredential(view.data.refs.type, receiver.index());
+        return issueCredential(view.data.refs.type, receiver.position);
     }
 }

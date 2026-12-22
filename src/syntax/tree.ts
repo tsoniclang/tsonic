@@ -133,8 +133,8 @@ export class Syntax implements SourceIndex {
                         const member = this.child(root, slot);
                         const kind = this.kind(member);
                         if (!kind.memberDeclaration()) continue;
-                        this.ends.append(member.index());
-                        this.definitions.append(member.index());
+                        this.ends.append(member.position);
+                        this.definitions.append(member.position);
                         this.parents.append(owner + 1);
                     }
                 }
@@ -147,7 +147,7 @@ export class Syntax implements SourceIndex {
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
-    fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.index())); }
+    fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.position)); }
 
     external(slot: owned<ExternalSlot>): borrow<ExternalRules> {
         return this.fileOf(slot.definition).parsed.unit().external(slot.position);
@@ -193,20 +193,20 @@ export class Syntax implements SourceIndex {
 
     kind(node: NodeId): SyntaxForm {
         const file = this.fileOf(node);
-        return rowAt(file.parsed.rows.kinds, node.index() - file.start);
+        return rowAt(file.parsed.rows.kinds, node.position - file.start);
     }
 
     span(node: NodeId): Span {
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.index() - file.start;
+        const index = node.position - file.start;
         return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
 
     literalOnly(node: NodeId): boolean {
         if (!numericSyntax(this.kind(node))) return false;
         const file = this.fileOf(node);
-        return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
+        return file.parsed.rows.payloads.at(node.position - file.start) === 1;
     }
 
     staticLiteral(site: NodeId): boolean {
@@ -237,7 +237,7 @@ export class Syntax implements SourceIndex {
     childCount(node: NodeId): uint32 {
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.index() - file.start;
+        const index = node.position - file.start;
         if (index === 0) return rows.items.count();
         const start = rows.childStarts.at(index);
         const after = index + 1;
@@ -248,7 +248,7 @@ export class Syntax implements SourceIndex {
     child(node: NodeId, position: uint32): NodeId {
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.index() - file.start;
+        const index = node.position - file.start;
         if (index === 0) return new Id<NodeDomain>(file.start + rows.items.at(position));
         if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
         return new Id<NodeDomain>(file.start + rows.children.at(rows.childStarts.at(index) + position));
@@ -297,11 +297,11 @@ export class Syntax implements SourceIndex {
         if (kind.same(formArrow) || kind.same(formBlock) || kind.same(formIf) || kind.same(formWhile) || kind.same(formFor)
             || kind.same(formTry) || kind.same(formCatch) || kind.same(formFinally)) {
             const file = this.fileOf(node);
-            return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
+            return node.position + file.parsed.rows.payloads.at(node.position - file.start);
         }
         let last = node;
         while (this.childCount(last) !== 0) last = this.child(last, this.childCount(last) - 1);
-        return last.index() + 1;
+        return last.position + 1;
     }
 
     decorator(definition: NodeId): NodeId | null {
@@ -489,7 +489,7 @@ export class Syntax implements SourceIndex {
     functionModifier(definition: NodeId): FunctionModifier | null {
         if (!this.kind(definition).same(formFunction)) return null;
         const file = this.fileOf(definition);
-        const payload = file.parsed.rows.payloads.at(definition.index() - file.start);
+        const payload = file.parsed.rows.payloads.at(definition.position - file.start);
         return payload < firstModifier ? null : rowAt(file.parsed.rows.modifiers, payload - firstModifier);
     }
 
@@ -508,7 +508,7 @@ export class Syntax implements SourceIndex {
         if (form.memberDeclaration()) return false;
         if (!form.moduleDeclaration()) throw new Error("Expected declaration");
         const file = this.fileOf(node);
-        const payload = file.parsed.rows.payloads.at(node.index() - file.start);
+        const payload = file.parsed.rows.payloads.at(node.position - file.start);
         return payload < firstModifier ? payload === 1 : rowAt(file.parsed.rows.modifiers, payload - firstModifier).exported;
     }
 
@@ -516,17 +516,17 @@ export class Syntax implements SourceIndex {
         if (!this.kind(node).same(formStringLiteral) && !this.kind(node).same(formModulePath)) throw new Error("Expected string literal");
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
-        return rowAt(rows.strings, rows.payloads.at(node.index() - file.start));
+        return rowAt(rows.strings, rows.payloads.at(node.position - file.start));
     }
 
     nameId(node: NodeId): NameId {
         if (!this.kind(node).name()) throw new Error("Expected name");
         const file = this.fileOf(node);
-        return new Id<NameDomain>(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
+        return new Id<NameDomain>(file.nameBase + file.parsed.rows.payloads.at(node.position - file.start));
     }
 
     spelling(node: NodeId): string {
         const file = this.fileOf(node);
-        return file.parsed.rows.words.key(this.nameId(node).index() - file.nameBase);
+        return file.parsed.rows.words.key(this.nameId(node).position - file.nameBase);
     }
 }

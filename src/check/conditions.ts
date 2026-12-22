@@ -56,7 +56,7 @@ export function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilde
             reports.report(Finding.difference(issueBODY03, syntax.span(first), null, "Scalar", typeName(kind)));
             return null;
         }
-        if (left.type.index() !== right.type.index()) {
+        if (left.type.position !== right.type.position) {
             reports.report(Finding.difference(issueBODY03, syntax.span(second),
                 syntax.span(first), typeName(kind), typeName(other)));
             return null;

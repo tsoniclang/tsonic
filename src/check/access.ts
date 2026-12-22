@@ -119,7 +119,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         if (point.same(retainOperand)) {
             const node = pending.takePrepared();
-            if ((inactive === null || inactive.lookup(node.index(), 0) === null) && held.prepared !== null) held.prepared.append(node);
+            if ((inactive === null || inactive.lookup(node.position, 0) === null) && held.prepared !== null) held.prepared.append(node);
             continue;
         }
         if (point.same(recordTransfer)) {
@@ -136,7 +136,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
                 task.node, task.type, reports, Requirements.operand(task.access));
             if (sources === null) return false;
-            const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);
+            const region = inactive === null ? null : inactive.lookup(task.node.position, 0);
             // The formal origins are alternatives. Validate them against preceding
             // operands together, then protect them through each pending index.
             const result = task.delivery ?? held.begin(task.node);
@@ -210,7 +210,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         if (literal) {
             if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node,
-                inactive === null ? null : inactive.lookup(node.index(), 0), reports)) return false;
+                inactive === null ? null : inactive.lookup(node.position, 0), reports)) return false;
             continue;
         }
         const operand = builder.action(node);
@@ -258,9 +258,9 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 return false;
             }
             const required = task.required ?? type;
-            if (required.index() !== (place === null ? type : place.storage).index()) {
+            if (required.position !== (place === null ? type : place.storage).position) {
                 const kind = headers.types().kind(type);
-                if (required.index() !== type.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                if (required.position !== type.position || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
                     reports.report(Finding.plain(issueACCESS02, site, related));
                     return false;
@@ -276,7 +276,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             place = null;
         }
         if (place !== null) {
-            const region = inactive === null ? null : inactive.lookup(node.index(), 0);
+            const region = inactive === null ? null : inactive.lookup(node.position, 0);
             const indexed = place.indexed;
             while (suffix !== null) {
                 if (!reports.admitWork(chargeAccess, 1, site)) return false;
@@ -383,7 +383,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const right = builder.action(second);
             if (left === null || right === null) throw new Error("Missing binary operand");
             const identity = !action.kind.same(actArithmetic) && headers.types().kind(left.type).same(kindNominal)
-                && left.type.index() === right.type.index();
+                && left.type.position === right.type.position;
             if (suspension || identity) pending.release(held.untilReturn());
             pending.operand(Operand.direct(second, evaluateAccess));
             if (suspension) pending.prepare(first);
@@ -426,7 +426,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 const fault = exits.take(node, false);
                 if (fault !== null) pending.exit(move(fault));
             }
-            if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
+            if (writes.live() && (inactive === null || inactive.lookup(node.position, 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver()))) {
                 pending.handoff(new Handoff(node, signature));
             }

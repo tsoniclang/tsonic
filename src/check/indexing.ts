@@ -75,7 +75,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     }
     const extent = headers.types().extent(storage);
     const domain = headers.types().kind(input);
-    const bounded = domain.same(kindFin) && headers.types().extent(input).index() === extent.index();
+    const bounded = domain.same(kindFin) && headers.types().extent(input).position === extent.position;
     let index: uint32 | null = null;
     if (domain.same(kindUInt32) || domain.same(kindNever)) {
         const fact = locals.constants().operand(syntax, builder, headers, subscript, reports);

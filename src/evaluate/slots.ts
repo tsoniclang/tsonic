@@ -201,13 +201,13 @@ export class CallStorage {
         this.locals = new PairIndex();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return false;
-            this.locals.insert(syntax.parameter(arrow, slot).index(), 0, slot);
+            this.locals.insert(syntax.parameter(arrow, slot).position, 0, slot);
         }
         return true;
     }
 
     localSlot(node: NodeId): uint32 {
-        const slot = this.locals === null ? null : this.locals.lookup(node.index(), 0);
+        const slot = this.locals === null ? null : this.locals.lookup(node.position, 0);
         if (slot === null) throw new Error("Missing local storage");
         return slot;
     }
@@ -247,14 +247,14 @@ export class CallStorage {
 
     bind(this: mut<CallStorage>, node: NodeId, value: owned<Stored>): void {
         if (this.locals === null) this.locals = new PairIndex();
-        const previous = this.locals.insert(node.index(), 0, rowCount(this.slots));
+        const previous = this.locals.insert(node.position, 0, rowCount(this.slots));
         if (previous === null) appendRow(this.slots, value);
         else replaceRow(this.slots, previous, value);
     }
 
     priorSlot(ops: Actions, action: Action): uint32 | null {
         if (action.kind.same(actReplaceLocal) || action.kind.same(actConditionalLocalWrite)) {
-            return this.locals === null ? null : this.locals.lookup(ops.local.get(action).local.index(), 0);
+            return this.locals === null ? null : this.locals.lookup(ops.local.get(action).local.position, 0);
         }
         if (action.kind.same(actParameterPlace) || action.kind.same(actLocalPlace)) return this.direct(ops, action);
         if (action.kind.same(actReplaceParameter) || action.kind.same(actConditionalParameterWrite)) return this.parameterSlot(ops.parameter.get(action).parameter);
@@ -270,7 +270,7 @@ export class CallStorage {
             if (parameter === null) throw new Error("Missing cleanup parameter");
             slot = this.firstParameter + parameter;
         } else {
-            const index = this.locals === null ? null : this.locals.lookup(source.index(), 0);
+            const index = this.locals === null ? null : this.locals.lookup(source.position, 0);
             if (index === null) return null;
             slot = index;
         }

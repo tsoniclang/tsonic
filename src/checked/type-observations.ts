@@ -71,7 +71,7 @@ export class CheckedType {
     fieldAt(position: owned<uint32>): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const owner = view.data.headers.types().nominalOwner(view.id);
-        return issueCredential(view.data.refs.declaration, view.data.bindings.fieldAt(owner, position).index());
+        return issueCredential(view.data.refs.declaration, view.data.bindings.fieldAt(owner, position).position);
     }
 
     fieldType(position: owned<uint32>): TypeRef | null {
@@ -80,7 +80,7 @@ export class CheckedType {
         const owner = headers.types().nominalOwner(view.id);
         const field = view.data.bindings.fieldAt(owner, position);
         const type = headers.component(view.data.bindings, view.id, field);
-        return type === null ? null : issueCredential(view.data.refs.type, type.index());
+        return type === null ? null : issueCredential(view.data.refs.type, type.position);
     }
 
     requiresFinish(): boolean {
@@ -93,7 +93,7 @@ export class CheckedType {
         const view = readRecord(this, this.slot, "CheckedType");
         const headers: borrow<Headers> = view.data.headers;
         const hook = headers.dropHook(headers.types().nominalOwner(view.id));
-        return hook === null ? null : issueCredential(view.data.refs.declaration, hook.index());
+        return hook === null ? null : issueCredential(view.data.refs.declaration, hook.position);
     }
 
     dropEntry(): EntryRef | null {
@@ -103,11 +103,11 @@ export class CheckedType {
         if (hook === null || types.open(view.id)) return null;
         const bodies: borrow<Bodies> = view.data.bodies;
         let entry = bodies.entryFor(hook);
-        if (view.data.bindings.syntax().isTemplate(hook.index())) {
+        if (view.data.bindings.syntax().isTemplate(hook.position)) {
             const key = types.sequence(null, view.id);
             entry = key === null ? null : bodies.instanceEntry(hook, key);
         }
-        return entry === null ? null : issueCredential(view.data.refs.entry, entry.index());
+        return entry === null ? null : issueCredential(view.data.refs.entry, entry.position);
     }
 
     nominalCapability(): TransferCapability {
@@ -133,7 +133,7 @@ export class CheckedType {
     staticDomain(): TypeRef | null {
         const view = readRecord(this, this.slot, "CheckedType");
         const domain = view.data.headers.types().staticDomain(view.id);
-        return domain === null ? null : issueCredential(view.data.refs.type, domain.index());
+        return domain === null ? null : issueCredential(view.data.refs.type, domain.position);
     }
 
     staticBoolean(): boolean {
@@ -160,25 +160,25 @@ export class CheckedType {
     constructorDeclaration(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const owner = view.data.headers.types().constructorInfo(view.id).declaration;
-        return issueCredential(view.data.refs.declaration, owner.index());
+        return issueCredential(view.data.refs.declaration, owner.position);
     }
 
     applicationHead(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const head = view.data.headers.types().applicationHead(view.id);
-        return issueCredential(view.data.refs.type, head.index());
+        return issueCredential(view.data.refs.type, head.position);
     }
 
     selfOwner(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const owner = view.data.headers.types().selfOwner(view.id);
-        return issueCredential(view.data.refs.declaration, owner.index());
+        return issueCredential(view.data.refs.declaration, owner.position);
     }
 
     nominalDeclaration(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const owner = view.data.headers.types().nominalOwner(view.id);
-        return issueCredential(view.data.refs.declaration, owner.index());
+        return issueCredential(view.data.refs.declaration, owner.position);
     }
 
     typeArgumentCount(): uint32 {
@@ -189,13 +189,13 @@ export class CheckedType {
     typeArgument(position: owned<uint32>): TypeRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const type = view.data.headers.types().argument(view.id, position);
-        return issueCredential(view.data.refs.type, type.index());
+        return issueCredential(view.data.refs.type, type.position);
     }
 
     variableOwner(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const variable = view.data.headers.types().variable(view.id);
-        return issueCredential(view.data.refs.declaration, variable.declaration.index());
+        return issueCredential(view.data.refs.declaration, variable.declaration.position);
     }
 
     variablePosition(): uint32 {
@@ -216,7 +216,7 @@ export class CheckedType {
     parameterType(position: owned<uint32>): TypeRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const parameter = view.data.headers.types().parameterType(view.id, position);
-        return issueCredential(view.data.refs.type, parameter.index());
+        return issueCredential(view.data.refs.type, parameter.position);
     }
 
     alternativeCount(): uint32 {
@@ -227,7 +227,7 @@ export class CheckedType {
     alternative(position: owned<uint32>): TypeRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const type = view.data.headers.types().alternative(view.id, position);
-        return issueCredential(view.data.refs.type, type.index());
+        return issueCredential(view.data.refs.type, type.position);
     }
 
     resultAccess(): ResultAccess {
@@ -277,12 +277,12 @@ export class CheckedType {
     originField(position: owned<uint32>, depth: owned<uint32>): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const binding = view.data.headers.types().resultBinding(view.id);
-        return issueCredential(view.data.refs.declaration, binding.field(position, depth).index());
+        return issueCredential(view.data.refs.declaration, binding.field(position, depth).position);
     }
 
     resultType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedType");
         const result = view.data.headers.types().resultType(view.id);
-        return issueCredential(view.data.refs.type, result.index());
+        return issueCredential(view.data.refs.type, result.position);
     }
 }

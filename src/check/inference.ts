@@ -95,7 +95,7 @@ class Arm {
 
     propose(this: mut<Arm>, slot: uint32, type: TypeId, site: Span): boolean {
         const previous = this.assigned.insert(slot, 0, rowCount(this.inferred));
-        if (previous !== null) return rowAt(this.inferred, previous).type.index() === type.index();
+        if (previous !== null) return rowAt(this.inferred, previous).type.position === type.position;
         appendRow(this.inferred, new Solution(slot, type, site, false));
         return true;
     }
@@ -135,7 +135,7 @@ class Arm {
             if (image === null) return false;
             const actual = headers.types().open(pair.actual)
                 ? builder.substitutions.project(headers.editTypes(), context, pair.actual, reports, site) : pair.actual;
-            if (actual === null || (!headers.types().open(image) && image.index() !== actual.index())) return false;
+            if (actual === null || (!headers.types().open(image) && image.position !== actual.position)) return false;
         }
         return true;
     }
@@ -181,7 +181,7 @@ class Solutions {
 
     fixed(types: Types, arm: TypeId): TypeId | null {
         const variable = types.variable(arm);
-        return variable.declaration.index() === this.owner.index() ? this.at(variable.position) : arm;
+        return variable.declaration.position === this.owner.position ? this.at(variable.position) : arm;
     }
 
     count(): uint32 { return rowCount(this.values); }
@@ -225,21 +225,21 @@ class Solutions {
             const input = pair.formal;
             const value = pair.actual;
             if (!types.open(input)) {
-                if (scan.proposal !== null && input.index() !== value.index()) return false;
+                if (scan.proposal !== null && input.position !== value.position) return false;
                 continue;
             }
             const kind = types.kind(input);
             if (kind.same(kindVariable)) {
                 const variable = types.variable(input);
                 const position = variable.position;
-                if (variable.declaration.index() !== this.owner.index()) {
-                    if (scan.proposal !== null && input.index() !== value.index()) return false;
+                if (variable.declaration.position !== this.owner.position) {
+                    if (scan.proposal !== null && input.position !== value.position) return false;
                     continue;
                 }
                 if (scan.proposal === null && position < this.explicit) continue;
                 const known = this.at(position);
                 if (known !== null) {
-                    if (known.index() !== value.index()) return false;
+                    if (known.position !== value.position) return false;
                 } else if (scan.proposal === null) this.assign(new Solution(position, value, site, false));
                 else if (!scan.proposal.propose(position, value, site)) return false;
                 continue;
@@ -252,11 +252,11 @@ class Solutions {
                 if (scan.proposal !== null) return false;
                 continue;
             }
-            if (scan.seen.insert(input.index(), value.index(), 0) !== null) continue;
+            if (scan.seen.insert(input.position, value.position, 0) !== null) continue;
             if (kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const equal = kind.same(kindNominal) || kind.same(kindInterface)
-                    ? types.nominalOwner(input).index() === types.nominalOwner(value).index()
-                    : !kind.same(kindApplication) || types.applicationHead(input).index() === types.applicationHead(value).index();
+                    ? types.nominalOwner(input).position === types.nominalOwner(value).position
+                    : !kind.same(kindApplication) || types.applicationHead(input).position === types.applicationHead(value).position;
                 if (!equal) {
                     if (scan.proposal !== null) return false;
                     continue;
@@ -287,13 +287,13 @@ class Solutions {
     defaultLiteral(this: mut<Solutions>, types: mut<Types>, input: TypeId, literals: PendingOperands, position: uint32, site: Span): boolean {
         if (!types.kind(input).same(kindVariable)) return true;
         const variable = types.variable(input);
-        if (variable.declaration.index() !== this.owner.index()) return true;
+        if (variable.declaration.position !== this.owner.position) return true;
         const slot = variable.position;
         const known = rowAt(this.values, slot);
         if (known !== null && !known.defaulted) return true;
         if (!literals.hasLiteral(position)) return true;
         const inferred = types.primitive(literals.literal(position).defaultDomain().kind);
-        if (known !== null) return known.type.index() === inferred.index();
+        if (known !== null) return known.type.position === inferred.position;
         this.assign(new Solution(slot, inferred, site, true));
         return true;
     }
@@ -335,7 +335,7 @@ class CallableEquation {
             if (!headers.types().kind(arm).same(kindCallable) || headers.types().parameterCount(arm) !== arity) continue;
             const shape = this.arrow === null ? this.checkedType() : this.arrow.shape(syntax, builder.bindings, headers, arm, reports);
             if (reports.stopped()) return false;
-            if (shape !== null && shape.index() === arm.index()) return true;
+            if (shape !== null && shape.position === arm.position) return true;
         }
         return false;
     }
@@ -417,7 +417,7 @@ type Trial = Choice<Candidate, Finding>;
 export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
     literals: PendingOperands | null, locals: mut<LocalFlow>, reports: mut<Reports>): Trial | null {
-    const definition = syntax.definition(declaration.index());
+    const definition = syntax.definition(declaration.position);
     const list = syntax.typeParameters(definition);
     const supplied = syntax.typeArguments(call);
     const explicit: uint32 = supplied === null ? 0 : syntax.childCount(supplied);

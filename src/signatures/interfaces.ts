@@ -41,26 +41,26 @@ export class Conformance {
     }
 
     answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
-        return concrete ? this.implementations.lookup(head.index(), required.index()) !== null
-            : this.requirements.lookup(head.index(), required.index()) !== null;
+        return concrete ? this.implementations.lookup(head.position, required.position) !== null
+            : this.requirements.lookup(head.position, required.position) !== null;
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
-        const id = this.implementations.lookup(head.index(), required.index());
+        const id = this.implementations.lookup(head.position, required.position);
         return id === null ? null : new Id<DeclarationDomain>(id);
     }
 
     requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        const id = this.requirements.lookup(head.index(), required.index());
+        const id = this.requirements.lookup(head.position, required.position);
         return id === null ? null : new Id<TypeDomain>(id);
     }
 
     recordRequirement(this: mut<Conformance>, head: NodeId, required: DeclarationId, signature: TypeId): void {
-        this.requirements.insert(head.index(), required.index(), signature.index());
+        this.requirements.insert(head.position, required.position, signature.position);
     }
 
     implement(this: mut<Conformance>, head: NodeId, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
-        this.implementations.insert(head.index(), required.index(), candidate.index());
+        this.implementations.insert(head.position, required.position, candidate.position);
         if (generic) appendRow(this.pending, new MethodPair(required, candidate));
     }
 
@@ -68,9 +68,9 @@ export class Conformance {
         reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const pair = rowAt(this.pending, index);
-            const definition = syntax.definition(pair.required.index());
+            const definition = syntax.definition(pair.required.position);
             const count = syntax.typeParameterCount(definition);
-            const site = syntax.span(syntax.definitionName(syntax.definition(pair.candidate.index())));
+            const site = syntax.span(syntax.definitionName(syntax.definition(pair.candidate.position)));
             if (!reports.admitWork(chargeConformance, count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
@@ -87,15 +87,15 @@ export class Conformance {
 
 function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>, required: DeclarationId,
     signature: TypeId, candidate: DeclarationId, claims: Contracts, parent: Contract, reports: mut<Reports>): boolean {
-    const method = syntax.definition(candidate.index());
+    const method = syntax.definition(candidate.position);
     if (!syntax.kind(method).same(formMethod) || syntax.restricted(method)) return false;
-    const requirement = syntax.definition(required.index());
+    const requirement = syntax.definition(required.position);
     const arity = syntax.typeParameterCount(requirement);
     if (formation.work().kinds.shape(required) !== formation.work().kinds.shape(candidate)) return false;
     if (!formation.annotations.receiverAccess(syntax, method).same(formation.annotations.receiverAccess(syntax, requirement))) return false;
     const actual = formation.annotations.get(method);
     if (actual === null) return false;
-    if (arity === 0) return signature.index() === actual.index();
+    if (arity === 0) return signature.position === actual.position;
     const site = syntax.span(syntax.definitionName(method));
     if (!reports.admitWork(chargeConformance, arity, site)) return false;
     let argumentsList = new IdList<TypeDomain>();
@@ -115,7 +115,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
             argumentsList.at(slot), parent.environment, rename, reports, site)) return false;
     }
     const renamed = formation.editWork().substitutions.project(types, rename, signature, reports, site);
-    return renamed !== null && renamed.index() === actual.index();
+    return renamed !== null && renamed.position === actual.position;
 }
 
 export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
@@ -153,7 +153,7 @@ export function checkInterfaces(syntax: Syntax, bindings: Bindings, types: mut<T
         const group = contracts.group(index);
         for (let slot: uint32 = 0; slot < group.count(); slot += 1) {
             const contract = contracts.inGroup(group, slot);
-            const parent = contract.environment.owner.index();
+            const parent = contract.environment.owner.position;
             for (let member = parent + 1; member < bindings.count() && syntax.belongsTo(member, parent); member += 1) {
                 const required = bindings.declarationAt(member);
                 if (!checkMember(syntax, bindings, types, formation, contracts, contract, required, results, reports)) return false;

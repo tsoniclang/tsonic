@@ -74,7 +74,7 @@ export class HeaderInputs {
     }
 
     private lookup(id: DeclarationId, domain: boolean): HeaderId | null {
-        const index = this.byOwner.lookup(id.index(), domain ? 1 : 0);
+        const index = this.byOwner.lookup(id.position, domain ? 1 : 0);
         return index === null ? null : rowAt(this.tasks, index).id;
     }
 
@@ -100,7 +100,7 @@ export class HeaderInputs {
 
     private add(this: mut<HeaderInputs>, id: DeclarationId, domain: boolean, input: Prerequisite): void {
         const next = rowCount(this.tasks);
-        const prior = this.byOwner.insert(id.index(), domain ? 1 : 0, next);
+        const prior = this.byOwner.insert(id.position, domain ? 1 : 0, next);
         if (prior === null) appendRow(this.tasks, new HeaderTask(new HeaderId(next), id, domain));
         appendRow(editRow(this.tasks, prior ?? next).inputs, input);
     }
@@ -110,9 +110,9 @@ export class HeaderInputs {
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
-        const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).index()
+        const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).position
             : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
-                ? syntax.body(definition).index() : end;
+                ? syntax.body(definition).position : end;
         for (let position = first; position < end; position += 1) {
             const site = new Id<NodeDomain>(position);
             const form = syntax.kind(site);
@@ -142,7 +142,7 @@ export class HeaderInputs {
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));
             if (bound === null || syntax.childCount(bound) !== 2) continue;
-            if (!this.collect(syntax, bindings, id, true, syntax.child(bound, 1).index(), syntax.subtreeEnd(bound), reports)) return false;
+            if (!this.collect(syntax, bindings, id, true, syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
         }
         return true;
     }
@@ -153,6 +153,6 @@ export class HeaderInputs {
         if (!bindings.hasInputCandidates()) return true;
         const domain = this.lookup(id, true);
         if (domain !== null) this.add(id, false, new Prerequisite(bindings.nameNode(id), null, domain));
-        return this.collect(syntax, bindings, id, false, bindings.definition(id).index(), bindings.extent(id), reports);
+        return this.collect(syntax, bindings, id, false, bindings.definition(id).position, bindings.extent(id), reports);
     }
 }

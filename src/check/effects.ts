@@ -55,7 +55,7 @@ const pendingExit = new ChoiceEffect(2);
 function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
     writes: Write | null): Write {
     if (writes !== null && !writes.whole()) return writes;
-    return place.storage.index() === types.parameterType(signature, slot).index() ? whole : payload;
+    return place.storage.position === types.parameterType(signature, slot).position ? whole : payload;
 }
 
 export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
@@ -134,13 +134,13 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
             const signature = candidates.signature(index);
             const formal = types.parameterType(signature, slot);
-            if (domain.index() !== formal.index()) distinct = true;
+            if (domain.position !== formal.position) distinct = true;
             if (types.kind(types.resultType(signature)).same(kindNever)) continue;
             if (!types.parameterAccess(signature, slot).mutable()) {
                 effect.include(read);
                 continue;
             }
-            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
+            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).position);
             const position = headers.external.lookup(definition);
             const rule = position === null ? null : syntax.external(position).parameter(slot).normal;
             effect.include(mutation(types, signature, slot, place, rule));

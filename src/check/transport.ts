@@ -48,7 +48,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         const selected = provider(syntax, builder, pending.pop(), reports);
         if (selected === null || selected.definition === null) return false;
         const initializer = selected.definition;
-        if (seen.insert(initializer.index(), 0, 0) !== null) continue;
+        if (seen.insert(initializer.position, 0, 0) !== null) continue;
         const kind = syntax.kind(initializer);
         if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
@@ -238,7 +238,7 @@ class Affinity {
     }
 
     call(this: mut<Affinity>, definition: NodeId, instance: InstanceId | null): void {
-        if (this.visited.insert(definition.index(), instanceKey(instance), 0) === null) {
+        if (this.visited.insert(definition.position, instanceKey(instance), 0) === null) {
             appendRow(this.pending, new Invocation(definition, instance));
         }
     }
@@ -270,7 +270,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instanceKey(instance), 0) !== null) return true;
+            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.position, instanceKey(instance), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(closure).captures;
@@ -288,7 +288,7 @@ class Affinity {
             const witness = builder.output.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = builder.output.instances.interfaces.table(witness).source;
         }
-        if (this.released.insert(actual.index(), 0, 0) !== null) return true;
+        if (this.released.insert(actual.position, 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
         if (effects === null || !reports.admitWork(chargeFlow, effects.count, syntax.span(source))) return false;
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
@@ -323,8 +323,8 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 }
             }
             const end = syntax.subtreeEnd(body);
-            if (!reports.admitWork(chargeFlow, end - body.index(), root.site)) return false;
-            for (let position = body.index(); position < end; position += 1) {
+            if (!reports.admitWork(chargeFlow, end - body.position, root.site)) return false;
+            for (let position = body.position; position < end; position += 1) {
                 const node = new Id<NodeDomain>(position);
                 const action = builder.action(node);
                 if (action === null) continue;

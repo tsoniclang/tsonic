@@ -77,7 +77,7 @@ export class Kinds {
             const binder = syntax.child(parameters, position);
             let arity: uint32 = 0;
             if (syntax.childCount(binder) > 1) {
-                this.restricted.insert(owner.index(), 0, 0);
+                this.restricted.insert(owner.position, 0, 0);
                 let transfer: TransferCapability | null = null;
                 for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                     const bound = syntax.child(binder, index);
@@ -86,7 +86,7 @@ export class Kinds {
                     if (role === null) {
                         const source = bindings.sourceType(head);
                         if (source === null) continue;
-                        if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.index(), 0, 0);
+                        if (syntax.kind(source.site).same(formInterface)) this.constrained.insert(owner.position, 0, 0);
                         else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
@@ -97,16 +97,16 @@ export class Kinds {
                         if (arity > 0) types.bounds.declareKind(owner, position, arity);
                         continue;
                     }
-                    if (!role.isCapability() || head.index() !== bound.index()) {
+                    if (!role.isCapability() || head.position !== bound.position) {
                         if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                         continue;
                     }
-                    const previous = this.first.insert(binder.index(), role.id.position, head.index());
+                    const previous = this.first.insert(binder.position, role.id.position, head.position);
                     if (previous !== null && !reports.report(Finding.plain(issueBIND01,
                         syntax.span(head), syntax.span(new Id<NodeDomain>(previous))))) return false;
                     const thread = role.threadRequirement();
                     if (thread !== null) {
-                        this.constrained.insert(owner.index(), 0, 0);
+                        this.constrained.insert(owner.position, 0, 0);
                         types.bounds.declareThread(owner, position, thread);
                         continue;
                     }
@@ -114,32 +114,32 @@ export class Kinds {
                     if (requirement !== null && !grantsTransfer(transfer, requirement)) transfer = requirement;
                 }
                 if (transfer !== null) {
-                    this.constrained.insert(owner.index(), 0, 0);
+                    this.constrained.insert(owner.position, 0, 0);
                     types.bounds.declareTransfer(owner, position, transfer);
                 }
             }
             const domain = types.bounds.binderDomain(owner, position);
             const next = this.arguments.count();
-            const input = this.arguments.insert(arity, domain === null ? 0 : domain.index() + 1, next) ?? next;
+            const input = this.arguments.insert(arity, domain === null ? 0 : domain.position + 1, next) ?? next;
             const step = this.shapes.count() + 1;
             shape = this.shapes.insert(shape, input, step) ?? step;
         }
-        this.declarations.insert(owner.index(), 0, shape);
+        this.declarations.insert(owner.position, 0, shape);
         return true;
     }
 
-    shape(owner: DeclarationId): uint32 { return this.declarations.lookup(owner.index(), 0) ?? 0; }
+    shape(owner: DeclarationId): uint32 { return this.declarations.lookup(owner.position, 0) ?? 0; }
 
     expect(this: mut<Kinds>, syntax: Syntax, types: Types, target: NodeId, owner: DeclarationId,
         reports: mut<Reports>): boolean {
-        if (this.restricted.lookup(owner.index(), 0) === null) return true;
-        const parameters = syntax.typeParameters(syntax.definition(owner.index()));
+        if (this.restricted.lookup(owner.position, 0) === null) return true;
+        const parameters = syntax.typeParameters(syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
-        if (this.constrained.lookup(owner.index(), 0) !== null) appendRow(this.applications, new Application(owner, target));
+        if (this.constrained.lookup(owner.position, 0) !== null) appendRow(this.applications, new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             if (types.bounds.binderDomain(owner, slot) !== null) {
-                this.statics.insert(syntax.child(target, slot + 1).index(), 0, syntax.child(parameters, slot).index());
+                this.statics.insert(syntax.child(target, slot + 1).position, 0, syntax.child(parameters, slot).position);
                 continue;
             }
             const arity = types.bounds.binderArity(owner, slot);
@@ -147,23 +147,23 @@ export class Kinds {
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
             while (syntax.kind(site).same(formGroupedType)) site = syntax.child(site, 0);
-            if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.index(), 0, binder.index());
+            if (syntax.kind(site).same(formTypeName)) this.requests.insert(site.position, 0, binder.position);
             else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;
     }
 
     staticBinder(node: NodeId): StaticInput | null {
-        const index = this.statics.lookup(node.index(), 0);
+        const index = this.statics.lookup(node.position, 0);
         return index === null ? null : new StaticInput(new Id<NodeDomain>(index));
     }
 
     binder(node: NodeId): NodeId | null {
-        const index = this.requests.lookup(node.index(), 0);
+        const index = this.requests.lookup(node.position, 0);
         return index === null ? null : new Id<NodeDomain>(index);
     }
 
     unrestricted(owner: DeclarationId): boolean {
-        return this.restricted.lookup(owner.index(), 0) === null;
+        return this.restricted.lookup(owner.position, 0) === null;
     }
 }

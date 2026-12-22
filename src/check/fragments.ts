@@ -41,9 +41,9 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!action.kind.same(actFieldRead)) {
             const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
             return root !== null && !syntax.kind(root).same(formConst) && (action.kind.same(actReceiver)
-                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.index() === builder.output.ops.storageOf(action).index()));
+                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.position === builder.output.ops.storageOf(action).position));
         }
-        if ((current.index() !== leaf.index() && action.type.index() !== builder.output.ops.field.get(action).storage.index())
+        if ((current.position !== leaf.position && action.type.position !== builder.output.ops.field.get(action).storage.position)
             || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(action).field))
             || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
         current = syntax.ungroup(syntax.child(current, 0));
@@ -113,7 +113,7 @@ export class Holes {
 
     leaving(index: uint32, boundary: NodeId): PlaceId | null {
         const fragment = this.at(index);
-        return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment.place.id : null;
+        return !fragment.terminal && fragment.boundary.position >= boundary.position ? fragment.place.id : null;
     }
 
     first(): Span | null { return rowCount(this.active) === 0 ? null : this.at(0).origin; }
@@ -138,7 +138,7 @@ export class Holes {
             if (!reports.admitWork(chargeFlow, 1, site)) return false;
             const hole = this.at(index);
             const path = hole.place;
-            if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
+            if (place.root.position !== path.root.position || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
             const shorter = place.depth < path.depth ? place : path;
             const longer = place.depth < path.depth ? path : place;
             if (!reports.admitWork(chargeFlow, longer.depth - shorter.depth, site)) return false;

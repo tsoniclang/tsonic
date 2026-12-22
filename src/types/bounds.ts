@@ -20,48 +20,48 @@ export class TypeBounds {
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        if (arity === 0 || this.kinds.insert(owner.index(), position, arity) !== null) throw new Error("Invalid kind binder");
+        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) throw new Error("Invalid kind binder");
     }
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
-        return this.kinds.lookup(owner.index(), position) ?? 0;
+        return this.kinds.lookup(owner.position, position) ?? 0;
     }
 
     hasStaticParameters(): boolean { return this.staticDomains.count() !== 0; }
 
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        if (this.staticDomains.insert(owner.index(), position, domain.index()) !== null) throw new Error("Duplicate static binder");
+        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) throw new Error("Duplicate static binder");
     }
 
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
-        const index = this.staticDomains.lookup(owner.index(), position);
+        const index = this.staticDomains.lookup(owner.position, position);
         return index === null ? null : new Id<TypeDomain>(index);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
-        const claim = this.copyRights.lookup(owner.index(), key);
+        const claim = this.copyRights.lookup(owner.position, key);
         if (claim === null) return null;
         return claim === 2 ? implicitlyCopyable : claim === 1 ? copyable : movable;
     }
 
     declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
         const level = capability.level;
-        if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
+        if (this.copyRights.insert(owner.position, slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
         if (requirement.send) {
             if (this.sends === null) this.sends = new PairIndex();
-            this.sends.insert(owner.index(), slot, 0);
+            this.sends.insert(owner.position, slot, 0);
         } else {
             if (this.shares === null) this.shares = new PairIndex();
-            this.shares.insert(owner.index(), slot, 0);
+            this.shares.insert(owner.position, slot, 0);
         }
     }
 
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
-        return this.shares !== null && this.shares.lookup(owner.index(), slot) !== null;
+        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
+        return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }
 
     threadConstrained(owner: DeclarationId, slot: uint32): boolean {

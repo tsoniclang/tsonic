@@ -57,7 +57,7 @@ export class Closure {
                     if (reports.stopped()) return null;
                     appendRow<ModuleTarget>(row, null);
                 } else {
-                    appendRow<ModuleTarget>(row, Destination.source(destination.index()));
+                    appendRow<ModuleTarget>(row, Destination.source(destination.position));
                     discovery.enqueue(destination);
                 }
             }
@@ -93,9 +93,9 @@ class Discovery {
     module(position: uint32): ModuleId { return new Id<ModuleKey>(this.queue.at(position)); }
 
     enqueue(this: mut<Discovery>, id: ModuleId): void {
-        if (this.order.at(id.index()) !== 0) return;
-        this.queue.append(id.index());
-        this.order.replace(id.index(), this.queue.count());
+        if (this.order.at(id.position) !== 0) return;
+        this.queue.append(id.position);
+        this.order.replace(id.position, this.queue.count());
     }
 
     close(this: mut<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,

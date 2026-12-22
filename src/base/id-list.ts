@@ -11,7 +11,7 @@ export class IdList<Row> {
     count(): uint32 { return this.positions.count(); }
     at(position: uint32): Id<Row> { return new Id<Row>(this.positions.at(position)); }
     pop(this: mut<IdList<Row>>): Id<Row> { return new Id<Row>(this.positions.pop()); }
-    append(this: mut<IdList<Row>>, id: Id<Row>): void { this.positions.append(id.index()); }
+    append(this: mut<IdList<Row>>, id: Id<Row>): void { this.positions.append(id.position); }
     clear(this: mut<IdList<Row>>): void { this.positions.clear(); }
     truncate(this: mut<IdList<Row>>, count: uint32): void { this.positions.truncate(count); }
     reverse(this: mut<IdList<Row>>): void { this.reverseFrom(0); }

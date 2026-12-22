@@ -78,7 +78,7 @@ export class CheckedProgram {
         if (is<ReferenceIssue>(member)) return Read.failure<DeclarationRef>(member);
         const method = view.headers.implementation(new Id<NodeDomain>(site), bindings.declarationAt(member));
         if (method === null) return Read.crossed<DeclarationRef>();
-        return Read.success(issueCredential(view.refs.declaration, method.index()));
+        return Read.success(issueCredential(view.refs.declaration, method.position));
     }
 
     type(reference: TypeRef): origins<Read<CheckedType>, this> {
@@ -106,7 +106,7 @@ export class CheckedProgram {
         if (is<ReferenceIssue>(result)) return Read.failure<ContextRange>(result);
         const context = view.bodies.contextFor(new Id<NodeDomain>(result));
         if (context === null) return Read.success(new ReferenceRange<ContextId>(view.refs.context, 0, 0));
-        return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.index(), view.bodies.width(context)));
+        return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.position, view.bodies.width(context)));
     }
 
     use(node: NodeRef, context: ContextRef): origins<Read<CheckedUse>, this> {

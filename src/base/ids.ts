@@ -25,7 +25,7 @@ export type EntryId = Id<EntryDomain>;
 export type ContextId = Id<ContextDomain>;
 
 export function instanceKey(id: InstanceId | null): uint32 {
-    return id === null ? 0 : id.index() + 1;
+    return id === null ? 0 : id.position + 1;
 }
 
 export function sameDeclarationId(left: DeclarationId | null, right: DeclarationId): boolean {

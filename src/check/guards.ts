@@ -56,7 +56,7 @@ export class Guards {
     }
 
     release(this: mut<Guards>, binding: NodeId): void {
-        if (popRow(this.active).binding.index() !== binding.index()) throw new Error("Guard release out of order");
+        if (popRow(this.active).binding.position !== binding.position) throw new Error("Guard release out of order");
     }
 }
 

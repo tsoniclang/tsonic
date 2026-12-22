@@ -70,7 +70,7 @@ export class PreparedInputs {
 
     handoff(this: mut<PreparedInputs>, ops: Actions, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
         while (rowCount(this.held) !== 0) {
-            if (rowAt(this.held, rowCount(this.held) - 1).call.index() !== site.index()) break;
+            if (rowAt(this.held, rowCount(this.held) - 1).call.position !== site.position) break;
             if (!reports.admitWork(chargeFlow, 1, syntax.span(site))) return false;
             const input = popRow(this.held);
             const first = syntax.firstArgument(site);
@@ -135,14 +135,14 @@ export class Resources {
         const storage = place.storage;
         if (!headers.types().kind(storage).same(kindUnion)) return true;
         if (this.cases === null) this.cases = new PairIndex();
-        if (this.cases.insert(storage.index(), 0, 0) === null) {
+        if (this.cases.insert(storage.position, 0, 0) === null) {
             const count = headers.types().alternativeCount(storage);
             if (!reports.admitWork(chargeStorage, count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const arm = headers.types().alternative(storage, index);
                 const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
                 if (profile === null) return false;
-                this.cases.insert(arm.index(), 1, profile.needsFinish() ? 1 : 0);
+                this.cases.insert(arm.position, 1, profile.needsFinish() ? 1 : 0);
             }
         }
         writes.trackCases(place, headers.editTypes(), actual);
@@ -150,16 +150,16 @@ export class Resources {
     }
 
     private owes(types: Types, storage: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
-        if (storage.index() === actual.index() || this.cases === null) return true;
+        if (storage.position === actual.position || this.cases === null) return true;
         if (types.kind(actual).same(kindNever)) return false;
         if (!types.kind(actual).same(kindUnion)) {
-            const obligation = this.cases.lookup(actual.index(), 1);
+            const obligation = this.cases.lookup(actual.position, 1);
             return obligation === null || obligation !== 0;
         }
         const count = types.alternativeCount(actual);
         if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
-            const obligation = this.cases.lookup(types.alternative(actual, index).index(), 1);
+            const obligation = this.cases.lookup(types.alternative(actual, index).position, 1);
             if (obligation === null || obligation !== 0) return true;
         }
         return false;
@@ -184,7 +184,7 @@ export class Resources {
         builder.editScopes().recordRelease(slot);
         if (role.binding()) {
             appendRow(this.slots, slot);
-            if (usesLoans) this.interested.insert(source.index(), 0, 0);
+            if (usesLoans) this.interested.insert(source.position, 0, 0);
         }
         if (role.overwrite() && duty.completion()) return abandon(syntax.span(source), syntax.span(region), reports);
         return true;
@@ -211,7 +211,7 @@ export class Resources {
                 appendRow(this.slots, slot);
                 const root = writes.places().root(scope, receiver);
                 const end = bindings.count();
-                for (let index = parent.index() + 1; index < end && syntax.belongsTo(index, parent.index()); index += 1) {
+                for (let index = parent.position + 1; index < end && syntax.belongsTo(index, parent.position); index += 1) {
                     if (!reports.admitWork(chargeStorage, 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
                     if (!syntax.kind(field).same(formField) || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
@@ -284,7 +284,7 @@ export class Resources {
             const location = left.kind.same(actFieldPlace) ? builder.output.ops.field.get(left).place : null;
             const installation = (action.kind.same(actInitializeField) || conditional)
                 && syntax.kind(this.root).same(formConstructor) && left.kind.same(actFieldPlace)
-                && location !== null && location.root.index() === this.root.index() && location.depth === 1 ? location : null;
+                && location !== null && location.root.position === this.root.position && location.depth === 1 ? location : null;
             if (installation === null && action.kind.same(actInitializeField)) return true;
             const field = left.kind.same(actFieldPlace) && !action.kind.same(actOperatorUpdate)
                 && this.cases !== null && headers.types().kind(type).same(kindUnion) ? location : null;
@@ -298,7 +298,7 @@ export class Resources {
                     return abandon(syntax.span(node), syntax.span(bindings.nameNode(member)), reports);
                 }
                 if (reports.stopped()) return false;
-                if (this.installations.insert(member.index(), 0, 0) === null) appendRow(this.fields, installation);
+                if (this.installations.insert(member.position, 0, 0) === null) appendRow(this.fields, installation);
                 const installed = installedType(syntax, builder, node);
                 if (!this.track(syntax, headers, builder, writes, installation, installed, reports)) return false;
             } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
@@ -321,7 +321,7 @@ export class Resources {
 
     leave(this: mut<Resources>, boundary: NodeId): NodeList | null {
         let result: NodeList | null = null;
-        while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.index() >= boundary.index()) {
+        while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.position >= boundary.position) {
             if (result === null) result = new IdList<NodeDomain>();
             result.append(popRow(this.slots).source);
         }
@@ -331,7 +331,7 @@ export class Resources {
     check(syntax: Syntax, types: Types, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,
         failures: mut<FailureChecks>, failing: boolean, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         const span = syntax.span(site);
-        const leaving = boundary.index() === this.root.index();
+        const leaving = boundary.position === this.root.position;
         if (leaving && syntax.kind(this.root).same(formArrow)) {
             const missing = writes.missingCapture(span, reports);
             if (reports.stopped()) return false;
@@ -370,7 +370,7 @@ export class Resources {
         }
         for (let index = rowCount(this.slots); index !== 0; index -= 1) {
             const slot = rowAt(this.slots, index - 1);
-            if (slot.source.index() < boundary.index()) break;
+            if (slot.source.position < boundary.position) break;
             if (!reports.admitWork(chargeFlow, 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
             if (slot.duty.completion() && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
@@ -379,7 +379,7 @@ export class Resources {
             }
             if (reports.stopped()) return false;
             if (writes.loans === null) continue;
-            const cleanupOnly = this.interested.lookup(slot.source.index(), 0) === null;
+            const cleanupOnly = this.interested.lookup(slot.source.position, 0) === null;
             if (!writes.loans.required(slot.source, cleanupOnly)) continue;
             if (operand !== null) {
                 if (exits === null) throw new Error("Missing operand cleanup");

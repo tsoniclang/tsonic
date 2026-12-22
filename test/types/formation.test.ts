@@ -14,12 +14,12 @@ test("type equality is structural and unaffected by interning order", () => {
         const fn = types.callable(inputs, left, types.ownedBinding());
         const right = types.primitive(next);
         const other = types.callable(inputs, right, types.ownedBinding());
-        assert.notEqual(left.index(), right.index());
-        assert.notEqual(fn.index(), other.index());
+        assert.notEqual(left.position, right.position);
+        assert.notEqual(fn.position, other.position);
         assert.equal(types.kind(types.resultType(fn)), initial);
         assert.equal(types.kind(types.resultType(other)), next);
-        assert.equal(types.callable(inputs, types.primitive(next), types.ownedBinding()).index(), other.index());
-        assert.equal(types.callable(inputs, types.primitive(initial), types.ownedBinding()).index(), fn.index());
+        assert.equal(types.callable(inputs, types.primitive(next), types.ownedBinding()).position, other.position);
+        assert.equal(types.callable(inputs, types.primitive(initial), types.ownedBinding()).position, fn.position);
         assert.throws(() => types.resultType(left), /Expected callable/);
         assert.throws(() => types.parameterCount(right), /Expected callable/);
         assert.equal(types.count(), 4);
@@ -43,13 +43,13 @@ test("ordered domains separate overloads while callable identity also includes t
     assert.notEqual(types.domain(first), types.domain(longer));
     assert.notEqual(types.domain(longer), types.domain(reverse));
     assert.equal(types.domain(longer), types.domain(altered));
-    assert.notEqual(longer.index(), altered.index());
+    assert.notEqual(longer.position, altered.position);
     assert.equal(types.parameterCount(first), 1);
-    assert.equal(types.parameterType(first, 0).index(), name.index());
-    assert.equal(types.parameterType(longer, 1).index(), flag.index());
-    assert.equal(types.parameterType(reverse, 1).index(), name.index());
+    assert.equal(types.parameterType(first, 0).position, name.position);
+    assert.equal(types.parameterType(longer, 1).position, flag.position);
+    assert.equal(types.parameterType(reverse, 1).position, name.position);
     assert.throws(() => types.parameterType(first, 1), RangeError);
-    assert.equal(types.callable(slots, flag, types.ownedBinding()).index(), reverse.index());
+    assert.equal(types.callable(slots, flag, types.ownedBinding()).position, reverse.position);
 });
 
 test("the mode of every slot determines callable identity, never a distinct overload domain", () => {
@@ -65,8 +65,8 @@ test("the mode of every slot determines callable identity, never a distinct over
         }
         const signature = types.callable(parameters, result, types.ownedBinding());
         assert.equal(types.hasMutableInput(signature), mask !== 0);
-        assert.equal(types.callable(parameters, result, types.ownedBinding()).index(), signature.index());
-        identities.add(signature.index());
+        assert.equal(types.callable(parameters, result, types.ownedBinding()).position, signature.position);
+        identities.add(signature.position);
         domains.add(types.domain(signature));
         for (let slot = 0; slot < 6; slot += 1) {
             assert.deepEqual(types.parameterAccess(signature, slot), mask & (1 << slot) ? mutablePassing : readPassing);

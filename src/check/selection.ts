@@ -120,14 +120,14 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<H
     const arrow = literals === null ? null : literals.arrow(position);
     if (arrow !== null) {
         const context = arrow.context(syntax, builder.bindings, headers, formal, reports);
-        return context === null ? null : context.index() === formal.index() ? 0 : 1;
+        return context === null ? null : context.position === formal.position ? 0 : 1;
     }
     // Applicability has already checked both arms against this candidate.
     if (literals !== null && literals.choice(position) !== null) return 1;
     if (literals !== null && literals.hasLiteral(position)) {
         return literals.literal(position).rank(headers.types(), formal, reports, syntax.span(node));
     }
-    return formal.index() === argumentType(builder, node).index() ? 0 : 1;
+    return formal.position === argumentType(builder, node).position ? 0 : 1;
 }
 
 class ArgumentMismatch implements ImplicitlyCopyable {
@@ -233,7 +233,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             const formal = headers.types().parameterType(rowAt(candidates, index).signature, slot);
             const context = arrow.selected(syntax, builder.bindings, headers, formal, reports);
             if (context === null) return false;
-            if (index !== 0 && context.index() !== expectations.at(0).index()) same = false;
+            if (index !== 0 && context.position !== expectations.at(0).position) same = false;
             expectations.append(context);
         }
         if (same) continue;
@@ -247,7 +247,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             retained += 1;
         }
         if (retained === 0) {
-            const definition = syntax.definition(family.at(builder.bindings, firstPosition).index());
+            const definition = syntax.definition(family.at(builder.bindings, firstPosition).position);
             reports.report(wrongArgument(syntax, call, builder, headers.types(), firstSignature, slot, definition, operands).finding(syntax));
             return false;
         }
@@ -260,7 +260,7 @@ export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyB
     literals: PendingOperands | null, winner: Candidate, previewed: boolean, reports: mut<Reports>): boolean {
     const owner = family.at(builder.bindings, winner.position);
     if (previewed) {
-        const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.index()), literals, reports,
+        const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.position), literals, reports,
             null);
         if (reports.stopped() || builder.preparation.pending()) return false;
         if (wrong !== null) {
@@ -295,7 +295,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     let fulfilled: PairIndex | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
         const declaration = family.at(builder.bindings, slot);
-        const definition = syntax.definition(declaration.index());
+        const definition = syntax.definition(declaration.position);
         if (syntax.parameterCount(definition) !== count) continue;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, declaration, call, reports)) return null;
         if (!headers.resolved(syntax, declaration)) return null;
@@ -322,7 +322,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         }
         if (family.hasMethods() && family.count() > 1 && candidate.actuals !== null) {
             if (fulfilled === null) fulfilled = new PairIndex();
-            if (fulfilled.insert(declaration.index(), template.index(), 0) !== null) continue;
+            if (fulfilled.insert(declaration.position, template.position, 0) !== null) continue;
         }
         if (applicable === null) {
             if (single === null) {
@@ -340,7 +340,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (rejected !== null) reports.report(rejected.finding(syntax));
         else if (inference !== null) reports.report(move(inference));
         else {
-            const first = syntax.definition(family.at(builder.bindings, 0).index());
+            const first = syntax.definition(family.at(builder.bindings, 0).position);
             reports.report(Finding.difference(issueCALL02, site,
                 syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
         }
@@ -365,7 +365,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (index === best) continue;
         if (dominates(syntax, call, builder, headers, signature, other.signature, literals, reports)) continue;
         if (!reports.stopped()) {
-            const name = syntax.definitionName(syntax.definition(family.at(builder.bindings, other.position).index()));
+            const name = syntax.definitionName(syntax.definition(family.at(builder.bindings, other.position).position));
             reports.report(Finding.plain(issueCALL04, site, syntax.span(name)));
         }
         return null;

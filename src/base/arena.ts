@@ -17,6 +17,6 @@ export class Arena<Row> {
     }
 
     at(id: Id<Row>): borrow<Row, this> {
-        return rowAt(this.rows, id.index());
+        return rowAt(this.rows, id.position);
     }
 }

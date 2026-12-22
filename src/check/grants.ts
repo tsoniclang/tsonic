@@ -196,7 +196,7 @@ export class Grants {
         while (suffix !== null && index < path.fieldCount()) {
             const step = this.projection(suffix);
             if (step.field === null) break;
-            if (step.field.index() !== places.supportField(path, index).index()) return false;
+            if (step.field.position !== places.supportField(path, index).position) return false;
             suffix = step.outer;
             index += 1;
         }
@@ -232,7 +232,7 @@ export class Grants {
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const prior = rowAt(this.active, index);
             if (prior.access.transferred() || (!exclusive && !prior.access.same(mutAccess))) continue;
-            if (prior.place.root.index() !== place.root.index()) continue;
+            if (prior.place.root.position !== place.root.position) continue;
             if (prior.region === null ? region !== null : region === null || prior.region !== region) continue;
             const paths = writes.placeTable();
             const earlier = paths.prefix(prior.place).depth;

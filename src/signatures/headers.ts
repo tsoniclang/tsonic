@@ -64,11 +64,11 @@ export class Headers {
     protectsReceivers(): boolean { return this.hasHooks; }
 
     dropHook(classId: DeclarationId): DeclarationId | null {
-        const hook = this.hooks.lookup(classId.index(), 0);
+        const hook = this.hooks.lookup(classId.position, 0);
         return hook === null ? null : new Id<DeclarationDomain>(hook);
     }
 
-    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.index(), 1) !== null; }
+    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.position, 1) !== null; }
 
     private hook(this: mut<Headers>, bindings: Bindings, method: DeclarationId, reports: mut<Reports>): boolean {
         const role = bindings.decorator(method);
@@ -79,9 +79,9 @@ export class Headers {
         const decorator = syntax.decorator(definition);
         if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
         const drop = role.isDropDecorator();
-        const index = parent.index();
+        const index = parent.position;
         const existing = this.hooks.lookup(index, drop ? 1 : 0);
-        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.index());
+        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.position);
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
             || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
@@ -210,7 +210,7 @@ export class Headers {
     }
 
     private collectContracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.contracts.collect(bindings.syntax(), bindings, this.table, this.signatures, id.index(), reports);
+        return this.contracts.collect(bindings.syntax(), bindings, this.table, this.signatures, id.position, reports);
     }
 
     resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
@@ -265,14 +265,14 @@ export class Headers {
 
     component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
         if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
-        const index = this.components.lookup(type.index(), field.index());
+        const index = this.components.lookup(type.position, field.position);
         return index === null ? null : new Id<TypeDomain>(index);
     }
 
     count(): uint32 { return this.domains.count(); }
     types(): borrow<Types> { return this.table; }
     editTypes(this: mut<Headers>): mut<Types> { return this.table; }
-    resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.index())) !== null; }
+    resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.position)) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
         return this.conformance.implementation(head, requirement);
@@ -283,7 +283,7 @@ export class Headers {
     }
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {
-        const definition = syntax.definition(id.index());
+        const definition = syntax.definition(id.position);
         const type = syntax.kind(definition).same(formInterface)
             ? this.signatures.annotations.interfaceType(id) : this.signatures.annotations.get(definition);
         if (type === null) throw new Error("No declared value type");
@@ -291,7 +291,7 @@ export class Headers {
     }
 
     inferConstant(this: mut<Headers>, syntax: Syntax, id: DeclarationId, type: TypeId): void {
-        const node = syntax.definition(id.index());
+        const node = syntax.definition(id.position);
         if (!syntax.kind(node).same(formModuleConstant) || syntax.localType(node) !== null
             || this.resolved(syntax, id)) throw new Error("Not an inferred constant header");
         let formation = this.editFormation();
@@ -300,13 +300,13 @@ export class Headers {
     }
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {
-        const kind = syntax.kind(syntax.definition(id.index()));
+        const kind = syntax.kind(syntax.definition(id.position));
         if (!kind.callable() && !kind.same(formConstructor)) throw new Error("Not a function");
         return this.declaredType(syntax, id);
     }
 
     receiverAccess(syntax: Syntax, id: DeclarationId): PassingMode {
-        return this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.index()));
+        return this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.position));
     }
 
     resultType(syntax: Syntax, id: DeclarationId): TypeId { return this.table.resultType(this.callableType(syntax, id)); }
@@ -317,7 +317,7 @@ export class Headers {
 
     private signatureResult(syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId | null {
         const result = this.table.resultType(signature);
-        const modifier = syntax.functionModifier(syntax.definition(id.index()));
+        const modifier = syntax.functionModifier(syntax.definition(id.position));
         if (modifier === null) return result;
         return modifier.generator ? null : this.table.argument(result, 0);
     }
@@ -333,13 +333,13 @@ export class Headers {
 
     matchesBodyResult(syntax: Syntax, id: DeclarationId, signature: TypeId, actual: TypeId): boolean {
         const result = this.signatureResult(syntax, id, signature);
-        return result === null ? this.table.kind(actual).same(kindVoid) : result.index() === actual.index();
+        return result === null ? this.table.kind(actual).same(kindVoid) : result.position === actual.position;
     }
 
-    annotation(syntax: Syntax, id: DeclarationId): NodeId { return syntax.result(syntax.definition(id.index())); }
+    annotation(syntax: Syntax, id: DeclarationId): NodeId { return syntax.result(syntax.definition(id.position)); }
 
     sameDomain(left: DeclarationId, right: DeclarationId): boolean {
-        return this.domains.at(left.index()) === this.domains.at(right.index());
+        return this.domains.at(left.position) === this.domains.at(right.position);
     }
 
     inputDomain(this: mut<Headers>, input: StaticInput): TypeId | null {
@@ -375,7 +375,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
         const type = types.parameterType(signature, slot);
-        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).index() === owner.index()) return true;
+        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).position === owner.position) return true;
     }
     return reports.report(Finding.plain(issueOP03, name, containing));
 }
@@ -408,8 +408,8 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
         const arity = syntax.typeParameterCount(definition);
         if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return false;
         const shape = formation.work().kinds.shape(id);
-        const prior = operator === null ? families.insert(syntax.nameId(name).index(), shape, position)
-            : operators.insert(operator.family.first.index(), shape, position);
+        const prior = operator === null ? families.insert(syntax.nameId(name).position, shape, position)
+            : operators.insert(operator.family.first.position, shape, position);
         const group = prior ?? position;
         const domain = formation.editWork().substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));

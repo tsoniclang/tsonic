@@ -52,22 +52,22 @@ export class Sites {
     }
 
     decide(this: mut<Sites>, node: NodeId, action: owned<Action>): void {
-        const index = node.index();
+        const index = node.position;
         if (rowAt(this.headers, index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
         appendRow(this.actions, action);
         this.details.replace(index, rowCount(this.actions));
     }
 
     action(node: owned<NodeId>): Action | null {
-        const index = node.index();
+        const index = node.position;
         if (rowAt(this.headers, index) !== null) return null;
         const slot = this.details.at(index);
         return slot === 0 ? null : rowAt(this.actions, slot - 1);
     }
 
     private position(node: NodeId): uint32 {
-        const slot = this.details.at(node.index());
-        if (slot === 0 || rowAt(this.headers, node.index()) !== null) throw new Error("Missing body decision");
+        const slot = this.details.at(node.position);
+        if (slot === 0 || rowAt(this.headers, node.position) !== null) throw new Error("Missing body decision");
         return slot - 1;
     }
 
@@ -79,7 +79,7 @@ export class Sites {
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const item = continuations.at(index);
-            if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
+            if (seen.insert(item.cut.position, item.source.position, 0) !== null) continue;
             let operation = this.decision(item.cut);
             if (!operation.kind.same(actAwait) && !operation.kind.same(actYield)) throw new Error("Missing suspension");
             ops.suspension.edit(operation).keep(item);
@@ -101,7 +101,7 @@ export class Sites {
     }
 
     parameterAt(ops: Actions, node: NodeId): uint32 | null {
-        if (rowAt(this.headers, node.index()) === null) {
+        if (rowAt(this.headers, node.position) === null) {
             const action = this.action(node);
             if (action === null || (!action.kind.same(actArrowParameter) && !action.kind.same(actArrowParameterName)
                 && !action.kind.same(actParameterRead) && !action.kind.same(actParameterCopy)
@@ -109,7 +109,7 @@ export class Sites {
                 && !action.kind.same(actConditionalParameterWrite) && !action.kind.same(actReplaceParameter))) return null;
             return ops.parameterOf(action);
         }
-        const slot = this.details.at(node.index());
+        const slot = this.details.at(node.position);
         return slot === 0 ? null : slot - 1;
     }
 
@@ -121,12 +121,12 @@ export class Sites {
 
     takePayload(this: mut<Sites>, argument: NodeId): void {
         if (this.payloads === null) this.payloads = new PairIndex();
-        if (this.payloads.insert(argument.index(), 0, 0) !== null) throw new Error("Repeated payload grant");
+        if (this.payloads.insert(argument.position, 0, 0) !== null) throw new Error("Repeated payload grant");
     }
 
     takesPayload(argument: NodeId): boolean {
-        return this.payloads !== null && this.payloads.lookup(argument.index(), 0) !== null;
+        return this.payloads !== null && this.payloads.lookup(argument.position, 0) !== null;
     }
 
-    header(node: NodeId): HeaderUse | null { return rowAt(this.headers, node.index()); }
+    header(node: NodeId): HeaderUse | null { return rowAt(this.headers, node.position); }
 }

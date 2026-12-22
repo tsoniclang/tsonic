@@ -41,7 +41,7 @@ export const parameterInput = InputSource.parameter();
 export const absentValue = ValueBinding.absent();
 
 export function sameOperatorFamily(left: Family, right: Family): boolean {
-    return left.first.index() === right.first.index();
+    return left.first.position === right.first.position;
 }
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -110,7 +110,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.definition(position);
         const name = syntax.definitionName(definition);
-        rows.names.append(name.index());
+        rows.names.append(name.position);
         const kind = syntax.kind(definition);
         const id = new Id<DeclarationDomain>(position);
         const parent = syntax.containingDeclaration(position);
@@ -122,7 +122,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
         } else rows.fieldSlots.append(0);
         if (parent !== null) {
             if (syntax.operatorKey(definition) !== null) continue;
-            const slot: uint32 = kind.same(formConstructor) ? 0 : syntax.nameId(name).index() + 1;
+            const slot: uint32 = kind.same(formConstructor) ? 0 : syntax.nameId(name).position + 1;
             const previous = kind.same(formStaticMethod) ? rows.staticMembers.insert(parent, slot, position)
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {
@@ -143,7 +143,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
         if (parent !== null) continue;
         const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);
         if (conflict !== null) {
-            const first = syntax.definitionName(syntax.definition(conflict.index()));
+            const first = syntax.definitionName(syntax.definition(conflict.position));
             if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
     }
@@ -156,15 +156,15 @@ export function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declarati
     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
         const site = syntax.child(list, slot);
         const name = syntax.child(site, 0);
-        const key = syntax.nameId(name).index();
-        const prior = rows.variables.lookup(declaration.index(), key);
+        const key = syntax.nameId(name).position;
+        const prior = rows.variables.lookup(declaration.position, key);
         if (prior !== null) {
             const first = syntax.child(rows.heads.sourceType(prior).site, 0);
             if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
         const code = rows.heads.declareType(new TypeBinding(declaration, site, slot));
-        rows.variables.insert(declaration.index(), key, code);
+        rows.variables.insert(declaration.position, key, code);
     }
     return true;
 }

@@ -104,9 +104,9 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
             builder.preparation.requireWitness(claim.head, member, name);
             return null;
         }
-        if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
+        if (group.count() > 1 && syntax.typeParameterCount(syntax.definition(member.position)) === 0) {
             if (fixed === null) fixed = new PairIndex();
-            if (fixed.insert(member.index(), signature.index(), 0) !== null) continue;
+            if (fixed.insert(member.position, signature.position, 0) !== null) continue;
         }
         const selection = new MethodSelection(actMethodTarget, signature, member,
             syntax.child(node, 0), headers.receiverAccess(syntax, member), claim.head, null);

@@ -45,7 +45,7 @@ function projects(places: Places, origin: SupportPath | null, place: Place | nul
     if (origin === null) return true;
     for (let current = place; current !== null && current.depth !== 0; current = places.parent(current)) {
         if (current.depth <= origin.fieldCount() && current.field !== null
-            && current.field.index() !== places.supportField(origin, current.depth - 1).index()) return false;
+            && current.field.position !== places.supportField(origin, current.depth - 1).position) return false;
     }
     return true;
 }
@@ -68,7 +68,7 @@ export function matchesPath(places: Places, binding: ResultBinding, slot: uint32
     if (path === null) return true;
     const count = binding.at(slot).fieldCount() - first;
     for (let index: uint32 = 0; index < count && index < path.fieldCount(); index += 1) {
-        if (binding.field(slot, first + index).index() !== places.supportField(path, index).index()) return false;
+        if (binding.field(slot, first + index).position !== places.supportField(path, index).position) return false;
     }
     return true;
 }
@@ -77,7 +77,7 @@ function samePath(binding: ResultBinding, left: uint32, right: uint32): boolean 
     const width = binding.at(left).fieldCount();
     if (width !== binding.at(right).fieldCount()) return false;
     for (let index: uint32 = 0; index < width; index += 1) {
-        if (binding.field(left, index).index() !== binding.field(right, index).index()) return false;
+        if (binding.field(left, index).position !== binding.field(right, index).position) return false;
     }
     return true;
 }
@@ -188,7 +188,7 @@ class Demand implements ImplicitlyCopyable {
 // No row in either list holds a reference into the other.
 function appendChild(roots: mut<PairIndex>, children: mut<List<List<Child>>>, backing: NodeId, child: Child): void {
     const next = rowCount(children);
-    const prior = roots.insert(backing.index(), 1, next);
+    const prior = roots.insert(backing.position, 1, next);
     if (prior === null) appendRow(children, createList<Child>());
     appendRow(editRow(children, prior ?? next), child);
 }
@@ -230,7 +230,7 @@ export class Loans {
         this.children = createList<List<Child>>();
     }
 
-    position(root: NodeId): uint32 | null { return this.roots.lookup(root.index(), 0); }
+    position(root: NodeId): uint32 | null { return this.roots.lookup(root.position, 0); }
 
     binding(position: owned<uint32>): borrow<Loan> { return rowAt(this.bindings, position); }
 
@@ -245,7 +245,7 @@ export class Loans {
     }
 
     pendingReturn(this: mut<Loans>, local: NodeId, active: boolean): void {
-        const position = this.roots.lookup(local.index(), 0);
+        const position = this.roots.lookup(local.position, 0);
         if (position === null) return;
         editRow(this.bindings, position).pending = active;
     }
@@ -285,7 +285,7 @@ export class Loans {
         site: Span, reports: mut<Reports>): boolean {
         let graph = writes.ensureLoans();
         const next = rowCount(graph.bindings);
-        const priorBinding = graph.roots.insert(target.root.index(), 0, next);
+        const priorBinding = graph.roots.insert(target.root.position, 0, next);
         if (priorBinding === null) appendRow(graph.bindings, new Loan(target.root, 0, false, createList<Support>(), false));
         const position = priorBinding ?? next;
         let loan = editRow(graph.bindings, position);
@@ -313,7 +313,7 @@ export class Loans {
             const key = writes.places().supportKey(stored.path, stored.cleanup, stored.carried, stored.exclusive);
             const slot = writes.ensureLoans().remember(position, stored, key);
             const backing = stored.place.root;
-            const borrowed = !stored.carried && backing.index() > target.root.index();
+            const borrowed = !stored.carried && backing.position > target.root.position;
             writes.journal.grant(target.root, slot, target.root, borrowed ? backing : null);
         }
         return true;
@@ -323,7 +323,7 @@ export class Loans {
         lifetime: NodeId): void {
         let graph = writes.ensureLoans();
         const next = rowCount(graph.bindings);
-        const prior = graph.roots.insert(local.index(), 0, next);
+        const prior = graph.roots.insert(local.position, 0, next);
         const revision: uint32 = prior === null ? 0 : graph.binding(prior).revision + 1;
         let cleanup = false;
         for (let slot: uint32 = 0; slot < rowCount(sources); slot += 1) {
@@ -353,15 +353,15 @@ export class Loans {
         cleanupOnly: boolean, destination: NodeId | null): boolean {
         const invalid = this.invalid(writes, root, part, site, reports, cleanupOnly, destination);
         if (invalid === null) return !reports.stopped();
-        const self = destination !== null && destination.index() === invalid.index();
+        const self = destination !== null && destination.position === invalid.position;
         reports.report(Finding.plain(self ? issueORIGIN02 : issueLOAN02, site, syntax.span(invalid)));
         return false;
     }
 
     private invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>,
         cleanupOnly: boolean, destination: NodeId | null): NodeId | null {
-        if (destination !== null && root.index() === destination.index()) return root;
-        const position = this.roots.lookup(root.index(), 0);
+        if (destination !== null && root.position === destination.position) return root;
+        const position = this.roots.lookup(root.position, 0);
         if (position === null || (cleanupOnly && !rowAt(this.bindings, position).cleanup)) return null;
         let pending = createList<Demand>();
         let seen = new PairIndex();
@@ -369,17 +369,17 @@ export class Loans {
         while (rowCount(pending) !== 0) {
             const demand = popRow(pending);
             const next = rowAt(this.bindings, demand.binding);
-            if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.id.index() + 1, 0) !== null) continue;
+            if (seen.insert(next.local.position, demand.part === null ? 0 : demand.part.id.index() + 1, 0) !== null) continue;
             if (!reports.admitWork(chargeAccess, rowCount(next.sources), site)) return null;
             for (let index: uint32 = 0; index < rowCount(next.sources); index += 1) {
                 const source = rowAt(next.sources, index);
-                if (cleanupOnly && next.local.index() === root.index() && !source.cleanup) continue;
+                if (cleanupOnly && next.local.position === root.position && !source.cleanup) continue;
                 if (demand.part !== null && source.path !== null && !reports.admitWork(chargeAccess, demand.part.depth, site)) return null;
                 if (!writes.journal.holds(next.local, index) || !projects(writes.placeTable(), source.path, demand.part)) continue;
                 if (!writes.journal.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
-                if (destination !== null && source.place.root.index() === destination.index()) return source.place.root;
-                const parent = this.roots.lookup(source.place.root.index(), 0);
+                if (destination !== null && source.place.root.position === destination.position) return source.place.root;
+                const parent = this.roots.lookup(source.place.root.position, 0);
                 if (parent !== null) appendRow(pending, new Demand(parent, source.place));
             }
         }
@@ -392,7 +392,7 @@ export class Loans {
         // location or its cleanup actually needs the previous backing.
         const graph = writes.loanTable();
         if (!access.same(storeAccess) && !graph.check(syntax, writes, place.root, site, reports, place, false, destination)) return false;
-        const position = graph.roots.lookup(place.root.index(), 1);
+        const position = graph.roots.lookup(place.root.position, 1);
         if (position === null) return true;
         const count = rowCount(rowAt(graph.children, position));
         if (!reports.admitWork(chargeAccess, count, site)) return false;
@@ -452,7 +452,7 @@ export class Loans {
                     previous = position;
                     const parameter = expected.parameter;
                     const input = parameter === null ? owner : syntax.parameter(owner, parameter);
-                    if (input.index() !== root.index()) continue;
+                    if (input.position !== root.position) continue;
                     const depth = expected.inputDepth;
                     if (!expected.carried || (current.carried && (depth === null
                         || matchesPath(writes.placeTable(), contract, position, expected.fieldCount() - depth, incoming)))) permitted = true;

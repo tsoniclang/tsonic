@@ -38,7 +38,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const owner = headers.types().nominalOwner(place.storage);
         if (bindings.hasReferenceDecorator(owner)) continue;
         const limit = bindings.count();
-        for (let next = owner.index() + 1; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
+        for (let next = owner.position + 1; next < limit && syntax.belongsTo(next, owner.position); next += 1) {
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const member = syntax.definition(next);
             if (!syntax.kind(member).same(formField)) continue;

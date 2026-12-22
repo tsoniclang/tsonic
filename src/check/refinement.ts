@@ -34,9 +34,9 @@ export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId
     if (!types.kind(target.type).same(kindUnion)) return true;
     if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.output.ops.field.get(target).installation.value())) return true;
     const actual = installedType(syntax, builder, assignment);
-    if (actual.index() === target.type.index() || types.kind(actual).same(kindNever)) return true;
+    if (actual.position === target.type.position || types.kind(actual).same(kindNever)) return true;
     const place = writes.locate(builder.output.ops, syntax, owner, target);
-    if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
+    if (place === null || place.uncertain !== null || place.storage.position !== target.type.position) return true;
     const site = syntax.span(assignment);
     if (!reports.admitWork(chargeFlow, 1, site)) return false;
     writes.refine(place, actual, site, site);

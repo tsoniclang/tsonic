@@ -11,7 +11,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { Types } from "./formation.js";
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
-    if (expected.index() === actual.index() || types.kind(actual).same(kindNever)) return true;
+    if (expected.position === actual.position || types.kind(actual).same(kindNever)) return true;
     if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
     const union = types.kind(actual).same(kindUnion);
@@ -21,8 +21,8 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     let next: uint32 = 0;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(actual, index) : actual;
-        while (next < total && types.alternative(expected, next).index() < arm.index()) next += 1;
-        if (next === total || types.alternative(expected, next).index() !== arm.index()) return false;
+        while (next < total && types.alternative(expected, next).position < arm.position) next += 1;
+        if (next === total || types.alternative(expected, next).position !== arm.position) return false;
         next += 1;
     }
     return true;

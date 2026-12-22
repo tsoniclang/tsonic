@@ -28,8 +28,8 @@ export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint
         const key = input.rootAt(position);
         const id = lookupModule(input, key);
         if (id === null) return issues.invalid(InputIssue.missing(key));
-        if (seen.at(id.index()) !== 0) return issues.invalid(InputIssue.repeatedRoot(key));
-        seen.replace(id.index(), position + 1);
+        if (seen.at(id.position) !== 0) return issues.invalid(InputIssue.repeatedRoot(key));
+        seen.replace(id.position, position + 1);
     }
     return move(seen);
 }

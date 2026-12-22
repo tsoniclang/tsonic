@@ -46,7 +46,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
             }
-            if (name.index() !== claimSite.index()) {
+            if (name.position !== claimSite.position) {
                 if (!reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"))) return null;
                 continue;
             }

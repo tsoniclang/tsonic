@@ -136,7 +136,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
         return null;
     }
     if (!commitArguments(syntax, node, builder, headers, signature, literals, reports)) return null;
-    if (syntax.isTemplate(initializer.declaration.index())) builder.demand(syntax, node);
+    if (syntax.isTemplate(initializer.declaration.position)) builder.demand(syntax, node);
     return target;
 }
 
@@ -162,7 +162,7 @@ export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     } else {
         if (candidates.count() !== 1) return null;
         const only = candidates.at(builder.bindings, 0);
-        const definition = syntax.definition(only.index());
+        const definition = syntax.definition(only.position);
         if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(syntax, only)) return null;
         signature = candidates.signature(syntax, headers, 0, only);
@@ -322,7 +322,7 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         commitCallee(syntax, call, builder, externalTarget);
         return builder.output.ops.addExternalCall(headers.types().resultType(signature), target, acknowledgement);
     }
-    if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
+    if (syntax.isTemplate(declaration.position)) builder.demand(syntax, call);
     if (candidates.hasMethods()) {
         const method = candidates.method(winner.position);
         const target = winner.actuals === null ? method : new MethodSelection(actMethodTarget, signature, declaration,
@@ -351,7 +351,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const operation = builder.action(body);
         if (operation === null) return null;
         const token = operation.kind.same(actExternalCall) ? builder.output.ops.externalCall.get(operation).acknowledgement : null;
-        if (token === null || token.index() !== call.index()) {
+        if (token === null || token.position !== call.position) {
             reports.report(Finding.plain(issueUNSAFE02, syntax.span(body), syntax.span(call)));
             return null;
         }

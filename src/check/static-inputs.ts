@@ -26,13 +26,13 @@ const invalidTerm = new InputTerm(null);
 
 function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
-    if (headers.resolved(syntax, owner) && headers.declaredType(syntax, owner).index() !== domain.index()) return invalidTerm;
-    const action = builder.action(syntax.definition(owner.index()));
+    if (headers.resolved(syntax, owner) && headers.declaredType(syntax, owner).position !== domain.position) return invalidTerm;
+    const action = builder.action(syntax.definition(owner.position));
     if (action === null) {
         builder.preparation.need(syntax, owner, site, reports, null);
         return null;
     }
-    if (!action.kind.same(actModuleConstant) || action.type.index() !== domain.index()) return invalidTerm;
+    if (!action.kind.same(actModuleConstant) || action.type.position !== domain.position) return invalidTerm;
     const value = constantScalar(builder.output.ops.constant.get(action).value);
     return value !== null && (value.kind.numeric() || value.booleanValue() !== null)
         ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
@@ -78,7 +78,7 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     while (true) {
         if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
         const binding = builder.action(local);
-        if (binding === null || !binding.kind.same(actBindLocal) || binding.type.index() !== domain.index()
+        if (binding === null || !binding.kind.same(actBindLocal) || binding.type.position !== domain.position
             || !scalarOwner(syntax, headers.types(), builder.output.ops.local.get(binding), builder.output.instances, null)) return invalidTerm;
         const root = syntax.child(local, syntax.childCount(local) - 1);
         const action = builder.action(syntax.ungroup(root));
@@ -97,7 +97,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     root: NodeId, reports: mut<Reports>): boolean {
     const range = headers.formation().deferred(root);
     if (range === null) return true;
-    if (!reports.admitWork(chargeHeaders, range.end - root.index(), syntax.span(root))) return false;
+    if (!reports.admitWork(chargeHeaders, range.end - root.position, syntax.span(root))) return false;
     headers.editFormation().open(range);
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
         const input = headers.formation().input(range, slot);

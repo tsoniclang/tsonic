@@ -56,15 +56,15 @@ export class Witness {
     at(position: uint32): WitnessSlot { return rowAt(this.slots, position); }
 
     append(this: mut<Witness>, slot: WitnessSlot): void {
-        if (this.ready || slot.requirement.index() !== this.owner.index() + 1 + rowCount(this.slots)) {
+        if (this.ready || slot.requirement.position !== this.owner.position + 1 + rowCount(this.slots)) {
             throw new Error("Out of order interface requirement");
         }
         appendRow(this.slots, slot);
     }
 
     implementation(requirement: DeclarationId): Destination {
-        const slot = rowAt(this.slots, requirement.index() - this.owner.index() - 1);
-        if (slot.requirement.index() !== requirement.index()) throw new Error("Crossed interface slot");
+        const slot = rowAt(this.slots, requirement.position - this.owner.position - 1);
+        if (slot.requirement.position !== requirement.position) throw new Error("Crossed interface slot");
         return slot.target;
     }
 }
@@ -88,7 +88,7 @@ export class Interfaces {
     at(position: uint32): InterfaceSupply { return rowAt(this.supplies, position); }
 
     record(this: mut<Interfaces>, supply: InterfaceSupply): void {
-        if (this.positions.insert(supply.site.index(), 0, rowCount(this.supplies)) !== null) throw new Error("Repeated delivery");
+        if (this.positions.insert(supply.site.position, 0, rowCount(this.supplies)) !== null) throw new Error("Repeated delivery");
         appendRow(this.supplies, supply);
     }
 
@@ -100,23 +100,23 @@ export class Interfaces {
     }
 
     supply(site: NodeId): InterfaceSupply | null {
-        const position = this.positions.lookup(site.index(), 0);
+        const position = this.positions.lookup(site.position, 0);
         return position === null ? null : this.at(position);
     }
 
     tableCount(): uint32 { return rowCount(this.witnesses); }
-    table(id: owned<WitnessId>): borrow<Witness> { return rowAt(this.witnesses, id.index()); }
+    table(id: owned<WitnessId>): borrow<Witness> { return rowAt(this.witnesses, id.position); }
 
     append(this: mut<Interfaces>, id: WitnessId, slot: WitnessSlot): void {
-        editRow(this.witnesses, id.index()).append(slot);
+        editRow(this.witnesses, id.position).append(slot);
     }
 
     finish(this: mut<Interfaces>, id: WitnessId): void {
-        editRow(this.witnesses, id.index()).ready = true;
+        editRow(this.witnesses, id.position).ready = true;
     }
 
     witness(instance: InstanceId | null, site: NodeId): WitnessId | null {
-        const key = this.links.lookup(instanceKey(instance), site.index());
+        const key = this.links.lookup(instanceKey(instance), site.position);
         return key === null ? null : new Id<WitnessDomain>(key);
     }
 
@@ -124,11 +124,11 @@ export class Interfaces {
         head: NodeId, owner: DeclarationId): WitnessId {
         const next = rowCount(this.witnesses);
         // A closed receiver and its declared claim head determine exactly one application.
-        const key = this.keys.insert(source.index(), head.index(), next) ?? next;
+        const key = this.keys.insert(source.position, head.position, next) ?? next;
         if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner));
         const witness = rowAt(this.witnesses, key);
-        if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
-        const previous = this.links.insert(instanceKey(instance), site.index(), key);
+        if (witness.destination.position !== destination.position) throw new Error("Crossed applied interface");
+        const previous = this.links.insert(instanceKey(instance), site.position, key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");
         return new Id<WitnessDomain>(key);
     }

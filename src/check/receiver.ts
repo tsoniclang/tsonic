@@ -83,7 +83,7 @@ class Backings {
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const source = rowAt(sources, slot);
             const path = source.path;
-            const original = source.carried && source.site.index() === source.place.root.index();
+            const original = source.carried && source.site.position === source.place.root.position;
             const length: uint32 = path === null ? 0 : path.fieldCount();
             const depth: uint32 = original ? source.place.depth : 0;
             if (length === 0 && depth === 0) {
@@ -170,11 +170,11 @@ class ReplacementGraph {
         // The two terminal keys precede the first pair. Every new pair
         // has an admitted flow step after project and body admission.
         const next = this.paths.count() + 2;
-        return new Path(this.paths.insert(field.index(), path.key, next) ?? next);
+        return new Path(this.paths.insert(field.position, path.key, next) ?? next);
     }
 
     private step(key: uint32, field: DeclarationId): uint32 | null {
-        if (key === whole.key || this.paths.leftAt(key - 2) !== field.index()) return null;
+        if (key === whole.key || this.paths.leftAt(key - 2) !== field.position) return null;
         return this.paths.rightAt(key - 2);
     }
 
@@ -193,14 +193,14 @@ class ReplacementGraph {
 
     private connect(this: mut<ReplacementGraph>, formal: NodeId, source: Source): void {
         const slot = rowCount(this.actuals);
-        const prior = this.positions.insert(formal.index(), 0, slot);
+        const prior = this.positions.insert(formal.position, 0, slot);
         if (prior === null) appendRow(this.actuals, createList<Source>());
         appendRow(editRow(this.actuals, prior ?? slot), source);
     }
 
     private through(this: mut<ReplacementGraph>, syntax: Syntax, formal: NodeId, path: Path,
         reports: mut<Reports>): boolean {
-        const slot = this.positions.lookup(formal.index(), 0);
+        const slot = this.positions.lookup(formal.position, 0);
         if (slot === null) return true;
         const sources = rowAt(this.actuals, slot);
         if (!reports.admitWork(chargeFlow, rowCount(sources), syntax.span(formal))) return false;
@@ -217,7 +217,7 @@ class ReplacementGraph {
     record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Observation,
         position: uint32, reports: mut<Reports>): boolean {
         if (source.saved !== null || source.prior !== null) {
-            this.uses.insert(source.site.index(), 0, source.prior ?? position);
+            this.uses.insert(source.site.position, 0, source.prior ?? position);
             return true;
         }
         const node = source.site;
@@ -276,7 +276,7 @@ class ReplacementGraph {
             }
             if (key === null) continue;
             const rest = key === path.key ? path : suffix(key);
-            if (source.carried && source.site.index() === source.root.index()) {
+            if (source.carried && source.site.position === source.root.position) {
                 // The input may already have moved. Follow its original fields.
                 let input = rest;
                 for (let index = source.input; index < source.end; index += 1) {
@@ -301,8 +301,8 @@ class ReplacementGraph {
             const site = builder.delivered(syntax, demand.source.site);
             if (!reports.admitWork(chargeFlow, 1, syntax.span(site))) return false;
             const path = demand.path;
-            if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
-            const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
+            if (this.reached.insert(site.position, path.key, 0) !== null) continue;
+            const holding = path.whole() ? null : this.uses.lookup(site.position, 0);
             if (holding !== null) {
                 const saved: borrow<Backings | null> = rowAt(operations, holding).saved;
                 if (saved === null) throw new Error("Missing receiver backing");
@@ -427,7 +427,7 @@ export class Replacements {
         const loan = scope.loans.binding(location.binding);
         const revision = loan.stableRevision();
         if (revision !== null && this.stable !== null) {
-            const prior = this.stable.lookup(root.index(), revision);
+            const prior = this.stable.lookup(root.position, revision);
             if (prior !== null) {
                 if (!reports.admitWork(chargeFlow, 1, site)) return false;
                 appendRow(this.operations, new Observation(owner, node, null, prior));
@@ -441,7 +441,7 @@ export class Replacements {
         if (!saved.record(scope, sources, site, reports)) return false;
         if (revision !== null) {
             if (this.stable === null) this.stable = new PairIndex();
-            this.stable.insert(root.index(), revision, rowCount(this.operations));
+            this.stable.insert(root.position, revision, rowCount(this.operations));
         }
         appendRow(this.operations, new Observation(owner, node, move(saved), null));
         return true;

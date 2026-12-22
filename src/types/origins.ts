@@ -151,7 +151,7 @@ export class ResultBindings {
             prefix = this.extend(prefix, origin.inputDepth === null ? 0 : origin.inputDepth + 1);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
-                prefix = this.extend(prefix, binding.field(slot, step).index());
+                prefix = this.extend(prefix, binding.field(slot, step).position);
             }
             prefix = this.extend(prefix, origin.parameter === null ? 0 : origin.parameter + 1);
         }

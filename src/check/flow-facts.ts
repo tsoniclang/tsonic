@@ -160,7 +160,7 @@ export function mergeFact(dependencies: mut<Dependencies | null>, history: mut<C
     if (original === null) throw new Error("Missing initial view");
     const type = types.joinCases(original.type, first.type, second.type, reports, site);
     if (type === null) return null;
-    if (type.index() === original.type.index()) return cell.initial;
+    if (type.position === original.type.position) return cell.initial;
     const inputs = dependencies === null ? null : dependencies.join(first.inputs, second.inputs);
     return Fact.refined(type, first.inputs !== null ? first.test : second.test ?? first.test, inputs);
 }
@@ -170,11 +170,11 @@ export function contribution(dependencies: mut<Dependencies | null>, storage: Vi
     const initial = before.view;
     const result = after.view;
     if (reach === null || initial === null || result === null || initial.test === null
-        || initial.type.index() === result.type.index()) return after;
+        || initial.type.position === result.type.position) return after;
     if (dependencies === null || storage === null) throw new Error("Unknown conditional exit");
     const merged = types.joinCases(storage.type, initial.type, result.type, reports, site);
     if (merged === null) return null;
-    if (merged.index() === initial.type.index()) return after;
+    if (merged.position === initial.type.position) return after;
     return Fact.refined(initial.type, initial.test, dependencies.join(initial.inputs, reach));
 }
 
@@ -232,12 +232,12 @@ export class Iteration {
     }
 
     observe(this: mut<Iteration>, node: NodeId, view: View): void {
-        if (this.sites.insert(node.index(), 0, rowCount(this.reads)) !== null) throw new Error("Duplicate loop read");
+        if (this.sites.insert(node.position, 0, rowCount(this.reads)) !== null) throw new Error("Duplicate loop read");
         appendRow(this.reads, view);
     }
 
     read(node: NodeId): View | null {
-        const index = this.sites.lookup(node.index(), 0);
+        const index = this.sites.lookup(node.position, 0);
         return index === null ? null : rowAt(this.reads, index);
     }
 }

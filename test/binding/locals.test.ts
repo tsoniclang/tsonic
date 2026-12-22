@@ -12,10 +12,10 @@ test("active names undo the inner block and predeclare later names before a sing
     const inner = syntax.child(middle, 2);
     const innerScope = bindings.scopeOf(inner);
     assert.equal(bindings.scopeCount(), 4);
-    assert.equal(bindings.scopeOf(root).index(), scope.index());
-    assert.equal(bindings.scopeOf(middle).index(), innerScope.index() - 1);
-    assert.equal(bindings.blockNode(innerScope).index(), inner.index());
-    assert.equal(bindings.ownerOf(innerScope)?.index(), 0);
+    assert.equal(bindings.scopeOf(root).position, scope.position);
+    assert.equal(bindings.scopeOf(middle).position, innerScope.position - 1);
+    assert.equal(bindings.blockNode(innerScope).position, inner.position);
+    assert.equal(bindings.ownerOf(innerScope)?.position, 0);
     const outerName = syntax.child(syntax.child(root, 0), 0);
     assert.throws(() => bindings.scopeOf(outerName));
     assert.throws(() => bindings.value(innerScope, outerName));
@@ -24,12 +24,12 @@ test("active names undo the inner block and predeclare later names before a sing
         const value = bindings.value(scope, name);
         if (value === null || value.absence()) assert.fail("missing lexical binding");
         if (value.slot() !== null) return "Parameter";
-        return value.local()?.index();
+        return value.local()?.position;
     };
     assert.equal(select(root, 0), "Parameter");
-    assert.equal(select(middle, 0), syntax.child(middle, 1).index());
-    assert.equal(select(inner, 1), syntax.child(inner, 0).index());
-    assert.equal(select(middle, 3), syntax.child(middle, 1).index());
+    assert.equal(select(middle, 0), syntax.child(middle, 1).position);
+    assert.equal(select(inner, 1), syntax.child(inner, 0).position);
+    assert.equal(select(middle, 3), syntax.child(middle, 1).position);
     assert.equal(select(root, 2), "Parameter");
 });
 

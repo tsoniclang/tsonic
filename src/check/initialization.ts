@@ -74,18 +74,18 @@ export class Initialization {
         this.creators = null;
         this.owner = owner;
         if (owner === null) return;
-        this.end = owner.index() + 1;
-        while (this.end < syntax.definitionCount() && syntax.belongsTo(this.end, owner.index())) {
+        this.end = owner.position + 1;
+        while (this.end < syntax.definitionCount() && syntax.belongsTo(this.end, owner.position)) {
             if (syntax.kind(syntax.definition(this.end)).same(formField)) this.fields += 1;
             this.end += 1;
         }
     }
 
     captured(root: NodeId): boolean {
-        return this.arrow !== null && root.index() < this.arrow.index();
+        return this.arrow !== null && root.position < this.arrow.position;
     }
 
-    field(id: DeclarationId): State { return this.at(id.index(), true, empty); }
+    field(id: DeclarationId): State { return this.at(id.position, true, empty); }
 
     loanTable(): borrow<Loans> {
         if (this.loans === null) throw new Error("Missing invocation loans");
@@ -102,7 +102,7 @@ export class Initialization {
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
 
     ownerState(local: NodeId, initialized: boolean): State {
-        return this.at(local.index(), false, initialized ? ready : empty);
+        return this.at(local.position, false, initialized ? ready : empty);
     }
 
     readableLocal(local: NodeId, initialized: boolean): boolean {
@@ -125,17 +125,17 @@ export class Initialization {
     hasTransfers(): boolean { return this.transfers; }
 
     observeInput(this: mut<Initialization>, site: NodeId, local: NodeId): void {
-        const slot = this.journal.indices.lookup(site.index(), 3);
+        const slot = this.journal.indices.lookup(site.position, 3);
         const state = this.readableLocal(local, true) ? ready : empty;
         if (slot !== null) editRow(this.journal.cells, slot).state = state;
         else if (state.readiness().empty()) {
-            this.journal.indices.insert(site.index(), 3, rowCount(this.journal.cells));
-            appendRow(this.journal.cells, Cell.storage(local.index(), state));
+            this.journal.indices.insert(site.position, 3, rowCount(this.journal.cells));
+            appendRow(this.journal.cells, Cell.storage(local.position, state));
         }
     }
 
     readableInput(site: NodeId): boolean {
-        const slot = this.journal.indices.lookup(site.index(), 3);
+        const slot = this.journal.indices.lookup(site.position, 3);
         return slot === null || rowAt(this.journal.cells, slot).state.readiness().ready();
     }
 
@@ -289,11 +289,11 @@ export class Initialization {
             if (value !== null) editRow(this.journal.iterations, top).observe(node, value);
             return;
         }
-        if ((action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) && action.type.index() === ops.local.get(action).storage.index()) {
+        if ((action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) && action.type.position === ops.local.get(action).storage.position) {
             for (let depth = count; depth > 0; depth -= 1) {
                 if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return;
                 const enclosing = rowAt(this.journal.iterations, depth - 1);
-                if (enclosing.boundary > ops.local.get(action).local.index()) continue;
+                if (enclosing.boundary > ops.local.get(action).local.position) continue;
                 const value = enclosing.read(ops.local.get(action).local);
                 if (value !== null) editRow(this.journal.iterations, top).observe(node, value);
                 break;
@@ -303,7 +303,7 @@ export class Initialization {
         if (!action.kind.same(actIndexRead) && !action.kind.same(actIndexCopy)
             && !action.kind.same(actPayloadRead) && !action.kind.same(actPayloadCopy) && !action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy) && !action.kind.same(actParameterRead)
             && !action.kind.same(actParameterCopy) && !action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy)) return;
-        if (action.type.index() === ops.storageOf(action).index()) return;
+        if (action.type.position === ops.storageOf(action).position) return;
         const place = this.locate(ops, syntax, owner, action);
         if (place === null) return;
         const slot = this.journal.indices.lookup(place.id.index(), 2);
@@ -319,7 +319,7 @@ export class Initialization {
         if (this.vacant === null) this.vacant = types.primitive(kindNever);
         const next = rowCount(this.journal.cells);
         if (this.occupied.insert(place.id.index(), 0, next) === null) {
-            let cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));
+            let cell = Cell.storage(place.root.position, Fact.refined(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = Fact.refined(this.vacant, null, null);
             appendRow(this.journal.cells, move(cell));
@@ -348,14 +348,14 @@ export class Initialization {
 
     refine(this: mut<Initialization>, place: Place, current: TypeId, proof: Span | null, site: Span): void {
         this.installCases(place, current);
-        if (place.storage.index() === current.index()) {
+        if (place.storage.position === current.position) {
             this.journal.restoreType(place, null);
             return;
         }
         const next = rowCount(this.journal.cells);
         const previous = this.journal.indices.insert(place.id.index(), 2, next);
         if (previous === null) {
-            appendRow(this.journal.cells, Cell.storage(place.root.index(), Fact.refined(place.storage, null, null)));
+            appendRow(this.journal.cells, Cell.storage(place.root.position, Fact.refined(place.storage, null, null)));
             appendRow(this.journal.refined, place);
             this.places().track(place);
         }
@@ -404,7 +404,7 @@ export class Initialization {
         return true;
     }
 
-    installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
+    installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.position, true); }
 
     holes(): borrow<Holes> { return this.journal.gaps; }
 
@@ -420,7 +420,7 @@ export class Initialization {
         const prior = this.journal.indices.insert(place.id.index(), 4, next);
         if (prior === null) {
             const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
-            appendRow(this.journal.cells, new Cell(place.root.index(), ready, this.journal.gaps.register(place, origin, terminal, boundary),
+            appendRow(this.journal.cells, new Cell(place.root.position, ready, this.journal.gaps.register(place, origin, terminal, boundary),
                 false, null));
         }
         this.journal.transition(prior ?? next, empty);
@@ -449,9 +449,9 @@ export class Initialization {
         }
         this.transfers = true;
         const next = rowCount(this.journal.cells);
-        const previous = this.journal.indices.insert(local.index(), 0, next);
+        const previous = this.journal.indices.insert(local.position, 0, next);
         if (previous === null) {
-            appendRow(this.journal.cells, Cell.storage(local.index(), ready));
+            appendRow(this.journal.cells, Cell.storage(local.position, ready));
             if (this.captured(local)) {
                 if (this.movedCaptures === null) this.movedCaptures = new IdList<NodeDomain>();
                 this.movedCaptures.append(local);
@@ -472,8 +472,8 @@ export class Initialization {
     }
 
     installLocal(this: mut<Initialization>, local: NodeId, initialized: boolean): State {
-        if (initialized && this.journal.indices.lookup(local.index(), 0) === null) return ready.readiness();
-        return this.install(local.index(), false);
+        if (initialized && this.journal.indices.lookup(local.position, 0) === null) return ready.readiness();
+        return this.install(local.position, false);
     }
 
     private install(this: mut<Initialization>, index: uint32, field: boolean): State {
@@ -490,7 +490,7 @@ export class Initialization {
 
     complete(syntax: Syntax, bindings: Bindings, exit: NodeId, reports: mut<Reports>): boolean {
         if (this.owner === null || this.journal.readyFields === this.fields) return true;
-        const start = this.owner.index() + 1;
+        const start = this.owner.position + 1;
         if (!reports.admitWork(chargeFlow, this.end - start, syntax.span(exit))) return false;
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);

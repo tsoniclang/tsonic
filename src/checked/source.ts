@@ -41,7 +41,7 @@ export class ChildRange {
     at(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "ChildRange");
         const child = view.data.bindings.syntax().child(view.node, position);
-        return issueCredential(view.data.refs.node, child.index());
+        return issueCredential(view.data.refs.node, child.position);
     }
 }
 
@@ -126,7 +126,7 @@ export class SourceUnit {
     }
     root(): NodeRef {
         const view = readRecord(this, this.slot, "SourceUnit");
-        return issueCredential(view.data.refs.node, view.file.root().index());
+        return issueCredential(view.data.refs.node, view.file.root().position);
     }
 
     nodes(): NodeRange {

@@ -43,7 +43,7 @@ export class View implements ImplicitlyCopyable {
     }
 
     sameInputs(other: View): boolean {
-        if (this.type.index() !== other.type.index()) return false;
+        if (this.type.position !== other.type.position) return false;
         if (this.inputs === null) return other.inputs === null;
         return other.inputs !== null && this.inputs.slot === other.inputs.slot;
     }
@@ -121,7 +121,7 @@ export class Dependencies {
         return this.append(new Inputs(null, left, right));
     }
 
-    open(node: NodeId): boolean { return this.settled.lookup(node.index(), 0) === null; }
+    open(node: NodeId): boolean { return this.settled.lookup(node.position, 0) === null; }
 
     defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: owned<List<View>>): InputId {
         const ordinal = rowCount(this.waiting);
@@ -160,7 +160,7 @@ export class Dependencies {
             if (!this.resolve(index, reports)) return null;
             const choice = rowAt(this.waiting, index);
             if (choice.cause !== null) continue;
-            this.settled.insert(choice.node.index(), 0, 0);
+            this.settled.insert(choice.node.position, 0, 0);
             released = true;
         }
         return released ? repeatRound : choiceCycle;

@@ -55,24 +55,24 @@ export class CaptureStore {
         return id;
     }
 
-    site(id: CaptureId): NodeId { return rowAt(this.creations, id.index()).site; }
+    site(id: CaptureId): NodeId { return rowAt(this.creations, id.position).site; }
 
-    count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
+    count(id: CaptureId): uint32 { return rowAt(this.creations, id.position).positions.count(); }
 
     acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, value: owned<Slot>): void {
         const position = rowCount(this.cells);
         appendRow(this.cells, new Cell(moving, value));
-        editRow(this.creations, id.index()).positions.append(position);
+        editRow(this.creations, id.position).positions.append(position);
     }
 
     address(id: CaptureId, slot: uint32): Location {
-        const position = rowAt(this.creations, id.index()).positions.at(slot);
+        const position = rowAt(this.creations, id.position).positions.at(slot);
         const value = rowAt(this.cells, position).value;
         return storedLocation(value) ?? Location.capture(position);
     }
 
     withdraw(this: mut<CaptureStore>, id: CaptureId, slot: uint32): RuntimeValue | null {
-        const position = rowAt(this.creations, id.index()).positions.at(slot);
+        const position = rowAt(this.creations, id.position).positions.at(slot);
         return this.take(position);
     }
 

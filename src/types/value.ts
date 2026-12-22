@@ -404,21 +404,21 @@ export class AggregateTable {
     at(id: owned<AggregateId>): borrow<Aggregate> {
         if (this.rows === null || id.published !== this.published) throw new Error("Wrong aggregate table");
         const row = rowAt(this.rows, id.position);
-        if (row === null || row.array !== id.array || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        if (row === null || row.array !== id.array || row.type.position !== id.type.position) throw new Error("Missing aggregate");
         return row;
     }
 
     edit(this: mut<AggregateTable>, id: owned<AggregateId>): mut<Aggregate> {
         if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
         let row = editRow(this.rows, id.position);
-        if (row === null || row.array !== id.array || row.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        if (row === null || row.array !== id.array || row.type.position !== id.type.position) throw new Error("Missing aggregate");
         return row;
     }
 
     take(this: mut<AggregateTable>, id: AggregateId): Aggregate {
         if (this.rows === null || this.published || id.published) throw new Error("Immutable aggregate");
         const value = exchangeRow<Aggregate | null>(this.rows, id.position, null);
-        if (value === null || value.array !== id.array || value.type.index() !== id.type.index()) throw new Error("Missing aggregate");
+        if (value === null || value.array !== id.array || value.type.position !== id.type.position) throw new Error("Missing aggregate");
         return move(value);
     }
 

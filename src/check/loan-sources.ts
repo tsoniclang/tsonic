@@ -39,7 +39,7 @@ function selects(outer: ResultBinding, selected: uint32, inner: ResultBinding, s
     if (depth === null) return true;
     const start = target.fieldCount() - depth;
     for (let index: uint32 = 0; index < depth && index < path.fieldCount(); index += 1) {
-        if (outer.field(selected, start + index).index() !== inner.field(slot, index).index()) return false;
+        if (outer.field(selected, start + index).position !== inner.field(slot, index).position) return false;
     }
     return true;
 }
@@ -223,7 +223,7 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     source: Place, target: NodeId | null, site: Span, reports: mut<Reports>): Place | null {
     let place = source;
     let suffix: List<Place> | null = null;
-    while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
+    while ((target === null || place.root.position !== target.position) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
         if (binding === null || !binding.kind.same(actBindLocal) || builder.output.ops.local.get(binding).access.value()) break;
         if (!reports.admitWork(chargeAccess, 1 + place.depth, site)) return null;
@@ -321,9 +321,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         }
         if (demand.exclusive) {
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
-            if (demand.required !== null && demand.required.index() !== (place === null ? action.type : place.storage).index()) {
+            if (demand.required !== null && demand.required.position !== (place === null ? action.type : place.storage).position) {
                 const kind = headers.types().kind(action.type);
-                if (place === null || action.type.index() !== demand.required.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                if (place === null || action.type.position !== demand.required.position || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication)) return refuse(syntax, node, reports);
                 builder.takePayload(demand.node);
             }
@@ -338,7 +338,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (carrying) {
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
-                if (replacement !== null && place.root.index() === replacement.index()) {
+                if (replacement !== null && place.root.position === replacement.position) {
                     if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
@@ -392,7 +392,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const current = rowAt(sources, index);
         const root = current.place.root;
-        if (seen.insert(root.index(), current.carried ? 1 : 0, 0) !== null) continue;
+        if (seen.insert(root.position, current.carried ? 1 : 0, 0) !== null) continue;
         // Delivery has already resolved every carried input. Following
         // the slot again would read a later installation in that slot.
         roots.append(current.carried ? root : current.site);

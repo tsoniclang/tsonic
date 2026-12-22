@@ -39,13 +39,13 @@ function bindOperator(bindings: mut<Bindings>, method: DeclarationId,
     const slot = operatorKey(bindings.tree.spelling(name));
     if (slot === null) return reports.report(Finding.plain(issueOP01, bindings.tree.span(name), bindings.tree.span(base)));
     const next = rowCount(bindings.rows.operatorGroups);
-    const known = bindings.rows.operators.insert(owner.index(), slot.position(), next);
+    const known = bindings.rows.operators.insert(owner.position, slot.position(), next);
     if (known === null) appendRow(bindings.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
     else {
         const extended = bindings.rows.heads.extend(rowAt(bindings.rows.operatorGroups, known).family, method, bindings.tree.definitionCount());
         replaceRow(bindings.rows.operatorGroups, known, new OperatorGroup(table.id.position, slot, extended));
     }
-    bindings.rows.operatorMethods.insert(method.index(), 0, known ?? next);
+    bindings.rows.operatorMethods.insert(method.position, 0, known ?? next);
     return true;
 }
 
@@ -54,16 +54,16 @@ function bindInput(bindings: mut<Bindings>, locals: LexicalNames,
     if (!bindings.tree.kind(site).same(formTypeName) || bindings.wildcardOwner(site) !== null) return;
     if (binder !== null && bindings.tree.childCount(binder) !== 2) return;
     const name = bindings.tree.nameId(site);
-    const local = locals.resolve(name.index());
+    const local = locals.resolve(name.position);
     const slot = bindings.signaturePosition(owner, name);
     let source: InputSource;
     if (local !== 0) source = InputSource.fromLocal(new Id<NodeDomain>(local - 1));
     else if (slot !== null) source = parameterInput;
     else {
-        const variable = bindings.variable(owner.index(), name);
+        const variable = bindings.variable(owner.position, name);
         if (variable !== null) {
             const binding = bindings.rows.heads.sourceType(variable);
-            if (bindings.tree.childCount(binding.site) === 2 && bindings.tree.constraintHead(bindings.tree.child(binding.site, 1)).index() >= bindings.rows.resolutions.count()) return;
+            if (bindings.tree.childCount(binding.site) === 2 && bindings.tree.constraintHead(bindings.tree.child(binding.site, 1)).position >= bindings.rows.resolutions.count()) return;
             if (bindings.staticParameter(owner, name) !== null) return;
         }
         const value = bindings.moduleValue(site);
@@ -71,15 +71,15 @@ function bindInput(bindings: mut<Bindings>, locals: LexicalNames,
         if (constant === null) return;
         source = InputSource.fromConstant(constant);
     }
-    if (binder !== null) bindings.rows.inputBinders.insert(site.index(), 0, binder.index());
-    bindings.rows.inputs.insert(site.index(), 0, rowCount(bindings.rows.sources));
+    if (binder !== null) bindings.rows.inputBinders.insert(site.position, 0, binder.position);
+    bindings.rows.inputs.insert(site.position, 0, rowCount(bindings.rows.sources));
     appendRow(bindings.rows.sources, source);
 }
 
 function bindExtent(bindings: mut<Bindings>, locals: LexicalNames,
     owner: DeclarationId, list: NodeId): void {
     const site = bindings.tree.child(list, bindings.tree.childCount(list) - 1);
-    bindings.rows.inputBinders.insert(site.index(), 1, 0);
+    bindings.rows.inputBinders.insert(site.position, 1, 0);
     bindInput(bindings, locals, owner, site, null);
 }
 
@@ -108,14 +108,14 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
     for (let position: uint32 = 0; position < bindings.tree.count(); position += 1) {
         const node = new Id<NodeDomain>(position);
         const kind = bindings.tree.kind(node);
-        if (next < bindings.tree.definitionCount() && bindings.tree.definition(next).index() === position) {
+        if (next < bindings.tree.definitionCount() && bindings.tree.definition(next).position === position) {
             const list = bindings.tree.typeParameters(node);
             if (list !== null && !bindParameters(bindings.tree, bindings.rows, new Id<DeclarationDomain>(next), list, reports)) return false;
             next += 1;
         }
         locals.leave(position);
         while (arrows.count() !== 0 && bindings.tree.subtreeEnd(arrows.at(arrows.count() - 1)) <= position) arrows.pop();
-        const arrow = pendingArrow !== null && bindings.tree.arrowBody(pendingArrow).index() === position ? pendingArrow : null;
+        const arrow = pendingArrow !== null && bindings.tree.arrowBody(pendingArrow).position === position ? pendingArrow : null;
         if (arrow !== null) {
             if (!locals.enter(bindings.tree, bindings.declarationAt(next - 1), arrow, bindings, reports, arrow)) return false;
             arrows.append(arrow);
@@ -159,7 +159,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             const owner = bindings.declarationAt(next - 1);
             const name = bindings.tree.child(node, 0);
             const binder = bindings.staticParameter(owner, bindings.tree.nameId(name));
-            if (binder !== null && binder.owner.index() === owner.index()
+            if (binder !== null && binder.owner.position === owner.position
                 && !reports.report(Finding.plain(issueBIND01,
                     bindings.tree.span(name), bindings.tree.span(bindings.tree.child(binder.site, 0))))) return false;
         }
@@ -211,7 +211,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                     let argument = bindings.tree.child(node, slot);
                     while (bindings.tree.kind(argument).same(formGroupedType)) argument = bindings.tree.child(argument, 0);
                     if (bindings.tree.kind(argument).same(formTypeName) && bindings.tree.spelling(argument) === "_") {
-                        bindings.rows.wildcards.insert(argument.index(), 0, patternCall.index());
+                        bindings.rows.wildcards.insert(argument.position, 0, patternCall.position);
                     }
                 }
             } else if ((kind.same(formTypeName) || kind.same(formTypeHead)) && bindings.tree.spelling(node) === "_") {
@@ -241,10 +241,10 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                 if (!bindings.tree.kind(application).same(formTypeApplication)) continue;
                 if (role !== null && (role.isBorrowAccess() || role.isMutableAccess()
                     || role.isOriginContract()) && bindings.tree.childCount(application) >= 3) {
-                    const first = bindings.tree.child(application, 2).index();
+                    const first = bindings.tree.child(application, 2).position;
                     const end = bindings.tree.subtreeEnd(application);
                     if (!reports.admitWork(chargeBinding, end - first, bindings.tree.span(application))) return false;
-                    for (let term = first; term < end; term += 1) bindings.rows.originTerms.insert(term, 0, application.index());
+                    for (let term = first; term < end; term += 1) bindings.rows.originTerms.insert(term, 0, application.position);
                 }
                 const source = bindings.rows.heads.sourceAt(target);
                 if (source !== null && source.position === null) {
@@ -260,7 +260,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                 }
             }
         } else if (kind.same(formValueName) || kind.same(formConstructorName)) {
-            bindings.rows.resolutions.append(locals.resolve(bindings.tree.nameId(node).index()));
+            bindings.rows.resolutions.append(locals.resolve(bindings.tree.nameId(node).position));
             if (kind.same(formValueName) && arrows.count() !== 0) {
                 const owner = bindings.declarationAt(next - 1);
                 const value = bindings.expressionValue(owner, node);
@@ -291,7 +291,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
         if (!kind.same(formArrow) && !kind.callable() && !kind.same(formConstructor) && !kind.same(formFunctionType)) continue;
         for (let slot: uint32 = 0; slot < bindings.tree.parameterCount(node); slot += 1) {
             const binding = bindings.tree.child(bindings.tree.parameter(node, slot), 0);
-            const previous = bindings.rows.parameters.insert(position, bindings.tree.nameId(binding).index(), slot);
+            const previous = bindings.rows.parameters.insert(position, bindings.tree.nameId(binding).position, slot);
             if (previous !== null && !kind.same(formArrow)) {
                 const first = bindings.tree.child(bindings.tree.parameter(node, previous), 0);
                 if (!reports.report(Finding.plain(issueBIND01, bindings.tree.span(binding), bindings.tree.span(first)))) return false;

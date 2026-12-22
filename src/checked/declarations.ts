@@ -20,7 +20,7 @@ function sameSlot(left: uint32 | null, right: uint32 | null): boolean {
 export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
     if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
-    for (let position = root.index(); position < end; position += 1) {
+    for (let position = root.position; position < end; position += 1) {
         const site = new Id<NodeDomain>(position);
         let role = bodies.headerAt(site, context);
         if (role === null) {
@@ -96,7 +96,7 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
             || !bodies.hasHeader(binding, context, headerParameterName) || !sameSlot(bodies.parameterAt(binding), slot)) {
             throw new Error("Inconsistent parameter binding");
         }
-        const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
+        const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.position : syntax.parameter(definition, slot + 1).position;
         checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
     }
     if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(syntax, declaration));
@@ -107,10 +107,10 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     const head = syntax.constraintHead(claim);
     if (!bodies.hasHeader(head, context, headerTypeHead)) throw new Error("Missing constraint head");
     const role = bindings.coreType(head);
-    if (role !== null && role.isCapability() && head.index() === claim.index()) return null;
+    if (role !== null && role.isCapability() && head.position === claim.position) return null;
     const binding = bindings.sourceType(head);
     if (binding === null || !syntax.kind(binding.site).same(formInterface)) throw new Error("Invalid constraint");
-    if (claim.index() !== head.index()) {
+    if (claim.position !== head.position) {
         if (!bodies.hasHeader(claim, context, headerConstraintApplication)) throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
             const argument = syntax.child(claim, index);
@@ -129,7 +129,7 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
         const claim = syntax.child(claims, slot);
         const contract = checkContract(syntax, bindings, headers, bodies, context, claim);
         if (contract === null) continue;
-        const owner = contract.index();
+        const owner = contract.position;
         const head = syntax.constraintHead(claim);
         for (let index = owner + 1; index < bindings.count() && syntax.belongsTo(index, owner); index += 1) {
             const requirement = bindings.declarationAt(index);

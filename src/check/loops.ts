@@ -151,7 +151,7 @@ export class Repetition {
         if (!locals.writes.journal.endIteration(syntax.loopBody(this.node), status.repeat(), site, reports)) return null;
         if (status.repeat()) {
             const end = syntax.subtreeEnd(this.node);
-            if (!reports.admitWork(chargeFlow, end - this.node.index(), site)) return null;
+            if (!reports.admitWork(chargeFlow, end - this.node.position, site)) return null;
             builder.rewind(this.round.decisions);
             headers.rewind(this.round.obligations);
             locals.forgetConstants();

@@ -49,7 +49,7 @@ export class Crossings {
         while (left !== null) {
             if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(left);
-            seen.insert(row.cut.index(), 0, 0);
+            seen.insert(row.cut.position, 0, 0);
             left = row.previous;
         }
         let result = first;
@@ -58,7 +58,7 @@ export class Crossings {
             if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(right);
             right = row.previous;
-            if (seen.insert(row.cut.index(), 0, 0) === null) result = this.extend(row.cut, result);
+            if (seen.insert(row.cut.position, 0, 0) === null) result = this.extend(row.cut, result);
         }
         return result;
     }

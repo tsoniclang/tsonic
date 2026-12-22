@@ -145,7 +145,7 @@ export class Components {
 }
 export class ContextId {
     private constructor(); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
@@ -156,12 +156,12 @@ export class Counter {
 }
 export class DeclarationId {
     private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
     constructor(ordinal: uint32);
 }
 export class EntryId {
     constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class ExitReason {
     private constructor(); private readonly brand: void;
@@ -207,7 +207,7 @@ export class Literal {
 }
 export class ModuleId {
     private readonly brand: void; constructor(ordinal: uint32);
-    index(): uint32;
+    readonly position: uint32;
 }
 export class ModulePaths {
     private constructor(); private readonly brand: void;
@@ -215,11 +215,11 @@ export class ModulePaths {
 }
 export class NameId {
     private constructor(); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class NodeId {
     constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class NumericAction {
     private constructor(); private readonly brand: void;
@@ -334,7 +334,7 @@ export class ScopeExits {
 }
 export class ScopeId {
     private constructor(); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class SourceCursor {
     private readonly brand: void; constructor(source: SourceText);
@@ -414,7 +414,7 @@ export class Terminal {
 }
 export class TypeId {
     constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class TypeList {
     private readonly brand: void; constructor();
