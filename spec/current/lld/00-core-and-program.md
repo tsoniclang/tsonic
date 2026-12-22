@@ -14,7 +14,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/pool | `Pool` stores lists of identities of any row type | meaning of a row |
 | core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
-| core/constant | the union `Constant`: scalar, text, absence, aggregate, callable | literals without a type |
+| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable; `ChangedElement` | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
 | core/slot | `Slot`, `SlotRole` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
@@ -31,10 +31,11 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
-| program/signature | `CallSignature`, `Input` | |
-| program/function | `Instance`, `Closure`, `BodyForm` | templates |
-| program/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
-| program/boundary | `Delivery`, `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
+| core/signature | `CallSignature`, `Input`, `Definition` | |
+| core/function | `Instance`, `Closure`, `BodyForm` | templates |
+| core/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
+| core/delivery | `Delivery` | choosing a function for a slot |
+| program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | program/nesting | which temporaries can be written at their use | |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
@@ -236,7 +237,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
-| `value(id)` | scalar with domain and bits, text, absence, aggregate with components, or `CallableValue` |
+| `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
 | `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
 | `closure(id)` | signature, form and body of an arrow |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
@@ -251,6 +252,8 @@ Read only. All lists have a stable order that depends only on the sources. The n
 Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
 A closed instance appears once for each distinct declaration, owner type and arguments. Only what a root can reach is in the program.
+
+**Filled arrays.** `FilledConstant { type, changes: Run<ChangedElement> }` is an array in which every element has the zero value of its type, as after `ArrayFill`, except the ones that are listed. `ChangedElement { position, value: ConstantId }` rows are in `ProgramRows.changes`. The positions of one constant rise strictly and are below the length of the array. A listed value is not the zero value. An array of which at most half the elements are zero is an `AggregateConstant`, so each value has one form.
 
 **What a client can hold.** A backend sees the types of `core`, the rows of `types` and the queries above. It never needs syntax, bindings, headers or typed bodies.
 
