@@ -40,7 +40,7 @@ function analyse(body) {
         }
     };
     const root = block(body.operations);
-    for (const { slot, plain } of body.releases ?? []) client.release(writer, place(at(slot)), plain);
+    for (const { slot, path, plain } of body.releases ?? []) client.release(writer, place(path ?? at(slot)), plain);
     const nesting = client.analyse(writer, root);
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
@@ -171,6 +171,15 @@ test("an owner that has to be released keeps its name", () => {
     assert.deepEqual([...analyse({ ...body, releases: [{ slot: 1, plain: false }] })], [2, 3]);
     assert.deepEqual([...analyse({ ...body, releases: [{ slot: 1, plain: true }] })], [1, 2, 3]);
     assert.deepEqual([...analyse({ ...body, releases: [{ slot: 2, plain: false }] })], [3]);
+});
+
+test("a release keeps the index of an element after its ordinary use", () => {
+    const slots = [local, temporary, temporary];
+    const operations = [call(1), call(2, 1), write(at(0), 2)];
+    const path = at(0, "field", { index: 1 });
+    const nested = plain => [...analyse({ slots, operations, releases: [{ path, plain }] })];
+    assert.deepEqual(nested(false), [2]);
+    assert.deepEqual(nested(true), [1, 2]);
 });
 
 test("a hook that runs before an assignment counts as a call", () => {
