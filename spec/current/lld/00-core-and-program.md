@@ -182,6 +182,7 @@ A release can fail if the cleanup of its type reaches a task, a sequence, a func
 - An error of a release, or an error that a finalizer lets out, takes the place of the one before. It passes the handlers around the suspension as well. The remaining finalizers and releases run, and the last error arrives at whoever closed the body.
 - A `try` with a handler that is inside a running finalizer works as always, because the suspension is not in it.
 - A finalizer around a suspension can therefore let an error out while the body is closed. Its operations that can fail have exits for all scopes around it, also for those outside of a handler that catches the error at other times.
+- A finalizer can leave by `break` or `continue` to a loop outside of it. The closing ends where control arrives: after the loop, or at its step. From there on the body is ordinary code, and handlers work as always. An error of a release on the way still belongs to the closing. Verify refuses such a transfer if a suspension can be reached from its destination, along the back edge of the loop too (CLOSE01).
 - The `failed` and the `closed` edge of one operation have the same list in every scope that both leave, because in both cases the operation has taken its inputs and given no result.
 
         try { using child = start(); await other(); } catch (error) { note(1); }
