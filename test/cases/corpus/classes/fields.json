@@ -76,7 +76,7 @@
         {
           "name": "constructor-completion-read-authority-visibility-2",
           "source": "class A {x:boolean; constructor(){} }export function main(): void {}",
-          "refused": [{ "code": "FIELD01", "at": "{}", "start": 33, "end": 35, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 34, "end": 35, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
         },
         {
           "name": "constructor-completion-read-authority-visibility-3",
@@ -87,17 +87,14 @@
           "name": "constructor-completion-read-authority-visibility-4",
           "source": "class A {x:boolean; constructor(){this.x=this.x;} }export function main(): void {}",
           "refused": [
-            { "code": "FIELD01", "at": "{this.x=this.x;}", "start": 33, "end": 49, "related": [{ "at": "x", "start": 9, "end": 10 }] },
-            { "code": "FIELD05", "at": "x", "start": 46, "end": 47, "related": [{ "at": "x", "start": 9, "end": 10 }] }
+            { "code": "FIELD05", "at": "x", "start": 46, "end": 47, "related": [{ "at": "x", "start": 9, "end": 10 }] },
+            { "code": "FIELD01", "at": "}", "start": 48, "end": 49, "related": [{ "at": "x", "start": 9, "end": 10 }] }
           ]
         },
         {
           "name": "constructor-completion-read-authority-visibility-5",
           "source": "class A {x:boolean; constructor(){this.y=true;} }export function main(): void {}",
-          "refused": [
-            { "code": "FIELD01", "at": "{this.y=true;}", "start": 33, "end": 47, "related": [{ "at": "x", "start": 9, "end": 10 }] },
-            { "code": "FIELD04", "at": "y", "start": 39, "end": 40, "related": [{ "at": "A", "start": 6, "end": 7 }] }
-          ]
+          "refused": [{ "code": "FIELD04", "at": "y", "start": 39, "end": 40, "related": [{ "at": "A", "start": 6, "end": 7 }] }]
         },
         {
           "name": "constructor-completion-read-authority-visibility-6",
@@ -107,10 +104,7 @@
         {
           "name": "constructor-completion-read-authority-visibility-7",
           "source": "class A {x:boolean; constructor(){this.x='a';} }export function main(): void {}",
-          "refused": [
-            { "code": "FIELD01", "at": "{this.x='a';}", "start": 33, "end": 46, "related": [{ "at": "x", "start": 9, "end": 10 }] },
-            { "code": "BODY02", "at": "'a'", "start": 41, "end": 44, "related": [{ "at": "x", "start": 9, "end": 10 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "'a'", "start": 41, "end": 44, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
         },
         {
           "name": "constructor-completion-read-authority-visibility-8",
@@ -139,10 +133,7 @@
         {
           "name": "constructor-completion-read-authority-visibility-12",
           "source": "class A {x:string;x:string; constructor(){this.x='a';}}export function main(): void {}",
-          "refused": [
-            { "code": "BIND01", "at": "x", "start": 18, "end": 19, "related": [{ "at": "x", "start": 9, "end": 10 }] },
-            { "code": "FIELD01", "at": "{this.x='a';}", "start": 41, "end": 54, "related": [{ "at": "x", "start": 18, "end": 19 }] }
-          ]
+          "refused": [{ "code": "BIND01", "at": "x", "start": 18, "end": 19, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
         },
         {
           "name": "constructor-completion-read-authority-visibility-13",

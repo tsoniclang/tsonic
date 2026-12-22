@@ -129,6 +129,8 @@ The calls are new. The old tests asserted rows of the checked program, for examp
 
 A case for which 0.2.0 differs is a finding. The expectation is not changed for it.
 
+Where section 11 of the high-level design decides another outcome, the case expects the decided one, and `intended.mjs` names it for 0.2.0. A difference of the current compiler that section 11 does not decide keeps the expectation of the old test.
+
 The four files `application`, `bodies`, `branches` and `expressions` of `test/check` were removed in an earlier step together with the stage they tested. Their programs are cases of `modules/entries` and `functions/branches`.
 
 ## 4. The command

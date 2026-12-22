@@ -192,9 +192,7 @@
         {
           "name": "zero-iterations-continue-step-constructor-10",
           "source": "class Cell{readonly x:int32;constructor(flag:boolean){while(flag){this.x=2;break;}}}export function main(): void {}",
-          "refused": [
-            { "code": "FIELD01", "at": "{while(flag){this.x=2;break;}}", "start": 53, "end": 83, "related": [{ "at": "x", "start": 20, "end": 21 }] }
-          ]
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 82, "end": 83, "related": [{ "at": "x", "start": 20, "end": 21 }] }]
         },
         {
           "name": "zero-iterations-continue-step-constructor-11",

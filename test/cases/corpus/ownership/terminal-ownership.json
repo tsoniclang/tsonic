@@ -16,7 +16,7 @@
             "function run(d: int32): void {const tx = new Tx();}export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "{const tx = new Tx();}", "start": 233, "end": 255, "related": [{ "at": "const tx = new Tx();", "start": 234, "end": 254 }] }
+            { "code": "FINISH02", "at": "}", "start": 254, "end": 255, "related": [{ "at": "const tx = new Tx();", "start": 234, "end": 254 }] }
           ]
         }
       ]
@@ -126,7 +126,7 @@
             "    export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "{  }", "start": 349, "end": 353, "related": [{ "at": "@finish close(this: owned<Group>): void …", "start": 309, "end": 353 }] }
+            { "code": "FINISH02", "at": "}", "start": 352, "end": 353, "related": [{ "at": "@finish close(this: owned<Group>): void …", "start": 309, "end": 353 }] }
           ]
         },
         {

@@ -223,9 +223,7 @@
         {
           "name": "constructor-field-order-read-permission-4",
           "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;}read():int32{return this.data;}}export function main(): void {}",
-          "refused": [
-            { "code": "FIELD01", "at": "{if(flag)this.data=1;}", "start": 55, "end": 77, "related": [{ "at": "data", "start": 19, "end": 23 }] }
-          ]
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 76, "end": 77, "related": [{ "at": "data", "start": 19, "end": 23 }] }]
         },
         {
           "name": "constructor-field-order-read-permission-5",
@@ -244,8 +242,8 @@
           "name": "constructor-field-order-read-permission-7",
           "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;else this.data=this.data;}read():int32{return this.data;}}export function main(): void {}",
           "refused": [
-            { "code": "FIELD01", "at": "{if(flag)this.data=1;else this.data=this…", "start": 55, "end": 102, "related": [{ "at": "data", "start": 19, "end": 23 }] },
-            { "code": "FIELD05", "at": "data", "start": 96, "end": 100, "related": [{ "at": "data", "start": 19, "end": 23 }] }
+            { "code": "FIELD05", "at": "data", "start": 96, "end": 100, "related": [{ "at": "data", "start": 19, "end": 23 }] },
+            { "code": "FIELD01", "at": "}", "start": 101, "end": 102, "related": [{ "at": "data", "start": 19, "end": 23 }] }
           ]
         },
         {

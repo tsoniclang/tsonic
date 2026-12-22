@@ -55,12 +55,17 @@ classes/fields:constructor-can-precede-storage-initialized
 classes/fields:constructor-completion-read-authority-visibility-1
 classes/fields:constructor-completion-read-authority-visibility-10
 classes/fields:constructor-completion-read-authority-visibility-11
+classes/fields:constructor-completion-read-authority-visibility-12
 classes/fields:constructor-completion-read-authority-visibility-13
 classes/fields:constructor-completion-read-authority-visibility-14
 classes/fields:constructor-completion-read-authority-visibility-15
 classes/fields:constructor-completion-read-authority-visibility-16
+classes/fields:constructor-completion-read-authority-visibility-2
 classes/fields:constructor-completion-read-authority-visibility-3
+classes/fields:constructor-completion-read-authority-visibility-4
+classes/fields:constructor-completion-read-authority-visibility-5
 classes/fields:constructor-completion-read-authority-visibility-6
+classes/fields:constructor-completion-read-authority-visibility-7
 classes/fields:constructor-completion-read-authority-visibility-9
 classes/fields:constructor-field-namespace-not-module
 classes/fields:field-of-the-argument
@@ -193,7 +198,9 @@ functions/branches:arm-4-does-nothing
 functions/branches:both-arms-without-room-for-a-diagnostic
 functions/branches:condition-writes-before-the-branch
 functions/branches:conditional-installation-replacement-initialization-remain
+functions/branches:constructor-field-order-read-permission-4
 functions/branches:constructor-field-order-read-permission-5
+functions/branches:constructor-field-order-read-permission-7
 functions/branches:dangling-else-belongs-nearest-unmatched
 functions/branches:each-arm-writes-or-returns
 functions/branches:end-of-a-body-with-a-result
@@ -282,6 +289,7 @@ functions/loops:never-each-for-part-has-3
 functions/loops:never-each-for-part-has-4
 functions/loops:update-after-continue
 functions/loops:zero-iterations-continue-step-constructor-1
+functions/loops:zero-iterations-continue-step-constructor-10
 functions/loops:zero-iterations-continue-step-constructor-12
 functions/loops:zero-iterations-continue-step-constructor-13
 functions/loops:zero-iterations-continue-step-constructor-2
@@ -1622,6 +1630,7 @@ ownership/short-circuit:conditional-short-circuit-consumption-follows-8
 ownership/short-circuit:conditional-short-circuit-consumption-follows-9
 ownership/terminal-ownership:active-drop-receiver-cannot-be
 ownership/terminal-ownership:active-drop-receiver-cannot-be-more
+ownership/terminal-ownership:mandatory-owner-cannot-be-abandoned
 ownership/terminal-ownership:mandatory-owner-cannot-be-prepared
 ownership/terminal-ownership:mandatory-owner-cannot-be-retried
 ownership/terminal-ownership:terminal-receiver-must-discharge-nested-3
