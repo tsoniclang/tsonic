@@ -38,6 +38,14 @@ export class Destination implements ImplicitlyCopyable {
         return new Destination(type, site, issueCALL03);
     }
 
+    rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const other = this.related;
+        const origin = other === null ? null : syntax.span(other);
+        const expected = typeName(context.headers.types().kind(this.type));
+        reports.report(Finding.difference(this.code, syntax.span(node), origin, expected, floating ? "Float" : "Integer"));
+    }
+
     fits(context: Context, value: TypedExpression, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
         const site = syntax.span(value.node);

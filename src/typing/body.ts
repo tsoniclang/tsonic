@@ -6,10 +6,12 @@ import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { DirectCall, type ExpressionId, type Meaning, TypedExpression } from "./expressions.js";
 import { Locals } from "./locals.js";
+import { Known } from "./known.js";
 import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
 
 export class TypedRows {
     locals: Locals;
+    known: Known;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -17,6 +19,7 @@ export class TypedRows {
 
     constructor() {
         this.locals = new Locals();
+        this.known = new Known();
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
@@ -24,6 +27,7 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
+        this.known.record(this.expressions, meaning);
         return this.expressions.add(new TypedExpression(node, type, meaning));
     }
 

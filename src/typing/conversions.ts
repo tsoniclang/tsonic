@@ -2,7 +2,7 @@ import { issueCALL03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
-import type { mut } from "../platform/core.js";
+import type { ImplicitlyCopyable, mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating, Kind, numeric } from "../types/domains.js";
 import { modeChecked, modeExact, modeIEEE, modeWrapping } from "../types/operators.js";
@@ -13,7 +13,7 @@ import type { Context } from "./context.js";
 import { Conversion, type ExpressionId } from "./expressions.js";
 import { writtenNumber } from "./literals.js";
 
-export class ScalarCall {
+export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
     readonly target: NumericDomain;

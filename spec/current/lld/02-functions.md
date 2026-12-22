@@ -21,12 +21,14 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/literals | Signed literals, peer and destination evidence | Bit encoding |
 | typing/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions | Scalar constructor and explicit conversion rules | Implicit widening |
-| typing/calls (not written yet) | Selection of a declared function and input expectations | Runtime dispatch |
+| typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment (not written yet) | Destination, compound operation and result check | Write order |
 | typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
 | typing/findings | Body diagnostic details and related sites | Sorting |
-| typing/spine (not written yet) | Iterative descent and return along expression chains | A second type decision |
+| typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
+| typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
+| typing/spine | Iterative descent and return along expression chains | A second type decision |
 | typing/check (not written yet) | Traversal of a single callable in context | Lowering |
 | lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values (not written yet) | Scalar constants, reads, taken inputs and results | Type inference |
@@ -77,7 +79,9 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 ## 4. Order and flow
 
-`core/builder` appends slots, places, operations and ordered runs to one set of body rows. An operation is appended only after its children. A block is an ordered list of operation ids, independent of their allocation order. Every named read for a later use becomes a copy into a temporary before another operand can change it. Calls take those temporaries or constants in order. A compound write prepares its location and reads its previous value once. A return writes the result before leaving. A void return has no result slot.
+`core/builder` appends slots, places, operations and ordered runs to one set of body rows. An operation is appended only after its children. A block is an ordered list of operation ids, independent of their allocation order. Every named read for a later use becomes a copy into a temporary before another operand can change it. Calls take those temporaries or constants in order. A compound write prepares its location and reads its previous value once. A return writes the result before leaving.
+
+`Known` stores proven values by expression or immutable local. Derive a value from closed inputs using the scalar rules in `types`. A fault yields no known result. Do not execute a user call to compute a fact. A proved test still evaluates the source expression exactly once, including any required reads and effects. The choice consumes a constant with the proved truth value, so the same paths contribute to fallthrough, verification and execution. A void return has no result slot.
 
 Lower a conditional value to a choice whose reachable arms each install the same result. Lower a short circuit to a choice with one constant arm. Lower a loop to an enclosing scope for the initializer and a loop with separate body and step. A false test leaves the loop before the written body. A continue enters the step, a break bypasses it. The step leads to the next test. Loop marks are lexical and local to the callable.
 

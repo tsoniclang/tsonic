@@ -6,7 +6,6 @@ import { compareText, compareTruth, type CompareSubject } from "../types/operato
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
-import { Scalar } from "../types/value.js";
 import type { Context } from "./context.js";
 import { Faulty, type TypedExpression } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
@@ -19,11 +18,6 @@ export function condition(context: Context, operand: TypedExpression, reports: m
     return false;
 }
 
-// A known test controls execution only. Both arms have already been checked at the point of selection.
-export function knownTest(operand: TypedExpression): boolean | null {
-    const meaning = operand.meaning;
-    return is<Scalar>(meaning) ? meaning.booleanValue() : null;
-}
 
 export function choiceType(context: Context, node: NodeId, first: TypedExpression, second: TypedExpression,
     reports: mut<Reports>): TypeId | null {
